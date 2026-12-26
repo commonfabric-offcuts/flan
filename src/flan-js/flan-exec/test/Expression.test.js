@@ -509,7 +509,7 @@ describe('variables', () => {
     expect(coreVat.prepareExpression(expression)
       .evaluateElseNull(coreVat.globalEnvironment)).toBeNull();
     expect(() => coreVat.prepareExpression(
-      FlanParser.parseExpression('void.class')).evaluate(coreVat.globalEnvironment))
+      FlanParser.parseExpression('[][0].class')).evaluate(coreVat.globalEnvironment))
       .toThrow(FlanRuntimeError);
   });
 

@@ -45,9 +45,9 @@ $ fvi --no-read --write-format=compact '{ void }; { void; => 3 }'
 $ fvi --no-read 'void.class.name'
 --
 stderr:
-(program):1:1-10: Cannot use an expression which produces `void` as the receiver of a getter call.
+(program):1:1: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
-exit 1
+exit 2
 
 $ fvi --no-read '[(void)]'
 --
@@ -59,14 +59,14 @@ exit 2
 $ fvi --no-read 'unused const x = void; 1'
 --
 stderr:
-(program):1:18-21: Cannot use an expression which produces `void` as the value of a `const`.
+(program):1:18: Cannot use an expression which produces `void` as the value of a variable.
 --
-exit 1
+exit 2
 
-$ fvi --no-read '[1].f(void)'
+$ fvi --no-read '[1].f(stdout.printStr(""))'
 --
 stderr:
-(program):1:7-10: Cannot use an expression which produces `void` as a method argument.
+(program):1:7-25: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -82,10 +82,10 @@ $ flan --eval 'void'
 $ flan --eval '1; => ?void'
 --
 
-$ flan --eval '1; => void'
+$ flan --eval '1; => stdout.printStr("")'
 --
 stderr:
-(program):1:7-10: Cannot use an expression which produces `void` as the result of this block.
+(program):1:7-25: Cannot use an expression which produces `void` as the result of this block.
 --
 exit 1
 

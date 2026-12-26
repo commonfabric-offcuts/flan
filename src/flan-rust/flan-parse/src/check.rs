@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
-    CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
+    CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
     CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef, CoreVarRef, CoreVarSet,
 };
 use flan_ast::{CLASS_NAME, THIS_NAME};
@@ -168,6 +168,7 @@ pub fn check_core_syntax(
     };
     if let Err(problem) = check_core_loop_breaks(program)
         .and_then(|()| check_core_ignored_results(program))
+        .and_then(|()| check_core_plain_voids(program))
         .and_then(|()| deferred_problem(&program.deferred_class_problem))
         .and_then(|()| check_core_classes(program, built_in_classes))
         .and_then(|()| check_core_own_declaration_uses(program))
@@ -1231,6 +1232,290 @@ fn check_core_ignored_results_impl(
         }
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// PlainVoids (iterative, over CoreProgram)
+// ---------------------------------------------------------------------------
+
+/// The word `void`, in parentheses or not, written where a value is required.
+struct PlainVoid<'a> {
+    /// What the value is for.
+    use_desc: &'static str,
+    /// What follows the rest of the message, to say what to write instead.
+    hint: &'static str,
+    span: &'a Span,
+}
+
+/// What [`check_core_plain_voids`] has found, and what it knows of what it has yet to visit.
+#[derive(Default)]
+struct PlainVoids<'a> {
+    /// The first in the text of what's been found.
+    first: Option<PlainVoid<'a>>,
+    /// The calls which make the records of templates' holes, whose values are for the interpolator
+    /// to judge.
+    holes: HashSet<*const CoreCall>,
+}
+
+enum PlainVoidWork<'a> {
+    Expr(&'a CoreExpr),
+    FnDef(&'a CoreFunction),
+    ClassDef(&'a CoreClass),
+}
+
+const VOID_ARG: &str = "an argument";
+const VOID_KEYWORD_ARG: &str = "a keyword argument";
+const VOID_OPERAND: &str = "an operand";
+const VOID_VARIABLE: &str = "the value of a variable";
+const VOID_RESULT_HINT: &str = "; to give none, write `=> ?void`";
+
+/// Checks that the word `void` isn't written where a value is required: as an argument, an
+/// operand, the value of a variable, an unmarked result, and so on. Any such `void` is sure to be
+/// an error at run time. Reports the first in the order of the text. This is only for a program
+/// which was parsed from text.
+fn check_core_plain_voids(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+    let mut found = PlainVoids::default();
+    let mut stack = vec![PlainVoidWork::Expr(&program.body)];
+    while let Some(item) = stack.pop() {
+        match item {
+            PlainVoidWork::FnDef(f) => {
+                // With a result guard, the parser has seen to it.
+                if f.result_guard.is_none() && !f.result_opt {
+                    found.check(&f.expr, "the result of this function", VOID_RESULT_HINT);
+                }
+                stack.push(PlainVoidWork::Expr(&f.expr));
+            }
+            PlainVoidWork::ClassDef(c) => {
+                found.check(&c.superclass, "a class's superclass", "");
+                stack.push(PlainVoidWork::Expr(&c.superclass));
+                stack.push(PlainVoidWork::FnDef(&c.instance_constructor));
+                stack.push(PlainVoidWork::FnDef(&c.static_constructor));
+                let funcs = c
+                    .instance_methods
+                    .iter()
+                    .chain(&c.instance_funcs)
+                    .chain(&c.static_methods)
+                    .chain(&c.static_funcs);
+                stack.extend(funcs.map(PlainVoidWork::FnDef));
+            }
+            PlainVoidWork::Expr(expr) => {
+                found.check_in(expr);
+                match expr {
+                    CoreExpr::Block(b) => {
+                        stack.extend(b.vars.iter().map(|v| PlainVoidWork::Expr(&v.expr)));
+                        stack.extend(b.funcs.iter().map(|def| match def {
+                            CoreBlockDef::Function(f) => PlainVoidWork::FnDef(f),
+                            CoreBlockDef::Class(c) => PlainVoidWork::ClassDef(c),
+                        }));
+                        stack.extend(b.statements.iter().map(|st| match st {
+                            CoreBlockStmt::VarSet(vs) => PlainVoidWork::Expr(&vs.expr),
+                            CoreBlockStmt::Expr(e) => PlainVoidWork::Expr(e),
+                        }));
+                        stack.extend(b.result.iter().map(|e| PlainVoidWork::Expr(e)));
+                    }
+                    CoreExpr::Try(t) => {
+                        stack.push(PlainVoidWork::Expr(&t.body));
+                        stack.extend(t.handler.iter().map(|e| PlainVoidWork::Expr(e)));
+                        stack.extend(t.finally_expr.iter().map(|e| PlainVoidWork::Expr(e)));
+                    }
+                    CoreExpr::Function(f) => stack.push(PlainVoidWork::FnDef(f)),
+                    CoreExpr::Class(c) => stack.push(PlainVoidWork::ClassDef(c)),
+                    other => push_core_expr_children(other, &mut stack, PlainVoidWork::Expr),
+                }
+            }
+        }
+    }
+    match found.first {
+        None => Ok(()),
+        Some(PlainVoid {
+            use_desc,
+            hint,
+            span,
+        }) => Err(make_problem(
+            format!("Cannot use an expression which produces `void` as {use_desc}{hint}."),
+            Some(span),
+            None,
+        )),
+    }
+}
+
+impl<'a> PlainVoids<'a> {
+    /// Notes an expression which is where a value is required, if it's `void`.
+    fn check(&mut self, expr: &'a CoreExpr, use_desc: &'static str, hint: &'static str) {
+        // `void` is the block with nothing in it.
+        if let CoreExpr::Block(b) = expr
+            && b.statements.is_empty()
+            && b.vars.is_empty()
+            && b.funcs.is_empty()
+            && b.result.is_none()
+            && b.breaker_name.is_none()
+            && let Some(span) = &b.span
+            && self
+                .first
+                .as_ref()
+                .is_none_or(|first| span.start < first.span.start)
+        {
+            self.first = Some(PlainVoid {
+                use_desc,
+                hint,
+                span,
+            });
+        }
+    }
+
+    /// Checks what is directly in an expression.
+    fn check_in(&mut self, expr: &'a CoreExpr) {
+        match expr {
+            CoreExpr::Block(b) => {
+                for v in b.vars.iter().filter(|v| !v.opt) {
+                    self.check(&v.expr, VOID_VARIABLE, "");
+                }
+                for st in &b.statements {
+                    if let CoreBlockStmt::VarSet(vs) = st
+                        && !vs.opt
+                    {
+                        self.check(&vs.expr, VOID_VARIABLE, "");
+                    }
+                }
+                if let Some(result) = &b.result
+                    && !b.result_opt
+                {
+                    self.check(result, "the result of this block", VOID_RESULT_HINT);
+                }
+            }
+            CoreExpr::Call(c) => self.check_call(c),
+            CoreExpr::GuardCheck(gc) => {
+                if gc.guard.optional().is_none() {
+                    self.check(&gc.expr, "the value which a guard checks", "");
+                }
+            }
+            CoreExpr::If(i) => self.check(&i.test, "a test", ""),
+            CoreExpr::Throw(t) => self.check(&t.problem, "the problem of a `throw`", ""),
+            _ => {}
+        }
+    }
+
+    /// Checks what is directly in a call.
+    fn check_call(&mut self, call: &'a CoreCall) {
+        let CoreExpr::Message(message) = &*call.message else {
+            let use_desc = match made_call_name(&call.message) {
+                Some(name) => void_receiver_use(name),
+                None => "the receiver of an applied message",
+            };
+            self.check(&call.target, use_desc, "");
+            self.check(&call.message, "a message to apply", "");
+            return;
+        };
+        let name = message.name.as_ascii().unwrap_or("");
+
+        if matches!(&*call.target, CoreExpr::Intrinsics) {
+            let use_desc = match name {
+                "interpolate" => {
+                    for hole in message.args.iter().skip(1) {
+                        self.note_hole(hole);
+                    }
+                    return;
+                }
+                "record" if self.holes.contains(&std::ptr::from_ref(call)) => return,
+                "record" => VOID_KEYWORD_ARG,
+                // An operator's operands. (A spread's is checked with what it's in.)
+                _ if name.starts_with("infix ") => VOID_OPERAND,
+                _ => VOID_ARG,
+            };
+            for arg in &message.args {
+                self.check(arg, use_desc, "");
+            }
+            return;
+        }
+
+        self.check(&call.target, void_receiver_use(name), "");
+        let (use_desc, hint) = match &*call.target {
+            CoreExpr::VarRef(v) if name == "break" => match v.name.as_ascii() {
+                Some("break return") => ("the value of a `return`", "; to give none, leave it out"),
+                Some(n) if n.starts_with("break ") => {
+                    ("the value of a `break`", "; to give none, leave it out")
+                }
+                _ => (VOID_ARG, ""),
+            },
+            _ => match name {
+                "op []" => ("a bracket key", ""),
+                "op [..]" | "op [..!]" => ("a slice bound", ""),
+                _ => (VOID_ARG, ""),
+            },
+        };
+        for arg in &message.args {
+            self.check(arg, use_desc, hint);
+        }
+        for (_, value) in &message.keywords {
+            self.check(value, VOID_KEYWORD_ARG, "");
+        }
+    }
+
+    /// Notes the calls which make the record of a template's hole, and the record of the hole's
+    /// keywords, which is in it.
+    fn note_hole(&mut self, expr: &CoreExpr) {
+        // The record's own node, and then those in it: at most the hole's, its keywords', and the
+        // pieces of each.
+        let mut waiting = vec![expr];
+        while let Some(expr) = waiting.pop() {
+            let CoreExpr::Call(call) = expr else {
+                continue;
+            };
+            let CoreExpr::Message(message) = &*call.message else {
+                continue;
+            };
+            if matches!(&*call.target, CoreExpr::Intrinsics) {
+                self.holes.insert(std::ptr::from_ref(&**call));
+                for pair in message.args.chunks_exact(2) {
+                    if let CoreExpr::Literal(key) = &pair[0]
+                        && let Value::Symbol(key) = &key.value
+                        && key.as_atom().as_ascii() == Some("keywords")
+                    {
+                        waiting.push(&pair[1]);
+                    }
+                }
+            } else if message.name.as_ascii() == Some("overlay") {
+                waiting.extend(&message.args);
+            }
+        }
+    }
+}
+
+/// Returns the name of the method which a call calls, whose message is made as it runs, given the
+/// message's expression, or `None` if the call is of a message which is applied.
+fn made_call_name(message: &CoreExpr) -> Option<&str> {
+    let CoreExpr::Call(call) = message else {
+        return None;
+    };
+    if call.span.is_some() || !matches!(&*call.target, CoreExpr::Intrinsics) {
+        return None;
+    }
+    let CoreExpr::Message(making) = &*call.message else {
+        return None;
+    };
+    if making.name.as_ascii() != Some("message") {
+        return None;
+    }
+    match making.args.first()? {
+        CoreExpr::Literal(name) => match &name.value {
+            Value::Symbol(name) => Some(name.as_atom().as_ascii().unwrap_or("")),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Returns what the target of a call of a method is.
+fn void_receiver_use(name: &str) -> &'static str {
+    match name {
+        "op !" | "op +" | "op -" | "op ~" => VOID_OPERAND,
+        "op ()" => "the receiver of a call",
+        "op []" => "the receiver of a bracket form",
+        "op [..]" | "op [..!]" => "the receiver of a slice form",
+        "op new" => "the class of a `new`",
+        _ if name.starts_with("get ") => "the receiver of a getter call",
+        _ => "the receiver of a method call",
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3594,6 +3879,53 @@ export class Box {
         handle
             .join()
             .expect("1 MiB thread finished without stack overflow");
+    }
+
+    #[test]
+    fn reports_void_where_a_value_is_required() {
+        for (src, expected) in [
+            ("1 + void", "1:5: @an operand."),
+            ("f(void, void)", "1:3: @an argument."),
+            ("f(g(void), void)", "1:5: @an argument."),
+            ("f(1, k: (void))", "1:10: @a keyword argument."),
+            ("(void).a", "1:2: @the receiver of a getter call."),
+            ("(void)(?a)", "1:2: @the receiver of a call."),
+            ("(void)(*a)", "1:2: @the receiver of an applied message."),
+            ("unused const a = void", "1:18: @the value of a variable."),
+            (
+                "=> void",
+                "1:4: @the result of this block; to give none, write `=> ?void`.",
+            ),
+            (
+                "fn () => void",
+                "1:10: @the result of this function; to give none, write `=> ?void`.",
+            ),
+            (
+                "fn () { return void }",
+                "1:16: @the value of a `return`; to give none, leave it out.",
+            ),
+            ("void && a", "1:1: @a test."),
+            ("`${f(void)}`", "1:6: @an argument."),
+        ] {
+            let err = check_eval(src).unwrap_err();
+            let message = "Cannot use an expression which produces `void` as ";
+            let expected = format!("t:{}", expected.replace('@', message));
+            assert_eq!(err.to_string(), expected, "{src}");
+        }
+        for src in [
+            "void",
+            "=> ?void",
+            "fn () => ?void",
+            "fn () :: ?Int => void",
+            "fn () { return ?void }",
+            "[?void, void?, void ?? 1, (void :: ?Int)?]",
+            "[true ? void : 1]",
+            "unused const ?a = void",
+            "`${void}`",
+            "`${1, minWidth: void}`",
+        ] {
+            check_eval(src).unwrap_or_else(|e| panic!("{src}: {e}"));
+        }
     }
 
     #[test]

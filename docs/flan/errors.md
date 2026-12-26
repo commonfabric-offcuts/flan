@@ -331,7 +331,8 @@ Three kinds of errors come later than that:
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and
-  variables. These are looked for once the program has no other syntax error.
+  variables, and that the word `void` is not where a value is required. These
+  are looked for once the program has no other syntax error.
 
 ### `Expected` and `Unexpected token`
 
@@ -657,6 +658,21 @@ Each of these is located at the start of the offending token.
 * ``Cannot use a `[` after `#char`: write `#char(<value>)`.`` -- A
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax)
   whose content is in brackets. Located at the `[`.
+* ``Cannot use an expression which produces `void` as <use>.`` -- In a program,
+  the word `void` where a value is required (see [producing
+  `void`](./evaluation.md#producing-void)). Located at the `void`. _use_ says
+  what the value is for: `an argument`, `a keyword argument`, `an operand`, `a
+  bracket key`, or `a slice bound`; `the receiver of a call` (or of `a method
+  call`, `a getter call`, `a bracket form`, `a slice form`, or `an applied
+  message`), or ``the class of a `new` ``; `a message to apply`; `a test`, of an
+  `if`, a `while`, a `?:`, or an `&&` or `||`; `the value of a variable`; `a
+  class's superclass`; `the value which a guard checks`; or ``the problem of a
+  `throw` ``. For `the result of this block` and `the result of this function`,
+  the message ends with ``; to give none, write `=> ?void`.``, and for ``the
+  value of a `break` `` and ``the value of a `return` ``, with `; to give none,
+  leave it out.` In the parts of a literal form, _use_ is what an [impossible
+  literal](./expressions.md#expressions)'s error has. Any other expression which
+  produces `void` there is the runtime error [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
   -- A `char` whose content is a literal `string` or `symbol` of none, or of
   more than one. Located at it. One which a program makes as it runs is the

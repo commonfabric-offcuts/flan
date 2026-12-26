@@ -268,9 +268,10 @@ A **`return`** ends a call of the innermost function around it at once: `return`
 alone with `void`, <code>return <i>expression</i></code> with the expression's
 value, and <code>return ?<i>operand</i></code> with the operand's value, or
 `void` where it produces `void`. A value which produces `void` is an error, as
-for any argument: `return void` is one, like `return f()` where `f` gives no
-value (`return ?void` is legal, and says what `return` alone says). What a call
-gives by a `return` is up to that `return`, and to the function's [result
+for any argument: a runtime error for `return f()`, where `f` gives no value,
+and a [syntax error](./evaluation.md#producing-void) for `return void`.
+(`return ?void` is legal, and says what a `return` with no value says.) What a
+call gives by a `return` is up to that `return`, and to the function's [result
 guard](#result-guards) if it has one. Nothing which the `return` leaves has a
 say in it, a `=>` which must give a value included: a call of the function
 `fn (x) => x ? (return) : 1` produces `void` where `x` is `true`.

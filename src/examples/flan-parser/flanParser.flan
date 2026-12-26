@@ -4478,6 +4478,196 @@ fn checkResults(program :: Pickle) :: void {
 }
 
 ---
+Gets the name of the method which a call calls.
+
+* args:
+  * message: The node of its message.
+* returns: The name; or `void` for one with an applied message.
+---
+fn methodOf(message :: Pickle) :: ?Symbol {
+  if (message.tag == @core.flan.ast.Message@1) {
+    return message.payload[@name]
+  }
+
+  // One which is made as it runs has no span, and one which is applied has.
+  return ?(message.payload[@span]? ? void : madeName(message))
+}
+
+---
+Gets what the target of a call is, as a message about it says.
+
+* args:
+  * name: The name of the method which is called.
+* returns: What it is.
+---
+fn receiverUse(name :: Symbol) :: String => (
+  {
+    "op !":     "an operand",
+    "op ()":    "the receiver of a call",
+    "op +":     "an operand",
+    "op -":     "an operand",
+    "op [..!]": "the receiver of a slice form",
+    "op [..]":  "the receiver of a slice form",
+    "op []":    "the receiver of a bracket form",
+    "op new":   "the class of a `new`",
+    "op ~":     "an operand"
+  }[name] ?? (name.string.startsWithSeq("get ")
+    ? "the receiver of a getter call"
+    : "the receiver of a method call"))
+
+---
+Checks that the word `void`, in parentheses or not, is not written where a value
+is required: as an argument, an operand, the value of a variable, an unmarked
+result, and so on. Stops at the first in the text. What a template's hole has is
+passed over, as that is for the interpolator.
+
+* args:
+  * program: The program's node.
+---
+fn checkVoids(program :: Pickle) :: void {
+  let ?first = void
+
+  fn check(node :: Pickle, use :: String, hint :: ?String) :: void {
+    if (isVoidNode(node)) {
+      const ?start = node.payload[@span][@start]
+
+      if (start? && ((first? ? first[@start] : start + 1) > start)) {
+        first = { hint: hint ?? "", :start, :use }
+      }
+    }
+  }
+
+  // Gets the items of what is in the record of a template's hole, whose own
+  // values are not checked, and nor are those of the record of its keywords.
+  fn partsOfHole(node :: Pickle, item :: Record) :: Array {
+    const payload = node.payload
+    const isCall  = ((node.tag == @core.flan.ast.Call@1)
+      && (payload[@message].tag == @core.flan.ast.Message@1))
+    const name    = isCall ? payload[@message].payload[@name] : @none
+
+    if ((name != @record) && (name != @overlay)) {
+      return itemsOf([node], item[@scope], sharedOf(item))
+    }
+
+    const args = payload[@message].payload[@args]
+
+    return [].concat(...args.map(fn (i, arg) {
+      const isRecord = ((name == @overlay)
+        || (((i % 2) == 1) && (args[i - 1].payload[@value] == @keywords)))
+
+      return (isRecord
+        ? partsOfHole(arg, item)
+        : itemsOf([arg], item[@scope], sharedOf(item)))
+    }))
+  }
+
+  // Checks what is directly in a call, and gets the items of what is in it.
+  fn partsOfCall(item :: Record) :: Array {
+    const payload = item[@node].payload
+    const target  = payload[@target]
+    const message = payload[@message]
+    const ?name   = methodOf(message)
+
+    if (message.tag != @core.flan.ast.Message@1) {
+      check(target,
+        (name? ? receiverUse(name) : "the receiver of an applied message"))
+      check(message, "a message to apply")
+      return partsOf(item)
+    }
+
+    const args = message.payload[@args]
+
+    if (target.tag == @core.flan.ast.Intrinsics@1) {
+      if (name == @interpolate) {
+        return [].concat(...args.map(fn (-, arg) => partsOfHole(arg, item)))
+      }
+
+      const use = ((name == @record)
+        ? "a keyword argument"
+        : name.string.startsWithSeq("infix ") ? "an operand" : "an argument")
+
+      args.forEach(fn (-, arg) { check(arg, use) })
+      return partsOf(item)
+    }
+
+    check(target, receiverUse(name))
+
+    const isEscape = ((name == @break)
+      && (target.tag == @core.flan.ast.VarRef@1)
+      && target.payload[@name].string.startsWithSeq("break "))
+    const word     = ((isEscape && (target.payload[@name] == @"break return"))
+      ? "return"
+      : "break")
+    const use      = (isEscape
+      ? `the value of a $`${word}$``
+      : { "op [..!]": "a slice bound", "op [..]": "a slice bound",
+        "op []": "a bracket key" }[name] ?? "an argument")
+    const keywords = message.payload[@keywords] ?? []
+
+    args.forEach(fn (-, arg) {
+      check(arg, use, ?(isEscape ? "; to give none, leave it out" : void))
+    })
+    keywords.forEach(fn (i, value) {
+      if ((i % 2) == 1) {
+        check(value, "a keyword argument")
+      }
+    })
+    return partsOf(item)
+  }
+
+  const noResult = "; to give none, write `=> ?void`"
+
+  walk({ node: program, scope: {} }, fn (item) {
+    const node    = item[@node]
+    const tag     = node.tag
+    const payload = node.payload
+
+    if (tag == @core.flan.ast.Call@1) {
+      return partsOfCall(item)
+    } else if (tag == @core.flan.ast.Block@1) {
+      // A variable's definition is not visited by itself.
+      (payload[@vars] ?? []).forEach(fn (-, var) {
+        if (!var.payload[@opt]?) {
+          check(var.payload[@expr], "the value of a variable")
+        }
+      })
+
+      if (payload[@result]? && !payload[@resultOpt]?) {
+        check(payload[@result], "the result of this block", noResult)
+      }
+    } else if (tag == @core.flan.ast.VarSet@1) {
+      if (!payload[@opt]?) {
+        check(payload[@expr], "the value of a variable")
+      }
+    } else if (tag == @core.flan.ast.Class@1) {
+      check(payload[@superclass], "a class's superclass")
+    } else if (tag == @core.flan.ast.Function@1) {
+      // With a result guard, the parser has seen to it.
+      if (!payload[@resultGuard]? && !payload[@resultOpt]?) {
+        check(payload[@expr], "the result of this function", noResult)
+      }
+    } else if (tag == @core.flan.ast.GuardCheck@1) {
+      if (payload[@guard].tag != @core.flan.ast.OptionalGuard@1) {
+        check(payload[@expr], "the value which a guard checks")
+      }
+    } else if (tag == @core.flan.ast.If@1) {
+      check(payload[@test], "a test")
+    } else if (tag == @core.flan.ast.Throw@1) {
+      check(payload[@problem], "the problem of a `throw`")
+    }
+
+    return partsOf(item)
+  })
+
+  if (first?) {
+    stop(
+      `Cannot use an expression which produces $`void$` as ${
+        first[@use]}${first[@hint]}.`,
+      first[@start])
+  }
+}
+
+---
 Checks that no declaration of a variable uses the variable in its own guard or
 expression.
 
@@ -6572,6 +6762,7 @@ class Parser {
 
     checkLoopEscapes(program)
     checkResults(program)
+    checkVoids(program)
 
     if (classProblem?) {
       stopFor(classProblem)

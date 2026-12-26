@@ -1,0 +1,28 @@
+import { debug } from core:dataFormats
+
+// Each of these may be `void`, so none is an error.
+fn f(...args) => args.length
+fn none() => ?void
+fn guarded() :: ?Int => void
+fn braced() { => ?void }
+fn returned() { return ?void }
+fn ended() { return }
+const x           = true
+const ?a          = void
+const b :: ?Int   = void
+let ?c            = 1
+let ?d
+const r           = {}
+
+c = ?void
+void
+(void)
+x ? void : void
+
+[
+  none()?, guarded()?, braced()?, returned()?, ended()?, a?, b?, c?, d?,
+  f(?void), f(1, ?void, 2), [?void], { a: ?void }, [(1): ?void], void ?? 1,
+  (r[@a] ?? void)?, void?, (void)?, (void :: ?Int)?, (x ? void : 1)?,
+  (block k { break k })?, (block k { break k ?void })?, `a${?void}b`,
+  (if (x) { => ?void } else { => 1 }) ?? 2
+].forEach(fn (-, value) { debug.write(stdout, value, layout: @compact) })

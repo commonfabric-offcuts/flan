@@ -1,0 +1,98 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+// The error of each program, which is one of its syntax, so that nothing of it
+// runs. A line here is a program.
+fn errorOf(text :: String) :: String {
+  try {
+    flanCode.parse(text)
+    return "none"
+  } catch (e) {
+    return messageOf(e)
+  }
+}
+
+"""
+  => void
+  fn () => void
+  fn () { => void }
+  fn () :: ?Int { => void }
+  fn () => { => (void) }
+  fn () :: Int => void
+  fn () { return void }
+  fn () { return (void) }
+  fn () :: ?Int { return void }
+  fn () :: Int { return void }
+  [block k { break k void }]
+  [while (true) { break void }]
+  [{ => void }]
+  [if (x) { => void } else { => 1 }]
+  [try { => 1 } catch { => void }]
+  f(void)
+  f((void))
+  f(1, void, 2)
+  f(k: void)
+  f(?1, void)
+  f(...[1], void)
+  f(k: ?1, j: void)
+  f((x): void)
+  f(void, ...: {})
+  x.f(void)
+  x."op []"(void)
+  new C(void)
+  new C(k: void)
+  x[void]
+  x[void..]
+  x[1..void]
+  x[..!void]
+  f(*void)
+  (void).x
+  (void).x()
+  (void)[1]
+  (void)[1..2]
+  (void)()
+  (void)(?1)
+  (void)(*x)
+  (void)(*#.m())
+  new (void)()
+  void + 1
+  1 + void
+  1 + (void) * 2
+  void ** 2
+  1 << void
+  void == 1
+  1 :<: void
+  void as Int
+  1 instanceof void
+  -void
+  !(void)
+  void && true
+  x || void
+  void ? 1 : 2
+  if (void) {}
+  while (void) {}
+  const a = void; a
+  let a = void; a
+  let a = 1; a = void; a
+  let ?a = 1; a = void; a?
+  let a = 1; a += void; a
+  class { const a = void; public g() => a }
+  class { static let a = void; static public g() => a }
+  class { let a; constructor() { a = void }; public g() => a }
+  class A extends (void) {}; A
+  class extends A { constructor() { super(void) } }
+  class extends A { public g() => super.g(void) }
+  throw void
+  throw { void }
+  throw { x, cause: void }
+  void :: Int
+  (void) :: Int
+  `${f(void)}`
+  if (false) { void + 1 }
+  fn () => [void + 1]
+  f(g(void), void)
+  f(void) + void
+  void + 1 2
+  -""".split("\n").forEach(fn (-, text) {
+  stdout.printStr(`${text}\n  ${errorOf(text)}\n`)
+})

@@ -90,10 +90,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read '(void)[0]'
+$ fvi --no-read '(stdout.printStr(""))[0]'
 --
 stderr:
-(program):1:1-9: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(program):1:1-24: Cannot use an expression which produces `void` as the receiver of a bracket form.
 --
 exit 1
 

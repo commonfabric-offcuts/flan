@@ -3200,7 +3200,7 @@ class NoLoc {
 }
 class BadLoc {
   public "get location"() => [][@x]
-  public readSome(unused n) => void
+  public readSome(unused n) => ?void
 }
 => {
   badLoc:      new BadLoc(),
@@ -4259,7 +4259,7 @@ class NoLoc {
 class Other {}
 class ThrowsObjLacksLoc {
   public "get location"() => (new Other()).location
-  public readSome(unused max) => void
+  public readSome(unused max) => ?void
 }
 => {
   log:      fn () => log,

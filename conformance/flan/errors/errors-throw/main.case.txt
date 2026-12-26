@@ -110,9 +110,9 @@ exit 1
 $ fvi --no-read 'throw void'
 --
 stderr:
-(program):1:7-10: Cannot use an expression which produces `void` as the problem of a `throw`.
+(program):1:7: Cannot use an expression which produces `void` as the problem of a `throw`.
 --
-exit 1
+exit 2
 
 $ fvi --no-read 'throw { #a@1(1), cause: 5 }'
 --

@@ -136,11 +136,18 @@ give produces `void` too.
   argument spread; as a guard, what a [guard check](./guards.md#guard-checks)
   checks, a test, a `throw`'s problem, or a class's superclass; and as the value
   of a `const`, a `let`, an assignment (of an instance or a static variable
-  among them), or an escape, or an unmarked result. (`void` itself, as a part of
-  a literal, is a [syntax error](./expressions.md#expressions).) It does not
+  among them), or an escape, or an unmarked result. It does not
   make a hole or remove an entry: those are written `hole` and `delete` (so
   `[hole]` has a hole and `[void]` is the error, and `{ a: delete }` has no `a`
   and `{ a: void }` is the error).
+* The word `void` itself, in parentheses or not, is a syntax error in any of
+  those places, since it would always be an error at run time there: `f(void)`,
+  `void + 1`, `const x = void`, `=> void`, `return void`. To give no value on
+  purpose, mark the place with a `?`, as below, or leave the value out:
+  `=> ?void`, `return`. Only the word itself is checked before the program runs.
+  So `f(c ? 1 : void)` is a runtime error, if `c` is `false`. The value and the
+  options of a [template](./templates.md)'s hole are not checked this way
+  either: `` `${void}` `` is a runtime error.
 * A [`void` wrangler](./operators.md#the-void-wrangler) gives an expression
   which may
   produce `void` an alternative: `a ?? b` is what `a` produces, or else

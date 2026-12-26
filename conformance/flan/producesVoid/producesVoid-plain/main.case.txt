@@ -1,0 +1,279 @@
+#
+# The word `void`, in parentheses or not, where a value is required. It would
+# always be an error at run time there, so it is a syntax error, located at the
+# `void`. Of several, the first in the text is reported.
+#
+
+$ flan errors.flan
+=> void
+  (text):1:4: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+fn () => void
+  (text):1:10: Cannot use an expression which produces `void` as the result of this function; to give none, write `=> ?void`.
+fn () { => void }
+  (text):1:12: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+fn () :: ?Int { => void }
+  (text):1:20: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+fn () => { => (void) }
+  (text):1:16: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+fn () :: Int => void
+  (text):1:14: Cannot use `=>` without a value in this function.
+fn () { return void }
+  (text):1:16: Cannot use an expression which produces `void` as the value of a `return`; to give none, leave it out.
+fn () { return (void) }
+  (text):1:17: Cannot use an expression which produces `void` as the value of a `return`; to give none, leave it out.
+fn () :: ?Int { return void }
+  (text):1:24: Cannot use an expression which produces `void` as the value of a `return`; to give none, leave it out.
+fn () :: Int { return void }
+  (text):1:16: Cannot use `return` without a value in this function.
+[block k { break k void }]
+  (text):1:20: Cannot use an expression which produces `void` as the value of a `break`; to give none, leave it out.
+[while (true) { break void }]
+  (text):1:23: Cannot use an expression which produces `void` as the value of a `break`; to give none, leave it out.
+[{ => void }]
+  (text):1:7: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+[if (x) { => void } else { => 1 }]
+  (text):1:14: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+[try { => 1 } catch { => void }]
+  (text):1:26: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
+f(void)
+  (text):1:3: Cannot use an expression which produces `void` as an argument.
+f((void))
+  (text):1:4: Cannot use an expression which produces `void` as an argument.
+f(1, void, 2)
+  (text):1:6: Cannot use an expression which produces `void` as an argument.
+f(k: void)
+  (text):1:6: Cannot use an expression which produces `void` as a keyword argument.
+f(?1, void)
+  (text):1:7: Cannot use an expression which produces `void` as an argument.
+f(...[1], void)
+  (text):1:11: Cannot use an expression which produces `void` as an argument.
+f(k: ?1, j: void)
+  (text):1:13: Cannot use an expression which produces `void` as a keyword argument.
+f((x): void)
+  (text):1:8: Cannot use an expression which produces `void` as a keyword argument.
+f(void, ...: {})
+  (text):1:3: Cannot use an expression which produces `void` as an argument.
+x.f(void)
+  (text):1:5: Cannot use an expression which produces `void` as an argument.
+x."op []"(void)
+  (text):1:11: Cannot use an expression which produces `void` as a bracket key.
+new C(void)
+  (text):1:7: Cannot use an expression which produces `void` as an argument.
+new C(k: void)
+  (text):1:10: Cannot use an expression which produces `void` as a keyword argument.
+x[void]
+  (text):1:3: Cannot use an expression which produces `void` as a bracket key.
+x[void..]
+  (text):1:3: Cannot use an expression which produces `void` as a slice bound.
+x[1..void]
+  (text):1:6: Cannot use an expression which produces `void` as a slice bound.
+x[..!void]
+  (text):1:6: Cannot use an expression which produces `void` as a slice bound.
+f(*void)
+  (text):1:4: Cannot use an expression which produces `void` as a message to apply.
+(void).x
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a getter call.
+(void).x()
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a method call.
+(void)[1]
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a bracket form.
+(void)[1..2]
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a slice form.
+(void)()
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a call.
+(void)(?1)
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a call.
+(void)(*x)
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of an applied message.
+(void)(*#.m())
+  (text):1:2: Cannot use an expression which produces `void` as the receiver of a method call.
+new (void)()
+  (text):1:6: Cannot use an expression which produces `void` as the class of a `new`.
+void + 1
+  (text):1:1: Cannot use an expression which produces `void` as an operand.
+1 + void
+  (text):1:5: Cannot use an expression which produces `void` as an operand.
+1 + (void) * 2
+  (text):1:6: Cannot use an expression which produces `void` as an operand.
+void ** 2
+  (text):1:1: Cannot use an expression which produces `void` as an operand.
+1 << void
+  (text):1:6: Cannot use an expression which produces `void` as an operand.
+void == 1
+  (text):1:1: Cannot use an expression which produces `void` as an operand.
+1 :<: void
+  (text):1:7: Cannot use an expression which produces `void` as an operand.
+void as Int
+  (text):1:1: Cannot use an expression which produces `void` as an operand.
+1 instanceof void
+  (text):1:14: Cannot use an expression which produces `void` as an operand.
+-void
+  (text):1:2: Cannot use an expression which produces `void` as an operand.
+!(void)
+  (text):1:3: Cannot use an expression which produces `void` as an operand.
+void && true
+  (text):1:1: Cannot use an expression which produces `void` as a test.
+x || void
+  (text):1:6: Cannot use an expression which produces `void` as a test.
+void ? 1 : 2
+  (text):1:1: Cannot use an expression which produces `void` as a test.
+if (void) {}
+  (text):1:5: Cannot use an expression which produces `void` as a test.
+while (void) {}
+  (text):1:8: Cannot use an expression which produces `void` as a test.
+const a = void; a
+  (text):1:11: Cannot use an expression which produces `void` as the value of a variable.
+let a = void; a
+  (text):1:9: Cannot use an expression which produces `void` as the value of a variable.
+let a = 1; a = void; a
+  (text):1:16: Cannot use an expression which produces `void` as the value of a variable.
+let ?a = 1; a = void; a?
+  (text):1:17: Cannot use an expression which produces `void` as the value of a variable.
+let a = 1; a += void; a
+  (text):1:17: Cannot use an expression which produces `void` as an operand.
+class { const a = void; public g() => a }
+  (text):1:19: Cannot use an expression which produces `void` as the value of a variable.
+class { static let a = void; static public g() => a }
+  (text):1:24: Cannot use an expression which produces `void` as the value of a variable.
+class { let a; constructor() { a = void }; public g() => a }
+  (text):1:36: Cannot use an expression which produces `void` as the value of a variable.
+class A extends (void) {}; A
+  (text):1:18: Cannot use an expression which produces `void` as a class's superclass.
+class extends A { constructor() { super(void) } }
+  (text):1:41: Cannot use an expression which produces `void` as an argument.
+class extends A { public g() => super.g(void) }
+  (text):1:41: Cannot use an expression which produces `void` as an argument.
+throw void
+  (text):1:7: Cannot use an expression which produces `void` as the problem of a `throw`.
+throw { void }
+  (text):1:9: Cannot use an expression which produces `void` as the problem of a `throw`.
+throw { x, cause: void }
+  (text):1:19: Cannot use an expression which produces `void` as a keyword argument.
+void :: Int
+  (text):1:1: Cannot use an expression which produces `void` as the value which a guard checks.
+(void) :: Int
+  (text):1:2: Cannot use an expression which produces `void` as the value which a guard checks.
+`${f(void)}`
+  (text):1:6: Cannot use an expression which produces `void` as an argument.
+if (false) { void + 1 }
+  (text):1:14: Cannot use an expression which produces `void` as an operand.
+fn () => [void + 1]
+  (text):1:11: Cannot use an expression which produces `void` as an operand.
+f(g(void), void)
+  (text):1:5: Cannot use an expression which produces `void` as an argument.
+f(void) + void
+  (text):1:3: Cannot use an expression which produces `void` as an argument.
+void + 1 2
+  (text):1:10: Unexpected token `2`; expected an expression operator or end of statement.
+--
+
+#
+# Nothing of the program runs.
+#
+
+$ flan --eval 'stdout.printStr("x"); f(void)'
+--
+stderr:
+(program):1:25: Cannot use an expression which produces `void` as an argument.
+--
+exit 1
+
+$ flan --eval 'try { void + 1 } catch {}'
+--
+stderr:
+(program):1:7: Cannot use an expression which produces `void` as an operand.
+--
+exit 1
+
+$ fvi --no-read '1 + void'
+--
+stderr:
+(program):1:5: Cannot use an expression which produces `void` as an operand.
+--
+exit 2
+
+#
+# Where a `void` is allowed, it is as it was.
+#
+
+$ flan legal.flan
+false
+false
+false
+false
+false
+false
+false
+false
+false
+0
+2
+[]
+{}
+[]
+1
+false
+false
+false
+false
+false
+false
+false
+"ab"
+2
+--
+
+#
+# Any other expression which produces `void` is an error at run time, even where
+# the text shows that it does.
+#
+
+$ flan --eval '1 + (true ? void : 2)'
+--
+stderr:
+(program):1:6-20: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval 'const x = {}[@a] ?? void; => x'
+--
+stderr:
+(program):1:11-24: Cannot use an expression which produces `void` as the value of a `const`.
+--
+exit 1
+
+$ flan --eval 'fn f() {}; => 1 + f()'
+--
+stderr:
+(program):1:19-21: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# So is one which a template's hole has, for its value or for an option.
+#
+
+$ flan --eval '`${void}`'
+--
+stderr:
+(program):1:4-7: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval '`${1, minWidth: void}`'
+--
+stderr:
+(program):1:17-20: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# And so is one in an AST which is given as data.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [], name: @"op -" }, target: #core.flan.ast.Block@1 { statements: [] } } }'
+--
+stderr:
+Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1

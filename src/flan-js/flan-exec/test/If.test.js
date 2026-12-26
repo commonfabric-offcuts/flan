@@ -257,7 +257,7 @@ describe('If', () => {
     });
 
     test('rejects a test which produces `void`', () => {
-      const message = messageOf(() => run('if (void) { => 2 }'),
+      const message = messageOf(() => run('if ([][0]) { => 2 }'),
         FlanRuntimeError);
 
       expect(message).toContain(

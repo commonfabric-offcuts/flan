@@ -364,14 +364,14 @@ exit 1
 $ flan --eval 'fn f(...a) => a; f(void)'
 --
 stderr:
-(program):1:20-23: Cannot use an expression which produces `void` as a call argument.
+(program):1:20: Cannot use an expression which produces `void` as an argument.
 --
 exit 1
 
 $ flan --eval 'fn f(...: k) => k; f(k: void)'
 --
 stderr:
-(program):1:25-28: Cannot use an expression which produces `void` as a keyword argument.
+(program):1:25: Cannot use an expression which produces `void` as a keyword argument.
 --
 exit 1
 

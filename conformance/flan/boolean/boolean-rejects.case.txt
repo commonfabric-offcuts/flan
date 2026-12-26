@@ -21,9 +21,9 @@ exit 1
 $ fvi --no-read 'true && void'
 --
 stderr:
-(program):1:9-12: Cannot use an expression which produces `void` as an if test.
+(program):1:9: Cannot use an expression which produces `void` as a test.
 --
-exit 1
+exit 2
 
 #
 # An operand is located as a whole, whatever it is: a block, all of it and

@@ -245,7 +245,7 @@ describe('Function', () => {
     });
 
     test('is a runtime error where a call produces `void`', () => {
-      expect(messageOf(() => run('const f = fn () => void; => f()'),
+      expect(messageOf(() => run('const f = fn () => {}[@a]; => f()'),
         FlanRuntimeError)).toMatch(
         /Cannot use an expression which produces `void` as the result of this function\./);
       expect(messageOf(
@@ -431,7 +431,7 @@ describe('Function', () => {
         expect(evaluate('(fn () { return })()')).toBeNull();
         expect(evaluate('(fn () { return ?void })()')).toBeNull();
         expect(evaluate('(fn () { return void ?? 5 })()').value).toBe(5n);
-        expect(() => evaluate('(fn () { return void })()')).toThrow(
+        expect(() => evaluate('(fn () { return {}[@a] })()')).toThrow(
           'Cannot use an expression which produces `void` as the value of a '
             + '`break` or `return`.');
       });

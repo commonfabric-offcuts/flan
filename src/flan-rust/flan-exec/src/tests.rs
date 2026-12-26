@@ -1715,32 +1715,32 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
             "program:1:40-44: Cannot use an expression which produces `void` as a keyword argument.",
         ),
         (
-            "fn f(...xs) => xs; => f(1, void)",
-            "program:1:28-31: Cannot use an expression which produces `void` as a call argument.",
+            "fn f(...xs) => xs; => f(1, {}[@a])",
+            "program:1:28-33: Cannot use an expression which produces `void` as a call argument.",
         ),
         (
-            "fn f(...xs) => xs; => f(1, ?void, void)",
-            "program:1:35-38: Cannot use an expression which produces `void` as a method argument.",
+            "fn f(...xs) => xs; => f(1, ?void, {}[@a])",
+            "program:1:35-40: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "fn f(...xs) => xs; => f(?1, void)",
-            "program:1:29-32: Cannot use an expression which produces `void` as a method argument.",
+            "fn f(...xs) => xs; => f(?1, {}[@a])",
+            "program:1:29-34: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "fn f(...xs) => xs; => f(...[1], void)",
-            "program:1:33-36: Cannot use an expression which produces `void` as a method argument.",
+            "fn f(...xs) => xs; => f(...[1], {}[@a])",
+            "program:1:33-38: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
             "fn f(...xs) => xs; => f(...{}[@a])",
             "program:1:28-33: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "fn f(...: ks) => ks; => f(k: ?void, j: void)",
-            "program:1:40-43: Cannot use an expression which produces `void` as a method argument.",
+            "fn f(...: ks) => ks; => f(k: ?void, j: {}[@a])",
+            "program:1:40-45: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "fn f(...: ks) => ks; => f(...: {}, j: void)",
-            "program:1:39-42: Cannot use an expression which produces `void` as a method argument.",
+            "fn f(...: ks) => ks; => f(...: {}, j: {}[@a])",
+            "program:1:39-44: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
             "#.m(?void, {}[@a])",
@@ -1751,12 +1751,12 @@ fn reports_void_used_descriptions_error_extents_and_styled_print_str() {
             "program:1:24-29: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
-            "[1].\"op []\"(void)",
-            "program:1:13-16: Cannot use an expression which produces `void` as a bracket key.",
+            "[1].\"op []\"({}[@a])",
+            "program:1:13-18: Cannot use an expression which produces `void` as a bracket key.",
         ),
         (
-            "[1].\"op []\"(?void, void)",
-            "program:1:20-23: Cannot use an expression which produces `void` as a method argument.",
+            "[1].\"op []\"(?void, {}[@a])",
+            "program:1:20-25: Cannot use an expression which produces `void` as a method argument.",
         ),
         (
             "fn v() {}; => v()(*#.\"get size\"())",

@@ -155,38 +155,38 @@ exit 1
 # conversion.
 #
 
-$ fvi --no-read 'fn f(a, ?e) => [a, e?]; f(1, ?void, void)'
+$ fvi --no-read 'fn f(a, ?e) => [a, e?]; f(1, ?void, stdout.printStr(""))'
 --
 stderr:
-(program):1:37-40: Cannot use an expression which produces `void` as a method argument.
+(program):1:37-55: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'fn f(...r) => r; f(?1, void)'
+$ fvi --no-read 'fn f(...r) => r; f(?1, stdout.printStr(""))'
 --
 stderr:
-(program):1:24-27: Cannot use an expression which produces `void` as a method argument.
+(program):1:24-42: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'fn f(...r) => r; f(...[1], void)'
+$ fvi --no-read 'fn f(...r) => r; f(...[1], stdout.printStr(""))'
 --
 stderr:
-(program):1:28-31: Cannot use an expression which produces `void` as a method argument.
+(program):1:28-46: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi --no-read 'fn f(:?k, :?j) => [k?, j?]; f(k: ?void, j: void)'
 --
 stderr:
-(program):1:44-47: Cannot use an expression which produces `void` as a method argument.
+(program):1:44: Cannot use an expression which produces `void` as a keyword argument.
 --
-exit 1
+exit 2
 
-$ fvi --no-read 'fn f(a, :?k) => [a, k?]; f(void, (@k): 1)'
+$ fvi --no-read 'fn f(a, :?k) => [a, k?]; f(stdout.printStr(""), (@k): 1)'
 --
 stderr:
-(program):1:28-31: Cannot use an expression which produces `void` as a method argument.
+(program):1:28-46: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -197,10 +197,10 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read '"abc"."op []"(?void, void)'
+$ fvi --no-read '"abc"."op []"(?void, stdout.printStr(""))'
 --
 stderr:
-(program):1:22-25: Cannot use an expression which produces `void` as a method argument.
+(program):1:22-40: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -241,9 +241,9 @@ exit 1
 # An argument of `super(...)` is one of a method call, `op new`.
 #
 
-$ flan --eval 'class A { constructor(-) {} }; class B extends A { constructor() { super(void) } }; => new B()'
+$ flan --eval 'class A { constructor(-) {} }; class B extends A { constructor() { super(stdout.printStr("")) } }; => new B()'
 --
 stderr:
-(program):1:74-77: Cannot use an expression which produces `void` as a method argument.
+(program):1:74-92: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1

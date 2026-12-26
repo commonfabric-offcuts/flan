@@ -662,6 +662,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * The word `void` where a value is required, as the AST analysis
+   * `PlainVoids` finds it (which composes the message, by what the value is
+   * for; see the manual's errors page).
+   *
+   * @param {string} message The message, as `PlainVoids.messageOf()` composes
+   *   it.
+   * @param {object} location Where the `void` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static plainVoid(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
    * A class's word (`public`, `static`, or `extends`) where the parser wants
    * an operand, where it begins nothing: `public` and `static` begin members
    * of a class's body only, and `extends` follows `class` or a class's name.

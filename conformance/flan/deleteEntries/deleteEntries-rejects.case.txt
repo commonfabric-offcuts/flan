@@ -39,9 +39,9 @@ exit 2
 $ fvi '[1].f(void)' < null.fval
 --
 stderr:
-(stdin): (program):1:7-10: Cannot use an expression which produces `void` as a method argument.
+(program):1:7: Cannot use an expression which produces `void` as an argument.
 --
-exit 1
+exit 2
 
 $ fvi '{ (void): 1 }' < null.fval
 --

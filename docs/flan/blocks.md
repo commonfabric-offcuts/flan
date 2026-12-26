@@ -210,8 +210,8 @@ is the value, so `break k (x)` breaks `k` with the value of `x`, and
 value is a whole expression, a `?:` included, and a keyword form without
 parentheses; a `{` there begins a record or a block expression (`break k
 { a: 1 }` breaks with the record). `void` there is an ordinary expression:
-`break k void` is an error, as any value which produces `void` is, and
-`break k void ?? 1` breaks with `1`.
+`break k void` is a [syntax error](./evaluation.md#producing-void), as `void` is
+wherever a value is required, and `break k void ?? 1` breaks with `1`.
 
 **Block names and variables.** So that a `break` followed by a name always
 reads one way, a name may not be both a `block`'s and a variable's (declared

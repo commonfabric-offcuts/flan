@@ -59,9 +59,9 @@ exit 2
 $ fvi --no-read -- '-void'
 --
 stderr:
-(program):1:1-5: Cannot use an expression which produces `void` as the receiver of a method call.
+(program):1:2: Cannot use an expression which produces `void` as an operand.
 --
-exit 1
+exit 2
 
 #
 # A sign after an operand is the binary operator (see the arithmetic cases),

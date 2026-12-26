@@ -67,7 +67,7 @@ describe('a literal whose value can be made, or may be', () => {
     '[4294967294: x]', '[(0): ?void]', '[?void]',
     '[void ?? 1]', '[(void) ?? 1]', '[void?]', '[..."ab"]', '[...{ a: 1 }]',
     '[...#0x[01]]', '{ a: 1, ("a"): 2 }', '{ a: ?void }',
-    '{ ...[{ key: @a, value: 1 }] }', 'f(void)', 'f(...[1])',
+    '{ ...[{ key: @a, value: 1 }] }', 'f(...[1])',
     '[block k {}]', '`$quote{1}`'
   ])('is no syntax error: `%s`', (text) => {
     expect(() => parse(text)).not.toThrow();

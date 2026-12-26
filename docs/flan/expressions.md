@@ -279,7 +279,7 @@ those of the [grammar](./grammar.md#grammar).
   that last one, and an array which is too long by its literal parts alone. A
   message is held to the same, `#.m(...3)`, though it is no literal as a part of
   another. So are the argument spreads, keyword spreads, and computed keywords
-  of a call, `f(...3)`, but not the rest of one, `f(void)`. The error is located
+  of a call, `f(...3)`. The error is located
   at the part, and its text is that of a runtime error for the same thing, or
   one which the syntax has (see [errors](./errors.md#syntax-errors)). A literal
   whose value can be made is no error, though it be an odd one:

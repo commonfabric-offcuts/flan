@@ -608,17 +608,17 @@ exit 1
 # the constructor alike.
 #
 
-$ flan --eval 'class A { unused const x = void }; new A()'
+$ flan --eval 'class A { unused const x = stdout.printStr("") }; new A()'
 --
 stderr:
-(program):1:28-31: Cannot use an expression which produces `void` as the value of an instance variable.
+(program):1:28-46: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1
 
-$ flan --eval 'class A { unused const x; constructor() { x = void } }; new A()'
+$ flan --eval 'class A { unused const x; constructor() { x = stdout.printStr("") } }; new A()'
 --
 stderr:
-(program):1:47-50: Cannot use an expression which produces `void` as the value of an instance variable.
+(program):1:47-65: Cannot use an expression which produces `void` as the value of an instance variable.
 --
 exit 1
 
@@ -627,17 +627,17 @@ exit 1
 # assignment in the static constructor.
 #
 
-$ flan --eval 'class A { unused static const x = void }; A'
+$ flan --eval 'class A { unused static const x = stdout.printStr("") }; A'
 --
 stderr:
-(program):1:35-38: Cannot use an expression which produces `void` as the value of a static variable.
+(program):1:35-53: Cannot use an expression which produces `void` as the value of a static variable.
 --
 exit 1
 
-$ flan --eval 'class A { unused static const x; static { x = void } }; A'
+$ flan --eval 'class A { unused static const x; static { x = stdout.printStr("") } }; A'
 --
 stderr:
-(program):1:47-50: Cannot use an expression which produces `void` as the value of a static variable.
+(program):1:47-65: Cannot use an expression which produces `void` as the value of a static variable.
 --
 exit 1
 
