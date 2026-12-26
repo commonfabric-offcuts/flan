@@ -274,13 +274,9 @@ export class PlainVoids {
   static #escapeOf(breakerName) {
     const name = breakerName.slice(Block.breakerNameOf('').length);
 
-    switch (name) {
-      case 'return': return { form: 'return', word: 'return' };
-      case 'break':  return { form: 'break',  word: 'break' };
-      default: {
-        return { form: `break ${VarRef.referenceTextOf(name)}`, word: 'break' };
-      }
-    }
+    return ((name === 'return') || (name === 'break'))
+      ? { form: name, word: name }
+      : { form: `break ${VarRef.referenceTextOf(name)}`, word: 'break' };
   }
 
   /**
