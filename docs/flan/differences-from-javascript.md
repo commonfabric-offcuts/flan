@@ -263,8 +263,11 @@ methods](./shared-methods.md#the-search-methods).
   character. A multi-line string is written between runs of three or more
   quotes, after Swift's multi-line strings.
 * A string is measured and indexed by code point: `.length` is its number
-  of code points, and `[i]` its code point at index `i`, as a string,
+  of code points, and `[i]` its code point at index `i`,
   where JavaScript counts UTF-16 code units.
+* What a string is made of is `char`s, a type of its own, where JavaScript has
+  only shorter strings: `s[0]` is `#char("a")`, and not `"a"`, so
+  `s[0] == "a"` is an error, and `s[0] == #char("a")` is what is meant.
 * A double-quoted string has no interpolation; a
   [template](#templates), in backticks, does.
 

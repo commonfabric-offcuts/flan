@@ -683,15 +683,18 @@ export final class Array extends Value {
   Each conversion takes elements of one kind. Any other element is an error, and
   so is a hole:
 
-  * `String`: Each is a string of one code point.
+  * `String`: Each is a `char`. (An array of strings is joined by
+    [`.concat()`](./String.flan#concat): `"".concat(...array)`.)
   * `Blob`: Each is an `int` from `0` through `255`.
   * `Record`: Each is a record of exactly two properties, `key`, a `symbol`, and
     `value`. No two have the same key.
 
   ```console
   $ flan
-  > ["a", "😀"] as String
+  > [#char("a"), #char("😀")] as String
   "a😀"
+  > "".concat(...["ab", "😀"])
+  "ab😀"
   > [1, 255] as Blob
   #0x[01ff]
   > [{ key: @a, value: 1 }] as Record
@@ -699,7 +702,7 @@ export final class Array extends Value {
     a: 1
   }
   > [1, 256] as Blob
-  (entry #4):1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
+  (entry #5):1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
   ```
 
   * args:

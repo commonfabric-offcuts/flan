@@ -222,7 +222,7 @@ export final class Intrinsics extends Object {
   $ flan
   > intrinsics.charFrom(97)
   #char("a")
-  > intrinsics.charFrom("abc"[1])
+  > intrinsics.charFrom("b")
   #char("b")
   > intrinsics.charFrom(@c)
   #char("c")

@@ -14,7 +14,8 @@ A program writes one as a literal, by a string or a symbol of just that one, as
 in `#char("a")` or `#char(@a)`, or by its number, as in `#char(0x61)`; or with
 an expression for any of those, as in `#char(n + 1)` (see [Flan
 syntax](#flan-syntax)). It also converts an `int`, a `string`, or a `symbol` to
-one with `as Char`.
+one with `as Char`. The elements of a `string` are `char`s: `"abc"[0]` is
+`#char("a")`.
 
 ## Overview and semantics
 
@@ -160,7 +161,7 @@ $ flan
 > const n = 97
 > #char(n + 1)
 #char("b")
-> #char("abc"[2])
+> #char("abc"[2..])
 #char("c")
 > #char(n - 98)
 (entry #4):1:1-13: Code point out of range: `-1`.

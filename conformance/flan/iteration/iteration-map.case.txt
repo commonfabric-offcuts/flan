@@ -3,8 +3,8 @@
 # element or property the result of `f(key, value)`, called as `forEach`
 # calls it (same order; not on holes). A `void` result leaves a record's key
 # out and makes an array's hole; for a `string` or `blob` it is an error, as
-# is a result of the wrong kind: a one-code-point `string`, and an `int` from
-# 0 to 255, respectively. A function's result is `void` only by an explicit
+# is a result other than a `char`, or than an `int` from 0 to 255,
+# respectively. A function's result is `void` only by an explicit
 # `?`, as in `=> ?d[k]`.
 #
 # Style departure: records are written out of key order to show that the
