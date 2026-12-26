@@ -279,13 +279,35 @@ JavaScript's behavior is the starting default; see the priority
   documented as that rewrite, not as a new primitive. A form is core syntax
   only where no rewrite can say what it means, as the `void` wrangler `??`
   cannot be a call of a method of an operand which produces `void`.
-* **Code which always fails.** If the text of a form shows that running it
-  always results in an error, the form is a syntax error. Examples are a
-  `return` which its function's [result
+* **Evaluation order.** The parts of a form are evaluated in the order of the
+  text, unless there is a compelling reason for another order, which the manual
+  then states. A guard after a `::` is an example (see [when a guard is
+  evaluated](../../flan/guards.md#when-a-guard-is-evaluated)): it is evaluated
+  where it falls in the text, and so before the initializer of the variable
+  which it guards. The value is checked later, once there is one.
+* **Brackets, parentheses, and braces.** Brackets are for what is, or contains,
+  many like elements: `[1, 2]`, `#0x[0102]`, `#hash[fid1: #0x[...]]`.
+  Parentheses are for one thing: `#char("a")`. Braces are for the entries of a
+  record. A pickle takes any of the three, by what its payload is. A new form
+  takes the kind which suits what it holds, whatever the other `#` forms have.
+* **Where parentheses are required.** A form needs parentheses wherever its text
+  could be parsed in more than one way, even if only one of those ways makes
+  sense. So `foo.bar() :: Int` needs none. `!foo :: Boolean` is a syntax error,
+  since the guard could be of `foo` or of `!foo`. So is `x :: Int + 1`: what
+  follows a `::` might be given operators of its own later, so `Int + 1` counts
+  as a possible parse.
+* **What is not specified is an error.** A new syntax lists the texts which it
+  takes, and any other text is a syntax error, never a text which stands for
+  itself. An error can be given a meaning later, and a text which already has a
+  meaning cannot be given another. `{ a }` is an example: the parser recognizes
+  it as a record with an entry which has no `:`, and reports an error.
+* **Code which always fails is an error too.** If the text of a form shows that
+  running it always results in an error, the form is a syntax error, and none of
+  the program runs. Examples are a `return` which its function's [result
   guard](../../flan/functions.md#result-guards) does not allow, an [impossible
   literal](../../flan/expressions.md#expressions), and the word `void` [where a
-  value is required](../../flan/evaluation.md#producing-void). New syntax
-  follows this rule too.
+  value is required](../../flan/evaluation.md#producing-void). New syntax follows
+  this rule.
 * **Binary operators.** An expression's operands are read with no binary
   operator in them, and joined by one kind of operator (see
   `#parseOperatorChain()` in `@this/flan-parse`'s `LanguageParser`), so that no
@@ -347,6 +369,19 @@ JavaScript's behavior is the starting default; see the priority
   for a key of an options record in Flan, for a property of an options
   object and an argument with a default in the implementation, and for a
   command-line option that is on or off.
+
+## Methods of like types
+
+The methods of like types are parallel, so that a function can be written which
+is generic over those types. The array-like types, which are arrays, strings,
+and `blob`s, are the main case (see [methods which types
+share](../../flan/shared-methods.md)). A method which is added to one of them,
+or changed on one, is considered for the others too, and means the same on each.
+An argument which is an element is one element of the receiver's type, as for
+`append`. An argument which is a sequence is a value of the receiver's own type,
+as for `concat`. A shortcut which suits only one type, such as an `append` of a
+whole string to a string, is not added. The tests of such a method include a
+function which is generic over the types.
 
 ## The form of an error message
 
