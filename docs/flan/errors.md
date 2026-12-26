@@ -218,11 +218,11 @@ ordinary syntax are:
   token inside the parentheses of a `quant` (its unit) or the brackets of a
   `#hash[...]` (its tag). No other token is in one: not the token after a
   pickle's tag, where its payload begins, nor the token after `#0x`, `#base64`,
-  `#quant`, `#hash`, or a message's `#.`. So `#base64 a.b` has the token `a`
-  where the `[` is required (``Unexpected token `a`; expected `[`.``), as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has
-  the name `a` and then a `.` where the `(` is required; while `{ a.b: 1 }`
-  has the one key `a.b`, which is not a valid one (``Invalid record key:
-  `a.b`.``).
+  `#char`, `#quant`, `#hash`, or a message's `#.`. So `#base64 a.b` has the
+  token `a` where the `[` is required (``Unexpected token `a`; expected `[`.``),
+  as `#T@1 a.b` has it where the payload begins, and `#.a.b()` has the name `a`
+  and then a `.` where the `(` is required; while `{ a.b: 1 }` has the one key
+  `a.b`, which is not a valid one (``Invalid record key: `a.b`.``).
 
 The base of a
 [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax) or
@@ -662,7 +662,7 @@ Each of these is located at the start of the offending token.
   written, or in a program, in decimal. Located at the number. One which a
   program makes as it runs is the runtime error
   [`CodePointOutOfRange`](#codepointoutofrange).
-* ``Char content must be an `Int` or a `String` or a `Symbol`; got a value of
+* ``Char content must be an `Int`, a `String`, or a `Symbol`; got a value of
   class `<class>`.`` -- In a program, a `char` whose content is a literal of
   another type (`#char([97])`, `#char(1.0)`). Located at the literal. One whose
   content is another expression is the runtime error

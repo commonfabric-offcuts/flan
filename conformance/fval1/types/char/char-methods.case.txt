@@ -139,3 +139,34 @@ stderr:
 (stdin): (program):1:1-4: Cannot call a value of class `Char`.
 --
 exit 1
+
+#
+# Two are equal when they are the same code point, within a value too, and an
+# array has the one which it is given in the place of another.
+#
+
+$ flan --eval '=> [#char("A") == #char("a"), [#char("A")] == [#char("a")], #char("A") :==: #char("a"), [#char("a")].map(fn (-, c) => c + 1), [#char("a")].map(fn (-, c) => c)]'
+[
+  false,
+  false,
+  false,
+  [
+    #char("b")
+  ],
+  [
+    #char("a")
+  ]
+]
+--
+
+#
+# The class has its place in the order of the built-in ones.
+#
+
+$ flan --eval 'import { Breaker, Class } from core:base; => [Breaker, Char, Class].map(fn (-, c) => c.iota.sequence - Breaker.iota.sequence)'
+[
+  0,
+  2,
+  4
+]
+--

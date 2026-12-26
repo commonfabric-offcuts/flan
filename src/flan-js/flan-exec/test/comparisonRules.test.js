@@ -26,6 +26,7 @@ const { HOLE, NULL, UNDEFINED } = ModelValue;
 const array   = ModelValue.array.bind(ModelValue);
 const blob    = ModelValue.blob.bind(ModelValue);
 const boolean = ModelValue.boolean.bind(ModelValue);
+const char    = ModelValue.char.bind(ModelValue);
 const float   = ModelValue.float.bind(ModelValue);
 const hash    = ModelValue.hash.bind(ModelValue);
 const int     = ModelValue.int.bind(ModelValue);
@@ -78,6 +79,8 @@ const VALUES = [
   array(quant('m', float(1))), array(quant('s', int(1))),
   blob(), blob(0), blob(0, 0), blob(255),
   boolean(false), boolean(true),
+  char(0), char(0x41), char(0x61), char(0xd83d), char(0xffff), char(0x1f600),
+  array(char(0x41)), array(char(0x61)), array(string('a')),
   float(-Infinity), float(-1.5), float(-0), float(0), float(5e-324), float(1),
   float(Infinity), float(NaN),
   hash('a', 255), hash('b', 0), hash('b', 0, 0), hash('b', 1),

@@ -118,6 +118,7 @@ describe('FabricClass', () => {
   ${'array'}     | ${'Array'}
   ${'blob'}      | ${'Blob'}
   ${'boolean'}   | ${'Boolean'}
+  ${'char'}      | ${'Char'}
   ${'float'}     | ${'Float'}
   ${'hash'}      | ${'Hash'}
   ${'int'}       | ${'Int'}

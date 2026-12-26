@@ -174,9 +174,9 @@ describe('LanguageValueParser', () => {
     ${'#char("ab"'}           | ${'1:7: A `char` must be one code point; got a `string` of 2 code points.'}
     ${'#char(-1)'}            | ${'1:7: Code point out of range: `-1`.'}
     ${'#char(0x110000)'}      | ${'1:7: Code point out of range: `1114112`.'}
-    ${'#char(1.0)'}           | ${'1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Float`.'}
+    ${'#char(1.0)'}           | ${'1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Float`.'}
     ${'#char(@ab)'}           | ${'1:7: A `char` must be one code point; got a `symbol` of 2 code points.'}
-    ${'#char([1])'}           | ${'1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Array`.'}
+    ${'#char([1])'}           | ${'1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.'}
   `('throws a syntax error for a `char` of a literal which makes none: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FlanSyntaxError);

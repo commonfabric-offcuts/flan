@@ -1,4 +1,4 @@
-//! The Flan interchange data model: all 14 `FabricValue` types, equality,
+//! The Flan interchange data model: all 15 `FabricValue` types, equality,
 //! total order, intra-type comparisons, structured problems, and canonical
 //! ECMA-262 float formatting.
 

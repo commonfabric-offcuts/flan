@@ -374,9 +374,14 @@ export class ProblemCatalog {
     const value  = (f) => `a value of class \`${text(f.className)}\``;
 
     // A class named with its article, as a message names a value of it
-    // (`an \`Int\``); and a list of them joined by `or`.
+    // (`an \`Int\``); and a list of them, joined as a sentence does, by `or`.
     const aClass  = (c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${text(c)}\``;
-    const classes = (names) => names.map((c) => aClass(c)).join(' or ');
+    const classes = (names) => {
+      const all  = names.map((c) => aClass(c));
+      const last = all.slice(-2).join((all.length > 2) ? ', or ' : ' or ');
+
+      return [...all.slice(0, -2), last].join(', ');
+    };
     const subject = (f) => ProblemCatalog.#subjectOf(f);
     const noun    = (n) => (n === 1n) ? 'argument' : 'arguments';
 

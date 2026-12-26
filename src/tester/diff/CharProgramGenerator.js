@@ -67,6 +67,8 @@ export class CharProgramGenerator extends BaseGenerator {
 
   /** @type {ReadonlyArray<string>} The lines which each program begins with. */
   static #PREAMBLE = Object.freeze([
+    'import { fval1 } from core:dataFormats',
+    'import { messageOf } from core:errors',
     'const c = #char("m")',
     'const n = 3',
     'const s = "a\u{1f600}\\u{d83d}"',
@@ -77,11 +79,11 @@ export class CharProgramGenerator extends BaseGenerator {
     '  try {',
     '    return f() ?? @none',
     '  } catch (e) {',
-    '    return [e.problem.tag, errors.messageOf(e)]',
+    '    return [e.problem.tag, messageOf(e)]',
     '  }',
     '}',
     '=> [',
-    '  [c, n, same(s)],'
+    '  [c, n, same(s), fval1.parse("1")],'
   ]);
 
   /** @type {ReadonlyArray<string>} The binary operators. */
@@ -169,8 +171,7 @@ export class CharProgramGenerator extends BaseGenerator {
       () => `\`<\${${next()}}|$quote{${char()}}|\${${char()}, minWidth: 3}>\``,
       () => `\`\${[${char()}, ${next()}], array: { sep: "," }}\``,
       () => `\`$${random.pick(['fval1', 'fvj1', 'json', 'debug', 'quote'])}{${next()}}\``,
-      () => 'dataFormats.fval1.parse(dataFormats.fval1.write('
-        + `[${next()}, ${char()}]))`,
+      () => `fval1.parse(\`$fval1{[${next()}, ${char()}]}\`)`,
       () => `[${next()}, ${char()}] ${random.pick(['==', ':<:', ':<=>:'])}`
         + ` [${next()}, ${char()}]`,
       () => `{ a: ${char()} }[${next()}]`,
