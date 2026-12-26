@@ -20,6 +20,7 @@ export { FabricSymbol } from '#x/FabricSymbol';
 export { FabricUndefined } from '#x/FabricUndefined';
 export { FabricUserClass } from '#x/FabricUserClass';
 export { FabricUserObject } from '#x/FabricUserObject';
+export { FormPart } from '#x/FormPart';
 export { IotaFactory } from '#x/IotaFactory';
 export { JsValueUtil } from '#x/JsValueUtil';
 export { SystemIotas } from '#x/SystemIotas';

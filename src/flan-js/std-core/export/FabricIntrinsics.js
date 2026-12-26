@@ -2,8 +2,8 @@ import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricChar,
   FabricClass, FabricFloat, FabricFunction, FabricHash, FabricInt,
   FabricMessage, FabricObject, FabricPickle, FabricQuant, FabricRecord,
-  FabricString, FabricSymbol, FabricUserClass, FabricUserObject, IotaFactory,
-  SystemIotas
+  FabricString, FabricSymbol, FabricUserClass, FabricUserObject, FormPart,
+  IotaFactory, SystemIotas
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -701,15 +701,11 @@ export class FabricIntrinsics extends FabricObject {
   _model_hashFrom(tag, blob) {
     // A program's values, so checked: what they are is not known by
     // construction.
-    if (!(tag instanceof FabricSymbol)) {
-      throw FlanRuntimeError.partWrongClass(
-        'hash tag', 'Symbol', tag.className);
-    } else if (!(blob instanceof FabricBlob)) {
-      throw FlanRuntimeError.partWrongClass(
-        'hash payload', 'Blob', blob.className);
-    }
+    FormPart.check('hash tag', tag);
+    FormPart.check('hash payload', blob);
 
-    return new FabricHash(tag, blob);
+    return new FabricHash(
+      /** @type {FabricSymbol} */ (tag), /** @type {FabricBlob} */ (blob));
   }
 
   /**
@@ -729,10 +725,9 @@ export class FabricIntrinsics extends FabricObject {
   _model_message(name, args, keywords = null) {
     // A program's values, so checked: what they are is not known by
     // construction.
-    if (!(name instanceof FabricSymbol)) {
-      throw FlanRuntimeError.partWrongClass(
-        'message name', ['Symbol'], name.className);
-    } else if (!(args instanceof FabricArray)) {
+    FormPart.check('message name', name);
+
+    if (!(args instanceof FabricArray)) {
       throw FlanRuntimeError.partWrongClass('arguments', 'Array', args.className);
     } else if ((keywords !== null) && !(keywords instanceof FabricRecord)) {
       throw FlanRuntimeError.partWrongClass(
@@ -750,9 +745,11 @@ export class FabricIntrinsics extends FabricObject {
       throw FlanRuntimeError.argsHaveHole(items.index);
     }
 
+    const symbol = /** @type {FabricSymbol} */ (name);
+
     return (keywords === null)
-      ? new FabricMessage(name, args)
-      : new FabricMessage(name, args, keywords);
+      ? new FabricMessage(symbol, args)
+      : new FabricMessage(symbol, args, keywords);
   }
 
   /**
@@ -766,12 +763,9 @@ export class FabricIntrinsics extends FabricObject {
    */
   _model_pickleFrom(tag, payload) {
     // A program's value, so checked: what it is is not known by construction.
-    if (!(tag instanceof FabricSymbol)) {
-      throw FlanRuntimeError.partWrongClass(
-        'pickle tag', ['Symbol'], tag.className);
-    }
+    FormPart.check('pickle tag', tag);
 
-    return new FabricPickle(tag, payload);
+    return new FabricPickle(/** @type {FabricSymbol} */ (tag), payload);
   }
 
   /**
@@ -786,16 +780,11 @@ export class FabricIntrinsics extends FabricObject {
   _model_quantFrom(unit, value) {
     // A program's values, so checked: what they are is not known by
     // construction.
-    if (!(unit instanceof FabricSymbol)) {
-      throw FlanRuntimeError.partWrongClass(
-        'quant unit', 'Symbol', unit.className);
-    } else if (!((value instanceof FabricInt)
-        || (value instanceof FabricFloat))) {
-      throw FlanRuntimeError.partWrongClass(
-        'quant value', ['Int', 'Float'], value.className);
-    }
+    FormPart.check('quant unit', unit);
+    FormPart.check('quant value', value);
 
-    return new FabricQuant(unit, value);
+    return new FabricQuant(/** @type {FabricSymbol} */ (unit),
+      /** @type {FabricInt|FabricFloat} */ (value));
   }
 
   /**

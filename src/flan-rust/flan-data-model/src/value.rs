@@ -12,8 +12,11 @@ use flan_util::tree::{Parts, Tree};
 use flan_util::{FlanString, FlanStringAtom};
 use num_bigint::BigInt;
 
-use crate::array::{ArrayElements, ArrayPiece, FabricArray};
+use crate::array::{
+    ArrayElements, ArrayItem, ArrayPiece, FabricArray, PairElement, pair_element_keys,
+};
 use crate::blob::FabricBlob;
+use crate::form_part::FormPart;
 use crate::message::{FabricMessage, MessageInner};
 use crate::pickle::{FabricPickle, PickleInner};
 use crate::problem::{MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
@@ -220,19 +223,8 @@ impl FabricChar {
             Value::Symbol(s) => {
                 Self::from_text(s).ok_or_else(|| wrong_length("symbol", s.code_point_len()))
             }
-            other => Err(Self::content_wrong_class(other.class_name())),
+            other => Err(FormPart::CharContent.wrong_class(other.class_name())),
         }
-    }
-
-    /// Returns the problem of content for `#char(...)` which is of a class it doesn't take.
-    pub fn content_wrong_class(class_name: &str) -> Box<Problem> {
-        Box::new(Problem::PartWrongClass {
-            part: FlanStringAtom::from("char content"),
-            expected: ["Int", "String", "Symbol"]
-                .map(FlanStringAtom::from)
-                .to_vec(),
-            class_name: FlanStringAtom::from(class_name),
-        })
     }
 
     /// Returns the code point.
@@ -448,6 +440,36 @@ impl Value {
     /// Returns this value's Flan class name (e.g., `"Int"`, `"Record"`).
     pub const fn class_name(&self) -> &'static str {
         self.value_type().class_name()
+    }
+
+    /// Checks that this value is an `array`, or converts to one as the coercion operator does it
+    /// (`x as Array`), or returns the problem which converting it would be.
+    pub fn check_converts_to_array(&self) -> Result<(), Box<Problem>> {
+        match self {
+            Self::Array(_) | Self::Blob(_) | Self::Record(_) | Self::String(_) => Ok(()),
+            _ => Err(self.not_convertible("Array")),
+        }
+    }
+
+    /// Checks that this value is a `record`, or converts to one as the coercion operator does it
+    /// (`x as Record`), or returns the problem which converting it would be.
+    pub fn check_converts_to_record(&self) -> Result<(), Box<Problem>> {
+        match self {
+            Self::Record(_) => Ok(()),
+            Self::Array(array) => pair_element_keys(array.items().map(|item| match item {
+                ArrayItem::Value { value, .. } => Ok(PairElement::of(value)),
+                ArrayItem::Holes { index, .. } => Err(index),
+            }))
+            .map(drop),
+            _ => Err(self.not_convertible("Record")),
+        }
+    }
+
+    fn not_convertible(&self, to_class_name: &str) -> Box<Problem> {
+        Box::new(Problem::NotConvertible {
+            class_name: FlanStringAtom::from(self.class_name()),
+            to_class_name: FlanStringAtom::from(to_class_name),
+        })
     }
 
     /// Returns `true` if `self` and `other` have the exact same value identity

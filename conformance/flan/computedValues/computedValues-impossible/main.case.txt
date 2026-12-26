@@ -1,0 +1,358 @@
+#
+# Literals of which no value can be made, whatever runs, since a part of one is a
+# literal itself, or `void`, and is nothing which its place takes. Each is a
+# syntax error, located at that part.
+#
+
+$ flan errors.flan
+#(3)(1)
+  (text):1:3: Pickle tag must be a `Symbol`; got a value of class `Int`.
+#("bad tag!")(1)
+  (text):1:3: Pickle tag must be a `Symbol`; got a value of class `String`.
+#(void)(1)
+  (text):1:3: Cannot use an expression which produces `void` as a method argument.
+#T@1(void)
+  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+#quant(m: "x")
+  (text):1:11: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+#quant(m: [(1)])
+  (text):1:11: Quant value must be an `Int` or a `Float`; got a value of class `Array`.
+#quant(m: void)
+  (text):1:11: Cannot use an expression which produces `void` as a method argument.
+#quant((3): 1)
+  (text):1:9: Quant unit must be a `Symbol`; got a value of class `Int`.
+#quant(("m"): 1)
+  (text):1:9: Quant unit must be a `Symbol`; got a value of class `String`.
+#quant(("m"): "x")
+  (text):1:9: Quant unit must be a `Symbol`; got a value of class `String`.
+#quant((x): "x")
+  (text):1:13: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+#quant((3): x)
+  (text):1:9: Quant unit must be a `Symbol`; got a value of class `Int`.
+#hash[fid1: "x"]
+  (text):1:13: Hash payload must be a `Blob`; got a value of class `String`.
+#hash[(3): #0x[01]]
+  (text):1:8: Hash tag must be a `Symbol`; got a value of class `Int`.
+#hash[(x): 1]
+  (text):1:12: Hash payload must be a `Blob`; got a value of class `Int`.
+#.(3)(1)
+  (text):1:4: Message name must be a `Symbol`; got a value of class `Int`.
+#.("m")(1)
+  (text):1:4: Message name must be a `Symbol`; got a value of class `String`.
+#.(void)()
+  (text):1:4: Cannot use an expression which produces `void` as a method argument.
+#.m(void)
+  (text):1:5: Cannot use an expression which produces `void` as a message argument.
+#.m(x, k: void)
+  (text):1:11: Cannot use an expression which produces `void` as a keyword argument.
+#.m(void, ...x)
+  (text):1:5: Cannot use an expression which produces `void` as a message argument.
+#.m(...3)
+  (text):1:8: Cannot convert a value of class `Int` to class `Array`.
+#.m(...[1, hole])
+  (text):1:8: Arguments must not have holes; index 1 is a hole.
+#.m(...: [1])
+  (text):1:10: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+#.m((3): 1)
+  (text):1:6: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+[void]
+  (text):1:2: Cannot use an expression which produces `void` as a method argument.
+[x, (void)]
+  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+[hole * "x"]
+  (text):1:9: Hole count must be a positive integer.
+[hole * [1]]
+  (text):1:9: Hole count must be a positive integer.
+[hole * nan]
+  (text):1:9: Hole count must be a positive integer.
+[hole * void]
+  (text):1:9: Cannot use an expression which produces `void` as a method argument.
+[hole * (-1)]
+  (text):1:10: Hole count must be a positive integer.
+[hole * (1.5)]
+  (text):1:10: Hole count must be a positive integer.
+[("a"): 2]
+  (text):1:3: Index must be an `Int`; got a value of class `String`.
+[(1.0): 2]
+  (text):1:3: Index must be an `Int`; got a value of class `Float`.
+[(-1): 2]
+  (text):1:3: An indexed entry's index must not be negative; got `-1`.
+[(-1): hole]
+  (text):1:3: An indexed entry's index must not be negative; got `-1`.
+[(-1): ?x]
+  (text):1:3: An indexed entry's index must not be negative; got `-1`.
+[(void): 1]
+  (text):1:3: Cannot use an expression which produces `void` as a method argument.
+[(0): void]
+  (text):1:7: Cannot use an expression which produces `void` as a method argument.
+[...3]
+  (text):1:5: Cannot convert a value of class `Int` to class `Array`.
+[...null]
+  (text):1:5: Cannot convert a value of class `Null` to class `Array`.
+[...@a]
+  (text):1:5: Cannot convert a value of class `Symbol` to class `Array`.
+[... ((3))]
+  (text):1:8: Cannot convert a value of class `Int` to class `Array`.
+[...void]
+  (text):1:5: Cannot use an expression which produces `void` as a method argument.
+[x, ...3, void]
+  (text):1:8: Cannot convert a value of class `Int` to class `Array`.
+{ (3): 1 }
+  (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+{ ([1]): 1 }
+  (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Array`.
+{ (void): 1 }
+  (text):1:4: Cannot use an expression which produces `void` as a method argument.
+{ (3): ?x }
+  (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+{ (3): delete }
+  (text):1:4: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+{ a: void }
+  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+{ a: x, (3): 1 }
+  (text):1:10: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+{ (x): void }
+  (text):1:8: Cannot use an expression which produces `void` as a method argument.
+{ ...3 }
+  (text):1:6: Cannot convert a value of class `Int` to class `Record`.
+{ ..."x" }
+  (text):1:6: Cannot convert a value of class `String` to class `Record`.
+{ ...[1] }
+  (text):1:6: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
+{ ...[{ key: 3, value: 1 }] }
+  (text):1:6: Cannot convert a value of class `Array` to class `Record`: the `key` of element 0 is not a `symbol`.
+{ ...[{ key: @a, value: 1 }, { key: @a, value: 2 }] }
+  (text):1:6: Cannot convert a value of class `Array` to class `Record`: elements 0 and 1 have the same `key`.
+{ ...[hole] }
+  (text):1:6: Cannot convert a value of class `Array` to class `Record`: element 0 is a hole.
+{ ...void }
+  (text):1:6: Cannot use an expression which produces `void` as a method argument.
+[[1, { a: [...3] }]]
+  (text):1:15: Cannot convert a value of class `Int` to class `Array`.
+if (false) { [...3] }
+  (text):1:18: Cannot convert a value of class `Int` to class `Array`.
+fn () => #quant(m: "x")
+  (text):1:20: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+`${[...3]}`
+  (text):1:8: Cannot convert a value of class `Int` to class `Array`.
+`${1, (3): 1}`
+  (text):1:8: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+(text):1:4: `symbol` too long: more than 1024 code points.
+--
+
+#
+# Nothing of the program runs.
+#
+
+$ flan --eval 'stdout.printStr("x"); [...3]'
+--
+stderr:
+(program):1:27: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan --eval 'try { [hole * "x"] } catch {}'
+--
+stderr:
+(program):1:15: Hole count must be a positive integer.
+--
+exit 1
+
+#
+# The first one in the text is the one reported, and a literal inside another
+# comes before the other.
+#
+
+$ flan --eval '[void, ...3]'
+--
+stderr:
+(program):1:2: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval '[void, [...3]]'
+--
+stderr:
+(program):1:12: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan --eval '[void, 1 +]'
+--
+stderr:
+(program):1:11: Unexpected token `]`; expected an expression.
+--
+exit 1
+
+#
+# An array which would be too long by what it is written with. How long an
+# expression makes it is known only as it runs.
+#
+
+$ flan --eval '[hole * (4294967296)]'
+--
+stderr:
+(program):1:10: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[x, hole * (4294967295)]'
+--
+stderr:
+(program):1:5: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[hole * (4294967295), ..."a"]'
+--
+stderr:
+(program):1:23: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[...[hole * 4294967295], x]'
+--
+stderr:
+(program):1:26: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[4294967295: 2]'
+--
+stderr:
+(program):1:2: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval '[(4294967295): hole]'
+--
+stderr:
+(program):1:3: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+$ flan --eval 'const xs = [1]; [hole * (4294967295), ...xs]'
+--
+stderr:
+(program):1:17-44: Array too long: more than 4294967295 elements.
+--
+exit 1
+
+#
+# A spread and a computed keyword among a call's arguments are the same as a
+# message's, and what else a call has is not a literal's. The index of a hole is
+# its index in the array which is spread.
+#
+
+$ flan --eval 'fn f(...a) => a; f(...3)'
+--
+stderr:
+(program):1:23: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan --eval 'fn f(...a) => a; f(1, ...[hole])'
+--
+stderr:
+(program):1:26: Arguments must not have holes; index 0 is a hole.
+--
+exit 1
+
+$ flan --eval 'fn f(...: a) => a; f(...: 3)'
+--
+stderr:
+(program):1:27: Cannot convert a value of class `Int` to class `Record`.
+--
+exit 1
+
+$ flan --eval 'fn f(...: a) => a; f((3): 1)'
+--
+stderr:
+(program):1:23: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'new Error(...void)'
+--
+stderr:
+(program):1:14: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ flan --eval 'fn f(...a) => a; f(void)'
+--
+stderr:
+(program):1:20-23: Cannot use an expression which produces `void` as a call argument.
+--
+exit 1
+
+#
+# What can be made is as it was.
+#
+
+$ flan possible.flan
+#quant(m:1)
+#quant(m:1)
+#base64[a:AQ]
+#"bad tag!"(1)
+#T@1(1)
+#.m()
+#.m(1,k:1)
+[]
+[hole*2,1]
+[hole,2]
+[]
+[]
+[1]
+[1]
+[false]
+["a","b"]
+[{key:@a,value:1}]
+[1,2]
+[hole,1]
+{a:1}
+{a:2}
+{a:2}
+{}
+{a:1}
+{}
+{b:1}
+--
+
+#
+# What is no literal is an error as it runs, though it could be worked out.
+#
+
+$ flan --eval 'stdout.printStr("x"); [...(1 + 2)]'
+x
+-- no-newline
+stderr:
+(program):1:28-32: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan --eval '#quant(m: "a" as Symbol)'
+--
+stderr:
+(program):1:1-24: Quant value must be an `Int` or a `Float`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'intrinsics.quantFrom(@m, "x")'
+--
+stderr:
+(program):1:1-29: Quant value must be an `Int` or a `Float`; got a value of class `String`.
+--
+exit 1
+
+#
+# In an AST given as data, what the form is is a call, which is an error as it
+# runs.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [#core.flan.ast.Literal@1 { value: @m }, #core.flan.ast.Literal@1 { value: "x" }], name: @quantFrom }, target: #core.flan.ast.Intrinsics@1(null) } }'
+--
+stderr:
+Quant value must be an `Int` or a `Float`; got a value of class `String`.
+--
+exit 1

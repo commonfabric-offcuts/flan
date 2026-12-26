@@ -3,10 +3,10 @@
 pub mod core_ast;
 mod debug;
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::mem;
 
-use flan_data_model::Value;
+use flan_data_model::{FabricArrayBuilder, FabricRecord, Value};
 use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier};
 
 /// Reserved words (`ReservedWords.WORDS`).
@@ -1181,34 +1181,47 @@ pub enum Expr {
 }
 
 impl Expr {
-    /// Returns the name of the class of the value this expression is, if it's a literal by itself: a
-    /// [`Expr::Literal`], or an array or a record of nothing but literals, some in parentheses
-    /// (`[(1)]`), which lowering makes a literal of.
-    pub fn literal_class_name(&self) -> Option<&'static str> {
-        let is_literal = |expr: &Self| expr.literal_class_name().is_some();
+    /// Returns the value this expression is, if it's a literal by itself: a [`Expr::Literal`], or
+    /// an array or a record of nothing but literals, some in parentheses (`[(1)]`), which lowering
+    /// makes a literal of.
+    pub fn literal_value(&self) -> Option<Value> {
         match self {
-            Self::Literal { value, .. } => Some(value.class_name()),
-            Self::Array { items, .. } => items
-                .iter()
-                .all(|item| match item {
-                    ArrayItem::Element { expr, .. } => is_literal(expr),
-                    ArrayItem::LitHoles { .. } => true,
-                    _ => false,
-                })
-                .then_some("Array"),
-            Self::Record { entries, .. } => entries
-                .iter()
-                .all(|entry| {
+            Self::Literal { value, .. } => Some(value.clone()),
+            Self::Array { items, .. } => {
+                let mut builder = FabricArrayBuilder::new();
+                for item in items {
+                    match item {
+                        ArrayItem::Element { expr, .. } => {
+                            builder.push_value(expr.literal_value()?).ok()?;
+                        }
+                        ArrayItem::LitHoles { count, .. } => {
+                            builder.push_holes(*count as u64).ok()?;
+                        }
+                        _ => return None,
+                    }
+                }
+                Some(Value::Array(builder.build()))
+            }
+            Self::Record { entries, .. } => {
+                let mut map = BTreeMap::new();
+                for entry in entries {
                     let RecordEntry::Pair(pair) = entry else {
-                        return false;
+                        return None;
                     };
-                    let is_key = match &pair.key {
-                        RecordKey::Static(_) => true,
-                        RecordKey::Computed(key) => key.literal_class_name() == Some("Symbol"),
+                    let RecordValue::Expr(value) = &pair.value else {
+                        return None;
                     };
-                    is_key && matches!(&pair.value, RecordValue::Expr(value) if is_literal(value))
-                })
-                .then_some("Record"),
+                    let key = match &pair.key {
+                        RecordKey::Static(key) => key.clone(),
+                        RecordKey::Computed(key) => match key.literal_value()? {
+                            Value::Symbol(key) => key.into_atom(),
+                            _ => return None,
+                        },
+                    };
+                    map.insert(key, value.literal_value()?);
+                }
+                FabricRecord::from_map(map).ok().map(Value::Record)
+            }
             _ => None,
         }
     }

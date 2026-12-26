@@ -154,9 +154,11 @@ spread   ::= "..." expression
 * A key may be a part, `{ (k): 1 }`, which takes a `symbol`, the key itself,
   or, for familiarity, a `string`, whose content names the key: `{ (@a): 1 }`
   and `{ ("a"): 1 }` are both `{ a: 1 }`. Nothing else is converted to a key:
-  `{ (1): 1 }` is a runtime error (``Argument 1 of `.record()` must be a
-  `Symbol` or a `String`; got a value of class `Int`.``, as the literal is a
-  call of `record`; see below), not `{ 1: 1 }`.
+  `{ (1): 1 }` is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions), not `{ 1: 1 }`,
+  and `{ (n): 1 }` where `n` is `1` is a runtime error (``Argument 1 of
+  `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.``,
+  as the literal is a call of `record`; see below).
 * A value may be any expression, `{ n: it.length, first: it[0] }`,
   which takes a value of any type.
 * A value may be the reserved word `delete`, `{ a: delete }`, a **`delete`
@@ -167,8 +169,8 @@ spread   ::= "..." expression
   (``Unexpected word: `delete`.``), and so is `{ a: delete ?? 1 }`. The
   [expression
   `void`](../../../../../docs/flan/evaluation.md#producing-void) is an
-  ordinary expression there, so `{ a: void }` is the runtime error for a record
-  value which produces none, and `{ a: ?void }` adds nothing. The `delete` entry
+  ordinary expression there, so `{ a: void }` is the error for a record value
+  which produces none, and `{ a: ?void }` adds nothing. The `delete` entry
   is Flan's alone: in FVAL1, a record either has a property or does not, and
   neither `delete` nor `void` is a value there.
 * A value may be `?` and one operand, `{ a: ?x }`, an

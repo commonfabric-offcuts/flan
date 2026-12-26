@@ -7,14 +7,80 @@
 //! proportion to the logarithm of the length, and share most of their storage with
 //! what they were made of.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::mem;
 use std::ops::Range;
 
+use flan_util::FlanStringAtom;
 use flan_util::tree::{Leaf, Parts, Tree};
 
-use crate::problem::{MAX_ARRAY_LENGTH, RuntimeError};
+use crate::problem::{MAX_ARRAY_LENGTH, Problem, RuntimeError};
 use crate::value::{Value, drop_array_parts, fmt_array_debug};
+
+/// What an element of an array is to the conversion of the array to a `record`, which takes a
+/// `{ key, value }` record, as `record as Array` makes.
+pub enum PairElement {
+    /// One which is right, by its `key`.
+    Pair(FlanStringAtom),
+    /// A record of a `key` and a `value`, the `key` of which isn't a `symbol`.
+    KeyNotSymbol,
+    /// Anything else.
+    NotPair,
+}
+
+impl PairElement {
+    /// Returns what a value is to the conversion.
+    pub fn of(value: &Value) -> Self {
+        let Value::Record(record) = value else {
+            return Self::NotPair;
+        };
+        match (
+            record.get(&FlanStringAtom::from("key")),
+            record.get(&FlanStringAtom::from("value")),
+        ) {
+            (Some(key), Some(_)) if record.len() == 2 => match key {
+                Value::Symbol(key) => Self::Pair(key.as_atom().clone()),
+                _ => Self::KeyNotSymbol,
+            },
+            _ => Self::NotPair,
+        }
+    }
+}
+
+/// Returns the keys of the record which an array converts to, in the array's order, given its
+/// elements, a hole being an error with its index; or if the array doesn't convert, the problem
+/// which that is.
+pub fn pair_element_keys(
+    elements: impl IntoIterator<Item = Result<PairElement, usize>>,
+) -> Result<Vec<FlanStringAtom>, Box<Problem>> {
+    let mut seen = HashMap::new();
+    let mut keys = Vec::new();
+    for (i, element) in elements.into_iter().enumerate() {
+        let why = match element {
+            Ok(PairElement::Pair(key)) => match seen.insert(key.clone(), i) {
+                None => {
+                    keys.push(key);
+                    continue;
+                }
+                Some(first) => format!("elements {first} and {i} have the same `key`"),
+            },
+            Ok(PairElement::KeyNotSymbol) => {
+                format!("the `key` of element {i} is not a `symbol`")
+            }
+            Ok(PairElement::NotPair) => {
+                format!("element {i} is not a `{{ key, value }}` record")
+            }
+            Err(hole) => format!("element {hole} is a hole"),
+        };
+        return Err(Box::new(Problem::NotConvertibleExactly {
+            class_name: FlanStringAtom::from("Array"),
+            to_class_name: FlanStringAtom::from("Record"),
+            why: FlanStringAtom::from(why),
+        }));
+    }
+    Ok(keys)
+}
 
 /// The most elements in one piece of an array, here and in an array which holds objects too.
 ///

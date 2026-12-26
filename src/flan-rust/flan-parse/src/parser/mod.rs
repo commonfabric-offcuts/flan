@@ -15,6 +15,7 @@ mod control;
 mod expr;
 mod func;
 mod literal;
+mod literal_check;
 mod stmt;
 
 use std::collections::{HashMap, HashSet};
@@ -2544,6 +2545,34 @@ mod tests {
             e.to_string()
                 .contains("Cannot apply a message in a method call")
         );
+
+        // A literal of which no value can be made is refused at the part which is why.
+        for (src, expected) in [
+            (
+                "#quant((x): (\"x\"))",
+                "test:1:14: Quant value must be an `Int` or a `Float`; got a value of class \
+                 `String`.",
+            ),
+            (
+                "[(x), {}, ...[(1), {}], ...3]",
+                "test:1:28: Cannot convert a value of class `Int` to class `Array`.",
+            ),
+            (
+                "{ ...[{ key: @a, value: (1) }], ...[(1)] }",
+                "test:1:36: Cannot convert a value of class `Array` to class `Record`: element 0 \
+                 is not a `{ key, value }` record.",
+            ),
+            (
+                "[hole * (4294967295), x]",
+                "test:1:23: Array too long: more than 4294967295 elements.",
+            ),
+            (
+                "#.m(x, k: void)",
+                "test:1:11: Cannot use an expression which produces `void` as a keyword argument.",
+            ),
+        ] {
+            assert_eq!(parse_eval(src).unwrap_err().to_string(), expected, "{src}");
+        }
 
         // A literal which no `char` can be made of is refused at the literal.
         for (src, expected) in [

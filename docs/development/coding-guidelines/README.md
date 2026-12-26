@@ -279,6 +279,12 @@ JavaScript's behavior is the starting default; see the priority
   documented as that rewrite, not as a new primitive. A form is core syntax
   only where no rewrite can say what it means, as the `void` wrangler `??`
   cannot be a call of a method of an operand which produces `void`.
+* **What is sure to fail.** What is sure to fail whenever it runs, by the text
+  alone, is refused before the program runs, as a syntax error. A `return` which
+  its function's [result guard](../../flan/functions.md#result-guards) rules out
+  is one such, and an [impossible
+  literal](../../flan/expressions.md#expressions) another. New syntax is held to
+  this too.
 * **Binary operators.** An expression's operands are read with no binary
   operator in them, and joined by one kind of operator (see
   `#parseOperatorChain()` in `@this/flan-parse`'s `LanguageParser`), so that no

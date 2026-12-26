@@ -134,9 +134,9 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
 * An element may be any expression, `[1, it, it.length]`, which takes
   a value of any type.
 * The count of a hole run may be any expression, `[hole * n]`, which takes an
-  `int` of at least 0 (a literal count must be at least 1), up to the most an
-  array holds. Any other result is a runtime error, that of the intrinsics
-  object's `emptyArray()` (see below):
+  `int` of at least 0 (a number written with no parentheses must be at least 1),
+  up to the most an array holds. Any other result is a runtime error, that of
+  the intrinsics object's `emptyArray()` (see below):
   `` Argument 1 of `.emptyArray()` must be an `Int`; got a value of class
   `String`. ``
 * An element may be a spread entry, `[...it, 1]`, which takes an
@@ -164,10 +164,14 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   They are calls of
   [`.with()`](#with) and [`.without()`](#without), so a computed index of the
   wrong class, or a negative one, is their runtime error.
+* A count, an index, or a spread's operand which is a literal, and is nothing
+  which its place takes, is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions): `[hole * "a"]`,
+  `[("a"): 1]`, `[...3]`.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
 * In an array, `void` is no hole: it is an expression, which produces no
-  value, so as an element it is the usual runtime error.
+  value, so as an element it is an error.
 * An array can also be made by a method call: the intrinsics object's
   [`array()`](./Intrinsics.flan#array-1) makes a dense array of its arguments,
   `intrinsics.array(1, it)`, and its

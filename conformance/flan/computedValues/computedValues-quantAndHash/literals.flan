@@ -18,7 +18,7 @@ fn kindOf(text :: String) :: String {
 // literal, or a literal of another class.
 [
   "#quant((@m): 1)", "#quant(m: - 1)", "#quant(m: 1 + 1)", "#quant(m: x)",
-  "#quant(m: \"1\")", "#hash[(@fid1): #0x[]]", "#hash[fid1: 1]",
+  "#quant(m: \"1\"[0])", "#hash[(@fid1): #0x[]]", "#hash[fid1: x]",
   "[#quant(m: x)]"
 ].map(fn (-, text) => kindOf(text))
 

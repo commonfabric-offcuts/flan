@@ -1,14 +1,13 @@
 import {
   BaseFabricValue, FabricArray, FabricChar, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import {
-  FlanInternalError, FlanRuntimeError, FlanSyntaxError
-} from '@this/error';
+import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { Call, FlanAst, Intrinsics, Literal, VarRef } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
 
 import { IndexedItem } from '#p/IndexedItem';
+import { LiteralChecker } from '#p/LiteralChecker';
 import { NodeBox } from '#p/NodeBox';
 import { OptItem } from '#p/OptItem';
 import { SourceText } from '#p/SourceText';
@@ -104,11 +103,17 @@ export class LanguageValueParser extends BaseValueParser {
   #signedStarts = new Set();
 
   /**
-   * @type {WeakSet<object>} The calls of the intrinsic `emptyArray` made for
-   * runs of holes counted by an expression, which an array's desugaring
-   * (see {@link #_impl_construct}) places as runs, not as elements.
+   * @type {WeakMap<object, FlanExpression>} The calls of the intrinsic
+   * `emptyArray` made for runs of holes counted by an expression, which an
+   * array's desugaring (see {@link #_impl_construct}) places as runs, not as
+   * elements; each to the expression.
    */
-  #holeRuns = new WeakSet();
+  #holeRuns = new WeakMap();
+
+  /** @type {LiteralChecker} The checker of the literals this reads. */
+  #literalChecker = new LiteralChecker((span) => ((span === null)
+    ? this._prot_stream.locationAt(this._prot_stream.position)
+    : this.locationOfSpan(span)));
 
   /**
    * @type {WeakSet<object>} The expressions read in parentheses at an array
@@ -341,10 +346,12 @@ export class LanguageValueParser extends BaseValueParser {
         // Every item of an array has a position.
         const spans = parts.map(() => nextSpan());
 
+        this.#literalChecker.checkArray(parts, spans, this.#holeRuns);
         return new NodeBox(this._prot_arrayNodeOf(parts, spans, span));
       }
 
       case 'record': {
+        this.#literalChecker.checkRecord(parts);
         return new NodeBox(this.#recordNodeOf(parts, positions, span));
       }
 
@@ -355,6 +362,11 @@ export class LanguageValueParser extends BaseValueParser {
           LanguageValueParser.#nodeOf(part, nextSpan()));
         const method = /** @type {string} */ (
           LanguageValueParser.#FORM_METHODS.get(type));
+
+        for (const [i, name] of
+          (LanguageValueParser.#FORM_PARTS.get(type) ?? []).entries()) {
+          this.#literalChecker.checkPart(name, nodes[i]);
+        }
 
         return new NodeBox(Call.of(Intrinsics.of(), method, nodes, span));
       }
@@ -496,7 +508,7 @@ export class LanguageValueParser extends BaseValueParser {
     const run = Call.of(Intrinsics.of(),
       LanguageValueParser.#EMPTY_ARRAY_METHOD, [expression]);
 
-    this.#holeRuns.add(run);
+    this.#holeRuns.set(run, expression);
 
     return new NodeBox(run);
   }
@@ -532,7 +544,7 @@ export class LanguageValueParser extends BaseValueParser {
     const run = Call.of(Intrinsics.of(),
       LanguageValueParser.#EMPTY_ARRAY_METHOD, [expression]);
 
-    this.#holeRuns.add(run);
+    this.#holeRuns.set(run, expression);
 
     return new NodeBox(run);
   }
@@ -606,14 +618,13 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {BaseFabricValue|NodeBox} The value, or the expression in a box.
    */
   _impl_parseSecond(type, isComputed) {
-    const start      = this._prot_stream.position;
     const expression = (type === 'hash')
       ? this._impl_parseBracketExpression()
       : this._impl_parseExpression();
 
     if ((type === 'char') && (expression instanceof Literal)) {
-      return this.#made(
-        () => FabricChar.fromContent(expression.value), expression.span, start);
+      this.#literalChecker.checkPart('char content', expression);
+      return FabricChar.fromContent(expression.value);
     }
 
     const value = (!isComputed && (expression instanceof Literal))
@@ -664,7 +675,8 @@ export class LanguageValueParser extends BaseValueParser {
       this._impl_parseEntryExpression((type === 'array') ? ']' : '}');
     const span       = this._prot_spanOf(start);
 
-    return new SpreadItem(this._prot_spreadOf(expression, type, span), span);
+    return new SpreadItem(
+      this._prot_spreadOf(expression, type, span), span, expression);
   }
 
   /**
@@ -706,6 +718,27 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _impl_wantsHashForm() {
     return true;
+  }
+
+  /**
+   * Checks the arguments of a call or a message, as {@link LiteralChecker}
+   * checks the parts of a literal.
+   *
+   * @param {Array<*>} args The arguments (see `LiteralChecker.checkArgs()`).
+   * @param {boolean} isMessage Whether they are a message's.
+   */
+  _prot_checkArgs(args, isMessage) {
+    this.#literalChecker.checkArgs(args, isMessage);
+  }
+
+  /**
+   * Checks a message's name, as {@link LiteralChecker} checks the parts of a
+   * literal.
+   *
+   * @param {FlanExpression} name The name's expression.
+   */
+  _prot_checkMessageName(name) {
+    this.#literalChecker.checkPart('message name', name);
   }
 
   /**
@@ -1174,32 +1207,6 @@ export class LanguageValueParser extends BaseValueParser {
     return new IndexedItem(indexNode, this._impl_parseIndexedValue());
   }
 
-  /**
-   * Makes the value of a literal form whose parts are literals.
-   *
-   * @template {BaseFabricValue} T
-   * @param {() => T} make Makes it, as evaluating the form would.
-   * @param {?TextSpan} span The span of the literal which decides whether it
-   *   can be made, or `null` if it has none.
-   * @param {number} start The position to give for one with no span.
-   * @returns {T} The value.
-   * @throws {FlanSyntaxError} Thrown if no value can be made: the error is the
-   *   one which evaluating the form would be.
-   */
-  #made(make, span, start) {
-    try {
-      return make();
-    } catch (e) {
-      if (!(e instanceof FlanRuntimeError)) {
-        throw e;
-      }
-
-      throw FlanSyntaxError.impossibleLiteral(e, (span === null)
-        ? this._prot_stream.locationAt(start)
-        : this.locationOfSpan(span));
-    }
-  }
-
   //
   // Static members
   //
@@ -1253,6 +1260,17 @@ export class LanguageValueParser extends BaseValueParser {
     ['hash',   'hashFrom'],
     ['pickle', 'pickleFrom'],
     ['quant',  'quantFrom']
+  ]);
+
+  /**
+   * @type {ReadonlyMap<string, ReadonlyArray<string>>} What an error calls each
+   * part of each of the forms in {@link #FORM_METHODS}.
+   */
+  static #FORM_PARTS = new Map([
+    ['char',   ['char content']],
+    ['hash',   ['hash tag', 'hash payload']],
+    ['pickle', ['pickle tag', 'pickle payload']],
+    ['quant',  ['quant unit', 'quant value']]
   ]);
 
   /**

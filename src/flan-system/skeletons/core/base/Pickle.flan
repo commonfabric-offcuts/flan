@@ -235,7 +235,9 @@ tag         ::= (component ".")+ component ("@" version)?
   and `#(t) [1, it]` means `intrinsics.pickleFrom(t, [1, it])`, but with the
   intrinsics object itself, whatever a program binds the name `intrinsics` to.
   So its tag is evaluated before its payload, and a runtime error in either is
-  located as a call's: at the whole pickle.
+  located as a call's: at the whole pickle. A tag which is a literal of another
+  class, `#(3)(1)`, is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions).
 * A getter call or a bracket form written after a pickle applies to the
   pickle, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since a pickle has no bracket form.

@@ -533,6 +533,15 @@ impl SyntaxError {
         )
     }
 
+    /// A negative index of an indexed entry in a program's array literal.
+    #[doc(hidden)]
+    pub fn indexed_entry_negative(index: &str, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("An indexed entry's index must not be negative; got `{index}`."),
+            location,
+        )
+    }
+
     /// Non-positive hole count.
     #[doc(hidden)]
     pub fn hole_count_not_positive(location: SyntaxLocation) -> Self {

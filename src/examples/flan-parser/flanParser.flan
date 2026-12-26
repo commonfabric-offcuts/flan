@@ -961,6 +961,11 @@ const BAD_INDEX = """
   -"""
 
 ---
+The message for a run of holes whose count is none.
+---
+const BAD_HOLE_COUNT = "Hole count must be a positive integer."
+
+---
 The message for a `*` among the arguments of a call.
 ---
 const STAR_MISPLACED = """
@@ -2830,6 +2835,9 @@ stretch of items of one kind. An item, and a piece, is a record of:
   `span` with its `?`.
 * `span`: Its span.
 
+An item which is a spread as the program writes it also has the node of its
+operand, `operand`, for `checkItem()`.
+
 * args:
   * items: The items.
 * returns: The pieces.
@@ -3705,6 +3713,160 @@ fn isVoidNode(node :: Pickle) :: Boolean {
   return ((node.tag == @core.flan.ast.Block@1)
     && (payload[@statements].length == 0) && !payload[@result]?
     && !payload[@vars]? && !payload[@funcs]? && !payload[@breakerName]?)
+}
+
+---
+Stops at a part of a literal which is `void`.
+
+* args:
+  * node: The part's node.
+  * use: What the message says the part is.
+---
+fn checkNotVoid(node :: Pickle, use :: String) :: void {
+  if (isVoidNode(node)) {
+    stop(`Cannot use an expression which produces $`void$` as ${use}.`,
+      node.payload[@span][@start])
+  }
+}
+
+---
+Stops at a part of a literal which is nothing that its place takes, where it is
+`void`, or is a literal itself, so that no value could ever be made.
+
+* args:
+  * node: The part's node.
+  * make: Given the part's value, makes a value with it in its place, or
+    otherwise throws the error which the parse is to stop with.
+---
+fn checkPart(node :: Pickle, make :: Function) :: void {
+  checkNotVoid(node, "a method argument")
+
+  if (isLiteral(node)) {
+    madeValue(fn () => make(node.payload[@value]), node)
+  }
+}
+
+---
+Checks the key of a record's entry, or a keyword, which is in parentheses.
+
+* args:
+  * node: Its node.
+---
+fn checkKey(node :: Pickle) :: void {
+  checkPart(node, fn (key) {
+    // This is an error if a record can have no such key.
+    const ?value = {}[key]
+
+    return value ?? intrinsics.record(key, 1)
+  })
+}
+
+---
+Checks the operand of a spread, which must convert to what it is spread into.
+
+* args:
+  * node: Its node.
+  * type: The class which it is converted to, `Array` or `Record`.
+---
+fn checkSpread(node :: Pickle, type) :: void {
+  checkPart(node, fn (value) => value as type)
+}
+
+---
+Checks the operand of a spread among a call's or a message's arguments.
+
+* args:
+  * node: Its node.
+---
+fn checkSpreadArgs(node :: Pickle) :: void {
+  checkSpread(node, Array)
+  checkPart(node, fn (value) => intrinsics.message(@x, value as Array))
+}
+
+---
+Checks the index of an array's indexed entry, which is in parentheses.
+
+* args:
+  * node: Its node.
+---
+fn checkIndex(node :: Pickle) :: void {
+  checkPart(node, fn (index) {
+    // This is an error if the index is not an `int`.
+    const ?element = [][index]
+
+    return element ?? index
+  })
+
+  if (isLiteral(node) && (node.payload[@value] < 0)) {
+    stop(negativeIndex(node.payload[@value]), node.payload[@span][@start])
+  }
+}
+
+---
+Makes the message for an indexed entry whose index is negative.
+
+* args:
+  * index: The index.
+* returns: The message.
+---
+fn negativeIndex(index :: Int) :: String => (
+  `An indexed entry's index must not be negative; got $`${index}$`.`)
+
+---
+Checks the count of a run of holes, where it is an expression.
+
+* args:
+  * node: Its node.
+---
+fn checkHoleCount(node :: Pickle) :: void {
+  checkNotVoid(node, "a method argument")
+
+  if (isLiteral(node)) {
+    const count = node.payload[@value]
+
+    if (!((count instanceof Int) && (count >= 0))) {
+      stop(BAD_HOLE_COUNT, node.payload[@span][@start])
+    }
+  }
+}
+
+---
+Checks an item of an array or a record literal, or of an argument list, part by
+part.
+
+* args:
+  * item: The item, as `piecesOf()` takes it.
+  * checkKey: What to check the node of its key or its index with.
+  * checkOperand: What to check the node of its operand with, if it is a spread.
+  * checkValue: What to check the node of its value with.
+---
+fn checkItem(
+  item         :: Record,
+  checkKey     :: Function,
+  checkOperand :: Function,
+  checkValue   :: Function
+) :: void {
+  const kind = item[@kind]
+  const args = item[@args]
+
+  if (kind == @elements) {
+    checkValue(args[0])
+  } else if (kind == @holeRuns) {
+    checkHoleCount(args[0].payload[@message].payload[@args][0])
+  } else if (kind == @spreads) {
+    const ?operand = item[@operand]
+
+    // An optional element is a spread which the program does not write.
+    if (operand?) {
+      checkOperand(operand)
+    }
+  } else if ({ optPair: true, pairs: true, removals: true }[kind]?) {
+    checkKey(args[0])
+
+    if (kind == @pairs) {
+      checkValue(args[1])
+    }
+  }
 }
 
 ---
@@ -10460,6 +10622,8 @@ class Parser {
       const span = spanFrom(start)
 
       if (isPartTag || !isLiteral(payload) || (partCount != partsBefore)) {
+        checkPart(tag, fn (value) => intrinsics.pickleFrom(value, null))
+        checkNotVoid(payload, "a method argument")
         go(then, intrinsicNode(@pickleFrom, [tag, payload], span))
       } else {
         const value = #(tag.payload[@value])(payload.payload[@value])
@@ -10499,6 +10663,8 @@ class Parser {
 
     expect("(", :place)
     parseExpression(IN_PARENTHESES, fn (content) {
+      checkNotVoid(content, "a method argument")
+
       const ?made = (isLiteral(content)
         ? madeValue(fn () => intrinsics.charFrom(content.payload[@value]),
           content)
@@ -10563,6 +10729,12 @@ class Parser {
               : intrinsics.hashFrom(tag, value)),
             span))
         } else {
+          checkPart(first, fn (tag) => (isQuant
+            ? intrinsics.quantFrom(tag, 1)
+            : intrinsics.hashFrom(tag, #0x[])))
+          checkPart(second, fn (value) => (isQuant
+            ? intrinsics.quantFrom(@x, value)
+            : intrinsics.hashFrom(@x, value)))
           go(then, intrinsicNode(make, [first, second], span))
         }
       })
@@ -10610,7 +10782,7 @@ class Parser {
             args[@items], args[@entries], args[@span], optName())],
           span
         ))
-      })
+      }, messageRules())
     }
 
     if (nameStart != tokens[at][@end]) {
@@ -10620,7 +10792,10 @@ class Parser {
     at += 1
 
     if (tokens[at][@text] == "(") {
-      parseParentheses(fn (node) { parseRest(node) })
+      parseParentheses(fn (node) {
+        checkPart(node, fn (name) => intrinsics.message(name, []))
+        parseRest(node)
+      })
     } else {
       const name = readMemberName()
 
@@ -10639,6 +10814,9 @@ class Parser {
   * `atKeyword`: Called with the keyword of a keyword argument, or with `void`
     for one which is computed or a spread, and with the first token of it.
   * `atEnd`: Called after them all.
+  * `atValue`: Called with the node of each one's value, but for a spread's and
+    an optional one's, and with what a message calls it, once all of them are
+    read and before `atEnd`.
 
   * returns: The rules.
   ---
@@ -10665,9 +10843,18 @@ class Parser {
           stop("Cannot put a positional argument after a keyword argument.",
             start)
         }
-      }
+      },
+      atValue:      fn (-, -) {}
     }
   }
+
+  ---
+  Makes the rules for the arguments of a message, as `callRules()` does. A
+  message is a literal, so none of what it has may be `void`.
+
+  * returns: The rules.
+  ---
+  fn messageRules() :: Record => { ...callRules(), atValue: checkNotVoid }
 
   ---
   Makes the rules for the contents of a template's hole, as `callRules()` does.
@@ -10810,11 +10997,13 @@ class Parser {
     const closer = place[@closer]
     const held   = rules ?? callRules()
     const start  = tokens[at - 1][@start]
+    const checks = new ListBuilder()
     let items    = []
     let entries  = []
     let isPlain  = true
 
     fn finish() :: void {
+      checks.build().forEach(fn (-, check) { check() })
       held[@atEnd]()
       go(then, { :entries, :isPlain, :items, span: spanFrom(start) })
     }
@@ -10831,12 +11020,20 @@ class Parser {
 
     fn addItem(item :: Record) :: void {
       items = [...items, item]
+      checks.add(fn () {
+        checkItem(item, checkKey, checkSpreadArgs,
+          fn (node) { held[@atValue](node, "a message argument") })
+      })
       goOn()
     }
 
     fn addEntry(entry :: Record) :: void {
       entries = [...entries, entry]
       isPlain = isPlain && (entry[@kind] == @pairs)
+      checks.add(fn () {
+        checkItem(entry, checkKey, fn (node) { checkSpread(node, Record) },
+          fn (node) { held[@atValue](node, "a keyword argument") })
+      })
       goOn()
     }
 
@@ -10860,6 +11057,7 @@ class Parser {
           addEntry({
             args: [spreadNode(node, @Record)],
             kind: @spreads,
+            operand: node,
             span: spanFrom(argStart)
           })
         })
@@ -10871,6 +11069,7 @@ class Parser {
           addItem({
             args: [spreadNode(node, @Array)],
             kind: @spreads,
+            operand: node,
             span: spanFrom(argStart)
           })
         })
@@ -11137,7 +11336,13 @@ class Parser {
     let hasIndexed = false
 
     fn finish() :: void {
-      go(then, arrayNode(items.build(), spanFrom(start), optName()))
+      const all = items.build()
+
+      all.forEach(fn (-, item) {
+        checkItem(item, checkIndex, fn (node) { checkSpread(node, Array) },
+          fn (node) { checkNotVoid(node, "a method argument") })
+      })
+      go(then, arrayNode(all, spanFrom(start), optName()))
     }
 
     fn addItem(item :: Record) :: void {
@@ -11174,7 +11379,12 @@ class Parser {
       if (text == "...") {
         at += 1
         parseExpression(IN_ARRAY, fn (node) {
-          addAs(@spreads, spreadNode(node, @Array))
+          addItem({
+            args:    [spreadNode(node, @Array)],
+            kind:    @spreads,
+            operand: node,
+            span:    spanFrom(from)
+          })
         })
       } else if (text == "?") {
         parseMarked(IN_ARRAY, fn (marked) {
@@ -11202,9 +11412,7 @@ class Parser {
         if (!(index instanceof Int)) {
           stop(BAD_INDEX, from)
         } else if (index < 0) {
-          stop(
-            `An indexed entry's index must not be negative; got $`${index}$`.`,
-            from)
+          stop(negativeIndex(index), from)
         }
 
         at += 1
@@ -11305,7 +11513,7 @@ class Parser {
     const count = token[@value]
 
     if (!((count instanceof Int) && (count > 0))) {
-      stop("Hole count must be a positive integer.", token[@start])
+      stop(BAD_HOLE_COUNT, token[@start])
     }
 
     at += 1
@@ -11368,7 +11576,13 @@ class Parser {
     const entries     = new ListBuilder()
 
     fn finish() :: void {
-      const all  = entries.build()
+      const all = entries.build()
+
+      all.forEach(fn (-, entry) {
+        checkItem(entry, checkKey, fn (node) { checkSpread(node, Record) },
+          fn (node) { checkNotVoid(node, "a method argument") })
+      })
+
       const node = recordNode(all, spanFrom(start), optName())
 
       // Only in a record which is a value may no key be written twice.
@@ -11400,6 +11614,7 @@ class Parser {
           addEntry({
             args: [spreadNode(node, @Record)],
             kind: @spreads,
+            operand: node,
             span: spanFrom(entryStart)
           })
         })

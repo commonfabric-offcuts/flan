@@ -8,7 +8,8 @@ use flan_ast::{
     RecordEntry, RecordKey, RecordPair, RecordValue,
 };
 use flan_data_model::{
-    FabricArrayBuilder, FabricChar, FabricRecord, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Value,
+    FabricArrayBuilder, FabricChar, FabricRecord, FormPart, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH,
+    Value,
 };
 use flan_fval1::internal::{
     NumberValue, TagKind, is_word_byte, parse_base64_form_broad_with, parse_broad_tag,
@@ -94,6 +95,7 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 self.expect_punct(")", None)?;
+                self.check_part(FormPart::MessageName, &name_pe.expr)?;
                 self.lexer.resume_at_line_breaks(open_paren_pos);
                 let open = self.expect_punct("(", None)?;
                 stack.push(ParseFrame::MessageLiteral {
@@ -405,15 +407,15 @@ impl<'a> Parser<'a> {
         let Ret::Expr(content) = ret else {
             unreachable!();
         };
-        let made = match &content.expr {
-            Expr::Literal { value, .. } => Some(FabricChar::from_content(value)),
-            other => other
-                .literal_class_name()
-                .map(|name| Err(FabricChar::content_wrong_class(name))),
-        };
-        let literal = made.transpose().map_err(|problem| {
-            SyntaxError::impossible_literal(*problem, self.loc_of_span(content.expr.span()))
-        })?;
+        self.check_part(FormPart::CharContent, &content.expr)?;
+        let literal = content
+            .expr
+            .literal_value()
+            .map(|value| FabricChar::from_content(&value))
+            .transpose()
+            .map_err(|problem| {
+                SyntaxError::impossible_literal(*problem, self.loc_of_span(content.expr.span()))
+            })?;
         self.expect_punct(")", None)?;
         self.lexer.resume_at_line_breaks(open_paren_pos);
 
@@ -566,6 +568,7 @@ impl<'a> Parser<'a> {
                         _ => {}
                     }
                 }
+                self.check_pair_form(kind, &tag, &val_pe.expr)?;
                 Ok(Step::Done(Ret::Value(ValueItem::Expr {
                     expr: Expr::PairForm {
                         kind,
@@ -913,13 +916,10 @@ impl<'a> Parser<'a> {
             let index_expr = match val {
                 ValueItem::Lit(Value::Int(n)) => {
                     if n.sign() == Sign::Minus {
-                        return Err(self.syn_msg(
-                            start,
-                            format!(
-                                "An indexed entry's index must not be negative; got `{}`.",
-                                n.as_bigint()
-                            ),
-                        ));
+                        return Err(self.syn(SyntaxError::indexed_entry_negative(
+                            &n.to_string(),
+                            self.loc(start),
+                        )));
                     }
                     Expr::Literal {
                         value: Value::Int(n),
@@ -1158,6 +1158,7 @@ impl<'a> Parser<'a> {
                 };
                 ast_items.push(item);
             }
+            self.check_array(&ast_items)?;
             Ok(ValueItem::Expr {
                 expr: Expr::Array {
                     items: ast_items,
@@ -1637,7 +1638,7 @@ impl<'a> Parser<'a> {
                 .map_err(|_| SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, self.loc(open_pos)))?;
             Ok(ValueItem::Lit(Value::Record(rec)))
         } else {
-            let ast_entries = entries
+            let ast_entries: Vec<_> = entries
                 .into_iter()
                 .map(|entry| match entry {
                     RecEntry::Pair {
@@ -1671,6 +1672,7 @@ impl<'a> Parser<'a> {
                     },
                 })
                 .collect();
+            self.check_record(&ast_entries)?;
             Ok(ValueItem::Expr {
                 expr: Expr::Record {
                     entries: ast_entries,
@@ -1729,6 +1731,7 @@ impl<'a> Parser<'a> {
                     ValueItem::Expr { expr, .. } => expr,
                     ValueItem::Optional(_) => unreachable!(),
                 };
+                self.check_pickle(&tag, &payload)?;
                 Ok(Step::Done(Ret::Value(ValueItem::Expr {
                     expr: Expr::Pickle {
                         tag,
@@ -1758,6 +1761,7 @@ impl<'a> Parser<'a> {
                     })?;
                     return Ok(Step::Done(Ret::Value(ValueItem::Lit(p))));
                 }
+                self.check_pickle(&tag, &payload_pe.expr)?;
                 Ok(Step::Done(Ret::Value(ValueItem::Expr {
                     expr: Expr::Pickle {
                         tag,

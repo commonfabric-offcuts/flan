@@ -5,6 +5,7 @@
 pub mod array;
 pub mod blob;
 pub mod float_fmt;
+pub mod form_part;
 pub mod hash;
 pub mod message;
 pub mod pickle;
@@ -13,9 +14,13 @@ pub mod record;
 pub mod sha256;
 pub mod value;
 
-pub use array::{ArrayElements, ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder};
+pub use array::{
+    ArrayElements, ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder, PairElement,
+    pair_element_keys,
+};
 pub use blob::FabricBlob;
 pub use float_fmt::format_float;
+pub use form_part::FormPart;
 pub use hash::{
     ByteTarget, DIRECT_STRING_MAX, FLAN_HASH_PREFIX, Fid1Writer, fid1_digest, fid1_stream,
     flan_digest, flan_stream, hash_value, standard_quant_hash_tag, tags as hash_tags,
