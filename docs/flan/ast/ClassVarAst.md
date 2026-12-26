@@ -21,8 +21,11 @@ it: it is a
   on a `memberClass` slot.
 * `opt`: `true` for one which may hold `void` (`const ?x`, `let ?x`, or with a
   `guard`, `const x :: ?Int`).
-* `mutable`: `true` for one declared `let`, which the class's methods and
-  helper functions may assign.
+* `mutable`: `true` for one declared `let`, which the class's methods, helper
+  functions, and member classes may assign. One without it is assigned exactly
+  once, by its side's constructor, so it never changes once the object is
+  [ready](../initialization.md#readiness), or for a static variable, once the
+  class [is](../initialization.md#class-readiness).
 * `memberClass`: `true` for a [member class](../classes.md#member-classes)'s
   slot, which is neither `opt` nor `mutable`, and which its side's
   constructor assigns the member class, a `Class`.
