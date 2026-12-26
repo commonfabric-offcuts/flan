@@ -613,7 +613,8 @@ export class LanguageValueParser extends BaseValueParser {
 
     if ((type === 'char') && (expression instanceof Literal)) {
       return this.#made(
-        () => FabricChar.fromContent(expression.value), expression.span, start);
+        () => FabricChar.fromContent(expression.value),
+        /** @type {?TextSpan} */ (expression.span), start);
     }
 
     const value = (!isComputed && (expression instanceof Literal))
