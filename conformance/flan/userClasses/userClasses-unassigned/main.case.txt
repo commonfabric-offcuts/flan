@@ -1,8 +1,8 @@
 #
-# A read of a class's variable before the class's initialization has assigned it.
-# The parser refuses most of these, but code of a member class may use any variable
-# of the class around it, and may run while that class's constructor (or static
-# initialization) is still at work. Then such a read ends the run.
+# A use of a class's variable before the class's initialization has assigned it.
+# The parser refuses most reads like this, but code of a member class may use any
+# variable of the class around it, and may run while that class's constructor (or
+# static initialization) is still at work. Then such a use ends the run.
 #
 
 #
@@ -307,6 +307,115 @@ stderr:
 (program):5:21: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
+
+#
+# An assignment by such code, which only the constructor may do first, is an error
+# too, whether or not the variable has a guard. A compound one reads it first.
+#
+
+$ flan --eval 'class A { class D { public n() { x = 5 }; static { new (this)().n() } }; let x = 1; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:34-38: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { class D { public n() { x = 5 }; static { new (this)().n() } }; let x :: Int = 1; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:34-38: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static public n() { x = "no" } }; static class E extends D { static { this.superclass.n() } }; static let x :: Int = 1; static public m() => [E, x] }; => A.m()'
+--
+stderr:
+(program):1:48-55: Cannot assign static variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { class D { public n() { x = ?void }; static { new (this)().n() } }; let ?x = 1; public m() => [D, x?] }; => new A().m()'
+--
+stderr:
+(program):1:34-42: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { let x; class D { public n() => (fn () { x = 5 })(); static { new (this)().n() } }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:51-55: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { let x; class D { public n() { h() }; static { new (this)().n() } }; fn h() { x = 5 }; constructor() { x = 1 }; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:88-92: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { static let x; static class D { public n() { h() }; static { new (this)().n() } }; static fn h() { x = 5 }; static { x = 1 }; static public m() => [D, x] }; => A.m()'
+--
+stderr:
+(program):1:109-113: Cannot assign static variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'let ?f; class A { class D { public s(v) { x = v }; static { f = new (this)() } }; let x :: Int = (fn () { f.s("s"); return 1 })(); public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:43-47: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { class D { public n() { x -= 5 }; static { new (this)().n() } }; let x :: Int = 1; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:34: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+#
+# A variable with a guard which an argument of the constructor sets is assigned
+# where its declaration stands, once the guard has accepted the argument.
+#
+
+$ flan --eval 'class A { class D { public n() => x; static { new (this)().n() } }; const x :: Int; constructor(x) { }; public m() => [D, x] }; => new A("no").m()'
+--
+stderr:
+(program):1:35: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { public n() { x = 5 }; static { new (this)().n() } }; let x :: Int; constructor(x) { }; public m() => [D, x] }; => new A(1).m()'
+--
+stderr:
+(program):1:34-38: Cannot assign instance variable `x` before it is initialized.
+--
+exit 1
+
+$ flan --eval 'class A { const x :: Int; class D { public n() => x; static { new (this)().n() } }; constructor(x) { }; public m() => [D, x] }; => new A("no").m()'
+--
+stderr:
+(program):1:97: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class A { const x :: Int; let y :: ?Int; class D { public n() { y = x }; static { new (this)().n() } }; constructor(x, ?y) { }; public m() => [D.name, x, y ?? @none] }; => [new A(1).m(), new A(1, 2).m()]'
+[
+  [
+    @D,
+    1,
+    1
+  ],
+  [
+    @D,
+    1,
+    1
+  ]
+]
+--
 
 #
 # A vat in which it happens ends, and its problem is the cause.

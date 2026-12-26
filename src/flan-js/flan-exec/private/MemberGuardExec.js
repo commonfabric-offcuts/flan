@@ -1,7 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
-import { GuardUtil } from '#p/GuardUtil';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -12,18 +11,15 @@ import { GuardUtil } from '#p/GuardUtil';
 
 /**
  * Evaluates a guard in text order during instance construction or class static
- * initialization. Four modes:
+ * initialization. Three modes:
  *
  * * `store`: evaluates a `const` member's guard and saves it into a hidden
  *   local slot of the constructor's (or static constructor's) frame, for a
  *   member assigned later by the constructor body or static block (zero
  *   per-object or per-class storage).
- * * `checkCell`: evaluates a `const` member's guard and immediately checks the
- *   already-bound value in a captured member `Cell` (for an instance variable
- *   bound by a constructor argument), skipping `void` (`null`).
  * * `initCell`: evaluates a `let` member's guard and sets it on its deferred
- *   `GuardedCell` (`frame.captures[slot].initGuard(...)`), also checking any
- *   pending constructor argument already stored in the cell.
+ *   `GuardedCell` (`frame.captures[slot].initGuard(...)`), for a member
+ *   assigned later likewise.
  * * `storeStaticGuard`: evaluates a static-member-scoped argument or result
  *   guard on a static method or static helper function at the end of the
  *   static declaration phase (just before the static block), writing the guard
@@ -33,7 +29,7 @@ import { GuardUtil } from '#p/GuardUtil';
  * statements without adding any branch to `BlockExec`'s statement loop.
  */
 export class MemberGuardExec {
-  /** @type {'store'|'checkCell'|'initCell'|'storeStaticGuard'} The mode. */
+  /** @type {'store'|'initCell'|'storeStaticGuard'} The mode. */
   #mode;
 
   /** @type {ExpressionExec} The translated guard expression. */
@@ -41,15 +37,9 @@ export class MemberGuardExec {
 
   /**
    * @type {number} The local slot index (`store`) or capture slot index
-   * (`checkCell`, `initCell`, and `storeStaticGuard`).
+   * (`initCell` and `storeStaticGuard`).
    */
   #slot;
-
-  /**
-   * @type {?FlanSpan} The span to locate check errors with (`checkCell` and
-   * `initCell`).
-   */
-  #checkSpan;
 
   /**
    * @type {number} Target index into `frame.captures[#slot]` for
@@ -58,20 +48,18 @@ export class MemberGuardExec {
   #targetIndex;
 
   /**
-   * Constructs an instance. Use {@link #store}, {@link #checkCell},
-   * {@link #initCell}, or {@link #storeStaticGuard}.
+   * Constructs an instance. Use {@link #store}, {@link #initCell}, or
+   * {@link #storeStaticGuard}.
    *
-   * @param {'store'|'checkCell'|'initCell'|'storeStaticGuard'} mode The mode.
+   * @param {'store'|'initCell'|'storeStaticGuard'} mode The mode.
    * @param {ExpressionExec} guard The translated guard expression.
    * @param {number} slot The local or capture slot index.
-   * @param {?FlanSpan} checkSpan The span for check errors, or `null`.
    * @param {number} [targetIndex] Target index for `storeStaticGuard`, or `-1`.
    */
-  constructor(mode, guard, slot, checkSpan, targetIndex = -1) {
+  constructor(mode, guard, slot, targetIndex = -1) {
     this.#mode        = mode;
     this.#guard       = guard;
     this.#slot        = slot;
-    this.#checkSpan   = checkSpan;
     this.#targetIndex = targetIndex;
     Object.freeze(this);
   }
@@ -87,9 +75,8 @@ export class MemberGuardExec {
 
   /**
    * Evaluates the guard (failing at its span if unbound or `void`), and either
-   * stores it into `frame.locals[slot]`, checks `frame.captures[slot].value`,
-   * initializes `frame.captures[slot]`'s `GuardedCell` guard, or stores it
-   * into the static-member guard target at
+   * stores it into `frame.locals[slot]`, sets it on the `GuardedCell` at
+   * `frame.captures[slot]`, or stores it into the static-member guard target at
    * `frame.captures[slot][targetIndex]`.
    *
    * @param {ExecFrame} frame The constructor's activation frame.
@@ -112,18 +99,9 @@ export class MemberGuardExec {
         break;
       }
 
-      case 'checkCell': {
-        const value = frame.captures[this.#slot].value;
-
-        if (value !== null) {
-          GuardUtil.check(guard, value, this.#checkSpan);
-        }
-        break;
-      }
-
       case 'initCell': {
         /** @type {GuardedCell} */ (frame.captures[this.#slot])
-          .initGuard(guard, this.#checkSpan);
+          .initGuard(guard);
         break;
       }
 
@@ -174,34 +152,19 @@ export class MemberGuardExec {
    * @returns {MemberGuardExec} The executor.
    */
   static store(guard, localSlot) {
-    return new MemberGuardExec('store', guard, localSlot, null);
-  }
-
-  /**
-   * Makes an executor that evaluates `guard` and immediately checks
-   * `frame.captures[captureSlot].value` (if non-`void`) at `checkSpan`.
-   *
-   * @param {ExpressionExec} guard The translated guard expression.
-   * @param {number} captureSlot The member cell's capture slot index.
-   * @param {?FlanSpan} checkSpan The span for check errors, or `null`.
-   * @returns {MemberGuardExec} The executor.
-   */
-  static checkCell(guard, captureSlot, checkSpan) {
-    return new MemberGuardExec('checkCell', guard, captureSlot, checkSpan);
+    return new MemberGuardExec('store', guard, localSlot);
   }
 
   /**
    * Makes an executor that evaluates `guard` and initializes the deferred
-   * `GuardedCell` at `frame.captures[captureSlot]`, checking any pending
-   * constructor argument value at `checkSpan`.
+   * `GuardedCell` at `frame.captures[captureSlot]`.
    *
    * @param {ExpressionExec} guard The translated guard expression.
    * @param {number} captureSlot The guarded member cell's capture slot index.
-   * @param {?FlanSpan} checkSpan The span for check errors, or `null`.
    * @returns {MemberGuardExec} The executor.
    */
-  static initCell(guard, captureSlot, checkSpan) {
-    return new MemberGuardExec('initCell', guard, captureSlot, checkSpan);
+  static initCell(guard, captureSlot) {
+    return new MemberGuardExec('initCell', guard, captureSlot);
   }
 
   /**
@@ -215,7 +178,7 @@ export class MemberGuardExec {
    * @returns {MemberGuardExec} The executor.
    */
   static storeStaticGuard(guard, captureSlot, targetIndex) {
-    return new MemberGuardExec('storeStaticGuard', guard, captureSlot, null,
+    return new MemberGuardExec('storeStaticGuard', guard, captureSlot,
       targetIndex);
   }
 

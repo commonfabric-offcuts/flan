@@ -204,6 +204,13 @@ entry can see how far the failed one got: after an entry whose recursion, making
 `#Iota(690)`. This is the session's departure, by design, and not to be closed
 but by starting a new session.
 
+The JS and the Rust also differ in one thing there: a `let` which the failed
+entry itself declared, and which lives on in a function that a child vat kept.
+The JS puts it back to its first value, and the Rust leaves it as the entry left
+it, which later calls of the function show. The manual says what becomes of the
+variables which were there before the entry, and not of these. Closing it takes
+the manual to say so, and the JS, say, to leave them.
+
 ## Checked, and not a shortfall
 
 * **Arithmetic on `float`s.** `**` is correctly rounded (`FloatPow`), and the
