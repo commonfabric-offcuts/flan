@@ -30,18 +30,24 @@ which it copies by its present indices.
 
 ## Blobs and their buffers
 
-A `FabricBlob` is immutable because nothing outside it can reach the array
-that holds its bytes: the constructor copies the array it is given, and
-every ordinary way of reading it copies out (`value`, `copyInto()`). Two named
-exceptions skip a copy. `FabricBlob._unsafe_adoptBuffer()` adopts a buffer its
+A `FabricBlob` holds its bytes in arrays, in a tree as an array's elements are.
+One which is made at once has them in one array, however long, and one which is
+made of others shares theirs (see "The text of strings" in the [implementation
+notes](../../../docs/development/implementation-notes.md#the-text-of-strings)).
+
+It is immutable because nothing outside it can reach the arrays: the
+constructor copies the array it is given, and every ordinary way of reading it
+copies out (`value`, `copyInto()`). Three named exceptions skip a copy.
+`FabricBlob._unsafe_adoptBuffer()` adopts a buffer its
 caller hands over, taking over the array's `ArrayBuffer` and so detaching the
 caller's array (and any other view of that `ArrayBuffer`), so the caller must
 have made the array itself, shared it with nothing, and be done with it; the
-readers use it for the arrays they decode into. `_unsafe_borrowBuffer()` lends
-out the value's own buffer, the array that holds its bytes, uncopied, to a
-consumer that only reads it during the call and neither keeps nor exposes it
-(the hashers and the writers' encoders); a write through it would change an
-immutable value. The linter allows
+readers use it for the arrays they decode into. `_unsafe_borrowPieces()` lends
+out the arrays that hold the bytes, uncopied, to a consumer that only reads them
+during the call and neither keeps nor exposes them (the hashers); a write to one
+would change an immutable value. `_unsafe_borrowBuffer()` does the same for a
+consumer which needs the bytes, or a range of them, in one array (the writers'
+encoders), and makes a copy only if they are in more than one. The linter allows
 `_unsafe_*` members only in the files listed in `src/eslint.config.mjs`
 (`unsafeAccessFiles`), so that a new use is a deliberate one.
 

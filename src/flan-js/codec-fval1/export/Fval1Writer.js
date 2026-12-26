@@ -11,6 +11,7 @@ import {
 import { CutLimits } from '#x/CutLimits';
 import { IntfObjectWalk } from '#x/IntfObjectWalk';
 
+/** @typedef {import('@this/data-model').FabricBlob} FabricBlob */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
@@ -231,16 +232,15 @@ export class Fval1Writer {
       }
 
       case 'blob': {
-        // The encoder only reads the buffer, and does not keep it.
-        const buffer = value._unsafe_borrowBuffer();
-        const length = Math.min(buffer.length, this.#maxLength);
+        const blob   = /** @type {FabricBlob} */ (value);
+        const length = Math.min(blob.length, this.#maxLength);
         out.emit(SpanKind.KEYWORD, Fval1Writer.#HEX_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
         if (length !== 0) {
-          out.emit(SpanKind.BLOB, Fval1Writer.#hexOf(buffer, 0, length));
+          out.emit(SpanKind.BLOB, Fval1Writer.#hexOf(blob, 0, length));
         }
-        if (length !== buffer.length) {
-          this.#cut(buffer.length, false);
+        if (length !== blob.length) {
+          this.#cut(blob.length, false);
         }
         out.emit(SpanKind.DELIMITER, ']');
         break;
@@ -248,8 +248,7 @@ export class Fval1Writer {
 
       case 'hash': {
         const tag = this.#tagText(value.tag.string, 'hash', false);
-        // The encoder only reads the buffer, and does not keep it.
-        const payload = Base64Url.encode(value.blob._unsafe_borrowBuffer());
+        const payload = Fval1Writer.#base64urlOf(value.blob);
         out.emit(SpanKind.KEYWORD, Fval1Writer.#BASE64_MARKER);
         out.emit(SpanKind.DELIMITER, '[');
         out.emit(SpanKind.TYPE, tag);
@@ -373,9 +372,7 @@ export class Fval1Writer {
       }
 
       case 'blob': {
-        // The encoder only reads the buffer, and does not keep it.
-        this.#indentedBytes(
-          value._unsafe_borrowBuffer(), indent);
+        this.#indentedBlob(value, indent);
         break;
       }
 
@@ -626,8 +623,7 @@ export class Fval1Writer {
     const out = this.#out;
 
     const tag     = this.#tagText(hash.tag.string, 'hash', true);
-    // The encoder only reads the buffer, and does not keep it.
-    const payload = Base64Url.encode(hash.blob._unsafe_borrowBuffer());
+    const payload = Fval1Writer.#base64urlOf(hash.blob);
     const perLine = Fval1Writer.#HASH_CHARS_PER_LINE;
     const inner   = indent + this.#indentUnit;
 
@@ -991,23 +987,23 @@ export class Fval1Writer {
    * slice of them at a time, making each slice's digits at once and leaving
    * the layout to the sink.
    *
-   * @param {Uint8Array} bytes The bytes.
+   * @param {FabricBlob} blob The value.
    * @param {string} indent The indentation of the value's nesting level.
    */
-  #indentedBytes(bytes, indent) {
+  #indentedBlob(blob, indent) {
     const out = this.#out;
 
     const perLine = Fval1Writer.#BYTES_PER_LINE;
     const inner   = indent + this.#indentUnit;
-    const length  = Math.min(bytes.length, this.#maxLength);
-    const isCut   = (length !== bytes.length);
+    const length  = Math.min(blob.length, this.#maxLength);
+    const isCut   = (length !== blob.length);
 
     out.emit(SpanKind.KEYWORD, Fval1Writer.#HEX_MARKER);
     out.emit(SpanKind.DELIMITER, '[');
 
     if (length <= perLine) {
       // The digits at once, then each group's from them.
-      const hex = Fval1Writer.#hexOf(bytes, 0, length);
+      const hex = Fval1Writer.#hexOf(blob, 0, length);
 
       for (let i = 0; i < hex.length; i += 8) {
         if (i !== 0) {
@@ -1018,7 +1014,7 @@ export class Fval1Writer {
 
       if (isCut) {
         out.emit(SpanKind.WHITESPACE, ' ');
-        this.#cut(bytes.length, true);
+        this.#cut(blob.length, true);
       }
     } else {
       // Whole lines, no more of them than a string can hold the digits of
@@ -1029,14 +1025,14 @@ export class Fval1Writer {
 
       for (let i = 0; i < length; i += slice) {
         const hex =
-          Fval1Writer.#hexOf(bytes, i, Math.min(i + slice, length));
+          Fval1Writer.#hexOf(blob, i, Math.min(i + slice, length));
 
         out.emitLines(SpanKind.BLOB, hex, perLine * 2, 8, inner);
       }
 
       if (isCut) {
         out.newline(inner);
-        this.#cut(bytes.length, true);
+        this.#cut(blob.length, true);
       }
 
       out.newline(indent);
@@ -1108,6 +1104,19 @@ export class Fval1Writer {
   static #HASH_CHARS_PER_LINE = 48;
 
   /**
+   * Encodes a blob's bytes as base64url, as a hash's payload is written.
+   *
+   * @param {FabricBlob} blob The blob.
+   * @returns {string} The digits.
+   */
+  static #base64urlOf(blob) {
+    Base64Url.checkEncodable(blob.length);
+
+    // The encoder only reads the buffer, and does not keep it.
+    return Base64Url.encode(blob._unsafe_borrowBuffer());
+  }
+
+  /**
    * Makes FVAL1's output text of a tag: the tag itself, if it fits the type
    * tag syntax (a pickle tag) or the tag syntax (a hash tag or a unit).
    *
@@ -1171,15 +1180,18 @@ export class Fval1Writer {
   }
 
   /**
-   * Converts a range of bytes to lower case hex.
+   * Converts a range of a blob's bytes to lower case hex.
    *
-   * @param {Uint8Array} bytes The bytes.
+   * @param {FabricBlob} blob The blob.
    * @param {number} start The index of the first byte to convert.
    * @param {number} end The index just past the last.
    * @returns {string} The hex.
    */
-  static #hexOf(bytes, start, end) {
-    return Hex.encode(bytes, start, end);
+  static #hexOf(blob, start, end) {
+    Hex.checkEncodable(end - start);
+
+    // The encoder only reads the bytes, and does not keep them.
+    return Hex.encode(blob._unsafe_borrowBuffer(start, end));
   }
 
   /**

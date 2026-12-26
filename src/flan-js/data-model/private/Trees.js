@@ -251,6 +251,169 @@ export class Trees {
   //
 
   /**
+   * Goes through one tree, from an index on, and another, side by side, up to
+   * where either ends or a function finds a difference. It passes over what the
+   * two share, if they start together.
+   *
+   * @param {*} tree The one tree.
+   * @param {number} index The index in it to start at.
+   * @param {*} other The other.
+   * @param {(piece: *, from: number, otherPiece: *, otherFrom: number,
+   *   count: number) => number} compare Function which compares some items of a
+   *   piece, those from an index on, with as many of a piece of the other, and
+   *   gives `0` if there is no difference.
+   * @returns {number} What `compare` gave for the first difference, or `0` if
+   *   there is none.
+   */
+  static firstDifference(tree, index, other, compare) {
+    const length = Math.min(tree.length - index, other.length);
+
+    for (let at = 0; at < length;) {
+      const { piece, start } = Trees.pieceAt(tree, index + at);
+      const { piece: otherPiece, start: otherStart } =
+        Trees.pieceAt(other, at);
+
+      if ((index === 0) && (piece === otherPiece) && (start === otherStart)) {
+        // They share this piece, and maybe more which it is a part of. Pieces
+        // end together before one which is shared, so `at` is where it starts.
+        at += Trees.sharedAt(tree, other, at);
+        continue;
+      }
+
+      const from      = (index + at) - start;
+      const otherFrom = at - otherStart;
+      const count     =
+        Math.min(piece.length - from, otherPiece.length - otherFrom);
+      const result    = compare(piece, from, otherPiece, otherFrom, count);
+
+      if (result !== 0) {
+        return result;
+      }
+
+      at += count;
+    }
+
+    return 0;
+  }
+
+  /**
+   * Finds the first place, at or after an index, where some items are which the
+   * caller knows.
+   *
+   * @param {*} tree The tree.
+   * @param {number} count How many they are. Where there are none of them, the
+   *   place is the index itself.
+   * @param {number} from The index, at most the tree's length.
+   * @param {(piece: *, from: number) => number} inPiece Function which finds
+   *   the first place in a piece, at or after an index in it, where all of them
+   *   are, as an index in it, or `-1` if there is none.
+   * @param {(piece: *, at: number, index: number) => boolean} isAt Function
+   *   which tells whether they are at a place, given as an index in a piece,
+   *   for a look at the first of them, and as one in the tree.
+   * @returns {number} The index, or `-1` if there is none.
+   */
+  static locate(tree, count, from, inPiece, isAt) {
+    if (count === 0) {
+      return from;
+    }
+
+    const last = tree.length - count;
+
+    for (let at = from; at <= last;) {
+      const { piece, start } = Trees.pieceAt(tree, at);
+      const end              = start + piece.length;
+      const found            = inPiece(piece, at - start);
+
+      if (found >= 0) {
+        return start + found;
+      }
+
+      // They may begin in this piece and go on past its end.
+      const stop = Math.min(end, last + 1);
+
+      for (let i = Math.max(at, end - count + 1); i < stop; i++) {
+        if (isAt(piece, i - start, i)) {
+          return i;
+        }
+      }
+
+      at = end;
+    }
+
+    return -1;
+  }
+
+  /**
+   * Like {@link #locate}, but finds the last place at or before an index.
+   *
+   * @param {*} tree The tree.
+   * @param {number} count How many items there are.
+   * @param {number} from The index, at most the tree's length.
+   * @param {(piece: *, from: number) => number} inPiece Function which finds
+   *   the last place in a piece, at or before an index in it, where all of them
+   *   are, as an index in it, or `-1` if there is none.
+   * @param {(piece: *, at: number, index: number) => boolean} isAt Function
+   *   which tells whether they are at a place, as for `locate`.
+   * @returns {number} The index, or `-1` if there is none.
+   */
+  static locateLast(tree, count, from, inPiece, isAt) {
+    if (count === 0) {
+      return from;
+    }
+
+    for (let at = Math.min(from, tree.length - count); at >= 0;) {
+      const { piece, start } = Trees.pieceAt(tree, at);
+      const inside           = piece.length - count;
+
+      // They may begin in this piece and go on past its end.
+      for (let i = at - start; (i > inside) && (i >= 0); i--) {
+        if (isAt(piece, i, start + i)) {
+          return start + i;
+        }
+      }
+
+      const found =
+        (inside < 0) ? -1 : inPiece(piece, Math.min(at - start, inside));
+
+      if (found >= 0) {
+        return start + found;
+      }
+
+      at = start - 1;
+    }
+
+    return -1;
+  }
+
+  /**
+   * Finds the piece which holds an item.
+   *
+   * @param {*} tree The tree.
+   * @param {number} index The item's index. Past the end, what is found is the
+   *   last piece.
+   * @returns {{ piece: *, start: number }} The piece, and the index in the tree
+   *   of its first item.
+   */
+  static pieceAt(tree, index) {
+    let piece = tree;
+    let start = 0;
+
+    while (piece instanceof TreePair) {
+      const left = piece.left;
+      const mid  = start + left.length;
+
+      if (index < mid) {
+        piece = left;
+      } else {
+        start = mid;
+        piece = piece.right;
+      }
+    }
+
+    return { piece, start };
+  }
+
+  /**
    * Finds how many items there are, from an index on, which are in one part of
    * two trees, at the same place in each. There may be more of them after
    * those.

@@ -147,6 +147,24 @@ describe('ByteSink', () => {
     }
   });
 
+  test('takes a `blob` value made of others a piece at a time, uncopied', () => {
+    const recorder = new Recorder();
+    const sink     = new ByteSink(recorder);
+    const long     = new FabricBlob(filled(SIZE + 1, 7));
+    const other    = new FabricBlob(filled(SIZE + 2, 1));
+    const value    = long._model_concat(new FabricBlob(filled(10, 3)), other);
+
+    sink.appendFabricBlob(value);
+
+    expect(hex(sink.finish())).toBe(hex(value.value));
+    expect(recorder.calls).toStrictEqual([
+      'create', `update ${SIZE + 1}`, 'update 10', `update ${SIZE + 2}`,
+      'digest'
+    ]);
+    expect(recorder.updates[0]).toBe(long._unsafe_borrowBuffer());
+    expect(recorder.updates[2]).toBe(other._unsafe_borrowBuffer());
+  });
+
   test('writes each primitive encoding whole across the buffer\'s end', () => {
     // Each appender, with the buffer filled to each point that leaves it
     // too little room.

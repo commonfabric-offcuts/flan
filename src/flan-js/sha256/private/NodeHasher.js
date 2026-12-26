@@ -36,7 +36,16 @@ export class NodeHasher extends BaseHasher {
 
   /** @override */
   _impl_update(bytes) {
-    this.#context.update(bytes);
+    const max = NodeHasher.#maxUpdate;
+
+    if (bytes.length <= max) {
+      this.#context.update(bytes);
+      return;
+    }
+
+    for (let at = 0; at < bytes.length; at += max) {
+      this.#context.update(bytes.subarray(at, at + max));
+    }
   }
 
   /** @override */
@@ -60,6 +69,13 @@ export class NodeHasher extends BaseHasher {
    */
   static #HAS_ONE_SHOT = (typeof nodeCrypto?.hash === 'function');
 
+  /**
+   * @type {number} The most bytes to give the hash context at once, which a
+   * unit test may lower (see {@link #_testing_withMaxUpdate}). It takes less
+   * than 2^31.
+   */
+  static #maxUpdate = 2 ** 30;
+
   /** @returns {boolean} Whether this implementation can be used here. */
   static get isAvailable() {
     return nodeCrypto !== null;
@@ -74,6 +90,26 @@ export class NodeHasher extends BaseHasher {
     // `crypto.hash()` yields a `Buffer`, which may be a view of a buffer
     // shared with others; callers get a plain `Uint8Array` of their own.
     return new Uint8Array(nodeCrypto.hash('sha256', bytes, 'buffer'));
+  }
+
+  /**
+   * Calls a function with the most bytes which the hash context is given at
+   * once lowered, for unit tests, as no test can hash so many.
+   *
+   * @param {number} maxUpdate The most bytes.
+   * @param {() => *} fn The function.
+   * @returns {*} What it returns.
+   */
+  static _testing_withMaxUpdate(maxUpdate, fn) {
+    const saved = NodeHasher.#maxUpdate;
+
+    NodeHasher.#maxUpdate = maxUpdate;
+
+    try {
+      return fn();
+    } finally {
+      NodeHasher.#maxUpdate = saved;
+    }
   }
 
   static {

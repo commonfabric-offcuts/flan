@@ -1,0 +1,19 @@
+/** Makes a line of one letter, given as its byte. */
+fn lineOf(byte) {
+  let bytes = [byte]
+
+  while (bytes.length < 64) {
+    bytes = bytes.concat(bytes)
+  }
+
+  => bytes.with(63, 10)
+}
+
+const line = lineOf(97)
+let   many = []
+
+while (many.length < 1088) {
+  many = many.concat(line)
+}
+
+stdout.writeBytes((many as Blob).concat(lineOf(98) as Blob))
