@@ -198,3 +198,23 @@ $ flan --debug-ast small.flan | grep -c 'mutable: true'
 $ flan letMethod.fval1
 after
 --
+
+# The code of a member class assigns a `let` variable of the class around it, but
+# no `const` one: here, what runs as the class is made, and is the constructor's.
+
+$ flan --eval "$(cat memberAssigns.flan)"
+[
+  [
+    3,
+    1
+  ],
+  3
+]
+--
+
+$ flan --eval "$(cat heldAssign.flan)"
+--
+stderr:
+(program):5:14: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1

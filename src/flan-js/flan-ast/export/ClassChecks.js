@@ -80,7 +80,8 @@ import { VarRef } from '#x/VarRef';
  *   and the functions inside it) uses no `this`, helper function, or
  *   `super.<name>`: no code reaches the object until `new` gives it, so no
  *   method of it runs before its construction is done.
- * * Nothing outside the constructor assigns an instance variable.
+ * * Nothing outside the constructor assigns a `const` instance variable, the
+ *   own code of a member class included, though the constructor has it in it.
  * * A static method's name is no static variable's, no static helper
  *   function's, no other static method's, and none of the methods every
  *   class has; the static methods
@@ -361,10 +362,18 @@ export class ClassChecks {
     }
 
     // Nothing but the constructor assigns a `const` instance variable; the
-    // methods and helper functions may also assign a `let` one; the static
-    // code assigns none.
+    // methods and helper functions, and the member classes' own code, may also
+    // assign a `let` one; the static code assigns none.
     const constIvars = new Map([...ivars].filter(([, v]) => !v.mutable));
     const elsewhere  = [];
+    const ctor       = node.instanceConstructor;
+    const ofMembers  = ClassChecks.#memberCodeSets(ctor, ivars);
+
+    if (ofMembers.size !== 0) {
+      elsewhere.push({ f: ctor, at: AstWalk.step(path, 'instanceConstructor'),
+        vars: constIvars, template: ClassChecks.#CONST_ELSEWHERE,
+        only: ofMembers });
+    }
 
     for (const [field, list] of
       /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
@@ -390,8 +399,8 @@ export class ClassChecks {
       }
     }
 
-    for (const { f, at, vars, template } of elsewhere) {
-      const found = ClassChecks.#assignmentIn(f, at, vars, template);
+    for (const { f, at, vars, template, only } of elsewhere) {
+      const found = ClassChecks.#assignmentIn(f, at, vars, template, only);
 
       if (found !== null) {
         return found;
@@ -581,7 +590,9 @@ export class ClassChecks {
       const others  = isStatic ? ofObjects : ofClass;
       // The static constructor assigns static variables, where its own
       // checks say (see `#checkStaticConstructor`).
-      const assigns = (part === node.staticConstructor);
+      const assigns   = (part === node.staticConstructor);
+      const ofMembers = ClassChecks.#memberCodeSets(assigns ? part : null,
+        new Map(node.staticVars.map((v) => [v.name, v])));
       // The `class` and `super` references which are the targets of calls,
       // as each call is found (before its target is).
       const targets = new Set();
@@ -657,7 +668,8 @@ export class ClassChecks {
             return null;
           } else if (shadow.has(n.name)) {
             return null;
-          } else if ((n.kind === 'varSet') && cvars.has(n.name) && !assigns) {
+          } else if ((n.kind === 'varSet') && cvars.has(n.name)
+              && (!assigns || ofMembers.has(n))) {
             if (!letCvars.has(n.name)) {
               return problem('Cannot assign to static variable'
                 + ` \`${VarRef.referenceTextOf(n.name)}\` outside a static block.`,
@@ -1771,13 +1783,16 @@ export class ClassChecks {
    *   only finding.
    * @param {ReadonlyMap<string, *>} ivars The instance variables, by name.
    * @param {string} template The message, `%` standing for the name.
+   * @param {ReadonlySet<FlanNode>} [only] The assignments to look among, if
+   *   not all of them.
    * @returns {?ClassProblem} The first found, or `null` if none.
    */
-  static #assignmentIn(node, path, ivars, template) {
+  static #assignmentIn(node, path, ivars, template, only = undefined) {
     return ClassChecks.#walk(node, path, new Set(), node.span ?? null,
       (n, at, s, where) =>
         ((n.kind === 'varSet') && ivars.has(n.name)
-          && !(/** @type {Set<string>} */ (s)).has(n.name))
+          && !(/** @type {Set<string>} */ (s)).has(n.name)
+          && (only?.has(n) ?? true))
           ? {
             message: (ivars.get(n.name).memberClass
               ? template.replace('instance variable', 'member class')
@@ -1787,6 +1802,48 @@ export class ClassChecks {
             path:    at
           }
           : null);
+  }
+
+  /**
+   * Finds the assignments, of any variables, which are in the own code of a
+   * class's member classes: that which does not run as one is made, and so is
+   * not the constructor's, though the constructor has it in it.
+   *
+   * @param {?FlanFunction} ctor The constructor, or the static constructor,
+   *   which makes the member classes; or `null` for none.
+   * @param {ReadonlyMap<string, ClassVar>} vars The variables which it
+   *   assigns, by name.
+   * @returns {Set<FlanNode>} The assignments.
+   */
+  static #memberCodeSets(ctor, vars) {
+    /** @type {Set<FlanNode>} */
+    const result = new Set();
+
+    if ((ctor === null) || ![...vars.values()].some((v) => v.memberClass)) {
+      return result;
+    }
+
+    const findIn = (/** @type {*} */ cls) =>
+      AstWalk.firstOf(cls, null, null, null, (n) => {
+        if ((n === cls.superclass) || (n === cls.staticConstructor)) {
+          return AstWalk.SKIP;
+        } else if (n.kind === 'varSet') {
+          result.add(n);
+        }
+
+        return null;
+      });
+
+    AstWalk.firstOf(ctor, null, new Set(), null, (n, at_unused, shadow) => {
+      if ((n.kind === 'varSet') && (n.expr.kind === 'class')
+          && vars.get(n.name)?.memberClass && !shadow?.has(n.name)) {
+        findIn(n.expr);
+      }
+
+      return null;
+    });
+
+    return result;
   }
 
   /**

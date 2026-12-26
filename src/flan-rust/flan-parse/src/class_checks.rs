@@ -1217,9 +1217,13 @@ impl<'a> Checker<'a> {
         let aspan = opt_span_or(a.span.as_ref(), where_span);
         let aptr = NodePtr::VarSet(a);
 
+        // Whether it's in the own code of a member class, which the constructor has in
+        // it but isn't the constructor's.
+        let is_exempting = cls.is_exempting;
+
         // Phase 1 (`sides`): static var assigned outside static block.
         if let MemberKind::StaticVar { idx } = kind
-            && part != ClassPart::StaticCtor
+            && (part != ClassPart::StaticCtor || is_exempting)
         {
             let v = &node.static_vars[idx];
             if !v.mutable {
@@ -1242,7 +1246,8 @@ impl<'a> Checker<'a> {
         // Phase 2 (`check_no_ivar_assign`):
         if let MemberKind::InstanceVar { idx } = kind {
             let v = &node.instance_vars[idx];
-            if matches!(part, ClassPart::InstanceMethod | ClassPart::InstanceFunc) && !v.mutable {
+            let is_ctors = part == ClassPart::InstanceCtor && !is_exempting;
+            if !part.is_static() && !is_ctors && !v.mutable {
                 let what = if v.member_class {
                     "member class"
                 } else {

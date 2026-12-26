@@ -1,6 +1,8 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
+/** @typedef {import('#p/Unassigned').Unassigned} Unassigned */
+
 /**
  * A mutable cell: the box a captured mutable declaration (`let`) or a class
  * member variable binds its slot to, which holds a value, or `void` if the
@@ -15,16 +17,26 @@ export class Cell {
   #opt;
 
   /**
+   * @type {?Unassigned} What the cell is until its first assignment, for a
+   * class's variable; `null` for any other cell, or once it is assigned `void`.
+   * It means nothing while the cell has a value, so assigning one leaves it be.
+   */
+  #unassigned;
+
+  /**
    * Constructs an instance.
    *
    * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
    *   which only an optional cell may hold.
    * @param {boolean} [opt] Whether the cell may hold `void`
    *   (`false` by default).
+   * @param {?Unassigned} [unassigned] What the cell is until its first
+   *   assignment, for a class's variable; or `null` (the default).
    */
-  constructor(value, opt = false) {
-    this.#opt   = opt;
-    this.#value = Cell.#checkValue(value, opt);
+  constructor(value, opt = false, unassigned = null) {
+    this.#opt        = opt;
+    this.#value      = Cell.#checkValue(value, opt);
+    this.#unassigned = unassigned;
   }
 
   //
@@ -37,6 +49,14 @@ export class Cell {
    */
   get opt() {
     return this.#opt;
+  }
+
+  /**
+   * @returns {?Unassigned} What the cell is, if it is a class's variable which
+   * has not been assigned; or `null` if not.
+   */
+  get unassigned() {
+    return (this.#value === null) ? this.#unassigned : null;
   }
 
   /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
@@ -52,6 +72,21 @@ export class Cell {
    */
   set value(value) {
     this.#value = Cell.#checkValue(value, this.#opt);
+
+    if (value === null) {
+      this.#unassigned = null;
+    }
+  }
+
+  /**
+   * Restores what the cell held during REPL checkpoint rollback.
+   *
+   * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
+   * @param {?Unassigned} unassigned What {@link #unassigned} was.
+   */
+  restoreValue(value, unassigned) {
+    this.#value      = value;
+    this.#unassigned = unassigned ?? this.#unassigned;
   }
 
   //

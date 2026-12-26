@@ -49,6 +49,10 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   returned it, or of a static method of a user-defined class before its
   static initialization is complete (see
   [readiness](./initialization.md#readiness)).
+* **A read of a class's variable before it is assigned ends the run** the same
+  way: one by code of a member class which runs while the object, or the class,
+  is still being made (see [reads before
+  assignment](./initialization.md#reads-before-assignment)).
 * **A failure of the engine ends the run** the same way: running out of stack,
   say (see [`EngineFailure`](./errors.md#enginefailure)).
 * **`exit` ends the run** the same way, though it is no error: no `catch` and no

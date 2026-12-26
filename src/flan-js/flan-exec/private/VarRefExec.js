@@ -73,8 +73,9 @@ export class VarRefExec {
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if an external name is not bound or a
-   *   class-run definition is read before it is evaluated.
+   * @throws {FlanRuntimeError} Thrown if an external name is not bound, or a
+   *   class-run definition is read before it is evaluated, or a class's
+   *   variable before it is assigned.
    */
   evaluateElseNull(frame) {
     switch (this.#kind) {
@@ -115,8 +116,7 @@ export class VarRefExec {
   }
 
   /**
-   * Reads a value from a {@link Cell} (or `GuardedCell`), checking for a
-   * pending definition if the cell holds `void` and may be pending.
+   * Reads a value from a {@link Cell} (or `GuardedCell`).
    *
    * @param {Cell} cell The cell.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
@@ -124,15 +124,33 @@ export class VarRefExec {
   #readCell(cell) {
     const value = cell.value;
 
-    if ((value === null) && this.#mayBePending) {
-      const pending = PendingCells.errorElseNull(cell);
-
-      if (pending !== null) {
-        throw FlanRuntimeError.withSpan(pending, this.#span);
-      }
+    if (value === null) {
+      this.#checkVoid(cell);
     }
 
     return value;
+  }
+
+  /**
+   * Checks that a cell which has no value holds `void`, and is not a class's
+   * variable which has not been assigned, or a pending definition.
+   *
+   * @param {Cell} cell The cell.
+   */
+  #checkVoid(cell) {
+    const unassigned = cell.unassigned;
+
+    if (unassigned !== null) {
+      throw unassigned.errorOf(this.#name, this.#span);
+    }
+
+    const pending = this.#mayBePending
+      ? PendingCells.errorElseNull(cell)
+      : null;
+
+    if (pending !== null) {
+      throw FlanRuntimeError.withSpan(pending, this.#span);
+    }
   }
 
   /**
