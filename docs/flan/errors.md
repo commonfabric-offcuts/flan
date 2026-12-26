@@ -660,18 +660,21 @@ Each of these is located at the start of the offending token.
 * ``Cannot use an expression which produces `void` as <use>.`` -- In a program,
   the word `void` where a value is required (see [producing
   `void`](./evaluation.md#producing-void)). Located at the `void`. _use_ says
-  what the value is for: `an argument`, `a keyword argument`, `an operand`, `a
-  bracket key`, or `a slice bound`; `the receiver of a call` (or of `a method
-  call`, `a getter call`, `a bracket form`, `a slice form`, or `an applied
-  message`), or ``the class of a `new` ``; `a message to apply`; `a test`, of an
-  `if`, a `while`, a `?:`, or an `&&` or `||`; `the value of a variable`; `a
-  class's superclass`; `the value which a guard checks`; or ``the problem of a
-  `throw` ``. For `the result of this block` and `the result of this function`,
-  the message ends with ``; to give none, write `=> ?void`.``, and for ``the
-  value of a `break` `` and ``the value of a `return` ``, with `; to give none,
-  leave it out.` In the parts of a literal form, _use_ is what an [impossible
-  literal](./expressions.md#expressions)'s error has. Any other expression which
-  produces `void` there is the runtime error [`VoidUsed`](#voidused).
+  what the value is for: `an argument`, `a keyword argument`, `an operand`,
+  `a bracket key`, or `a slice bound`; `the receiver of a call` (or of
+  `a method call`, `a getter call`, `a bracket form`, `a slice form`, or
+  `an applied message`), or ``the class of a `new` ``; `a message to apply`;
+  `a test`, of an `if`, a `while`, a `?:`, or an `&&` or `||`;
+  `the value of a variable`; `a class's superclass`;
+  `the value which a guard checks`; or ``the problem of a `throw` ``. For
+  `the result of this block`, `the result of this function`, and
+  `the result of this constructor`, the message ends with ``; to give none,
+  write `=> ?void`.`` For ``the value of a `return` `` and ``the value of a
+  `break` ``, it ends with ``; to give none, write `return`.``, or the same with
+  `break`, or `break k` for a block named `k`. In the parts of a literal form,
+  _use_ is what an [impossible literal](./expressions.md#expressions)'s error
+  has. Any other expression which produces `void` there is the runtime error
+  [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
   -- A `char` whose content is a literal `string` or `symbol` of none, or of
   more than one. Located at it. At run time, the same is

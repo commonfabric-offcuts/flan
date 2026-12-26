@@ -4597,9 +4597,13 @@ fn checkVoids(program :: Pickle) :: void {
     const isEscape = ((name == @break)
       && (target.tag == @core.flan.ast.VarRef@1)
       && target.payload[@name].string.startsWithSeq("break "))
-    const word     = ((isEscape && (target.payload[@name] == @"break return"))
-      ? "return"
-      : "break")
+    const label    = (isEscape
+      ? target.payload[@name].string["break ".length..]
+      : "")
+    const word     = (label == "return") ? "return" : "break"
+    const form     = ((label == word)
+      ? word
+      : `break ${shownName(label)}`)
     const use      = (isEscape
       ? `the value of a $`${word}$``
       : { "op [..!]": "a slice bound", "op [..]": "a slice bound",
@@ -4607,7 +4611,8 @@ fn checkVoids(program :: Pickle) :: void {
     const keywords = message.payload[@keywords] ?? []
 
     args.forEach(fn (-, arg) {
-      check(arg, use, ?(isEscape ? "; to give none, leave it out" : void))
+      check(arg, use,
+        ?(isEscape ? `; to give none, write $`${form}$`` : void))
     })
     keywords.forEach(fn (i, value) {
       if ((i % 2) == 1) {
@@ -4635,7 +4640,15 @@ fn checkVoids(program :: Pickle) :: void {
       })
 
       if (payload[@result]? && !payload[@resultOpt]?) {
-        check(payload[@result], "the result of this block", noResult)
+        // The parser makes a block for a constructor which does not call
+        // `super()`, and begins it with such a call, which has no span.
+        const ?opening = payload[@statements][0]
+        const isMadeUp = (opening?
+          && (opening.tag == @core.flan.ast.SuperConstruct@1)
+          && !opening.payload[@span]?)
+
+        check(payload[@result],
+          `the result of this ${isMadeUp ? "constructor" : "block"}`, noResult)
       }
     } else if (tag == @core.flan.ast.VarSet@1) {
       if (!payload[@opt]?) {

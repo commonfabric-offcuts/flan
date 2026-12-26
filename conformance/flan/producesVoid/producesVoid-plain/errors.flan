@@ -24,10 +24,15 @@ fn errorOf(text :: String) :: String {
   fn () :: ?Int { return void }
   fn () :: Int { return void }
   [block k { break k void }]
+  [block #ident("a b") { break #ident("a b") void }]
   [while (true) { break void }]
   [{ => void }]
   [if (x) { => void } else { => 1 }]
   [try { => 1 } catch { => void }]
+  class { constructor() => void }
+  class { let a = 1; constructor() => void; public g() => a }
+  class { constructor() { => void } }
+  class extends A { constructor() { super(); => void } }
   f(void)
   f((void))
   f(1, void, 2)
@@ -54,6 +59,8 @@ fn errorOf(text :: String) :: String {
   (void)(?1)
   (void)(*x)
   (void)(*#.m())
+  (void)(*#.m(?1))
+  x.break(void)
   new (void)()
   void + 1
   1 + void
@@ -90,6 +97,10 @@ fn errorOf(text :: String) :: String {
   `${f(void)}`
   if (false) { void + 1 }
   fn () => [void + 1]
+  class A { static fn h() { f(void) }; static public g() => h() }; A
+  class A { fn h() { f(void) }; public g() => h() }; A
+  class A extends (f(void)) {}; A
+  try { 1 } finally { f(void) }
   f(g(void), void)
   f(void) + void
   void + 1 2

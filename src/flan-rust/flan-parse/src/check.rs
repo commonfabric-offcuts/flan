@@ -3,6 +3,7 @@
 //! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`, and `Translator`'s
 //! unbound-variable and immutable-guard (`MutableGuard`) checks.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
@@ -1243,7 +1244,7 @@ struct PlainVoid<'a> {
     /// What the value is for.
     use_desc: &'static str,
     /// What follows the rest of the message, to say what to write instead.
-    hint: &'static str,
+    hint: Cow<'static, str>,
     span: &'a Span,
 }
 
@@ -1341,7 +1342,12 @@ fn check_core_plain_voids(program: &CoreProgram) -> Result<(), CoreCheckProblem>
 
 impl<'a> PlainVoids<'a> {
     /// Notes an expression which is where a value is required, if it's `void`.
-    fn check(&mut self, expr: &'a CoreExpr, use_desc: &'static str, hint: &'static str) {
+    fn check(
+        &mut self,
+        expr: &'a CoreExpr,
+        use_desc: &'static str,
+        hint: impl Into<Cow<'static, str>>,
+    ) {
         // `void` is the block with nothing in it.
         if let CoreExpr::Block(b) = expr
             && b.statements.is_empty()
@@ -1357,7 +1363,7 @@ impl<'a> PlainVoids<'a> {
         {
             self.first = Some(PlainVoid {
                 use_desc,
-                hint,
+                hint: hint.into(),
                 span,
             });
         }
@@ -1380,7 +1386,19 @@ impl<'a> PlainVoids<'a> {
                 if let Some(result) = &b.result
                     && !b.result_opt
                 {
-                    self.check(result, "the result of this block", VOID_RESULT_HINT);
+                    // The parser makes a block for a constructor which doesn't call `super()`, and
+                    // begins it with such a call, which has no span.
+                    let is_constructor = matches!(
+                        b.statements.first(),
+                        Some(CoreBlockStmt::Expr(e))
+                            if matches!(&**e, CoreExpr::SuperConstruct(sc) if sc.span.is_none())
+                    );
+                    let use_desc = if is_constructor {
+                        "the result of this constructor"
+                    } else {
+                        "the result of this block"
+                    };
+                    self.check(result, use_desc, VOID_RESULT_HINT);
                 }
             }
             CoreExpr::Call(c) => self.check_call(c),
@@ -1429,22 +1447,22 @@ impl<'a> PlainVoids<'a> {
         }
 
         self.check(&call.target, void_receiver_use(name), "");
-        let (use_desc, hint) = match &*call.target {
-            CoreExpr::VarRef(v) if name == "break" => match v.name.as_ascii() {
-                Some("break return") => ("the value of a `return`", "; to give none, leave it out"),
-                Some(n) if n.starts_with("break ") => {
-                    ("the value of a `break`", "; to give none, leave it out")
-                }
-                _ => (VOID_ARG, ""),
-            },
-            _ => match name {
-                "op []" => ("a bracket key", ""),
-                "op [..]" | "op [..!]" => ("a slice bound", ""),
-                _ => (VOID_ARG, ""),
-            },
-        };
-        for arg in &message.args {
-            self.check(arg, use_desc, hint);
+        if let CoreExpr::VarRef(v) = &*call.target
+            && name == "break"
+            && let Some((use_desc, form)) = escape_of(&v.name)
+        {
+            for arg in &message.args {
+                self.check(arg, use_desc, format!("; to give none, write `{form}`"));
+            }
+        } else {
+            let use_desc = match name {
+                "op []" => "a bracket key",
+                "op [..]" | "op [..!]" => "a slice bound",
+                _ => VOID_ARG,
+            };
+            for arg in &message.args {
+                self.check(arg, use_desc, "");
+            }
         }
         for (_, value) in &message.keywords {
             self.check(value, VOID_KEYWORD_ARG, "");
@@ -1502,6 +1520,20 @@ fn made_call_name(message: &CoreExpr) -> Option<&str> {
             _ => None,
         },
         _ => None,
+    }
+}
+
+/// Returns what the value of the escape which calls a breaker is, and how a program writes that
+/// escape with no value, such as `break k`, or `None` if `name` isn't a breaker's.
+fn escape_of(name: &FlanStringAtom) -> Option<(&'static str, String)> {
+    let label = name.strip_prefix("break ")?;
+    match label.as_ascii() {
+        Some("return") => Some(("the value of a `return`", "return".to_string())),
+        Some("break") => Some(("the value of a `break`", "break".to_string())),
+        _ => Some((
+            "the value of a `break`",
+            format!("break {}", reference_text_of(&label)),
+        )),
     }
 }
 
@@ -3902,7 +3934,7 @@ export class Box {
             ),
             (
                 "fn () { return void }",
-                "1:16: @the value of a `return`; to give none, leave it out.",
+                "1:16: @the value of a `return`; to give none, write `return`.",
             ),
             ("void && a", "1:1: @a test."),
             ("`${f(void)}`", "1:6: @an argument."),

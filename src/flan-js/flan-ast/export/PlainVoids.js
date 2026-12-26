@@ -4,6 +4,7 @@ import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Intrinsics } from '#x/Intrinsics';
+import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
@@ -115,7 +116,15 @@ export class PlainVoids {
         }
 
         if ((node.result !== null) && !node.resultOpt) {
-          check(node.result, 'the result of this block',
+          // The parser makes a block for a constructor which does not call
+          // `super()`, and begins it with such a call, which has no span.
+          const first = node.statements[0] ?? null;
+          const what  = ((first?.kind === 'superConstruct')
+              && (first.span === null))
+            ? 'constructor'
+            : 'block';
+
+          check(node.result, `the result of this ${what}`,
             '; to give none, write `=> ?void`');
         }
 
@@ -223,12 +232,11 @@ export class PlainVoids {
     check(target, PlainVoids.#receiverUseOf(name));
 
     if (PlainVoids.#isEscape(node)) {
-      const word = (target.name === Block.breakerNameOf('return'))
-        ? 'return'
-        : 'break';
+      const { form, word } = PlainVoids.#escapeOf(target.name);
 
       args.forEach((/** @type {*} */ arg) =>
-        check(arg, `the value of a \`${word}\``, '; to give none, leave it out'));
+        check(arg, `the value of a \`${word}\``,
+          `; to give none, write \`${form}\``));
     } else {
       args.forEach((/** @type {*} */ arg) =>
         check(arg, PlainVoids.#argUseOf(name)));
@@ -253,6 +261,25 @@ export class PlainVoids {
       case Call.EXCLUSIVE_SLICE_METHOD:
       case Call.SLICE_METHOD:           return 'a slice bound';
       default:                          return PlainVoids.#ARG;
+    }
+  }
+
+  /**
+   * Gets how a program writes the escape which calls a breaker.
+   *
+   * @param {string} breakerName The name of the breaker.
+   * @returns {{ form: string, word: string }} The `form` with no value, such as
+   *   `break k`, and the `word` which begins it.
+   */
+  static #escapeOf(breakerName) {
+    const name = breakerName.slice(Block.breakerNameOf('').length);
+
+    switch (name) {
+      case 'return': return { form: 'return', word: 'return' };
+      case 'break':  return { form: 'break',  word: 'break' };
+      default: {
+        return { form: `break ${VarRef.referenceTextOf(name)}`, word: 'break' };
+      }
     }
   }
 
