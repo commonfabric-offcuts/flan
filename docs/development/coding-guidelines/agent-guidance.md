@@ -56,6 +56,19 @@ it is, not as it was](./README.md#the-project-as-it-is-not-as-it-was). An agent
 runs those checks over its own change before calling it done, rather than
 trusting a reread to catch them.
 
+A third shape which comes easily is prose which is compressed until it is hard
+to read, or which has a figure of speech where a technical term would do. The
+rules are [plain prose](../documentation-guidelines.md#plain-prose) and [word
+choice](../documentation-guidelines.md#word-choice). They cover commit messages
+and the descriptions of pull requests, too. An agent searches the lines which
+its change adds for these, and rewrites each sentence which has one, unless the
+use is literal:
+
+* "answers", "spells", "meets", "refuses", and "rejects".
+* "of which no", "which makes no", "as it runs", "as it stands", and "rests on".
+* "alone" or "which ... does not" at the end of a sentence, which often marks a
+  case stated by its complement.
+
 For a change as a whole, an agent runs the checks that bear on it and leaves the
 rest to the pull request's CI (see [checking a
 change](../building.md#checking-a-change)). A change to syntax, to types, or to
