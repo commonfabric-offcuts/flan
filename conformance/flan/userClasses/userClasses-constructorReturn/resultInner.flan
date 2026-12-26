@@ -1,0 +1,14 @@
+// A `=>` elsewhere is refused as it is in any function, but the message does not
+// say to use `return`.
+
+class A {
+  constructor(x) {
+    super()
+
+    if (x) {
+      => 5
+    }
+  }
+}
+
+=> new A(1)

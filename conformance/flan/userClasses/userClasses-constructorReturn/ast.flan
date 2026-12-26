@@ -1,0 +1,8 @@
+class A {
+  const x = 1
+  constructor() { return }
+  static { return }
+  public get() => x
+}
+
+=> A

@@ -1,0 +1,10 @@
+// The block has no `=>` at its top.
+
+class A {
+  constructor() {
+    super()
+    => 5
+  }
+}
+
+=> new A()

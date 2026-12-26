@@ -1,0 +1,503 @@
+#
+# A constructor may have a `return` with no value, which ends it. By then, every
+# instance variable is assigned, and `super(...)` is called, as by its end; and
+# what comes after an `if` one of whose blocks ends with a `return` is reached
+# only by the other way. A static block is the same.
+#
+
+$ flan accepted.flan
+early: [[10,0],[20,21,1],[20,22,2],[20,23,0]]
+derived: [["x",1,"Base 1"],["x",2,"Base 2"]]
+@declared: [[1,0],[2,5],[3,5]]
+@block: [[1,1],[2,11],[3,12]]
+@loop: [[1,1],[2,2],[3,3]]
+@try: [[1,1],[2,2],[3,2]]
+@finally: [[1,0],[2,0],[3,0]]
+@function: [[1,12],[2,13],[3,14]]
+endings: [0,1,2,3,4,5,6,7,8]
+stopped: [1,#Stopped@1(null)]
+member class: [[0,1],[1,2]]
+static: [[0,0],[1,1]]
+log: [10,20,20,20,"x","Base 1","x","Base 2","finally 1","finally 2","finally 2",@finally,5,true]
+--
+
+#
+# A constructor gives no value, so it has no `=>`, and its `return` has no value;
+# and a static block likewise.
+#
+
+$ flan arrow.flan
+--
+stderr:
+arrow.flan:4:17: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+--
+exit 1
+
+$ flan arrowSuper.flan
+--
+stderr:
+arrowSuper.flan:4:17: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+--
+exit 1
+
+$ flan arrowMarked.flan
+--
+stderr:
+arrowMarked.flan:4:18: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+--
+exit 1
+
+$ flan result.flan
+--
+stderr:
+result.flan:6:5: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan resultMarked.flan
+--
+stderr:
+resultMarked.flan:5:5: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan resultInner.flan
+--
+stderr:
+resultInner.flan:9:10: Cannot use a `=>` statement in an `if` whose value is not used.
+--
+exit 1
+
+$ flan value.flan
+--
+stderr:
+value.flan:6:7: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan valueVoid.flan
+--
+stderr:
+valueVoid.flan:5:5: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan valueArrow.flan
+--
+stderr:
+valueArrow.flan:5:5: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan valueByName.flan
+--
+stderr:
+valueByName.flan:9:5: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan breaker.flan
+--
+stderr:
+breaker.flan:9:17: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan staticResult.flan
+--
+stderr:
+staticResult.flan:5:5: Cannot use a `=>` statement in a static block: it gives no value.
+--
+exit 1
+
+$ flan staticValue.flan
+--
+stderr:
+staticValue.flan:5:5: Cannot return a value from a static block.
+--
+exit 1
+
+#
+# What is assigned at a `return`.
+#
+
+$ flan staticMissing.flan
+--
+stderr:
+staticMissing.flan:6:3: Static variable `x` is not assigned on every path through the static block.
+--
+exit 1
+
+$ flan missing.flan
+--
+stderr:
+missing.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingInLoop.flan
+--
+stderr:
+missingInLoop.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingInValue.flan
+--
+stderr:
+missingInValue.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingInTry.flan
+--
+stderr:
+missingInTry.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingSuper.flan
+--
+stderr:
+missingSuper.flan:6:3: The constructor does not call `super(...)` on every path.
+--
+exit 1
+
+$ flan never.flan
+--
+stderr:
+never.flan:4:3: Instance variable `x` has no initializer, and no constructor assigns it.
+--
+exit 1
+
+$ flan neverSuper.flan
+--
+stderr:
+neverSuper.flan:6:3: The constructor does not call `super(...)`.
+--
+exit 1
+
+$ flan twice.flan
+--
+stderr:
+twice.flan:16:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceNamed.flan
+--
+stderr:
+twiceNamed.flan:19:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceWhile.flan
+--
+stderr:
+twiceWhile.flan:12:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan early.flan
+--
+stderr:
+early.flan:12:9: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan outside.flan
+--
+stderr:
+outside.flan:4:15: Cannot use `return` outside a function.
+--
+exit 1
+
+#
+# An AST given as data is held to the same. Its constructor's `expr` is a block,
+# which may have more of the body in a block as its result, and so on; one of
+# those is what its `return`s end.
+#
+
+$ flan returns.fval1
+--
+
+$ flan returnsInResult.fval1
+--
+
+$ flan exprResult.fval1
+--
+stderr:
+exprResult.fval1: At `body.funcs[0].instanceConstructor.expr`: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan blockResult.fval1
+--
+stderr:
+blockResult.fval1: At `body.funcs[0].instanceConstructor.expr.result`: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan nestedResult.fval1
+--
+stderr:
+nestedResult.fval1: At `body.funcs[0].instanceConstructor.expr.result.result`: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan namedResult.fval1
+--
+stderr:
+namedResult.fval1: At `body.funcs[0].instanceConstructor.expr.result`: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan secondReturns.fval1
+--
+stderr:
+secondReturns.fval1: At `body.funcs[0].instanceConstructor.expr.result.result`: Cannot use a `=>` statement in a constructor: it gives no value.
+--
+exit 1
+
+$ flan returnsValue.fval1
+--
+stderr:
+returnsValue.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1]`: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan returnsHeld.fval1
+--
+stderr:
+returnsHeld.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1]`: Cannot return a value from a constructor.
+--
+exit 1
+
+$ flan returnsEarly.fval1
+--
+stderr:
+returnsEarly.fval1: At `body.funcs[0].instanceConstructor`: The constructor does not call `super(...)`.
+--
+exit 1
+
+$ flan staticResultAst.fval1
+--
+stderr:
+staticResultAst.fval1: At `body.funcs[0].staticConstructor.expr.result`: Cannot use a `=>` statement in a static block: it gives no value.
+--
+exit 1
+
+$ flan staticValueAst.fval1
+--
+stderr:
+staticValueAst.fval1: At `body.funcs[0].staticConstructor.expr.result.statements[0]`: Cannot return a value from a static block.
+--
+exit 1
+
+#
+# The AST of a constructor and of a static block, each with a `return`: the block
+# which the `return`s end is inside the ones with the initializers and with the
+# call of `super()` which the text does not have.
+#
+
+$ flan --debug-ast ast.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 {
+            result: #core.flan.ast.Block@1 {
+              result: #core.flan.ast.Block@1 {
+                breakerName: @"break return",
+                result: #core.flan.ast.Block@1 {
+                  span: {
+                    length: 10,
+                    start: 40
+                  },
+                  statements: [
+                    #core.flan.ast.Call@1 {
+                      message: #core.flan.ast.Message@1 {
+                        args: [],
+                        name: @break
+                      },
+                      span: {
+                        length: 6,
+                        start: 42
+                      },
+                      target: #core.flan.ast.VarRef@1 {
+                        name: @"break return",
+                        span: {
+                          length: 6,
+                          start: 42
+                        }
+                      }
+                    }
+                  ]
+                },
+                resultOpt: true,
+                span: {
+                  length: 10,
+                  start: 40
+                },
+                statements: []
+              },
+              resultOpt: true,
+              span: {
+                length: 24,
+                start: 26
+              },
+              statements: [
+                #core.flan.ast.SuperConstruct@1 {
+                  args: #core.flan.ast.Literal@1 {
+                    value: []
+                  }
+                }
+              ]
+            },
+            resultOpt: true,
+            span: {
+              length: 24,
+              start: 26
+            },
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.Literal@1 {
+                  span: {
+                    length: 1,
+                    start: 22
+                  },
+                  value: 1
+                },
+                name: @x,
+                span: {
+                  length: 11,
+                  start: 12
+                }
+              }
+            ]
+          },
+          resultOpt: true,
+          span: {
+            length: 24,
+            start: 26
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            args: [],
+            expr: #core.flan.ast.VarRef@1 {
+              name: @x,
+              span: {
+                length: 1,
+                start: 89
+              }
+            },
+            name: @get,
+            span: {
+              length: 17,
+              start: 73
+            }
+          }
+        ],
+        instanceVars: [
+          #core.flan.ast.ClassVar@1 {
+            name: @x,
+            span: {
+              length: 11,
+              start: 12
+            }
+          }
+        ],
+        name: @A,
+        span: {
+          length: 92,
+          start: 0
+        },
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 {
+            result: #core.flan.ast.Block@1 {
+              breakerName: @"break return",
+              result: #core.flan.ast.Block@1 {
+                span: {
+                  length: 10,
+                  start: 60
+                },
+                statements: [
+                  #core.flan.ast.Call@1 {
+                    message: #core.flan.ast.Message@1 {
+                      args: [],
+                      name: @break
+                    },
+                    span: {
+                      length: 6,
+                      start: 62
+                    },
+                    target: #core.flan.ast.VarRef@1 {
+                      name: @"break return",
+                      span: {
+                        length: 6,
+                        start: 62
+                      }
+                    }
+                  }
+                ]
+              },
+              resultOpt: true,
+              span: {
+                length: 10,
+                start: 60
+              },
+              statements: []
+            },
+            resultOpt: true,
+            span: {
+              length: 17,
+              start: 53
+            },
+            statements: []
+          },
+          resultOpt: true,
+          span: {
+            length: 17,
+            start: 53
+          }
+        },
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @Object
+        }
+      }
+    ],
+    result: #core.flan.ast.VarRef@1 {
+      name: @A,
+      span: {
+        length: 1,
+        start: 97
+      }
+    },
+    span: {
+      length: 98,
+      start: 0
+    },
+    statements: []
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 98,
+    path: "ast.flan",
+    start: 0
+  }
+}
+--

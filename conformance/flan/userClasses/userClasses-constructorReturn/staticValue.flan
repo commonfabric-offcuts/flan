@@ -1,0 +1,9 @@
+// A `return` in a static block has no value.
+
+class A {
+  static {
+    return 5
+  }
+}
+
+=> A

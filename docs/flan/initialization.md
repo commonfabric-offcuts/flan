@@ -83,8 +83,24 @@ checks this, as Java checks a `final` field:
   once assigned on every path so far, may be assigned again anywhere in the
   constructor's code.
 * An `if` without an `else`, or one whose blocks assign different instance
-  variables, leaves those it does not assign on every path unassigned. A
-  path which ends in a `throw` makes no object, and need not assign any.
+  variables, leaves those it does not assign on every path unassigned.
+* A `return` ends a path, so every instance variable is assigned by then. A path
+  which ends in a `throw` makes no object, and need not assign any.
+* Where a block of an `if` [cannot complete
+  normally](#statements-which-cannot-complete-normally), as when it ends with a
+  `return`, what comes after the `if` is reached only by way of the other
+  block. So these two are the same to the parser, in what they assign and in
+  whether they are errors:
+
+  ```scala
+  if (z) { x = 1; return }
+  x = 2
+  ```
+
+  ```scala
+  if (z) { x = 1 } else { x = 2 }
+  ```
+
 * A `const` variable with an initializer is assigned by nothing else; a
   second assignment of one is an error.
 * The constructor's code reads an instance variable only once it is
@@ -103,6 +119,30 @@ checks this, as Java checks a `final` field:
   own name), under the same availability rules (so it may name an earlier
   instance variable with an initializer, never one assigned later or only by
   the constructor, a helper function, or a member class).
+
+#### Statements which cannot complete normally
+
+A statement **can complete normally** if the statement after it can run next.
+The parser decides that by the form of the code, as Java does. These cannot
+complete normally:
+
+* A `return`, a `break`, a `continue`, or a `throw`.
+* An `if` with an `else`, where neither block can.
+* A `try` whose `finally` cannot; or whose body cannot, and whose `catch`, if it
+  has one, cannot either.
+* A `while (true)` which no `break` in it can end.
+* A block which has a statement that cannot, unless it is a [named
+  block](./blocks.md#named-blocks-and-break) which a `break` in it can end.
+
+A `break` in the body of a `try` whose `finally` cannot complete normally does
+not end anything, since the `finally` ends the `try` in some other way first.
+Where a [`breaker`](./blocks.md#named-blocks-and-break) is used as a value, it
+may be called at any time, so it counts as a `break`.
+
+Any other statement can complete normally. The parser looks at no condition but
+the word `true` in `while (true)`, so what follows `if (true) { return }` is
+taken to be reachable. It does not look for a `throw` or a `return` within an
+expression, as in `f(throw p)`.
 
 ### Initializers
 
@@ -334,24 +374,24 @@ $ flan
 
 Every `static const` variable is assigned exactly once by the static
 constructor, and every `static let` one at least once, by its initializer
-or on every path through the static block, with the same rules as
-an instance variable's assignments in the constructor: all static initializers
-and static member classes run first in text order, then the static block, and
-the static block comes after the declaration of each static variable it
-assigns. Because every static initializer runs before the static block, a
-static initializer cannot read a static variable that the static block assigns
-(move such an initializer into the static block). The static constructor reads
-a static variable only once it is assigned, by its bare name or through the
-class's name (`Point.UNIT`). A static variable (`static const` or `static let`)
-with a [guard](./classes.md#static-variables) (`static const x :: Guard`,
-`static let x :: Guard`) evaluates its guard where its declaration stands in
-the static initialization phase (before its initializer if it has one) and
-checks every non-`void` value when it is assigned (at the initializer, when the
-static block assigns it, and for `static let` on every later assignment by the
-class's static code), under the same availability and scoping rules as a static
-initializer at that declaration (never shadowed by the static block's locals,
-and never naming the variable itself, a later or unassigned static variable, a
-static helper function, or a static member class).
+or on every path through the static block (to its end or to a `return`), with
+the same rules as an instance variable's assignments in the constructor: all
+static initializers and static member classes run first in text order, then the
+static block, and the static block comes after the declaration of each static
+variable it assigns. Because every static initializer runs before the static
+block, a static initializer cannot read a static variable that the static block
+assigns (move such an initializer into the static block). The static constructor
+reads a static variable only once it is assigned, by its bare name or through
+the class's name (`Point.UNIT`). A static variable (`static const` or
+`static let`) with a [guard](./classes.md#static-variables)
+(`static const x :: Guard`, `static let x :: Guard`) evaluates its guard where
+its declaration stands in the static initialization phase (before its
+initializer if it has one) and checks every non-`void` value when it is assigned
+(at the initializer, when the static block assigns it, and for `static let` on
+every later assignment by the class's static code), under the same availability
+and scoping rules as a static initializer at that declaration (never shadowed by
+the static block's locals, and never naming the variable itself, a later or
+unassigned static variable, a static helper function, or a static member class).
 
 The static code's own reads of the static variables are those definite
 assignment allows. A static helper function's code, and a static member

@@ -6,6 +6,7 @@ export { Class } from '#x/Class';
 export { ClassVar } from '#x/ClassVar';
 export { ClassChecks } from '#x/ClassChecks';
 export { ClassRefs } from '#x/ClassRefs';
+export { Completion } from '#x/Completion';
 export { FlanAst } from '#x/FlanAst';
 export { FreeVariables } from '#x/FreeVariables';
 export { IgnoredResults } from '#x/IgnoredResults';

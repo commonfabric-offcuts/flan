@@ -1,0 +1,11 @@
+// A `return` in a constructor has no value.
+
+class A {
+  constructor(x) {
+    if (x) {
+      return 5
+    }
+  }
+}
+
+=> new A(true)

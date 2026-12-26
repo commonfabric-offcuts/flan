@@ -942,7 +942,9 @@ enum IgnoredWork<'a> {
     Expr(&'a CoreExpr, Option<Discard>, bool, Option<&'a Span>),
     VarDef(&'a CoreVarDef, Option<&'a Span>),
     BlockDef(&'a CoreBlockDef, Option<&'a Span>),
-    FnDef(&'a CoreFunction, Option<&'a Span>),
+    /// A function, and whether it may give a value, which a class's constructor and static
+    /// constructor may not.
+    FnDef(&'a CoreFunction, Option<&'a Span>, bool),
     ClassDef(&'a CoreClass, Option<&'a Span>),
     BindBreaker(FlanStringAtom, Option<bool>),
     PushScope,
@@ -1003,7 +1005,7 @@ fn check_core_ignored_results_impl(
                 breaker_scopes.insert(name, discarded);
             }
             IgnoredWork::BlockDef(def, outer) => match def {
-                CoreBlockDef::Function(f) => stack.push(IgnoredWork::FnDef(f, outer)),
+                CoreBlockDef::Function(f) => stack.push(IgnoredWork::FnDef(f, outer, true)),
                 CoreBlockDef::Class(c) => stack.push(IgnoredWork::ClassDef(c, outer)),
             },
             IgnoredWork::VarDef(v, outer) => {
@@ -1014,19 +1016,19 @@ fn check_core_ignored_results_impl(
                 let here = opt_span_or(cls.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
                 for f in cls.static_funcs.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(f, here));
+                    stack.push(IgnoredWork::FnDef(f, here, true));
                 }
                 for m in cls.static_methods.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(m, here));
+                    stack.push(IgnoredWork::FnDef(m, here, true));
                 }
-                stack.push(IgnoredWork::FnDef(&cls.static_constructor, here));
+                stack.push(IgnoredWork::FnDef(&cls.static_constructor, here, false));
                 for f in cls.instance_funcs.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(f, here));
+                    stack.push(IgnoredWork::FnDef(f, here, true));
                 }
                 for m in cls.instance_methods.iter().rev() {
-                    stack.push(IgnoredWork::FnDef(m, here));
+                    stack.push(IgnoredWork::FnDef(m, here, true));
                 }
-                stack.push(IgnoredWork::FnDef(&cls.instance_constructor, here));
+                stack.push(IgnoredWork::FnDef(&cls.instance_constructor, here, false));
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
@@ -1055,11 +1057,11 @@ fn check_core_ignored_results_impl(
                 stack.push(IgnoredWork::PushScope);
                 stack.push(IgnoredWork::Expr(&cls.superclass, None, false, here));
             }
-            IgnoredWork::FnDef(fn_def, outer) => {
+            IgnoredWork::FnDef(fn_def, outer, gives_value) => {
                 let here = opt_span_or(fn_def.span.as_ref(), outer);
                 stack.push(IgnoredWork::PopScope);
-                let is_block = matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
-                stack.push(IgnoredWork::Expr(&fn_def.expr, None, is_block, here));
+                let is_body = gives_value && matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
+                stack.push(IgnoredWork::Expr(&fn_def.expr, None, is_body, here));
                 for a in &fn_def.args {
                     if let Some(ref n) = a.name {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
@@ -1223,7 +1225,7 @@ fn check_core_ignored_results_impl(
                         stack.push(IgnoredWork::Expr(&c.message, None, false, here));
                         stack.push(IgnoredWork::Expr(&c.target, None, false, here));
                     }
-                    CoreExpr::Function(f) => stack.push(IgnoredWork::FnDef(f, outer)),
+                    CoreExpr::Function(f) => stack.push(IgnoredWork::FnDef(f, outer, true)),
                     CoreExpr::Class(c) => stack.push(IgnoredWork::ClassDef(c, outer)),
                     other => push_core_expr_children(other, &mut stack, |e| {
                         IgnoredWork::Expr(e, None, false, here)
@@ -1386,19 +1388,7 @@ impl<'a> PlainVoids<'a> {
                 if let Some(result) = &b.result
                     && !b.result_opt
                 {
-                    // The parser makes a block for a constructor which doesn't call `super()`, and
-                    // begins it with such a call, which has no span.
-                    let is_constructor = matches!(
-                        b.statements.first(),
-                        Some(CoreBlockStmt::Expr(e))
-                            if matches!(&**e, CoreExpr::SuperConstruct(sc) if sc.span.is_none())
-                    );
-                    let use_desc = if is_constructor {
-                        "the result of this constructor"
-                    } else {
-                        "the result of this block"
-                    };
-                    self.check(result, use_desc, VOID_RESULT_HINT);
+                    self.check(result, "the result of this block", VOID_RESULT_HINT);
                 }
             }
             CoreExpr::Call(c) => self.check_call(c),
@@ -3667,7 +3657,7 @@ mod tests {
             ),
             (
                 "class A { static { return \"",
-                "t:1:11: Cannot use `return` in a static block.",
+                "t:1:20: Cannot return a value from a static block.",
             ),
             (
                 "class A { class I {}; class I { \"",

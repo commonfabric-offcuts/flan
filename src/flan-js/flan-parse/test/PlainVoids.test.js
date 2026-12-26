@@ -31,8 +31,6 @@ describe('a `void` where a value is required', () => {
     ${'fn () => void'}                  | ${10}  | ${'the result of this function; to give none, write `=> ?void`'}
     ${'fn () { => void }'}              | ${12}  | ${'the result of this block; to give none, write `=> ?void`'}
     ${'fn () { return void }'}          | ${16}  | ${'the value of a `return`; to give none, write `return`'}
-    ${'class { constructor() => void }'} | ${26} | ${'the result of this constructor; to give none, write `=> ?void`'}
-    ${'class { constructor() { => void } }'} | ${28} | ${'the result of this block; to give none, write `=> ?void`'}
     ${'x.break(void)'}                  | ${9}   | ${'an argument'}
     ${'(void)(*#.m(?1))'}               | ${2}   | ${'the receiver of an applied message'}
     ${'`${f(void)}`'}                   | ${6}   | ${'an argument'}

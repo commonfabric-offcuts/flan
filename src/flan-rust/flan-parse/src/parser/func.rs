@@ -12,7 +12,7 @@ use crate::lexer::{DocCommentData, FlanToken, FlanTokenKind};
 
 use super::{
     BinderKind, DeclKind, FnBodyState, KeywordParamDecl, ParseError, ParseFrame, Parser,
-    PrimaryResult, ResultGuardKind, Ret, ReturnContext, Step, Task, reference_text_of,
+    PrimaryResult, ResultKind, Ret, ReturnContext, Step, Task, reference_text_of,
 };
 
 impl<'a> Parser<'a> {
@@ -278,12 +278,16 @@ impl<'a> Parser<'a> {
             None
         };
 
-        let result_kind = result_guard.as_ref().map(|rg| match rg {
-            ResultGuard::Guard(_) => ResultGuardKind::Guard,
-            ResultGuard::Optional { .. } => ResultGuardKind::Optional,
-            ResultGuard::Void(_) => ResultGuardKind::Void,
-        });
-        let is_void_result = result_kind == Some(ResultGuardKind::Void);
+        let result_kind = if is_constructor {
+            Some(ResultKind::Constructor)
+        } else {
+            result_guard.as_ref().map(|rg| match rg {
+                ResultGuard::Guard(_) => ResultKind::Guard,
+                ResultGuard::Optional { .. } => ResultKind::Optional,
+                ResultGuard::Void(_) => ResultKind::Void,
+            })
+        };
+        let is_void_result = result_kind == Some(ResultKind::Void);
         if is_void_result && let Some(ref sec) = doc_section {
             sec.check_returns(Some(VoidReason::VoidResultGuard), &|off| self.loc(off))?;
         }
@@ -294,8 +298,6 @@ impl<'a> Parser<'a> {
         self.return_uses.push(ReturnContext {
             used: false,
             result_kind,
-            constructor_pos: is_constructor.then_some(kw_pos),
-            static_block_pos: None,
         });
         self.decl_scopes.push_scope();
         for p in &params {
@@ -338,11 +340,16 @@ impl<'a> Parser<'a> {
                 result_kind,
             }))
         } else if body_tok.is_punct("=>") {
-            if is_void_result {
+            if is_void_result || is_constructor {
                 self.nesting -= 1;
                 self.return_uses.pop();
                 self.decl_scopes.pop_scope();
-                return Err(self.syn_msg(body_tok.pos, "Cannot give a result in this function."));
+                let msg = if is_constructor {
+                    "Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`."
+                } else {
+                    "Cannot give a result in this function."
+                };
+                return Err(self.syn_msg(body_tok.pos, msg));
             }
             if in_list {
                 self.lexer.end_at_line_breaks();
@@ -480,17 +487,7 @@ impl<'a> Parser<'a> {
         }
 
         if ret_ctx.used {
-            let bspan = body_expr.span().clone();
-            body_expr = Expr::Block {
-                breaker: Some(FlanStringAtom::from("break return")),
-                statements: Vec::new(),
-                result: Some(BlockResult {
-                    optional: true,
-                    expr: Box::new(body_expr),
-                    span: bspan.clone(),
-                }),
-                span: bspan,
-            };
+            body_expr = return_block_of(body_expr);
         }
 
         if in_list {
@@ -735,6 +732,22 @@ impl<'a> Parser<'a> {
         let peek = self.lexer.peek_token();
         let _ = self.after_comma(&after, peek, ")")?;
         Ok(false)
+    }
+}
+
+/// The block which the body of a function (or a static block) is in where it uses `return`: one which
+/// binds the breaker that `return` calls, with the body as its result.
+pub(super) fn return_block_of(body: Expr) -> Expr {
+    let span = body.span().clone();
+    Expr::Block {
+        breaker: Some(FlanStringAtom::from("break return")),
+        statements: Vec::new(),
+        result: Some(BlockResult {
+            optional: true,
+            expr: Box::new(body),
+            span: span.clone(),
+        }),
+        span,
     }
 }
 

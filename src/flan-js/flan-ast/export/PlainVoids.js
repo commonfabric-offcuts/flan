@@ -116,15 +116,7 @@ export class PlainVoids {
         }
 
         if ((node.result !== null) && !node.resultOpt) {
-          // The parser makes a block for a constructor which does not call
-          // `super()`, and begins it with such a call, which has no span.
-          const first = node.statements[0] ?? null;
-          const what  = ((first?.kind === 'superConstruct')
-              && (first.span === null))
-            ? 'constructor'
-            : 'block';
-
-          check(node.result, `the result of this ${what}`,
+          check(node.result, 'the result of this block',
             '; to give none, write `=> ?void`');
         }
 

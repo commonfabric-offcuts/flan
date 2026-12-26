@@ -1,0 +1,15 @@
+// So it is by one in the value of a variable.
+
+class A {
+  let x
+
+  constructor(z) {
+    const y = z ?? { return }
+
+    x = y
+  }
+
+  public get() => x
+}
+
+=> new A(1).get()

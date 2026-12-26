@@ -92,7 +92,7 @@ classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= "const" boundName ("=" expression)?
                  | "let" boundName ("=" expression)?
-                 | "constructor" "(" argDecls? ")" (block | "=>" result)
+                 | "constructor" "(" argDecls? ")" block
                  | "final"? "public" memberName "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
@@ -373,8 +373,10 @@ there is an ordinary `expression`, which produces `void` (an error as a
 value, unless marked with `?`). A `loopCall`
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block, with no `functionExpr` in between (its scope stops at a function's
-boundary), one that is a `return` is inside a `functionExpr`'s body, and
-`continue` has no `expression`. No two of a `functionExpr`'s argument
+boundary), and `continue` has no `expression`. One that is a `return` is inside
+the body of a `functionExpr`, a `constructor`, or a `static block`; if the
+innermost of those around it is a `constructor` or a `static block`, the
+`return` has no `expression`. No two of a `functionExpr`'s argument
 declarations bind the same name (a `keywordRestArgDecl` included), no two of
 its `keywordArgDecl`s have the same keyword (the `memberName`, or the `name` in
 the shorthand), and its optional arguments (each an `argDecl` with a `?`) come
@@ -394,10 +396,9 @@ A `primary` which is `this` is in a `classStmt`'s
 whose `classStmt` has an `extends` (which of its code may make which
 `superRef` is among the rules checked of the parsed `classStmt`). A
 `classStmt`'s `extends` is followed by a `postfixed`, which its `{` ends.
-A `static block`
-member has no `return` in it (but in a `functionExpr` in it). A `sideRef`
-is in a `classStmt`'s body, and a statement which begins with one is an expression
-statement, not a `classStmt`; it is the getter call or, with arguments,
+The `block` of a `constructor` or of a `static block` member ends with no `=>`.
+A `sideRef` is in a `classStmt`'s body, and a statement which begins with one is
+an expression statement, not a `classStmt`; it is the getter call or, with arguments,
 the method call that `postfixed "." memberName` (`"(" args? ")"`)
 is, and no `=` follows it. Which of the class's code it may be in, and what
 its `memberName` may reach (a method of the class object, or a static variable or

@@ -1,0 +1,17 @@
+// So it is by one in a loop.
+
+class A {
+  let x
+
+  constructor(z) {
+    while (z) {
+      return
+    }
+
+    x = 1
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

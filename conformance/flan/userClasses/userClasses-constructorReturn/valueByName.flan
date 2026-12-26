@@ -1,0 +1,13 @@
+// Nor may one be given by the name of what `return` calls.
+
+class A {
+  constructor(x) {
+    if (x) {
+      return
+    }
+
+    #ident("break return").break(x)
+  }
+}
+
+=> new A(true)

@@ -1,0 +1,15 @@
+// The constructor calls `super(...)` by each `return`.
+
+class A {}
+
+class B extends A {
+  constructor(z) {
+    if (z) {
+      return
+    }
+
+    super()
+  }
+}
+
+=> new B(true)

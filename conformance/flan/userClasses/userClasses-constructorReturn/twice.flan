@@ -1,0 +1,22 @@
+// Only a block which cannot be got past leaves the rest to the other way: here the
+// `return` is not on every path.
+
+class A {
+  const x
+
+  constructor(z, w) {
+    if (z) {
+      x = 1
+
+      if (w) {
+        return
+      }
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true, true).get()

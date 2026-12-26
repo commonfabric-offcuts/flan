@@ -12,7 +12,7 @@ use crate::lexer::{FlanToken, FlanTokenKind};
 use super::expr::{is_assignment_operator, is_binary_operator, is_signed_start};
 use super::{
     BinderKind, BlockPending, DeclKind, DeferredAssignment, ParseError, ParseFrame, ParseMode,
-    ParsedBody, Parser, PrimaryResult, ResultGuardKind, Ret, Step, Task, is_reserved_word,
+    ParsedBody, Parser, PrimaryResult, ResultKind, Ret, Step, Task, is_reserved_word,
     reference_text_of,
 };
 
@@ -37,7 +37,7 @@ impl<'a> Parser<'a> {
     pub(super) fn resume_block_body(
         &mut self,
         closer: Option<&'static str>,
-        result_kind: Option<ResultGuardKind>,
+        result_kind: Option<ResultKind>,
         at_top: bool,
         mut statements: Vec<Statement>,
         mut separated: bool,
@@ -433,7 +433,7 @@ impl<'a> Parser<'a> {
     pub(super) fn advance_block_body(
         &mut self,
         closer: Option<&'static str>,
-        result_kind: Option<ResultGuardKind>,
+        result_kind: Option<ResultKind>,
         at_top: bool,
         mut statements: Vec<Statement>,
         mut separated: bool,
@@ -542,8 +542,18 @@ impl<'a> Parser<'a> {
                         "Cannot use a `=>` statement at a module's top level: a module gives what it exports.",
                     ));
                 }
-                if result_kind == Some(ResultGuardKind::Void) {
-                    return Err(self.syn_msg(first.pos, "Cannot give a result in this function."));
+                let refusal = match result_kind {
+                    Some(ResultKind::Void) => Some("Cannot give a result in this function."),
+                    Some(ResultKind::Constructor) => {
+                        Some("Cannot use a `=>` statement in a constructor: it gives no value.")
+                    }
+                    Some(ResultKind::StaticBlock) => {
+                        Some("Cannot use a `=>` statement in a static block: it gives no value.")
+                    }
+                    Some(ResultKind::Guard | ResultKind::Optional) | None => None,
+                };
+                if let Some(msg) = refusal {
+                    return Err(self.syn_msg(first.pos, msg));
                 }
                 self.lexer.end_at_line_breaks();
                 self.lexer.skip_to_token()?;
@@ -801,7 +811,7 @@ impl<'a> Parser<'a> {
         marked_unused: Option<usize>,
         exported: Option<usize>,
         closer: Option<&'static str>,
-        result_kind: Option<ResultGuardKind>,
+        result_kind: Option<ResultKind>,
         at_top: bool,
         statements: Vec<Statement>,
         separated: bool,
@@ -1237,12 +1247,6 @@ impl<'a> Parser<'a> {
         let Some(ctx) = self.return_uses.last_mut() else {
             return Err(self.syn_msg(kw_pos, "Cannot use `return` outside a function."));
         };
-        if let Some(constructor_pos) = ctx.constructor_pos {
-            return Err(self.syn_msg(constructor_pos, "Cannot use `return` in a constructor."));
-        }
-        if let Some(static_block_pos) = ctx.static_block_pos {
-            return Err(self.syn_msg(static_block_pos, "Cannot use `return` in a static block."));
-        }
         ctx.used = true;
         let result_kind = ctx.result_kind;
 
@@ -1253,18 +1257,24 @@ impl<'a> Parser<'a> {
         let marked = next.is_punct("?");
         let has_value = marked || !ends_escape_form(&next, self.src());
 
+        if !has_value && result_kind == Some(ResultKind::Guard) {
+            return Err(self.bare_return_with_guard(kw_pos));
+        }
+
+        let refusal = match result_kind {
+            Some(ResultKind::Void) => Some("Cannot return a value from this function."),
+            Some(ResultKind::Constructor) => Some("Cannot return a value from a constructor."),
+            Some(ResultKind::StaticBlock) => Some("Cannot return a value from a static block."),
+            Some(ResultKind::Guard | ResultKind::Optional) | None => None,
+        };
+        if has_value && let Some(msg) = refusal {
+            return Err(self.syn_msg(kw_pos, msg));
+        }
         if next.is_punct("=>") {
             return Err(self.syn_msg(
                 next.pos,
                 "Cannot use a `=>` after `return`: write `return <value>`.",
             ));
-        }
-        if !has_value && result_kind == Some(ResultGuardKind::Guard) {
-            return Err(self.bare_return_with_guard(kw_pos));
-        }
-
-        if has_value && result_kind == Some(ResultGuardKind::Void) {
-            return Err(self.syn_msg(kw_pos, "Cannot return a value from this function."));
         }
 
         let target_span = self.span_from(kw_pos);
@@ -1294,11 +1304,11 @@ impl<'a> Parser<'a> {
     /// function's result guard: `void` can't meet one which says that each call gives a value.
     pub(super) fn check_result_value(
         &self,
-        result_kind: Option<ResultGuardKind>,
+        result_kind: Option<ResultKind>,
         result: &Expr,
         arrow_pos: usize,
     ) -> Result<(), ParseError> {
-        if result_kind == Some(ResultGuardKind::Guard) && matches!(result, Expr::Void { .. }) {
+        if result_kind == Some(ResultKind::Guard) && matches!(result, Expr::Void { .. }) {
             return Err(self.syn_msg(
                 arrow_pos,
                 "Cannot use `=>` without a value in this function.",
@@ -1405,7 +1415,7 @@ impl<'a> Parser<'a> {
         self.nesting -= 1;
         if kw_word == "return"
             && let Some(ctx) = self.return_uses.last()
-            && ctx.result_kind == Some(ResultGuardKind::Guard)
+            && ctx.result_kind == Some(ResultKind::Guard)
             && matches!(val_pe.expr, Expr::Void { .. })
         {
             return Err(self.bare_return_with_guard(kw_pos));

@@ -1,0 +1,9 @@
+// A static block has no `=>` at its top.
+
+class A {
+  static {
+    => 5
+  }
+}
+
+=> A

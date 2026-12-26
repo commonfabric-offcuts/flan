@@ -1,0 +1,7 @@
+// A `?` after the `=>` makes no difference.
+
+class A {
+  constructor(x) => ?x
+}
+
+=> new A(1)

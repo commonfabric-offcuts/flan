@@ -385,13 +385,14 @@ export class IgnoredResults {
           inner = { name: v.name, entry: null, parent: inner };
         }
 
-        return visit(node.instanceConstructor, null, inner,
-          'instanceConstructor')
+        return IgnoredResults.#visitFunction(node.instanceConstructor,
+          AstWalk.step(path, 'instanceConstructor'), inner, span, false)
           ?? IgnoredResults.#visitAll(node.instanceMethods, null,
             AstWalk.step(path, 'instanceMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.instanceFuncs, null,
             AstWalk.step(path, 'instanceFuncs'), inner, span)
-          ?? visit(node.staticConstructor, null, inner, 'staticConstructor')
+          ?? IgnoredResults.#visitFunction(node.staticConstructor,
+            AstWalk.step(path, 'staticConstructor'), inner, span, false)
           ?? IgnoredResults.#visitAll(node.staticMethods, null,
             AstWalk.step(path, 'staticMethods'), inner, span)
           ?? IgnoredResults.#visitAll(node.staticFuncs, null,
@@ -399,27 +400,8 @@ export class IgnoredResults {
       }
 
       case 'function': {
-        // The declared arguments and the function's own name hide breakers
-        // of those
-        // names.
-        let inner = scope;
-
-        if (node.name !== null) {
-          inner = { name: node.name, entry: null, parent: inner };
-        }
-
-        for (const a of node.args) {
-          if (a.name !== null) {
-            inner = { name: a.name, entry: null, parent: inner };
-          }
-        }
-
-        const { expr } = node;
-
-        return (expr.kind === 'block')
-          ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
-            AstWalk.step(path, 'expr'), inner, expr.span ?? span, true)
-          : visit(expr, null, inner, 'expr');
+        return IgnoredResults.#visitFunction(node, path, scope, outerSpan,
+          true);
       }
 
       case 'if': {
@@ -678,6 +660,43 @@ export class IgnoredResults {
       ? null
       : IgnoredResults.#visit(result, null,
         AstWalk.step(path, 'result'), inner, span);
+  }
+
+  /**
+   * Visits a function: the block or expression which is its body.
+   *
+   * @param {FlanFunction} node The function.
+   * @param {?Array<string|number>} path Its path from the root, when
+   *   explaining; `null` when only finding.
+   * @param {?Scope} scope The names in scope around it.
+   * @param {?FlanSpan} outerSpan The nearest span around it.
+   * @param {boolean} givesValue Whether it may give a value, as a class's
+   *   constructor and static constructor may not.
+   * @returns {?IgnoredResult} The first found, or `null`.
+   */
+  static #visitFunction(node, path, scope, outerSpan, givesValue) {
+    const exprPath = AstWalk.step(path, 'expr');
+    const span     = node.span ?? outerSpan;
+    // The declared arguments and the function's own name hide breakers of
+    // those names.
+    let   inner    = scope;
+
+    if (node.name !== null) {
+      inner = { name: node.name, entry: null, parent: inner };
+    }
+
+    for (const a of node.args) {
+      if (a.name !== null) {
+        inner = { name: a.name, entry: null, parent: inner };
+      }
+    }
+
+    const { expr } = node;
+
+    return (expr.kind === 'block')
+      ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
+        exprPath, inner, expr.span ?? span, givesValue)
+      : IgnoredResults.#visit(expr, null, exprPath, inner, span);
   }
 
   /**

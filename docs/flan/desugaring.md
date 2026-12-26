@@ -293,9 +293,9 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   <i>value</i></code> is <code>#ident("break break").break(<i>value</i>)</code>,
   and `continue` is `#ident("break continue").break()`, the words `break` and `continue` being reserved so that no `block` of
   those names can be written directly.
-* A [function](./functions.md#functions) whose body uses `return` binds a
-  breaker under `break return` around its body, and `return v` is
-  `#ident("break return").break(v)`.
+* A [function](./functions.md#functions) (or a class's constructor or static
+  block) whose body uses `return` binds a breaker under `break return` around
+  its body, and `return v` is `#ident("break return").break(v)`.
 
 In each, the reference to the breaker stands for the words which say which one
 it is (`break`, `break k`, `continue`, or `return`), and the call for all of the

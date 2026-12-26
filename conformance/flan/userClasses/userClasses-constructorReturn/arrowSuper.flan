@@ -1,0 +1,7 @@
+// Nor may a call of `super()` be one.
+
+class A {
+  constructor() => super()
+}
+
+=> new A()

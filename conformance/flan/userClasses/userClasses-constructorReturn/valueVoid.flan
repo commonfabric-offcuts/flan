@@ -1,0 +1,9 @@
+// Nor has it `void` for one.
+
+class A {
+  constructor() {
+    return ?void
+  }
+}
+
+=> new A()

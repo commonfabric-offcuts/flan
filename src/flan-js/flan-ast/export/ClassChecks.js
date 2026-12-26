@@ -2,8 +2,11 @@ import { FlanArgError } from '@this/error';
 import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { AstWalk } from '#p/AstWalk';
+import { Block } from '#x/Block';
 import { Class } from '#x/Class';
 import { ClassRefs } from '#x/ClassRefs';
+import { Completion } from '#x/Completion';
+import { Function as FunctionNode } from '#x/Function';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -25,13 +28,14 @@ import { VarRef } from '#x/VarRef';
  */
 
 /**
- * @typedef {{ assigned: Set<string>, maybe: Set<string>, guarded: Set<string>,
- *   done: boolean }} AssignState
+ * @typedef {{ assigned: Set<string>, maybe: Set<string>, ever: Set<string>,
+ *   guarded: Set<string>, done: boolean }} AssignState
  * What a constructor (or the static constructor) has assigned at a point in
  * it: the instance (or static) variables assigned on every path to the
- * point; those assigned on some path; those guarded variables whose guard has
- * already been evaluated; and whether no path reaches the point (every one
- * has thrown).
+ * point; those assigned on some path to it; those assigned anywhere before it
+ * in the text, whether or not on a path to it; those guarded variables whose
+ * guard has already been evaluated; and whether no path reaches the point
+ * (every one has ended, by a `throw` or a `return`, or never does).
  */
 
 /**
@@ -39,7 +43,8 @@ import { VarRef } from '#x/VarRef';
  *   helpers: ReadonlyMap<string, string>,
  *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
  *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
- *   hasSuper: boolean }} AssignContext
+ *   hasSuper: boolean, completion: Completion,
+ *   returnBlock: ?Block, exits: ?Array<AssignState> }} AssignContext
  * What the analysis of a constructor (or the static constructor) knows: the
  * variables it assigns (`ivars`, the instance or the static variables, by
  * name); the helper functions, which the constructor does not use (none
@@ -47,9 +52,12 @@ import { VarRef } from '#x/VarRef';
  * (`all`); the names declared around the point (hiding the class's); whether
  * it is the static constructor; and, for that, the resolver of the targets
  * of `StaticRef`s which refer to the class (see `ClassRefs`), through which
- * a static variable may be read too; and whether the constructor calls the
+ * a static variable may be read too; whether the constructor calls the
  * superclass's construction (`super(<args>)`), which the assignment state
- * notes as if it were a variable (see {@link ClassChecks.#SUPER_CALLED}).
+ * notes as if it were a variable (see {@link ClassChecks.#SUPER_CALLED}); the
+ * analysis of which statements of the tree can complete normally; the block
+ * which the constructor's `return`s end, or `null` if it has none; and, within
+ * that block, the states at the `return`s so far (`null` outside of it).
  */
 
 /**
@@ -72,7 +80,8 @@ import { VarRef } from '#x/VarRef';
  *   an optional variable (`const ?x`).
  * * Every instance variable is assigned exactly once by the constructor
  *   (which holds the instance variables' initializers, as assignments
- *   before the rest of its body), on every path through it: by an
+ *   before the rest of its body), on every path through it, to its end or to a
+ *   `return`: by an
  *   assignment which is a statement of its body, of a
  *   block there, or of a block of an `if` there (nowhere else: not in a
  *   loop, a `try`, or a function inside it). An instance variable is not
@@ -80,6 +89,8 @@ import { VarRef } from '#x/VarRef';
  *   and the functions inside it) uses no `this`, helper function, or
  *   `super.<name>`: no code reaches the object until `new` gives it, so no
  *   method of it runs before its construction is done.
+ * * The constructor, and likewise the static block, gives no value: it has no
+ *   `=>`, and a `return` in it has nothing after it.
  * * Nothing outside the constructor assigns a `const` instance variable, the
  *   own code of a member class included, though the constructor has it in it.
  * * A static method's name is no static variable's, no static helper
@@ -153,12 +164,16 @@ export class ClassChecks {
     'Cannot use instance variable `%` in the class\'s static code.';
 
   /**
+   * @type {string} The name of the breaker which a `return` calls.
+   */
+  static #RETURN_BREAKER = Block.breakerNameOf(FunctionNode.RETURN_KEYWORD);
+
+  /**
    * @type {string} What the assignment state of a constructor notes, as a
    * name among the variables', once it has called `super(<args>)`: no
    * variable's name, as no identifier has a NUL in it.
    */
   static #SUPER_CALLED = '\u0000super';
-
 
   /** @type {string} The prefix of an operator's method's name. */
   static #OPERATOR_PREFIX = 'op ';
@@ -254,11 +269,13 @@ export class ClassChecks {
     // The `StaticRef`s the classes' checks find refer to them; any other is
     // outside its class's body (which no text can write).
     /** @type {Set<object>} */
-    const claimed = new Set();
+    const claimed    = new Set();
+    const completion = new Completion(root);
 
     return ClassChecks.#walk(root, path, null, null,
       (node, at) => (node.kind === 'class')
         ? ClassChecks.#checkClass(/** @type {Class} */ (node), at, claimed,
+          completion,
           (node.name !== null) && builtInClasses.includes(node.name))
         : null)
       ?? ClassChecks.#walk(root, path, null, null,
@@ -281,11 +298,13 @@ export class ClassChecks {
    *   only finding.
    * @param {Set<object>} claimed The `StaticRef`s found to refer to a class,
    *   added to.
+   * @param {Completion} completion The analysis of which of the tree's
+   *   statements can complete normally.
    * @param {boolean} isBuiltIn Whether it declares a built-in class (see
    *   {@link ClassChecks.firstOf}).
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
-  static #checkClass(node, path, claimed, isBuiltIn) {
+  static #checkClass(node, path, claimed, completion, isBuiltIn) {
     const span    = node.span;
     // The instance variables, member classes' slots among them.
     const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
@@ -415,8 +434,8 @@ export class ClassChecks {
       return memberGuardFound;
     }
 
-    return ClassChecks.#checkConstructor(node, path, ivars, helpers)
-      ?? ClassChecks.#checkStaticConstructor(node, path);
+    return ClassChecks.#checkConstructor(node, path, ivars, helpers, completion)
+      ?? ClassChecks.#checkStaticConstructor(node, path, completion);
   }
 
   /**
@@ -712,9 +731,11 @@ export class ClassChecks {
    * @param {ReadonlyMap<string, string>} helpers The helper functions' and
    *   member classes' names, each with what it is (`helper function` or
    *   `member class`).
+   * @param {Completion} completion The analysis of which of the tree's
+   *   statements can complete normally.
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
-  static #checkConstructor(node, path, ivars, helpers) {
+  static #checkConstructor(node, path, ivars, helpers, completion) {
     const all     = [...ivars.keys()];
     const ctor    = node.instanceConstructor;
     const members = new Set(node.instanceVars.filter((v) => v.memberClass)
@@ -727,16 +748,20 @@ export class ClassChecks {
       ...ClassChecks.#varPlaceOf(node, path, 'instanceVars', name)
     });
 
-    const ctorPath     = AstWalk.step(path, 'instanceConstructor');
-    /** @type {AssignState} */
-    const state        = {
-      assigned: new Set(), maybe: new Set(), guarded: new Set(), done: false
-    };
-    const locals       = new Set();
+    const ctorPath = AstWalk.step(path, 'instanceConstructor');
+    const { found: resultFound, returnBlock } =
+      ClassChecks.#checkNoResult(ctor, ctorPath, node.span, false);
+
+    if (resultFound !== null) {
+      return resultFound;
+    }
+
+    const state      = ClassChecks.#newState();
+    const locals     = new Set();
     /** @type {AssignContext} */
     const argContext = {
       ivars, helpers, all, shadow: new Set(), isStatic: false, targetOf: null,
-      hasSuper: true
+      hasSuper: true, completion, returnBlock, exits: null
     };
 
     for (const [i, a] of ctor.args.entries()) {
@@ -776,7 +801,7 @@ export class ClassChecks {
     /** @type {AssignContext} */
     const context = {
       ivars, helpers, all, shadow: locals, isStatic: false, targetOf: null,
-      hasSuper: true
+      hasSuper: true, completion, returnBlock, exits: null
     };
     const found   = ClassChecks.#analyzeConstructor(node, path,
       node.instanceVars, 'instanceVars', ctor, ctorPath, state, context);
@@ -786,7 +811,7 @@ export class ClassChecks {
     }
 
     for (const name of all) {
-      if (!state.maybe.has(name)) {
+      if (!state.ever.has(name)) {
         return neverAssigned(name);
       } else if (!state.assigned.has(name)) {
         return {
@@ -803,7 +828,7 @@ export class ClassChecks {
 
     if (!state.assigned.has(ClassChecks.#SUPER_CALLED)) {
       return {
-        message: state.maybe.has(ClassChecks.#SUPER_CALLED)
+        message: state.ever.has(ClassChecks.#SUPER_CALLED)
           ? 'The constructor does not call `super(...)` on every path.'
           : 'The constructor does not call `super(...)`.',
         span: ctor.span ?? node.span,
@@ -822,9 +847,11 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
+   * @param {Completion} completion The analysis of which of the tree's
+   *   statements can complete normally.
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
-  static #checkStaticConstructor(node, path) {
+  static #checkStaticConstructor(node, path, completion) {
     const all     = node.staticVars.map((v) => v.name);
     const ctor    = node.staticConstructor;
     const members = new Set(node.staticVars.filter((v) => v.memberClass)
@@ -839,12 +866,16 @@ export class ClassChecks {
     });
 
     const ctorPath = AstWalk.step(path, 'staticConstructor');
-    /** @type {AssignState} */
-    const state    = {
-      assigned: new Set(), maybe: new Set(), guarded: new Set(), done: false
-    };
+    const { found: resultFound, returnBlock } =
+      ClassChecks.#checkNoResult(ctor, ctorPath, node.span, true);
+
+    if (resultFound !== null) {
+      return resultFound;
+    }
+
+    const state   = ClassChecks.#newState();
     /** @type {AssignContext} */
-    const context  = {
+    const context = {
       ivars: new Map(node.staticVars.map((v) => [v.name, v])),
       // The static helper functions and static member classes, which read
       // the static variables, and so may be used only once all are
@@ -856,9 +887,10 @@ export class ClassChecks {
           /** @type {[string, string]} */ ([v.name, 'static member class']))
       ]),
       all, shadow: new Set(), isStatic: true,
-      targetOf: ClassRefs.targetResolverOf(node), hasSuper: false
+      targetOf: ClassRefs.targetResolverOf(node), hasSuper: false,
+      completion, returnBlock, exits: null
     };
-    const found    = ClassChecks.#analyzeConstructor(node, path,
+    const found   = ClassChecks.#analyzeConstructor(node, path,
       node.staticVars, 'staticVars', ctor, ctorPath, state, context);
 
     if ((found !== null) || state.done) {
@@ -866,7 +898,7 @@ export class ClassChecks {
     }
 
     for (const name of all) {
-      if (!state.maybe.has(name)) {
+      if (!state.ever.has(name)) {
         return neverAssigned(name);
       } else if (!state.assigned.has(name)) {
         return {
@@ -1264,10 +1296,14 @@ export class ClassChecks {
 
     switch (node.kind) {
       case 'block': {
-        if (node.breakerName !== null) {
+        const isReturnBlock = (node === context.returnBlock);
+
+        if ((node.breakerName !== null) && !isReturnBlock) {
           // A named block (or the like), which a `break` may leave early:
           // assigning in it is assigning out of order.
-          return ClassChecks.#uses(node, path, state, context, here, true);
+          return ClassChecks.#leaf(node, path, state, context, here);
+        } else if (isReturnBlock && (context.exits === null)) {
+          return ClassChecks.#returnBlock(node, path, state, context, here);
         }
 
         const decls    = [...node.vars, ...node.funcs];
@@ -1343,8 +1379,8 @@ export class ClassChecks {
             AstWalk.step(path, 'result'), state, inner, here);
         }
 
-        return ClassChecks.#uses(node.result, AstWalk.step(path, 'result'),
-          state, inner, here, true);
+        return ClassChecks.#leaf(node.result, AstWalk.step(path, 'result'),
+          state, inner, here);
       }
 
       default: {
@@ -1380,7 +1416,7 @@ export class ClassChecks {
         const name = node.name;
 
         if (!context.ivars.has(name) || context.shadow.has(name)) {
-          return ClassChecks.#uses(node, path, state, context, here, true);
+          return ClassChecks.#leaf(node, path, state, context, here);
         } else if (context.ivars.get(name).memberClass) {
           return ClassChecks.#memberClassMade(node, path, state, context,
             here);
@@ -1407,8 +1443,7 @@ export class ClassChecks {
           };
         }
 
-        state.assigned.add(name);
-        state.maybe.add(name);
+        ClassChecks.#noteAssigned(state, name);
         return null;
       }
 
@@ -1437,16 +1472,12 @@ export class ClassChecks {
 
         if (thenState.done && elseState.done) {
           state.done = true;
-        } else if (thenState.done) {
-          state.assigned = elseState.assigned;
-        } else if (elseState.done) {
-          state.assigned = thenState.assigned;
         } else {
-          state.assigned = new Set([...thenState.assigned]
-            .filter((n) => elseState.assigned.has(n)));
+          // What comes after is reached only by an arm which can be got past.
+          ClassChecks.#merge(state,
+            [thenState, elseState].filter((s) => !s.done));
         }
 
-        state.maybe = new Set([...thenState.maybe, ...elseState.maybe]);
         return null;
       }
 
@@ -1454,20 +1485,150 @@ export class ClassChecks {
         return ClassChecks.#analyze(node, path, state, context, here);
       }
 
-      case 'throw': {
-        const found = ClassChecks.#uses(node, path, state, context, here, true);
-
-        if (found === null) {
-          state.done = true;
-        }
-
-        return found;
-      }
-
       default: {
-        return ClassChecks.#uses(node, path, state, context, here, true);
+        return ClassChecks.#leaf(node, path, state, context, here);
       }
     }
+  }
+
+  /**
+   * Analyzes the block which a constructor's `return`s end. What is so after it
+   * is what is so on every path to its end: each of the `return`s, and the end
+   * of the body.
+   *
+   * @param {FlanNode} node The block.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @param {AssignState} state What is assigned before it, updated to after.
+   * @param {*} context The class's names, and the names hiding them.
+   * @param {?FlanSpan} here Its span, or the nearest around.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #returnBlock(node, path, state, context, here) {
+    /** @type {Array<AssignState>} */
+    const exits  = [];
+    // The block binds the name anew, whatever has it around.
+    const shadow = new Set(context.shadow);
+
+    shadow.delete(ClassChecks.#RETURN_BREAKER);
+
+    const found = ClassChecks.#analyze(node, path, state,
+      { ...context, shadow, exits }, here);
+
+    if ((found === null) && (exits.length !== 0)) {
+      ClassChecks.#merge(state, state.done ? exits : [state, ...exits]);
+      state.done = false;
+    }
+
+    return found;
+  }
+
+  /**
+   * Analyzes a part of a constructor's body which assigns nothing: checks what
+   * it uses (see {@link #uses}), and notes whether it can be got past.
+   *
+   * @param {FlanNode} node The part.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
+   *   only finding.
+   * @param {AssignState} state What is assigned before it, updated to after.
+   * @param {*} context The class's names, and the names hiding them.
+   * @param {?FlanSpan} span The nearest span around.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #leaf(node, path, state, context, span) {
+    const found = ClassChecks.#uses(node, path, state, context, span, true);
+
+    if ((found === null) && !context.completion.canComplete(node)) {
+      state.done = true;
+    }
+
+    return found;
+  }
+
+  /**
+   * Checks that a constructor or static constructor gives no value: that it is
+   * a block with no result, but for a result which is a block that has none in
+   * turn, holding more of the body. One of those may be the block which the
+   * body's `return`s end.
+   *
+   * @param {FlanFunction} ctor The constructor or static constructor.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null` while only
+   *   finding.
+   * @param {?FlanSpan} span The nearest span around it.
+   * @param {boolean} isStatic Whether it is the static constructor.
+   * @returns {{ found: ?ClassProblem, returnBlock: ?Block }} The rule broken,
+   *   or `null` if none; and the block which its `return`s end, or `null` if it
+   *   has none.
+   */
+  static #checkNoResult(ctor, path, span, isStatic) {
+    let at          = /** @type {*} */ (ctor.expr);
+    let atPath      = AstWalk.step(path, 'expr');
+    let here        = at.span ?? ctor.span ?? span;
+    let returnBlock = null;
+
+    for (;;) {
+      if ((at.kind === 'block') && (returnBlock === null)
+          && (at.breakerName === ClassChecks.#RETURN_BREAKER)) {
+        returnBlock = at;
+      } else if ((at.kind !== 'block') || (at.breakerName !== null)) {
+        const found = {
+          message: `Cannot use a \`=>\` statement in a ${isStatic
+            ? 'static block'
+            : 'constructor'}: it gives no value.`,
+          span: here,
+          path: atPath
+        };
+
+        return { found, returnBlock };
+      }
+
+      if (at.result === null) {
+        return { found: null, returnBlock };
+      }
+
+      at     = at.result;
+      atPath = AstWalk.step(atPath, 'result');
+      here   = at.span ?? here;
+    }
+  }
+
+  /**
+   * Makes the state at the start of a constructor.
+   *
+   * @returns {AssignState} The state.
+   */
+  static #newState() {
+    return {
+      assigned: new Set(), maybe: new Set(), ever: new Set(),
+      guarded: new Set(), done: false
+    };
+  }
+
+  /**
+   * Notes that a variable is assigned, or `super(...)` called.
+   *
+   * @param {AssignState} state The state, updated.
+   * @param {string} name The variable's name, or {@link #SUPER_CALLED}.
+   */
+  static #noteAssigned(state, name) {
+    state.assigned.add(name);
+    state.maybe.add(name);
+    state.ever.add(name);
+  }
+
+  /**
+   * Sets what a state says is assigned from the states at the ends of the paths
+   * which meet there.
+   *
+   * @param {AssignState} state The state, updated.
+   * @param {ReadonlyArray<AssignState>} ends The states, at least one.
+   */
+  static #merge(state, ends) {
+    const [first, ...rest] = ends;
+
+    state.assigned = new Set([...first.assigned]
+      .filter((name) => rest.every((s) => s.assigned.has(name))));
+    state.maybe    = new Set(ends.flatMap((s) => [...s.maybe]));
   }
 
   /**
@@ -1510,6 +1671,8 @@ export class ClassChecks {
         path
       };
     }
+
+    ClassChecks.#noteExits(cls, state, context);
 
     const clsPath = AstWalk.step(path, 'expr');
     const sup     = cls.superclass;
@@ -1636,8 +1799,7 @@ export class ClassChecks {
       return sFound;
     }
 
-    state.assigned.add(name);
-    state.maybe.add(name);
+    ClassChecks.#noteAssigned(state, name);
     return null;
   }
 
@@ -1674,8 +1836,7 @@ export class ClassChecks {
       return { message: 'Cannot call `super(...)` twice.', span: here, path };
     }
 
-    state.assigned.add(ClassChecks.#SUPER_CALLED);
-    state.maybe.add(ClassChecks.#SUPER_CALLED);
+    ClassChecks.#noteAssigned(state, ClassChecks.#SUPER_CALLED);
     return null;
   }
 
@@ -1683,10 +1844,13 @@ export class ClassChecks {
    * Checks what part of a constructor uses, given what is assigned before
    * it: that it reads no instance variable not yet assigned; that it uses
    * no helper function or member class (whose code reads the instance
-   * variables) until every instance variable is assigned; and (if it may
-   * not assign) that it assigns none. `this` and `super.<name>` may be
-   * used anywhere: a use of the object before it is ready is refused as the
-   * program runs (see the manual's classes page, "Readiness").
+   * variables) until every instance variable is assigned; (if it may
+   * not assign) that it assigns none; and that a `return` in it has no value.
+   * Notes the state for a `return` in it, if any, which is the state before it,
+   * since it assigns nothing which was not assigned by then. `this` and
+   * `super.<name>` may be used anywhere: a use of the object before it is ready
+   * is refused as the program runs (see the manual's classes page,
+   * "Readiness").
    *
    * @param {FlanNode} node The part.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
@@ -1699,7 +1863,9 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #uses(node, path, state, context, span, noAssigning) {
-    const { ivars, helpers, isStatic, targetOf, hasSuper } = context;
+    const { ivars, helpers, isStatic, targetOf, hasSuper, exits } = context;
+    const returns     = ClassChecks.#RETURN_BREAKER;
+    const mayReturn   = (exits !== null) && !context.shadow.has(returns);
     const side        = isStatic ? 'static' : 'instance';
     const unassigned  = (/** @type {string} */ name, /** @type {*} */ n,
         /** @type {?FlanSpan} */ where,
@@ -1710,9 +1876,28 @@ export class ClassChecks {
       path: at
     });
 
-    return ClassChecks.#walk(node, path, new Set(context.shadow), span,
+    const found = ClassChecks.#walk(node, path, new Set(context.shadow), span,
       (n, at, s, where, isNested) => {
         const shadow = /** @type {Set<string>} */ (s);
+
+        if (mayReturn && !shadow.has(returns)) {
+          const isCall = (n.kind === 'call') && (n.target.kind === 'varRef')
+            && (n.target.name === returns);
+
+          if (isCall && (n.name === Block.BREAK_METHOD)
+              && (n.args?.length === 0) && (n.keywords === null)) {
+            return AstWalk.SKIP;
+          } else if (isCall
+              || ((n.kind === 'varRef') && (n.name === returns))) {
+            return {
+              message: `Cannot return a value from a ${isStatic
+                ? 'static block'
+                : 'constructor'}.`,
+              span: n.span ?? where,
+              path: at
+            };
+          }
+        }
 
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
             && !shadow.has(n.name)
@@ -1772,6 +1957,29 @@ export class ClassChecks {
 
         return null;
       });
+
+    if (found === null) {
+      ClassChecks.#noteExits(node, state, context);
+    }
+
+    return found;
+  }
+
+  /**
+   * Notes the state at a `return` of a constructor, if a part of it which
+   * assigns nothing has one.
+   *
+   * @param {FlanNode} node The part.
+   * @param {AssignState} state What is assigned before it.
+   * @param {*} context The class's names, and the names hiding them.
+   */
+  static #noteExits(node, state, context) {
+    const { completion, exits } = context;
+
+    if ((exits !== null)
+        && completion.canEscapeTo(node, ClassChecks.#RETURN_BREAKER)) {
+      exits.push(ClassChecks.#copy(state));
+    }
   }
 
   /**
@@ -1856,6 +2064,8 @@ export class ClassChecks {
     return {
       assigned: new Set(state.assigned),
       maybe:    new Set(state.maybe),
+      // Every path adds to the one set of what the text assigns.
+      ever:     state.ever,
       // Guards are checked linearly in the declaration phase before any `if`,
       // so `guarded` never diverges across branches and can be shared.
       guarded:  state.guarded,
@@ -1874,7 +2084,7 @@ export class ClassChecks {
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {(node: *, path: ?ReadonlyArray<string|number>,
    *   shadow: ?Set<string>, span: ?FlanSpan, isNested: boolean) =>
-   *   ?ClassProblem} visit The visitor.
+   *   ?(ClassProblem|symbol)} visit The visitor.
    * @returns {?ClassProblem} What the visitor found first, or `null`.
    */
   static #walk(node, path, shadow, outerSpan, visit) {

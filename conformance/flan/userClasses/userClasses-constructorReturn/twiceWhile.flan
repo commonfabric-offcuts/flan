@@ -1,0 +1,18 @@
+// Nor here, as only the word `true` is looked at.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+      while (1 == 1) { return }
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

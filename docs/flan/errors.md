@@ -671,13 +671,13 @@ Each of these is located at the start of the offending token.
   `a test`, of an `if`, a `while`, a `?:`, or an `&&` or `||`;
   `the value of a variable`; `a class's superclass`;
   `the value which a guard checks`; or ``the problem of a `throw` ``. For
-  `the result of this block`, `the result of this function`, and
-  `the result of this constructor`, the message ends with ``; to give none,
-  write `=> ?void`.`` For ``the value of a `return` `` and ``the value of a
-  `break` ``, it ends with ``; to give none, write `return`.``, or the same with
-  `break`, or `break k` for a block named `k`. In the parts of a literal form,
-  _use_ is what an [impossible literal](./expressions.md#expressions)'s error
-  has. Any other expression which produces `void` there is the runtime error
+  `the result of this block` and `the result of this function`, the message ends
+  with ``; to give none, write `=> ?void`.`` For ``the value of a `return` ``
+  and ``the value of a `break` ``, it ends with
+  ``; to give none, write `return`.``, or the same with `break`, or `break k`
+  for a block named `k`. In the parts of a literal form, _use_ is what an
+  [impossible literal](./expressions.md#expressions)'s error has. Any other
+  expression which produces `void` there is the runtime error
   [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
   -- A `#char(...)` form whose argument is a literal `string` or `symbol` of no
@@ -895,7 +895,9 @@ keyword:
   non-block `expr` or a `Block` `result`, or with an unshadowed use of `break
   return` other than a bare `break()` call with no arguments (see
   [`FunctionAst`](./ast/FunctionAst.md)); located at the offending expression
-  or call.
+  or call. A `Class`'s `instanceConstructor` and `staticConstructor` are held to
+  the same, with the messages for a class's text (see
+  [`ClassAst`](./ast/ClassAst.md)).
 * ``Cannot use `<word>` outside a loop.`` and ``Cannot use `<word>` here:
   no loop encloses it in this function.`` -- a reference to a loop's
   breaker (`break break` or `break continue`, which a `while` binds) which

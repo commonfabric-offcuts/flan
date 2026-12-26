@@ -1,0 +1,13 @@
+// What `return` calls is not a value there.
+
+class A {
+  constructor(x) {
+    if (x) {
+      return
+    }
+
+    [1].forEach(#ident("break return"))
+  }
+}
+
+=> new A(true)

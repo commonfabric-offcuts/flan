@@ -6,6 +6,7 @@
 mod ast_from_value;
 mod check;
 mod class_checks;
+mod completion;
 mod doc_section;
 mod lexer;
 mod lower;

@@ -114,19 +114,19 @@ stderr:
 exit 1
 
 #
-# A `return` in code which may have none.
+# A `return` with a value in code whose `return`s have none.
 #
 
 $ flan --eval 'class A { constructor() { return "'
 --
 stderr:
-(program):1:11: Cannot use `return` in a constructor.
+(program):1:27: Cannot return a value from a constructor.
 --
 exit 1
 
 $ flan --eval 'class A { static { return "'
 --
 stderr:
-(program):1:11: Cannot use `return` in a static block.
+(program):1:20: Cannot return a value from a static block.
 --
 exit 1
