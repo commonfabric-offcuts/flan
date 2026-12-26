@@ -1,0 +1,22 @@
+const text = """
+  fn main() {
+    class A {
+      static class D {
+        static public get() => x
+      }
+      static class E extends D {
+        static { this.superclass.get() }
+      }
+      static const x = 1
+      static public all() => [E, x]
+    }
+
+    return A.all()
+  }
+  """
+
+=> try {
+  => vats.make(dataFormats.flanCode.parse(text, path: "child")).init()
+} catch (e) {
+  => [errors.messageOf(e), e.cause.problem]
+}

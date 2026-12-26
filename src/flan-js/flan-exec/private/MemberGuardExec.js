@@ -7,6 +7,7 @@ import { GuardUtil } from '#p/GuardUtil';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/FunctionExec').ResolvedGuards} ResolvedGuards */
 /** @typedef {import('#p/GuardedCell').GuardedCell} GuardedCell */
 
 /**
@@ -100,7 +101,7 @@ export class MemberGuardExec {
 
     try {
       guard = Evaluation.valueOf(this.#guard, frame,
-        MemberGuardExec.#GUARD_USE);
+        MemberGuardExec.GUARD_USE);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, guardSpan);
     }
@@ -129,11 +130,8 @@ export class MemberGuardExec {
       case 'storeStaticGuard': {
         const target = frame.captures[this.#slot][this.#targetIndex];
 
-        if (target.argIndex >= 0) {
-          target.resolved.args[target.argIndex] = guard;
-        } else {
-          target.resolved.result = guard;
-        }
+        MemberGuardExec.setGuard(target.resolved, target.argIndex, guard);
+        target.resolved.resolve = null;
         break;
       }
     }
@@ -149,7 +147,23 @@ export class MemberGuardExec {
    * @type {string} What a guard expression is for, in the error for one which
    * produces `void`.
    */
-  static #GUARD_USE = 'the receiver of a method call';
+  static GUARD_USE = 'the receiver of a method call';
+
+  /**
+   * Sets one of a function's evaluated guards.
+   *
+   * @param {ResolvedGuards} resolved The function's guards.
+   * @param {number} argIndex The index of its argument, or `-1` for the guard
+   *   of its result.
+   * @param {BaseFabricValue} guard The guard.
+   */
+  static setGuard(resolved, argIndex, guard) {
+    if (argIndex >= 0) {
+      /** @type {Array<?BaseFabricValue>} */ (resolved.args)[argIndex] = guard;
+    } else {
+      resolved.result = guard;
+    }
+  }
 
   /**
    * Makes an executor that evaluates `guard` and saves the value in

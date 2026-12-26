@@ -1,0 +1,80 @@
+import { FlanRuntimeError } from '@this/error';
+import { VarRef } from '@this/flan-ast';
+
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+
+/**
+ * What a slot of a class's variable holds until the variable is assigned: which
+ * kind of variable it is, to say in the error for a read of it. There is one
+ * instance per kind, which every such slot shares.
+ *
+ * The parser's checks keep most code from reading a variable too soon. But code
+ * of a member class may use any variable of the class around it, and static
+ * initialization can run that code before that class's construction has
+ * assigned them all (see the manual's page on initialization). So a slot tells
+ * whether it is unassigned, apart from whether it holds `void`, which a read
+ * asks only once it has found no value.
+ */
+export class Unassigned {
+  /** @type {boolean} Whether the variable is of a class's static side. */
+  #isStatic;
+
+  /** @type {boolean} Whether the variable is a member class's name. */
+  #isMemberClass;
+
+  /**
+   * Constructs an instance. Use {@link #of}, not this.
+   *
+   * @param {boolean} isStatic Whether the variable is of a class's static side.
+   * @param {boolean} isMemberClass Whether it is a member class's name.
+   */
+  constructor(isStatic, isMemberClass) {
+    this.#isStatic      = isStatic;
+    this.#isMemberClass = isMemberClass;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Makes the error for a read of the variable, which ends the run.
+   *
+   * @param {string} name The variable's name.
+   * @param {?FlanSpan} span The span of the read, or
+   *   `null` if it has none.
+   * @returns {*} The error.
+   */
+  errorOf(name, span) {
+    return FlanRuntimeError.withSpan(
+      FlanRuntimeError.variableNotAssigned(VarRef.referenceTextOf(name),
+        this.#isStatic, this.#isMemberClass),
+      span);
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {ReadonlyArray<Unassigned>} The instances (see {@link #of}). */
+  static #ALL = Object.freeze([
+    new Unassigned(false, false), new Unassigned(false, true),
+    new Unassigned(true, false), new Unassigned(true, true)
+  ]);
+
+  /**
+   * Gets the instance for a kind of variable.
+   *
+   * @param {boolean} isStatic Whether the variable is of a class's static side.
+   * @param {boolean} isMemberClass Whether it is a member class's name.
+   * @returns {Unassigned} The instance.
+   */
+  static of(isStatic, isMemberClass) {
+    return Unassigned.#ALL[(isStatic ? 2 : 0) + (isMemberClass ? 1 : 0)];
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

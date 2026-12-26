@@ -1282,15 +1282,17 @@ function's name, and `index` the argument's position, counting from 1.
 
 ### Errors which end the run
 
-Three kinds of error **end the run**: an error which says a value or text is
+Four kinds of error **end the run**: an error which says a value or text is
 past one of the implementation's [limits](../limits.md), the use of an object,
 or of a user-defined class, before it is [ready](./initialization.md#readiness),
-and a `throw` of what cannot be thrown. Once one is raised, the run ends at
-once, running as little of the program as possible: no `Error` is made of it, no
-`catch` catches it, and no `finally` runs on its way out. Uncaught, each is
-reported as before. In a vat a program made, such an error ends the vat, and the
-vat which called it can catch that, as a [`VatEnded`](./vats.md#errors) error
-whose cause is an `Error` of the problem.
+a read of a class's variable [before it is
+assigned](./initialization.md#reads-before-assignment), and a `throw` of what
+cannot be thrown. Once one is raised, the run ends at once, running as little of
+the program as possible: no `Error` is made of it, no `catch` catches it, and no
+`finally` runs on its way out. Uncaught, each is reported as before. In a vat a
+program made, such an error ends the vat, and the vat which called it can catch
+that, as a [`VatEnded`](./vats.md#errors) error whose cause is an `Error` of the
+problem.
 
 What is past a stated limit is outside what is promised, and so is a failure of
 the engine (below). A program which could catch either could make its behavior
@@ -1307,7 +1309,9 @@ each with the field `max`, the limit, an `int`.
 An object which is not ready may outlive the construction which failed to
 finish it, and no code which is handed an object should have to defend
 against one; so a use of it is the problem
-[`ObjectNotReady`](#objectnotready), which ends the run.
+[`ObjectNotReady`](#objectnotready), which ends the run. So does a read of a
+class's variable which the class's initialization hasn't assigned yet, the
+problem [`VariableNotAssigned`](#variablenotassigned).
 
 A `throw` whose value, or keyword argument, is not what a `throw` takes is
 a mistake in the program's text rather than a condition it could handle,

@@ -110,13 +110,15 @@ export class ProblemCatalog {
   /**
    * @type {Set<string>} The problems which end the run: past one of this
    * implementation's limits, or the use of an object whose construction has
-   * not completed (see {@link #endsRun}).
+   * not completed, or of a class's variable which is not assigned (see
+   * {@link #endsRun}).
    */
   static #ENDS_RUN = new Set([
     'ArrayTooLong', 'BlobTooLong', 'ComparedTooDeep', 'IntTooLarge',
     'ObjectNotReady', 'TextTooLong', 'ThrowCauseNotError',
     'ThrowKeywordUnknown', 'ThrowStackNotArray', 'ThrowStackNotWellFormed',
-    'ThrowWrongValue', 'WrittenTooDeep', 'WrittenTooLong'
+    'ThrowWrongValue', 'VariableNotAssigned', 'WrittenTooDeep',
+    'WrittenTooLong'
   ]);
 
   /**
@@ -1036,6 +1038,19 @@ export class ProblemCatalog {
 
       ['UnpairedSurrogateNotPrintable', '',
         () => 'Cannot print a string with an unpaired surrogate.'],
+
+      ['VariableNotAssigned',
+        'reference:string memberClass?:boolean static?:boolean',
+        (f) => {
+          const isClass = f.memberClass === true;
+          const side    = (f.static === true) ? 'static' : 'instance';
+          const word    = isClass
+            ? `${(f.static === true) ? 'static ' : ''}member class`
+            : `${side} variable`;
+
+          return `Cannot use ${word} \`${shown(f.reference)}\` before it is`
+            + ` ${isClass ? 'made' : 'assigned'}.`;
+        }],
 
       ['VatBlocked', '',
         () => 'Cannot call into a vat which is waiting on a call of its own.'],

@@ -94,7 +94,7 @@ export class ClassStateExec {
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
    * @throws {Error} Thrown if the reference is guarded and the class is not
-   *   ready (the error which ends the run).
+   *   ready, or the variable is not assigned (errors which end the run).
    */
   evaluateElseNull(frame) {
     try {
@@ -139,9 +139,17 @@ export class ClassStateExec {
 
       // A slot holds the static variable's value; anything else is the
       // static helper function (or static member class) itself.
-      return ((found instanceof Cell) || (found instanceof GuardedCell))
-        ? found.value
-        : /** @type {BaseFabricValue} */ (found);
+      if ((found instanceof Cell) || (found instanceof GuardedCell)) {
+        const unassigned = found.unassigned;
+
+        if (unassigned !== null) {
+          throw unassigned.errorOf(this.#memberName, this.#span);
+        }
+
+        return found.value;
+      }
+
+      return /** @type {BaseFabricValue} */ (found);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
