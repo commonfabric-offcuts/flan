@@ -37,7 +37,7 @@ supported.
   has enough of it.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
   and rollback.
-* `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with
+* `runtime_value`: `RuntimeValue` combining all 15 `flan-data-model` types with
   identity-bearing runtime objects (`Iota`, all 41 built-in `Class` and
   metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`, `DataFormat`,
   `Intrinsics`, `OutputStream`), runtime messages, `StreamWriter` error

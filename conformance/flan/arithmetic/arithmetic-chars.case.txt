@@ -173,6 +173,20 @@ stderr:
 --
 exit 1
 
+$ flan --eval '#char("a")."op +"(1, 2)'
+--
+stderr:
+(program):1:1-23: Method `."op +"()` takes 1 argument; got 2.
+--
+exit 1
+
+$ flan --eval '#char("a")."op -"(1, 2)'
+--
+stderr:
+(program):1:1-23: Method `."op -"()` takes 1 argument; got 2.
+--
+exit 1
+
 $ flan --eval '(-#char("a"))'
 --
 stderr:

@@ -67,14 +67,14 @@ exit 1
 $ flan --eval 'intrinsics.charFrom(#.m())'
 --
 stderr:
-(program):1:1-26: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Message`.
+(program):1:1-26: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Message`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.charFrom(#char("a"))'
 --
 stderr:
-(program):1:1-31: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Char`.
+(program):1:1-31: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Char`.
 --
 exit 1
 
