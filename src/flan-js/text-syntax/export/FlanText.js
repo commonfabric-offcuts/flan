@@ -54,8 +54,8 @@ export class FlanText {
       : (text) => !/[\ud800-\udfff]/u.test(text);
 
   /**
-   * @type {number} The most code points which {@link #ofPoints} takes at a
-   * time, since a call can have only so many arguments.
+   * @type {number} The most code units of which {@link #ofPoints} makes a
+   * string at a time, since a call can have only so many arguments.
    */
   static #PIECE_LENGTH = 4096;
 
@@ -301,23 +301,46 @@ export class FlanText {
    * @returns {string} The text.
    */
   static ofPoints(points) {
+    // Each code point is two units at most: a pair, or a mark and a surrogate.
+    const units = new Uint16Array(
+      Math.min(points.length * 2, FlanText.#PIECE_LENGTH));
+
     let result = '';
-    let start  = 0;
+    let at     = 0;
 
-    // A trail surrogate starts a piece, since what is before it could be the
-    // first part of a split pair, for which a join looks.
-    for (let i = 1; i <= points.length; i++) {
-      if ((i === points.length) || ((points[i] & ~0x3ff) === 0xdc00)
-          || ((i - start) === FlanText.#PIECE_LENGTH)) {
-        const piece = /** @type {*} */ (points.subarray(start, i));
+    // Whether what is before ends with a lead surrogate, or one and then
+    // `U+FFFF`s: see `endsOpen()`.
+    let isOpen = false;
 
-        result = FlanText.join(
-          result, String.fromCodePoint.apply(null, piece));
-        start = i;
+    for (let i = 0; i < points.length; i++) {
+      const point = points[i];
+
+      if ((at + 2) > units.length) {
+        result += String.fromCharCode.apply(
+          null, /** @type {*} */ (units.subarray(0, at)));
+        at = 0;
       }
+
+      if (point > 0xffff) {
+        units[at++] = 0xd7c0 + (point >> 10);
+        units[at++] = 0xdc00 + (point & 0x3ff);
+        isOpen      = false;
+        continue;
+      }
+
+      const kind = point & ~0x3ff;
+
+      if (isOpen && (kind === 0xdc00)) {
+        units[at++] = FlanText.#MARK_UNIT;
+      }
+
+      units[at++] = point;
+      isOpen      = (kind === 0xd800)
+        || (isOpen && (point === FlanText.#MARK_UNIT));
     }
 
-    return result;
+    return result + String.fromCharCode.apply(
+      null, /** @type {*} */ (units.subarray(0, at)));
   }
 
   /**
