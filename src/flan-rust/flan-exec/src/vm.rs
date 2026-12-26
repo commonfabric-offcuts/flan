@@ -36,8 +36,8 @@ use crate::formats::reader::FormatReaderHandle;
 use crate::guards::call_guard_constructor;
 use crate::heap::{
     BreakerHandle, BreakerId, CaptureSlot, CellId, CheckpointLog, ClassResolvedGuards,
-    DeferredFnGuards, FuncEntry, FuncHandle, FuncId, GcMarker, GuardHandle, GuardKind, ObjectLevel,
-    ResolvedFnGuards, SessionHeap, StaticLevel, UserClassEntry, UserClassHandle,
+    DeferredFnGuards, FuncEntry, FuncHandle, FuncId, GcMarker, GuardHandle, GuardKind, NotYet,
+    ObjectLevel, ResolvedFnGuards, SessionHeap, StaticLevel, UserClassEntry, UserClassHandle,
     UserClassHandleInfo, UserClassId, UserObjectHandle, UserObjectId,
 };
 use crate::higher_order::{
@@ -2098,21 +2098,20 @@ impl<'a> Vm<'a> {
         }
     }
 
+    /// Reads the variable `name` from its cell.
+    #[inline]
     fn read_cell_val(
         &self,
         cid: CellId,
+        name: &FlanStringAtom,
         span: &Span,
         source: &SourceEntry,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         let cell = self.heap.cell(cid);
-        if let Some(ref pending_name) = cell.pending_name {
-            let sp = stamp_span(span, source);
-            return Err(EvalError::Runtime(
-                problem_err(Problem::DefinitionNotEvaluated {
-                    reference: FlanStringAtom::from(flan_parse::reference_text_of(pending_name)),
-                })
-                .with_span(sp),
-            ));
+        if cell.value.is_none()
+            && let Some(ref not_yet) = cell.not_yet
+        {
+            return Err(not_yet_err(not_yet, name, stamp_span(span, source)));
         }
         Ok(cell.value.clone())
     }
@@ -2144,26 +2143,26 @@ impl<'a> Vm<'a> {
         match loc {
             VarLoc::ConstVal(Some(idx)) => Ok(Some(frame.code.const_pool[idx.0 as usize].clone())),
             VarLoc::ConstVal(None) => Ok(None),
-            VarLoc::TopLevelCell(cid) => self.read_cell_val(cid, span, src),
+            VarLoc::TopLevelCell(cid) => self.read_cell_val(cid, name, span, src),
             VarLoc::LocalVal(slot) => match &frame.locals[slot as usize] {
                 LocalSlot::Val(v) => Ok(v.clone()),
-                LocalSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                LocalSlot::Cell(cid) => self.read_cell_val(*cid, name, span, src),
             },
             VarLoc::LocalCell(slot) => match &frame.locals[slot as usize] {
-                LocalSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                LocalSlot::Cell(cid) => self.read_cell_val(*cid, name, span, src),
                 LocalSlot::Val(v) => Ok(v.clone()),
             },
             VarLoc::CaptureVal(idx) => {
                 let fid = frame.func_id.expect("CaptureVal inside function frame");
                 match &self.heap.func(fid).captures[idx as usize] {
                     CaptureSlot::Value(v) => Ok(v.clone()),
-                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, name, span, src),
                 }
             }
             VarLoc::CaptureCell(idx) => {
                 let fid = frame.func_id.expect("CaptureCell inside function frame");
                 match &self.heap.func(fid).captures[idx as usize] {
-                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, name, span, src),
                     CaptureSlot::Value(v) => Ok(v.clone()),
                 }
             }
@@ -2174,7 +2173,7 @@ impl<'a> Vm<'a> {
                     .definer_cls_id();
                 match &self.heap.user_class(cls_id).captures[idx as usize] {
                     CaptureSlot::Value(v) => Ok(v.clone()),
-                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, name, span, src),
                 }
             }
             VarLoc::LevelVal(slot) | VarLoc::LevelCell(slot) => {
@@ -2182,7 +2181,7 @@ impl<'a> Vm<'a> {
                 let cap_slot = self.read_level_slot(env, slot);
                 match cap_slot {
                     CaptureSlot::Value(v) => Ok(v.clone()),
-                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, span, src),
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, name, span, src),
                 }
             }
             VarLoc::Unbound => Err(unbound_variable(name, self.stamp(span))),
@@ -2286,7 +2285,7 @@ impl<'a> Vm<'a> {
     ) -> Result<RuntimeValue, EvalError> {
         let val = match slot {
             Some(CaptureSlot::Value(v)) => v.clone(),
-            Some(CaptureSlot::Cell(cid)) => self.read_cell_val(*cid, &g.span, src)?,
+            Some(CaptureSlot::Cell(cid)) => self.read_cell_val(*cid, &g.name, &g.span, src)?,
             None => return Err(unbound_variable(&g.name, stamp_span(&g.span, src))),
         };
         require_guard(val, g, src)
@@ -2353,11 +2352,11 @@ impl<'a> Vm<'a> {
         let val = match g.loc {
             VarLoc::ConstVal(Some(idx)) => Some(cls.code.const_pool[idx.0 as usize].clone()),
             VarLoc::ConstVal(None) => None,
-            VarLoc::TopLevelCell(cid) => self.read_cell_val(cid, &g.span, src)?,
+            VarLoc::TopLevelCell(cid) => self.read_cell_val(cid, &g.name, &g.span, src)?,
             VarLoc::ClassCaptureVal(idx) | VarLoc::ClassCaptureCell(idx) => {
                 match &cls.captures[idx as usize] {
                     CaptureSlot::Value(v) => v.clone(),
-                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, &g.span, src)?,
+                    CaptureSlot::Cell(cid) => self.read_cell_val(*cid, &g.name, &g.span, src)?,
                 }
             }
             VarLoc::Unbound => {
@@ -5160,7 +5159,7 @@ impl<'a> Vm<'a> {
             let mut var_cells = Vec::new();
             let mut named_slots = HashMap::new();
             for v in &lcc.static_vars {
-                let cid = self.heap.alloc_cell(None, None);
+                let cid = self.heap.alloc_class_var_cell(true, v.member_class);
                 slots[v.level_slot as usize] = CaptureSlot::Cell(cid);
                 named_slots.insert(v.name.clone(), v.level_slot);
                 if !v.member_class {
@@ -5274,11 +5273,12 @@ impl<'a> Vm<'a> {
             .named_slots
             .get(member_name)
             .expect("StaticRef member present in static level");
-        let val = match &lvl.slots[slot_idx as usize] {
-            CaptureSlot::Value(v) => v.clone(),
-            CaptureSlot::Cell(cid) => self.heap.cell(*cid).value.clone(),
-        };
-        Ok(val)
+        match &lvl.slots[slot_idx as usize] {
+            CaptureSlot::Value(v) => Ok(v.clone()),
+            CaptureSlot::Cell(cid) => {
+                self.read_cell_val(*cid, member_name, span, self.cur_source())
+            }
+        }
     }
 
     fn resolve_class_guards(&mut self, cls_id: UserClassId) -> Result<(), EvalError> {
@@ -5416,7 +5416,7 @@ impl<'a> Vm<'a> {
             )));
             let mut var_cells = Vec::with_capacity(lcc.vars.len());
             for v in &lcc.vars {
-                let cid = self.heap.alloc_cell(None, None);
+                let cid = self.heap.alloc_class_var_cell(false, v.member_class);
                 slots[v.level_slot as usize] = CaptureSlot::Cell(cid);
                 if !v.member_class {
                     var_cells.push((v.name.clone(), cid));
@@ -6280,6 +6280,28 @@ fn require_guard(
             .with_span(stamp_span(&g.span, source)),
         )
     })
+}
+
+/// Makes the error of a read at `span` of the variable `name`, whose cell is `not_yet` ready
+/// to be read.
+#[cold]
+fn not_yet_err(not_yet: &NotYet, name: &FlanStringAtom, span: Span) -> EvalError {
+    let reference = |name| FlanStringAtom::from(flan_parse::reference_text_of(name));
+    let err = match *not_yet {
+        NotYet::Defined(ref name) => problem_err(Problem::DefinitionNotEvaluated {
+            reference: reference(name),
+        }),
+        NotYet::Assigned {
+            is_static,
+            is_member_class,
+        } => problem_err(Problem::VariableNotAssigned {
+            reference: reference(name),
+            is_member_class: is_member_class.then_some(true),
+            is_static: is_static.then_some(true),
+        })
+        .ending_run(),
+    };
+    EvalError::Runtime(err.with_span(span))
 }
 
 /// Makes the error of a reference at `span` to a variable which there isn't.

@@ -13,6 +13,7 @@ import { Frames } from '#p/Frames';
 import { FuncsExec } from '#p/FuncsExec';
 import { GuardedCell } from '#p/GuardedCell';
 import { SuperConstruction } from '#p/SuperConstruction';
+import { Unassigned } from '#p/Unassigned';
 
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
@@ -735,9 +736,10 @@ export class ClassExec {
       // A static member class's slot is bound, and found as the static
       // helpers are, but is no part of the class's state. A guarded `let`
       // static variable gets a deferred `GuardedCell`.
-      const slot = v.guarded
-        ? GuardedCell.deferred(v.opt)
-        : new Cell(null, true);
+      const unassigned = Unassigned.of(true, v.memberClass ?? false);
+      const slot       = v.guarded
+        ? GuardedCell.deferred(v.opt, unassigned)
+        : new Cell(null, true, unassigned);
 
       (v.memberClass ? helpers : slots).set(v.name, slot);
       locals[v.slot] = slot;
@@ -890,13 +892,14 @@ export class ClassExec {
 
     for (const v of this.#vars) {
       // Each unguarded slot may hold `void` until assigned; the parser's
-      // checks keep a slot that may not from being read or left so. A guarded
+      // checks keep a slot that may not from being left so. A guarded
       // `let` member gets a deferred `GuardedCell` whose guard is set when its
       // declaration runs. A member class's slot is bound, but is no part of
       // the object's state.
-      const slot = v.guarded
-        ? GuardedCell.deferred(v.opt)
-        : new Cell(null, true);
+      const unassigned = Unassigned.of(false, v.memberClass ?? false);
+      const slot       = v.guarded
+        ? GuardedCell.deferred(v.opt, unassigned)
+        : new Cell(null, true, unassigned);
 
       if (!v.memberClass) {
         slots.set(v.name, slot);

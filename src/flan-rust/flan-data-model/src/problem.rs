@@ -2151,6 +2151,36 @@ define_problems! {
         },
     },
 
+    /// Read of a class's variable before the class's construction, or its static
+    /// initialization, has assigned it.
+    VariableNotAssigned {
+        ends_run: true,
+        fields: {
+            /// The reference, as a program writes it.
+            reference: String = "reference",
+            /// Whether it is a member class's name.
+            is_member_class: Opt(Boolean) = "memberClass",
+            /// Whether it is a static variable.
+            is_static: Opt(Boolean) = "static",
+        },
+        render: |f, out| {
+            let is_static = f.is_static == Some(true);
+            let (word, verb) = match (f.is_member_class == Some(true), is_static) {
+                (false, false) => ("instance variable", "assigned"),
+                (false, true) => ("static variable", "assigned"),
+                (true, false) => ("member class", "made"),
+                (true, true) => ("static member class", "made"),
+            };
+            out.push_str("Cannot use ");
+            out.push_str(word);
+            out.push_str(" `");
+            out.push_str(&visible_of_string(f.reference));
+            out.push_str("` before it is ");
+            out.push_str(verb);
+            out.push_char('.');
+        },
+    },
+
     /// Expression produced `void` where a value was required.
     VoidUsed {
         fields: {

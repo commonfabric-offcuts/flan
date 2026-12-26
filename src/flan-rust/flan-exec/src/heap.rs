@@ -248,12 +248,25 @@ pub(crate) enum CaptureSlot {
     Cell(CellId),
 }
 
+/// Why a cell which has no value is an error to read, and doesn't hold `void`.
+pub(crate) enum NotYet {
+    /// A definition of the name, in a `fn`/`class` run, which isn't evaluated yet.
+    Defined(FlanStringAtom),
+    /// A variable of a class, which isn't assigned yet.
+    Assigned {
+        is_static: bool,
+        is_member_class: bool,
+    },
+}
+
 /// Heap-allocated mutable `let` cell (guarded or captured/top-level unguarded),
 /// or a pending definition cell during `fn`/`class` run initialization.
 pub(crate) struct CellEntry {
     pub(crate) value: Option<RuntimeValue>,
     pub(crate) guard: Option<RuntimeValue>,
-    pub(crate) pending_name: Option<FlanStringAtom>,
+    /// What is yet to happen to the cell. It means nothing once the cell has a value,
+    /// so assigning one leaves it be, and assigning `void` clears it.
+    pub(crate) not_yet: Option<NotYet>,
     pub(crate) created_epoch: u64,
 }
 
@@ -585,19 +598,33 @@ impl SessionHeap {
     /// Allocates a pending definition cell for a `fn`/`class` run whose reads
     /// fail with `DefinitionNotEvaluated` until settled.
     pub(crate) fn alloc_pending_cell(&mut self, name: FlanStringAtom) -> CellId {
-        self.alloc_cell_inner(None, None, Some(name))
+        self.alloc_cell_inner(None, None, Some(NotYet::Defined(name)))
+    }
+
+    /// Allocates the cell of a class's variable, whose reads fail with
+    /// `VariableNotAssigned` until it's assigned.
+    pub(crate) fn alloc_class_var_cell(
+        &mut self,
+        is_static: bool,
+        is_member_class: bool,
+    ) -> CellId {
+        let not_yet = NotYet::Assigned {
+            is_static,
+            is_member_class,
+        };
+        self.alloc_cell_inner(None, None, Some(not_yet))
     }
 
     fn alloc_cell_inner(
         &mut self,
         value: Option<RuntimeValue>,
         guard: Option<RuntimeValue>,
-        pending_name: Option<FlanStringAtom>,
+        not_yet: Option<NotYet>,
     ) -> CellId {
         let entry = CellEntry {
             value,
             guard,
-            pending_name,
+            not_yet,
             created_epoch: self.current_epoch,
         };
         self.allocs_since_gc += 1;
@@ -618,7 +645,7 @@ impl SessionHeap {
     /// Marks a pending definition cell as settled.
     pub(crate) fn settle_cell(&mut self, id: CellId) {
         if let Some(Some(cell)) = self.cells.get_mut(id.0 as usize) {
-            cell.pending_name = None;
+            cell.not_yet = None;
         }
     }
 
@@ -655,6 +682,9 @@ impl SessionHeap {
             cp.saved_cells
                 .entry(id)
                 .or_insert_with(|| cell.value.clone());
+        }
+        if value.is_none() {
+            cell.not_yet = None;
         }
         cell.value = value;
     }
