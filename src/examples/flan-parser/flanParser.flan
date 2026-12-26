@@ -4553,7 +4553,8 @@ fn checkVoids(program :: Pickle) :: void {
 
     return [].concat(...args.map(fn (i, arg) {
       const isRecord = ((name == @overlay)
-        || (((i % 2) == 1) && (args[i - 1].payload[@value] == @keywords)))
+        || (((i % 2) == 1) && isLiteral(args[i - 1])
+          && (args[i - 1].payload[@value] :==: @keywords)))
 
       return (isRecord
         ? partsOfHole(arg, item)

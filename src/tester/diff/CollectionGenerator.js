@@ -83,7 +83,7 @@ export class CollectionGenerator extends BaseGenerator {
   /** @type {ReadonlyArray<string>} Functions for a collection's methods. */
   static #FUNCTIONS = Object.freeze([
     'fn (i, x) => [i, x]', 'fn (-, x) => x', 'fn (i, -) => i',
-    'fn (-, -) => true', 'fn (i, -) => i == 1', 'fn (-, -) => void',
+    'fn (-, -) => true', 'fn (i, -) => i == 1', 'fn (-, -) => ?void',
     'fn (-, -) { throw #t@1 {} }', 'fn (x) => x', 'fn (-, x) => `${x}`',
     'fn (-, x) { if (x == 2) { break k x }; => x }', '5',
     'intrinsics."infix +"'
