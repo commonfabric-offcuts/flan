@@ -23,3 +23,14 @@ long: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,
 long, then short: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true]]
 short, then long: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true]]
 --
+
+#
+# Text with emoji and text without can be next to each other in any order, and
+# each part is where it should be, whichever has been looked into.
+#
+
+$ flan mixed.flan
+[400003,"😀","a","h","😀","a","🐈",true,true]
+[7,"😀","!","o😀!"]
+[7,"😀","h","😀!h"]
+--

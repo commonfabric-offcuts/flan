@@ -119,3 +119,30 @@ test('takes apart only the parts of a long text which have a surrogate', () => {
   expect(tree.right).toBe('b'.repeat(200000));
   expect(TextPiece.textOf(tree) === text).toBe(true);
 });
+
+test('takes any part of a JS string', () => {
+  const text = Array.from({ length: 3000 }, (_unused, i) =>
+    '\u{732b}abcdefg'[i % 8]).join('');
+
+  for (const [from, to] of [
+    [0, 1], [2999, 3000], [7, 1031], [7, 1030], [7, 1032], [1500, 3000],
+    [1501, 3000], [1, 3000], [5, 5]
+  ]) {
+    expect(TextPiece.TREES.slice(text, from, to)).toBe(text.slice(from, to));
+  }
+});
+
+test('compares parts of two JS strings', () => {
+  const text = 'abcdefgh'.repeat(20);
+
+  /** @type {Array<[string, number]>} */
+  const cases = [
+    [text, 0], [`${text.slice(0, 159)}i`, -1], [`${text.slice(0, 159)}g`, 1],
+    [`b${text.slice(1)}`, 0], [`${text.slice(0, 5)}\u{732b}`, 0x66 - 0x732b]
+  ];
+
+  for (const [other, expected] of cases) {
+    expect(TextPiece.compare(text, 1, other, 1, other.length - 1))
+      .toBe(expected);
+  }
+});
