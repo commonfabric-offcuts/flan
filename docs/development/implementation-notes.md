@@ -76,17 +76,50 @@ text has a mark, and takes a slower way with one that has.
 A `string` value (`FabricString`) is made with a JS string in that form. In
 nearly every one, each code unit is a code point, so that the JS string can be
 indexed as it is. One with a surrogate in it, as text with an emoji has, cannot
-be. The first time that such a string is indexed, sliced, or searched, the JS
-string gives way to a `Uint32Array` of the code points, for good. That takes
-time in proportion to the length, once, and each index after it takes the same
-time wherever it is. Text which is only joined, compared, written, or asked for
-its length stays as it was made.
+be. The first time that such a string is indexed, sliced, or searched, or asked
+for its length if it is long, the JS string gives way to a tree of pieces, for
+good. It is by the same `Trees` as an [array](#arrays), and `TextPiece` says what
+a piece is:
 
-The two are not kept side by side, since either is derived from the other, and
-that would be a [cache](coding-guidelines/README.md#caching). A string is held
-in one way at a time, and how it is held changes at most once. So what needs the
-text of an indexed string, to join or to write it, makes it of the code points
-each time. "[Slices](#slices)" says when a slice shares the array.
+* A stretch with no surrogate is a JS string, however long.
+* A part with one, of up to 64 Ki, is a run of code points (`PointRun`), each a
+  number in a `Uint32Array`. "[Slices](#slices)" says when a part of a run shares
+  the array.
+
+So one emoji in a long text costs little, wherever it is. Text which is only
+joined, compared, or written stays as it was made.
+
+A string which a program makes of others, by a template, `append()`, or
+`concat()`, goes by what most of it is. If most of it has been looked into, the
+string is made of the trees of its parts, and shares their pieces. If not, it is
+a JS string, made of theirs. So a loop which adds to a text and looks into it by
+turns takes apart only what is new, and one which just builds a text and writes
+it makes no tree.
+
+A program may also make many strings, each of one long one and something more,
+and look into each but never into the long one. Then every one would be taken
+apart from the start. So a string of more than 1,024 code units is looked into
+when it is made a part of another for the second time.
+
+None of this is a [cache](coding-guidelines/README.md#caching). There is never a
+text and its tree side by side, since either is derived from the other: a string
+is held in one way at a time, and how it is held changes at most once. So what
+needs the text of a string which is a tree, as to write it, makes it each time.
+There are two things which a string does know without looking, and both are part
+of how it is held, as an array's length is:
+
+* A string which is held as a JS string records whether it has been looked into,
+  since that is what tells which of the two ways it is held in, and whether it
+  has been made a part of another. One made of two
+  which were looked into, and stayed JS strings, has no surrogate either, so it
+  starts out as one which has been. That is why `s.length` at each step of a loop
+  which adds to `s` does not go through all of `s` each time.
+* A node of a tree has the length of what is under it, and how many of its code
+  points may take two code units of a text. A join has to know whether its text
+  would be longer than a JS string can be, and finds that by the two, without
+  making the text. They say more than the text's length only if there is an
+  unpaired trail surrogate. So only a string with one, which is within that many
+  of the limit, has to be gone through.
 
 What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
 or a template literal, which makes the pair, where `FlanText.join()` and
@@ -175,7 +208,8 @@ operations, `join()` and `slice()`, and the others are made of them. In both
 implementations the class is `FabricArray`. Its tree is the module `tree` of
 `flan-util` in the Rust, where a piece is a _leaf_, and the class `Trees` of
 `@this/data-model` in the JS. Neither knows anything of arrays, and a `blob` is
-such a tree too (see "[The text of strings](#the-text-of-strings)").
+such a tree too, and a string (see "[The text of
+strings](#the-text-of-strings)").
 
 Nothing about the pieces shows in what an array is or does:
 
@@ -244,8 +278,8 @@ it depends on what holds the items:
 * In a `blob`, each piece goes by it, as in the Rust, but only for a part of at
   least 1,024 bytes. A shorter part is always a copy, since that takes less time
   than to get the length of the storage.
-* A string goes by it if it is held as an array of its code points (see "[The
-  text of strings](#the-text-of-strings)"). If it is held as a JS string, then
+* In a string, each run of code points goes by it (see "[The text of
+  strings](#the-text-of-strings)"). In a part which is held as a JS string,
   whether a slice shares is up to the JS engine.
 
 What a slice shares is not to be observable.

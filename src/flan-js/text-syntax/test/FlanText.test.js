@@ -83,6 +83,24 @@ describe('FlanText', () => {
     }
   });
 
+  test('`.cutAt()` finds where a text can be cut in two', () => {
+    for (const points of SEQUENCES) {
+      const text = textOf(points);
+
+      // The places between two code points, where neither side takes a part of
+      // what is on the other.
+      const good = points.map((_unused, i) =>
+        [textOf(points.slice(0, i)), textOf(points.slice(i))])
+        .filter(([a, b]) => (a + b) === text)
+        .map(([a]) => a.length);
+
+      for (let at = 0; at <= (text.length + 1); at++) {
+        expect(FlanText.cutAt(text, at))
+          .toBe(good.find((n) => (n >= at)) ?? text.length);
+      }
+    }
+  });
+
   test('`.ofPoints()` takes any number of code points', () => {
     // Around the lengths at which it could go wrong to take them in pieces,
     // with a split pair at each place near the end of one.

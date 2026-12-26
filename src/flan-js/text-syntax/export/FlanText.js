@@ -54,10 +54,11 @@ export class FlanText {
       : (text) => !/[\ud800-\udfff]/u.test(text);
 
   /**
-   * @type {number} The most code points which {@link #ofPoints} takes at a
-   * time, since a call can have only so many arguments.
+   * @type {Uint16Array} Scratch space in which {@link #ofPoints} writes code
+   * units, to make a string of as many as it holds at a time, since a call can
+   * have only so many arguments.
    */
-  static #PIECE_LENGTH = 4096;
+  static #UNITS = new Uint16Array(4096);
 
   /** @type {RegExp} Matcher for a split pair. */
   static #SPLIT_PAIR = /[\ud800-\udbff]\uffff[\udc00-\udfff]/;
@@ -124,6 +125,41 @@ export class FlanText {
     return (a.charCodeAt(i - 1) === mark)
       ? FlanText.#compareByPoint(a, b)
       : ((a.length - i) - (b.length - j));
+  }
+
+  /**
+   * Finds a place where a text can be cut in two, each a text by itself, whose
+   * code points are, one after the other, those of the whole. That is anywhere
+   * but between the halves of a surrogate pair, or of a split one, beside its
+   * mark.
+   *
+   * @param {string} text The text.
+   * @param {number} index The index to look from.
+   * @returns {number} The first such index at or after it, which is the text's
+   *   length if there is none before the end.
+   */
+  static cutAt(text, index) {
+    if (index >= text.length) {
+      return text.length;
+    }
+
+    // The place is no good if there is a lead surrogate before it and a trail
+    // one after it, with nothing but `U+FFFF`s between them.
+    let before = index - 1;
+    let after  = index;
+
+    while (text.charCodeAt(before) === FlanText.#MARK_UNIT) {
+      before--;
+    }
+
+    while (text.charCodeAt(after) === FlanText.#MARK_UNIT) {
+      after++;
+    }
+
+    return (((text.charCodeAt(before) & ~0x3ff) === 0xd800)
+        && ((text.charCodeAt(after) & ~0x3ff) === 0xdc00))
+      ? (after + 1)
+      : index;
   }
 
   /**
@@ -266,23 +302,44 @@ export class FlanText {
    * @returns {string} The text.
    */
   static ofPoints(points) {
-    let result = '';
-    let start  = 0;
+    const units  = FlanText.#UNITS;
+    let   result = '';
+    let   at     = 0;
 
-    // A trail surrogate starts a piece, since what is before it could be the
-    // first part of a split pair, for which a join looks.
-    for (let i = 1; i <= points.length; i++) {
-      if ((i === points.length) || ((points[i] & ~0x3ff) === 0xdc00)
-          || ((i - start) === FlanText.#PIECE_LENGTH)) {
-        const piece = /** @type {*} */ (points.subarray(start, i));
+    // Whether what is before ends with a lead surrogate, or one and then
+    // `U+FFFF`s: see `endsOpen()`.
+    let isOpen = false;
 
-        result = FlanText.join(
-          result, String.fromCodePoint.apply(null, piece));
-        start = i;
+    for (let i = 0; i < points.length; i++) {
+      const point = points[i];
+
+      // A code point is two units at most: a pair, or a mark and a surrogate.
+      if ((at + 2) > units.length) {
+        result += String.fromCharCode.apply(
+          null, /** @type {*} */ (units.subarray(0, at)));
+        at = 0;
       }
+
+      if (point > 0xffff) {
+        units[at++] = 0xd7c0 + (point >> 10);
+        units[at++] = 0xdc00 + (point & 0x3ff);
+        isOpen      = false;
+        continue;
+      }
+
+      const kind = point & ~0x3ff;
+
+      if (isOpen && (kind === 0xdc00)) {
+        units[at++] = FlanText.#MARK_UNIT;
+      }
+
+      units[at++] = point;
+      isOpen      = (kind === 0xd800)
+        || (isOpen && (point === FlanText.#MARK_UNIT));
     }
 
-    return result;
+    return result + String.fromCharCode.apply(
+      null, /** @type {*} */ (units.subarray(0, at)));
   }
 
   /**

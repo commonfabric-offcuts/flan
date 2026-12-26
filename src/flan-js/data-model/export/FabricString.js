@@ -5,7 +5,9 @@ import { FlanText, MessageText, TextBuilder } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
-import { SliceSharing } from '#p/SliceSharing';
+import { PointRun } from '#p/PointRun';
+import { TextPiece } from '#p/TextPiece';
+import { Trees } from '#p/Trees';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
@@ -14,6 +16,8 @@ import { FabricInt } from '#x/FabricInt';
 import { FabricObject } from '#x/FabricObject';
 import { FabricSymbol } from '#x/FabricSymbol';
 
+/** @typedef {import('#p/TextPiece').WantedText} WantedText */
+
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, any
  * surrogate among them. Length and indexing are by code point.
@@ -21,24 +25,31 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * An instance is made with a JS string, in the form which `FlanText` defines.
  * In nearly every one, each code unit is a code point, and the methods work on
  * the JS string as it is. One with a surrogate in it, be it half of a pair or
- * not, is turned into an array of its code points when a method first needs
- * them, and is held as that from then on. So a string is held in one way at a
- * time, and nothing which is found out about it is kept beside it, but for
- * whether it has been looked at.
+ * not, is turned into a tree of pieces (see `TextPiece`) when a method first
+ * needs its code points, and is held as that from then on. So a string is held
+ * in one way at a time, and nothing which is found out about it is kept beside
+ * it, but for whether it has been looked into.
+ *
+ * A string made of others is made of their trees, if most of it has been looked
+ * into, and otherwise of their texts. So a program which makes a long text by
+ * steps, and asks something of it at each, has all but the newest of it looked
+ * into just once. And so that the same goes for one which makes many texts of
+ * one long one, a long string is looked into when it is made a part of another
+ * for the second time.
  */
 export class FabricString extends BaseFabricValue {
   /**
-   * @type {string|Uint32Array} The text, in the form `FlanText` defines, or its
-   * code points. An array may be part of a larger `ArrayBuffer` (see
-   * {@link #part}).
+   * @type {*} The text, in the form `FlanText` defines, or its tree (see
+   * `TextPiece`).
    */
   #held;
 
   /**
-   * @type {boolean} Whether {@link #held} is as {@link #units} gives it, and so
-   * is a JS string only if there is no surrogate in it.
+   * @type {number} What has been done with this string, which is one of
+   * {@link FabricString.#NEW}, {@link FabricString.#JOINED}, and
+   * {@link FabricString.#SETTLED}.
    */
-  #isSettled = false;
+  #status;
 
   /**
    * Constructs an instance.
@@ -54,7 +65,8 @@ export class FabricString extends BaseFabricValue {
       throw FlanArgError.mustBe('value', 'string');
     }
 
-    this.#held = value;
+    this.#held   = value;
+    this.#status = FabricString.#NEW;
   }
 
   //
@@ -70,22 +82,20 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {number} The length, in code points. This alone counts them in the
-   * JS string, since an array of them takes several times the room, and what
-   * asks for a length may well index nothing.
+   * @returns {number} The length, in code points. A short text's are counted in
+   * the JS string, since what asks for a length may well index nothing.
    */
   get length() {
-    if (!this.#isSettled) {
+    if (this.#status !== FabricString.#SETTLED) {
       const held = /** @type {string} */ (this.#held);
 
-      if (FabricString.#SURROGATE_REGEX.test(held)) {
+      if ((held.length <= FabricString.#COUNTED_LENGTH)
+          && TextPiece.hasSurrogate(held)) {
         return FlanText.lengthOf(held);
       }
-
-      this.#isSettled = true;
     }
 
-    return this.#held.length;
+    return this.#tree.length;
   }
 
   /** @returns {number} The length, in code points (same as `length`). */
@@ -98,9 +108,7 @@ export class FabricString extends BaseFabricValue {
    * takes, and joins with `FlanText` or `TextBuilder`.
    */
   get text() {
-    const held = this.#held;
-
-    return (typeof held === 'string') ? held : FlanText.ofPoints(held);
+    return TextPiece.textOf(this.#held);
   }
 
   /**
@@ -129,11 +137,11 @@ export class FabricString extends BaseFabricValue {
       return held === theirs;
     }
 
-    const units  = this.#units;
-    const wanted = that.#units;
+    const tree   = this.#tree;
+    const wanted = that.#tree;
 
-    return (units.length === wanted.length)
-      && FabricString.#hasAt(units, wanted, 0);
+    return (tree.length === wanted.length)
+      && FabricString.#hasAt(tree, wanted, 0);
   }
 
   /**
@@ -143,9 +151,20 @@ export class FabricString extends BaseFabricValue {
    * @override
    */
   _impl_compare(other) {
-    const { text } = /** @type {FabricString} */ (other);
+    const that   = /** @type {FabricString} */ (other);
+    const held   = this.#held;
+    const theirs = that.#held;
 
-    return FlanText.compare(this.text, text);
+    if ((typeof held === 'string') && (typeof theirs === 'string')) {
+      return FlanText.compare(held, theirs);
+    }
+
+    const tree      = this.#tree;
+    const otherTree = that.#tree;
+    const result    =
+      Trees.firstDifference(tree, 0, otherTree, TextPiece.compare);
+
+    return (result === 0) ? (tree.length - otherTree.length) : result;
   }
 
   /**
@@ -202,11 +221,17 @@ export class FabricString extends BaseFabricValue {
    *   call of it.
    */
   _model_forEach(fn) {
-    const call  = FabricObject.callerForArg('forEach', 1, fn);
-    const units = this.#units;
+    const call = FabricObject.callerForArg('forEach', 1, fn);
+    const tree = this.#tree;
 
-    for (let i = 0; i < units.length; i++) {
-      call([FabricInt.from(i), FabricString.#pointAt(units, i)]);
+    for (let at = 0; at < tree.length;) {
+      const { piece } = Trees.pieceAt(tree, at);
+
+      for (let i = 0; i < piece.length; i++) {
+        call([FabricInt.from(at + i), FabricString.#pointAt(piece, i)]);
+      }
+
+      at += piece.length;
     }
 
     return null;
@@ -239,23 +264,29 @@ export class FabricString extends BaseFabricValue {
   _model_map(fn) {
     const call    = FabricObject.callerForArg('map', 1, fn);
     const max     = StringUtil.MAX_LENGTH;
-    const units   = this.#units;
+    const tree    = this.#tree;
     const builder = new TextBuilder();
     let   changed = false;
 
-    for (let i = 0; i < units.length; i++) {
-      const point  = FabricString.#pointAt(units, i);
-      const result = call([FabricInt.from(i), point]);
-      const text   = FabricString.#codePointResult(result);
+    for (let at = 0; at < tree.length;) {
+      const { piece } = Trees.pieceAt(tree, at);
 
-      builder.add(text);
+      for (let i = 0; i < piece.length; i++) {
+        const point  = FabricString.#pointAt(piece, i);
+        const result = call([FabricInt.from(at + i), point]);
+        const text   = FabricString.#codePointResult(result);
 
-      if (builder.length > max) {
-        // Past the bound on strings, which the engine would reach first.
-        throw FlanRuntimeError.textTooLong(max);
+        builder.add(text);
+
+        if (builder.length > max) {
+          // Past the bound on strings, which the engine would reach first.
+          throw FlanRuntimeError.textTooLong(max);
+        }
+
+        changed ||= (text !== point.text);
       }
 
-      changed ||= (text !== point.text);
+      at += piece.length;
     }
 
     return changed ? new FabricString(builder.text) : this;
@@ -398,10 +429,11 @@ export class FabricString extends BaseFabricValue {
       return this.#asArray();
     }
 
-    let start = 0;
+    const wanted = sep.#wanted();
+    let   start  = 0;
 
-    for (let at = this.#indexOf(sep, 0); at >= 0;
-      at = this.#indexOf(sep, start)) {
+    for (let at = this.#indexOf(wanted, 0); at >= 0;
+      at = this.#indexOf(wanted, start)) {
       parts.push(this.#part(start, at));
       start = at + length;
     }
@@ -452,10 +484,18 @@ export class FabricString extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if `key` is not an `int`.
    */
   ['_model_op []'](key) {
-    const units = this.#units;
-    const index = this._prot_getIndexElseNull(key, units.length);
+    const tree  = this.#tree;
+    const index = this._prot_getIndexElseNull(key, tree.length);
 
-    return (index === null) ? null : FabricString.#pointAt(units, index);
+    if (index === null) {
+      return null;
+    } else if (typeof tree === 'string') {
+      return new FabricString(tree[index]);
+    }
+
+    const { piece, start } = Trees.pieceAt(tree, index);
+
+    return FabricString.#pointAt(piece, index - start);
   }
 
   /**
@@ -513,17 +553,51 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Indicates whether this string has been looked into, for unit tests: whether
+   * it is held as what goes by index needs it.
+   *
+   * @returns {boolean} `true` iff so.
+   */
+  _testing_isSettled() {
+    return this.#status === FabricString.#SETTLED;
+  }
+
+  /**
+   * Gets the texts of the pieces which hold this string, for unit tests. (One
+   * which has not been looked into is one piece.)
+   *
+   * @returns {Array<string>} The texts, in order.
+   */
+  _testing_pieces() {
+    const tree   = this.#held;
+    const result = [];
+
+    for (let at = 0; at < tree.length;) {
+      const { piece } = Trees.pieceAt(tree, at);
+
+      result.push(TextPiece.textOf(piece));
+      at += piece.length;
+    }
+
+    return result;
+  }
+
+  /**
    * Gets the array of this string's code points, each a one-code-point
    * `string`.
    *
    * @returns {FabricArray} The array.
    */
   #asArray() {
-    const units    = this.#units;
+    const tree     = this.#tree;
     const elements = [];
 
-    for (let i = 0; i < units.length; i++) {
-      elements.push(FabricString.#pointAt(units, i));
+    while (elements.length < tree.length) {
+      const { piece } = Trees.pieceAt(tree, elements.length);
+
+      for (let i = 0; i < piece.length; i++) {
+        elements.push(FabricString.#pointAt(piece, i));
+      }
     }
 
     return new FabricArray(elements);
@@ -536,37 +610,31 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricBoolean} The answer.
    */
   #endsWith(seq) {
-    const units  = this.#units;
-    const wanted = seq.#units;
+    const tree   = this.#tree;
+    const wanted = seq.#tree;
 
     return FabricBoolean.from(
-      FabricString.#hasAt(units, wanted, units.length - wanted.length));
+      FabricString.#hasAt(tree, wanted, tree.length - wanted.length));
   }
 
   /**
    * Finds the first occurrence of another string at or after an index.
    *
-   * @param {FabricString} seq The other.
+   * @param {WantedText} wanted The other, as {@link #wanted} gives it.
    * @param {number} from The index, from `0` through the length.
    * @returns {number} The index, or `-1` if there is none.
    */
-  #indexOf(seq, from) {
-    const units = this.#units;
+  #indexOf(wanted, from) {
+    const tree = this.#tree;
 
-    if (typeof units === 'string') {
-      return units.indexOf(seq.text, from);
+    if (typeof tree === 'string') {
+      return tree.indexOf(wanted.text, from);
     }
 
-    const wanted = seq.#units;
-    const last   = units.length - wanted.length;
-
-    for (let at = from; at <= last; at++) {
-      if (FabricString.#hasAt(units, wanted, at)) {
-        return at;
-      }
-    }
-
-    return -1;
+    return Trees.locate(tree, wanted.tree.length, from,
+      (piece, at) => TextPiece.indexOf(piece, wanted, at),
+      (piece, at, index) => (TextPiece.codeAt(piece, at) === wanted.first)
+        && FabricString.#hasAt(tree, wanted.tree, index));
   }
 
   /**
@@ -582,26 +650,11 @@ export class FabricString extends BaseFabricValue {
       return this;
     }
 
-    const max    = StringUtil.MAX_LENGTH;
-    const texts  = [this.text, ...strings.map((string) => string.text)];
-    let   length = 0;
+    const builder = new FabricString.Builder();
 
-    for (const text of texts) {
-      length += text.length;
-    }
+    builder.add([this, ...strings]);
 
-    if (length > max) {
-      // Past the bound on strings, which the engine would reach first.
-      throw FlanRuntimeError.textTooLong(max);
-    }
-
-    const builder = new TextBuilder();
-
-    for (const text of texts) {
-      builder.add(text);
-    }
-
-    return new FabricString(builder.text);
+    return builder.build();
   }
 
   /**
@@ -612,20 +665,18 @@ export class FabricString extends BaseFabricValue {
    * @returns {number} The index, or `-1` if there is none.
    */
   #lastIndexOf(seq, from) {
-    const units = this.#units;
+    const tree = this.#tree;
 
-    if (typeof units === 'string') {
-      return units.lastIndexOf(seq.text, from);
+    if (typeof tree === 'string') {
+      return tree.lastIndexOf(seq.text, from);
     }
 
-    const wanted = seq.#units;
-    let   at     = Math.min(from, units.length - wanted.length);
+    const wanted = seq.#wanted();
 
-    while ((at >= 0) && !FabricString.#hasAt(units, wanted, at)) {
-      at--;
-    }
-
-    return Math.max(at, -1);
+    return Trees.locateLast(tree, wanted.tree.length, from,
+      (piece, at) => TextPiece.lastIndexOf(piece, wanted, at),
+      (piece, at, index) => (TextPiece.codeAt(piece, at) === wanted.first)
+        && FabricString.#hasAt(tree, wanted.tree, index));
   }
 
   /**
@@ -638,8 +689,8 @@ export class FabricString extends BaseFabricValue {
    * @returns {?FabricInt} The index, or `null` for `void`.
    */
   #locate(seq, keywords) {
-    const from = this._prot_searchFrom(keywords, this.#units.length, 0);
-    const at   = this.#indexOf(seq, from);
+    const from = this._prot_searchFrom(keywords, this.#tree.length, 0);
+    const at   = this.#indexOf(seq.#wanted(), from);
 
     return (at === -1) ? null : FabricInt.from(at);
   }
@@ -654,7 +705,7 @@ export class FabricString extends BaseFabricValue {
    * @returns {?FabricInt} The index, or `null` for `void`.
    */
   #locateLast(seq, keywords) {
-    const length = this.#units.length;
+    const length = this.#tree.length;
     const from   = this._prot_searchFrom(keywords, length, length);
     const at     = this.#lastIndexOf(seq, from);
 
@@ -662,28 +713,38 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets the string of this one's code points from one index to another. A part
-   * of a JS string is for the engine to share or not. A part of an array of
-   * code points shares its storage where {@link SliceSharing} says so, and
-   * otherwise is made as a JS string.
+   * Gets the string of this one's code points from one index to another.
    *
    * @param {number} from The index to start at.
    * @param {number} to The index to stop before.
    * @returns {FabricString} The string.
    */
   #part(from, to) {
-    const units = this.#units;
+    const tree = this.#tree;
 
-    if (typeof units === 'string') {
-      return FabricString.#ofUnits(units.slice(from, to));
+    if (typeof tree === 'string') {
+      return FabricString.#ofTree(tree.slice(from, to));
+    } else if ((to - from) <= FabricString.#SHORT_LENGTH) {
+      const { piece, start } = Trees.pieceAt(tree, from);
+
+      if ((piece instanceof PointRun)
+          && (to <= (start + piece.length))) {
+        // A short text takes less room as a JS string than as an array.
+        return new FabricString(
+          FlanText.ofPoints(piece.points.subarray(from - start, to - start)));
+      }
     }
 
-    const part   = units.subarray(from, to);
-    const stored = units.buffer.byteLength / units.BYTES_PER_ELEMENT;
+    return FabricString.#ofTree(TextPiece.TREES.slice(tree, from, to));
+  }
 
-    return SliceSharing.isShared(part.length, stored)
-      ? FabricString.#ofUnits(part)
-      : new FabricString(FlanText.ofPoints(part));
+  /**
+   * Looks into this string, which has not been: makes it held as {@link #tree}
+   * gives it, from here on.
+   */
+  #settle() {
+    this.#held   = TextPiece.treeOf(this.#held);
+    this.#status = FabricString.#SETTLED;
   }
 
   /**
@@ -696,7 +757,7 @@ export class FabricString extends BaseFabricValue {
    * @returns {FabricString} The slice.
    */
   #sliced(name, start, end) {
-    const length       = this.#units.length;
+    const length       = this.#tree.length;
     const { from, to } = this._prot_sliceRange(name, start, end, length);
 
     return ((from === 0) && (to === length)) ? this : this.#part(from, to);
@@ -710,27 +771,33 @@ export class FabricString extends BaseFabricValue {
    */
   #startsWith(seq) {
     return FabricBoolean.from(
-      FabricString.#hasAt(this.#units, seq.#units, 0));
+      FabricString.#hasAt(this.#tree, seq.#tree, 0));
   }
 
   /**
-   * @returns {string|Uint32Array} The code points, for what goes by index: the
-   * JS string which this instance is held as, if there is no surrogate in it,
-   * since each code unit is then a code point; or an array of them, which it is
-   * held as from then on.
+   * @returns {*} The tree of the code points, for what goes by index: the JS
+   * string which this instance is held as, if there is no surrogate in it, or
+   * else a tree which it is held as from then on.
    */
-  get #units() {
-    if (!this.#isSettled) {
-      const held = /** @type {string} */ (this.#held);
-
-      if (FabricString.#SURROGATE_REGEX.test(held)) {
-        this.#held = FlanText.pointsOf(held);
-      }
-
-      this.#isSettled = true;
+  get #tree() {
+    if (this.#status !== FabricString.#SETTLED) {
+      this.#settle();
     }
 
     return this.#held;
+  }
+
+  /**
+   * Gets what a search for this string goes by.
+   *
+   * @returns {WantedText} It. The first code point means nothing for an empty
+   *   string.
+   */
+  #wanted() {
+    const tree      = this.#tree;
+    const { piece } = Trees.pieceAt(tree, 0);
+
+    return { text: this.text, tree, first: TextPiece.codeAt(piece, 0) };
   }
 
   //
@@ -741,10 +808,32 @@ export class FabricString extends BaseFabricValue {
   static TYPE_NAME = 'string';
 
   /**
-   * @type {RegExp} Matcher for a surrogate, either half. A string without one
-   * has a code point per code unit.
+   * @type {number} The most code units of a text with a surrogate in it whose
+   * code points {@link #length} counts, and does not turn into a tree.
    */
-  static #SURROGATE_REGEX = /[\ud800-\udfff]/;
+  static #COUNTED_LENGTH = 1024;
+
+  /**
+   * @type {number} The most code points of a slice with a surrogate in it which
+   * is made as a JS string.
+   */
+  static #SHORT_LENGTH = 16;
+
+  /** @type {number} The status of a string as it is made with a text. */
+  static #NEW = 0;
+
+  /**
+   * @type {number} The status of a string which has been made a part of
+   * another, and not been looked into.
+   */
+  static #JOINED = 1;
+
+  /**
+   * @type {number} The status of a string which has been looked into, so that
+   * it is held as {@link #tree} gives it, and is a JS string only if there is
+   * no surrogate in it.
+   */
+  static #SETTLED = 2;
 
   /**
    * Gets an instance for the given value, which may be a JS `string` or
@@ -767,28 +856,33 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Makes a string which is held as a tree of the given pieces, for unit tests,
+   * as no other way makes such short ones.
+   *
+   * @param {Array<string>} texts The texts of the pieces, in order.
+   * @returns {FabricString} The string.
+   */
+  static _testing_ofPieces(texts) {
+    return FabricString.#ofTree(TextPiece.TREES.ofPieces(
+      (texts.length === 0) ? [''] : texts.map(TextPiece.treeOf)));
+  }
+
+  /**
    * Indicates whether some code points occur at an index among others.
    *
-   * @param {string|Uint32Array} units The others, as {@link #units} gives them.
-   * @param {string|Uint32Array} wanted The code points to look for, likewise.
+   * @param {*} tree The tree of the others.
+   * @param {*} wanted The tree of the code points to look for.
    * @param {number} at The index, which may be out of range.
    * @returns {boolean} `true` iff so.
    */
-  static #hasAt(units, wanted, at) {
-    if ((typeof units === 'string') && (typeof wanted === 'string')) {
-      return (at >= 0) && units.startsWith(wanted, at);
-    } else if ((at < 0) || ((at + wanted.length) > units.length)) {
+  static #hasAt(tree, wanted, at) {
+    if ((at < 0) || ((at + wanted.length) > tree.length)) {
       return false;
+    } else if ((typeof tree === 'string') && (typeof wanted === 'string')) {
+      return tree.startsWith(wanted, at);
     }
 
-    for (let i = 0; i < wanted.length; i++) {
-      if (FabricString.#codeAt(units, at + i)
-          !== FabricString.#codeAt(wanted, i)) {
-        return false;
-      }
-    }
-
-    return true;
+    return Trees.firstDifference(tree, at, wanted, TextPiece.compare) === 0;
   }
 
   /**
@@ -844,29 +938,16 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets the code point at an index, as a number.
+   * Makes an instance which is held as a tree.
    *
-   * @param {string|Uint32Array} units The code points, as {@link #units} gives
-   *   them.
-   * @param {number} index The index.
-   * @returns {number} The code point.
-   */
-  static #codeAt(units, index) {
-    return (typeof units === 'string') ? units.charCodeAt(index) : units[index];
-  }
-
-  /**
-   * Makes an instance of code points which are held as {@link #units} gives
-   * them.
-   *
-   * @param {string|Uint32Array} units The code points.
+   * @param {*} tree The tree (see `TextPiece`).
    * @returns {FabricString} The instance.
    */
-  static #ofUnits(units) {
+  static #ofTree(tree) {
     const result = new FabricString('');
 
-    result.#held      = units;
-    result.#isSettled = true;
+    result.#held   = tree;
+    result.#status = FabricString.#SETTLED;
 
     return result;
   }
@@ -874,15 +955,12 @@ export class FabricString extends BaseFabricValue {
   /**
    * Gets the code point at an index, as a string.
    *
-   * @param {string|Uint32Array} units The code points, as {@link #units} gives
-   *   them.
-   * @param {number} index The index.
+   * @param {string|PointRun} piece The piece which it is in.
+   * @param {number} index The index in that.
    * @returns {FabricString} The string.
    */
-  static #pointAt(units, index) {
-    return new FabricString((typeof units === 'string')
-      ? units[index]
-      : String.fromCodePoint(units[index]));
+  static #pointAt(piece, index) {
+    return new FabricString(TextPiece.pointAt(piece, index));
   }
 
   /**
@@ -902,6 +980,208 @@ export class FabricString extends BaseFabricValue {
 
     return arg;
   }
+
+  /**
+   * Builds a string of parts in order, each a string or a text. Its text is
+   * held to the bound on strings (`StringUtil.MAX_LENGTH`) as the parts are
+   * added.
+   *
+   * What it makes is of the parts' trees if most of it has been looked at, and
+   * otherwise of their texts, uncounted and unread.
+   *
+   * An instance is a stateful handle, not a piece of data, so it is not frozen.
+   */
+  static Builder = class Builder {
+    /** @type {Array<string|FabricString>} The parts, up to {@link #text}. */
+    #parts = [];
+
+    /** @type {number} A length which the text so far is no longer than. */
+    #lengthBound = 0;
+
+    /** @type {number} The length of the parts which have been looked into. */
+    #settledLength = 0;
+
+    /** @type {number} The length of the other parts. */
+    #restLength = 0;
+
+    /**
+     * @type {?TextBuilder} The text of all that has been added, once it may be
+     * past the bound on strings, or `null` before then.
+     */
+    #text = null;
+
+    // @defaultConstructor
+
+    //
+    // Instance members
+    //
+
+    /**
+     * Adds parts, if the string would not be too long with all of them.
+     *
+     * @param {Array<string|FabricString>} parts The parts, each a string or, in
+     *   the form which `FlanText` defines, a text.
+     * @throws {FlanRuntimeError} Thrown if it would be, counting none of the
+     *   marks which `FlanText` would put between these parts, or before them.
+     */
+    add(parts) {
+      for (const part of parts) {
+        const isText = (typeof part === 'string');
+
+        if (!isText && (part.#status === FabricString.#JOINED)
+            && (part.#held.length > FabricString.#COUNTED_LENGTH)) {
+          // It may well be joined again and again. If it is looked into now,
+          // then nothing which is made of it has to be, but for what is new.
+          part.#settle();
+        }
+
+        const held = isText ? part : part.#held;
+
+        // The one more is for a mark before it.
+        this.#lengthBound += 1 + TextPiece.textLengthBound(held);
+
+        if (!isText && (part.#status === FabricString.#SETTLED)) {
+          this.#settledLength += held.length;
+        } else {
+          this.#restLength += held.length;
+        }
+      }
+
+      if (this.#lengthBound > StringUtil.MAX_LENGTH) {
+        // Nearly every string is far shorter, and never comes to this.
+        this.#addNearBound(parts);
+        return;
+      }
+
+      for (const part of parts) {
+        this.#parts.push(part);
+      }
+    }
+
+    /**
+     * Makes the string. The builder is not to be used any further.
+     *
+     * @returns {FabricString} The string.
+     */
+    build() {
+      if (this.#text !== null) {
+        return new FabricString(this.#text.text);
+      }
+
+      const parts = this.#parts;
+
+      if (this.#settledLength <= this.#restLength) {
+        for (const part of parts) {
+          if ((typeof part !== 'string')
+              && (part.#status === FabricString.#NEW)) {
+            part.#status = FabricString.#JOINED;
+          }
+        }
+
+        return new FabricString(Builder.#textBuilderOf(parts).text);
+      }
+
+      let tree = '';
+
+      for (const part of parts) {
+        const after =
+          (typeof part === 'string') ? TextPiece.treeOf(part) : part.#tree;
+
+        // The first way is all that most need, and is what the second does.
+        tree = ((typeof tree === 'string') && (typeof after === 'string'))
+          ? (tree + after)
+          : TextPiece.TREES.join(tree, after);
+      }
+
+      return FabricString.#ofTree(tree);
+    }
+
+    /**
+     * Does {@link #add}, where the string may be too long. If it is, that is
+     * found before any text is made. If not, it is built as a text from here
+     * on, whose length is just what it is.
+     *
+     * @param {Array<string|FabricString>} parts The parts.
+     * @throws {FlanRuntimeError} Thrown if the string would be too long.
+     */
+    #addNearBound(parts) {
+      const max    = StringUtil.MAX_LENGTH;
+      const length = Builder.#lengthOf(parts);
+
+      // Past the bound on strings, which the engine would reach first. (The
+      // first count is without the marks between parts, and needs no text.)
+      if (((this.#text === null)
+            && ((Builder.#lengthOf(this.#parts) + length) > max))
+          || ((this.#textSoFar.length + length) > max)) {
+        throw FlanRuntimeError.textTooLong(max);
+      }
+
+      for (const part of parts) {
+        this.#textSoFar.add(Builder.#textOf(part));
+      }
+    }
+
+    /**
+     * @returns {TextBuilder} The text so far, which is what this builds from
+     *   when it is first asked for.
+     */
+    get #textSoFar() {
+      this.#text ??= Builder.#textBuilderOf(this.#parts);
+
+      return this.#text;
+    }
+
+    //
+    // Static members
+    //
+
+    /**
+     * Gets the length of the texts of some parts, together.
+     *
+     * @param {Array<string|FabricString>} parts The parts.
+     * @returns {number} The length, in UTF-16 code units.
+     */
+    static #lengthOf(parts) {
+      let result = 0;
+
+      for (const part of parts) {
+        result += TextPiece.textLengthOf(
+          (typeof part === 'string') ? part : part.#held);
+      }
+
+      return result;
+    }
+
+    /**
+     * Starts a text with some parts.
+     *
+     * @param {Array<string|FabricString>} parts The parts.
+     * @returns {TextBuilder} The builder of the text.
+     */
+    static #textBuilderOf(parts) {
+      const result = new TextBuilder();
+
+      for (const part of parts) {
+        result.add(Builder.#textOf(part));
+      }
+
+      return result;
+    }
+
+    /**
+     * Gets a part's text.
+     *
+     * @param {string|FabricString} part The part.
+     * @returns {string} The text.
+     */
+    static #textOf(part) {
+      return (typeof part === 'string') ? part : part.text;
+    }
+
+    static {
+      Object.freeze(this);
+    }
+  };
 
   static {
     this._prot_register();
