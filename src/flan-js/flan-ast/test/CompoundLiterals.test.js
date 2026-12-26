@@ -351,8 +351,8 @@ describe('runtime errors', () => {
     ${'{ (0 + 1): 1 }'}                | ${'`{ (0 + 1): 1 }`: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.'}
     ${'{ (k): 1 }'}                    | ${'`{ (k): 1 }`: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.'}
     ${'#(k)(1)'}                       | ${'`#(k)(1)`: Pickle tag must be a `Symbol`; got a value of class `Int`.'}
-    ${'#("Abc@1"[0])(1)'}              | ${'`#("Abc@1"[0])(1)`: Pickle tag must be a `Symbol`; got a value of class `String`.'}
-    ${'[hole * ("2"[0])]'}             | ${'`[hole * ("2"[0])]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
+    ${'#("Abc@1"[0..])(1)'}              | ${'`#("Abc@1"[0..])(1)`: Pickle tag must be a `Symbol`; got a value of class `String`.'}
+    ${'[hole * ("2"[0..])]'}             | ${'`[hole * ("2"[0..])]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
     ${'[hole * (1.0 + 1.0)]'}          | ${'`[hole * (1.0 + 1.0)]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.'}
     ${'[hole * (-k)]'}                 | ${'`[hole * (-k)]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
     ${'[hole * (k + 4294967295)]'}     | ${'`[hole * (k + 4294967295)]`: Array too long: more than 4294967295 elements.'}
@@ -544,7 +544,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ a: s.payload }'}   | ${'`s.payload`: Cannot get `.payload` of a value of class `String`.'}
     ${'{ a: 1 .x }'}        | ${'`1 .x`: Cannot get `.x` of a value of class `Int`.'}
     ${'[hole * s]'}         | ${'`[hole * s]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
-    ${'[hole * ("x"[0])]'}  | ${'`[hole * ("x"[0])]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
+    ${'[hole * ("x"[0..])]'}  | ${'`[hole * ("x"[0..])]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
     ${'[hole * x[0].class.name]'} | ${'`[hole * x[0].class.name]`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Symbol`.'}
     ${'[hole * (n *)]'}    | ${null}
     ${'[[x[@x]]]'}           | ${'`x[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
@@ -741,10 +741,10 @@ describe('spread entries', () => {
       ${'#Abc@1([...h, 1])'}                | ${'#Abc@1[hole*3,1]'}
       ${'[...(a)]'}                         | ${'[1,hole,2]'}
       ${'[...a].length'}                    | ${'3'}
-      ${'[..."a😀b"]'}                       | ${'["a","😀","b"]'}
+      ${'[..."a😀b"]'}                       | ${'[#char("a"),#char("😀"),#char("b")]'}
       ${'[...#0x[01ff]]'}                   | ${'[1,255]'}
       ${'[...r]'}                           | ${'[{key:@a,value:1},{key:@b,value:2}]'}
-      ${'[0, ..."ab", ...o]'}               | ${'[0,"a","b"]'}
+      ${'[0, ..."ab", ...o]'}               | ${'[0,#char("a"),#char("b")]'}
       ${'[...a].size'}                      | ${'2'}
       ${'[1, ...a][3]'}                     | ${'2'}
     `('$text evaluates to $expected', ({ text, expected }) => {
@@ -785,7 +785,7 @@ describe('spread entries', () => {
     ${'{ ...#Abc@1 { x: n } }'}              | ${'`#Abc@1 { x: n }`: Cannot convert a value of class `Pickle` to class `Record`.'}
     ${'{ ...[null][0] }'}                    | ${'`[null][0]`: Cannot convert a value of class `Null` to class `Record`.'}
     ${'{ ...[undefined][0] }'}               | ${'`[undefined][0]`: Cannot convert a value of class `Undefined` to class `Record`.'}
-    ${'{ ..."x"[0] }'}                       | ${'`"x"[0]`: Cannot convert a value of class `String` to class `Record`.'}
+    ${'{ ..."x"[0..] }'}                       | ${'`"x"[0..]`: Cannot convert a value of class `String` to class `Record`.'}
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
     ${'[...a[1]]'}                           | ${'`a[1]`: Cannot use an expression which produces `void` as a method argument.'}
     ${'{ ...r["x"] }'}                       | ${'`r["x"]`: Cannot use an expression which produces `void` as a method argument.'}

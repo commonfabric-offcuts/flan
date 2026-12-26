@@ -484,7 +484,7 @@ describe('Function', () => {
       ${'fn f(...r) => r; => f(?void)'}                                   | ${[]}
       ${'fn f(...r) => r; const r = { a: 1 }; => f(?r[@b], ?r[@a])'}      | ${[1n]}
       ${'fn f(...r) => r; => f(? 1 , 2)'}                                 | ${[1n, 2n]}
-      ${'const s = "abc"; => [s.locate(?"c")]'}                           | ${[2n]}
+      ${'const s = "abc"; => [s.locate(?#char("c"))]'}                           | ${[2n]}
     `('`$text` is $expected', ({ text, expected }) => {
       const result = /** @type {FabricArray} */ (evaluate(`{ ${text} }`));
       const values = Array.from({ length: result.length },
