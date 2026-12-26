@@ -2602,7 +2602,7 @@ mod tests {
             ),
             (
                 "#char([1])",
-                "test:1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value \
+                "test:1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value \
                  of class `Array`.",
             ),
         ] {

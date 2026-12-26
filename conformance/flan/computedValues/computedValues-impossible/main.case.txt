@@ -395,7 +395,7 @@ $ flan possible.flan
 [1]
 [1]
 [false]
-["a","b"]
+[#char("a"),#char("b")]
 [{key:@a,value:1}]
 [1,2]
 [hole,1]

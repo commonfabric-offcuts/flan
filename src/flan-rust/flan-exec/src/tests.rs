@@ -1013,7 +1013,7 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
                4.0 as Int,\n\
                (-0.0) as Int,\n\
                \"a😀b\" as Array,\n\
-               [\"a\", \"😀\", \"b\"] as String,\n\
+               [#char(\"a\"), #char(\"😀\"), #char(\"b\")] as String,\n\
                \"a b\" as Symbol,\n\
                @a as String,\n\
                #0x[01ff] as Array,\n\
@@ -1031,7 +1031,7 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
         .0
         .as_deref(),
         Some(
-            "[5.0,4,0,[\"a\",\"😀\",\"b\"],\"a😀b\",@\"a b\",\"a\",[1,255],#0x[01ff],[{key:@a,value:1},{key:@b,value:2}],{x:1},true,true,false,true,false]"
+            "[5.0,4,0,[#char(\"a\"),#char(\"😀\"),#char(\"b\")],\"a😀b\",@\"a b\",\"a\",[1,255],#0x[01ff],[{key:@a,value:1},{key:@b,value:2}],{x:1},true,true,false,true,false]"
         )
     );
     assert_eq!(
@@ -2234,7 +2234,7 @@ fn array_spreads_and_indexed_entries() {
         eval_debug("[...\"a😀\", ...#0x[01ff]]", ParseMode::Eval)
             .0
             .as_deref(),
-        Some("[\"a\",\"😀\",1,255]")
+        Some("[#char(\"a\"),#char(\"😀\"),1,255]")
     );
     assert_eq!(
         eval_debug("[...{ b: 2, a: 1 }]", ParseMode::Eval)
@@ -2446,39 +2446,45 @@ fn array_string_and_blob_slices_and_bound_errors() {
 #[test]
 fn string_search_and_split_code_point_semantics() {
     assert_eq!(
-        eval_debug("\"a😀b\".startsWith(\"a\")", ParseMode::Eval)
+        eval_debug("\"a😀b\".startsWith(#char(\"a\"))", ParseMode::Eval)
             .0
             .as_deref(),
         Some("true")
     );
     assert_eq!(
-        eval_debug("\"a😀b\".endsWith(\"b\")", ParseMode::Eval)
+        eval_debug("\"a😀b\".endsWith(#char(\"b\"))", ParseMode::Eval)
             .0
             .as_deref(),
         Some("true")
     );
     assert_eq!(
-        eval_debug("\"😀\".startsWith(\"\\u{d83d}\")", ParseMode::Eval)
+        eval_debug("\"😀\".startsWith(#char(\"\\u{d83d}\"))", ParseMode::Eval)
             .0
             .as_deref(),
         Some("false")
     );
     assert_eq!(
-        eval_debug("\"a😀b😀c\".locate(\"😀\")", ParseMode::Eval)
+        eval_debug("\"a😀b😀c\".locate(#char(\"😀\"))", ParseMode::Eval)
             .0
             .as_deref(),
         Some("1")
     );
     assert_eq!(
-        eval_debug("\"a😀b😀c\".locate(\"😀\", from: 2)", ParseMode::Eval)
-            .0
-            .as_deref(),
+        eval_debug(
+            "\"a😀b😀c\".locate(#char(\"😀\"), from: 2)",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
         Some("3")
     );
     assert_eq!(
-        eval_debug("\"a😀b😀c\".locateLast(\"😀\", from: 2)", ParseMode::Eval)
-            .0
-            .as_deref(),
+        eval_debug(
+            "\"a😀b😀c\".locateLast(#char(\"😀\"), from: 2)",
+            ParseMode::Eval
+        )
+        .0
+        .as_deref(),
         Some("1")
     );
     assert_eq!(
@@ -2794,7 +2800,7 @@ fn collection_foreach_map_filter_and_nonlocal_escapes() {
     );
     assert_eq!(
         eval_debug(
-            "\"ab\".map(fn (i, -) => i == 0 ? \"\\u{d83d}\" : \"\\u{de00}\")",
+            "\"ab\".map(fn (i, -) => i == 0 ? #char(\"\\u{d83d}\") : #char(\"\\u{de00}\"))",
             ParseMode::Eval,
         )
         .0
@@ -2849,7 +2855,7 @@ fn collection_callback_validation_errors() {
     let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e3, Some(s3), Some("program")),
-        "program:1:1-26: The result of the function given to `.map()` must be a one-code-point `string`; got a `string` of 2 code points."
+        "program:1:1-26: The result of the function given to `.map()` must be a `Char`; got a value of class `String`."
     );
 
     let s4 = "#0x[01].map(fn (-, -) => 256)";
@@ -3032,7 +3038,7 @@ fn takes_text_which_is_not_ascii_as_utf8() {
 
     // Long text, which is hashed in pieces.
     assert_eq!(
-        value(r#"=> `${"", minWidth: 9000}`.map(fn (-, -) => "漢").hash(@fid1)"#),
+        value(r#"=> `${"", minWidth: 9000}`.map(fn (-, -) => #char("漢")).hash(@fid1)"#),
         "#base64[fid1:7Javc357doO8DOU1e7dHXMBT6Sd6-OefEYADETzDdgY]"
     );
 
@@ -4830,7 +4836,7 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
     );
     assert_eq!(
         eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
-        "e:1:1-28: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`."
+        "e:1:1-28: Argument 1 of `.locate()` must be a `Char`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg("intrinsics.interpolate(zz: 1, aa: 2)", ParseMode::Eval),

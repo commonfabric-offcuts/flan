@@ -32,7 +32,7 @@ The letters and `_`, which begin an identifier, as the keys of a record.
 const LETTERS = intrinsics.record(
   ...[].concat(
     ...[..."_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(
-      fn (-, c) => [c, true])
+      fn (-, c) => [c as Symbol, true])
   )
 )
 
@@ -69,15 +69,21 @@ The space, by itself, likewise.
 const SPACE = { " ": true }
 
 ---
-The characters which end a line, and the empty string, which stands for the end
-of the text, as the keys of a record.
+What stands for the character at the end of a text. A text may have one of its
+own, so where that matters, it is the position which tells.
 ---
-const LINE_ENDS = { "": true, "\n": true, "\r": true }
+const END_CHAR = #char(0)
+
+---
+The characters which end a line, as the keys of a record.
+---
+const LINE_ENDS = { "\n": true, "\r": true }
 
 ---
 The control characters which may not be written as themselves in a string, a
-template, or a doc comment, with the line breaks and the end of the text, at
-which a run of such text stops too: the keys of a record.
+template, or a doc comment, with the line breaks, at which a run of such text
+stops too: the keys of a record. `END_CHAR` is one of them, so a run stops at
+the end of the text.
 ---
 const CONTROLS = {
   ...LINE_ENDS,
@@ -98,7 +104,8 @@ const PLAIN_CHARS = {
   ...WORD_CHARS,
   ...intrinsics.record(
     ...[].concat(
-      ...[..." !\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"].map(fn (-, c) => [c, true])
+      ...[..." !\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"].map(
+        fn (-, c) => [c as Symbol, true])
     )
   )
 }
@@ -146,16 +153,16 @@ What messages call the parts of each kind of text which is written on lines of
 its own between two runs of a `mark`.
 ---
 const STRING_LINES = {
-  mark: "\"", marks: "quotes", name: "string", what: "multi-line string"
+  mark: #char("\""), marks: "quotes", name: "string", what: "multi-line string"
 }
 const TEMPLATE_LINES = {
-  mark:  "`",
+  mark:  #char("`"),
   marks: "backticks",
   name:  "template",
   what:  "multi-line template"
 }
 const DOC_LINES = {
-  mark: "-", marks: "dashes", name: "doc comment", what: "doc comment"
+  mark: #char("-"), marks: "dashes", name: "doc comment", what: "doc comment"
 }
 
 ---
@@ -721,9 +728,11 @@ fn contentOf(string :: String) :: String {
   let from     = 0
 
   string.forEach(fn (i, char) {
-    if (SHOWN_ESCAPES[char]?) {
+    const ?escape = SHOWN_ESCAPES[char as Symbol]
+
+    if (escape?) {
       pieces.add(visible(string[from..!i]))
-      pieces.add(SHOWN_ESCAPES[char])
+      pieces.add(escape)
       from = i + 1
     }
   })
@@ -796,7 +805,7 @@ Tells whether each character of some text is one of some.
 fn isAllOf(text :: String, set :: Record) :: Boolean {
   let i = 0
 
-  while ((i < text.length) && set[text[i]]?) {
+  while ((i < text.length) && set[text[i] as Symbol]?) {
     i += 1
   }
 
@@ -811,8 +820,8 @@ Tells whether text is an identifier.
 * returns: Whether it is one.
 ---
 fn isIdentifier(text :: String) :: Boolean => (
-  LETTERS[text[0] ?? ""]? && (text.length <= MAX_IDENTIFIER_LENGTH)
-    && isAllOf(text, WORD_CHARS))
+  (text != "") && (text.length <= MAX_IDENTIFIER_LENGTH)
+    && LETTERS[text[0] as Symbol]? && isAllOf(text, WORD_CHARS))
 
 ---
 Tells whether a word is reserved.
@@ -834,7 +843,7 @@ Tells whether text is a whole number with no leading zero.
 ---
 fn isMinimalWhole(text :: String) :: Boolean => (
   (text != "") && isAllOf(text, DIGITS)
-    && ((text == "0") || (text[0] != "0")))
+    && ((text == "0") || (text[0] != #char("0"))))
 
 ---
 Says what is wrong with an unquoted tag, or a symbol's name, which is written
@@ -961,6 +970,14 @@ const BAD_INDEX = """
   -"""
 
 ---
+The start of the message for a `#char(...)` form with an argument of the wrong
+class.
+---
+const BAD_CHAR_CONTENT = """
+  Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`
+  -"""
+
+---
 The message for a run of holes whose count is none.
 ---
 const BAD_HOLE_COUNT = "Hole count must be a positive integer."
@@ -1084,11 +1101,13 @@ is well-formed.
 class Tokenizer {
   const text
 
-  // The text's code points, and an empty string at the end, which no table of
-  // characters but those with the end of the text has. Getting one of these
+  // The text's characters, and `END_CHAR` at the end. Getting one of these
   // takes the same time wherever it is, but getting a stretch of them may not,
   // so that is done with the text.
   const chars
+
+  // Where the text ends.
+  const textEnd
 
   // Whether the text has a carriage return, and so more than one kind of line
   // break.
@@ -1111,8 +1130,9 @@ class Tokenizer {
   let ?openHole = void
 
   constructor(text :: String) {
-    chars      = [...text, ""]
-    hasReturns = text.locate("\r")?
+    chars      = [...text, END_CHAR]
+    textEnd    = text.length
+    hasReturns = text.locate(#char("\r"))?
   }
 
   ---
@@ -1130,7 +1150,7 @@ class Tokenizer {
         skipSpace()
         start = at
 
-        if (chars[at] == "") {
+        if (at == textEnd) {
           add(@end, "")
           isDone = true
         } else {
@@ -1177,9 +1197,19 @@ class Tokenizer {
 
   * args:
     * offset: How far past it.
-  * returns: The character, which is empty past the end of the text.
+  * returns: The character, which is `END_CHAR` past the end of the text.
   ---
-  fn ahead(offset :: Int) :: String => chars[at + offset] ?? ""
+  fn ahead(offset :: Int) :: Char => chars[at + offset] ?? END_CHAR
+
+  ---
+  Tells whether a line, or the text, ends at a position.
+
+  * args:
+    * from: The position.
+  * returns: Whether it does.
+  ---
+  fn isLineEnd(from :: Int) :: Boolean => (
+    (from >= textEnd) || LINE_ENDS[chars[from] as Symbol]?)
 
   ---
   Tells whether some text is at a position.
@@ -1193,7 +1223,7 @@ class Tokenizer {
     let i = 0
 
     while (i < text.length) {
-      if (text[i] != (chars[from + i] ?? "")) {
+      if (text[i] != (chars[from + i] ?? END_CHAR)) {
         return false
       }
 
@@ -1207,10 +1237,10 @@ class Tokenizer {
   Reads past each next character which is one of some.
 
   * args:
-    * set: The characters, as the keys of a record, the end not among them.
+    * set: The characters, as the keys of a record, `END_CHAR` not among them.
   ---
   fn skipAll(set :: Record) :: void {
-    while (set[chars[at]]?) {
+    while (set[chars[at] as Symbol]?) {
       at += 1
     }
   }
@@ -1219,13 +1249,13 @@ class Tokenizer {
   Reads past each next character which is not one of some.
 
   * args:
-    * stops: The characters, as the keys of a record, the end among them.
+    * stops: The characters, as the keys of a record, `END_CHAR` among them.
   * returns: The text which was read.
   ---
   fn readTo(stops :: Record) :: String {
     const from = at
 
-    while (!stops[chars[at]]?) {
+    while (!stops[chars[at] as Symbol]?) {
       at += 1
     }
 
@@ -1240,7 +1270,7 @@ class Tokenizer {
     * from: Where the run starts.
   * returns: How many there are.
   ---
-  fn runLength(char :: String, from :: Int) :: Int {
+  fn runLength(char :: Char, from :: Int) :: Int {
     let to = from
 
     while (chars[to] == char) {
@@ -1255,11 +1285,11 @@ class Tokenizer {
   ---
   fn skipLine() :: void {
     if (hasReturns) {
-      while (!LINE_ENDS[chars[at]]?) {
+      while (!isLineEnd(at)) {
         at += 1
       }
     } else {
-      at = text.locate("\n", from: at) ?? (chars.length - 1)
+      at = text.locate(#char("\n"), from: at) ?? textEnd
     }
   }
 
@@ -1271,11 +1301,11 @@ class Tokenizer {
   fn skipBreak() :: Boolean {
     const c = chars[at]
 
-    if (c == "\n") {
+    if (c == #char("\n")) {
       at += 1
       return true
-    } else if (c == "\r") {
-      at += (ahead(1) == "\n") ? 2 : 1
+    } else if (c == #char("\r")) {
+      at += (ahead(1) == #char("\n")) ? 2 : 1
       return true
     }
 
@@ -1290,15 +1320,15 @@ class Tokenizer {
     while (true) {
       const c = chars[at]
 
-      if (BLANKS[c]?) {
+      if (BLANKS[c as Symbol]?) {
         at += 1
-      } else if ((c == "\n") || (c == "\r")) {
+      } else if ((c == #char("\n")) || (c == #char("\r"))) {
         breakAt      = breakAt ?? at
         isAfterBreak = true
         at          += 1
-      } else if ((c == "/") && (ahead(1) == "/")) {
+      } else if ((c == #char("/")) && (ahead(1) == #char("/"))) {
         skipLine()
-      } else if ((c == "/") && (ahead(1) == "*")) {
+      } else if ((c == #char("/")) && (ahead(1) == #char("*"))) {
         const ?end = text.locateSeq("*/", from: at + 2)
 
         if (!end?) {
@@ -1319,20 +1349,20 @@ class Tokenizer {
   fn readToken() :: void {
     const c = chars[at]
 
-    if (LETTERS[c]?) {
+    if (LETTERS[c as Symbol]?) {
       readWord()
-    } else if (DIGITS[c]?) {
+    } else if (DIGITS[c as Symbol]?) {
       readNumber()
-    } else if (c == "\"") {
+    } else if (c == #char("\"")) {
       const value = readString()
 
       add(@string, "", value)
-    } else if (c == "@") {
+    } else if (c == #char("@")) {
       readSymbol()
-    } else if (c == "`") {
+    } else if (c == #char("`")) {
       readTemplate()
-    } else if ((c == "+") || (c == "-")) {
-      if ((c == "-") && (runLength("-", at) >= 3)) {
+    } else if ((c == #char("+")) || (c == #char("-"))) {
+      if ((c == #char("-")) && (runLength(#char("-"), at) >= 3)) {
         const value = readDocComment()
 
         add(@docComment, "", value)
@@ -1341,7 +1371,7 @@ class Tokenizer {
       } else {
         readPunctuation()
       }
-    } else if ((c == "#") && isDigitsFormAhead()) {
+    } else if ((c == #char("#")) && isDigitsFormAhead()) {
       const token = { :?breakAt, :isAfterBreak, kind: @value, :start, text: "" }
 
       try {
@@ -1350,7 +1380,7 @@ class Tokenizer {
         // This is what is wrong only if a value may be here.
         tokens.add({ ...token, end: at, problem: e.problem })
       }
-    } else if ((c == "}") && openHole? && (openHole[@depth] == 0)) {
+    } else if ((c == #char("}")) && openHole? && (openHole[@depth] == 0)) {
       const opener = openHole[@opener]
 
       at += 1
@@ -1366,10 +1396,10 @@ class Tokenizer {
   Reads a token of punctuation.
   ---
   fn readPunctuation() :: void {
-    const ?choices = PUNCTUATION[chars[at]]
+    const ?choices = PUNCTUATION[chars[at] as Symbol]
 
     if (!choices?) {
-      stop(`Unexpected character: $`${visible(chars[at])}$`.`, at)
+      stop(`Unexpected character: $`${visible(chars[at] as String)}$`.`, at)
     }
 
     let i = 0
@@ -1403,12 +1433,12 @@ class Tokenizer {
   fn skipTag() :: void {
     skipAll(WORD_CHARS)
 
-    while ((chars[at] == ".") && WORD_CHARS[ahead(1)]?) {
+    while ((chars[at] == #char(".")) && WORD_CHARS[ahead(1) as Symbol]?) {
       at += 1
       skipAll(WORD_CHARS)
     }
 
-    if (chars[at] == "@") {
+    if (chars[at] == #char("@")) {
       at += 1
       skipAll(WORD_CHARS)
     }
@@ -1426,7 +1456,7 @@ class Tokenizer {
 
     skipAll(WORD_CHARS)
 
-    if (chars[at] == "@") {
+    if (chars[at] == #char("@")) {
       at += 1
       skipAll(WORD_CHARS)
       add(@oddWord, textOf(start, at))
@@ -1443,7 +1473,7 @@ class Tokenizer {
   fn readSymbol() :: void {
     at += 1
 
-    if (chars[at] == "\"") {
+    if (chars[at] == #char("\"")) {
       const name = readString()
 
       if (name.length > MAX_SYMBOL_LENGTH) {
@@ -1452,7 +1482,7 @@ class Tokenizer {
 
       add(@symbol, "", name as Symbol)
       return
-    } else if (!WORD_CHARS[chars[at]]?) {
+    } else if (!WORD_CHARS[chars[at] as Symbol]?) {
       stop("Expected an identifier.", at)
     }
 
@@ -1474,9 +1504,9 @@ class Tokenizer {
   ---
   fn isNumberAhead() :: Boolean {
     fn isWord(word :: String) :: Boolean => (
-      isTextAt(word, at + 1) && !WORD_CHARS[ahead(1 + word.length)]?)
+      isTextAt(word, at + 1) && !WORD_CHARS[ahead(1 + word.length) as Symbol]?)
 
-    return DIGITS[ahead(1)]? || isWord("infinity") || isWord("nan")
+    return DIGITS[ahead(1) as Symbol]? || isWord("infinity") || isWord("nan")
   }
 
   ---
@@ -1486,7 +1516,7 @@ class Tokenizer {
   fn skipNumberRun() :: void {
     skipAll(WORD_CHARS)
 
-    while ((chars[at] == ".") && DIGITS[ahead(1)]?) {
+    while ((chars[at] == #char(".")) && DIGITS[ahead(1) as Symbol]?) {
       at += 1
       skipAll(WORD_CHARS)
     }
@@ -1496,12 +1526,12 @@ class Tokenizer {
   Reads a number, with its sign if it has one.
   ---
   fn readNumber() :: void {
-    if (!DIGITS[chars[at]]?) {
+    if (!DIGITS[chars[at] as Symbol]?) {
       at += 1
     }
 
-    const isPrefixed = ((chars[at] == "0")
-      && { B: true, X: true, b: true, x: true }[ahead(1)]?)
+    const isPrefixed = ((chars[at] == #char("0"))
+      && { B: true, X: true, b: true, x: true }[ahead(1) as Symbol]?)
 
     skipNumberRun()
 
@@ -1509,8 +1539,8 @@ class Tokenizer {
     const last = chars[at - 1]
     const sign = chars[at]
 
-    if (!isPrefixed && ((last == "e") || (last == "E"))
-        && ((sign == "+") || (sign == "-"))) {
+    if (!isPrefixed && ((last == #char("e")) || (last == #char("E")))
+        && ((sign == #char("+")) || (sign == #char("-")))) {
       at += 1
       skipNumberRun()
     }
@@ -1531,14 +1561,15 @@ class Tokenizer {
   * returns: Whether it does.
   ---
   fn isDigitsFormAhead() :: Boolean {
-    if (DIGITS[ahead(1)]?) {
+    if (DIGITS[ahead(1) as Symbol]?) {
       return true
     }
 
     const after = ahead(7)
 
-    return (isTextAt("base64", at + 1) && !WORD_CHARS[after]? && (after != "@")
-      && !((after == ".") && WORD_CHARS[ahead(8)]?))
+    return (isTextAt("base64", at + 1) && !WORD_CHARS[after as Symbol]?
+      && (after != #char("@"))
+      && !((after == #char(".")) && WORD_CHARS[ahead(8) as Symbol]?))
   }
 
   ---
@@ -1546,7 +1577,7 @@ class Tokenizer {
   their value to `fval1`.
   ---
   fn readDigitsForm() :: void {
-    const isHex         = DIGITS[ahead(1)]?
+    const isHex         = DIGITS[ahead(1) as Symbol]?
     const wasAfterBreak = isAfterBreak
     const ?outerBreakAt = breakAt
 
@@ -1575,7 +1606,7 @@ class Tokenizer {
       isAfterOperand = false
     }
 
-    if (chars[at] != "[") {
+    if (chars[at] != #char("[")) {
       at = baseEnd
       addForm(@wanted, "`[`")
       return
@@ -1627,8 +1658,8 @@ class Tokenizer {
       skipAll(isHex ? WORD_CHARS : BASE64_CHARS)
 
       // In standard base64, a `/` is a digit where it begins no comment.
-      while (!isHex && (chars[at] == "/")
-          && !{ "*": true, "/": true }[ahead(1)]?) {
+      while (!isHex && (chars[at] == #char("/"))
+          && !{ "*": true, "/": true }[ahead(1) as Symbol]?) {
         at += 1
         skipAll(BASE64_CHARS)
       }
@@ -1642,7 +1673,7 @@ class Tokenizer {
 
     const leadEnd = at
     const isTag   = ((leadEnd != leadAt)
-      && ((chars[at] == ".") || (chars[at] == "@")))
+      && ((chars[at] == #char(".")) || (chars[at] == #char("@"))))
 
     if (isTag) {
       skipAll(isHex ? TAG_CHARS : BASE64_TAG_CHARS)
@@ -1650,7 +1681,7 @@ class Tokenizer {
 
     const lead = textOf(leadAt, at)
 
-    if ((lead == "") && (chars[at] == "\"")) {
+    if ((lead == "") && (chars[at] == #char("\""))) {
       tag = readString()
 
       if (tag.length > MAX_SYMBOL_LENGTH) {
@@ -1659,21 +1690,21 @@ class Tokenizer {
 
       skipSpace()
 
-      if (chars[at] != ":") {
+      if (chars[at] != #char(":")) {
         addForm(@wanted, "`:`")
         isAfterOperand = true
         return
       }
 
       at += 1
-    } else if ((lead == "") && (chars[at] != "]")) {
+    } else if ((lead == "") && (chars[at] != #char("]"))) {
       addForm(@wanted, `${name} digits, a tag, or $`]$``)
       addPlain("")
       return
     } else {
       skipSpace()
 
-      if ((lead != "") && (chars[at] == ":")) {
+      if ((lead != "") && (chars[at] == #char(":"))) {
         if (!tagShapeOf(lead)?) {
           stop(tagProblem(lead, "tag", lead), leadAt)
         }
@@ -1688,7 +1719,7 @@ class Tokenizer {
     while (true) {
       skipSpace()
 
-      if (chars[at] == "]") {
+      if (chars[at] == #char("]")) {
         at += 1
         return { start: first ?? at, :?tag, text: joined(pieces.build()) }
       }
@@ -1723,7 +1754,9 @@ class Tokenizer {
   ---
   fn addPlain(run :: String) :: void {
     const c     = chars[at]
-    const plain = (run != "") ? run : PLAIN_PUNCTUATION[c]? ? c : ""
+    const plain = ((run != "")
+      ? run
+      : PLAIN_PUNCTUATION[c as Symbol]? ? (c as String) : "")
 
     start = at
     at   += plain.length
@@ -1740,24 +1773,25 @@ class Tokenizer {
   ---
   fn readEscape() :: String {
     const from     = at
-    const ?escaped = ESCAPES[ahead(1)]
+    const ?escaped = ESCAPES[ahead(1) as Symbol]
 
     if (escaped?) {
       at += 2
       return escaped
-    } else if (ahead(1) != "u") {
-      stop(`Invalid escape: $`\\${visible(ahead(1))}$`.`, from)
-    } else if (ahead(2) != "{") {
+    } else if (ahead(1) != #char("u")) {
+      stop(`Invalid escape: $`\\${visible(ahead(1) as String)}$`.`, from)
+    } else if (ahead(2) != #char("{")) {
       stop("Expected `{` after `\\u`.", from)
     }
 
     at += 3
 
-    while (HEX_DIGITS[chars[at]]? || (chars[at] == ",") || (chars[at] == " ")) {
+    while (HEX_DIGITS[chars[at] as Symbol]? || (chars[at] == #char(","))
+        || (chars[at] == #char(" "))) {
       at += 1
     }
 
-    if (chars[at] != "}") {
+    if (chars[at] != #char("}")) {
       stop("Invalid `\\u{...}` escape.", from)
     }
 
@@ -1776,7 +1810,7 @@ class Tokenizer {
   * returns: The string.
   ---
   fn readString() :: String {
-    const count = runLength("\"", at)
+    const count = runLength(#char("\""), at)
 
     if (count == 2) {
       at += 2
@@ -1790,13 +1824,13 @@ class Tokenizer {
     // Most strings have no escape.
     let text = readTo(STRING_STOPS)
 
-    while ((chars[at] == "\\") && !LINE_ENDS[ahead(1)]?) {
+    while ((chars[at] == #char("\\")) && !isLineEnd(at + 1)) {
       const escaped = readEscape()
 
       text = `${text}${escaped}${readTo(STRING_STOPS)}`
     }
 
-    if (chars[at] != "\"") {
+    if (chars[at] != #char("\"")) {
       failInString()
     }
 
@@ -1810,11 +1844,14 @@ class Tokenizer {
   fn failInString() :: void {
     const c = chars[at]
 
-    if (LINE_ENDS[c]? || (c == "\\")) {
+    if (isLineEnd(at) || (c == #char("\\"))) {
       stop("Unterminated string.", at)
     }
 
-    stop(`Control character $`${visible(c)}$` in a string must be escaped.`, at)
+    stop(
+      `Control character $`${
+        visible(c as String)}$` in a string must be escaped.`,
+      at)
   }
 
   ---
@@ -1828,14 +1865,14 @@ class Tokenizer {
     `hasDash`; where the `-` or the run is, `start`; the run's `length`, which
     is `0` for none; and its `end`.
   ---
-  fn lineLead(mark :: String) :: Record {
+  fn lineLead(mark :: Char) :: Record {
     let from = at
 
-    while (BLANKS[chars[from]]?) {
+    while (BLANKS[chars[from] as Symbol]?) {
       from += 1
     }
 
-    const hasDash = ((mark != "-") && (chars[from] == "-")
+    const hasDash = ((mark != #char("-")) && (chars[from] == #char("-"))
       && (chars[from + 1] == mark))
     const runAt   = hasDash ? from + 1 : from
     const length  = runLength(mark, runAt)
@@ -1884,7 +1921,7 @@ class Tokenizer {
   * returns: The indentation; or `void` if a line begins with too long a run
     before one closes the text, or none does.
   ---
-  fn closingIndentation(mark :: String, count :: Int) :: ?String {
+  fn closingIndentation(mark :: Char, count :: Int) :: ?String {
     const from = at
 
     while (true) {
@@ -1923,7 +1960,7 @@ class Tokenizer {
 
     skipAll(BLANKS)
 
-    if ((chars[at] != "\n") && (chars[at] != "\r")) {
+    if ((chars[at] != #char("\n")) && (chars[at] != #char("\r"))) {
       stop(
         `A line of a ${kind[@what]} must match the indentation of its closing ${
           kind[@marks]}.`,
@@ -1941,7 +1978,7 @@ class Tokenizer {
   fn readMultiLineString(count :: Int) :: String {
     at += count
 
-    if (chars[at] == "") {
+    if (at == textEnd) {
       stop("Unterminated string.", at)
     } else if (!skipBreak()) {
       stop(
@@ -1951,7 +1988,7 @@ class Tokenizer {
         at)
     }
 
-    const ?indentation = closingIndentation("\"", count)
+    const ?indentation = closingIndentation(#char("\""), count)
     const pieces       = new ListBuilder()
     let hasLines       = false
 
@@ -2006,9 +2043,9 @@ class Tokenizer {
 
       if (skipBreak()) {
         return true
-      } else if ((chars[at] != "\\") || (ahead(1) == "")) {
+      } else if ((chars[at] != #char("\\")) || (at == (textEnd - 1))) {
         failInString()
-      } else if (!LINE_ENDS[ahead(1)]?) {
+      } else if (!isLineEnd(at + 1)) {
         pieces.add(readEscape())
       } else {
         at += 1
@@ -2024,18 +2061,18 @@ class Tokenizer {
   * returns: What its token has as its value.
   ---
   fn readDocComment() :: Record {
-    const count = runLength("-", at)
+    const count = runLength(#char("-"), at)
 
     at += count
 
-    if (chars[at] == "") {
+    if (at == textEnd) {
       stop("Unterminated doc comment.", at)
     } else if (!skipBreak()) {
       stop(
         "Expected a line break after the opening dashes of a doc comment.", at)
     }
 
-    const ?indentation = closingIndentation("-", count)
+    const ?indentation = closingIndentation(#char("-"), count)
     const lines        = new ListBuilder()
     const pieces       = new ListBuilder()
 
@@ -2048,12 +2085,12 @@ class Tokenizer {
       pieces.add(readTo(CONTROLS))
       pieces.add("\n")
 
-      if (chars[at] == "") {
+      if (at == textEnd) {
         stop("Unterminated doc comment.", at)
       } else if (!skipBreak()) {
         stop(
           `Cannot have control character $`${
-            visible(chars[at])}$` in a doc comment.`,
+            visible(chars[at] as String)}$` in a doc comment.`,
           at)
       }
     }
@@ -2082,8 +2119,9 @@ class Tokenizer {
     const c   = chars[at]
     const gap = {
       isApart:       breaks >= 2,
-      isInterrupted: (c == "/") && ((ahead(1) == "/") || (ahead(1) == "*")),
-      isLast:        c == ""
+      isInterrupted: ((c == #char("/"))
+        && ((ahead(1) == #char("/")) || (ahead(1) == #char("*")))),
+      isLast:        at == textEnd
     }
 
     at = from
@@ -2094,7 +2132,7 @@ class Tokenizer {
   Reads a template through its first hole's opening, or its end.
   ---
   fn readTemplate() :: void {
-    const count = runLength("`", at)
+    const count = runLength(#char("`"), at)
 
     if (count == 2) {
       at += 2
@@ -2114,13 +2152,13 @@ class Tokenizer {
       return
     }
 
-    const marker = runLength("$", at)
+    const marker = runLength(#char("$"), at)
 
     at += marker
 
     if (marker == 1) {
       stop("A declared hole marker must be two or more `$`.", at - 1)
-    } else if (chars[at] == "") {
+    } else if (at == textEnd) {
       stop("Unterminated template.", at)
     } else if (!skipBreak()) {
       stop(
@@ -2185,7 +2223,7 @@ class Tokenizer {
 
       const c = chars[at]
 
-      if (c == "$") {
+      if (c == #char("$")) {
         const ?found = readDollars(opener[@marker], pieces)
 
         if (found?) {
@@ -2203,21 +2241,21 @@ class Tokenizer {
           }
           return
         }
-      } else if (c == "`") {
+      } else if (c == #char("`")) {
         add(@templateText, "", joined(pieces.build()))
         start = at
         at += 1
         add(@templateClose, "")
         return
-      } else if ((c == "\\") && LINE_ENDS[ahead(1)]?) {
+      } else if ((c == #char("\\")) && isLineEnd(at + 1)) {
         at += 1
 
-        if (!isMultiLine || (chars[at] == "")) {
+        if (!isMultiLine || (at == textEnd)) {
           stop("Unterminated template.", at)
         }
 
         pieces.add("\\")
-      } else if (c == "\\") {
+      } else if (c == #char("\\")) {
         // The text has the escape as it is written.
         const from = at
 
@@ -2226,11 +2264,12 @@ class Tokenizer {
       } else if (isMultiLine && skipBreak()) {
         pieces.add("\n")
         isAtLineStart = true
-      } else if (LINE_ENDS[c]?) {
+      } else if (isLineEnd(at)) {
         stop("Unterminated template.", at)
       } else {
         stop(
-          `Control character $`${visible(c)}$` cannot appear in a template.`,
+          `Control character $`${
+            visible(c as String)}$` cannot appear in a template.`,
           at)
       }
     }
@@ -2249,14 +2288,14 @@ class Tokenizer {
   fn readDollars(marker :: Int, pieces :: ListBuilder) :: ?Record {
     const isDefault = marker == 0
 
-    if (isDefault && ((ahead(1) == "$") || (ahead(1) == "`"))) {
-      pieces.add(ahead(1))
+    if (isDefault && ((ahead(1) == #char("$")) || (ahead(1) == #char("`")))) {
+      pieces.add(ahead(1) as String)
       at += 2
       return
     }
 
     // With a declared marker, the last of the run's `$` are the marker.
-    const length = isDefault ? 1 : runLength("$", at)
+    const length = isDefault ? 1 : runLength(#char("$"), at)
     const extra  = length - (isDefault ? 1 : marker)
     const from   = at
 
@@ -2265,16 +2304,16 @@ class Tokenizer {
     if (extra >= 0) {
       const nameAt = at
 
-      if (!isDefault && (chars[at] == "`")) {
+      if (!isDefault && (chars[at] == #char("`"))) {
         at += 1
         pieces.add(textOf(from, from + extra))
         pieces.add("`")
         return
-      } else if (LETTERS[chars[at]]?) {
+      } else if (LETTERS[chars[at] as Symbol]?) {
         skipAll(WORD_CHARS)
       }
 
-      if (chars[at] == "{") {
+      if (chars[at] == #char("{")) {
         const name = textOf(nameAt, at)
 
         at += 1
@@ -2356,7 +2395,7 @@ class DocParts {
         indentation = 4
       } else if (indentation? && (spaces >= indentation)) {
         return
-      } else if ((text[spaces] ?? "") == "\t") {
+      } else if ((text[spaces] ?? END_CHAR) == #char("\t")) {
         stop(
           """
             Cannot indent a line of a doc comment's `* args:` or `* returns:` \
@@ -2465,10 +2504,10 @@ class DocParts {
     const text    = entry[@text]
     const at      = lines[entry[@line]]
     const written = text[blanksIn(text, BLANKS)..]
-    const after   = written[name.length..][0] ?? ""
+    const ?after  = written[name.length]
 
-    if (written.startsWithSeq(name)
-        && { "": true, "\t": true, " ": true, ":": true }[after]?) {
+    if (written.startsWithSeq(name) && (!after?
+        || { "\t": true, " ": true, ":": true }[after as Symbol]?)) {
       stop(
         ```
           The entry of `${name}` in `* args:` must be written \
@@ -2529,15 +2568,15 @@ fn docPartsOf(token :: Record) :: ?DocParts {
   // What looks like a part in a block of code is not one.
   texts.forEach(fn (i, text) {
     const spaces = blanksIn(text, SPACE)
-    const mark   = text[spaces] ?? ""
+    const mark   = text[spaces] ?? END_CHAR
     let end      = spaces
 
     while ((end < text.length) && (text[end] == mark)) {
       end += 1
     }
 
-    const isFence = (((mark == "`") || (mark == "~")) && (spaces <= 3)
-      && ((end - spaces) >= 3))
+    const isFence = (((mark == #char("`")) || (mark == #char("~")))
+      && (spaces <= 3) && ((end - spaces) >= 3))
 
     if (fence? && isFence && (mark == fence[@mark])
         && ((end - spaces) >= fence[@length])
@@ -2567,7 +2606,7 @@ Counts the characters which some text begins with of those of a set.
 fn blanksIn(text :: String, set :: Record) :: Int {
   let i = 0
 
-  while ((i < text.length) && set[text[i]]?) {
+  while ((i < text.length) && set[text[i] as Symbol]?) {
     i += 1
   }
 
@@ -2601,7 +2640,7 @@ fn prefixLength(text :: String) :: Int {
       ? 3
       : text.startsWithSeq(":?")
         ? 2
-        : (text.startsWith(":") || text.startsWith("?")) ? 1 : 0)
+        : (text.startsWith(#char(":")) || text.startsWith(#char("?"))) ? 1 : 0)
 
   return (mark == 0) ? 0 : mark + blanksIn(text[mark..], BLANKS)
 }
@@ -2622,21 +2661,21 @@ fn entryName(text :: String) :: String {
 
   if (written[nameAt..].startsWithSeq("#ident")) {
     // It goes on through the `)`, if it is well-formed.
-    const ?quote = written.locate("\"", from: nameAt)
+    const ?quote = written.locate(#char("\""), from: nameAt)
     let i        = (quote ?? written.length) + 1
 
-    while ((i < written.length) && (written[i] != "\"")) {
-      i += (written[i] == "\\") ? 2 : 1
+    while ((i < written.length) && (written[i] != #char("\""))) {
+      i += (written[i] == #char("\\")) ? 2 : 1
     }
 
     i += 1 + blanksIn(written[i + 1..], BLANKS)
 
-    if ((written[i] ?? "") == ")") {
+    if ((written[i] ?? END_CHAR) == #char(")")) {
       return written[..i]
     }
   }
 
-  while ((end < written.length) && !ends[written[end]]?) {
+  while ((end < written.length) && !ends[written[end] as Symbol]?) {
     end += 1
   }
 
@@ -2812,10 +2851,26 @@ fn spreadNode(node :: Pickle, type :: Symbol) :: Pickle {
     return node
   }
 
-  const target = intrinsicNode(`get ${type.string}` as Symbol, [])
-
-  return intrinsicNode(@"infix as", [node, target], node.payload[@span])
+  return conversionNode(node, type, node.payload[@span])
 }
+
+---
+Makes the node which converts a value to a built-in class, as `as` does. The
+class is that of the intrinsics object, so a variable of the program with the
+same name does not change what the node means.
+
+* args:
+  * node: The value's node.
+  * type: The class's name.
+  * span: The conversion's span.
+* returns: The node.
+---
+fn conversionNode(
+  node :: Pickle,
+  type :: Symbol,
+  span :: ?Record
+) :: Pickle => intrinsicNode(@"infix as",
+  [node, intrinsicNode(`get ${type.string}` as Symbol, [])], ?span)
 
 ---
 Joins the items of a literal, or of a call's arguments, into pieces, each a
@@ -3363,8 +3418,7 @@ fn settledTexts(texts :: Strings, close :: Record, start :: Int) :: Strings {
 
       if (line.startsWithSeq(indentation)) {
         return line[indentation.length..]
-      } else if (isWhole
-          && ([...line].filter(fn (-, c) => !BLANKS[c]?).length == 0)) {
+      } else if (isWhole && isAllOf(line, BLANKS)) {
         return ""
       }
 
@@ -3388,12 +3442,12 @@ fn settledTexts(texts :: Strings, close :: Record, start :: Int) :: Strings {
   const lineEnd    = text.length - 1
   let backslashAt  = lineEnd - 1
 
-  while ((backslashAt >= 0) && (text[backslashAt] == "\\")) {
+  while ((backslashAt >= 0) && (text[backslashAt] == #char("\\"))) {
     backslashAt -= 1
   }
 
   // An odd run of backslashes ends with one which took the newline off.
-  if (!text.endsWith("\n") || (((lineEnd - backslashAt) % 2) == 0)) {
+  if (!text.endsWith(#char("\n")) || (((lineEnd - backslashAt) % 2) == 0)) {
     stop(
       """
         Cannot use `-` to end a multi-line template whose last line ends with \
@@ -3744,6 +3798,48 @@ fn checkPart(node :: Pickle, use :: String, make :: Function) :: void {
 
   if (isLiteral(node)) {
     madeValue(fn () => make(node.payload[@value]), node)
+  }
+}
+
+---
+Checks the argument of a `#char(...)` form. If it is a literal, this makes the
+`char` from it. Stops if the argument is `void`, or an invalid literal.
+
+* args:
+  * node: The argument's node.
+* returns: The `char`, or `void` if the argument is not a literal.
+---
+fn charOf(node :: Pickle) :: ?Char {
+  checkNotVoid(node, "the char content")
+
+  if (!isLiteral(node)) {
+    return
+  }
+
+  const value = node.payload[@value]
+  const start = node.payload[@span][@start]
+
+  if (!([Char, Int, String, Symbol].locate(value.class)?)) {
+    const className = value.class.name.string
+
+    stop(`${BAD_CHAR_CONTENT}; got a value of class $`${className}$`.`, start)
+  }
+
+  try {
+    return value as Char
+  } catch {
+    if (value instanceof Int) {
+      stop(`Code point out of range: $`${value}$`.`, start)
+    }
+
+    const isString = value instanceof String
+    const type     = isString ? "string" : "symbol"
+    const count    = (value as String).length
+
+    stop(
+      `A $`char$` must be one code point; got a $`${type}$` of ${
+        count} code points.`,
+      start)
   }
 }
 
@@ -7342,10 +7438,10 @@ class Parser {
     while (isWord && (tokens[end][@text] == ".")
         && (tokens[end][@start] == tokens[end - 1][@end])
         && (tokens[end + 1][@start] == tokens[end][@end])
-        && !tokens[end - 1][@text].locate("@")?
+        && !tokens[end - 1][@text].locate(#char("@"))?
         && { number: true, oddWord: true, word: true }[
           tokens[end + 1][@kind]]?
-        && WORD_CHARS[tokens[end + 1][@text][0]]?) {
+        && WORD_CHARS[tokens[end + 1][@text][0] as Symbol]?) {
       end += 2
     }
 
@@ -7981,7 +8077,7 @@ class Parser {
     const target   = readReference(line)
     const name     = target.payload[@name]
     const ?found   = lookUp(name, true)
-    const isWhole  = name.string.locate(".")? && !found?
+    const isWhole  = name.string.locate(#char("."))? && !found?
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
     const shown    = isWhole ? name.string : shownName(name.string)
     const depth    = found? ? found[@depth] : -1
@@ -9980,7 +10076,7 @@ class Parser {
     }
 
     const isSigned = ((token[@kind] == @number)
-      && ((text[0] == "+") || (text[0] == "-")))
+      && ((text[0] == #char("+")) || (text[0] == #char("-"))))
 
     parsePrimary(place, fn (node) {
       if (isItem && (tokens[at][@text] == ":") && isWhole(token, node)) {
@@ -10025,10 +10121,10 @@ class Parser {
 
     // The number may have a sign of its own already.
     const number = tokens[at + 1]
-    const first  = number[@text][0] ?? ""
+    const first  = number[@text][0] ?? END_CHAR
 
     return ((number[@start] == token[@end])
-      && (((number[@kind] == @number) && DIGITS[first]?)
+      && (((number[@kind] == @number) && DIGITS[first as Symbol]?)
         || (number[@text] == "infinity") || (number[@text] == "nan")))
   }
 
@@ -10670,12 +10766,7 @@ class Parser {
 
     expect("(", :place)
     parseExpression(IN_PARENTHESES, fn (content) {
-      checkNotVoid(content, "the char content")
-
-      const ?made = (isLiteral(content)
-        ? madeValue(fn () => intrinsics.charFrom(content.payload[@value]),
-          content)
-        : void)
+      const ?made = charOf(content)
 
       expect(")")
 
@@ -10683,7 +10774,7 @@ class Parser {
 
       go(then, (made?
         ? literalNode(made, span)
-        : intrinsicNode(@charFrom, [content], span)))
+        : conversionNode(content, @Char, span)))
     })
   }
 
@@ -11805,7 +11896,8 @@ fn placeIn(text :: String, start :: Int) :: Record {
 
   text[..!start].forEach(fn (i, char) {
     // A `\r\n` is one line break, which its `\n` ends.
-    if ((char == "\n") || ((char == "\r") && ((text[i + 1] ?? "") != "\n"))) {
+    if ((char == #char("\n")) || ((char == #char("\r"))
+        && ((text[i + 1] ?? END_CHAR) != #char("\n")))) {
       line     += 1
       lineStart = i + 1
     }

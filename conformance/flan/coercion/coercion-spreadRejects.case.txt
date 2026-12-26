@@ -11,14 +11,14 @@
 $ fvi --no-read '["ab"] as String'
 --
 stderr:
-(program):1:1-16: Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`.
+(program):1:1-16: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char` (to join strings, use `"".concat(...array)`).
 --
 exit 1
 
-$ fvi --no-read '["a", hole] as String'
+$ fvi --no-read '[#char("a"), hole] as String'
 --
 stderr:
-(program):1:1-21: Cannot convert a value of class `Array` to class `String`: element 1 is a hole.
+(program):1:1-28: Cannot convert a value of class `Array` to class `String`: element 1 is a hole.
 --
 exit 1
 
