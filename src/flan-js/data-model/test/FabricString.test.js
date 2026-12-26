@@ -354,6 +354,560 @@ describe('FabricString with surrogates side by side', () => {
   });
 });
 
+describe('FabricString in pieces', () => {
+  /** What the texts are made of, with the halves of a pair, and a pair. */
+  const POINTS = ['a', '\ud83d', '\ude00', '\uffff', '\u{1f600}'];
+
+  const int = (n) => FabricInt.from(n);
+
+  /**
+   * Gets the text of code points.
+   *
+   * @param {Array<string>} points The code points.
+   * @returns {string} The text.
+   */
+  const textOf = (points) =>
+    points.reduce((a, b) => FlanText.join(a, b), '');
+
+  /**
+   * Makes every sequence of some of the points, up to a length.
+   *
+   * @param {number} length The length.
+   * @returns {Array<Array<string>>} The sequences.
+   */
+  const sequencesTo = (length) => (length === 0)
+    ? [[]]
+    : [[], ...sequencesTo(length - 1).flatMap((s) =>
+      POINTS.map((p) => [p, ...s]))];
+
+  /**
+   * Makes a string of code points for every way to cut them into pieces, each
+   * held in those pieces.
+   *
+   * @param {Array<string>} points The code points.
+   * @returns {Array<FabricString>} The strings.
+   */
+  const stringsOf = (points) => {
+    const count = 2 ** Math.max(points.length - 1, 0);
+
+    return Array.from({ length: count }, (_unused, cuts) => {
+      /** @type {Array<Array<string>>} */
+      const pieces = [];
+
+      points.forEach((point, i) => {
+        if ((i === 0) || ((cuts >> (i - 1)) & 1)) {
+          pieces.push([]);
+        }
+
+        pieces.at(-1)?.push(point);
+      });
+
+      return FabricString._testing_ofPieces(pieces.map(textOf));
+    });
+  };
+
+  /**
+   * Gets the texts of an array of strings.
+   *
+   * @param {*} array The array.
+   * @returns {Array<string>} The texts.
+   */
+  const textsOf = (array) =>
+    Array.from({ length: array.length }, (_unused, i) =>
+      array.getElseNull(i).text);
+
+  /**
+   * Checks that something is so. (To check each of so many by `expect()` would
+   * take many seconds.)
+   *
+   * @param {*} got What there is.
+   * @param {*} expected What there should be.
+   * @param {...*} what What it is of.
+   */
+  const check = (got, expected, ...what) => {
+    if (got !== expected) {
+      throw new Error(`Of ${JSON.stringify(what)}: got `
+        + `${JSON.stringify(got)}, not ${JSON.stringify(expected)}.`);
+    }
+  };
+
+  test('is what its code points are, however it is cut', () => {
+    const asIs = new FabricFunction(new FabricIota(-5n, 'asIs'), 2,
+      (index_unused, point) => point);
+
+    for (const points of sequencesTo(4)) {
+      const text = textOf(points);
+      const last = points.length;
+
+      for (const s of stringsOf(points)) {
+        const how  = s._testing_pieces();
+        const seen = [];
+
+        s._model_forEach(new FabricFunction(new FabricIota(-5n, 'f'), 2,
+          (index, point) => {
+            seen.push(`${index.value}${point.text}`);
+            return null;
+          }));
+
+        check(s.text, text, how);
+        check(s.length, last, how);
+        check(s.displayWidth, new FabricString(text).displayWidth, how);
+        check(s._model_map(asIs), s, how);
+        check(seen.join(), points.map((p, i) => `${i}${p}`).join(), how);
+        check(textsOf(s._model_split(new FabricString(''))).join(),
+          points.join(), how);
+
+        for (let from = 0; from <= last; from++) {
+          check(s['_model_op []'](int(from))?.text, points[from], how, from);
+
+          for (let to = from; to <= last; to++) {
+            check(s['_model_op [..!]'](int(from), int(to)).text,
+              textOf(points.slice(from, to)), how, from, to);
+          }
+        }
+      }
+    }
+  });
+
+  test('is searched by code point, across its pieces', () => {
+    const wanted = sequencesTo(2).flatMap((points) =>
+      [new FabricString(textOf(points)), ...stringsOf(points)].map((s) =>
+        ({ s, points })));
+
+    for (const points of sequencesTo(4).filter((p) => (p.length >= 3))) {
+      for (const s of stringsOf(points)) {
+        for (const { s: seq, points: want } of wanted) {
+          const places = [];
+
+          for (let at = 0; (at + want.length) <= points.length; at++) {
+            if (want.every((p, i) => (p === points[at + i]))) {
+              places.push(at);
+            }
+          }
+
+          const last = points.length - want.length;
+          const what = [s._testing_pieces(), want];
+
+          check(s._model_startsWithSeq(seq).value, places[0] === 0, what);
+          check(s._model_endsWithSeq(seq).value,
+            places.at(-1) === last, what);
+
+          for (let from = 0; from <= points.length; from++) {
+            const keywords = new Map([['from', int(from)]]);
+            const first    = s._model_locateSeq(seq, keywords);
+            const final    = s._model_locateLastSeq(seq, keywords);
+
+            check((first === null) ? undefined : Number(first.value),
+              places.find((at) => (at >= from)), what, from);
+            check((final === null) ? undefined : Number(final.value),
+              places.findLast((at) => (at <= from)), what, from);
+          }
+        }
+      }
+    }
+  });
+
+  test('is equal to, and ordered against, one in other pieces', () => {
+    const all = sequencesTo(3).flatMap((points) => {
+      const text = textOf(points);
+
+      return [new FabricString(text), ...stringsOf(points)].map((s) =>
+        ({ s, text }));
+    });
+
+    for (const { s, text } of all) {
+      for (const { s: other, text: otherText } of all) {
+        check(s.equals(other), text === otherText, text, otherText);
+        check(Math.sign(s.compare(other)),
+          Math.sign(FlanText.compare(text, otherText)), text, otherText);
+      }
+    }
+  });
+
+  test('is joined by code point, in every way there is', () => {
+    const all     = sequencesTo(3).flatMap(stringsOf);
+    const between = ['', '\uffff', '\ud83d', '\ude00', 'a'];
+
+    for (const one of all) {
+      for (const other of all) {
+        const text = FlanText.join(one.text, other.text);
+        const what = [one._testing_pieces(), other._testing_pieces()];
+
+        check(one._model_concat(other).text, text, what);
+        check(one._model_concat(other).length, one.length + other.length, what);
+
+        if (other.length === 1) {
+          check(one._model_append(other).text, text, what);
+        }
+
+        if ((one.length + other.length) > 3) {
+          continue;
+        }
+
+        for (const middle of between) {
+          const builder = new FabricString.Builder();
+
+          builder.add([one, middle]);
+          builder.add([other, '']);
+          check(builder.build().text,
+            FlanText.join(FlanText.join(one.text, middle), other.text),
+            what, middle);
+        }
+      }
+    }
+  });
+
+  test('is held to the bound on strings just as a text is', () => {
+    const some  = [...sequencesTo(2), Array(4).fill('\u{1f600}')]
+      .flatMap((points) =>
+        [...stringsOf(points), new FabricString(textOf(points))]);
+    const parts = [...some, '', '\uffff', '\ude00\ud83d'];
+    const last  = parts.filter((part) => (part.length <= 1));
+    const text  = (part) => (typeof part === 'string') ? part : part.text;
+
+    // What building a text of the parts, two at a time, comes to.
+    const expectedOf = (steps, max) => {
+      let result = '';
+
+      for (const step of steps) {
+        if ((step.reduce((sum, part) => sum + text(part).length, 0)
+            + result.length) > max) {
+          return null;
+        }
+
+        result = step.map(text).reduce(FlanText.join, result);
+      }
+
+      return result;
+    };
+
+    let refused = 0;
+
+    for (const a of some) {
+      for (const b of parts) {
+        for (const c of last) {
+          const steps = [[a, b], [c]];
+
+          for (const max of [2, 3, 5, 7]) {
+            const got = StringUtil._testing_withMaxLength(max, () => {
+              const builder = new FabricString.Builder();
+
+              try {
+                steps.forEach((step) => builder.add(step));
+
+                return builder.build().text;
+              } catch (e) {
+                check(e.message, FlanRuntimeError.textTooLong(max).message);
+                refused++;
+
+                return null;
+              }
+            });
+
+            check(got, expectedOf(steps, max), steps.flat().map(text), max);
+          }
+        }
+      }
+    }
+
+    expect(refused).toBeGreaterThan(1000);
+  });
+
+  test('is in few pieces when made of a long text', () => {
+    const long    = 'x'.repeat(200000);
+    const s       = new FabricString(`${long}\u{1f600}${long}`);
+    const lengths = (string) =>
+      string._testing_pieces().map((text) => text.length);
+
+    expect(s.length).toBe(400001);
+    // The part with the emoji is cut out of the rest.
+    expect(lengths(s)).toStrictEqual([196608, 65536, 137858]);
+
+    const more = s._model_append(new FabricString('y'))
+      ._model_concat(new FabricString('\u{1f600}'), new FabricString('z'));
+
+    expect(more.length).toBe(400004);
+    expect(lengths(more)).toStrictEqual([196608, 65536, 137859, 3]);
+    expect(more.text === `${long}\u{1f600}${long}y\u{1f600}z`).toBe(true);
+  });
+
+  test('is not looked into when most of what it is made of has not been', () => {
+    const long  = `${'x'.repeat(100000)}\u{1f600}`;
+    const seen  = new FabricString(long);
+    const fresh = () => new FabricString(long);
+
+    expect(seen.length).toBe(100001);
+    expect(seen._testing_pieces().length).toBe(2);
+    expect(fresh()._model_concat(fresh())._testing_pieces().length).toBe(1);
+    expect(seen._model_concat(fresh(), fresh())._testing_pieces().length)
+      .toBe(1);
+    expect(seen._testing_isSettled()).toBe(true);
+    expect(seen._model_concat(seen, fresh())._testing_pieces().length)
+      .toBeGreaterThan(3);
+  });
+
+  describe('when many strings are made from a long one', () => {
+    const x    = new FabricString('x');
+    const look = (string) => string['_model_op []'](int(5));
+
+    /**
+     * Makes a string from another, and maybe looks into it.
+     *
+     * @param {FabricString} long The other.
+     * @param {number} steps How many joins to make it by.
+     * @param {boolean} isLookedInto Whether to look into it.
+     */
+    const makeOne = (long, steps, isLookedInto) => {
+      const before = long.text;
+      let   made   = long;
+
+      for (let i = 0; i < steps; i++) {
+        made = made._model_concat(x);
+      }
+
+      if (isLookedInto) {
+        look(made);
+      }
+
+      check(made.text, `${before}${'x'.repeat(steps)}`);
+    };
+
+    test.each([1, 2, 5])(
+      'is looked into once what is made of it is, by %d joins', (steps) => {
+        for (const point of ['a', '\u{732b}', '\u{1f600}']) {
+          const long = new FabricString(point.repeat(2000));
+
+          // At the first, nothing says that there will be more. The next finds
+          // it joined before, and tells it, for the one after that.
+          for (const isSettled of [false, false, true]) {
+            makeOne(long, steps, true);
+            expect(long._testing_isSettled()).toBe(isSettled);
+          }
+        }
+      });
+
+    test('is not if nothing which is made of it is, or if it is short', () => {
+      const long  = new FabricString('\u{1f600}'.repeat(2000));
+      const short = new FabricString('\u{1f600}'.repeat(500));
+
+      for (let i = 0; i < 10; i++) {
+        makeOne(long, 2, false);
+        makeOne(short, 2, true);
+      }
+
+      expect(long._testing_isSettled()).toBe(false);
+      expect(short._testing_isSettled()).toBe(false);
+    });
+
+    test('is if the strings between are made from it, and then many of each',
+      () => {
+        const long = new FabricString('\u{1f600}'.repeat(2000));
+
+        for (let i = 0; i < 4; i++) {
+          const between = long._model_concat(x);
+
+          for (let n = 0; n < 4; n++) {
+            makeOne(between, 2, true);
+          }
+
+          expect(between._testing_isSettled()).toBe(true);
+        }
+
+        expect(long._testing_isSettled()).toBe(true);
+      });
+
+    test('lets go of it once it is told, and leaves one which knows already',
+      () => {
+        const long = new FabricString('\u{1f600}'.repeat(2000));
+
+        long._model_concat(x);
+
+        const [one, other] = [1, 2].map(() => long._model_concat(x));
+
+        expect(one._testing_baseCount()).toBe(1);
+        look(one);
+        expect(one._testing_baseCount()).toBe(0);
+
+        look(long);
+        look(other);
+        expect(other._testing_baseCount()).toBe(0);
+        expect(long._testing_isSettled()).toBe(true);
+
+        // Most of this one is of a text which has not been looked into.
+        const most = long._model_concat(
+          new FabricString('b'.repeat(5000)));
+
+        expect(most._testing_isSettled()).toBe(false);
+        expect(most._testing_baseCount()).toBe(0);
+      });
+
+    test('keeps hold of no more than two before it', () => {
+      const all = [new FabricString('\u{1f600}'.repeat(2000))];
+
+      // Each is made from the one before, which was joined already.
+      for (let i = 0; i < 10; i++) {
+        const last = /** @type {FabricString} */ (all.at(-1));
+
+        last._model_concat(x);
+        all.push(last._model_concat(x));
+        expect(all.at(-1)?._testing_baseCount()).toBe(Math.min(i + 1, 2));
+      }
+
+      // One which just grows has none.
+      let grown = all[0]._model_concat(new FabricString('b'.repeat(5000)));
+
+      look(grown);
+      grown = new FabricString('c'.repeat(5000));
+
+      for (let i = 0; i < 10; i++) {
+        grown = grown._model_concat(x);
+        expect(grown._testing_baseCount()).toBe(0);
+      }
+    });
+  });
+
+  test('has what is between two parts with a surrogate', () => {
+    // The first and last are in parts of their own, and what is between them is
+    // longer than any part which is taken apart at once.
+    const middle = 'x'.repeat(131072);
+    const s      = new FabricString(`\u{1f600}${middle}\u{1f600}`);
+
+    expect(s['_model_op []'](int(70000))?.text).toBe('x');
+    expect(s.length).toBe(131074);
+    expect(s._testing_pieces().join('') === `\u{1f600}${middle}\u{1f600}`)
+      .toBe(true);
+  });
+
+  test('is right when a text with a surrogate joins a string with none', () => {
+    const s       = new FabricString('hello');
+    const builder = new FabricString.Builder();
+
+    expect(s._model_locateSeq(new FabricString('l'))?.value).toBe(2n);
+    expect(s._testing_isSettled()).toBe(true);
+    builder.add([s, '\u{1f600}!']);
+
+    const joined = builder.build();
+
+    expect(joined.length).toBe(7);
+    expect(joined['_model_op []'](int(5))?.text).toBe('\u{1f600}');
+    expect(joined['_model_op []'](int(6))?.text).toBe('!');
+  });
+
+  test('stays one JS string while it has no surrogate', () => {
+    let s = new FabricString('\u{732b}'.repeat(3000));
+
+    expect(s._testing_isSettled()).toBe(false);
+    expect(s.length).toBe(3000);
+
+    // It is not looked through again as it is added to.
+    for (let i = 1; i < 100; i++) {
+      s = s._model_concat(new FabricString('ab'));
+      expect(s._testing_isSettled()).toBe(true);
+      expect(s._testing_pieces().length).toBe(1);
+      expect(s.length).toBe(3000 + (i * 2));
+    }
+
+    // Nor is a slice of it.
+    const slice = /** @type {FabricString} */ (
+      s['_model_op [..]'](int(1)));
+
+    expect(slice._testing_isSettled()).toBe(true);
+  });
+
+  test('is as one made at once is, after anything', () => {
+    let state    = 12345;
+    let inPieces = 0;
+
+    const chance = (n) => {
+      state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+      return (state >>> 8) % n;
+    };
+
+    /** @type {Array<{ s: FabricString, points: Array<string> }>} */
+    const all = [{ s: new FabricString(''), points: [] }];
+
+    for (let i = 0; i < 1500; i++) {
+      const one  = all[chance(all.length)];
+      const two  = all[chance(all.length)];
+      const from = chance(one.points.length + 1);
+      const to   = from + chance(one.points.length - from + 1);
+
+      let made;
+
+      switch (chance(4)) {
+        case 0: {
+          const length = chance([30, 1300][chance(2)]);
+          const kinds  = [1, 5, 20][chance(3)];
+          const points = Array.from({ length }, () =>
+            (chance(kinds) === 0) ? POINTS[chance(5)] : 'ab\u{732b}'[chance(3)]);
+
+          made = { s: new FabricString(textOf(points)), points };
+          break;
+        }
+
+        case 1: {
+          made = {
+            s:      one.s['_model_op [..!]'](int(from), int(to)),
+            points: one.points.slice(from, to)
+          };
+          break;
+        }
+
+        default: {
+          made = {
+            s:      one.s._model_concat(two.s),
+            points: [...one.points, ...two.points]
+          };
+          break;
+        }
+      }
+
+      const { s, points } = made;
+      const length        = points.length;
+
+      if (length > 6000) {
+        continue;
+      }
+
+      check(s.length, length);
+      check(s.text, textOf(points));
+
+      for (const at of [0, length >> 1, length - 1, chance(length + 1)]) {
+        check(s['_model_op []'](int(at))?.text, points[at]);
+      }
+
+      const start = chance(length + 1);
+      const want  = points.slice(start, start + 1 + chance(4));
+      const seq   = new FabricString(textOf(want));
+      const isAt  = (at) => want.every((p, n) => (p === points[at + n]));
+      const first = s._model_locateSeq(seq);
+      const last  = s._model_locateLastSeq(seq);
+
+      check(Number(first?.value), (want.length === 0)
+        ? 0
+        : points.findIndex((_unused, at) => isAt(at)));
+      check(Number(last?.value), (want.length === 0)
+        ? length
+        : points.findLastIndex((_unused, at) => isAt(at)));
+      check(s.equals(new FabricString(textOf(points))), true);
+      check(Math.sign(s.compare(one.s)),
+        Math.sign(FlanText.compare(textOf(points), textOf(one.points))));
+
+      inPieces += (s._testing_pieces().length > 1) ? 1 : 0;
+
+      const place = chance(40);
+
+      if (place < all.length) {
+        all[place] = made;
+      } else {
+        all.push(made);
+      }
+    }
+
+    expect(inPieces).toBeGreaterThan(200);
+  });
+});
+
 describe('FabricString `append` and `concat`', () => {
   const str = (s) => new FabricString(s);
 

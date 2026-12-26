@@ -1,0 +1,38 @@
+/** Makes a string of so many letters. */
+fn letters(count) {
+  let result = "abcdefgh"
+
+  while (result.length < count) {
+    result = `${result}${result}`
+  }
+
+  => result[0..!count]
+}
+
+// A long stretch of letters between two emoji, which is not looked into before
+// the emoji are there.
+const middle = letters(200000)
+const long   = `😀${middle}😀${middle}🐈`
+
+stdout.printStr(`${[
+  long.length,
+  long[0],
+  long[70001],
+  long[200000],
+  long[200001],
+  long[270010],
+  long[400002],
+  long[1..200000] == middle,
+  long[200002..400001] == middle
+]}\n`)
+
+// Text with an emoji which is put after a string with none, once that has been
+// looked into, and before it.
+const plain = "hello"
+unused const look = plain[1]
+
+const after  = `${plain}😀!`
+const before = `😀!${plain}`
+
+stdout.printStr(`${[after.length, after[5], after[6], after[4..]]}\n`)
+stdout.printStr(`${[before.length, before[0], before[2], before[..2]]}\n`)

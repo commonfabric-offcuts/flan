@@ -1,0 +1,50 @@
+import { fval1 } from core:dataFormats
+
+/** Makes a string of so many code points, by repeating another. */
+fn repeated(text, count) {
+  let result = text
+
+  while (result.length < count) {
+    result = `${result}${result}`
+  }
+
+  => result[0..!count]
+}
+
+// No two of these have a character in common, and each has another length.
+const parts = [
+  repeated("The cat sat. ", 1200),
+  repeated("🐈 \u{1f600}\u{10ffff}", 1300),
+  repeated("猫吾輩", 1100),
+  repeated("🎉é", 1500)
+]
+
+// Looks into each part, and then into what is made of them.
+const looks  = parts.map(fn (-, part) => part[7])
+const joined = parts[0].concat(parts[1], parts[2], parts[3])
+const look   = joined[3000]
+const whole  = (parts[0] as Array).concat(
+  parts[1] as Array, parts[2] as Array, parts[3] as Array) as String
+
+/** Makes something of a string in each way which goes through all of it. */
+fn usesOf(string) => [
+  `$fval1{string}`,
+  `$fval1{string, layout: @indented}`,
+  `$fvj1{string}`,
+  `$json{string}`,
+  `$debug{[string]}`,
+  `${string, minWidth: 9000}|${string, maxWidth: 3000}`,
+  `${string}${string}`,
+  string.hash(@fid1),
+  string.hash(@flan),
+  string.displayWidth,
+  string as Array,
+  string.map(fn (i, c) => ((i % 1000) == 0) ? "-" : c),
+  fval1.parse(`"${string}"`),
+  string.split("🐈")
+]
+
+const others = usesOf(whole)
+
+stdout.printStr(`${looks} ${look} ${joined.length} ${joined == whole}\n`)
+stdout.printStr(`${usesOf(joined).map(fn (i, use) => use == others[i])}\n`)

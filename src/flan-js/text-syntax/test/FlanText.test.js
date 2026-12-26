@@ -83,6 +83,25 @@ describe('FlanText', () => {
     }
   });
 
+  test('`.cutAt()` finds where a text can be cut in two', () => {
+    for (const points of SEQUENCES) {
+      const text = textOf(points);
+
+      for (let at = 0; at <= (text.length + 1); at++) {
+        const cut   = FlanText.cutAt(text, at);
+        const parts = [text.slice(0, cut), text.slice(cut)];
+
+        // It goes no further than it has to, but for some `U+FFFF`s and what is
+        // after them.
+        expect(cut).toBeGreaterThanOrEqual(Math.min(at, text.length));
+        expect(text.slice(at, cut)).toMatch(/^\uffff*[\udc00-\udfff]?$/);
+        expect(parts.flatMap((part) => [...FlanText.pointsOf(part)]))
+          .toStrictEqual(points);
+        expect(FlanText.join(parts[0], parts[1])).toBe(text);
+      }
+    }
+  });
+
   test('`.ofPoints()` takes any number of code points', () => {
     // Around the lengths at which it could go wrong to take them in pieces,
     // with a split pair at each place near the end of one.
