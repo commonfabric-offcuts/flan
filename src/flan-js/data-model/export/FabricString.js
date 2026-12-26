@@ -32,9 +32,8 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * A string made of others is made of their trees, if most of it has been looked
  * into, and otherwise of their texts. So a program which makes a long text by
  * steps, and asks something of it at each, has all but the newest of it looked
- * into just once. And so that the same goes for one which makes many texts of
- * one long one, a long string is looked into when it is made a part of another
- * for the second time.
+ * into just once. The same goes for one which makes many texts of one long one:
+ * see {@link #base}.
  */
 export class FabricString extends BaseFabricValue {
   /**
@@ -45,10 +44,26 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * @type {number} What has been done with this string, which is one of
-   * {@link FabricString.#NEW}, {@link FabricString.#JOINED}, and
-   * {@link FabricString.#SETTLED}.
+   * {@link FabricString.#NEW}, {@link FabricString.#JOINED},
+   * {@link FabricString.#WANTED}, and {@link FabricString.#SETTLED}.
    */
   #status;
+
+  /**
+   * @type {?FabricString} A long string which this one was made from, and which
+   * had been made a part of another before, or `null` if there is none.
+   *
+   * A program may make many strings from one long one, and look into each of
+   * those but never into the long one, so that each would be taken apart from
+   * its start. So when this string is looked into, it tells the one here, which
+   * is then looked into itself when it is next joined, and from there on shares
+   * its tree. A program which only writes what it makes never comes to that.
+   *
+   * It is the nearest such string, however many joins there were since. It is
+   * dropped once it has been told. That may never be, so a string is kept from
+   * holding on to a long line of them: see {@link #setBase}.
+   */
+  #base = null;
 
   /**
    * Constructs an instance.
@@ -550,6 +565,22 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Counts the strings which this one keeps in memory by {@link #base}, for
+   * unit tests: its base, that one's, and so on.
+   *
+   * @returns {number} The count.
+   */
+  _testing_baseCount() {
+    let result = 0;
+
+    for (let at = this.#base; at !== null; at = at.#base) {
+      result++;
+    }
+
+    return result;
+  }
+
+  /**
    * Indicates whether this string has been looked into, for unit tests: whether
    * it is held as what goes by index needs it.
    *
@@ -736,12 +767,52 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Notes that this string, which has not been looked into, was made from
+   * another, for {@link #base}.
+   *
+   * @param {FabricString} part The other.
+   */
+  #setBase(part) {
+    if ((part.#status === FabricString.#SETTLED)
+        || (part.#held.length <= FabricString.#COUNTED_LENGTH)) {
+      return;
+    }
+
+    if (part.#status === FabricString.#NEW) {
+      // This is the first string made from the other, which may be no more than
+      // a step on the way here. So what counts is the other's own base.
+      part.#status = FabricString.#JOINED;
+      this.#base   = part.#base ?? this.#base;
+      return;
+    }
+
+    this.#base = part;
+
+    // The base may have one of its own, for when it is itself looked into, but
+    // no more than that. Otherwise, a program which joins its every string
+    // twice would keep all of them in memory by the last.
+    if (part.#base !== null) {
+      part.#base.#base = null;
+    }
+  }
+
+  /**
    * Looks into this string, which has not been: makes it held as {@link #tree}
    * gives it, from here on.
    */
   #settle() {
     this.#held   = TextPiece.treeOf(this.#held);
     this.#status = FabricString.#SETTLED;
+
+    const base = this.#base;
+
+    if (base !== null) {
+      if (base.#status !== FabricString.#SETTLED) {
+        base.#status = FabricString.#WANTED;
+      }
+
+      this.#base = null;
+    }
   }
 
   /**
@@ -820,17 +891,23 @@ export class FabricString extends BaseFabricValue {
   static #NEW = 0;
 
   /**
-   * @type {number} The status of a string which has been made a part of
+   * @type {number} The status of a long string which has been made a part of
    * another, and not been looked into.
    */
   static #JOINED = 1;
+
+  /**
+   * @type {number} The status of a string like that, once a string which was
+   * made from it has been looked into: see {@link #base}.
+   */
+  static #WANTED = 2;
 
   /**
    * @type {number} The status of a string which has been looked into, so that
    * it is held as {@link #tree} gives it, and is a JS string only if there is
    * no surrogate in it.
    */
-  static #SETTLED = 2;
+  static #SETTLED = 3;
 
   /**
    * Gets an instance for the given value, which may be a JS `string` or
@@ -1025,10 +1102,7 @@ export class FabricString extends BaseFabricValue {
       for (const part of parts) {
         const isText = (typeof part === 'string');
 
-        if (!isText && (part.#status === FabricString.#JOINED)
-            && (part.#held.length > FabricString.#COUNTED_LENGTH)) {
-          // It may well be joined again and again. If it is looked into now,
-          // then nothing which is made of it has to be, but for what is new.
+        if (!isText && (part.#status === FabricString.#WANTED)) {
           part.#settle();
         }
 
@@ -1068,14 +1142,15 @@ export class FabricString extends BaseFabricValue {
       const parts = this.#parts;
 
       if (this.#settledLength <= this.#restLength) {
+        const result = new FabricString(Builder.#textBuilderOf(parts).text);
+
         for (const part of parts) {
-          if ((typeof part !== 'string')
-              && (part.#status === FabricString.#NEW)) {
-            part.#status = FabricString.#JOINED;
+          if (typeof part !== 'string') {
+            result.#setBase(part);
           }
         }
 
-        return new FabricString(Builder.#textBuilderOf(parts).text);
+        return result;
       }
 
       let tree = '';

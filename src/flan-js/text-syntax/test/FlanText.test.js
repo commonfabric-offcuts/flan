@@ -87,16 +87,17 @@ describe('FlanText', () => {
     for (const points of SEQUENCES) {
       const text = textOf(points);
 
-      // The places between two code points, where neither side takes a part of
-      // what is on the other.
-      const good = points.map((_unused, i) =>
-        [textOf(points.slice(0, i)), textOf(points.slice(i))])
-        .filter(([a, b]) => (a + b) === text)
-        .map(([a]) => a.length);
-
       for (let at = 0; at <= (text.length + 1); at++) {
-        expect(FlanText.cutAt(text, at))
-          .toBe(good.find((n) => (n >= at)) ?? text.length);
+        const cut   = FlanText.cutAt(text, at);
+        const parts = [text.slice(0, cut), text.slice(cut)];
+
+        // It goes no further than it has to, but for some `U+FFFF`s and what is
+        // after them.
+        expect(cut).toBeGreaterThanOrEqual(Math.min(at, text.length));
+        expect(text.slice(at, cut)).toMatch(/^\uffff*[\udc00-\udfff]?$/);
+        expect(parts.flatMap((part) => [...FlanText.pointsOf(part)]))
+          .toStrictEqual(points);
+        expect(FlanText.join(parts[0], parts[1])).toBe(text);
       }
     }
   });

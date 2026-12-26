@@ -646,27 +646,126 @@ describe('FabricString in pieces', () => {
       .toBeGreaterThan(3);
   });
 
-  test('is looked into when it is long, and joined again', () => {
-    const joined = (text) => {
-      const s     = new FabricString(text);
-      const x     = new FabricString('x');
-      const twice = s._model_concat(s, x);
-      const first = s._testing_isSettled();
-      const again = s._model_concat(x);
+  describe('when many strings are made from a long one', () => {
+    const x    = new FabricString('x');
+    const look = (string) => string['_model_op []'](int(5));
 
-      expect(twice._testing_isSettled()).toBe(false);
-      expect(first).toBe(false);
-      expect(again._testing_isSettled()).toBe(s._testing_isSettled());
-      expect(twice.text).toBe(`${text}${text}x`);
-      expect(again.text).toBe(`${text}x`);
+    /**
+     * Makes a string from another, and maybe looks into it.
+     *
+     * @param {FabricString} long The other.
+     * @param {number} steps How many joins to make it by.
+     * @param {boolean} isLookedInto Whether to look into it.
+     */
+    const makeOne = (long, steps, isLookedInto) => {
+      const before = long.text;
+      let   made   = long;
 
-      return s._testing_isSettled();
+      for (let i = 0; i < steps; i++) {
+        made = made._model_concat(x);
+      }
+
+      if (isLookedInto) {
+        look(made);
+      }
+
+      check(made.text, `${before}${'x'.repeat(steps)}`);
     };
 
-    for (const point of ['a', '\u{732b}', '\u{1f600}']) {
-      expect(joined(point.repeat(2000))).toBe(true);
-      expect(joined(point.repeat(500))).toBe(false);
-    }
+    test.each([1, 2, 5])(
+      'is looked into once what is made of it is, by %d joins', (steps) => {
+        for (const point of ['a', '\u{732b}', '\u{1f600}']) {
+          const long = new FabricString(point.repeat(2000));
+
+          // At the first, nothing says that there will be more. The next finds
+          // it joined before, and tells it, for the one after that.
+          for (const isSettled of [false, false, true]) {
+            makeOne(long, steps, true);
+            expect(long._testing_isSettled()).toBe(isSettled);
+          }
+        }
+      });
+
+    test('is not if nothing which is made of it is, or if it is short', () => {
+      const long  = new FabricString('\u{1f600}'.repeat(2000));
+      const short = new FabricString('\u{1f600}'.repeat(500));
+
+      for (let i = 0; i < 10; i++) {
+        makeOne(long, 2, false);
+        makeOne(short, 2, true);
+      }
+
+      expect(long._testing_isSettled()).toBe(false);
+      expect(short._testing_isSettled()).toBe(false);
+    });
+
+    test('is if the strings between are made from it, and then many of each',
+      () => {
+        const long = new FabricString('\u{1f600}'.repeat(2000));
+
+        for (let i = 0; i < 4; i++) {
+          const between = long._model_concat(x);
+
+          for (let n = 0; n < 4; n++) {
+            makeOne(between, 2, true);
+          }
+
+          expect(between._testing_isSettled()).toBe(true);
+        }
+
+        expect(long._testing_isSettled()).toBe(true);
+      });
+
+    test('keeps hold of no more than two before it', () => {
+      const all = [new FabricString('\u{1f600}'.repeat(2000))];
+
+      // Each is made from the one before, which was joined already.
+      for (let i = 0; i < 10; i++) {
+        const last = /** @type {FabricString} */ (all.at(-1));
+
+        last._model_concat(x);
+        all.push(last._model_concat(x));
+        expect(all.at(-1)?._testing_baseCount()).toBe(Math.min(i + 1, 2));
+      }
+
+      // One which just grows has none.
+      let grown = all[0]._model_concat(new FabricString('b'.repeat(5000)));
+
+      look(grown);
+      grown = new FabricString('c'.repeat(5000));
+
+      for (let i = 0; i < 10; i++) {
+        grown = grown._model_concat(x);
+        expect(grown._testing_baseCount()).toBe(0);
+      }
+    });
+  });
+
+  test('has what is between two parts with a surrogate', () => {
+    // The first and last are in parts of their own, and what is between them is
+    // longer than any part which is taken apart at once.
+    const middle = 'x'.repeat(131072);
+    const s      = new FabricString(`\u{1f600}${middle}\u{1f600}`);
+
+    expect(s['_model_op []'](int(70000))?.text).toBe('x');
+    expect(s.length).toBe(131074);
+    expect(s._testing_pieces().join('') === `\u{1f600}${middle}\u{1f600}`)
+      .toBe(true);
+  });
+
+  test('is right when a text with a surrogate joins a string with none', () => {
+    const s       = new FabricString('hello');
+    const builder = new FabricString.Builder();
+
+    expect(s._model_locateSeq(new FabricString('l'))?.value).toBe(2n);
+    expect(s._testing_isSettled()).toBe(true);
+    builder.add([s, '\u{1f600}!']);
+
+    const joined = builder.build();
+
+    expect(joined.length).toBe(7);
+    expect(joined['_model_op []'](int(5))?.text).toBe('\u{1f600}');
+    expect(joined['_model_op []'](int(6))?.text).toBe('!');
   });
 
   test('stays one JS string while it has no surrogate', () => {
@@ -682,6 +781,12 @@ describe('FabricString in pieces', () => {
       expect(s._testing_pieces().length).toBe(1);
       expect(s.length).toBe(3000 + (i * 2));
     }
+
+    // Nor is a slice of it.
+    const slice = /** @type {FabricString} */ (
+      s['_model_op [..]'](int(1)));
+
+    expect(slice._testing_isSettled()).toBe(true);
   });
 
   test('is as one made at once is, after anything', () => {

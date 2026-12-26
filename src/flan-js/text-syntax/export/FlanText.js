@@ -135,31 +135,25 @@ export class FlanText {
    *
    * @param {string} text The text.
    * @param {number} index The index to look from.
-   * @returns {number} The first such index at or after it, which is the text's
-   *   length if there is none before the end.
+   * @returns {number} Such an index, at or after it. (It is not always the
+   *   first, since this does not look at what is before.)
    */
   static cutAt(text, index) {
     if (index >= text.length) {
       return text.length;
     }
 
-    // The place is no good if there is a lead surrogate before it and a trail
-    // one after it, with nothing but `U+FFFF`s between them.
-    let before = index - 1;
-    let after  = index;
+    // A trail surrogate goes with what is before it, and so do the `U+FFFF`s
+    // which may be between it and a lead one.
+    let result = index;
 
-    while (text.charCodeAt(before) === FlanText.#MARK_UNIT) {
-      before--;
+    while (text.charCodeAt(result) === FlanText.#MARK_UNIT) {
+      result++;
     }
 
-    while (text.charCodeAt(after) === FlanText.#MARK_UNIT) {
-      after++;
-    }
-
-    return (((text.charCodeAt(before) & ~0x3ff) === 0xd800)
-        && ((text.charCodeAt(after) & ~0x3ff) === 0xdc00))
-      ? (after + 1)
-      : index;
+    return ((text.charCodeAt(result) & ~0x3ff) === 0xdc00)
+      ? (result + 1)
+      : result;
   }
 
   /**

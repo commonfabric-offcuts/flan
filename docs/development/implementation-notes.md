@@ -96,30 +96,41 @@ a JS string, made of theirs. So a loop which adds to a text and looks into it by
 turns takes apart only what is new, and one which just builds a text and writes
 it makes no tree.
 
-A program may also make many strings, each of one long one and something more,
+A program may also make many strings, each from one long one and something more,
 and look into each but never into the long one. Then every one would be taken
-apart from the start. So a string of more than 1,024 code units is looked into
-when it is made a part of another for the second time.
+apart from the start. So a string which is made from a long one knows which one
+that was, if the long one had been joined before, and so may well be again. (It
+is the nearest such one, however many joins it took to get here.) If the string
+is looked into, it tells the long one, which is then itself looked into when it
+is next joined. From there on, what is made from it shares its tree. A program
+which only writes what it makes never comes to that, and so never pays for a
+tree.
+
+That link is dropped once it has been used. It may never be, so a string keeps
+no more than two others in memory by it: the long one, and the one which that was
+made from. Both are parts of its own text. A text which just grows has no such
+link, since each string on the way is joined once.
 
 None of this is a [cache](coding-guidelines/README.md#caching). There is never a
 text and its tree side by side, since either is derived from the other: a string
 is held in one way at a time, and how it is held changes at most once. So what
 needs the text of a string which is a tree, as to write it, makes it each time.
-There are two things which a string does know without looking, and both are part
-of how it is held, as an array's length is:
+There are three things which a string does know without looking. The first two
+are of what was done with it, and the third is part of how a tree is held:
 
 * A string which is held as a JS string records whether it has been looked into,
-  since that is what tells which of the two ways it is held in, and whether it
-  has been made a part of another. One made of two
+  since that is what tells which of the two ways it is held in. One made of two
   which were looked into, and stayed JS strings, has no surrogate either, so it
   starts out as one which has been. That is why `s.length` at each step of a loop
   which adds to `s` does not go through all of `s` each time.
-* A node of a tree has the length of what is under it, and how many of its code
-  points may take two code units of a text. A join has to know whether its text
-  would be longer than a JS string can be, and finds that by the two, without
-  making the text. They say more than the text's length only if there is an
-  unpaired trail surrogate. So only a string with one, which is within that many
-  of the limit, has to be gone through.
+* It also records whether it has been joined, and which string it was made from,
+  as above. That is what a program did, and says nothing of the text.
+* A node of a tree has the length of what is under it, as an array's does, and
+  how many of its code points may take two code units of a text. A join has to
+  know whether its text would be longer than a JS string can be, and finds that
+  by the two, without making the text. They say more than the text's length only
+  if there is an unpaired trail surrogate. So only a string with one, which is
+  within that many of the limit, has to be gone through.
 
 What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
 or a template literal, which makes the pair, where `FlanText.join()` and
@@ -280,7 +291,9 @@ it depends on what holds the items:
   than to get the length of the storage.
 * In a string, each run of code points goes by it (see "[The text of
   strings](#the-text-of-strings)"). In a part which is held as a JS string,
-  whether a slice shares is up to the JS engine.
+  whether a slice shares is up to the JS engine, but where the string has a
+  surrogate elsewhere: then a slice of up to 1,024 code points which is less than
+  half of the part is always a copy.
 
 What a slice shares is not to be observable.
 

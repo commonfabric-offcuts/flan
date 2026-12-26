@@ -96,6 +96,11 @@ export class TextPiece {
       return 0;
     }
 
+    if ((typeof piece === 'string') && (typeof other === 'string')
+        && piece.startsWith(other.slice(otherFrom, otherFrom + count), from)) {
+      return 0;
+    }
+
     for (let i = 0; i < count; i++) {
       const difference = TextPiece.codeAt(piece, from + i)
         - TextPiece.codeAt(other, otherFrom + i);
@@ -369,7 +374,8 @@ export class TextPiece {
   }
 
   /**
-   * Makes a piece of a part of one, for {@link #TREES}. Of a run, it is a view
+   * Makes a piece of a part of one, for {@link #TREES}. For a JS string, see
+   * {@link #partOfString}. Of a run, it is a view
    * of it, or a copy, as {@link SliceSharing} says, or a JS string if it would
    * be a copy and has no surrogate in it.
    *
@@ -380,7 +386,7 @@ export class TextPiece {
    */
   static #partOf(piece, from, to) {
     if (typeof piece === 'string') {
-      return piece.slice(from, to);
+      return TextPiece.#partOfString(piece, from, to);
     }
 
     const { points } = piece;
@@ -398,6 +404,33 @@ export class TextPiece {
         && ((point <= 0xdfff) || (point > 0xffff)))
       ? TextPiece.#runOf(part.slice())
       : FlanText.ofPoints(part);
+  }
+
+  /**
+   * Does {@link #partOf} for a JS string. An engine's own slice of it may keep
+   * all of it in memory, so a short part which is less than half is a copy. (To
+   * copy a long one each time would take too long, as when a long text is
+   * changed again and again.)
+   *
+   * @param {string} piece The piece.
+   * @param {number} from The index in it to start at.
+   * @param {number} to The index to stop before.
+   * @returns {string} The part.
+   */
+  static #partOfString(piece, from, to) {
+    const length = to - from;
+
+    if ((length > TextPiece.#MAX_JOINED) || ((length * 2) >= piece.length)) {
+      return piece.slice(from, to);
+    }
+
+    const units = new Uint16Array(length);
+
+    for (let i = 0; i < length; i++) {
+      units[i] = piece.charCodeAt(from + i);
+    }
+
+    return String.fromCharCode.apply(null, /** @type {*} */ (units));
   }
 
   /**
