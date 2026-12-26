@@ -107,6 +107,61 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'class C { fn loop() => loop(); public m() => 2 }; => new C().m()'
+--
+stderr:
+(program):1:11: Unused helper function `loop`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { static fn loop() => loop(); public m() => 2 }; => new C().m()'
+--
+stderr:
+(program):1:18: Unused static helper function `loop`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { static fn loop() => C.loop(); public m() => 2 }; => new C().m()'
+--
+stderr:
+(program):1:18: Unused static helper function `loop`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { static class Inner { public m() => C.Inner }; public m() => 2 }; => new C().m()'
+--
+stderr:
+(program):1:11: Unused static member class `Inner`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { static fn a() => C.b(); static fn b() => C.a(); public m() => 2 }; => new C().m()'
+2
+--
+
+$ flan --eval 'class C { class Inner { public m() => Inner }; public m() => 2 }; => new C().m()'
+--
+stderr:
+(program):1:11: Unused member class `Inner`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class C { unused fn loop() => loop(); public m() => 2 }; => new C().m()'
+2
+--
+
+$ flan --eval 'class C { unused static fn loop() => C.loop(); public m() => 2 }; => new C().m()'
+2
+--
+
+$ flan --eval 'class C { static let D = 1; static public m() { D = (class { public q() => C.D }) } }; => C.m()?'
+false
+--
+
+$ flan --eval 'class C { fn a() => b(); fn b() => a(); public m() => 2 }; => new C().m()'
+2
+--
+
 $ flan --eval 'const a = 1; => { const a = 2; => a }'
 --
 stderr:

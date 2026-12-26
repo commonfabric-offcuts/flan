@@ -9,6 +9,7 @@ use flan_ast::core_ast::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
     CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span, is_identifier, position_of};
@@ -673,9 +674,8 @@ fn check_core_loop_breaks_impl(
                     stack.push(LoopBreakWork::Declare(v.name.clone()));
                 }
                 stack.push(LoopBreakWork::Declare(cls.own_name()));
-                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("this")));
-                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("class")));
-                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("super")));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from(THIS_NAME)));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(LoopBreakWork::PushScope);
                 stack.push(LoopBreakWork::Expr(&cls.superclass, here));
             }
@@ -1041,13 +1041,12 @@ fn check_core_ignored_results_impl(
                 for v in &cls.instance_vars {
                     stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
                 }
-                stack.push(IgnoredWork::BindBreaker(FlanStringAtom::from("this"), None));
                 stack.push(IgnoredWork::BindBreaker(
-                    FlanStringAtom::from("class"),
+                    FlanStringAtom::from(THIS_NAME),
                     None,
                 ));
                 stack.push(IgnoredWork::BindBreaker(
-                    FlanStringAtom::from("super"),
+                    FlanStringAtom::from(CLASS_NAME),
                     None,
                 ));
                 stack.push(IgnoredWork::BindBreaker(cls.own_name(), None));
@@ -1384,7 +1383,7 @@ fn check_core_own_declaration_uses_impl(
                     stack.push(OwnUseWork::AddShadow(v.name.clone()));
                 }
                 stack.push(OwnUseWork::AddShadow(cls.own_name()));
-                stack.push(OwnUseWork::AddShadow(FlanStringAtom::from("this")));
+                stack.push(OwnUseWork::AddShadow(FlanStringAtom::from(THIS_NAME)));
                 stack.push(OwnUseWork::PushScope);
                 stack.push(OwnUseWork::Expr(&cls.superclass, here));
             }
@@ -1522,6 +1521,8 @@ struct TrackedBinding {
     target: NodePtr,
     marked_unused: bool,
     used: bool,
+    /// Whether the walk is in its own code, where a reference is no use of it.
+    in_own_code: bool,
 }
 
 enum UnusedWork<'a> {
@@ -1530,7 +1531,8 @@ enum UnusedWork<'a> {
     BlockDef(&'a CoreBlockDef, Option<&'a Span>),
     BlockStmt(&'a CoreBlockStmt, Option<&'a Span>),
     FnDef(&'a CoreFunction, bool, bool, Option<&'a Span>), // (fn_def, args_count, binds_own_name, outer)
-    ClassDef(&'a CoreClass, Option<&'a Span>),
+    /// A class, with the name of its slot if it is a static member class.
+    ClassDef(&'a CoreClass, Option<&'a Span>, Option<&'a FlanStringAtom>),
     GuardRef(&'a CoreVarRef),
     Declare {
         name: FlanStringAtom,
@@ -1547,6 +1549,9 @@ enum UnusedWork<'a> {
         target: NodePtr,
         unused: bool,
     },
+    /// Enters (`true`) or leaves the code of a static helper function or member
+    /// class of the innermost class.
+    OwnCode(&'a FlanStringAtom, bool),
     PushClass(FlanStringAtom),
     PopClass,
     PushScope,
@@ -1629,6 +1634,7 @@ fn check_core_unused_bindings_impl(
                     target: imp_ptr,
                     marked_unused: false,
                     used: options.allow_unused_imports || !imp.bindings.is_empty(),
+                    in_own_code: false,
                 });
                 scopes.insert(ns.clone(), Some(idx));
                 for b in &imp.bindings {
@@ -1644,6 +1650,7 @@ fn check_core_unused_bindings_impl(
                         target: imp_ptr,
                         marked_unused: false,
                         used: options.allow_unused_imports,
+                        in_own_code: false,
                     });
                     scopes.insert(b.name.clone(), Some(idx));
                 }
@@ -1703,6 +1710,11 @@ fn check_core_unused_bindings_impl(
             UnusedWork::PopClass => {
                 class_stack.pop();
             }
+            UnusedWork::OwnCode(name, is_in) => {
+                if let Some(&idx) = class_stack.last().and_then(|(_, s)| s.get(name)) {
+                    tracked[idx].in_own_code = is_in;
+                }
+            }
             UnusedWork::PushScope => scopes.push_scope(),
             UnusedWork::PopScope => scopes.pop_scope(),
             UnusedWork::DeclareStatic {
@@ -1720,6 +1732,7 @@ fn check_core_unused_bindings_impl(
                     target,
                     marked_unused: unused,
                     used: false,
+                    in_own_code: false,
                 });
                 if let Some((_, statics)) = class_stack.last_mut() {
                     statics.insert(name.clone(), idx);
@@ -1743,6 +1756,7 @@ fn check_core_unused_bindings_impl(
                         target: target.expect("tracked binding has target"),
                         marked_unused: unused,
                         used: pre_used,
+                        in_own_code: false,
                     });
                     Some(idx)
                 } else {
@@ -1755,14 +1769,20 @@ fn check_core_unused_bindings_impl(
             }
             UnusedWork::BlockDef(def, outer) => match def {
                 CoreBlockDef::Function(f) => stack.push(UnusedWork::FnDef(f, true, true, outer)),
-                CoreBlockDef::Class(c) => stack.push(UnusedWork::ClassDef(c, outer)),
+                CoreBlockDef::Class(c) => stack.push(UnusedWork::ClassDef(c, outer, None)),
             },
-            UnusedWork::ClassDef(cls, outer) => {
+            UnusedWork::ClassDef(cls, outer, slot) => {
                 let here = opt_span_or(cls.span.as_ref(), outer);
+                if let Some(name) = slot {
+                    stack.push(UnusedWork::OwnCode(name, false));
+                }
                 stack.push(UnusedWork::PopScope);
                 stack.push(UnusedWork::PopClass);
                 for f in cls.static_funcs.iter().rev() {
+                    let name = f.name.as_ref().expect("helper function has a name");
+                    stack.push(UnusedWork::OwnCode(name, false));
                     stack.push(UnusedWork::FnDef(f, true, true, here));
+                    stack.push(UnusedWork::OwnCode(name, true));
                 }
                 for m in cls.static_methods.iter().rev() {
                     stack.push(UnusedWork::FnDef(m, true, false, here));
@@ -1847,9 +1867,8 @@ fn check_core_unused_bindings_impl(
                 }
                 for name in [
                     cls.own_name(),
-                    FlanStringAtom::from("super"),
-                    FlanStringAtom::from("class"),
-                    FlanStringAtom::from("this"),
+                    FlanStringAtom::from(CLASS_NAME),
+                    FlanStringAtom::from(THIS_NAME),
                 ] {
                     stack.push(UnusedWork::Declare {
                         name,
@@ -1862,6 +1881,9 @@ fn check_core_unused_bindings_impl(
                 }
                 stack.push(UnusedWork::PushClass(cls.own_name()));
                 stack.push(UnusedWork::PushScope);
+                if let Some(name) = slot {
+                    stack.push(UnusedWork::OwnCode(name, true));
+                }
                 stack.push(UnusedWork::Expr(&cls.superclass, here));
             }
             UnusedWork::FnDef(fn_def, args_count, binds_own_name, outer) => {
@@ -1926,7 +1948,20 @@ fn check_core_unused_bindings_impl(
                     // compound assignments (`x += 1`) already lowered to read
                     // `VarRef(x)` inside `vs.expr`.
                     let here = opt_span_or(vs.span.as_ref(), outer);
-                    stack.push(UnusedWork::Expr(&vs.expr, here));
+                    let is_member_class = || {
+                        scopes
+                            .get(&vs.name)
+                            .flatten()
+                            .is_some_and(|idx| tracked[idx].what == "static member class")
+                    };
+                    if let CoreExpr::Class(ref c) = *vs.expr
+                        && is_member_class()
+                    {
+                        // The making of a static member class, which its slot is assigned.
+                        stack.push(UnusedWork::ClassDef(c, here, Some(&vs.name)));
+                    } else {
+                        stack.push(UnusedWork::Expr(&vs.expr, here));
+                    }
                 }
                 CoreBlockStmt::Expr(e) => stack.push(UnusedWork::Expr(e, outer)),
             },
@@ -2004,12 +2039,14 @@ fn check_core_unused_bindings_impl(
                         stack.push(UnusedWork::Expr(&t.body, here));
                     }
                     CoreExpr::Function(f) => stack.push(UnusedWork::FnDef(f, true, true, outer)),
-                    CoreExpr::Class(c) => stack.push(UnusedWork::ClassDef(c, outer)),
+                    CoreExpr::Class(c) => stack.push(UnusedWork::ClassDef(c, outer, None)),
                     CoreExpr::StaticRef(sr) => {
                         if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
                             for (cls_own, statics) in class_stack.iter().rev() {
-                                if tv.name.as_ascii() == Some("class") || &tv.name == cls_own {
-                                    if let Some(&idx) = statics.get(&sr.name) {
+                                if tv.name.as_ascii() == Some(CLASS_NAME) || &tv.name == cls_own {
+                                    if let Some(&idx) = statics.get(&sr.name)
+                                        && !tracked[idx].in_own_code
+                                    {
                                         tracked[idx].used = true;
                                     }
                                     break;
@@ -2079,7 +2116,9 @@ fn non_empty_span_ref(sp: Option<&Span>) -> Option<&Span> {
     sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())
 }
 
-fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
+/// Gives the span which locates a node: its `own`, with the path it inherits, if
+/// it has one, and otherwise that of what is `around` it.
+pub fn locating_span(own: Option<&Span>, around: Option<&Span>) -> Option<Span> {
     let Some(sp) = non_empty_span_ref(own) else {
         return around.cloned();
     };
@@ -2144,6 +2183,26 @@ pub fn check_core_bindings(
         }
     }
 
+    check_bindings_in(program, scopes, |_| true)
+}
+
+/// Gives the span which locates the first reference in a program's body to a
+/// name which one of its imports binds, or `None` if there is no such span,
+/// matching JS `Translator.#useSpanOf`.
+pub fn first_use_span(program: &CoreProgram, name: &FlanStringAtom) -> Option<Span> {
+    match check_bindings_in(program, UndoScopeMap::new(), |n| n == name) {
+        Err(BindingError::UnboundVariable { span, .. }) => span,
+        _ => None,
+    }
+}
+
+/// Finds the first [`BindingError`] in a program's body, which is in `scopes`,
+/// where only a name which `is_checked` gives `true` of counts as unbound.
+fn check_bindings_in(
+    program: &CoreProgram,
+    mut scopes: UndoScopeMap<bool>,
+    is_checked: impl Fn(&FlanStringAtom) -> bool,
+) -> Result<(), BindingError> {
     let mut span_stack: Vec<Option<Span>> = vec![locating_span(program.span.as_ref(), None)];
     let mut stack: Vec<UnboundWork<'_>> = match program.body.as_ref() {
         CoreExpr::Function(f) => vec![UnboundWork::FnDef(f, false, false)],
@@ -2179,7 +2238,7 @@ pub fn check_core_bindings(
                 };
                 let sp = locating_span(g.span.as_ref(), around.as_ref());
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
-                    None => {
+                    None if is_checked(&g.name) => {
                         return Err(BindingError::UnboundVariable {
                             name: g.name.clone(),
                             span: sp,
@@ -2193,7 +2252,7 @@ pub fn check_core_bindings(
                             });
                         }
                     }
-                    Some(false) => {}
+                    None | Some(false) => {}
                 }
             }
             UnboundWork::BlockDef(def) => match def {
@@ -2257,11 +2316,11 @@ pub fn check_core_bindings(
                     });
                 }
                 stack.push(UnboundWork::Declare {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::Declare {
-                    name: FlanStringAtom::from("this"),
+                    name: FlanStringAtom::from(THIS_NAME),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);
@@ -2320,7 +2379,7 @@ pub fn check_core_bindings(
                 }
             }
             UnboundWork::VarSetName(vs) => {
-                if scopes.get(&vs.name).is_none() {
+                if scopes.get(&vs.name).is_none() && is_checked(&vs.name) {
                     let sp =
                         locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
                     return Err(BindingError::UnboundVariable {
@@ -2340,7 +2399,7 @@ pub fn check_core_bindings(
             UnboundWork::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => {
-                    if scopes.get(&v.name).is_none() {
+                    if scopes.get(&v.name).is_none() && is_checked(&v.name) {
                         let sp = locating_span(
                             v.span.as_ref(),
                             span_stack.last().and_then(Option::as_ref),

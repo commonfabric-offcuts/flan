@@ -315,6 +315,24 @@ stderr:
 exit 1
 
 #
+# A shorthand takes a name alone, so a `.` after it is no part of it.
+#
+
+$ flan --eval 'import fmts from core:dataFormats; => f(:fmts.json)'
+--
+stderr:
+(program):1:42: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+--
+exit 1
+
+$ flan --eval 'import fmts from core:dataFormats; => { :fmts.json }'
+--
+stderr:
+(program):1:42: Cannot use namespace `fmts` as a value; name one of its bindings, `fmts.<name>`.
+--
+exit 1
+
+#
 # A namespace is not used in code where a later declaration's name is in scope:
 # that of the functions of a run, or of a class's members. Elsewhere, a later
 # declaration is of the statements after it.

@@ -101,3 +101,23 @@ describe('occurrencesOf()', () => {
       .toThrow(FlanArgError);
   });
 });
+
+describe('usesOf()', () => {
+  test('gives the names which `of()` gives', () => {
+    const program = FlanParser.parseTopLevelProgram('b; a.x(b, [c]); a', 'test');
+
+    expect(FreeVariables.usesOf(program)).toStrictEqual(
+      { names: FreeVariables.of(program), usesSuper: false });
+  });
+
+  test('tells a use of `super` from the variable of that name', () => {
+    const node = /** @type {*} */ (FlanParser.parseExpression(
+      'class { public m() => super.x; public n() => #ident("super") }'));
+
+    expect(node.instanceMethods.map(FreeVariables.usesOf)).toStrictEqual([
+      { names: [], usesSuper: true }, { names: ['super'], usesSuper: false }
+    ]);
+    expect(FreeVariables.usesOf(node)).toStrictEqual(
+      { names: ['Object', 'super'], usesSuper: false });
+  });
+});

@@ -733,6 +733,7 @@ impl<'a> Parser<'a> {
                 return Ok(Step::Call(Task::Class {
                     first,
                     doc: class_doc,
+                    in_list: true,
                 }));
             }
             return Ok(Step::Call(Task::Primary {

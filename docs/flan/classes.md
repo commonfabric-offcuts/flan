@@ -125,6 +125,9 @@ final class <i>name</i>? ... { ... }
   references](#class-side-references)).
 * As a `fn` does, a bare class expression ends the expression it begins:
   `(class {}).name`, not `class {}.name`.
+* Where a line break ends a statement, it ends a class too before its `{`, as it
+  does the [keyword forms](./blocks.md#keyword-forms). Inside a delimiter, what
+  comes before the `{` may be on several lines.
 * A statement which is a named class expression and nothing else (not in
   parentheses) is a class statement, as one which is a named `fn` and
   nothing else is a function statement. So `class C {}.name` and `class C
@@ -479,9 +482,8 @@ other's. Its name is the name it is declared with.
 The constructor makes each member class where the text has it, among the
 instance variables' initializers, so what runs as it is made follows the
 constructor's rules (see [member
-classes](./initialization.md#member-classes) on the initialization page).
-The rest of its code runs when it is called, and may use any of the
-object's instance variables and helper functions.
+classes](./initialization.md#member-classes) on the initialization page, which
+has what of its code that is).
 
 ```console
 $ flan
@@ -1382,7 +1384,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   class's static code, which names its members otherwise. Located at the
   use.
 * ``Cannot use `class` except to begin a class or `class.<name>`.`` -- the
-  AST reader's, for a `VarRef` of `class`
+  AST reader's, for a `VarRef` of `class class`
   which is not the `target` of a `Call`. Located at the
   reference.
 * ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --

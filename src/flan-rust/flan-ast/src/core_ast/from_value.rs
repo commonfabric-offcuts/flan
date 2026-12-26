@@ -21,7 +21,7 @@ use crate::core_ast::{
     CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, NodeKind, NodeSpec, Want,
     normalize_span,
 };
-use crate::reference_text_of;
+use crate::{CLASS_NAME, THIS_NAME, reference_text_of};
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
 const MAX_SAFE_SPAN_INT: u64 = 9_007_199_254_740_991;
@@ -4337,7 +4337,7 @@ impl Reader {
         declared_names: HashSet<FlanStringAtom>,
         body: CoreExpr,
     ) -> Result<NextAction<'a>, AstError> {
-        let free = free_vars_of_core_expr(&body);
+        let (free, uses_super) = free_vars_of_core_expr(&body);
         let namespaces: HashSet<&FlanStringAtom> = imports
             .iter()
             .filter_map(|imp| imp.namespace.as_ref())
@@ -4358,7 +4358,7 @@ impl Reader {
             return Err(err);
         }
 
-        if free.iter().any(|n| n.as_ascii() == Some("class")) {
+        if free.iter().any(|n| n.as_ascii() == Some(CLASS_NAME)) {
             self.push_static("body");
             let err = AstError::at_path(
                 self.cur_path(),
@@ -4368,7 +4368,7 @@ impl Reader {
             return Err(err);
         }
 
-        if free.iter().any(|n| n.as_ascii() == Some("super")) {
+        if uses_super {
             self.push_static("body");
             let err = AstError::at_path(
                 self.cur_path(),
@@ -5130,8 +5130,9 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
 }
 
 /// Iteratively computes the free variables of `root` in order of first
-/// appearance, matching JS `FreeVariables.of(node)`.
-pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
+/// appearance, and whether it uses `super` outside the code of every class in
+/// it, matching JS `FreeVariables.usesOf(node)`.
+pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
     enum Work<'a> {
         Expr(&'a CoreExpr),
         Func(&'a CoreFunction, bool), // (fn, binds_own_name)
@@ -5140,8 +5141,12 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
         VarName(FlanStringAtom),
         Bind(FlanStringAtom),
         Unbind(FlanStringAtom),
+        EnterClass,
+        LeaveClass,
     }
 
+    let mut class_depth: usize = 0;
+    let mut uses_super = false;
     let mut bound: HashMap<FlanStringAtom, usize> = HashMap::new();
     let mut seen: HashSet<FlanStringAtom> = HashSet::new();
     let mut out: Vec<FlanStringAtom> = Vec::new();
@@ -5166,6 +5171,8 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
                     }
                 }
             }
+            Work::EnterClass => class_depth += 1,
+            Work::LeaveClass => class_depth -= 1,
             Work::VarName(n) => record(n, &bound),
             Work::Stmt(st) => match st {
                 CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
@@ -5204,9 +5211,8 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
             }
             Work::Class(c) => {
                 let mut c_bound: Vec<FlanStringAtom> = vec![
-                    FlanStringAtom::from("this"),
-                    FlanStringAtom::from("class"),
-                    FlanStringAtom::from("super"),
+                    FlanStringAtom::from(THIS_NAME),
+                    FlanStringAtom::from(CLASS_NAME),
                     c.own_name(),
                 ];
                 for v in &c.instance_vars {
@@ -5225,6 +5231,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
                         c_bound.push(n.clone());
                     }
                 }
+                stack.push(Work::LeaveClass);
                 for n in &c_bound {
                     stack.push(Work::Unbind(n.clone()));
                 }
@@ -5259,6 +5266,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
                 for n in c_bound.into_iter().rev() {
                     stack.push(Work::Bind(n));
                 }
+                stack.push(Work::EnterClass);
                 // Superclass resolves in outer scope.
                 stack.push(Work::Expr(&c.superclass));
             }
@@ -5339,13 +5347,13 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
                     stack.push(Work::Expr(&gc.expr));
                 }
                 CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
-                CoreExpr::Super(_) => record(FlanStringAtom::from("super"), &bound),
+                CoreExpr::Super(_) => uses_super |= class_depth == 0,
                 CoreExpr::SuperConstruct(sc) => {
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
                     }
                     stack.push(Work::Expr(&sc.args));
-                    record(FlanStringAtom::from("super"), &bound);
+                    uses_super |= class_depth == 0;
                 }
                 CoreExpr::Throw(t) => {
                     if let Some(ref kw) = t.keywords {
@@ -5374,7 +5382,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> Vec<FlanStringAtom> {
         }
     }
 
-    out
+    (out, uses_super)
 }
 
 #[cfg(test)]

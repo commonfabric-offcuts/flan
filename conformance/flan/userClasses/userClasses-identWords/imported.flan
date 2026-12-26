@@ -1,0 +1,12 @@
+import { Int: #ident("class") } from core:base
+import #ident("this") from core:base
+
+class A {
+  static const x = 1
+
+  public all() => [
+    this.class.name, class.x, #ident("class"), #ident("this").String
+  ]
+}
+
+=> new A().all()

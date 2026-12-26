@@ -1228,7 +1228,8 @@ export class AstReader {
         }
 
         const body       = expr('body');
-        const free       = FreeVariables.of(body);
+        const uses       = FreeVariables.usesOf(body);
+        const free       = uses.names;
         const namespaces = new Set(imports.flatMap(
           (i) => (i.namespace === null) ? [] : [i.namespace]));
 
@@ -1245,13 +1246,13 @@ export class AstReader {
 
         // `class` (as in `class.<name>`) is written only in a class's code
         // (inside which it is no free name), as in a program's text.
-        if (free.includes(Class.KEYWORD)) {
+        if (free.includes(Class.CLASS_NAME)) {
           throw FlanAstErrors.sideRefOutsideClass(
             FlanAstErrors.pathText(at('body')));
         }
 
         // So is `super` (as in `super(<args>)` and `super.<name>`).
-        if (free.includes(Class.SUPER_NAME)) {
+        if (uses.usesSuper) {
           throw FlanAstErrors.superOutsideClass(
             FlanAstErrors.pathText(at('body')));
         }

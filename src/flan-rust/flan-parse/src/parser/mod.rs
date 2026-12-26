@@ -514,6 +514,8 @@ enum Task {
     Class {
         first: FlanToken,
         doc: Option<FlanStringAtom>,
+        /// Whether it is in a list, where a line break ends it before its `{`.
+        in_list: bool,
     },
 }
 
@@ -821,6 +823,7 @@ enum ParseFrame {
     NewTarget {
         kw_pos: usize,
         kw_end: usize,
+        open_pos: usize,
     },
     NewArgs {
         kw_pos: usize,
@@ -1458,13 +1461,16 @@ impl<'a> Parser<'a> {
         Ok(Some(format!("{}:", token.text(self.src()))))
     }
 
+    /// Makes the reference for a name, which goes on with a `.<name>` if it is a
+    /// namespace's, unless it is a shorthand's, which takes a name alone.
     fn reference_of(
         &mut self,
         name: FlanStringAtom,
         start: usize,
+        is_shorthand: bool,
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
-            if !self.lexer.peek_token().is_punct(".") {
+            if is_shorthand || !self.lexer.peek_token().is_punct(".") {
                 let ns = reference_text_of(&name);
                 return Err(self.syn_msg(
                     start,
@@ -1644,12 +1650,13 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance("ident".len()),
             "expected `ident` word"
         );
-        let _open = self.expect_punct("(", None)?;
+        let open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {
             return Err(self.mismatch(&name_tok, "a string"));
         };
         self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open.pos);
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(self.syn(SyntaxError::symbol_too_long(
                 MAX_SYMBOL_LENGTH,
@@ -1858,7 +1865,11 @@ impl<'a> Parser<'a> {
                 }
                 self.start_next_arg(closer, Vec::new(), ArgRules::new(kind), stack)
             }
-            Task::Class { first, doc } => self.start_class(&first, doc, stack),
+            Task::Class {
+                first,
+                doc,
+                in_list,
+            } => self.start_class(&first, doc, in_list, stack),
         }
     }
 
@@ -1941,9 +1952,11 @@ impl<'a> Parser<'a> {
 
             ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
-            ParseFrame::NewTarget { kw_pos, kw_end } => {
-                self.resume_new_target(kw_pos, kw_end, ret, stack)
-            }
+            ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_pos,
+            } => self.resume_new_target(kw_pos, kw_end, open_pos, ret, stack),
 
             ParseFrame::NewArgs {
                 kw_pos,

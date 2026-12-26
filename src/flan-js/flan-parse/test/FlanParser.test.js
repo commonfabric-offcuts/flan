@@ -633,7 +633,7 @@ describe('FlanParser', () => {
         FlanParser.parseProgram(`unused ${source}`).body).funcs;
       const applied = Fval1Stringifier.stringify(cls);
 
-      expect(applied).toContain('name: @class');
+      expect(applied).toContain('name: @"class class"');
       expect(applied).toContain('name: @m');
     });
   });

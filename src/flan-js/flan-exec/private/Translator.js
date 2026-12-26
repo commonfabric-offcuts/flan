@@ -626,7 +626,7 @@ export class Translator {
         const standsIn = this.#staticRefs.get(node) ?? 'nested';
         const thisRef  = (standsIn === 'nested')
           ? null
-          : scope.resolve(Class.THIS_NAME);
+          : scope.resolve(LexicalScope.SELF);
 
         return new ClassStateExec(
           this.#translateExpression(node.target, inner, scope), node.name,
@@ -636,8 +636,8 @@ export class Translator {
       case 'super': {
         // Only the target of a call (see `ClassChecks`), whose receiver is
         // `this` seen through the superclass.
-        return new SuperTargetExec(scope.resolve(Class.THIS_NAME),
-          scope.resolve(Class.SUPER_NAME), span);
+        return new SuperTargetExec(scope.resolve(LexicalScope.SELF),
+          scope.resolve(LexicalScope.SUPERCLASS), span);
       }
 
       case 'superConstruct': {
@@ -1277,16 +1277,16 @@ export class Translator {
     // The names each part of its code refers to.
     const parts = ClassRefs.partsOf(node, null).map(
       ({ part, isStatic }) =>
-        ({ part, isStatic, refs: FreeVariables.of(part) }));
+        ({ part, isStatic, ...FreeVariables.usesOf(part) }));
     // Whether its objects' code makes class-side references (`class.<name>`).
-    const usesClass = parts.some(({ isStatic, refs }) =>
-      !isStatic && refs.includes(Class.KEYWORD));
+    const usesClass = parts.some(({ isStatic, names: refs }) =>
+      !isStatic && refs.includes(Class.CLASS_NAME));
     // Whether its code refers to `super`.
-    const usesSuper = parts.some(({ part, refs }) =>
+    const usesSuper = parts.some(({ part, usesSuper: partUses }) =>
       ((simple !== null) && (part === ctor))
         ? [...simple.inits, ...simple.post].some((st) =>
-          FreeVariables.of(st.expr).includes(Class.SUPER_NAME))
-        : refs.includes(Class.SUPER_NAME));
+          FreeVariables.usesOf(st.expr).usesSuper)
+        : partUses);
 
     // The superclass expression, evaluated in the enclosing scope (for a
     // class statement, the `FuncsExec` run's block scope).
@@ -1300,12 +1300,12 @@ export class Translator {
 
     // Instance level scope shares `classCaptures` with `classScope`.
     const instanceScope     = new LexicalScope(classScope, null, true);
-    const instanceThisSlot  = instanceScope.declareLocal(Class.THIS_NAME);
+    const instanceThisSlot  = instanceScope.declareSelf(Class.THIS_NAME);
     const instanceClassSlot = usesClass
-      ? instanceScope.declareLocal(Class.KEYWORD)
+      ? instanceScope.declareLocal(Class.CLASS_NAME)
       : -1;
     const instanceSuperSlot = usesSuper
-      ? instanceScope.declareLocal(Class.SUPER_NAME)
+      ? instanceScope.declareLocal(LexicalScope.SUPERCLASS)
       : -1;
     const vars = node.instanceVars.map((v) => {
       const guardedLet = Boolean(v.mutable && (v.guard !== null));
@@ -1395,9 +1395,9 @@ export class Translator {
 
     if (node.hasStatics) {
       const staticScope     = new LexicalScope(classScope, null, true);
-      const staticThisSlot  = staticScope.declareLocal(Class.THIS_NAME);
+      const staticThisSlot  = staticScope.declareSelf(Class.THIS_NAME);
       const staticSuperSlot = usesSuper
-        ? staticScope.declareLocal(Class.SUPER_NAME)
+        ? staticScope.declareLocal(LexicalScope.SUPERCLASS)
         : -1;
       const staticVars = node.staticVars.map((v) => {
         const guardedLet = Boolean(v.mutable && (v.guard !== null));
@@ -1893,8 +1893,8 @@ export class Translator {
   #translateSuperConstruct(node, span, path, scope) {
     const { args, keywords } = node;
     const callSpan           = span ?? this.#constructorSpan;
-    const thisRef            = scope.resolve(Class.THIS_NAME);
-    const superRef           = scope.resolve(Class.SUPER_NAME);
+    const thisRef            = scope.resolve(LexicalScope.SELF);
+    const superRef           = scope.resolve(LexicalScope.SUPERCLASS);
     /** @type {Array<ArgPiece>} */
     const pieces             = [];
     const listed             =

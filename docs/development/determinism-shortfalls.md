@@ -79,6 +79,21 @@ which error a read gives where the input has a syntax error and the stream's
 source then fails. Closing it takes the manual to state what a failed read
 takes, and which error comes first.
 
+## Which of several errors in a program
+
+A program with more than one syntax error is reported with one. The manual states
+which it is where an error is found as the text is read (see [which error is
+reported](../flan/errors.md#which-error-is-reported)). But some rules are checked
+of a whole program, once it has no other syntax error, such as those of unused
+names and most of those of a class. Where a program breaks several of these, the
+manual leaves open which is reported. Code observes it by catching what
+`flanCode.parse()` throws, whose message and location are of that one.
+
+The JS and the Rust make the checks in the same order, and generated programs
+which break several of the rules have had the same one reported by both. Closing
+it takes the manual to state that order, or a rule which doesn't depend on one,
+such as that the error located first is reported.
+
 ## When a reader releases its marks
 
 A format's reader of a stream of another vat marks the stream as it reads, so as

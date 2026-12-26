@@ -41,7 +41,10 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance(1),
             "expected `.` after `#`"
         );
-        if self.lexer.peek_token().pos != hash_pos + 2 {
+        let next = self.lexer.peek_token();
+        // An end before that of the text is a line break's.
+        let is_line_break = matches!(next.kind, FlanTokenKind::End) && next.pos < self.src().len();
+        if next.pos != hash_pos + 2 || is_line_break {
             return Err(self.syn(SyntaxError::expected(
                 "a message name",
                 self.loc(hash_pos + 2),
@@ -1245,7 +1248,7 @@ impl<'a> Parser<'a> {
             let opt_tok = self.consume_punct("?")?;
             let name_tok = self.lexer.next_token()?;
             let name = self.name_from(&name_tok, false)?;
-            let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
+            let var_ref = self.reference_of(name.clone(), name_tok.pos, true)?.expr;
             let entry_span = self.span_from(token.pos);
             let val_span = match opt_tok {
                 Some(ref q) => self.span_from(q.pos),

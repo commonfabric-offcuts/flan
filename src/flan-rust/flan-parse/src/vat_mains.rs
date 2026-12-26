@@ -15,6 +15,7 @@ use flan_ast::core_ast::{
     CoreCheckGuard, CoreClass, CoreExpr, CoreFunction, CoreImport, CoreImportBinding, CoreProgram,
     CoreResultGuard, CoreVarDef, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
 use num_bigint::BigInt;
@@ -1147,14 +1148,13 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     stack.push(FreeWork::Declare(v.name.clone()));
                 }
                 stack.push(FreeWork::Declare(c.own_name()));
-                stack.push(FreeWork::Declare(FlanStringAtom::from("super")));
-                stack.push(FreeWork::Declare(FlanStringAtom::from("class")));
-                stack.push(FreeWork::Declare(FlanStringAtom::from("this")));
+                stack.push(FreeWork::Declare(FlanStringAtom::from(CLASS_NAME)));
+                stack.push(FreeWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(FreeWork::PushScope);
                 stack.push(FreeWork::Expr(&c.superclass));
             }
             FreeWork::Expr(e) => match e {
-                CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
+                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(vr) => stack.push(FreeWork::VarRef(vr)),
                 CoreExpr::Call(c) => {
                     stack.push(FreeWork::Expr(&c.message));
@@ -1245,21 +1245,11 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     }
                     stack.push(FreeWork::Expr(&t.problem));
                 }
-                CoreExpr::Super(s) => {
-                    let sup = FlanStringAtom::from("super");
-                    if !is_bound(&scopes, &sup) && seen.insert(sup.clone()) {
-                        out.push((sup, stamp(s.span.as_ref())));
-                    }
-                }
                 CoreExpr::SuperConstruct(sc) => {
                     if let Some(ref k) = sc.keywords {
                         stack.push(FreeWork::Expr(k));
                     }
                     stack.push(FreeWork::Expr(&sc.args));
-                    let sup = FlanStringAtom::from("super");
-                    if !is_bound(&scopes, &sup) && seen.insert(sup.clone()) {
-                        out.push((sup, stamp(sc.span.as_ref())));
-                    }
                 }
                 CoreExpr::StaticRef(sr) => stack.push(FreeWork::Expr(&sr.target)),
             },

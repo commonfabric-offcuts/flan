@@ -425,8 +425,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 ## Classes
 
 * A [class statement](./classes.md) is a [`Class`](./ast/ClassAst.md) node,
-  among its block's function statements, and `this` is a reference to the
-  variable `this`. A [class expression](./classes.md#class-expressions) is
+  among its block's function statements, and `this` is a reference to a
+  variable, `#ident("class this")`, which the class's code binds; its name is
+  neither an identifier nor a reserved word, so `#ident("this")` is another
+  variable. A [class expression](./classes.md#class-expressions) is
   a `Class` node where it stands, with no `name` for an anonymous class.
 * The forms above call an object's methods by the names in their tables, as
   for any value, so a class defines a getter or an operator's method by
@@ -493,9 +495,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   after the initializers (see [static block](./classes.md#static-block)).
 * A [class-side reference](./classes.md#class-side-references),
   `class.x` or `class.m(...)`, is the getter call or method call `x.y` or
-  `x.m(...)` would be, on a reference to the variable `class` (bound, in an
-  object's code, to the class), as is `C.x` or `C.m(...)` on the class's
-  name inside its body. Where the class object has no such method, the
+  `x.m(...)` would be, on a reference to the variable `#ident("class class")`
+  (bound, in an object's code, to the class), as is `C.x` or `C.m(...)` on the
+  class's name inside its body. Where the class object has no such method, the
   call is resolved, from the class's body, to its private state instead:
   `class.x` is a [`StaticRef`](./ast/StaticRefAst.md) of the static variable
   or static helper function `x`, and `class.m(...)` the call of `op ()` on a

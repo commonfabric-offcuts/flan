@@ -1,0 +1,11 @@
+class Outer {
+  const inner = (class {
+    static public n() => 1
+  })
+
+  constructor() {}
+
+  public get() => inner
+}
+
+=> new Outer().get().n()

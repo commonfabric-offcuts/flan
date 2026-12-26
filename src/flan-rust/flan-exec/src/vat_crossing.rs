@@ -10,13 +10,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use flan_ast::core_ast::{
-    CoreBlockDef, CoreBlockStmt, CoreClass, CoreExpr, CoreFunction, CoreVarDef, CoreVarRef,
-};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
-    BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, program_from_value,
-    reference_text_of, vat_program_of,
+    BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, first_use_span,
+    locating_span, program_from_value, reference_text_of, vat_program_of,
 };
 use flan_util::{FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
@@ -1049,27 +1046,16 @@ pub(crate) fn advance_vat_make(
     let step_res = (|| -> Result<Option<PendingModuleEval>, EvalError> {
         while state.next_import_idx < state.vat_prog.program.imports.len() {
             let imp = &state.vat_prog.program.imports[state.next_import_idx];
-            let imp_span = inherit_program_span(imp.span.as_ref(), state.given_span.as_ref());
+            let imp_span = locating_span(imp.span.as_ref(), state.given_span.as_ref());
             if state.next_binding_idx == 0
                 && !is_known_vat_import_source(&imp.source, state.is_system, vats)
             {
-                let err_span = if imp_span.is_some() {
-                    imp_span
-                } else if let Some(first_b) = imp.bindings.first() {
-                    inherit_program_span(
-                        first_var_ref_span_in_expr(&state.vat_prog.program.body, &first_b.name)
-                            .as_ref(),
-                        state.given_span.as_ref(),
-                    )
-                } else {
-                    None
-                };
                 let mut re = problem_err(Problem::ImportNoSource {
                     source: imp.source.clone(),
-                    span: err_span.clone(),
+                    span: imp_span.clone(),
                 });
                 if state.for_host
-                    && let Some(sp) = err_span
+                    && let Some(sp) = imp_span
                 {
                     re = re.with_span(sp);
                 }
@@ -1092,12 +1078,8 @@ pub(crate) fn advance_vat_make(
                     }
                     VatImportStep::Resolved(None) => {
                         if let Some(ref ns) = imp.namespace {
-                            let use_span =
-                                first_var_ref_span_in_expr(&state.vat_prog.program.body, &b.name);
-                            let ref_span = inherit_program_span(
-                                use_span.as_ref().or(imp.span.as_ref()),
-                                state.given_span.as_ref(),
-                            );
+                            let ref_span =
+                                first_use_span(&state.vat_prog.program, &b.name).or(imp_span);
                             let reference =
                                 format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
                             let mut re = problem_err(Problem::ImportNoNamespaceName {
@@ -1286,183 +1268,4 @@ fn step_vat_import_binding(
         };
     }
     Ok(VatImportStep::Resolved(None))
-}
-
-fn inherit_program_span(node_span: Option<&Span>, prog_span: Option<&Span>) -> Option<Span> {
-    let sp = node_span.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
-    let prog_path = prog_span.and_then(|s| s.path.as_deref());
-    Some(Span {
-        path: sp.path.clone().or_else(|| prog_path.map(str::to_string)),
-        start: sp.start,
-        length: sp.length,
-    })
-}
-
-/// Iteratively finds the first [`Span`] of a `VarRef` naming `target` inside
-/// `root` (including guard references).
-fn first_var_ref_span_in_expr(root: &CoreExpr, target: &FlanStringAtom) -> Option<Span> {
-    enum Work<'a> {
-        Expr(&'a CoreExpr),
-        Func(&'a CoreFunction),
-        Class(&'a CoreClass),
-        VarDef(&'a CoreVarDef),
-        BlockDef(&'a CoreBlockDef),
-        Stmt(&'a CoreBlockStmt),
-        GuardRef(&'a CoreVarRef),
-    }
-
-    let mut stack = vec![Work::Expr(root)];
-    while let Some(item) = stack.pop() {
-        match item {
-            Work::GuardRef(g) => {
-                if &g.name == target && g.span.is_some() {
-                    return g.span.clone();
-                }
-            }
-            Work::Expr(expr) => match expr {
-                CoreExpr::VarRef(vr) => {
-                    if &vr.name == target && vr.span.is_some() {
-                        return vr.span.clone();
-                    }
-                }
-                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
-                CoreExpr::Call(c) => {
-                    stack.push(Work::Expr(&c.message));
-                    stack.push(Work::Expr(&c.target));
-                }
-                CoreExpr::Message(m) => {
-                    for (_, v) in m.keywords.iter().rev() {
-                        stack.push(Work::Expr(v));
-                    }
-                    for a in m.args.iter().rev() {
-                        stack.push(Work::Expr(a));
-                    }
-                }
-                CoreExpr::VoidWrangler(vw) => {
-                    for op in vw.operands.iter().rev() {
-                        stack.push(Work::Expr(op));
-                    }
-                }
-                CoreExpr::Block(b) => {
-                    if let Some(ref res) = b.result {
-                        stack.push(Work::Expr(res));
-                    }
-                    for st in b.statements.iter().rev() {
-                        stack.push(Work::Stmt(st));
-                    }
-                    for f in b.funcs.iter().rev() {
-                        stack.push(Work::BlockDef(f));
-                    }
-                    for v in b.vars.iter().rev() {
-                        stack.push(Work::VarDef(v));
-                    }
-                }
-                CoreExpr::If(i) => {
-                    if let Some(ref eb) = i.else_branch {
-                        stack.push(Work::Expr(eb));
-                    }
-                    stack.push(Work::Expr(&i.then_branch));
-                    stack.push(Work::Expr(&i.test));
-                }
-                CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
-                CoreExpr::Try(t) => {
-                    if let Some(ref f) = t.finally_expr {
-                        stack.push(Work::Expr(f));
-                    }
-                    if let Some(ref h) = t.handler {
-                        stack.push(Work::Expr(h));
-                    }
-                    stack.push(Work::Expr(&t.body));
-                }
-                CoreExpr::Throw(t) => {
-                    if let Some(ref kw) = t.keywords {
-                        stack.push(Work::Expr(kw));
-                    }
-                    stack.push(Work::Expr(&t.problem));
-                }
-                CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
-                CoreExpr::GuardCheck(gc) => {
-                    stack.push(Work::GuardRef(gc.guard.var_ref()));
-                    stack.push(Work::Expr(&gc.expr));
-                }
-                CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
-                CoreExpr::SuperConstruct(sc) => {
-                    if let Some(ref kw) = sc.keywords {
-                        stack.push(Work::Expr(kw));
-                    }
-                    stack.push(Work::Expr(&sc.args));
-                }
-                CoreExpr::Function(f) => stack.push(Work::Func(f)),
-                CoreExpr::Class(c) => stack.push(Work::Class(c)),
-            },
-            Work::VarDef(v) => {
-                if let Some(ref g) = v.guard
-                    && &g.name == target
-                    && g.span.is_some()
-                {
-                    return g.span.clone();
-                }
-                stack.push(Work::Expr(&v.expr));
-            }
-            Work::BlockDef(d) => match d {
-                CoreBlockDef::Function(f) => stack.push(Work::Func(f)),
-                CoreBlockDef::Class(c) => stack.push(Work::Class(c)),
-            },
-            Work::Stmt(st) => match st {
-                CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
-                CoreBlockStmt::VarSet(vs) => stack.push(Work::Expr(&vs.expr)),
-            },
-            Work::Func(f) => {
-                for a in &f.args {
-                    if let Some(ref g) = a.guard
-                        && &g.name == target
-                        && g.span.is_some()
-                    {
-                        return g.span.clone();
-                    }
-                }
-                if let Some(g) = f.result_guard_ref()
-                    && &g.name == target
-                    && g.span.is_some()
-                {
-                    return g.span.clone();
-                }
-                stack.push(Work::Expr(&f.expr));
-            }
-            Work::Class(c) => {
-                for v in &c.instance_vars {
-                    if let Some(ref g) = v.guard
-                        && &g.name == target
-                        && g.span.is_some()
-                    {
-                        return g.span.clone();
-                    }
-                }
-                for v in &c.static_vars {
-                    if let Some(ref g) = v.guard
-                        && &g.name == target
-                        && g.span.is_some()
-                    {
-                        return g.span.clone();
-                    }
-                }
-                for f in c.static_methods.iter().rev() {
-                    stack.push(Work::Func(f));
-                }
-                for f in c.static_funcs.iter().rev() {
-                    stack.push(Work::Func(f));
-                }
-                stack.push(Work::Func(&c.static_constructor));
-                for f in c.instance_methods.iter().rev() {
-                    stack.push(Work::Func(f));
-                }
-                for f in c.instance_funcs.iter().rev() {
-                    stack.push(Work::Func(f));
-                }
-                stack.push(Work::Func(&c.instance_constructor));
-                stack.push(Work::Expr(&c.superclass));
-            }
-        }
-    }
-    None
 }

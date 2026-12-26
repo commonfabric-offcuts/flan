@@ -303,7 +303,10 @@ impl<'a> Parser<'a> {
                 self.decl_scopes.insert(n.clone(), DeclKind::Argument);
             }
         }
-        if binds_own_name {
+        // A helper function's name is the class's binding, declared once the
+        // function is parsed, but it is in scope in the function's code too.
+        let is_helper = self.member_start == Some(kw_pos);
+        if binds_own_name || is_helper {
             let own_name = name
                 .clone()
                 .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));

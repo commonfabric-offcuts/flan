@@ -161,6 +161,10 @@ exit 1
 # has, and its constructor may call `super()`.
 #
 
+$ flan --eval 'class A { constructor() { (class { constructor() { super() } }) } }; => new A().class.name'
+@A
+--
+
 $ flan --eval 'class A { const x; constructor(x) { super() }; public m() => [super.iota.name, super.class == A, x] }; => new A(1).m()'
 [
   "A",

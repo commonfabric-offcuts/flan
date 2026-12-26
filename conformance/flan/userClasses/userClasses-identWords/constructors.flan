@@ -1,0 +1,28 @@
+class Unread {
+  constructor(unused #ident("this")) {}
+
+  public get() => @unread
+}
+
+class Assigned {
+  const x
+
+  constructor(#ident("this")) { x = #ident("this") }
+
+  public get() => x
+}
+
+class Local {
+  const x
+
+  constructor() {
+    const #ident("this") = 2
+
+    super()
+    x = #ident("this")
+  }
+
+  public get() => x
+}
+
+=> [new Unread(0), new Assigned(1), new Local()].map(fn (-, it) => it.get())

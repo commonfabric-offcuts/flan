@@ -6,9 +6,9 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::{
-    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr,
-    FnDef, GuardRef, KeywordArgValue, MessageName, ParamDecl, ParamKind, PickleTag, RecordEntry,
-    RecordKey, RecordValue, ResultGuard, Statement,
+    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CLASS_NAME, CallArg, ClassDef,
+    ClassVarDecl, Expr, FnDef, GuardRef, KeywordArgValue, MessageName, ParamDecl, ParamKind,
+    PickleTag, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, THIS_NAME,
 };
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -92,9 +92,9 @@ impl<'a> Parser<'a> {
         &mut self,
         first: &FlanToken,
         doc: Option<FlanStringAtom>,
+        in_list: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        // The class's own parts are read in line mode, whatever is around it.
         let saved_line_mode = self.lexer.save_line_mode();
         let first_pos = first.pos;
         let first_word_str = first.text(self.src());
@@ -102,14 +102,18 @@ impl<'a> Parser<'a> {
         let first_word: &'static str = if is_final { "final" } else { "class" };
 
         if is_final {
-            self.lexer.end_at_line_breaks();
+            if in_list {
+                self.lexer.end_at_line_breaks();
+            }
             let kw = self.lexer.next_token()?;
             if !kw.is_word(self.src(), "class") {
                 return Err(self.mismatch(&kw, "`class`"));
             }
         }
 
-        self.lexer.end_at_line_breaks();
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
         let peeked = self.lexer.peek_token();
         let (name, name_span) = if peeked.is_punct("{") || peeked.is_word(self.src(), "extends") {
             (None, None)
@@ -127,10 +131,11 @@ impl<'a> Parser<'a> {
             (Some(n), Some(sp))
         };
 
-        self.lexer.end_at_line_breaks();
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
         if self.lexer.peek_token().is_word(self.src(), "extends") {
             self.lexer.next_token()?;
-            self.lexer.end_at_line_breaks();
             stack.push(ParseFrame::ClassExtends {
                 first_pos,
                 first_word,
@@ -141,7 +146,7 @@ impl<'a> Parser<'a> {
                 saved_line_mode,
             });
             return Ok(Step::Call(Task::Operand {
-                in_list: false,
+                in_list,
                 closer: Some("{"),
                 comma_ends: false,
                 given: None,
@@ -190,7 +195,6 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&next, "`{`"));
         }
         self.check_not_bare(operand.bare_form)?;
-        self.lexer.end_at_line_breaks();
         self.open_class_body(
             first_pos,
             first_word,
@@ -835,6 +839,7 @@ impl<'a> Parser<'a> {
                             return Ok(Step::Call(Task::Class {
                                 first: next,
                                 doc: member_doc,
+                                in_list: true,
                             }));
                         }
                         Some("final") => {
@@ -862,6 +867,7 @@ impl<'a> Parser<'a> {
                                 return Ok(Step::Call(Task::Class {
                                     first: next,
                                     doc: member_doc,
+                                    in_list: true,
                                 }));
                             } else if after_fin.is_word(self.src(), "public") {
                                 let pub_tok = self.lexer.next_token()?;
@@ -989,7 +995,7 @@ impl<'a> Parser<'a> {
                             is_static: false,
                         };
                         stack.push(ParseFrame::ClassBody(Box::new(state)));
-                        return self.start_class(&token, member_doc, stack);
+                        return self.start_class(&token, member_doc, true, stack);
                     } else if next.is_word(self.src(), "public") {
                         let pub_tok = self.lexer.next_token()?;
                         self.lexer.end_at_line_breaks();
@@ -1041,6 +1047,7 @@ impl<'a> Parser<'a> {
                     return Ok(Step::Call(Task::Class {
                         first: token,
                         doc: member_doc,
+                        in_list: true,
                     }));
                 }
                 _ => {
@@ -1233,6 +1240,8 @@ impl<'a> Parser<'a> {
             .copied()
             .filter(|n| ivar_names.contains(*n))
             .collect();
+        let plain_arg_decls: HashSet<&FlanStringAtom> =
+            arg_decls.difference(&ivar_arg_decls).copied().collect();
 
         for init in inits {
             let is_member = matches!(init.value, Expr::Class(_));
@@ -1240,9 +1249,15 @@ impl<'a> Parser<'a> {
                 (Some(s), Some(l)) => self.any_var_ref_in_cp_range(&arg_decls, s, s + l),
                 _ => true,
             };
+            // A member class's code may use the instance variables, but for what
+            // runs as it is made, which is checked below.
+            let refused = if is_member {
+                &plain_arg_decls
+            } else {
+                &arg_decls
+            };
             if maybe_has_arg_ref
-                && let Some((ref_name, ref_span)) =
-                    first_free_occurrence_in(&init.value, &arg_decls)
+                && let Some((ref_name, ref_span)) = first_free_occurrence_in(&init.value, refused)
             {
                 if !ivar_names.contains(&ref_name) {
                     let shown = reference_text_of(&ref_name);
@@ -1258,7 +1273,7 @@ impl<'a> Parser<'a> {
                             "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
                         ),
                     );
-                } else if !is_member {
+                } else {
                     let shown = reference_text_of(&ref_name);
                     let cp = ref_span.start.or(init.span.start).unwrap_or(0);
                     self.note_class_problem(
@@ -1683,6 +1698,7 @@ fn first_free_occurrence_in(
         Stmt(&'a Statement),
         FnDef(&'a FnDef),
         Guard(&'a GuardRef),
+        Name(&'a FlanStringAtom, &'a Span),
         Shadow(FlanStringAtom),
         PushScope,
         PopScope,
@@ -1706,9 +1722,10 @@ fn first_free_occurrence_in(
                     top.insert(n);
                 }
             }
-            Work::Guard(g) => {
-                if targets.contains(&g.name) && !is_shadowed(&g.name, &scopes) {
-                    return Some((g.name.clone(), g.span.clone()));
+            Work::Guard(g) => stack.push(Work::Name(&g.name, &g.span)),
+            Work::Name(name, span) => {
+                if targets.contains(name) && !is_shadowed(name, &scopes) {
+                    return Some((name.clone(), span.clone()));
                 }
             }
             Work::FnDef(f) => {
@@ -1760,7 +1777,17 @@ fn first_free_occurrence_in(
                     }
                 }
                 Statement::Assign(a) => {
-                    stack.push(Work::Expr(&a.value));
+                    // An assignment refers to its variable, after what is in its
+                    // expression, but for a compound one, which begins by
+                    // reading it.
+                    let target = Work::Name(&a.name, &a.name_span);
+                    if a.op.is_some() {
+                        stack.push(Work::Expr(&a.value));
+                        stack.push(target);
+                    } else {
+                        stack.push(target);
+                        stack.push(Work::Expr(&a.value));
+                    }
                 }
                 Statement::Fn(f) => stack.push(Work::FnDef(f)),
                 Statement::Class(c) => {
@@ -1769,11 +1796,7 @@ fn first_free_occurrence_in(
                 Statement::Expr(e) => stack.push(Work::Expr(e)),
             },
             Work::Expr(expr) => match expr {
-                Expr::Var { name, span } => {
-                    if targets.contains(name) && !is_shadowed(name, &scopes) {
-                        return Some((name.clone(), span.clone()));
-                    }
-                }
+                Expr::Var { name, span } => stack.push(Work::Name(name, span)),
                 Expr::Literal { .. } | Expr::Void { .. } => {}
                 Expr::Block {
                     breaker,
@@ -1896,9 +1919,8 @@ fn first_free_occurrence_in(
             stack.push(Work::Shadow(v.name.clone()));
         }
         stack.push(Work::Shadow(c.own_name()));
-        stack.push(Work::Shadow(FlanStringAtom::from("this")));
-        stack.push(Work::Shadow(FlanStringAtom::from("super")));
-        stack.push(Work::Shadow(FlanStringAtom::from("class")));
+        stack.push(Work::Shadow(FlanStringAtom::from(THIS_NAME)));
+        stack.push(Work::Shadow(FlanStringAtom::from(CLASS_NAME)));
         stack.push(Work::PushScope);
         stack.push(Work::Expr(&c.superclass));
     }
@@ -2030,9 +2052,7 @@ pub(super) fn rewrite_all_state_refs(
         }
     }
 
-    let this_name = FlanStringAtom::from("this");
-    let class_kw = FlanStringAtom::from("class");
-    let super_kw = FlanStringAtom::from("super");
+    let class_name = FlanStringAtom::from(CLASS_NAME);
 
     let mut infos: Vec<ClassStaticInfo> = Vec::new();
     let mut bindings = TargetBindings::new();
@@ -2098,9 +2118,6 @@ pub(super) fn rewrite_all_state_refs(
         match item {
             MutWork::Restore(mark) => bindings.restore(mark),
             MutWork::Shadow(n) => {
-                if n == this_name || n == class_kw {
-                    bindings.push(class_kw.clone(), None);
-                }
                 bindings.push(n, None);
             }
             MutWork::Bind(n, val) => bindings.push(n, val),
@@ -2109,9 +2126,6 @@ pub(super) fn rewrite_all_state_refs(
                 stack.push(MutWork::Restore(mark));
                 for p in &f.params {
                     if let Some(ref n) = p.name {
-                        if n == &this_name || n == &class_kw {
-                            bindings.push(class_kw.clone(), None);
-                        }
                         bindings.push(n.clone(), None);
                     }
                 }
@@ -2120,9 +2134,6 @@ pub(super) fn rewrite_all_state_refs(
                         .name
                         .clone()
                         .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                    if own == this_name || own == class_kw {
-                        bindings.push(class_kw.clone(), None);
-                    }
                     bindings.push(own, None);
                 }
                 stack.push(MutWork::Expr(f.body.as_mut()));
@@ -2186,16 +2197,14 @@ pub(super) fn rewrite_all_state_refs(
                 }
                 stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
                 // Push in reverse of execution order so that after `superclass`:
-                // 1. `own_name` -> `cid` (or `None` if no statics)
-                // 2. all members + `this` + `super` -> `None` (which also hides
-                //    `own_name` if a member shares `own_name`, matching `name_hidden`)
-                // 3. `class` -> `cid` (so `class.<x>` inside `c` always targets `c`).
-                stack.push(MutWork::Bind(class_kw.clone(), cid));
-                stack.push(MutWork::Bind(super_kw.clone(), None));
-                stack.push(MutWork::Bind(this_name.clone(), None));
+                // 1. `own_name` and `class` -> `cid` (or `None` if no statics)
+                // 2. all members, and what `this` is -> `None` (which also hides
+                //    `own_name` if one shares it, matching `name_hidden`)
+                member_shadows.push(FlanStringAtom::from(THIS_NAME));
                 for n in member_shadows {
                     stack.push(MutWork::Bind(n, None));
                 }
+                stack.push(MutWork::Bind(class_name.clone(), cid));
                 stack.push(MutWork::Bind(own_name, cid));
                 stack.push(MutWork::Expr(c.superclass.as_mut()));
             }
@@ -2565,9 +2574,6 @@ pub(super) fn rewrite_all_state_refs(
                         let mark = bindings.mark();
                         stack.push(MutWork::Restore(mark));
                         if let Some(b) = breaker {
-                            if b == &this_name || b == &class_kw {
-                                bindings.push(class_kw.clone(), None);
-                            }
                             bindings.push(b.clone(), None);
                         }
                         if let Some(res) = result {
@@ -2630,139 +2636,34 @@ pub(super) fn rewrite_all_state_refs(
 /// enclosing class (i.e., outside nested class bodies), mirroring JS
 /// `ClassChecks.callsSuper`.
 fn calls_super(body: &Expr) -> bool {
-    enum Work<'a> {
-        Expr(&'a Expr),
-        Stmt(&'a Statement),
-        FnDef(&'a FnDef),
-        ShadowThis,
-        UnshadowThis(usize),
-    }
+    let mut stack: Vec<&Expr> = vec![body];
 
-    let this_name = FlanStringAtom::from("this");
-    let mut this_shadows: usize = 0;
-    let mut stack: Vec<Work<'_>> = vec![Work::Expr(body)];
-
-    while let Some(item) = stack.pop() {
-        match item {
-            Work::ShadowThis => this_shadows += 1,
-            Work::UnshadowThis(saved) => this_shadows = saved,
-            Work::FnDef(f) => {
-                let saved = this_shadows;
-                stack.push(Work::UnshadowThis(saved));
-                stack.push(Work::Expr(&f.body));
-                for p in &f.params {
-                    if p.name.as_ref() == Some(&this_name) {
-                        stack.push(Work::ShadowThis);
+    while let Some(expr) = stack.pop() {
+        match expr {
+            Expr::SuperConstruct { .. } => return true,
+            Expr::Class(c) => stack.push(&c.superclass),
+            Expr::Fn(f) => stack.push(&f.body),
+            Expr::Block {
+                statements, result, ..
+            } => {
+                for stmt in statements {
+                    match stmt {
+                        Statement::Const(c) => stack.push(&c.value),
+                        Statement::Let(l) => stack.extend(l.value.as_ref()),
+                        Statement::Assign(a) => stack.push(&a.value),
+                        Statement::Fn(f) => stack.push(&f.body),
+                        Statement::Class(c) => stack.push(&c.superclass),
+                        Statement::Expr(e) => stack.push(e),
                     }
                 }
-                if f.binds_own_name && f.name.as_ref() == Some(&this_name) {
-                    stack.push(Work::ShadowThis);
-                }
+                stack.extend(result.as_ref().map(|r| r.expr.as_ref()));
             }
-            Work::Stmt(stmt) => match stmt {
-                Statement::Const(c) => stack.push(Work::Expr(&c.value)),
-                Statement::Let(l) => {
-                    if let Some(ref v) = l.value {
-                        stack.push(Work::Expr(v));
-                    }
-                }
-                Statement::Assign(a) => stack.push(Work::Expr(&a.value)),
-                Statement::Fn(f) => stack.push(Work::FnDef(f)),
-                Statement::Class(c) => stack.push(Work::Expr(&c.superclass)),
-                Statement::Expr(e) => stack.push(Work::Expr(e)),
-            },
-            Work::Expr(expr) => match expr {
-                Expr::SuperConstruct { .. } => {
-                    if this_shadows == 0 {
-                        return true;
-                    }
-                }
-                Expr::Literal { .. }
-                | Expr::Void { .. }
-                | Expr::Super { .. }
-                | Expr::Var { .. } => {}
-                Expr::Class(c) => stack.push(Work::Expr(&c.superclass)),
-                Expr::Fn(f) => stack.push(Work::FnDef(f)),
-                Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
-                } => {
-                    let saved = this_shadows;
-                    stack.push(Work::UnshadowThis(saved));
-                    if let Some(res) = result {
-                        stack.push(Work::Expr(&res.expr));
-                    }
-                    let mut i = statements.len();
-                    while i > 0 {
-                        i -= 1;
-                        if matches!(
-                            statements[i],
-                            Statement::Const(_)
-                                | Statement::Let(_)
-                                | Statement::Fn(_)
-                                | Statement::Class(_)
-                        ) {
-                            let end = i + 1;
-                            while i > 0
-                                && matches!(
-                                    statements[i - 1],
-                                    Statement::Fn(_) | Statement::Class(_)
-                                )
-                            {
-                                i -= 1;
-                            }
-                            while i > 0
-                                && matches!(
-                                    statements[i - 1],
-                                    Statement::Const(_) | Statement::Let(_)
-                                )
-                            {
-                                i -= 1;
-                            }
-                            for s in statements[i..end].iter().rev() {
-                                stack.push(Work::Stmt(s));
-                            }
-                            for s in &statements[i..end] {
-                                let dname = match s {
-                                    Statement::Const(c) => Some(&c.name),
-                                    Statement::Let(l) => Some(&l.name),
-                                    Statement::Fn(f) => f.name.as_ref(),
-                                    Statement::Class(c) => c.name.as_ref(),
-                                    _ => None,
-                                };
-                                if dname == Some(&this_name) {
-                                    stack.push(Work::ShadowThis);
-                                }
-                            }
-                        } else {
-                            stack.push(Work::Stmt(&statements[i]));
-                        }
-                    }
-                    if breaker.as_ref() == Some(&this_name) {
-                        stack.push(Work::ShadowThis);
-                    }
-                }
-                Expr::Try(t) => {
-                    if let Some(ref fin) = t.finally_block {
-                        stack.push(Work::Expr(fin));
-                    }
-                    if let Some(ref h) = t.handler {
-                        let saved = this_shadows;
-                        stack.push(Work::UnshadowThis(saved));
-                        stack.push(Work::Expr(h));
-                        if t.catch_binding
-                            .as_ref()
-                            .is_some_and(|cb| cb.name == this_name)
-                        {
-                            stack.push(Work::ShadowThis);
-                        }
-                    }
-                    stack.push(Work::Expr(&t.body));
-                }
-                other => push_expr_children(other, &mut stack, Work::Expr),
-            },
+            Expr::Try(t) => {
+                stack.push(&t.body);
+                stack.extend(t.handler.as_ref());
+                stack.extend(t.finally_block.as_ref());
+            }
+            other => push_expr_children(other, &mut stack, |e| e),
         }
     }
     false

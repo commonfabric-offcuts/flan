@@ -62,6 +62,15 @@ those of the [grammar](./grammar.md#grammar).
   `#ident("const")`, and `#ident("")` are references to variables which
   have no other spelling.
 
+  One thing the form is for is a name from elsewhere which is a reserved word
+  here, as in the use of an API whose own reserved words aren't Flan's. So a
+  reserved word written plainly never refers to a variable of that name: in a class's
+  code, `this` is the object (or, in its static code, the class),
+  [`class`](./classes.md#class-side-references) the class, and
+  [`super`](./classes.md#subclasses) its superclass, whatever the program
+  declares, while `#ident("this")`, `#ident("class")`, and `#ident("super")` are
+  variables like any other, unbound unless the program declares them.
+
   The string is a literal, in either of its
   [forms](../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax),
   and nothing else: what is between the parentheses is not an expression, so the
@@ -86,6 +95,9 @@ those of the [grammar](./grammar.md#grammar).
   (entry #6):1:1-28: Unbound variable: `#ident("three little words")`.
   > #ident(it)
   (entry #7):1:8: Unexpected token `it`; expected a string.
+  > fn labeled(class: #ident("class")) => `<b class=${#ident("class")}>`
+  > labeled(class: "x")
+  "<b class=x>"
   ```
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the

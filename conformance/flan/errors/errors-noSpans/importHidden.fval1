@@ -1,0 +1,15 @@
+fval1: #core.flan.ast.Program@1 {
+  span: { path: "nowhere", start: 0, length: 90 },
+  imports: [
+    #core.flan.ast.Import@1 { source: "core:base", namespace: @base, bindings: [ { key: @Nope, name: @x } ] }
+  ],
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Function@1 {
+        args: [ #core.flan.ast.Arg@1 { kind: @required, name: @x } ],
+        expr: #core.flan.ast.VarRef@1 { span: { start: 50, length: 1 }, name: @x }
+      },
+      #core.flan.ast.VarRef@1 { span: { start: 70, length: 1 }, name: @x }
+    ]
+  }
+}

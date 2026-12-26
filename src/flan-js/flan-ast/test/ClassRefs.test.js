@@ -41,7 +41,7 @@ const classOf = (name, methods, staticMethods) => Class.of(name, [],
 describe('ClassRefs.staticRefsOf()', () => {
   test('says where each reference to the class stands', () => {
     const own      = StaticRef.of(ref('K'), 'v');
-    const objects  = StaticRef.of(ref('class'), 'v');
+    const objects  = StaticRef.of(ref(Class.CLASS_NAME), 'v');
     const nested   = StaticRef.of(ref('K'), 'v');
     const inner    = classOf('J', [named('g', nested)], []);
     const holder   = Block.of([], Literal.of(new FabricInt(2n)), null, null,

@@ -406,3 +406,22 @@ class MutableTyped {
           (positional_arg_decl
             name: (identifier)))
         body: (block)))))
+
+==================
+Class expression over several lines, in parentheses
+==================
+
+(class
+A extends (B)
+{ })
+
+---
+
+(source_file
+  (expression_statement
+    (parenthesized_expression
+      (class_expression
+        name: (identifier)
+        superclass: (parenthesized_expression
+          (identifier))
+        body: (class_body)))))

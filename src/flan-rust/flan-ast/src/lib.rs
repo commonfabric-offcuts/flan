@@ -50,6 +50,15 @@ pub const RESERVED_WORDS: &[&str] = &[
     "instanceof",
 ];
 
+/// The name which `this` refers to, bound in a class's code. It is neither an
+/// identifier nor a reserved word, as with the names of breakers (`break k`), so
+/// a program's own `#ident("this")` is another variable.
+pub const THIS_NAME: &str = "class this";
+
+/// The name which `class` refers to in `class.<name>`, bound in an object's code,
+/// of the kind that [`THIS_NAME`] is.
+pub const CLASS_NAME: &str = "class class";
+
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
 pub fn is_reserved_word(word: &str) -> bool {
     RESERVED_WORDS.contains(&word)
@@ -58,8 +67,13 @@ pub fn is_reserved_word(word: &str) -> bool {
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
 pub fn reference_text_of(name: &FlanStringAtom) -> String {
     if let Some(s) = name.as_ascii() {
-        if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
+        if is_identifier(s) && !is_reserved_word(s) {
             return s.to_string();
+        }
+        match s {
+            THIS_NAME => return "this".to_string(),
+            CLASS_NAME => return "class".to_string(),
+            _ => {}
         }
         if let Some(rest) = s.strip_prefix("break ")
             && is_identifier(rest)

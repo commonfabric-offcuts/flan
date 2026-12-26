@@ -1296,7 +1296,8 @@ export class LanguageParser extends LanguageValueParser {
     const mark      = this._prot_consumePunctuation('?');
     const nameToken = this._prot_next();
     const name      = this.#nameFrom(nameToken, false);
-    const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
+    const varRef    = this.#referenceOf(name, nameToken.position, nameToken,
+      true);
     const value     = (mark === null)
       ? new NodeBox(varRef)
       : new OptItem(varRef, this.#spanOf(mark.position));
@@ -1757,22 +1758,24 @@ export class LanguageParser extends LanguageValueParser {
    * name of a namespace import in scope (one no declaration nearer hides),
    * the binding its `.<name>`, which must come next, names (see {@link
    * #namespaceRefOf}). A namespace's name anywhere else is no value, and so
-   * a syntax error.
+   * a syntax error, in a shorthand always, since that takes a name alone.
    *
    * @param {string} name The name.
    * @param {number} position Where its text starts.
    * @param {Token} token The token it starts with, whose location an error
    *   gives (found only then, since finding it costs).
+   * @param {boolean} [isShorthand] Whether it is a shorthand's (`false` by
+   *   default).
    * @returns {VarRef} The reference.
    */
-  #referenceOf(name, position, token) {
+  #referenceOf(name, position, token, isShorthand = false) {
     // Most names are no namespace's, which one lookup tells, before the
     // walk of the scopes which tells whether a nearer declaration hides one.
     if (!this.#namespaces.has(name)
         || (this.#declarationOf(name)
           !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
-    } else if (!this._prot_peek().isPunctuation('.')) {
+    } else if (isShorthand || !this._prot_peek().isPunctuation('.')) {
       throw FlanSyntaxError.namespaceAsValue(
         VarRef.referenceTextOf(name), token.location);
     }
@@ -3754,16 +3757,20 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} doc The text of the doc comment before it, or `null`:
    *   only a class beginning a statement has one (see {@link
    *   #parseExpressionStatement}).
+   * @param {boolean} [inList] Whether the class is in a list (`true` by
+   *   default), where a line break ends it before its `{`.
    * @returns {Class} The class.
    */
-  #parseClassRest(first, doc) {
-    // The class's own parts are read in line mode, whatever is around it.
+  #parseClassRest(first, doc, inList = true) {
     const lineMode = this._prot_saveLineMode();
     let   isFinal  = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
       isFinal = true;
-      this._prot_endAtLineBreaks();
+
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
 
       const keyword = this._prot_next();
 
@@ -3772,7 +3779,9 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    this._prot_endAtLineBreaks();
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
 
     const peeked = this._prot_peek();
     /** @type {?string} */
@@ -3796,11 +3805,13 @@ export class LanguageParser extends LanguageValueParser {
       this.#checkStatementName(first, name, nameToken);
     }
 
-    this._prot_endAtLineBreaks();
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
 
     // With no `extends`, the superclass is a reference to `Object`, bound
     // as any name is.
-    const superclass = this.#parseExtendsElseNull()
+    const superclass = this.#parseExtendsElseNull(inList)
       ?? VarRef.of(LanguageParser.#OBJECT_NAME, null);
 
     const open = this._prot_expectPunctuation('{');
@@ -4266,10 +4277,12 @@ export class LanguageParser extends LanguageValueParser {
    * parentheses, as a binary operator's operand is), which the class's
    * `{` follows. Evaluating it is part of evaluating the class statement.
    *
+   * @param {boolean} inList Whether the class is in a list, where a line break
+   *   ends it before its `{`.
    * @returns {?FlanExpression} The superclass expression, or `null` if the
    *   class has none.
    */
-  #parseExtendsElseNull() {
+  #parseExtendsElseNull(inList) {
     const next = this._prot_peek();
 
     if ((next.kind !== 'word') || (next.text !== Class.EXTENDS_KEYWORD)) {
@@ -4277,15 +4290,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_next();
-    this._prot_endAtLineBreaks();
 
-    const operand = this.#parseOperand(false, '{', false);
+    const operand = this.#parseOperand(inList, '{', false);
 
     if (operand.operator !== null) {
       throw this._prot_mismatch(this._prot_next(), '`{`');
     }
-
-    this._prot_endAtLineBreaks();
 
     return this.expressionOf(operand);
   }
@@ -4314,7 +4324,11 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_stream.advance(1); // The `.`.
 
-    if (this._prot_peek().position !== (start + 2)) {
+    const next = this._prot_peek();
+
+    // An `end` token before the end of the text is a line break's.
+    if ((next.position !== (start + 2))
+        || ((next.kind === 'end') && !this._prot_stream.atEnd)) {
       throw FlanSyntaxError.expected(
         'a message name', this._prot_stream.locationAt(start + 2));
     }
@@ -4426,7 +4440,7 @@ export class LanguageParser extends LanguageValueParser {
         start);
     } else if (LanguageParser.#isAssignmentOperator(this._prot_peek())) {
       throw FlanSyntaxError.sideRefAssigned(
-        `${Class.SUPER_NAME}.${IdentifierUtil.nameTextOf(written)}`,
+        `${Class.SUPER_KEYWORD}.${IdentifierUtil.nameTextOf(written)}`,
         keyword.location);
     }
 
@@ -4888,7 +4902,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const start  = keyword.position;
-    const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
+    const target = VarRef.of(Class.CLASS_NAME, this.#spanOf(start));
 
     if (this._prot_next().isPunctuation('(')) {
       // The application of a message to the class, `class(*<message>)`.
@@ -5436,6 +5450,7 @@ export class LanguageParser extends LanguageValueParser {
     } else if (token.isPunctuation('(')) {
       target = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
+      this._prot_resumeAtLineBreaks(token.position);
     } else {
       throw FlanSyntaxError.newNoClass(keyword.location);
     }
@@ -5802,8 +5817,8 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseIdentFormRest() {
     this._prot_stream.advance(VarRef.FORM_WORD.length);
-    this._prot_expectPunctuation('(');
 
+    const open      = this._prot_expectPunctuation('(');
     const nameToken = this._prot_next();
 
     if (nameToken.kind !== 'string') {
@@ -5811,6 +5826,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_expectPunctuation(')');
+    this._prot_resumeAtLineBreaks(open.position);
 
     const name = LanguageParser.#nameText(nameToken);
 
@@ -5893,19 +5909,19 @@ export class LanguageParser extends LanguageValueParser {
           // An import begins a statement at a program's top; anywhere an
           // operand is wanted, it is misplaced.
           throw FlanSyntaxError.importNotAtTop(token.location);
-        } else if (token.text === Class.THIS_NAME) {
+        } else if (token.text === Class.THIS_KEYWORD) {
           if (!this.#thisAllowed) {
             throw FlanSyntaxError.thisNotAllowed(token.location);
           }
 
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
-        } else if (token.text === Class.SUPER_NAME) {
+        } else if (token.text === Class.SUPER_KEYWORD) {
           return this.#parseSuperRest(token);
         } else if ((token.text === Class.KEYWORD) && this.#isSideRefAhead()) {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {
-          return this.#parseClassRest(token, null);
+          return this.#parseClassRest(token, null, inList);
         } else if ((token.text === Class.PUBLIC_KEYWORD)
             || (token.text === Class.STATIC_KEYWORD)
             || (token.text === Class.EXTENDS_KEYWORD)) {
@@ -6367,7 +6383,7 @@ export class LanguageParser extends LanguageValueParser {
 
       const keyEnd    = this._prot_stream.position;
       const varRef    =
-        this.#referenceOf(name, nameToken.position, nameToken);
+        this.#referenceOf(name, nameToken.position, nameToken, true);
       const value     = (mark === null)
         ? varRef
         : new OptItem(varRef, this.#spanOf(mark.position));
@@ -7550,6 +7566,10 @@ export class LanguageParser extends LanguageValueParser {
       return statementTop
         ? FlanSyntaxError.assignmentToExpression(location)
         : FlanSyntaxError.assignmentInExpression(text, location);
+    } else if (closer === '{') {
+      // A class's superclass, which a line break ends, but no `;` does.
+      return FlanSyntaxError.unexpectedToken(
+        text, LanguageParser.#expressionEnds(closer, commaEnds), location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.

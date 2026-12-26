@@ -2,8 +2,8 @@
 //! primary-expression parsing for [`Parser`].
 
 use flan_ast::{
-    BinaryOp, CallArg, CheckGuard, Expr, KeywordArg, KeywordArgValue, RecordKey, TemplateExpr,
-    TemplateHole, UnaryOp,
+    BinaryOp, CLASS_NAME, CallArg, CheckGuard, Expr, KeywordArg, KeywordArgValue, RecordKey,
+    THIS_NAME, TemplateExpr, TemplateHole, UnaryOp,
 };
 use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
@@ -936,7 +936,7 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, false)?;
             let key_span = self.span_from(arg_start);
             self.keyword_arg_at(&mut rules, KeywordForm::Named(&name), arg_start)?;
-            let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
+            let var_ref = self.reference_of(name.clone(), name_tok.pos, true)?.expr;
             let value = if let Some(q) = opt_mark {
                 KeywordArgValue::Optional {
                     expr: Box::new(var_ref),
@@ -1670,7 +1670,7 @@ impl<'a> Parser<'a> {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
-                        let this_name = FlanStringAtom::from("this");
+                        let this_name = FlanStringAtom::from(THIS_NAME);
                         self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
                             name: this_name,
@@ -1687,12 +1687,14 @@ impl<'a> Parser<'a> {
                         return Ok(Step::Call(Task::Class {
                             first: token,
                             doc: None,
+                            in_list,
                         }));
                     }
                     "final" => {
                         return Ok(Step::Call(Task::Class {
                             first: token,
                             doc: None,
+                            in_list,
                         }));
                     }
                     "public" => {
@@ -1723,7 +1725,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         let name = self.name_from(&token, false)?;
                         return Ok(Step::Done(Ret::Primary(
-                            self.reference_of(name, token.pos)?,
+                            self.reference_of(name, token.pos, false)?,
                         )));
                     }
                 }
@@ -1741,7 +1743,7 @@ impl<'a> Parser<'a> {
                 "#" if word_form_ahead(self.lexer.inner(), "ident") => {
                     let name = self.parse_ident_form_rest()?;
                     return Ok(Step::Done(Ret::Primary(
-                        self.reference_of(name, token.pos)?,
+                        self.reference_of(name, token.pos, false)?,
                     )));
                 }
                 "#" if self.lexer.inner().peek_byte() == Some(b'.')
@@ -1823,7 +1825,7 @@ impl<'a> Parser<'a> {
                 && self.consume_format_prefix(&token)?.is_none()
             {
                 let name = self.name_from(&token, false)?;
-                self.reference_of(name, token.pos)?.expr
+                self.reference_of(name, token.pos, false)?.expr
             } else {
                 return Err(self.syn_msg(
                     kw_pos,
@@ -1832,9 +1834,13 @@ impl<'a> Parser<'a> {
             }
         } else if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
             let name = self.parse_ident_form_rest()?;
-            self.reference_of(name, token.pos)?.expr
+            self.reference_of(name, token.pos, false)?.expr
         } else if token.is_punct("(") {
-            stack.push(ParseFrame::NewTarget { kw_pos, kw_end });
+            stack.push(ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_pos: token.pos,
+            });
             return Ok(Step::Call(Task::Expr {
                 in_list: false,
                 closer: Some(")"),
@@ -1855,6 +1861,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_end: usize,
+        open_pos: usize,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -1862,6 +1869,7 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open_pos);
         self.start_new_args(kw_pos, kw_end, inner.expr, stack)
     }
 
@@ -2112,7 +2120,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(keyword.pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
             target: Box::new(Expr::Var {
-                name: FlanStringAtom::from("class"),
+                name: FlanStringAtom::from(CLASS_NAME),
                 span: class_span,
             }),
             name,
@@ -2143,7 +2151,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::ApplyMessage {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     span: class_span,
                 }),
                 message: Box::new(msg_pe.expr),
@@ -2170,7 +2178,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     span: class_span,
                 }),
                 name,
@@ -2302,6 +2310,14 @@ impl<'a> Parser<'a> {
                     format!("Cannot use `{}` in an expression.", visible_of(text)),
                 )
             };
+        }
+        if closer == Some("{") {
+            // A class's superclass, which a line break ends, but no `;` does.
+            return self.syn(SyntaxError::unexpected_token(
+                text,
+                &expression_ends("{", comma_ends),
+                self.loc(token.pos),
+            ));
         }
         if token.is_punct(":") && closer == Some("]") && comma_ends {
             return self.syn_msg(

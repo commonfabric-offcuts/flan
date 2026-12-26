@@ -190,9 +190,10 @@ shape is known as written has it, and a call written
   `resultOpt` set), when it has one -- even when `statements` is empty, so that
   static initializers and the static block stay structurally distinct -- or with
   no `result` when it has no static block (an empty `Block` when it has
-  neither). `this` is a `VarRef` of `this`, and a class-side reference,
+  neither). `this` is a `VarRef` of `class this`, and a class-side reference,
   <code>class.<i>name</i></code> or <code>class.<i>name</i>(<i>args</i>)</code>,
-  the getter call or method call on a `VarRef` of `class` (spanning the word)
+  the getter call or method call on a `VarRef` of `class class` (spanning the
+  word)
   that <code><i>x</i>.<i>name</i></code> or
   <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
   body is complete, one which reaches its static state (by `class`, or by the

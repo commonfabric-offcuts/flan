@@ -1,0 +1,64 @@
+class Variables {
+  const #ident("this") = 1
+  let #ident("class") = 2
+  static const x = 3
+
+  public all() {
+    #ident("class") += 10
+    return [this.class.name, class.x, #ident("this"), #ident("class")]
+  }
+}
+
+class Functions {
+  static const x = 4
+
+  fn #ident("this")() => this.class.name
+  fn #ident("class")() => class.x
+
+  public all() => [#ident("this")(), #ident("class")()]
+}
+
+class Statics {
+  static const #ident("this") = 5
+  static let #ident("class") = 6
+
+  static { #ident("class") += [this.name, #ident("this")].length }
+
+  static public all() => [this.name, #ident("this"), #ident("class")]
+}
+
+class Classes {
+  static const x = 7
+
+  class #ident("this") {
+    public name() => this.class.name
+  }
+
+  class #ident("class") {
+    static const x = 8
+
+    public both() => [class.x, Classes.x]
+  }
+
+  public all() => [
+    this.class.name, class.x, new (#ident("this"))().name(),
+    new (#ident("class"))().both()
+  ]
+}
+
+class Made {
+  static const x = 9
+  const y
+
+  constructor(#ident("this"), #ident("class")) {
+    super()
+    y = [this.class.name, class.x, #ident("this"), #ident("class")]
+  }
+
+  public all() => y
+}
+
+=> [
+  new Variables().all(), new Functions().all(), Statics.all(),
+  new Classes().all(), new Made(1, 2).all()
+]

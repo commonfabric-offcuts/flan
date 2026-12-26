@@ -100,8 +100,7 @@ $ fvi --write-format=compact 'const first = #ident("it")[0]; const it = first; i
 # A name with no binding is unbound, as the variable of that name is: found
 # before anything is evaluated, and shown as a program writes it. A name
 # which is not an identifier, or is a reserved word, or is empty, has no
-# other spelling, but for the reserved words which are references themselves
-# (`this`, `super`, and `class`).
+# other spelling.
 #
 
 $ fvi --no-read '#ident("x")'
@@ -219,7 +218,7 @@ exit 2
 $ fvi --no-read '#ident("this")'
 --
 stderr:
-(program):1:1-14: Unbound variable: `this`.
+(program):1:1-14: Unbound variable: `#ident("this")`.
 --
 exit 2
 

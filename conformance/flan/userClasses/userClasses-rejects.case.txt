@@ -203,10 +203,195 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'let n = 1; class A { const f = fn () { n = 2 }; constructor(n) {} }'
+--
+stderr:
+(program):1:40: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'let n = 1; const x = 2; class A { const f = fn () { n = x }; constructor(n, x) {} }'
+--
+stderr:
+(program):1:57: Cannot use `x` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'let n = 1; const x = 2; class A { const f = fn () { n += x }; constructor(n, x) {} }'
+--
+stderr:
+(program):1:53: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
 $ flan --eval 'class A { const y = h(); fn h() => 1 }'
 --
 stderr:
 (program):1:21: Cannot use helper function `h` before every instance variable is assigned.
+--
+exit 1
+
+#
+# A class which a member class's static initialization makes may be used while the
+# member class is still being made, so all of its code is held to what is assigned
+# by then. The rest of the member class's own code isn't.
+#
+
+$ flan --eval 'class A { class D { static class E { public n() => ?x }; static { new E().n() } }; const x = 1 }'
+--
+stderr:
+(program):1:53: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static class E { static public n() => A.x }; static { E.n() } }; static const x = 1 }'
+--
+stderr:
+(program):1:66: Cannot use static variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static class E { static public n() { x = 1 } } }; let x; constructor() { x = 1 } }'
+--
+stderr:
+(program):1:58: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static class E { static public n() => h() } }; fn h() => 1; const x = 1 }'
+--
+stderr:
+(program):1:59: Cannot use helper function `h` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class F {}; class D { static class E { static public n() => F } }; const x = 1 }'
+--
+stderr:
+(program):1:71: Cannot use member class `F` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static class E { public n() => D } }; static const x = 1 }'
+--
+stderr:
+(program):1:59: Cannot use static member class `D` before every static variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static class E { static class F { public n() => x } } }; const x = 1 }'
+--
+stderr:
+(program):1:69: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static const y = (class { public n() => x }) }; const x = 1 }'
+--
+stderr:
+(program):1:61: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { class E { public n() => x }; public m() => new E().n() }; const x = 1; public m() => new D().m() }; => new A().m()'
+1
+--
+
+#
+# A member class's static methods are of that rest, and what follows the class is
+# not; nor is a guard of one of its static variables.
+#
+
+$ flan --eval 'class A { class D { static public n() => x }; const x = 1; public m() => [D, x].length }; => new A().m()'
+2
+--
+
+$ flan --eval 'class A { class D { static public n() => x }; const y = D.n(); const x = 1; public m() => [y, D] }; => new A().m()'
+--
+stderr:
+(program):1:57: Cannot use member class `D` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { let x; class D { public n() { x = 3 } }; constructor() { x = 1 }; public m() => [D, x].length }; => new A().m()'
+2
+--
+
+$ flan --eval 'class A { const x; class D { unused class E { unused static const y :: x = 1 } }; constructor() { x = Int }; public m() => [D, x].length }; => new A().m()'
+2
+--
+
+$ flan --eval 'class A { class D { unused static const y :: D = 1 }; const x = Int; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:46: Cannot use member class `D` before every instance variable is assigned.
+--
+exit 1
+
+#
+# The error reported is that of the first class which has one, and not of a class
+# in its superclass expression.
+#
+
+$ flan --eval 'class A extends (class { let b }) { let c }; => A'
+--
+stderr:
+(program):1:37: Instance variable `c` has no initializer, and no constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { const x = (class { class D { public m(a :: x) => a; const y = x } }) }; => A'
+--
+stderr:
+(program):1:73: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+#
+# A member class's static code is its own, though it runs as the class around it
+# is made: `class` in it is the member class, and a `super(...)` in it is outside
+# the constructor.
+#
+
+$ flan --eval 'class A { static class d { static const d = class.d } }'
+--
+stderr:
+(program):1:45: Cannot use `class.d` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static { class.n } }; static const n = 1 }'
+--
+stderr:
+(program):1:37: Cannot use `class.n` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { let D = 1; static { D = 2 } } }'
+--
+stderr:
+(program):1:48: Cannot use instance variable `D` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { let n = 1; static { n } }; static const n = 1 }'
+--
+stderr:
+(program):1:48: Cannot use instance variable `n` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { const n = Int; static let x :: n = 1 }; static const n = Int }'
+--
+stderr:
+(program):1:59: Cannot use instance variable `n` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static { super() } } }'
+--
+stderr:
+(program):1:30: Cannot call `super(...)` outside the constructor.
 --
 exit 1
 
@@ -400,6 +585,20 @@ $ flan --eval 'class A { const x; constructor(x) {}; fn h() { x = 1 } }'
 --
 stderr:
 (program):1:48: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("a b") = 1; fn h() { #ident("a b") = 1 } }'
+--
+stderr:
+(program):1:45: Cannot assign to instance variable `#ident("a b")` outside the constructor.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("$&") = 1; static { #ident("$&") = 1 } }'
+--
+stderr:
+(program):1:44: Cannot use instance variable `#ident("$&")` in the class's static code.
 --
 exit 1
 

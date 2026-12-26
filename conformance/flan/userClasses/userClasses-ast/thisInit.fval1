@@ -14,7 +14,7 @@ fval1: #core.flan.ast.Program@1 {
               #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } },
               #core.flan.ast.VarSet@1 {
                 name: @x,
-                expr: #core.flan.ast.VarRef@1 { name: @this }
+                expr: #core.flan.ast.VarRef@1 { name: @"class this" }
               }
             ]
           }

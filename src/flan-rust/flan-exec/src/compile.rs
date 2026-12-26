@@ -18,7 +18,7 @@ use flan_ast::core_ast::{
     CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard, CoreVarDef,
     CoreVarRef,
 };
-use flan_ast::{BinaryOp, UnaryOp};
+use flan_ast::{BinaryOp, CLASS_NAME, THIS_NAME, UnaryOp};
 use flan_data_model::Value;
 use flan_parse::{BindingKind, VatProgram};
 use flan_util::{FlanStringAtom, Span};
@@ -1261,6 +1261,29 @@ enum CaptureOrigin {
     LevelSlot(u32),
 }
 
+impl CaptureOrigin {
+    /// Gives the location to read what is there from.
+    fn loc(self, is_cell: bool) -> VarLoc {
+        match (self, is_cell) {
+            (Self::Capture(c), true) => VarLoc::CaptureCell(c),
+            (Self::Capture(c), false) => VarLoc::CaptureVal(c),
+            (Self::ClassCapture(c), true) => VarLoc::ClassCaptureCell(c),
+            (Self::ClassCapture(c), false) => VarLoc::ClassCaptureVal(c),
+            (Self::LevelSlot(s), true) => VarLoc::LevelCell(s),
+            (Self::LevelSlot(s), false) => VarLoc::LevelVal(s),
+            (Self::Local(s), true) => VarLoc::LocalCell(s),
+            (Self::Local(s), false) => VarLoc::LocalVal(s),
+        }
+    }
+}
+
+/// The level slot of the object (or, on the static side, the class) which a
+/// class's code is running for: what `this` is.
+const THIS_LEVEL_SLOT: u32 = 0;
+
+/// The level slot of the class whose code it is.
+const CLASS_LEVEL_SLOT: u32 = 1;
+
 struct Boundary {
     kind: BoundaryKind,
     next_slot: u32,
@@ -1268,6 +1291,9 @@ struct Boundary {
     block_stack: Vec<BlockScope>,
     captures: Vec<CaptureSpec>,
     capture_map: HashMap<FlanStringAtom, (u32, bool)>, // name -> (cap_idx, is_cell)
+    /// The captures of `THIS_LEVEL_SLOT` and `CLASS_LEVEL_SLOT` made by
+    /// `resolve_level_slot`.
+    level_captures: [Option<u32>; 2],
     self_name: Option<FlanStringAtom>,
     self_capture_slot: Option<u32>,
     has_return_breaker: bool,
@@ -1303,6 +1329,7 @@ impl Boundary {
             }],
             captures: Vec::new(),
             capture_map: HashMap::new(),
+            level_captures: [None; 2],
             self_name,
             self_capture_slot: None,
             has_return_breaker: false,
@@ -1313,6 +1340,29 @@ impl Boundary {
             ctor_body_guard_slots: HashMap::new(),
             class_own_name: None,
             is_return_breaker_reachable: false,
+        }
+    }
+
+    /// Captures what is at `origin` in the boundary around this one, and gives
+    /// the capture's index, and where it is for a boundary within this one.
+    fn capture(&mut self, origin: CaptureOrigin) -> (u32, CaptureOrigin) {
+        let spec = match origin {
+            CaptureOrigin::Local(s) => CaptureSpec::FromLocal(s),
+            CaptureOrigin::Capture(c) => CaptureSpec::FromCapture(c),
+            CaptureOrigin::ClassCapture(c) => CaptureSpec::FromClassCapture(c),
+            CaptureOrigin::LevelSlot(s) => CaptureSpec::FromLevelSlot(s),
+        };
+        let cap_idx = u32::try_from(self.captures.len()).expect("closure captures fit in u32");
+        self.captures.push(spec);
+        (cap_idx, self.capture_origin(cap_idx))
+    }
+
+    /// Gives where this boundary's capture `cap_idx` is, for a boundary within.
+    fn capture_origin(&self, cap_idx: u32) -> CaptureOrigin {
+        if self.kind == BoundaryKind::ClassOuter {
+            CaptureOrigin::ClassCapture(cap_idx)
+        } else {
+            CaptureOrigin::Capture(cap_idx)
         }
     }
 
@@ -2133,37 +2183,54 @@ impl<'a> Compiler<'a> {
                 | BoundaryKind::StaticLevel
                 | BoundaryKind::ClassMemberFn => {}
                 BoundaryKind::Normal | BoundaryKind::ClassOuter => {
-                    let spec = match cur_origin {
-                        CaptureOrigin::Local(s) => CaptureSpec::FromLocal(s),
-                        CaptureOrigin::Capture(c) => CaptureSpec::FromCapture(c),
-                        CaptureOrigin::ClassCapture(c) => CaptureSpec::FromClassCapture(c),
-                        CaptureOrigin::LevelSlot(s) => CaptureSpec::FromLevelSlot(s),
-                    };
-                    let cap_idx = u32::try_from(boundary.captures.len())
-                        .expect("closure captures fit in u32");
-                    boundary.captures.push(spec);
+                    let (cap_idx, origin) = boundary.capture(cur_origin);
                     boundary
                         .capture_map
                         .insert(name.clone(), (cap_idx, is_cell));
-                    cur_origin = if boundary.kind == BoundaryKind::ClassOuter {
-                        CaptureOrigin::ClassCapture(cap_idx)
-                    } else {
-                        CaptureOrigin::Capture(cap_idx)
-                    };
+                    cur_origin = origin;
                 }
             }
         }
 
-        match (cur_origin, is_cell) {
-            (CaptureOrigin::Capture(c), true) => VarLoc::CaptureCell(c),
-            (CaptureOrigin::Capture(c), false) => VarLoc::CaptureVal(c),
-            (CaptureOrigin::ClassCapture(c), true) => VarLoc::ClassCaptureCell(c),
-            (CaptureOrigin::ClassCapture(c), false) => VarLoc::ClassCaptureVal(c),
-            (CaptureOrigin::LevelSlot(s), true) => VarLoc::LevelCell(s),
-            (CaptureOrigin::LevelSlot(s), false) => VarLoc::LevelVal(s),
-            (CaptureOrigin::Local(s), true) => VarLoc::LocalCell(s),
-            (CaptureOrigin::Local(s), false) => VarLoc::LocalVal(s),
+        cur_origin.loc(is_cell)
+    }
+
+    /// Resolves `THIS_LEVEL_SLOT` or `CLASS_LEVEL_SLOT` of the class whose code
+    /// is being compiled, for a form of the language which needs what is there
+    /// without naming it. It is found by its slot, since a program may declare a
+    /// variable of any name within the class's code, that which `this` refers to
+    /// (`#ident("class this")`) included.
+    fn resolve_level_slot(&mut self, slot: u32) -> VarLoc {
+        let level_idx = self
+            .boundaries
+            .iter()
+            .rposition(|b| {
+                matches!(
+                    b.kind,
+                    BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel
+                )
+            })
+            .expect("within a class's code");
+        let mut origin = CaptureOrigin::LevelSlot(slot);
+
+        for boundary in &mut self.boundaries[(level_idx + 1)..] {
+            match boundary.kind {
+                BoundaryKind::InstanceLevel
+                | BoundaryKind::StaticLevel
+                | BoundaryKind::ClassMemberFn => {}
+                BoundaryKind::Normal | BoundaryKind::ClassOuter => {
+                    if let Some(cap_idx) = boundary.level_captures[slot as usize] {
+                        origin = boundary.capture_origin(cap_idx);
+                    } else {
+                        let (cap_idx, inner) = boundary.capture(origin);
+                        boundary.level_captures[slot as usize] = Some(cap_idx);
+                        origin = inner;
+                    }
+                }
+            }
         }
+
+        origin.loc(false)
     }
 
     fn ensure_self_capture(&mut self, boundary_idx: usize) -> u32 {
@@ -2283,7 +2350,7 @@ impl<'a> Compiler<'a> {
         } else {
             StaticRefContext::Instance
         };
-        if tname.as_ascii() == Some("class") {
+        if tname.as_ascii() == Some(CLASS_NAME) {
             return side;
         }
         for b in &self.boundaries[(lvl_idx + 1)..] {
@@ -3140,8 +3207,9 @@ impl<'a> Compiler<'a> {
                         .last_mut()
                         .expect("instance level boundary")
                         .alloc_slot();
+                    debug_assert_eq!(this_slot, THIS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("this"),
+                        FlanStringAtom::from(THIS_NAME),
                         LocalBinding {
                             slot: this_slot,
                             is_mutable: false,
@@ -3155,8 +3223,9 @@ impl<'a> Compiler<'a> {
                         .last_mut()
                         .expect("instance level boundary")
                         .alloc_slot();
+                    debug_assert_eq!(class_slot, CLASS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("class"),
+                        FlanStringAtom::from(CLASS_NAME),
                         LocalBinding {
                             slot: class_slot,
                             is_mutable: false,
@@ -3313,8 +3382,9 @@ impl<'a> Compiler<'a> {
                         .last_mut()
                         .expect("static level boundary")
                         .alloc_slot();
+                    debug_assert_eq!(static_this_slot, THIS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("this"),
+                        FlanStringAtom::from(THIS_NAME),
                         LocalBinding {
                             slot: static_this_slot,
                             is_mutable: false,
@@ -3328,8 +3398,9 @@ impl<'a> Compiler<'a> {
                         .last_mut()
                         .expect("static level boundary")
                         .alloc_slot();
+                    debug_assert_eq!(static_class_slot, CLASS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("class"),
+                        FlanStringAtom::from(CLASS_NAME),
                         LocalBinding {
                             slot: static_class_slot,
                             is_mutable: false,
@@ -4078,8 +4149,7 @@ impl<'a> Compiler<'a> {
                 let this_loc = if stands_in == StaticRefContext::Nested {
                     None
                 } else {
-                    let top = self.boundaries.len() - 1;
-                    Some(self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None))
+                    Some(self.resolve_level_slot(THIS_LEVEL_SLOT))
                 };
                 let tid = self.reserve_expr();
                 self.exprs[target_id.0 as usize] = CompiledExpr::StaticRef(CompiledStaticRef {
@@ -4252,9 +4322,8 @@ impl<'a> Compiler<'a> {
 
             // A3: `super` getter / method call.
             if matches!(&*call.target, CoreExpr::Super(_)) {
-                let top = self.boundaries.len() - 1;
-                let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
-                let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
+                let this_loc = self.resolve_level_slot(THIS_LEVEL_SLOT);
+                let class_loc = self.resolve_level_slot(CLASS_LEVEL_SLOT);
                 if msg.args.is_empty()
                     && msg.keywords.is_empty()
                     && strip_get_prefix(&msg.name).is_some()
@@ -4520,9 +4589,8 @@ impl<'a> Compiler<'a> {
             }
 
             let target_spec = if matches!(&*call.target, CoreExpr::Super(_)) {
-                let top = self.boundaries.len() - 1;
-                let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
-                let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
+                let this_loc = self.resolve_level_slot(THIS_LEVEL_SLOT);
+                let class_loc = self.resolve_level_slot(CLASS_LEVEL_SLOT);
                 CallTargetSpec::Super {
                     this_loc,
                     class_loc,
@@ -4593,9 +4661,8 @@ impl<'a> Compiler<'a> {
                 kw_args.push((k.clone(), eid, msg_span.clone()));
             }
             if matches!(&*call.target, CoreExpr::Super(_)) {
-                let top = self.boundaries.len() - 1;
-                let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
-                let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
+                let this_loc = self.resolve_level_slot(THIS_LEVEL_SLOT);
+                let class_loc = self.resolve_level_slot(CLASS_LEVEL_SLOT);
                 self.exprs[target_id.0 as usize] =
                     CompiledExpr::SuperMethodCall(CompiledSuperMethodCall {
                         this_loc,
@@ -4629,9 +4696,8 @@ impl<'a> Compiler<'a> {
 
         // Case D: general dynamic message application (`target(*msg)`).
         let target_spec = if matches!(&*call.target, CoreExpr::Super(_)) {
-            let top = self.boundaries.len() - 1;
-            let this_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("this"), None);
-            let class_loc = self.resolve_in_boundary(top, &FlanStringAtom::from("class"), None);
+            let this_loc = self.resolve_level_slot(THIS_LEVEL_SLOT);
+            let class_loc = self.resolve_level_slot(CLASS_LEVEL_SLOT);
             CallTargetSpec::Super {
                 this_loc,
                 class_loc,
