@@ -155,6 +155,17 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'class A { static class D { public n() => x; static { new (this)().n() } }; static let x :: Int = 1; static public m() => [D, x] }; => A.m()'
+--
+stderr:
+(program):1:42: Cannot use static variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { static let x :: Int = 1; public m() => class.x }; => new A().m()'
+1
+--
+
 #
 # Such code may be in a class or a function within the member class, or in a helper
 # function which it calls, which may read a static variable by its class. A static
@@ -200,6 +211,44 @@ $ flan --eval 'class A { static class D { public n() => h(); static { new (this)
 --
 stderr:
 (program):1:117: Cannot use static variable `x` before it is assigned.
+--
+exit 1
+
+# Every such guard is looked at, with the function's others, and it may be `void`,
+# which is the error that it is as it's looked at later.
+
+$ flan --eval 'class A { static const t = Int; static const u = String; static class D { public n() => h(1, 1); static { new (this)().n() } }; static fn h(y :: t, z :: u) => [y, z]; static public m() => [D, h(1, "b")] }; => A.m()'
+--
+stderr:
+(program):1:89-95: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'class A { static const t = Int; static const u = String; static class D { public n() => h("a", 1); static { new (this)().n() } }; static fn h(y :: t, z :: u) => [y, z]; static public m() => [D, h(1, "b")] }; => A.m()'
+--
+stderr:
+(program):1:89-97: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class A { static const t = Int; static class D { public n() => h(1, "a"); static { new (this)().n() } }; static fn h(y :: Int, z :: t) => [y, z]; static public m() => [D, h(1, 2)] }; => A.m()'
+--
+stderr:
+(program):1:64-72: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class A { static const t = Int; static class D { public n() => h("a", 1); static { new (this)().n() } }; static fn h(y :: Int, z :: t) => [y, z]; static public m() => [D, h(1, 2)] }; => A.m()'
+--
+stderr:
+(program):1:64-72: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class A { static const ?t = void; static class D { public n() => h(1); static { new (this)().n() } }; static fn h(y :: t) => y; static public m() => [D, h(1)] }; => A.m()'
+--
+stderr:
+(program):1:120: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
