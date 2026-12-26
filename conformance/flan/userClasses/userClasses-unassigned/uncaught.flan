@@ -1,0 +1,19 @@
+class A {
+  class D {
+    public get() => x
+    static {
+      try {
+        new (this)().get()
+      } catch (e) {
+        stdout.printStr(`caught: ${e.problem}\n`)
+      } finally {
+        stdout.printStr("finally\n")
+      }
+    }
+  }
+
+  const x = 1
+  public all() => [D, x]
+}
+
+=> new A().all()

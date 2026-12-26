@@ -1373,6 +1373,22 @@ export class ProblemDocs {
           'Printing a string which has an unpaired surrogate.'
       }],
 
+      ['VariableNotAssigned', {
+        doc:
+          'A read of an instance variable or a static variable of a '
+          + 'user-defined class before it is '
+          + '[assigned](./initialization.md#reads-before-assignment), by code '
+          + 'of a [member class](./classes.md#member-classes), or by a helper '
+          + 'function which such code calls; with _static_ `true`, of a static '
+          + 'one. Or, with _memberClass_ `true`, a use of a member class '
+          + 'before it is made. _reference_ is the variable as a program '
+          + 'writes it. Located at the read.',
+        forms: [
+          {}, { static: true }, { memberClass: true },
+          { memberClass: true, static: true }
+        ]
+      }],
+
       ['VatBlocked', {
         doc:
           'A call of a [vat](./vats.md) which is itself waiting on a call of '

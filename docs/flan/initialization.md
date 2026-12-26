@@ -13,8 +13,8 @@ The rules follow the project's [motto](./README.md#the-motto), "death before
 confusion": an object or class which is not yet whole is
 never used as if it were. What the parser can rule out from the text, it rules
 out, as a syntax error. What only running can show, a use of an object or class
-before it is ready, ends the run, rather than letting a program act on half-made
-state.
+before it is ready, or of a class's variable before it is assigned, ends the
+run, rather than letting a program act on half-made state.
 
 ## Instance initialization
 
@@ -136,9 +136,8 @@ No name in a member class's code is an argument of the constructor, since
 it is made in the constructor's scope. The rest of the member class's own code,
 that of its objects, its static methods, and its static helper functions, may
 use any of the object's instance variables and helper functions. It mostly runs
-after the constructor has assigned them all. But static initialization can run
-it sooner, by `new (this)()`, say, or by `this.superclass` in a subclass's, and
-an instance variable which isn't assigned yet then gives `void`.
+after the constructor has assigned them all; for when it doesn't, see [reads
+before assignment](#reads-before-assignment).
 
 A class which is made in a member class's static initialization, such as a
 static member class of it, is ready, and may be used, while the member class is
@@ -155,6 +154,36 @@ $ flan --eval 'class Outer {
   const n = 1
 }'
 (program):3:49: Cannot use instance variable `n` before it is assigned.
+```
+
+### Reads before assignment
+
+Static initialization can run a member class's own code while the constructor is
+still at work: by `new (this)()`, say, or by `this.superclass` in a subclass's,
+or by handing either to other code. If that code, or a helper function which it
+calls, reads an instance variable which isn't assigned yet, whether or not the
+read is marked with `?`, it's an error which **ends the run**, as a use of an
+object before it is [ready](#readiness) is: ``Cannot use instance variable
+`<name>` before it is assigned.``, whose problem is
+[`VariableNotAssigned`](./errors.md#variablenotassigned). For a member class
+which isn't made yet, it is ``Cannot use member class `<name>` before it is
+made.`` A variable which may hold `void`, and was assigned it, is assigned.
+
+The same goes for a static member class's code and the static variables of the
+class around it. A guard of a static helper function which names a static
+variable reads it, at the latest as the function is called.
+
+```console
+$ flan --eval 'class Outer {
+  class Middle {
+    public get() => n
+    static { new (this)().get() }
+  }
+  const n = 1
+  public all() => [Middle, n]
+}
+new Outer()'
+(program):3:21: Cannot use instance variable `n` before it is assigned.
 ```
 
 ### Readiness
@@ -410,10 +439,14 @@ These errors are ones the parser finds, given here as the
   static constructor.`` (only an AST read as data can have these): [static
   member classes](#static-member-classes).
 
-This error ends the run (see [errors which end the
+These errors end the run (see [errors which end the
 run](./errors.md#errors-which-end-the-run)):
 
 * ``Cannot use an object of class `<class>` before its construction is
   complete.``, and ``Cannot use class `<class>` before its initialization
   is complete.``: [readiness](#readiness) and [class
   readiness](#class-readiness).
+* ``Cannot use instance variable `<name>` before it is assigned.`` (or ``static
+  variable``), and ``Cannot use member class `<name>` before it is made.`` (or
+  ``static member class``): [reads before
+  assignment](#reads-before-assignment).

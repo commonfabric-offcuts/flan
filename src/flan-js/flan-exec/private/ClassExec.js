@@ -12,6 +12,7 @@ import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
 import { FuncsExec } from '#p/FuncsExec';
 import { GuardedCell } from '#p/GuardedCell';
+import { MemberGuardExec } from '#p/MemberGuardExec';
 import { SuperConstruction } from '#p/SuperConstruction';
 
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
@@ -25,6 +26,7 @@ import { SuperConstruction } from '#p/SuperConstruction';
 /**
  * @typedef {import('#p/LoggedVarSetExec').LoggedVarSetExec} LoggedVarSetExec
  */
+/** @typedef {import('#p/Unassigned').Unassigned} Unassigned */
 /** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 /**
  * @typedef {{
@@ -68,12 +70,13 @@ import { SuperConstruction } from '#p/SuperConstruction';
  */
 /**
  * @typedef {{ name: string, slot: number, opt: boolean,
- *   memberClass?: boolean, guarded?: boolean }} VarExec
+ *   memberClass?: boolean, guarded?: boolean, unassigned: Unassigned }} VarExec
  * An instance or static variable, translated: its name, its local slot index
  * in its level frame, whether it may hold `void`, whether it is a member
  * class's slot (which the constructor assigns the class it makes; it is no
- * part of the object's state), and whether it is a guarded `let` member (whose
- * slot is a deferred {@link GuardedCell}).
+ * part of the object's state), whether it is a guarded `let` member (whose
+ * slot is a deferred {@link GuardedCell}), and what its slot is until it is
+ * assigned.
  */
 /**
  * @typedef {{ inits: ReadonlyArray<VarSetExec|LoggedVarSetExec>,
@@ -736,8 +739,8 @@ export class ClassExec {
       // helpers are, but is no part of the class's state. A guarded `let`
       // static variable gets a deferred `GuardedCell`.
       const slot = v.guarded
-        ? GuardedCell.deferred(v.opt)
-        : new Cell(null, true);
+        ? GuardedCell.deferred(v.opt, v.unassigned)
+        : new Cell(null, true, v.unassigned);
 
       (v.memberClass ? helpers : slots).set(v.name, slot);
       locals[v.slot] = slot;
@@ -778,11 +781,26 @@ export class ClassExec {
             return base;
           }
 
-          const cloned = fn.cloneGuards(/** @type {ResolvedGuards} */ (base));
+          const cloned  = fn.cloneGuards(/** @type {ResolvedGuards} */ (base));
+          const entries = fn.staticMemberGuardEntries();
 
-          for (const entry of fn.staticMemberGuardEntries()) {
+          for (const entry of entries) {
             targets.push({ resolved: cloned, argIndex: entry.argIndex });
           }
+
+          // Code of a static member class may call it before its guards are
+          // stored (see `Unassigned`), which then evaluates them.
+          cloned.resolve = () => {
+            for (const { guard, argIndex } of entries) {
+              const name = /** @type {*} */ (guard).name;
+
+              MemberGuardExec.setGuard(cloned, argIndex,
+                ClassExec.#earlyGuardOf(name, guard.span,
+                  slots.get(name) ?? helpers.get(name)));
+            }
+
+            cloned.resolve = null;
+          };
 
           return cloned;
         });
@@ -890,13 +908,13 @@ export class ClassExec {
 
     for (const v of this.#vars) {
       // Each unguarded slot may hold `void` until assigned; the parser's
-      // checks keep a slot that may not from being read or left so. A guarded
+      // checks keep a slot that may not from being left so. A guarded
       // `let` member gets a deferred `GuardedCell` whose guard is set when its
       // declaration runs. A member class's slot is bound, but is no part of
       // the object's state.
       const slot = v.guarded
-        ? GuardedCell.deferred(v.opt)
-        : new Cell(null, true);
+        ? GuardedCell.deferred(v.opt, v.unassigned)
+        : new Cell(null, true, v.unassigned);
 
       if (!v.memberClass) {
         slots.set(v.name, slot);
@@ -1113,6 +1131,27 @@ export class ClassExec {
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
+
+  /**
+   * Gets the guard which a static variable (or static member class) is, for a
+   * call of a static helper function before the static constructor evaluates
+   * its guards.
+   *
+   * @param {string} name The variable's name.
+   * @param {?FlanSpan} span The guard's span, or `null`.
+   * @param {Cell|GuardedCell} slot The variable's slot.
+   * @returns {BaseFabricValue} The guard.
+   */
+  static #earlyGuardOf(name, span, slot) {
+    if (slot.unassigned !== null) {
+      throw slot.unassigned.errorOf(name, span);
+    } else if (slot.value === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(MemberGuardExec.GUARD_USE), span);
+    }
+
+    return slot.value;
+  }
 
   /**
    * Makes an object's parts and methods, and gives them to it: a part of

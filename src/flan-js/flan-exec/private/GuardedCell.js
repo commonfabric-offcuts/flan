@@ -4,6 +4,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 import { GuardUtil } from '#p/GuardUtil';
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/Unassigned').Unassigned} Unassigned */
 
 /**
  * A guarded cell: a mutable cell holding an evaluated, non-`void` guard
@@ -39,6 +40,9 @@ export class GuardedCell {
   /** @type {boolean} Whether the cell may hold `void`. */
   #opt;
 
+  /** @type {?Unassigned} As in {@link import('#p/Cell').Cell}. */
+  #unassigned;
+
   /**
    * Constructs an instance. Use {@link GuardedCell.of} or
    * {@link GuardedCell.deferred} rather than calling this directly.
@@ -47,11 +51,14 @@ export class GuardedCell {
    *   deferred class member cell.
    * @param {?BaseFabricValue} value The initial value, or `null` for `void`.
    * @param {boolean} opt Whether the cell may hold `void`.
+   * @param {?Unassigned} unassigned What a class's variable is until its first
+   *   assignment, or `null`.
    */
-  constructor(guard, value, opt) {
-    this.#guard = guard;
-    this.#opt   = opt;
-    this.#value = value;
+  constructor(guard, value, opt, unassigned) {
+    this.#guard      = guard;
+    this.#opt        = opt;
+    this.#value      = value;
+    this.#unassigned = unassigned;
   }
 
   //
@@ -72,6 +79,14 @@ export class GuardedCell {
    */
   get opt() {
     return this.#opt;
+  }
+
+  /**
+   * @returns {?Unassigned} What the cell is, if it is a class's variable which
+   * has not been assigned; or `null` if not.
+   */
+  get unassigned() {
+    return (this.#value === null) ? this.#unassigned : null;
   }
 
   /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
@@ -113,7 +128,7 @@ export class GuardedCell {
       BaseFabricValue.mustBeValue(value);
     }
 
-    this.#value = value;
+    this.#store(value);
   }
 
   /**
@@ -168,7 +183,7 @@ export class GuardedCell {
     }
 
     this.#guard = guard;
-    this.#value = value;
+    this.#store(value);
   }
 
   /**
@@ -177,9 +192,11 @@ export class GuardedCell {
    * it was stored).
    *
    * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
+   * @param {?Unassigned} unassigned What {@link #unassigned} was.
    */
-  restoreValue(value) {
-    this.#value = value;
+  restoreValue(value, unassigned) {
+    this.#value      = value;
+    this.#unassigned = unassigned ?? this.#unassigned;
   }
 
   /**
@@ -207,7 +224,20 @@ export class GuardedCell {
       GuardUtil.check(this.#guard, value, span);
     }
 
+    this.#store(value);
+  }
+
+  /**
+   * Stores an assigned value, which is checked already.
+   *
+   * @param {?BaseFabricValue} value The value, or `null` for `void`.
+   */
+  #store(value) {
     this.#value = value;
+
+    if (value === null) {
+      this.#unassigned = null;
+    }
   }
 
   //
@@ -239,7 +269,7 @@ export class GuardedCell {
       GuardUtil.check(guard, value, span);
     }
 
-    return new GuardedCell(guard, value, opt);
+    return new GuardedCell(guard, value, opt, null);
   }
 
   /**
@@ -249,10 +279,12 @@ export class GuardedCell {
    *
    * @param {boolean} [opt] Whether the member was declared `let ?<name>`
    *   (`false` by default).
+   * @param {?Unassigned} [unassigned] What the variable is until its first
+   *   assignment, or `null` (the default) not to tell.
    * @returns {GuardedCell} The deferred cell.
    */
-  static deferred(opt = false) {
-    return new GuardedCell(null, null, opt);
+  static deferred(opt = false, unassigned = null) {
+    return new GuardedCell(null, null, opt, unassigned);
   }
 
   static {
