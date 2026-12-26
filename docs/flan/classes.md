@@ -482,9 +482,8 @@ other's. Its name is the name it is declared with.
 The constructor makes each member class where the text has it, among the
 instance variables' initializers, so what runs as it is made follows the
 constructor's rules (see [member
-classes](./initialization.md#member-classes) on the initialization page).
-The rest of its code runs when it is called, and may use any of the
-object's instance variables and helper functions.
+classes](./initialization.md#member-classes) on the initialization page, which
+has what of its code that is).
 
 ```console
 $ flan

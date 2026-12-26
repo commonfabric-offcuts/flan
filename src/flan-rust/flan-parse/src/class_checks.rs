@@ -400,6 +400,9 @@ struct ActiveClass<'a> {
     making_var_idx: Option<usize>,
     member_of: Option<usize>,
     in_making_static_ctor: bool,
+    /// Whether the walk is in what of a member class of this one's code does not
+    /// run as the member class is made, and so may use any of this one's.
+    is_exempting: bool,
 }
 
 impl<'a> ActiveClass<'a> {
@@ -455,7 +458,6 @@ struct Checker<'a> {
     class_kw: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
-    ctor_active_from: usize,
     errors: Vec<Option<(u8, CoreCheckProblem)>>,
     unclaimed_static_ref_err: Option<CoreCheckProblem>,
 }
@@ -467,7 +469,6 @@ impl<'a> Checker<'a> {
             class_kw: FlanStringAtom::from("class"),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
-            ctor_active_from: 0,
             errors: Vec::new(),
             unclaimed_static_ref_err: None,
         }
@@ -917,7 +918,7 @@ impl<'a> Checker<'a> {
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
                     && let Some(parent_idx) = cls.member_of
-                    && parent_idx >= self.ctor_active_from
+                    && !self.active_classes[parent_idx].is_exempting
                 {
                     self.check_outer_ctor_below(name, span, target, class_idx);
                 }
@@ -956,7 +957,7 @@ impl<'a> Checker<'a> {
                     self.record_err(class_id, PHASE_SIDES, span, target, msg);
                 }
 
-                if class_idx >= self.ctor_active_from
+                if !self.active_classes[class_idx].is_exempting
                     && part.is_ctor()
                     && !self.active_classes[class_idx].assign_state.done
                 {
@@ -966,7 +967,7 @@ impl<'a> Checker<'a> {
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
                     && let Some(parent_idx) = cls.member_of
-                    && parent_idx >= self.ctor_active_from
+                    && !self.active_classes[parent_idx].is_exempting
                 {
                     match kind {
                         MemberKind::StaticHelper => {
@@ -1030,7 +1031,7 @@ impl<'a> Checker<'a> {
         }
         if let Some(ScopeBinding::ClassMember { class_idx, kind }) = below
             && class_idx == parent_idx
-            && class_idx >= self.ctor_active_from
+            && !self.active_classes[class_idx].is_exempting
         {
             let parent = &self.active_classes[parent_idx];
             if parent.part.is_ctor() && !parent.assign_state.done {
@@ -1270,7 +1271,7 @@ impl<'a> Checker<'a> {
 
         // Phase 4 / 5 (`check_uses`): assignment to ctor var in non-flow position.
         if flow_class_idx != Some(class_idx)
-            && class_idx >= self.ctor_active_from
+            && !self.active_classes[class_idx].is_exempting
             && part.is_ctor()
             && !self.active_classes[class_idx].assign_state.done
         {
@@ -1400,7 +1401,7 @@ impl<'a> Checker<'a> {
         };
         let has_getter = owner.static_getter_names.contains(&getter_name);
         let own_name = owner.node.own_name();
-        let unassigned_svar = owner_idx >= self.ctor_active_from
+        let unassigned_svar = !self.active_classes[owner_idx].is_exempting
             && part == ClassPart::StaticCtor
             && !owner.assign_state.done
             && owner
@@ -1505,7 +1506,7 @@ impl<'a> Checker<'a> {
             else {
                 return;
             };
-            if class_idx >= checker.ctor_active_from {
+            if !checker.active_classes[class_idx].is_exempting {
                 let cls = &checker.active_classes[class_idx];
                 if cls.part.is_ctor() && !cls.assign_state.done {
                     checker.check_member_ctor_use(
@@ -1583,7 +1584,7 @@ impl<'a> Checker<'a> {
         for v in &mcls.static_vars {
             if let Some(ref g) = v.guard {
                 let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), here));
-                if own_sfuncs.contains(&g.name) && parent_idx >= self.ctor_active_from {
+                if own_sfuncs.contains(&g.name) && !self.active_classes[parent_idx].is_exempting {
                     let parent = &self.active_classes[parent_idx];
                     if parent.part.is_ctor()
                         && !parent.assign_state.done
@@ -1978,7 +1979,10 @@ pub(crate) fn check_core_classes_in_expr(
     enum Frame<'a> {
         RestoreScope(usize),
         ShadowLocal(FlanStringAtom),
-        SetCtorActiveFrom(usize),
+        SetExempting {
+            class_idx: Option<usize>,
+            val: bool,
+        },
         SetClassPart {
             class_idx: usize,
             part: ClassPart,
@@ -2188,7 +2192,11 @@ pub(crate) fn check_core_classes_in_expr(
         match frame {
             Frame::RestoreScope(mark) => checker.scope.restore(mark),
             Frame::ShadowLocal(name) => checker.scope.push(name, ScopeBinding::Local),
-            Frame::SetCtorActiveFrom(prev) => checker.ctor_active_from = prev,
+            Frame::SetExempting { class_idx, val } => {
+                if let Some(idx) = class_idx {
+                    checker.active_classes[idx].is_exempting = val;
+                }
+            }
             Frame::SetClassPart { class_idx, part } => {
                 checker.active_classes[class_idx].part = part;
             }
@@ -2249,7 +2257,7 @@ pub(crate) fn check_core_classes_in_expr(
                             _ => None,
                         };
                         if let Some((sup_idx, word)) = matched_mc {
-                            if parent_idx >= checker.ctor_active_from
+                            if !checker.active_classes[parent_idx].is_exempting
                                 && parent.part.is_ctor()
                                 && !parent.assign_state.done
                                 && !parent.assign_state.assigned.contains(sup_idx)
@@ -2396,10 +2404,11 @@ pub(crate) fn check_core_classes_in_expr(
                     making_var_idx: None,
                     member_of: member_of.map(|(p, _)| p),
                     in_making_static_ctor: false,
+                    is_exempting: false,
                 });
 
                 let is_member = member_of.is_some();
-                let prev_ctor_active = checker.ctor_active_from;
+                let parent = member_of.map(|(p, _)| p);
 
                 stack.push(Frame::LeaveClass {
                     scope_mark,
@@ -2408,7 +2417,10 @@ pub(crate) fn check_core_classes_in_expr(
 
                 // 7-8. static_methods & static_funcs
                 if is_member && (!cls.static_methods.is_empty() || !cls.static_funcs.is_empty()) {
-                    stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: false,
+                    });
                 }
                 for f in cls.static_funcs.iter().rev() {
                     stack.push(Frame::EnterClassPartFn {
@@ -2427,7 +2439,10 @@ pub(crate) fn check_core_classes_in_expr(
                     });
                 }
                 if is_member && (!cls.static_methods.is_empty() || !cls.static_funcs.is_empty()) {
-                    stack.push(Frame::SetCtorActiveFrom(class_idx));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: true,
+                    });
                 }
 
                 // 6. static_constructor
@@ -2460,11 +2475,17 @@ pub(crate) fn check_core_classes_in_expr(
                         let gspan =
                             opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), cspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: false,
+                            });
                         }
                         stack.push(Frame::Guard(g, gspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(class_idx));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: true,
+                            });
                         }
                     }
                 }
@@ -2475,7 +2496,10 @@ pub(crate) fn check_core_classes_in_expr(
 
                 // 2-4. instance_constructor, instance_methods, instance_funcs
                 if is_member {
-                    stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: false,
+                    });
                 }
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(Frame::EnterClassPartFn {
@@ -2500,7 +2524,10 @@ pub(crate) fn check_core_classes_in_expr(
                     cspan,
                 });
                 if is_member {
-                    stack.push(Frame::SetCtorActiveFrom(class_idx));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: true,
+                    });
                 }
 
                 // 1. instance_vars guards
@@ -2509,11 +2536,17 @@ pub(crate) fn check_core_classes_in_expr(
                         let gspan =
                             opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), cspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: false,
+                            });
                         }
                         stack.push(Frame::Guard(g, gspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(class_idx));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: true,
+                            });
                         }
                     }
                 }

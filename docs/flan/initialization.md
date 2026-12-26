@@ -133,9 +133,26 @@ a static helper function of its own only once every other instance variable
 is assigned. Its superclass expression may name a member class made before
 it at any time, since making a subclass runs none of the superclass's code.
 No name in a member class's code is an argument of the constructor, since
-it is made in the constructor's scope. The rest of its code runs when it is
-called, and may use any of the object's instance variables and helper
-functions.
+it is made in the constructor's scope. The rest of the member class's own code,
+that of its objects, its static methods, and its static helper functions, runs
+only once it may be used, and so may use any of the object's instance variables
+and helper functions.
+
+That goes for no class which is made in a member class's static initialization,
+such as a static member class of it. Such a class is ready, and may be used,
+while the member class is still being made, so _all_ of its code is held to
+the rules above, that of its methods included:
+
+```console
+$ flan --eval 'class Outer {
+  class Middle {
+    static class Inner { static public get() => n }
+    static { Inner.get() }
+  }
+  const n = 1
+}'
+(program):3:49: Cannot use instance variable `n` before it is assigned.
+```
 
 ### Readiness
 
@@ -317,7 +334,9 @@ its static initialization, is the static constructor's code, under the rules
 above: it reads only the static variables assigned before it, and uses a
 static helper function or a static member class (itself included) only once
 every other static variable is assigned. Its superclass expression may name
-a static member class made before it at any time.
+a static member class made before it at any time. The rest of its own code may
+use any of them, and none of the code of a class which its static initialization
+makes may, as for [member classes](#member-classes).
 
 ### Class readiness
 

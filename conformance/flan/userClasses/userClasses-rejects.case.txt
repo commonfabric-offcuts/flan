@@ -232,6 +232,72 @@ stderr:
 exit 1
 
 #
+# A class which a member class's static initialization makes may be used while the
+# member class is still being made, so all of its code is held to what is assigned
+# by then. The rest of the member class's own code isn't.
+#
+
+$ flan --eval 'class A { class D { static class E { public n() => ?x }; static { new E().n() } }; const x = 1 }'
+--
+stderr:
+(program):1:53: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static class E { static public n() => A.x }; static { E.n() } }; static const x = 1 }'
+--
+stderr:
+(program):1:66: Cannot use static variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static class E { static public n() { x = 1 } } }; let x; constructor() { x = 1 } }'
+--
+stderr:
+(program):1:58: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static class E { static public n() => h() } }; fn h() => 1; const x = 1 }'
+--
+stderr:
+(program):1:59: Cannot use helper function `h` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class F {}; class D { static class E { static public n() => F } }; const x = 1 }'
+--
+stderr:
+(program):1:71: Cannot use member class `F` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { static class D { static class E { public n() => D } }; static const x = 1 }'
+--
+stderr:
+(program):1:59: Cannot use static member class `D` before every static variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static class E { static class F { public n() => x } } }; const x = 1 }'
+--
+stderr:
+(program):1:69: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { static const y = (class { public n() => x }) }; const x = 1 }'
+--
+stderr:
+(program):1:61: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { class D { class E { public n() => x }; public m() => new E().n() }; const x = 1; public m() => new D().m() }; => new A().m()'
+1
+--
+
+#
 # A member class's static code is its own, though it runs as the class around it
 # is made: `class` in it is the member class, and a `super(...)` in it is outside
 # the constructor.
