@@ -668,12 +668,12 @@ fn stop(message :: String, start :: ?Int) :: void {
 }
 
 ---
-Makes the value of a literal, or stops the parse, if no value can be made of it,
-with the message of the error which making it is.
+Makes the value of a literal form. If one of its parts is invalid, this stops the
+parse with the message of the error which that causes.
 
 * args:
   * make: Makes the value.
-  * node: The node of the part which decides whether it can be made.
+  * node: The node of the part which may be invalid.
 * returns: The value.
 ---
 fn madeValue(make :: Function, node :: Pickle) {
@@ -3730,8 +3730,8 @@ fn checkNotVoid(node :: Pickle, use :: String) :: void {
 }
 
 ---
-Stops at a part of a literal which is nothing that its place takes, where it is
-`void`, or is a literal itself, so that no value could ever be made.
+Stops at an invalid part of a literal form, if the part is `void` or is itself a
+literal.
 
 * args:
   * node: The part's node.

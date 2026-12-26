@@ -428,8 +428,8 @@ impl SyntaxError {
         )
     }
 
-    /// A literal in a program, of which no value can be made whatever runs. The
-    /// error is what making it would be, `problem`, and has its message.
+    /// An impossible literal in a program: a literal form with an invalid part, where that part is
+    /// itself a literal or `void`. The message is that of the runtime error `problem`.
     #[doc(hidden)]
     pub fn impossible_literal(problem: Problem, location: SyntaxLocation) -> Self {
         let err = match RuntimeError::try_new(problem) {

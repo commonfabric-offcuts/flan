@@ -143,17 +143,18 @@ Flan extends the FVAL1 syntax of a `char` in what is between its parentheses:
 char ::= "#" "char" "(" expression ")"
 ```
 
-* It is an expression, which must give an [`int`](./Int.flan) which is a code
-  point, or a [`string`](./String.flan) or a [`symbol`](./Symbol.flan) of just
-  one: `#char(n + 1)`. One which is a literal by itself, in parentheses or not,
-  must be of such a value, and the whole is then a value, as in FVAL1:
-  `#char("a")` and `#char((@a))` are values, and `#char("ab")`, `#char(-1)`, and
-  `#char([97])` are syntax errors.
-* Any other is a call of the [intrinsics object](./Intrinsics.flan)'s method
+* The argument is an expression, whose value must be an [`int`](./Int.flan)
+  which is a code point, or a [`string`](./String.flan) or a
+  [`symbol`](./Symbol.flan) of just one: `#char(n + 1)`. Where the argument is
+  itself a literal, in parentheses or not, the whole is a value, as in FVAL1:
+  `#char("a")` and `#char((@a))` are values. An invalid literal argument is a
+  syntax error: `#char("ab")`, `#char(-1)`, `#char([97])`.
+* A form with any other argument is a call of the [intrinsics
+  object](./Intrinsics.flan)'s method
   [`.charFrom()`](./Intrinsics.flan#charfrom): `#char(n + 1)` means
   `intrinsics.charFrom(n + 1)`, but with the intrinsics object itself, as for a
-  [`pickle`](./Pickle.flan#flan-syntax). So one which gives no `char` is an
-  error when it runs, located as a call's is, at the whole `char`.
+  [`pickle`](./Pickle.flan#flan-syntax). So any other invalid argument is an
+  error at run time, located as a call's is, at the whole form.
 
 ```console
 $ flan

@@ -180,7 +180,7 @@ describe('LanguageValueParser', () => {
     ${'#char(1.0)'}           | ${'1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Float`.'}
     ${'#char(@ab)'}           | ${'1:7: A `char` must be one code point; got a `symbol` of 2 code points.'}
     ${'#char([1])'}           | ${'1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.'}
-  `('throws a syntax error for a `char` of a literal which makes none: $text', ({ text, message }) => {
+  `('throws a syntax error for a `#char()` form with an invalid literal argument: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FlanSyntaxError);
   });

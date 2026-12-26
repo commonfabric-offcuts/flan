@@ -675,16 +675,15 @@ Each of these is located at the start of the offending token.
   produces `void` there is the runtime error [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
   -- A `char` whose content is a literal `string` or `symbol` of none, or of
-  more than one. Located at it. One which a program makes as it runs is the
-  runtime error [`CharWrongLength`](#charwronglength).
+  more than one. Located at it. At run time, the same is
+  [`CharWrongLength`](#charwronglength).
 * ``Code point out of range: `<number>`.`` -- A `char` whose content is a
   literal number which is less than `0` or more than `0x10ffff`. _number_ is as
-  written, or in a program, in decimal. Located at the number. One which a
-  program makes as it runs is the runtime error
-  [`CodePointOutOfRange`](#codepointoutofrange).
+  written, or in a program, in decimal. Located at the number. At run
+  time, the same is [`CodePointOutOfRange`](#codepointoutofrange).
 * The text of a runtime error, for an [impossible
-  literal](./expressions.md#expressions): one with a part which is itself a
-  literal, or `void`, and is nothing which its place takes. Located at the part.
+  literal](./expressions.md#expressions): a literal form with an invalid part,
+  where that part is itself a literal or `void`. Located at the part.
   They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
   a `quant`, a `#hash[...]`, a `char`, or a message;
   [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a

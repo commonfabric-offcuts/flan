@@ -606,7 +606,7 @@ export class LanguageValueParser extends BaseValueParser {
    * `#hash[...]`, or after the `(` of a `char`: an expression. One which is a
    * literal by itself, of a value which the type takes there (a number, or a
    * `blob`), is that value, where the whole may be a value; and for a `char`,
-   * a literal is the `char` it makes, and one which makes none is an error. Any
+   * a literal is made into the `char`, or is an error if it is invalid. Any
    * other is the expression, whose node has its own span.
    *
    * @override

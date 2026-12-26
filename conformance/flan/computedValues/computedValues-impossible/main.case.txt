@@ -1,7 +1,6 @@
 #
-# Literals of which no value can be made, whatever runs, since a part of one is a
-# literal itself, or `void`, and is nothing which its place takes. Each is a
-# syntax error, located at that part.
+# Impossible literals: literal forms with an invalid part, where that part is
+# itself a literal or `void`. Each is a syntax error, located at the part.
 #
 
 $ flan errors.flan
@@ -205,7 +204,7 @@ exit 1
 
 #
 # An array which would be too long by what it is written with. How long an
-# expression makes it is known only as it runs.
+# expression makes it is known only at run time.
 #
 
 $ flan --eval '[hole * (4294967296)]'
@@ -376,7 +375,7 @@ stderr:
 exit 1
 
 #
-# What can be made is as it was.
+# Forms which are valid but odd are accepted.
 #
 
 $ flan possible.flan
@@ -420,7 +419,8 @@ $ flan possible.flan
 --
 
 #
-# What is no literal is an error as it runs, though it could be worked out.
+# An invalid part which is not itself a literal is an error at run time, even if the
+# text shows what its value is.
 #
 
 $ flan --eval 'stdout.printStr("x"); [...(1 + 2)]'

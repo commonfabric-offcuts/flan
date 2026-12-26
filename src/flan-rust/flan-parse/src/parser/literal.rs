@@ -399,8 +399,8 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    /// Finishes a `char`, whose content is a literal, which must be one that a
-    /// `char` can be made of, or another expression.
+    /// Finishes a `char`, given its argument. A literal argument must be a valid one, and makes the
+    /// whole a value. Any other expression makes the whole an expression.
     pub(super) fn resume_value_char(
         &mut self,
         open_pos: usize,

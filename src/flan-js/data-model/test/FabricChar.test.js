@@ -54,11 +54,11 @@ describe('FabricChar', () => {
     ['', 'nothing'], ['ab', 'two'], ['\u{1f600}a', 'a pair and one more'],
     ['\ud83d\uffff\ude00', 'a split pair, in its form with a mark'],
     ['\ud83d\ud83d', 'two halves']
-  ])('makes none of the text %j, which is %s', (text) => {
+  ])('gives `null` for the text %j, which is %s', (text) => {
     expect(FabricChar.fromTextElseNull(text)).toBeNull();
   });
 
-  test('makes none of a number which is out of range', () => {
+  test('gives `null` for a number which is out of range', () => {
     expect(FabricChar.fromIntElseNull(-1n)).toBeNull();
     expect(FabricChar.fromIntElseNull(0x110000n)).toBeNull();
     expect(FabricChar.fromIntElseNull(2n ** 100n)).toBeNull();

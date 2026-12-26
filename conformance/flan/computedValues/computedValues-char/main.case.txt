@@ -52,8 +52,8 @@ $ flan --eval 'dataFormats.flanCode.parse("#char(n)", form: @expression).payload
 --
 
 #
-# A literal in the parentheses which gives no `char` is a syntax error, located
-# at the literal, though nothing would run it.
+# A `#char(...)` form with an invalid argument which is a literal is a syntax
+# error, located at the argument, even in code which is never run.
 #
 
 $ flan --eval '#char("")'
@@ -176,8 +176,8 @@ stderr:
 exit 1
 
 #
-# Any other expression which gives none is an error when it runs, located at the
-# whole form, but an error of the expression's own at the expression.
+# Any other invalid argument is an error at run time, located at the whole form.
+# An error in evaluating the argument is located at the argument.
 #
 
 $ flan --eval '#char("abc"[..!2])'
