@@ -734,6 +734,13 @@ exit 1
 # What runs as the member class is made is the constructor's, but no statement of
 # it.
 
+$ flan --eval 'class A { const x = 1; class D extends ((fn () { x = 5; return Object })()) { }; public m() => [D, x] }; => A'
+--
+stderr:
+(program):1:50: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+--
+exit 1
+
 $ flan --eval 'class A { const x; class D { static { x = 2 } }; public m() => [D, x] }; => A'
 --
 stderr:
