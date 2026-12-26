@@ -46,6 +46,22 @@ export class MessageText {
   }
 
   /**
+   * Gets the subject of a sentence which says what is wrong with an `int`: the
+   * number in backticks, or `it` for one which does not fit in 64 bits. Such a
+   * number can have more than 100,000 digits, and no reader needs all of them.
+   *
+   * @param {bigint} value The `int`.
+   * @returns {string} The subject.
+   */
+  static intOrIt(value) {
+    const magnitude = (value < 0n) ? -value : value;
+
+    return (BigInt.asUintN(64, magnitude) === magnitude)
+      ? `\`${value}\``
+      : 'it';
+  }
+
+  /**
    * Gets the text a message shows for a list of strings, each of which it
    * quotes as itself: each string's text (see {@link #contentOf}) between
    * backticks, the texts joined as a sentence lists them, with the given

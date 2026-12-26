@@ -250,9 +250,9 @@ const ARITHMETIC_AND_CONVERSION = [
     'Cannot convert a value of class `A` to class `B`.'],
   [
     () => FlanRuntimeError.cannotConvertExactly('Float', 'Int',
-      'it is not integral'),
+      '`1.5` is not integral'),
     'NotConvertibleExactly',
-    'Cannot convert a value of class `Float` to class `Int`: it is not integral.'
+    'Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.'
   ],
   [
     () => FlanRuntimeError.cannotConvertExactly('Int', 'Float',

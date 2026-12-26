@@ -13,7 +13,7 @@ use flan_data_model::array::MAX_PIECE;
 use flan_data_model::{
     FabricArray, FabricArrayBuilder, FabricBlob, FabricChar, FormPart, IntraCompare,
     MAX_ARRAY_LENGTH, MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, PairElement, Problem,
-    QuantNumber, RuntimeError, Value, pair_element_keys,
+    QuantNumber, RuntimeError, Value, format_float, pair_element_keys,
 };
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
@@ -241,15 +241,26 @@ fn char_from_int(value: &BigInt) -> Result<RuntimeValue, RuntimeError> {
 fn as_char(
     class_name: &str,
     converted: Option<FabricChar>,
-    why: &str,
+    why: impl FnOnce() -> String,
 ) -> Result<Option<RuntimeValue>, RuntimeError> {
     match converted {
         Some(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
         None => Err(problem_err(Problem::NotConvertibleExactly {
             class_name: FlanStringAtom::from(class_name),
             to_class_name: FlanStringAtom::from("Char"),
-            why: FlanStringAtom::from(why),
+            why: FlanStringAtom::from(why()),
         })),
+    }
+}
+
+/// Returns the subject of a sentence which says what is wrong with an `int`: the number in
+/// backticks, or `it` for one which doesn't fit in 64 bits. Such a number can have more than
+/// 100,000 digits, and no reader needs all of them.
+fn int_or_it(value: &BigInt) -> String {
+    if value.bits() <= 64 {
+        format!("`{value}`")
+    } else {
+        "it".to_string()
     }
 }
 
@@ -389,7 +400,9 @@ pub(crate) fn builtin_op_as(
             Ok(Some(RuntimeValue::Data(Value::Float(f))))
         }
         (RuntimeValue::Data(Value::Int(n)), BuiltinClass::Char) => {
-            as_char("Int", FabricChar::from_int(n), "it is not a code point")
+            as_char("Int", FabricChar::from_int(n), || {
+                format!("{} is not a code point", int_or_it(n))
+            })
         }
         (RuntimeValue::Data(Value::Char(c)), BuiltinClass::Int) => {
             Ok(Some(RuntimeValue::Data(Value::int(c.code_point()))))
@@ -400,29 +413,29 @@ pub(crate) fn builtin_op_as(
         (RuntimeValue::Data(Value::Char(c)), BuiltinClass::Symbol) => {
             Ok(Some(RuntimeValue::Data(Value::symbol(c.to_text())?)))
         }
-        (RuntimeValue::Data(Value::String(s)), BuiltinClass::Char) => as_char(
-            "String",
-            FabricChar::from_text(s),
-            "it is not one code point",
-        ),
-        (RuntimeValue::Data(Value::Symbol(s)), BuiltinClass::Char) => as_char(
-            "Symbol",
-            FabricChar::from_text(s),
-            "it is not one code point",
-        ),
+        (RuntimeValue::Data(Value::String(s)), BuiltinClass::Char) => {
+            as_char("String", FabricChar::from_text(s), || {
+                format!("it is {} code points, not one", s.code_point_len())
+            })
+        }
+        (RuntimeValue::Data(Value::Symbol(s)), BuiltinClass::Char) => {
+            as_char("Symbol", FabricChar::from_text(s), || {
+                format!("it is {} code points, not one", s.code_point_len())
+            })
+        }
         (RuntimeValue::Data(Value::Float(x)), BuiltinClass::Int) => {
             if !x.is_finite() {
                 return Err(problem_err(Problem::NotConvertibleExactly {
                     class_name: FlanStringAtom::from("Float"),
                     to_class_name: FlanStringAtom::from("Int"),
-                    why: FlanStringAtom::from("it is not finite"),
+                    why: FlanStringAtom::from(format!("`{}` is not finite", format_float(*x))),
                 }));
             }
             if x.fract() != 0.0 {
                 return Err(problem_err(Problem::NotConvertibleExactly {
                     class_name: FlanStringAtom::from("Float"),
                     to_class_name: FlanStringAtom::from("Int"),
-                    why: FlanStringAtom::from("it is not integral"),
+                    why: FlanStringAtom::from(format!("`{}` is not integral", format_float(*x))),
                 }));
             }
             let n = f64_integral_to_bigint(*x);
@@ -580,6 +593,13 @@ fn bigint_to_f64_exact(n: &BigInt) -> Result<f64, RuntimeError> {
     if n.sign() == Sign::NoSign {
         return Ok(0.0);
     }
+    let too_large = || {
+        problem_err(Problem::NotConvertibleExactly {
+            class_name: FlanStringAtom::from("Int"),
+            to_class_name: FlanStringAtom::from("Float"),
+            why: FlanStringAtom::from(format!("{} is too large to be exact", int_or_it(n))),
+        })
+    };
     let abs = if n.sign() == Sign::Minus {
         -n
     } else {
@@ -587,20 +607,12 @@ fn bigint_to_f64_exact(n: &BigInt) -> Result<f64, RuntimeError> {
     };
     let bits = abs.bits();
     if bits > 1024 {
-        return Err(problem_err(Problem::NotConvertibleExactly {
-            class_name: FlanStringAtom::from("Int"),
-            to_class_name: FlanStringAtom::from("Float"),
-            why: FlanStringAtom::from("it is too large to be exact"),
-        }));
+        return Err(too_large());
     }
     if bits > 53 {
         let trailing = abs.trailing_zeros().unwrap_or(0);
         if bits - trailing > 53 {
-            return Err(problem_err(Problem::NotConvertibleExactly {
-                class_name: FlanStringAtom::from("Int"),
-                to_class_name: FlanStringAtom::from("Float"),
-                why: FlanStringAtom::from("it is too large to be exact"),
-            }));
+            return Err(too_large());
         }
     }
     let shift = bits.saturating_sub(53);
@@ -612,11 +624,7 @@ fn bigint_to_f64_exact(n: &BigInt) -> Result<f64, RuntimeError> {
         val = -val;
     }
     if !val.is_finite() {
-        return Err(problem_err(Problem::NotConvertibleExactly {
-            class_name: FlanStringAtom::from("Int"),
-            to_class_name: FlanStringAtom::from("Float"),
-            why: FlanStringAtom::from("it is too large to be exact"),
-        }));
+        return Err(too_large());
     }
     Ok(val)
 }

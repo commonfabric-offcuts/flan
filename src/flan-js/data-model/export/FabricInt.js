@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricChar } from '#x/FabricChar';
@@ -313,7 +314,8 @@ export class FabricInt extends BaseFabricValue {
 
     if (!(Number.isFinite(result) && (BigInt(result) === value))) {
       throw FlanRuntimeError.cannotConvertExactly(
-        this.className, 'Float', 'it is too large to be exact');
+        this.className, 'Float',
+        `${MessageText.intOrIt(value)} is too large to be exact`);
     }
 
     return new FabricFloat(result);

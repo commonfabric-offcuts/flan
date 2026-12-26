@@ -139,11 +139,13 @@ describe('FabricChar', () => {
 
     test('throws for what is not one code point', () => {
       expect(() => as(int(-1), 'Char')).toThrow('Cannot convert a value of'
-        + ' class `Int` to class `Char`: it is not a code point.');
+        + ' class `Int` to class `Char`: `-1` is not a code point.');
       expect(() => as(str('ab'), 'Char')).toThrow('Cannot convert a value of'
-        + ' class `String` to class `Char`: it is not one code point.');
+        + ' class `String` to class `Char`: it is 2 code points, not one.');
       expect(() => as(sym(''), 'Char')).toThrow('Cannot convert a value of'
-        + ' class `Symbol` to class `Char`: it is not one code point.');
+        + ' class `Symbol` to class `Char`: it is 0 code points, not one.');
+      expect(() => as(str('\u{1f600}\ud83d'), 'Char')).toThrow('Cannot convert a'
+        + ' value of class `String` to class `Char`: it is 2 code points, not one.');
     });
   });
 });

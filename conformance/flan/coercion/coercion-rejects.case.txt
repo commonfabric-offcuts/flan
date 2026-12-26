@@ -8,28 +8,42 @@
 $ fvi --no-read '1.5 as Int'
 --
 stderr:
-(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.
 --
 exit 1
 
 $ fvi --no-read 'nan as Int'
 --
 stderr:
-(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not finite.
+(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: `nan` is not finite.
 --
 exit 1
 
 $ fvi --no-read -- '-infinity as Int'
 --
 stderr:
-(program):1:1-16: Cannot convert a value of class `Float` to class `Int`: it is not finite.
+(program):1:1-16: Cannot convert a value of class `Float` to class `Int`: `-infinity` is not finite.
 --
 exit 1
 
 $ fvi --no-read '9007199254740993 as Float'
 --
 stderr:
-(program):1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+(program):1:1-25: Cannot convert a value of class `Int` to class `Float`: `9007199254740993` is too large to be exact.
+--
+exit 1
+
+$ fvi --no-read '(-(2 ** 64) + 1) as Float'
+--
+stderr:
+(program):1:1-25: Cannot convert a value of class `Int` to class `Float`: `-18446744073709551615` is too large to be exact.
+--
+exit 1
+
+$ fvi --no-read '(2 ** 64 + 1) as Float'
+--
+stderr:
+(program):1:1-22: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
 --
 exit 1
 

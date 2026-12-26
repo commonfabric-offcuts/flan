@@ -199,28 +199,28 @@ exit 1
 $ flan --eval '#char("abc"[..!2])'
 --
 stderr:
-(program):1:1-18: Cannot convert a value of class `String` to class `Char`: it is not one code point.
+(program):1:1-18: Cannot convert a value of class `String` to class `Char`: it is 2 code points, not one.
 --
 exit 1
 
 $ flan --eval '#char([@ab][0])'
 --
 stderr:
-(program):1:1-15: Cannot convert a value of class `Symbol` to class `Char`: it is not one code point.
+(program):1:1-15: Cannot convert a value of class `Symbol` to class `Char`: it is 2 code points, not one.
 --
 exit 1
 
 $ flan --eval '1; #char(1 - 2)'
 --
 stderr:
-(program):1:4-15: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+(program):1:4-15: Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point.
 --
 exit 1
 
 $ flan --eval '#char(-(1))'
 --
 stderr:
-(program):1:1-11: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+(program):1:1-11: Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point.
 --
 exit 1
 
@@ -248,7 +248,7 @@ exit 1
 $ flan --eval '[1, #char(1 - 2)]'
 --
 stderr:
-(program):1:5-16: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+(program):1:5-16: Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point.
 --
 exit 1
 
@@ -281,14 +281,14 @@ exit 1
 $ flan as.flan
 a true
 􏿿 true
-Cannot convert a value of class `Int` to class `Char`: it is not a code point. true
-Cannot convert a value of class `Int` to class `Char`: it is not a code point. true
+Cannot convert a value of class `Int` to class `Char`: `1114112` is not a code point. true
+Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point. true
 a true
-Cannot convert a value of class `String` to class `Char`: it is not one code point. true
-Cannot convert a value of class `String` to class `Char`: it is not one code point. true
+Cannot convert a value of class `String` to class `Char`: it is 0 code points, not one. true
+Cannot convert a value of class `String` to class `Char`: it is 2 code points, not one. true
 a true
-Cannot convert a value of class `Symbol` to class `Char`: it is not one code point. true
-Cannot convert a value of class `Symbol` to class `Char`: it is not one code point. true
+Cannot convert a value of class `Symbol` to class `Char`: it is 0 code points, not one. true
+Cannot convert a value of class `Symbol` to class `Char`: it is 2 code points, not one. true
 a true
 Cannot convert a value of class `Float` to class `Char`. true
 Cannot convert a value of class `Null` to class `Char`. true

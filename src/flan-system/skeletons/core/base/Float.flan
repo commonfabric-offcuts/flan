@@ -528,7 +528,7 @@ export final class Float extends Value {
   > 4.0 as Int
   4
   > 2.7 as Int
-  (entry #2):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+  (entry #2):1:1-10: Cannot convert a value of class `Float` to class `Int`: `2.7` is not integral.
   > (2.7).round() as Int
   3
   ```

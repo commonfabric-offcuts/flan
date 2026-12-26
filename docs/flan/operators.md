@@ -535,7 +535,7 @@ $ flan
 > (2 as Float) / 4.0
 0.5
 > 1.5 as Int
-(entry #5):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(entry #5):1:1-10: Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.
 > "5" as Int
 (entry #6):1:1-10: Cannot convert a value of class `String` to class `Int`.
 > "foo" as Symbol

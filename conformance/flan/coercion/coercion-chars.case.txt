@@ -18,14 +18,14 @@ $ fvi --no-read --write-format=compact '["a", "\n", "😀", "\u{d800}", "\u{ffff
 $ flan --eval '(-1) as Char'
 --
 stderr:
-(program):1:1-12: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+(program):1:1-12: Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point.
 --
 exit 1
 
 $ flan --eval '0x110000 as Char'
 --
 stderr:
-(program):1:1-16: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+(program):1:1-16: Cannot convert a value of class `Int` to class `Char`: `1114112` is not a code point.
 --
 exit 1
 
@@ -39,35 +39,35 @@ exit 1
 $ flan --eval '"" as Char'
 --
 stderr:
-(program):1:1-10: Cannot convert a value of class `String` to class `Char`: it is not one code point.
+(program):1:1-10: Cannot convert a value of class `String` to class `Char`: it is 0 code points, not one.
 --
 exit 1
 
 $ flan --eval '"ab" as Char'
 --
 stderr:
-(program):1:1-12: Cannot convert a value of class `String` to class `Char`: it is not one code point.
+(program):1:1-12: Cannot convert a value of class `String` to class `Char`: it is 2 code points, not one.
 --
 exit 1
 
 $ flan --eval '"\u{d83d, de00}" as Char'
 --
 stderr:
-(program):1:1-24: Cannot convert a value of class `String` to class `Char`: it is not one code point.
+(program):1:1-24: Cannot convert a value of class `String` to class `Char`: it is 2 code points, not one.
 --
 exit 1
 
 $ flan --eval '@ab as Char'
 --
 stderr:
-(program):1:1-11: Cannot convert a value of class `Symbol` to class `Char`: it is not one code point.
+(program):1:1-11: Cannot convert a value of class `Symbol` to class `Char`: it is 2 code points, not one.
 --
 exit 1
 
 $ flan --eval '@"" as Char'
 --
 stderr:
-(program):1:1-11: Cannot convert a value of class `Symbol` to class `Char`: it is not one code point.
+(program):1:1-11: Cannot convert a value of class `Symbol` to class `Char`: it is 0 code points, not one.
 --
 exit 1
 

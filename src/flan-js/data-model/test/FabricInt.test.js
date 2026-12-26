@@ -349,13 +349,14 @@ describe('FabricInt', () => {
     });
 
     test.each`
-    value
-    ${(2n ** 53n) + 1n}
-    ${-(2n ** 53n) - 1n}
-    ${2n ** 1024n}
-    `('refuses `$value`, which a `float` does not hold exactly', ({ value }) => {
+    value                | what
+    ${(2n ** 53n) + 1n}  | ${'`9007199254740993`'}
+    ${-(2n ** 53n) - 1n} | ${'`-9007199254740993`'}
+    ${2n ** 1024n}       | ${'it'}
+    `('refuses `$value`, which a `float` does not hold exactly', ({ value, what }) => {
       expect(() => /** @type {*} */ (new FabricInt(value))['_model_op as'](FLOAT))
-        .toThrow('Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.');
+        .toThrow('Cannot convert a value of class `Int` to class `Float`: '
+          + `${what} is too large to be exact.`);
     });
 
     test('gives no answer (`null`) for any other class', () => {

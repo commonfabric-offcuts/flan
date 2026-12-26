@@ -55,3 +55,18 @@ describe('visibleOf()', () => {
     expect(MessageText.visibleOf(text)).toBe(expected);
   });
 });
+
+describe('intOrIt()', () => {
+  test.each`
+    value                  | expected
+    ${0n}                  | ${'`0`'}
+    ${-1n}                 | ${'`-1`'}
+    ${(2n ** 64n) - 1n}    | ${'`18446744073709551615`'}
+    ${-(2n ** 64n) + 1n}   | ${'`-18446744073709551615`'}
+    ${2n ** 64n}           | ${'it'}
+    ${-(2n ** 64n)}        | ${'it'}
+    ${2n ** 100000n}       | ${'it'}
+  `('gives $expected for an `int`', ({ value, expected }) => {
+    expect(MessageText.intOrIt(value)).toBe(expected);
+  });
+});

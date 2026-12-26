@@ -153,10 +153,11 @@ describe('FabricFloat', () => {
 
     test.each`
     value        | why
-    ${0.5}       | ${'it is not integral'}
-    ${NaN}       | ${'it is not finite'}
-    ${Infinity}  | ${'it is not finite'}
-    ${-Infinity} | ${'it is not finite'}
+    ${0.5}       | ${'`0.5` is not integral'}
+    ${-1.5e-9}   | ${'`-1.5e-9` is not integral'}
+    ${NaN}       | ${'`nan` is not finite'}
+    ${Infinity}  | ${'`infinity` is not finite'}
+    ${-Infinity} | ${'`-infinity` is not finite'}
     `('refuses `$value`', ({ value, why }) => {
       expect(() => /** @type {*} */ (new FabricFloat(value))['_model_op as'](INT))
         .toThrow(`Cannot convert a value of class \`Float\` to class \`Int\`: ${why}.`);
