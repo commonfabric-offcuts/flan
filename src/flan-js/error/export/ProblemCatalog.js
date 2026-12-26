@@ -1040,13 +1040,19 @@ export class ProblemCatalog {
         () => 'Cannot print a string with an unpaired surrogate.'],
 
       ['VariableNotAssigned',
-        'reference:string memberClass?:boolean static?:boolean',
+        'reference:string assignment?:boolean memberClass?:boolean'
+          + ' static?:boolean',
         (f) => {
           const isClass = f.memberClass === true;
           const side    = (f.static === true) ? 'static' : 'instance';
           const word    = isClass
             ? `${(f.static === true) ? 'static ' : ''}member class`
             : `${side} variable`;
+
+          if (f.assignment === true) {
+            return `Cannot assign ${word} \`${shown(f.reference)}\` before it`
+              + ' is initialized.';
+          }
 
           return `Cannot use ${word} \`${shown(f.reference)}\` before it is`
             + ` ${isClass ? 'made' : 'assigned'}.`;

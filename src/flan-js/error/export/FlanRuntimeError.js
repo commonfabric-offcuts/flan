@@ -1913,19 +1913,22 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A read of a variable of a user-defined class before the class's
-   * construction (or static initialization) has assigned it. It ends the run
-   * (see `ProblemCatalog.endsRun()`).
+   * construction (or static initialization) has assigned it, or an assignment
+   * of it by other code before then. It ends the run (see
+   * `ProblemCatalog.endsRun()`).
    *
    * @param {string} reference The reference to the variable, as a program
    *   writes it.
    * @param {boolean} isStatic Whether it is a static variable.
    * @param {boolean} isMemberClass Whether it is a member class's name, which
    *   is assigned as the member class is made.
+   * @param {boolean} isSet Whether it is an assignment, and not a read.
    * @returns {FlanRuntimeError} The error.
    */
-  static variableNotAssigned(reference, isStatic, isMemberClass) {
+  static variableNotAssigned(reference, isStatic, isMemberClass, isSet) {
     return FlanRuntimeError.ofProblem('VariableNotAssigned', {
       reference,
+      ...(isSet ? { assignment: true } : {}),
       ...(isMemberClass ? { memberClass: true } : {}),
       ...(isStatic ? { static: true } : {})
     });

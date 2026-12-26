@@ -39,17 +39,19 @@ export class Unassigned {
   //
 
   /**
-   * Makes the error for a read of the variable, which ends the run.
+   * Makes the error for a read of the variable, or an assignment of it by what
+   * is not to give it its first value, which ends the run.
    *
    * @param {string} name The variable's name.
-   * @param {?FlanSpan} span The span of the read, or
-   *   `null` if it has none.
+   * @param {?FlanSpan} span The span of the read or the assignment, or `null`
+   *   if it has none.
+   * @param {boolean} [isSet] Whether it is an assignment (`false` by default).
    * @returns {*} The error.
    */
-  errorOf(name, span) {
+  errorOf(name, span, isSet = false) {
     return FlanRuntimeError.withSpan(
       FlanRuntimeError.variableNotAssigned(VarRef.referenceTextOf(name),
-        this.#isStatic, this.#isMemberClass),
+        this.#isStatic, this.#isMemberClass, isSet),
       span);
   }
 

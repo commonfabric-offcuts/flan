@@ -30,7 +30,7 @@ export class VarSetExec {
    * @type {'localValue'|'localCell'|'guardedLocalCell'|'checkedLocalCell'
    *   |'initGuardedLocalCell'|'captureCell'|'guardedCaptureCell'
    *   |'checkedCaptureCell'|'initGuardedCaptureCell'
-   *   |'bindPendingGuardedCaptureCell'|'slotCheckedCaptureCell'
+   *   |'slotCheckedCaptureCell'
    *   |'external'|'notMutable'}
    * How the target binding is written.
    */
@@ -64,6 +64,12 @@ export class VarSetExec {
   #use;
 
   /**
+   * @type {boolean} Whether this is an assignment of a class's variable by the
+   * class's constructor (or static constructor).
+   */
+  #mayInit;
+
+  /**
    * @type {?ExpressionExec} The guard expression to evaluate and check a
    * `const` class member's initializer against, or `null` for none.
    */
@@ -93,8 +99,9 @@ export class VarSetExec {
    * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
    * @param {?string} [use] What the value is for, with its article, in the
-   *   error for an expression which produces none, or `null` (the default)
-   *   for an assignment's.
+   *   error for an expression which produces none, given for an assignment of
+   *   a class's variable by the class's constructor (or static constructor); or
+   *   `null` (the default) for any other.
    * @param {?ExpressionExec} [guard] The translated guard expression for a
    *   guarded class member's initializer, or `null` (the default) for none.
    * @param {?FlanSpan} [checkSpan] The span to report a guard check error with
@@ -102,12 +109,9 @@ export class VarSetExec {
    *   `null` (the default) to use `span`.
    * @param {number} [guardSlot] Hidden local slot holding a pre-evaluated
    *   guard for a guarded `const` class member, or `-1` (the default) for none.
-   * @param {boolean} [pendingGuardedArg] Whether this is a constructor
-   *   argument's synthetic binding into a deferred guarded `let` member cell
-   *   before its declaration runs (`false` by default).
    */
   constructor(name, slotRef, expr, span, opt = false, use = null, guard = null,
-      checkSpan = null, guardSlot = -1, pendingGuardedArg = false) {
+      checkSpan = null, guardSlot = -1) {
     this.#name      = name;
     this.#slot      = slotRef.slot;
     this.#varOpt    = slotRef.opt;
@@ -115,6 +119,7 @@ export class VarSetExec {
     this.#span      = span;
     this.#opt       = opt;
     this.#use       = use ?? VarSetExec.#VALUE_USE;
+    this.#mayInit   = (use !== null);
     this.#guard     = guard;
     this.#guardSlot = guardSlot;
     this.#checkSpan = checkSpan ?? span;
@@ -140,8 +145,6 @@ export class VarSetExec {
         this.#kind = slotRef.guarded
           ? 'initGuardedCaptureCell'
           : 'checkedCaptureCell';
-      } else if (pendingGuardedArg && slotRef.guarded) {
-        this.#kind = 'bindPendingGuardedCaptureCell';
       } else {
         this.#kind = slotRef.guarded ? 'guardedCaptureCell' : 'captureCell';
       }
@@ -224,11 +227,6 @@ export class VarSetExec {
           break;
         }
 
-        case 'bindPendingGuardedCaptureCell': {
-          this.#bindPendingGuardedCell(frame.captures[this.#slot], frame);
-          break;
-        }
-
         case 'slotCheckedCaptureCell': {
           this.#assignSlotCheckedCell(frame.captures[this.#slot], frame);
           break;
@@ -280,12 +278,34 @@ export class VarSetExec {
    * @param {ExecFrame} frame The activation frame.
    */
   #assignCell(cell, frame) {
+    let value;
+
     if (this.#opt && cell.opt) {
-      cell.value = this.#expr.evaluateElseNull(frame);
+      value = this.#expr.evaluateElseNull(frame);
     } else {
       const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
 
-      cell.value = Evaluation.valueOf(this.#expr, frame, use);
+      value = Evaluation.valueOf(this.#expr, frame, use);
+    }
+
+    this.#checkAssignable(cell);
+    cell.value = value;
+  }
+
+  /**
+   * Checks that a cell is not a class's variable which has not been assigned,
+   * unless this is an assignment by the class's constructor, which may give it
+   * its first value.
+   *
+   * @param {Cell|GuardedCell} cell The cell.
+   */
+  #checkAssignable(cell) {
+    if (!this.#mayInit) {
+      const unassigned = cell.unassigned;
+
+      if (unassigned !== null) {
+        throw unassigned.errorOf(this.#name, this.#span, true);
+      }
     }
   }
 
@@ -307,6 +327,7 @@ export class VarSetExec {
       value = Evaluation.valueOf(this.#expr, frame, use);
     }
 
+    this.#checkAssignable(cell);
     cell.setChecked(value, this.#checkSpan);
   }
 
@@ -341,28 +362,6 @@ export class VarSetExec {
     }
 
     cell.initWithValue(guard, value, this.#checkSpan);
-  }
-
-  /**
-   * Stores a constructor argument's value on a deferred {@link GuardedCell}
-   * before its declaration runs (checked when `MemberGuardExec.initCell` sets
-   * the guard).
-   *
-   * @param {GuardedCell} cell The deferred guarded cell.
-   * @param {ExecFrame} frame The activation frame.
-   */
-  #bindPendingGuardedCell(cell, frame) {
-    let value;
-
-    if (this.#opt && cell.opt) {
-      value = this.#expr.evaluateElseNull(frame);
-    } else {
-      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
-
-      value = Evaluation.valueOf(this.#expr, frame, use);
-    }
-
-    cell.bindPendingArg(value);
   }
 
   /**
