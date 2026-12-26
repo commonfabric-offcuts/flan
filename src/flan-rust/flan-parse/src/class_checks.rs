@@ -395,8 +395,10 @@ struct ActiveClass<'a> {
     making_var_idx: Option<usize>,
     member_of: Option<usize>,
     in_making_static_ctor: bool,
-    /// Whether the walk is in what of a member class of this one's code does not
-    /// run as the member class is made, and so may use any of this one's.
+    /// Whether the walk is in a part of a member class of this one to which the
+    /// checks of what this one's constructor has assigned do not apply: its own
+    /// code which does not run as it is made; or a guard of one of its static
+    /// variables or functions, which `check_member_class_guards_for_outer` checks.
     is_exempting: bool,
 }
 
@@ -1507,17 +1509,13 @@ impl<'a> Checker<'a> {
             else {
                 return;
             };
-            if !checker.active_classes[class_idx].is_exempting {
-                let cls = &checker.active_classes[class_idx];
-                if cls.part.is_ctor() && !cls.assign_state.done {
-                    checker.check_member_ctor_use(
-                        class_idx,
-                        kind,
-                        &g.name,
-                        gspan,
-                        NodePtr::VarRef(g),
-                    );
-                }
+            // A use of a class further out is found as the walk reaches it.
+            if class_idx != parent_idx {
+                return;
+            }
+            let cls = &checker.active_classes[class_idx];
+            if cls.part.is_ctor() && !cls.assign_state.done {
+                checker.check_member_ctor_use(class_idx, kind, &g.name, gspan, NodePtr::VarRef(g));
             }
         };
 
@@ -1592,7 +1590,7 @@ impl<'a> Checker<'a> {
         for v in &mcls.static_vars {
             if let Some(ref g) = v.guard {
                 let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), here));
-                if own_sfuncs.contains(&g.name) && !self.active_classes[parent_idx].is_exempting {
+                if own_sfuncs.contains(&g.name) {
                     let parent = &self.active_classes[parent_idx];
                     if parent.part.is_ctor()
                         && !parent.assign_state.done
@@ -2016,6 +2014,7 @@ pub(crate) fn check_core_classes_in_expr(
         },
         EnterClassBody {
             cls: &'a CoreClass,
+            class_id: usize,
             cspan: Option<&'a Span>,
             member_of: Option<(usize, usize)>,
         },
@@ -2236,8 +2235,13 @@ pub(crate) fn check_core_classes_in_expr(
                 member_of,
             } => {
                 let cspan = opt_span_or(cls.span.as_ref(), where_span);
+                // It is numbered before what is in its superclass expression, since
+                // the first class's error is the one reported.
+                let class_id = checker.errors.len();
+                checker.errors.push(None);
                 stack.push(Frame::EnterClassBody {
                     cls,
+                    class_id,
                     cspan,
                     member_of,
                 });
@@ -2266,8 +2270,7 @@ pub(crate) fn check_core_classes_in_expr(
                             _ => None,
                         };
                         if let Some((sup_idx, word)) = matched_mc {
-                            if !checker.active_classes[parent_idx].is_exempting
-                                && parent.part.is_ctor()
+                            if parent.part.is_ctor()
                                 && !parent.assign_state.done
                                 && !parent.assign_state.assigned.contains(sup_idx)
                             {
@@ -2300,15 +2303,13 @@ pub(crate) fn check_core_classes_in_expr(
             }
             Frame::EnterClassBody {
                 cls,
+                class_id,
                 cspan,
                 member_of,
             } => {
                 if let Some((parent_idx, _)) = member_of {
                     checker.check_member_class_guards_for_outer(cls, parent_idx, cspan);
                 }
-
-                let class_id = checker.errors.len();
-                checker.errors.push(None);
 
                 let ivar_indices: HashMap<&FlanStringAtom, usize> = cls
                     .instance_vars

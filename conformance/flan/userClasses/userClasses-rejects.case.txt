@@ -298,6 +298,56 @@ $ flan --eval 'class A { class D { class E { public n() => x }; public m() => ne
 --
 
 #
+# A member class's static methods are of that rest, and what follows the class is
+# not; nor is a guard of one of its static variables.
+#
+
+$ flan --eval 'class A { class D { static public n() => x }; const x = 1; public m() => [D, x].length }; => new A().m()'
+2
+--
+
+$ flan --eval 'class A { class D { static public n() => x }; const y = D.n(); const x = 1; public m() => [y, D] }; => new A().m()'
+--
+stderr:
+(program):1:57: Cannot use member class `D` before every instance variable is assigned.
+--
+exit 1
+
+$ flan --eval 'class A { let x; class D { public n() { x = 3 } }; constructor() { x = 1 }; public m() => [D, x].length }; => new A().m()'
+2
+--
+
+$ flan --eval 'class A { const x; class D { unused class E { unused static const y :: x = 1 } }; constructor() { x = Int }; public m() => [D, x].length }; => new A().m()'
+2
+--
+
+$ flan --eval 'class A { class D { unused static const y :: D = 1 }; const x = Int; public m() => [D, x] }; => new A().m()'
+--
+stderr:
+(program):1:46: Cannot use member class `D` before every instance variable is assigned.
+--
+exit 1
+
+#
+# The error reported is that of the first class which has one, and not of a class
+# in its superclass expression.
+#
+
+$ flan --eval 'class A extends (class { let b }) { let c }; => A'
+--
+stderr:
+(program):1:37: Instance variable `c` has no initializer, and no constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { const x = (class { class D { public m(a :: x) => a; const y = x } }) }; => A'
+--
+stderr:
+(program):1:73: Cannot use instance variable `x` before it is assigned.
+--
+exit 1
+
+#
 # A member class's static code is its own, though it runs as the class around it
 # is made: `class` in it is the member class, and a `super(...)` in it is outside
 # the constructor.
