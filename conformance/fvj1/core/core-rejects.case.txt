@@ -562,6 +562,29 @@ stderr:
 exit 1
 
 #
+# A value which is wrong, and then something after it: the value is first, so it
+# is the error.
+#
+
+reject-value-first.fvj1:
+fvj1:{"/hole":2}}
+-- no-newline
+
+$ fvi --read-format=fvj1:whole-file < reject-value-first.fvj1
+--
+stderr:
+(stdin):1:7: `/hole` must be an array element.
+--
+exit 1
+
+$ fvi --no-read 'dataFormats.fvj1.parse("fvj1:-0 €")'
+--
+stderr:
+(text):1:6: Negative zero must be written as `SpecialNumber@1`.
+--
+exit 1
+
+#
 # A key a message quotes is shown as a message shows a string, its content as
 # a string literal writes it, without the quotes, and with every character
 # which is not graphic in a `\u{...}` escape: here an escape character, a C1

@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 
 import { HostByteCodec } from '#p/HostByteCodec';
 import { PortableByteCodec } from '#p/PortableByteCodec';
@@ -125,34 +126,16 @@ export class Base64Url {
 
   /**
    * Gets the length of a text as the rules of base64url count it: in code
-   * points, a lone surrogate counting as one, as a string's length is
-   * counted. That is its count of UTF-16 code units unless it holds a
-   * character outside the Basic Multilingual Plane, which no valid text does;
-   * so only what says why a text is not valid needs this, and a decoder does
-   * not.
+   * points, as a string's length is. That is its count of UTF-16 code units
+   * unless it holds a character outside the Basic Multilingual Plane or a split
+   * surrogate pair (see `FlanText`), which no valid text does; so only what
+   * says why a text is not valid needs this, and a decoder does not.
    *
    * @param {string} text The text.
    * @returns {number} Its length, in code points.
    */
   static lengthOf(text) {
-    const length = text.length;
-    let   pairs  = 0;
-
-    for (let i = 0; i < (length - 1); i++) {
-      const c = text.charCodeAt(i);
-
-      if ((c >= 0xd800) && (c <= 0xdbff)) {
-        const next = text.charCodeAt(i + 1);
-
-        if ((next >= 0xdc00) && (next <= 0xdfff)) {
-          // A surrogate pair, one code point.
-          pairs++;
-          i++;
-        }
-      }
-    }
-
-    return length - pairs;
+    return FlanText.lengthOf(text);
   }
 
   /**

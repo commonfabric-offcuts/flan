@@ -1,0 +1,46 @@
+// Halves of a surrogate pair which come together are never the pair, however
+// they come to be next to each other, and however long the strings are.
+const high = "\u{d83d}"
+const low  = "\u{de00}"
+
+/** Puts so many letters before and after a text, and indexes the result. */
+fn padded(text, before, after) {
+  let x = "x"
+
+  while (x.length < 2000) { x = `${x}${x}` }
+
+  const result = `${x[0..!before]}😀${text}😀${x[0..!after]}`
+
+  // What is done to a string which has been looked into may go another way.
+  unused const look = result[1]
+
+  => result
+}
+
+fn check(name, before, after) {
+  const count  = before.length
+  const joined = [
+    `${before}${after}`,
+    before.concat(after),
+    before.append(low).concat(after[1..]),
+    before[0..!count - 1].concat(`${high}${after}`)
+  ]
+
+  stdout.printStr(`${name}: ${joined.map(fn (-, s) => [
+    s.length - count - after.length,
+    s[count - 1] == high,
+    s[count] == low,
+    s[count - 1..count] == "😀",
+    [?s.locateSeq("😀", from: count - 1)] == [?after.locateSeq("😀")].map(
+      fn (-, at) => at + count),
+    s == joined[0]
+  ])}\n`)
+}
+
+const start = padded("", 5, 3)
+const long  = padded("", 1500, 1200)
+
+check("short", `${start}${high}`, `${low}${start}`)
+check("long", `${long}${high}`, `${low}${long}`)
+check("long, then short", `${long}${high}`, `${low}😀`)
+check("short, then long", `😀${high}`, `${low}${long}`)

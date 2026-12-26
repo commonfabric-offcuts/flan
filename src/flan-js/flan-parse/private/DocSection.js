@@ -261,8 +261,12 @@ export class DocSection {
    */
   static #PREFIX_REGEX = /^(?:\.\.\.:?|:\??|\?)[\t ]*/;
 
-  /** @type {RegExp} A name written `#ident("...")`. */
-  static #IDENT_FORM_REGEX = /^#ident[\t ]*\([\t ]*"(?:[^"\\]|\\.)*"[\t ]*\)/;
+  /**
+   * @type {RegExp} A name written `#ident("...")`. (Under the `s` flag, a `\`
+   * may be before U+2028 or U+2029 too.)
+   */
+  static #IDENT_FORM_REGEX =
+    /^#ident[\t ]*\([\t ]*"(?:[^"\\]|\\.)*"[\t ]*\)/s;
 
   /**
    * Reads the section of a doc comment's text, if it has one, and checks

@@ -468,7 +468,7 @@ impl<'a> Parser<'a> {
                 if at_top && self.at_program_start && doc.blank_line_after && !doc.end_after {
                     self.at_program_start = false;
                     if self.keep_docs {
-                        self.file_doc = Some(FlanStringAtom::from(doc.text));
+                        self.file_doc = Some(doc.text);
                     }
                     continue;
                 }
@@ -634,7 +634,7 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let decl_doc = if self.keep_docs {
-                        doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                        doc_tok.map(|(d, _)| d.text)
                     } else {
                         None
                     };
@@ -659,7 +659,7 @@ impl<'a> Parser<'a> {
                 }
 
                 let decl_doc = if self.keep_docs {
-                    doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                    doc_tok.map(|(d, _)| d.text)
                 } else {
                     None
                 };
@@ -703,7 +703,7 @@ impl<'a> Parser<'a> {
             let is_class_start = first.is_word(self.src(), "final")
                 || (first.is_word(self.src(), "class") && !self.class_side_ahead());
             let class_doc = if is_class_start && self.keep_docs {
-                doc_tok.take().map(|(d, _)| FlanStringAtom::from(d.text))
+                doc_tok.take().map(|(d, _)| d.text)
             } else {
                 None
             };
