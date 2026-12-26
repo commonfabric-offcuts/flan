@@ -1,0 +1,25 @@
+#
+# A long string which is made by joining others is as one made at once is, in
+# whatever goes through all of it: the formats, templates, hashes, and the
+# string's own methods. The parts are of text with an emoji and without, by
+# turns, and each has been indexed.
+#
+
+$ flan joined.flan
+[" ","􏿿","吾","é"] 輩 5100 true
+[true,true,true,true,true,true,true,true,true,true,true,true,true,true]
+--
+
+#
+# The halves of a surrogate pair stay two code points, in each way to join the
+# strings which they are in, long or short. For each way: how much longer the
+# result is than the two, whether each half is where it should be, whether they
+# are the pair, whether the next pair is found, and whether the ways agree.
+#
+
+$ flan halves.flan
+short: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true]]
+long: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true]]
+long, then short: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true]]
+short, then long: [[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true],[0,true,true,false,true,true]]
+--

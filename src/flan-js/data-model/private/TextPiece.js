@@ -238,7 +238,9 @@ export class TextPiece {
    * @returns {number} The count.
    */
   static textLengthBound(tree) {
-    return tree.length + TextPiece.TREES.sizeOf(tree);
+    return (typeof tree === 'string')
+      ? tree.length
+      : (tree.length + TextPiece.TREES.sizeOf(tree));
   }
 
   /**

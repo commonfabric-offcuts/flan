@@ -1,7 +1,7 @@
 /**
  * When a part of an immutable typed array, taken for a slice of a value, shares
  * the array's storage, and when it is a copy. It is for the pieces of a `blob`,
- * and for a string which is held as an array of its code points.
+ * and for those of a string which are runs of code points.
  *
  * A program which goes through a string or a `blob` by taking the rest of it
  * again and again (`x = x[1..]`) should not copy all the rest each time. So a
