@@ -98,7 +98,8 @@ export class CharProgramGenerator extends BaseGenerator {
   static #CHARS = Object.freeze([
     'c', '#char("a")', '#char("b")', '#char("B")', '#char(0)',
     '#char("\\n")', '#char("\u{1f600}")', '#char("\\u{d83d}")',
-    '#char("\\u{de00}")', '#char("\\u{ffff}")', '#char(0x10ffff)'
+    '#char("\\u{de00}")', '#char("\\u{ffff}")', '#char(0x10ffff)',
+    's[0]', 's[1]', 's[2]'
   ]);
 
   /**
@@ -121,7 +122,7 @@ export class CharProgramGenerator extends BaseGenerator {
 
   /** @type {ReadonlyArray<string>} The texts, some of one code point. */
   static #TEXTS = Object.freeze([
-    's', 's[0]', 's[1]', 's[2]', '""', '"a"', '"ab"', '"\\u{d83d, de00}"',
+    's', 's[..0]', 's[1..1]', 's[2..]', '""', '"a"', '"ab"', '"\\u{d83d, de00}"',
     '"\\u{ffff}"', '@a', '@ab', '@"\\u{de00}"'
   ]);
 
@@ -181,6 +182,8 @@ export class CharProgramGenerator extends BaseGenerator {
       ])}(${char()})`,
       () => `[${char()}, 1, ${next()}].locate(${next()})`,
       () => `[${char()}] as ${random.pick(['String', 'Blob', 'Record'])}`,
+      () => `[...s, ${char()}, ...(${next()})] as String`,
+      () => `s.map(fn (i, x) => (i == 1) ? ${next()} : x)`,
       () => `#T@1(${next()})`,
       () => `#.m(${char()}, k: ${next()})`,
       () => `${char()}[0]`
