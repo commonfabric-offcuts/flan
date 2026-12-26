@@ -192,9 +192,11 @@ export class GuardedCell {
    * it was stored).
    *
    * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
+   * @param {?Unassigned} unassigned What {@link #unassigned} was.
    */
-  restoreValue(value) {
-    this.#value = value;
+  restoreValue(value, unassigned) {
+    this.#value      = value;
+    this.#unassigned = unassigned ?? this.#unassigned;
   }
 
   /**

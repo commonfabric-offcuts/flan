@@ -13,30 +13,27 @@ export class Cell {
   /** @type {?BaseFabricValue} The value, or `null` for `void`. */
   #value;
 
-  /** @type {boolean} Whether the cell may hold `void`. */
-  #opt;
-
   /**
-   * @type {?Unassigned} What the cell is until its first assignment, for a
-   * class's variable; `null` for any other cell, or once it is assigned `void`.
-   * It means nothing while the cell has a value, so assigning one leaves it be.
+   * @type {boolean|Unassigned} Whether the cell may hold `void`; or, for the
+   * cell of a class's variable, which may, what it is until it is assigned.
+   * The latter means nothing while the cell has a value, so assigning one
+   * leaves it be, and assigning `void` makes it `true`. (It has no field of its
+   * own, which would cost each object made.)
    */
-  #unassigned;
+  #opt;
 
   /**
    * Constructs an instance.
    *
    * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
    *   which only an optional cell may hold.
-   * @param {boolean} [opt] Whether the cell may hold `void`
-   *   (`false` by default).
-   * @param {?Unassigned} [unassigned] What the cell is until its first
-   *   assignment, for a class's variable; or `null` (the default).
+   * @param {boolean|Unassigned} [opt] Whether the cell may hold `void`
+   *   (`false` by default); or, for a class's variable, which may, what it is
+   *   until it is assigned.
    */
-  constructor(value, opt = false, unassigned = null) {
-    this.#opt        = opt;
-    this.#value      = Cell.#checkValue(value, opt);
-    this.#unassigned = unassigned;
+  constructor(value, opt = false) {
+    this.#opt   = opt;
+    this.#value = Cell.#checkValue(value, opt);
   }
 
   //
@@ -48,7 +45,7 @@ export class Cell {
    * was declared `let ?<name>`).
    */
   get opt() {
-    return this.#opt;
+    return this.#opt !== false;
   }
 
   /**
@@ -56,7 +53,9 @@ export class Cell {
    * has not been assigned; or `null` if not.
    */
   get unassigned() {
-    return (this.#value === null) ? this.#unassigned : null;
+    return ((this.#value === null) && (typeof this.#opt === 'object'))
+      ? this.#opt
+      : null;
   }
 
   /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
@@ -74,8 +73,19 @@ export class Cell {
     this.#value = Cell.#checkValue(value, this.#opt);
 
     if (value === null) {
-      this.#unassigned = null;
+      this.#opt = true;
     }
+  }
+
+  /**
+   * Restores what the cell held during REPL checkpoint rollback.
+   *
+   * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
+   * @param {?Unassigned} unassigned What {@link #unassigned} was.
+   */
+  restoreValue(value, unassigned) {
+    this.#value = value;
+    this.#opt   = unassigned ?? this.#opt;
   }
 
   //
@@ -87,12 +97,12 @@ export class Cell {
    * hold it.
    *
    * @param {?BaseFabricValue} value The value, or `null` for `void`.
-   * @param {boolean} opt Whether the cell may hold `void`.
+   * @param {boolean|Unassigned} opt As {@link #opt} is.
    * @returns {?BaseFabricValue} `value`.
    */
   static #checkValue(value, opt) {
     if (value === null) {
-      if (!opt) {
+      if (opt === false) {
         throw FlanArgError.mustBe('value', 'a value');
       }
     } else {

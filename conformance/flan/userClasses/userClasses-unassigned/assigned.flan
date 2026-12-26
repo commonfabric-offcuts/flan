@@ -1,0 +1,50 @@
+class Instances {
+  const first  = 1
+  const ?none
+  let   ?later
+  let   guarded :: Int = 2
+  const byArgument
+
+  class Before {}
+
+  class Reader {
+    static const seen = new (this)().all()
+
+    static public "get seen"() => seen
+
+    public all() => [
+      first, none?, later?, guarded, byArgument, Before.name, helper()
+    ]
+  }
+
+  constructor(byArgument, ?none) { later = 3 }
+
+  fn helper() => [first, later ?? @none]
+
+  public all() => [Reader.seen, new Reader().all()]
+}
+
+class Statics {
+  static const first = 1
+  static let   ?later
+
+  static class Before {}
+
+  static class Reader {
+    static const seen = new (this)().all()
+
+    static public "get seen"() => seen
+
+    public all() => [first, later?, Before.name, helper(1)]
+  }
+
+  static const isInt = Int
+
+  static { later = 3 }
+
+  static fn helper(x :: Int) => [x, Statics.first, later ?? @none]
+
+  static public all() => [Reader.seen, new Reader().all(), isInt]
+}
+
+=> [new Instances(4).all(), Statics.all()]

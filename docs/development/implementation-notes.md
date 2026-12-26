@@ -562,6 +562,12 @@ their `captures` array without copying it:
   own `#ident("class this")` in scope, `this` is that, and yet a `super.<name>()`
   has the receiver which its method's code counts on, with no check of it at run
   time.
+* **Unassigned variables.** The `Cell` of a class's variable knows that it is
+  unassigned until its first assignment, apart from whether it holds `void`, and
+  a read asks it only once it has found no value. So the error for a [read before
+  assignment](../flan/initialization.md#reads-before-assignment) needs no
+  analysis of which reads could come too early, and costs nothing to a read which
+  finds a value. The Rust's cells do the same.
 * **Class expressions.** A class expression evaluates its `superclass` in the
   outer scope, then reserves a self-capture slot in `classCaptures` if its body
   refers to its own name, filling it with the new `FabricUserClass` before

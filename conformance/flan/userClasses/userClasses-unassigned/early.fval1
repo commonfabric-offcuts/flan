@@ -1,0 +1,154 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [
+            #core.flan.ast.Arg@1 {
+              kind: @rest,
+              name: @"new args"
+            },
+            #core.flan.ast.Arg@1 {
+              kind: @keywordRest,
+              name: @"new keywords"
+            }
+          ],
+          expr: #core.flan.ast.Block@1 {
+            result: #core.flan.ast.Block@1 {
+              statements: [
+                #core.flan.ast.SuperConstruct@1 {
+                  args: #core.flan.ast.VarRef@1 { name: @"new args" },
+                  keywords: #core.flan.ast.VarRef@1 { name: @"new keywords" }
+                }
+              ]
+            },
+            resultOpt: true,
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.Class@1 {
+                  instanceConstructor: #core.flan.ast.Function@1 {
+                    args: [
+                      #core.flan.ast.Arg@1 {
+                        kind: @rest,
+                        name: @"new args"
+                      },
+                      #core.flan.ast.Arg@1 {
+                        kind: @keywordRest,
+                        name: @"new keywords"
+                      }
+                    ],
+                    expr: #core.flan.ast.Block@1 {
+                      statements: [
+                        #core.flan.ast.SuperConstruct@1 {
+                          args: #core.flan.ast.VarRef@1 { name: @"new args" },
+                          keywords: #core.flan.ast.VarRef@1 { name: @"new keywords" }
+                        }
+                      ]
+                    },
+                    resultOpt: true
+                  },
+                  instanceMethods: [
+                    #core.flan.ast.Function@1 {
+                      args: [],
+                      expr: #core.flan.ast.VarRef@1 { name: @x },
+                      name: @n
+                    }
+                  ],
+                  name: @D,
+                  staticConstructor: #core.flan.ast.Function@1 {
+                    args: [],
+                    expr: #core.flan.ast.Block@1 {
+                      result: #core.flan.ast.Block@1 {
+                        statements: [
+                          #core.flan.ast.Call@1 {
+                            message: #core.flan.ast.Message@1 {
+                              args: [],
+                              name: @n
+                            },
+                            target: #core.flan.ast.Call@1 {
+                              message: #core.flan.ast.Message@1 {
+                                args: [],
+                                name: @"op new"
+                              },
+                              target: #core.flan.ast.VarRef@1 { name: @"class this" }
+                            }
+                          }
+                        ]
+                      },
+                      resultOpt: true,
+                      statements: []
+                    },
+                    resultOpt: true
+                  },
+                  superclass: #core.flan.ast.VarRef@1 { name: @Object }
+                },
+                name: @D
+              },
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.Literal@1 { value: 1 },
+                name: @x
+              }
+            ]
+          },
+          resultOpt: true
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            args: [],
+            expr: #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [
+                  #core.flan.ast.VarRef@1 { name: @D },
+                  #core.flan.ast.VarRef@1 { name: @x }
+                ],
+                name: @array
+              },
+              target: #core.flan.ast.Intrinsics@1(null)
+            },
+            name: @m
+          }
+        ],
+        instanceVars: [
+          #core.flan.ast.ClassVar@1 {
+            memberClass: true,
+            name: @D
+          },
+          #core.flan.ast.ClassVar@1 { name: @x }
+        ],
+        name: @A,
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 { statements: [] },
+          resultOpt: true
+        },
+        superclass: #core.flan.ast.VarRef@1 { name: @Object }
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [],
+          name: @m
+        },
+        target: #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [],
+            name: @"op new"
+          },
+          target: #core.flan.ast.VarRef@1 { name: @A }
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    }
+  ]
+}

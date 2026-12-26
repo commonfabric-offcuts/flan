@@ -36,6 +36,7 @@ import { SuperConstructExec } from '#p/SuperConstructExec';
 import { SuperTargetExec } from '#p/SuperTargetExec';
 import { ThrowExec } from '#p/ThrowExec';
 import { TryExec } from '#p/TryExec';
+import { Unassigned } from '#p/Unassigned';
 import { VarDefExec } from '#p/VarDefExec';
 import { VarRefExec } from '#p/VarRefExec';
 import { VarSetExec } from '#p/VarSetExec';
@@ -1321,7 +1322,8 @@ export class Translator {
         }),
         opt:         v.opt ?? false,
         memberClass: v.memberClass ?? false,
-        guarded:     guardedLet
+        guarded:     guardedLet,
+        unassigned:  Unassigned.of(false, v.memberClass ?? false)
       };
     });
 
@@ -1413,7 +1415,8 @@ export class Translator {
           }),
           opt:         v.opt ?? false,
           memberClass: v.memberClass ?? false,
-          guarded:     guardedLet
+          guarded:     guardedLet,
+          unassigned:  Unassigned.of(true, v.memberClass ?? false)
         };
       });
 

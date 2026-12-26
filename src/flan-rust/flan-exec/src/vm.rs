@@ -2086,7 +2086,9 @@ impl<'a> Vm<'a> {
             &mut self.heap.user_class_mut(receiver_cls_id).static_levels[level_idx as usize];
         let guards = if is_helper {
             let id = level.static_helper_ids[fn_idx as usize];
-            &mut self.heap.func_mut(id).guards
+            let func = self.heap.func_mut(id);
+            func.deferred_guards = None;
+            &mut func.guards
         } else {
             &mut level.static_method_guards[fn_idx as usize]
         };
@@ -5169,6 +5171,7 @@ impl<'a> Vm<'a> {
             for (i, (hname, hfid, hslot)) in lcc.static_helpers.iter().enumerate() {
                 let iota_id = self.alloc_iota_id();
                 let hg = &lvl_sh_guards[i];
+                let hfc = &lvl_code.funcs[hfid.0 as usize];
                 let fh = self.heap.alloc_func(FuncEntry {
                     code: Rc::clone(&lvl_code),
                     func_idx: *hfid,
@@ -5177,7 +5180,7 @@ impl<'a> Vm<'a> {
                     name: Some(hname.clone()),
                     captures: Vec::new(),
                     guards: Rc::clone(hg),
-                    deferred_guards: None,
+                    deferred_guards: early_static_guards(hfc, hg, &slots, &named_slots),
                 });
                 static_helper_ids.push(fh.id);
                 helper_pairs.push((fh.id, *hfid));
@@ -6276,6 +6279,38 @@ fn require_guard(
             })
             .with_span(stamp_span(&g.span, source)),
         )
+    })
+}
+
+/// Returns what gives the guards of a static helper function which name static variables, if any
+/// do, for a call of it before the static constructor stores them. Code of a static member class
+/// may make one. Its other guards are in `resolved`.
+fn early_static_guards(
+    fc: &FuncCode,
+    resolved: &ResolvedFnGuards,
+    slots: &[CaptureSlot],
+    named_slots: &HashMap<FlanStringAtom, u32>,
+) -> Option<DeferredFnGuards> {
+    let result = fc.result_guard.as_ref().map(|rg| &rg.guard);
+    if !fc
+        .arg_guards
+        .iter()
+        .chain(result)
+        .any(|g| g.is_static_member)
+    {
+        return None;
+    }
+    let source = |g: &CompiledGuardRef, guard: &Option<RuntimeValue>| {
+        Some(if g.is_static_member {
+            slots[named_slots[&g.name] as usize].clone()
+        } else {
+            CaptureSlot::Value(guard.clone())
+        })
+    };
+    let args = fc.arg_guards.iter().zip(&resolved.arg_guards);
+    Some(DeferredFnGuards {
+        arg_sources: args.map(|(g, guard)| source(g, guard)).collect(),
+        result_source: result.map(|g| source(g, &resolved.result_guard)),
     })
 }
 

@@ -1307,7 +1307,9 @@ each with the field `max`, the limit, an `int`.
 An object which is not ready may outlive the construction which failed to
 finish it, and no code which is handed an object should have to defend
 against one; so a use of it is the problem
-[`ObjectNotReady`](#objectnotready), which ends the run.
+[`ObjectNotReady`](#objectnotready), which ends the run. So does a read of a
+class's variable which the class's initialization hasn't assigned yet, the
+problem [`VariableNotAssigned`](#variablenotassigned).
 
 A `throw` whose value, or keyword argument, is not what a `throw` takes is
 a mistake in the program's text rather than a condition it could handle,

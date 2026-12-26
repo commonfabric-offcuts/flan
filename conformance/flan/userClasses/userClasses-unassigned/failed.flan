@@ -1,0 +1,27 @@
+let ?kept
+
+class A {
+  class D {
+    public get() => x
+    static { kept = new (this)() }
+  }
+
+  const x
+
+  constructor(isWrong) {
+    if (isWrong) {
+      throw #Wrong@1 {}
+    } else {
+      x = 1
+    }
+  }
+
+  public all() => [D, x]
+}
+
+const count = new A(false).all().length
+const first = kept.get()
+const e     = try { => new A(true) } catch (e) { => e.problem }
+
+stdout.printStr(`${[count, first, e]}\n`)
+=> kept.get()
