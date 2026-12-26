@@ -1280,7 +1280,7 @@ export class Translator {
         ({ part, isStatic, ...FreeVariables.usesOf(part) }));
     // Whether its objects' code makes class-side references (`class.<name>`).
     const usesClass = parts.some(({ isStatic, names: refs }) =>
-      !isStatic && refs.includes(Class.KEYWORD));
+      !isStatic && refs.includes(Class.CLASS_NAME));
     // Whether its code refers to `super`.
     const usesSuper = parts.some(({ part, usesSuper: partUses }) =>
       ((simple !== null) && (part === ctor))
@@ -1302,7 +1302,7 @@ export class Translator {
     const instanceScope     = new LexicalScope(classScope, null, true);
     const instanceThisSlot  = instanceScope.declareSelf(Class.THIS_NAME);
     const instanceClassSlot = usesClass
-      ? instanceScope.declareLocal(Class.KEYWORD)
+      ? instanceScope.declareLocal(Class.CLASS_NAME)
       : -1;
     const instanceSuperSlot = usesSuper
       ? instanceScope.declareLocal(LexicalScope.SUPERCLASS)

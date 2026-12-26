@@ -697,13 +697,17 @@ fn enforces_tag_place_and_reserved_reference_words() {
         );
     }
 
-    assert_eq!(flan_parse::reference_text_of(&"this".into()), "this");
-    assert_eq!(flan_parse::reference_text_of(&"super".into()), "super");
-    assert_eq!(flan_parse::reference_text_of(&"class".into()), "class");
+    assert_eq!(flan_parse::reference_text_of(&"class this".into()), "this");
     assert_eq!(
-        flan_parse::reference_text_of(&"import".into()),
-        "#ident(\"import\")"
+        flan_parse::reference_text_of(&"class class".into()),
+        "class"
     );
+    for word in ["this", "super", "class", "import"] {
+        assert_eq!(
+            flan_parse::reference_text_of(&word.into()),
+            format!("#ident(\"{word}\")")
+        );
+    }
     assert_eq!(
         flan_parse::reference_text_of(&"break this".into()),
         "#ident(\"break this\")"

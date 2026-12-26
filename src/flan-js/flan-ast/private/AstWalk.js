@@ -25,14 +25,6 @@ export class AstWalk {
   static SKIP = Symbol('AstWalk.SKIP');
 
   /**
-   * @type {symbol} What is among the names declared around a node where a class
-   * within the tree has the node in its code, so that `this`, `class`, and
-   * `super` are that class's there. It is no name, since a program may declare
-   * any name at all, `this` included.
-   */
-  static IN_CLASS = Symbol('AstWalk.IN_CLASS');
-
-  /**
    * Walks a tree depth first in each node's field order, with the names
    * declared around each node (which hide what is outside), calling a
    * visitor on each node until it finds something. A block's breaker, if it
@@ -48,17 +40,20 @@ export class AstWalk {
    * @param {FlanNode} node The node.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` to keep
    *   none.
-   * @param {?Set<string|symbol>} shadow The names declared around it, or `null`
-   *   to keep none.
+   * @param {?Set<string>} shadow The names declared around it, or `null` to
+   *   keep none.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {(node: *, path: ?ReadonlyArray<string|number>,
-   *   shadow: ?Set<string|symbol>, span: ?FlanSpan) => *} visit The visitor,
-   *   which gives what it found, `null` for nothing, or {@link AstWalk.SKIP}.
+   *   shadow: ?Set<string>, span: ?FlanSpan, isNested: boolean) => *} visit
+   *   The visitor, which gives what it found, `null` for nothing, or
+   *   {@link AstWalk.SKIP}. Its `isNested` is whether a class within the tree
+   *   has the node in its code, so that `super` there, say, is that class's.
+   * @param {boolean} [isNested] The `isNested` of the node, by default `false`.
    * @returns {*} What the visitor found first, or `null`.
    */
-  static firstOf(node, path, shadow, outerSpan, visit) {
+  static firstOf(node, path, shadow, outerSpan, visit, isNested = false) {
     const span  = node.span ?? outerSpan;
-    const found = visit(node, path, shadow, span);
+    const found = visit(node, path, shadow, span, isNested);
 
     if (found === AstWalk.SKIP) {
       return null;
@@ -66,13 +61,17 @@ export class AstWalk {
       return found;
     }
 
-    const walk = (/** @type {*} */ n, /** @type {?Set<string|symbol>} */ s,
+    // Whether what is walked next is in the code of a class within the tree.
+    let isInCode = isNested;
+
+    const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
         /** @type {string|number} */ a,
         /** @type {string|number|undefined} */ b = undefined,
         /** @type {string|number|undefined} */ c = undefined) =>
-      AstWalk.firstOf(n, AstWalk.step(path, a, b, c), s, span, visit);
+      AstWalk.firstOf(n, AstWalk.step(path, a, b, c), s, span, visit,
+        isInCode);
     const walkAll = (/** @type {ReadonlyArray<*>} */ list,
-        /** @type {string} */ field, /** @type {?Set<string|symbol>} */ s) => {
+        /** @type {string} */ field, /** @type {?Set<string>} */ s) => {
       for (let i = 0; i < list.length; i++) {
         const got = walk(list[i], s, field, i);
 
@@ -83,7 +82,7 @@ export class AstWalk {
 
       return null;
     };
-    const plus = (/** @type {() => Iterable<string|symbol>} */ namesOf) =>
+    const plus = (/** @type {() => Iterable<string>} */ namesOf) =>
       (shadow === null) ? null : new Set([...shadow, ...namesOf()]);
 
     switch (node.kind) {
@@ -160,12 +159,14 @@ export class AstWalk {
         // in the class).
         // The class's own name is bound in its code too (as a function's is
         // in its expression): a class expression's only there.
-        const inner = plus(() => [AstWalk.IN_CLASS, Class.THIS_NAME,
+        const inner = plus(() => [Class.THIS_NAME, Class.CLASS_NAME,
           node.ownName,
           ...node.instanceVars.map((/** @type {*} */ v) => v.name),
           ...node.instanceFuncs.map((/** @type {*} */ f) => f.name),
           ...node.staticVars.map((/** @type {*} */ v) => v.name),
           ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
+
+        isInCode = true;
 
         const varGuards = (/** @type {ReadonlyArray<*>} */ vars,
             /** @type {string} */ field) => {

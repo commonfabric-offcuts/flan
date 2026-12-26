@@ -18,7 +18,7 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @get,
             args: [],
-            expr: #core.flan.ast.VarRef@1 { name: @class }
+            expr: #core.flan.ast.VarRef@1 { name: @"class class" }
           }
         ]
       }

@@ -1,0 +1,29 @@
+class Base {
+  static public greet() => @baseClass
+  public greet() => @base
+}
+
+class A extends Base {
+  static const x = 1
+
+  static public all(#ident("class this")) => [
+    this, super.greet(), x, (fn () => [super.greet(), A.x])()
+  ]
+
+  public all(#ident("class this")) => [
+    this, super.greet(), class.x, A.x, (fn () => [super.greet(), class.x])()
+  ]
+}
+
+class Made extends Base {
+  const y
+
+  constructor(#ident("class this"), #ident("class class")) {
+    super()
+    y = [this, #ident("class class")]
+  }
+
+  public all() => [this.class.name, ...y]
+}
+
+=> [A.all(5), new A().all(5), new Made(5, 6).all()]

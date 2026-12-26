@@ -476,9 +476,9 @@ export class Class extends FabricPickle {
 
   /**
    * @type {string} The word which begins a class statement; and, in an
-   * object's code, the name the class whose body the code is in (the
-   * nearest) is bound under, as the target of the calls `class.<name>`
-   * (see `ClassRefs`), which a program writes it only in.
+   * object's code, which refers to the class whose body the code is in (the
+   * nearest), as the target of the calls `class.<name>` (see `ClassRefs`), the
+   * only place where a program writes it so.
    */
   static KEYWORD = 'class';
 
@@ -501,8 +501,25 @@ export class Class extends FabricPickle {
    */
   static STATIC_KEYWORD = 'static';
 
-  /** @type {string} The name `this` is bound under. */
-  static THIS_NAME = 'this';
+  /**
+   * @type {string} The word which, in a class's code, refers to the object (or
+   * in its static code, the class) which the code is running for.
+   */
+  static THIS_KEYWORD = 'this';
+
+  /**
+   * @type {string} The name which `this` refers to, bound in a class's code.
+   * It is neither an identifier nor a reserved word, as with the names of
+   * breakers (see `Block.breakerNameOf()`), so a program's own `#ident("this")`
+   * is another variable.
+   */
+  static THIS_NAME = `${Class.KEYWORD} ${Class.THIS_KEYWORD}`;
+
+  /**
+   * @type {string} The name which `class` refers to in `class.<name>`, bound in
+   * an object's code, of the kind that {@link #THIS_NAME} is.
+   */
+  static CLASS_NAME = `${Class.KEYWORD} ${Class.KEYWORD}`;
 
   /**
    * @type {string} The word which, in the code of a class with a superclass,
@@ -512,7 +529,7 @@ export class Class extends FabricPickle {
    * `super.<name>`, a call of the superclass's method. It is the name of no
    * binding there.
    */
-  static SUPER_NAME = 'super';
+  static SUPER_KEYWORD = 'super';
 
   /**
    * @type {string} The name of the method `super(<args>)` calls on `super`:

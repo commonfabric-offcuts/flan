@@ -9,6 +9,7 @@ use flan_ast::core_ast::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
     CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span, is_identifier, position_of};
@@ -673,8 +674,8 @@ fn check_core_loop_breaks_impl(
                     stack.push(LoopBreakWork::Declare(v.name.clone()));
                 }
                 stack.push(LoopBreakWork::Declare(cls.own_name()));
-                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("this")));
-                stack.push(LoopBreakWork::Declare(FlanStringAtom::from("class")));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from(THIS_NAME)));
+                stack.push(LoopBreakWork::Declare(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(LoopBreakWork::PushScope);
                 stack.push(LoopBreakWork::Expr(&cls.superclass, here));
             }
@@ -1040,9 +1041,12 @@ fn check_core_ignored_results_impl(
                 for v in &cls.instance_vars {
                     stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
                 }
-                stack.push(IgnoredWork::BindBreaker(FlanStringAtom::from("this"), None));
                 stack.push(IgnoredWork::BindBreaker(
-                    FlanStringAtom::from("class"),
+                    FlanStringAtom::from(THIS_NAME),
+                    None,
+                ));
+                stack.push(IgnoredWork::BindBreaker(
+                    FlanStringAtom::from(CLASS_NAME),
                     None,
                 ));
                 stack.push(IgnoredWork::BindBreaker(cls.own_name(), None));
@@ -1379,7 +1383,7 @@ fn check_core_own_declaration_uses_impl(
                     stack.push(OwnUseWork::AddShadow(v.name.clone()));
                 }
                 stack.push(OwnUseWork::AddShadow(cls.own_name()));
-                stack.push(OwnUseWork::AddShadow(FlanStringAtom::from("this")));
+                stack.push(OwnUseWork::AddShadow(FlanStringAtom::from(THIS_NAME)));
                 stack.push(OwnUseWork::PushScope);
                 stack.push(OwnUseWork::Expr(&cls.superclass, here));
             }
@@ -1863,8 +1867,8 @@ fn check_core_unused_bindings_impl(
                 }
                 for name in [
                     cls.own_name(),
-                    FlanStringAtom::from("class"),
-                    FlanStringAtom::from("this"),
+                    FlanStringAtom::from(CLASS_NAME),
+                    FlanStringAtom::from(THIS_NAME),
                 ] {
                     stack.push(UnusedWork::Declare {
                         name,
@@ -2039,7 +2043,7 @@ fn check_core_unused_bindings_impl(
                     CoreExpr::StaticRef(sr) => {
                         if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
                             for (cls_own, statics) in class_stack.iter().rev() {
-                                if tv.name.as_ascii() == Some("class") || &tv.name == cls_own {
+                                if tv.name.as_ascii() == Some(CLASS_NAME) || &tv.name == cls_own {
                                     if let Some(&idx) = statics.get(&sr.name)
                                         && !tracked[idx].in_own_code
                                     {
@@ -2312,11 +2316,11 @@ fn check_bindings_in(
                     });
                 }
                 stack.push(UnboundWork::Declare {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::Declare {
-                    name: FlanStringAtom::from("this"),
+                    name: FlanStringAtom::from(THIS_NAME),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);

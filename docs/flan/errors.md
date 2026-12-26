@@ -59,11 +59,10 @@ The two forms:
     it is one, and otherwise as a string literal; and a variable's (an
     argument's, a class's member's, a namespace's, a named block's), as a
     reference to it is written (`` `#ident("a b")` ``), the name where it is an
-    identifier which is not a [reserved word](./grammar.md#reserved-words), or
-    is one of the reserved words which are references themselves (`this`,
-    `super`, and `class`), and otherwise the `#ident(...)` form (as
-    `` `#ident("import")` ``). Such a string literal's content is as the next
-    form shows a string.
+    identifier which is not a [reserved word](./grammar.md#reserved-words), and
+    otherwise the `#ident(...)` form (as `` `#ident("import")` ``); what `this`
+    or `class` refers to is shown as the word. Such a string literal's content
+    is as the next form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
@@ -793,7 +792,7 @@ keyword:
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.
 * ``Cannot use `class.<name>` outside a class's body.`` -- a class-side
-  reference (a `VarRef` of `class`) in a `Program`'s `body` but not in a
+  reference (a `VarRef` of `class class`) in a `Program`'s `body` but not in a
   class's code; located at the body.
 * ``Cannot declare the keyword argument `<key>` twice.`` -- two keyword
   arguments of one keyword.

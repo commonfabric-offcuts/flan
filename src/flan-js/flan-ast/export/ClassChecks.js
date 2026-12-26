@@ -37,8 +37,8 @@ import { VarRef } from '#x/VarRef';
 /**
  * @typedef {{ ivars: ReadonlyMap<string, *>,
  *   helpers: ReadonlyMap<string, string>,
- *   all: ReadonlyArray<string>, shadow: Set<string|symbol>, isStatic: boolean,
- *   targetOf: ?((target: *, shadow: Readonly<Set<string|symbol>>) => *),
+ *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
+ *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
  *   hasSuper: boolean }} AssignContext
  * What the analysis of a constructor (or the static constructor) knows: the
  * variables it assigns (`ivars`, the instance or the static variables, by
@@ -233,9 +233,8 @@ export class ClassChecks {
    */
   static callsSuper(ctor) {
     return AstWalk.firstOf(ctor, null, new Set(), null,
-      (n, at_unused, shadow) =>
-        ClassChecks.#isSuperConstruct(n,
-          /** @type {Set<string|symbol>} */ (shadow))
+      (n, at_unused, shadow_unused, span_unused, isNested) =>
+        ((n.kind === 'superConstruct') && !isNested)
           ? true
           : null) !== null;
   }
@@ -553,7 +552,7 @@ export class ClassChecks {
         } else if (guardName === v.name) {
           return problem(`Cannot use ${side} variable \`${VarRef.referenceTextOf(v.name)}\``
             + ' before it is assigned.', where, guardAt);
-        } else if (guardName === Class.KEYWORD) {
+        } else if (targetOf(v.guard, new Set())?.viaKeyword) {
           return problem('Cannot use `class` except to begin a class or '
             + '`class.<name>`.', where, guardAt);
         }
@@ -589,8 +588,8 @@ export class ClassChecks {
       const isCtor  = (part === node.instanceConstructor);
       const found   = ClassChecks.#walk(part, at, new Set(),
         part.span ?? node.span,
-        (n, nAt, sh, where) => {
-          const shadow = /** @type {Set<string|symbol>} */ (sh);
+        (n, nAt, sh, where, isNested) => {
+          const shadow = /** @type {Set<string>} */ (sh);
 
           if (n.kind === 'staticRef') {
             // A read of the class's private state (as the parser writes a
@@ -625,16 +624,15 @@ export class ClassChecks {
             }
 
             return null;
-          } else if (ClassChecks.#isSuperConstruct(n, shadow)) {
+          } else if ((n.kind === 'superConstruct') && !isNested) {
             return isCtor
               ? null
               : problem('Cannot call `super(...)` outside the constructor.',
                 n.span ?? where, nAt);
-          } else if (ClassChecks.#isSuperRef(n.target, shadow)
-              && (n.kind === 'call')) {
+          } else if ((n.kind === 'call') && (n.target.kind === 'super')) {
             targets.add(n.target);
             return null;
-          } else if (ClassChecks.#isSuperRef(n, shadow) && !targets.has(n)) {
+          } else if ((n.kind === 'super') && !isNested && !targets.has(n)) {
             return problem('Cannot use `super` except as `super(...)` or '
               + '`super.<name>`.', n.span ?? where, nAt);
           } else if (n.kind === 'call') {
@@ -672,8 +670,7 @@ export class ClassChecks {
             return null;
           } else if ((n.kind === 'varRef') && others.has(n.name)) {
             return problem(crossUse(others, n.name), n.span ?? where, nAt);
-          } else if ((n.kind === 'varRef') && (n.name === Class.KEYWORD)
-              && !shadow.has(AstWalk.IN_CLASS) && !targets.has(n)) {
+          } else if (targetOf(n, shadow)?.viaKeyword && !targets.has(n)) {
             // `class` other than as the target of a call (which only an AST
             // read as data can have).
             return problem('Cannot use `class` except to begin a class or '
@@ -1362,8 +1359,7 @@ export class ClassChecks {
       return null;
     }
 
-    if (context.hasSuper
-        && ClassChecks.#isSuperConstruct(node, context.shadow)) {
+    if (context.hasSuper && (node.kind === 'superConstruct')) {
       return ClassChecks.#superConstruct(node, path, state, context, here);
     }
 
@@ -1534,19 +1530,21 @@ export class ClassChecks {
         .map((/** @type {*} */ v) =>
           /** @type {[string, string]} */ ([v.name, 'static member class']))
     ]);
+    // What `this` and `class` refer to in the member class's code is its own.
+    const shadow = [...context.shadow, Class.THIS_NAME, Class.CLASS_NAME];
     // The member class's own constructor, method, and helper guards run as
     // the member class is made (after its own name is bound, before its
     // static initialization).
     const clsGuardCtx = {
       ...context,
       making: name,
-      shadow: new Set([...context.shadow, cls.ownName])
+      shadow: new Set([...shadow, cls.ownName])
     };
     const clsStaticGuardCtx = {
       ...context,
       making:  name,
       helpers: new Map([...context.helpers, ...own]),
-      shadow:  new Set([...context.shadow, cls.ownName,
+      shadow:  new Set([...shadow, cls.ownName,
         ...cls.staticVars.map((/** @type {*} */ v) => v.name),
         ...cls.staticFuncs.map((/** @type {*} */ f) => f.name)])
     };
@@ -1595,11 +1593,12 @@ export class ClassChecks {
 
     const inner   = {
       ...context,
-      making:  name,
-      helpers: new Map([...context.helpers, ...own]),
+      hasSuper: false,
+      making:   name,
+      helpers:  new Map([...context.helpers, ...own]),
       // Its static initialization is its own code, though it runs here, so its
       // members' names are its own, if of the wrong side.
-      shadow:  new Set([...context.shadow, AstWalk.IN_CLASS, Class.THIS_NAME,
+      shadow:   new Set([...shadow,
         ...cls.instanceVars.map((/** @type {*} */ v) => v.name),
         ...cls.instanceFuncs.map((/** @type {*} */ f) => f.name),
         ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
@@ -1700,8 +1699,8 @@ export class ClassChecks {
     });
 
     return ClassChecks.#walk(node, path, new Set(context.shadow), span,
-      (n, at, s, where) => {
-        const shadow = /** @type {Set<string|symbol>} */ (s);
+      (n, at, s, where, isNested) => {
+        const shadow = /** @type {Set<string>} */ (s);
 
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
             && !shadow.has(n.name)
@@ -1720,7 +1719,7 @@ export class ClassChecks {
             span: n.span ?? where,
             path: at
           };
-        } else if (hasSuper && ClassChecks.#isSuperConstruct(n, shadow)) {
+        } else if (hasSuper && (n.kind === 'superConstruct') && !isNested) {
           // Where its own checks do not see it, as a statement (see
           // `#superConstruct`).
           return {
@@ -1778,7 +1777,7 @@ export class ClassChecks {
     return ClassChecks.#walk(node, path, new Set(), node.span ?? null,
       (n, at, s, where) =>
         ((n.kind === 'varSet') && ivars.has(n.name)
-          && !(/** @type {Set<string|symbol>} */ (s)).has(n.name))
+          && !(/** @type {Set<string>} */ (s)).has(n.name))
           ? {
             message: (ivars.get(n.name).memberClass
               ? template.replace('instance variable', 'member class')
@@ -1788,33 +1787,6 @@ export class ClassChecks {
             path:    at
           }
           : null);
-  }
-
-  /**
-   * Tells whether a node is a `Super` (the target of `super.<name>`) of the
-   * class whose code is being walked: one where no class inside that one
-   * (see {@link AstWalk.IN_CLASS}) makes it that class's.
-   *
-   * @param {*} n The node.
-   * @param {Readonly<Set<string|symbol>>} shadow The names declared around it,
-   *   within the part of the class's code being walked.
-   * @returns {boolean} Whether it is.
-   */
-  static #isSuperRef(n, shadow) {
-    return (n?.kind === 'super') && !shadow.has(AstWalk.IN_CLASS);
-  }
-
-  /**
-   * Tells whether a node is a call of the superclass's construction,
-   * `super(<args>)` (a `SuperConstruct`), of the class whose code is being
-   * walked.
-   *
-   * @param {*} n The node.
-   * @param {Readonly<Set<string|symbol>>} shadow The names declared around it.
-   * @returns {boolean} Whether it is.
-   */
-  static #isSuperConstruct(n, shadow) {
-    return (n.kind === 'superConstruct') && !shadow.has(AstWalk.IN_CLASS);
   }
 
   /**
@@ -1840,12 +1812,12 @@ export class ClassChecks {
    * @param {FlanNode} node The node.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {?Set<string|symbol>} shadow The names declared around it, or `null`
+   * @param {?Set<string>} shadow The names declared around it, or `null`
    *   when they are not kept (outside a class's checks).
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {(node: *, path: ?ReadonlyArray<string|number>,
-   *   shadow: ?Set<string|symbol>, span: ?FlanSpan) => ?ClassProblem} visit The
-   *   visitor.
+   *   shadow: ?Set<string>, span: ?FlanSpan, isNested: boolean) =>
+   *   ?ClassProblem} visit The visitor.
    * @returns {?ClassProblem} What the visitor found first, or `null`.
    */
   static #walk(node, path, shadow, outerSpan, visit) {

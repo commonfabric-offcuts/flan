@@ -112,9 +112,18 @@ const SHOWN_ESCAPES = {
 }
 
 ---
-The reserved words which are references themselves, as the keys of a record.
+The names which `this` and the `class` of `class.<name>` refer to, bound in a
+class's code. Neither is an identifier or a reserved word, so a program's own
+`#ident("this")` is another variable.
 ---
-const REFERENCE_WORDS = { class: true, super: true, this: true }
+const THIS_NAME = @"class this"
+const CLASS_NAME = @"class class"
+
+---
+The reserved words which are references themselves, by the names which they refer
+to.
+---
+const REFERENCE_WORDS = { (CLASS_NAME): "class", (THIS_NAME): "this" }
 
 ---
 The characters of an unquoted tag, as the keys of a record.
@@ -713,9 +722,9 @@ Shows a name as a program writes a reference to a variable of it.
 * returns: The text to show.
 ---
 fn shownName(name :: String) :: String => (
-  (isIdentifier(name) && (!isReserved(name) || REFERENCE_WORDS[name]?))
+  (isIdentifier(name) && !isReserved(name))
     ? name
-    : `#ident("${contentOf(name)}")`)
+    : (REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`))
 
 ---
 Shows a name as a program writes that of a method.
@@ -3866,7 +3875,12 @@ Gets the names which a class binds in its code, with those around it.
 * returns: The scope of its code.
 ---
 fn scopeOfClass(payload :: Record, scope :: Record) :: Record => withNames(
-  { ...scope, this: true, (payload[@name] ?? ANONYMOUS_NAME): true },
+  {
+    ...scope,
+    (CLASS_NAME):                        true,
+    (THIS_NAME):                         true,
+    (payload[@name] ?? ANONYMOUS_NAME): true
+  },
   [
     ...(payload[@instanceVars] ?? []), ...(payload[@instanceFuncs] ?? []),
     ...(payload[@staticVars] ?? []), ...(payload[@staticFuncs] ?? [])
@@ -3959,8 +3973,7 @@ recurse, since a program can count on only so many calls within calls.
     `start`s; for a function which is a member of a class, and so does not bind
     its own name, that it `isMember`; any `state`, which the items that
     `partsOf()` makes of it have too; and what else `visit` uses. What is in the
-    code of a class within it `isNested`: `this`, `class`, and `super` are that
-    class's there.
+    code of a class within it `isNested`: `super` is that class's there.
   * visit: What to call with each item. It gives the items to visit next, which
     are mostly `partsOf()` the item.
 ---
@@ -4540,7 +4553,7 @@ fn checkBindings(program :: Pickle) :: void {
 
     const vars    = bindAll(
       payload[@instanceVars] ?? [],
-      { ...scope, class: true, this: true, (ownName): true },
+      { ...scope, (CLASS_NAME): true, (THIS_NAME): true, (ownName): true },
       varWord,
       ?shared[@start])
     const funcs   = bindAll(
@@ -4603,7 +4616,7 @@ fn checkBindings(program :: Pickle) :: void {
     const target = node.payload[@target].payload[@name]
     let ?here    = classes
 
-    while (here? && (target != @class) && (target != here[@ownName])) {
+    while (here? && (target != CLASS_NAME) && (target != here[@ownName])) {
       here = ?here[@around]
     }
 
@@ -5201,7 +5214,7 @@ class ClassChecker {
             `${shownName(name.string)}` before it is assigned.
             -```,
           at)
-      } else if (name == @class) {
+      } else if (isClassWord(name)) {
         stop(CLASS_MISPLACED, at)
       }
     })
@@ -5225,15 +5238,13 @@ class ClassChecker {
       const scope   = item[@scope]
       const at      = startOf(node, ?item[@start])
 
-      // In a class within this one, `class` is that one's.
-      const isOwn   = !item[@isNested]?
-
       if ((tag == @core.flan.ast.Call@1)
           || (tag == @core.flan.ast.StaticRef@1)) {
         const target = payload[@target]
 
-        if (!isOwn || (target.tag != @core.flan.ast.VarRef@1)
-            || (target.payload[@name] != @class) || scope[@class]?) {
+        // In a class within this one, `class` is that one's.
+        if ((target.tag != @core.flan.ast.VarRef@1)
+            || !isClassWord(target.payload[@name]) || scope[CLASS_NAME]?) {
           return partsOf(item)
         } else if (isStatic) {
           stop(
@@ -5246,8 +5257,8 @@ class ClassChecker {
 
         // The reference to the class is right where it is.
         return partsOf(item)[1..]
-      } else if ((tag == @core.flan.ast.SuperConstruct@1) && isOwn
-          && !(isMaker && !isStatic)) {
+      } else if ((tag == @core.flan.ast.SuperConstruct@1)
+          && !item[@isNested]? && !(isMaker && !isStatic)) {
         stop("Cannot call `super(...)` outside the constructor.", at)
       } else if (!{
           core.flan.ast.VarRef@1: true, core.flan.ast.VarSet@1: true
@@ -5260,7 +5271,7 @@ class ClassChecker {
 
       if (!isSet && others[name]?) {
         failSide(name, isStatic, at)
-      } else if (!isSet && (name == @class) && isOwn) {
+      } else if (!isSet && isClassWord(name)) {
         stop(CLASS_MISPLACED, at)
       } else if (isSet && staticWords[name]? && !(isMaker && isStatic)) {
         if (!isMutable(name)) {
@@ -5278,6 +5289,17 @@ class ClassChecker {
       return partsOf(item)
     })
   }
+
+  ---
+  Tells whether a name is what `class` refers to in the class's code. A member
+  of that name hides it.
+
+  * args:
+    * name: The name.
+  * returns: Whether it is.
+  ---
+  fn isClassWord(name :: Symbol) :: Boolean => (
+    (name == CLASS_NAME) && !objectWords[name]? && !staticWords[name]?)
 
   ---
   Tells whether a static variable is a `let`.
@@ -5909,12 +5931,14 @@ class AssignmentChecker {
       })
     }
 
-    const inClass = { ...scope, (payload[@name]): true }
+    // What `this` and `class` refer to in its code is its own.
+    const around  = { ...scope, (CLASS_NAME): true, (THIS_NAME): true }
+    const inClass = { ...around, (payload[@name]): true }
 
     // What is bound in its static initialization, where its members' names are
     // its own, if of the wrong side.
     const inner = withNames(
-      { ...scope, this: true },
+      around,
       [
         ...vars, ...(payload[@instanceVars] ?? []),
         ...(payload[@instanceFuncs] ?? [])
@@ -6010,7 +6034,7 @@ class AssignmentChecker {
         }
       } else if (tag == @core.flan.ast.StaticRef@1) {
         if (isStatic && var? && !assigned[name]?
-            && isOwnClass(payload[@target], item)) {
+            && isOwnClass(payload[@target], bound)) {
           stop(unassignedMessage(name), at)
         }
       } else if (bound[name]?) {
@@ -6044,21 +6068,18 @@ class AssignmentChecker {
 
   * args:
     * target: The node of what it is of.
-    * item: The item of the `StaticRef`.
+    * scope: What is bound there.
   * returns: Whether it is.
   ---
-  fn isOwnClass(target :: Pickle, item :: Record) :: Boolean {
+  fn isOwnClass(target :: Pickle, scope :: Record) :: Boolean {
     const name    = target.payload[@name]
-    const scope   = item[@scope]
     const members = [
       ...(own[@instanceVars] ?? []), ...(own[@instanceFuncs] ?? []),
       ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
     ]
 
-    return ((name == @class)
-      ? !item[@isNested]? && !scope[name]?
-      : ((name == (own[@name] ?? ANONYMOUS_NAME)) && !scope[name]?
-        && !withNames({}, members)[name]?))
+    return (((name == CLASS_NAME) || (name == (own[@name] ?? ANONYMOUS_NAME)))
+      && !scope[name]? && !withNames({}, members)[name]?)
   }
 
   ---
@@ -9102,7 +9123,8 @@ class Parser {
     // The class's own name is bound in its code, unless a member has it.
     enterScope()
     declare(name, @class, :members)
-    declare(@class, @class, :members)
+    // An assignment is of no such binding.
+    declare(CLASS_NAME, @class, :members, since: tokens[at][@start])
     enterScope()
     classScope = {
       around: ?outerClass, assignments: new ListBuilder(), depth: scope[@depth]
@@ -10196,7 +10218,7 @@ class Parser {
       }
 
       at += 1
-      go(then, varRefNode(text, spanFrom(start)))
+      go(then, varRefNode(THIS_NAME.string, spanFrom(start)))
     } else if (text == "class") {
       parseClassRef(place, then)
     } else if (text == "breaker") {
@@ -10227,7 +10249,7 @@ class Parser {
 
     at += 1
 
-    const target = varRefNode("class", spanFrom(start))
+    const target = varRefNode(CLASS_NAME.string, spanFrom(start))
 
     if (peek(place)[@text] == ".") {
       parseSideRef(target, "class", place, then)

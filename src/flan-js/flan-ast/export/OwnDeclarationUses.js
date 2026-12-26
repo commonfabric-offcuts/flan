@@ -84,8 +84,8 @@ export class OwnDeclarationUses {
    * @param {FlanNode} start Where to start.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {?Set<string|symbol>} shadow The names declared around it, back to
-   *   the innermost declaration's expression it is in, or `null` where no name
+   * @param {?Set<string>} shadow The names declared around it, back to the
+   *   innermost declaration's expression it is in, or `null` where no name
    *   is pending.
    * @param {Set<string>} pending The names of the declarations whose
    *   expressions it is in, which no binding between hides.
@@ -104,8 +104,7 @@ export class OwnDeclarationUses {
           case 'varRef':
           case 'varSet': {
             return (pending.has(node.name)
-                && !(/** @type {Set<string|symbol>} */ (inScope))
-                  .has(node.name))
+                && !(/** @type {Set<string>} */ (inScope)).has(node.name))
               ? { name: node.name, path: at, span: node.span ?? span }
               : null;
           }
@@ -126,15 +125,15 @@ export class OwnDeclarationUses {
    * @param {*} block The block.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {?Set<string|symbol>} shadow The names declared around it, back to
-   *   the innermost declaration's expression it is in, or `null` where no name
+   * @param {?Set<string>} shadow The names declared around it, back to the
+   *   innermost declaration's expression it is in, or `null` where no name
    *   is pending.
    * @param {Set<string>} pending The names pending around it.
    * @param {?FlanSpan} span Its span, or the nearest around.
    * @returns {?OwnDeclarationUse} The first such, or `null` if none.
    */
   static #walkBlock(block, path, shadow, pending, span) {
-    const walk = (/** @type {*} */ n, /** @type {?Set<string|symbol>} */ s,
+    const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
         /** @type {Set<string>} */ p, /** @type {string} */ a,
         /** @type {number|undefined} */ b = undefined,
         /** @type {string|undefined} */ c = undefined) =>
@@ -142,7 +141,7 @@ export class OwnDeclarationUses {
 
     // The names declared so far, kept only where a name is pending around
     // the block.
-    /** @type {?Set<string|symbol>} */
+    /** @type {?Set<string>} */
     const before = (shadow === null) ? null : new Set(shadow);
 
     if ((before !== null) && (block.breakerName !== null)) {

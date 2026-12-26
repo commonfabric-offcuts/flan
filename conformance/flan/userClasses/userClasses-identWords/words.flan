@@ -1,0 +1,67 @@
+class A {
+  static const x = @state
+
+  static fn helper() => @helper
+
+  static public argument(#ident("this"), #ident("class")) => [
+    this.name, #ident("this"), #ident("class")
+  ]
+
+  static public local() {
+    const #ident("this") = 1
+    let #ident("class") = 2
+
+    #ident("class") += 1
+    return [this.name, #ident("this"), #ident("class"), x]
+  }
+
+  public argument(#ident("this"), #ident("class")) => [
+    this.class.name, class.x, class.helper(), class(*#."get name"()),
+    #ident("this"), #ident("class")
+  ]
+
+  public local() {
+    const #ident("this") = 1
+    let #ident("class") = 2
+
+    #ident("class") += 1
+    return [this.class.name, class.x, #ident("this"), #ident("class")]
+  }
+
+  public ownNames() => [
+    (fn #ident("this")() => [this.class.name, #ident("this").class.name])(),
+    (fn #ident("class")() => [class.x, #ident("class").class.name])()
+  ]
+
+  public caught() => [
+    try { throw #Oops@1(1) } catch (#ident("this")) {
+      => [this.class.name, #ident("this").problem]
+    },
+    try { throw #Oops@1(2) } catch (#ident("class")) {
+      => [class.x, #ident("class").problem]
+    }
+  ]
+
+  public closures(#ident("this"), #ident("class")) => (fn () => (fn () => [
+    this.class.name, class.x, #ident("this"), #ident("class")
+  ])())()
+
+  public nested(#ident("this"), #ident("class")) {
+    class B {
+      static const x = @inner
+
+      public all() => [
+        this.class.name, class.x, A.x, #ident("this"), #ident("class")
+      ]
+    }
+
+    return [new B().all(), this.class.name, class.x]
+  }
+}
+
+const it = new A()
+
+=> [
+  A.argument(1, 2), A.local(), it.argument(1, 2), it.local(), it.ownNames(),
+  it.caught(), it.closures(1, 2), it.nested(1, 2)
+]

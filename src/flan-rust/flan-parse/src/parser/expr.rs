@@ -2,8 +2,8 @@
 //! primary-expression parsing for [`Parser`].
 
 use flan_ast::{
-    BinaryOp, CallArg, CheckGuard, Expr, KeywordArg, KeywordArgValue, RecordKey, TemplateExpr,
-    TemplateHole, UnaryOp,
+    BinaryOp, CLASS_NAME, CallArg, CheckGuard, Expr, KeywordArg, KeywordArgValue, RecordKey,
+    THIS_NAME, TemplateExpr, TemplateHole, UnaryOp,
 };
 use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
@@ -1670,7 +1670,7 @@ impl<'a> Parser<'a> {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
-                        let this_name = FlanStringAtom::from("this");
+                        let this_name = FlanStringAtom::from(THIS_NAME);
                         self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
                             name: this_name,
@@ -2120,7 +2120,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(keyword.pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
             target: Box::new(Expr::Var {
-                name: FlanStringAtom::from("class"),
+                name: FlanStringAtom::from(CLASS_NAME),
                 span: class_span,
             }),
             name,
@@ -2151,7 +2151,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::ApplyMessage {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     span: class_span,
                 }),
                 message: Box::new(msg_pe.expr),
@@ -2178,7 +2178,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     span: class_span,
                 }),
                 name,

@@ -559,7 +559,7 @@ export class UnusedBindings {
   #walkClassCode(node, path, span) {
     this.#scopes.push(new Map());
 
-    for (const name of [Class.THIS_NAME, Class.KEYWORD, node.ownName]) {
+    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.ownName]) {
       this.#declare(name, null, false, path, span);
     }
 
@@ -681,7 +681,7 @@ export class UnusedBindings {
     for (let i = this.#classes.length - 1; i >= 0; i--) {
       const cls = this.#classes[i];
 
-      if ((target.name === Class.KEYWORD) || (target.name === cls.ownName)) {
+      if ((target.name === Class.CLASS_NAME) || (target.name === cls.ownName)) {
         this.#noteUse(cls.statics.get(node.name) ?? null);
         return;
       }

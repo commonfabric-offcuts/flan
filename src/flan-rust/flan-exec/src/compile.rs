@@ -18,7 +18,7 @@ use flan_ast::core_ast::{
     CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard, CoreVarDef,
     CoreVarRef,
 };
-use flan_ast::{BinaryOp, UnaryOp};
+use flan_ast::{BinaryOp, CLASS_NAME, THIS_NAME, UnaryOp};
 use flan_data_model::Value;
 use flan_parse::{BindingKind, VatProgram};
 use flan_util::{FlanStringAtom, Span};
@@ -2198,7 +2198,8 @@ impl<'a> Compiler<'a> {
     /// Resolves `THIS_LEVEL_SLOT` or `CLASS_LEVEL_SLOT` of the class whose code
     /// is being compiled, for a form of the language which needs what is there
     /// without naming it. It is found by its slot, since a program may declare a
-    /// variable of any name within the class's code, `this` included.
+    /// variable of any name within the class's code, that which `this` refers to
+    /// (`#ident("class this")`) included.
     fn resolve_level_slot(&mut self, slot: u32) -> VarLoc {
         let level_idx = self
             .boundaries
@@ -2349,7 +2350,7 @@ impl<'a> Compiler<'a> {
         } else {
             StaticRefContext::Instance
         };
-        if tname.as_ascii() == Some("class") {
+        if tname.as_ascii() == Some(CLASS_NAME) {
             return side;
         }
         for b in &self.boundaries[(lvl_idx + 1)..] {
@@ -3208,7 +3209,7 @@ impl<'a> Compiler<'a> {
                         .alloc_slot();
                     debug_assert_eq!(this_slot, THIS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("this"),
+                        FlanStringAtom::from(THIS_NAME),
                         LocalBinding {
                             slot: this_slot,
                             is_mutable: false,
@@ -3224,7 +3225,7 @@ impl<'a> Compiler<'a> {
                         .alloc_slot();
                     debug_assert_eq!(class_slot, CLASS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("class"),
+                        FlanStringAtom::from(CLASS_NAME),
                         LocalBinding {
                             slot: class_slot,
                             is_mutable: false,
@@ -3383,7 +3384,7 @@ impl<'a> Compiler<'a> {
                         .alloc_slot();
                     debug_assert_eq!(static_this_slot, THIS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("this"),
+                        FlanStringAtom::from(THIS_NAME),
                         LocalBinding {
                             slot: static_this_slot,
                             is_mutable: false,
@@ -3399,7 +3400,7 @@ impl<'a> Compiler<'a> {
                         .alloc_slot();
                     debug_assert_eq!(static_class_slot, CLASS_LEVEL_SLOT);
                     self.insert_binding(
-                        FlanStringAtom::from("class"),
+                        FlanStringAtom::from(CLASS_NAME),
                         LocalBinding {
                             slot: static_class_slot,
                             is_mutable: false,

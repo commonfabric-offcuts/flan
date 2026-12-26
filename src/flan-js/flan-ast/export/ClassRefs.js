@@ -196,39 +196,31 @@ export class ClassRefs {
    * declared around it within the part of the class's code it is in (see
    * {@link #resolverOf}), it gives whether the target is `class` (rather
    * than the class's name), or `null` if the target is no reference to this
-   * class: neither `class` (where no class inside this one makes it that
-   * class's; see {@link AstWalk.IN_CLASS}) nor the class's name
-   * (where nothing declared hides it).
+   * class: neither `class` nor the class's name, where nothing declared hides
+   * it (as a class inside this one hides `class`).
    *
    * @param {Class} node The class statement.
-   * @returns {(target: *, shadow: Readonly<Set<string|symbol>>) =>
+   * @returns {(target: *, shadow: Readonly<Set<string>>) =>
    *   ?{ viaKeyword: boolean }} The resolver.
    */
   static targetResolverOf(node) {
-    const name       = node.ownName;
-    // A member named like the class hides the class's name in its code.
-    const nameHidden = node.instanceVars.some((v) => v.name === name)
-      || node.instanceFuncs.some((f) => f.name === name)
-      || node.staticVars.some((v) => v.name === name)
-      || node.staticFuncs.some((f) => f.name === name);
+    // A member hides what is bound around it.
+    const members = new Set([
+      ...node.instanceVars, ...node.instanceFuncs,
+      ...node.staticVars, ...node.staticFuncs
+    ].map((m) => m.name));
 
     return (target, shadow) => {
-      if (target.kind !== 'varRef') {
+      const name = target.name;
+
+      if ((target.kind !== 'varRef') || members.has(name)
+          || shadow.has(name)) {
         return null;
+      } else if (name === Class.CLASS_NAME) {
+        return { viaKeyword: true };
       }
 
-      const targetName = target.name;
-
-      if (targetName === Class.KEYWORD) {
-        return (shadow.has(AstWalk.IN_CLASS) || shadow.has(targetName))
-          ? null
-          : { viaKeyword: true };
-      } else if ((targetName === name) && !nameHidden
-          && !shadow.has(targetName)) {
-        return { viaKeyword: false };
-      }
-
-      return null;
+      return (name === node.ownName) ? { viaKeyword: false } : null;
     };
   }
 
@@ -238,11 +230,10 @@ export class ClassRefs {
    * the class's code it is in (as a walk of the part from an empty set
    * finds them; see {@link #partsOf}), it gives the reference the node is,
    * or `null` if the node is none (see the class's doc). Within a class
-   * inside this one, around whose code `this` is declared, `class` is that
-   * class's, so no reference to this one.
+   * inside this one, `class` is that class's, so no reference to this one.
    *
    * @param {Class} node The class statement.
-   * @returns {(n: *, shadow: Readonly<Set<string|symbol>>) => ?ClassRef} The
+   * @returns {(n: *, shadow: Readonly<Set<string>>) => ?ClassRef} The
    *   resolver.
    */
   static resolverOf(node) {
@@ -324,7 +315,7 @@ export class ClassRefs {
 
     for (const { part } of ClassRefs.partsOf(node, null)) {
       AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
-        const ref = resolve(n, /** @type {Set<string|symbol>} */ (shadow));
+        const ref = resolve(n, /** @type {Set<string>} */ (shadow));
 
         if ((ref !== null) && (ref.kind !== 'method')) {
           result.set(n, ref);
@@ -356,22 +347,19 @@ export class ClassRefs {
     const targetOf = ClassRefs.targetResolverOf(node);
 
     for (const { part, isStatic } of ClassRefs.partsOf(node, null)) {
-      AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
-        const names = /** @type {Set<string|symbol>} */ (shadow);
+      const side = isStatic ? 'static' : 'instance';
 
-        if ((n.kind === 'staticRef') && (targetOf(n.target, names) !== null)) {
-          /** @type {'static'|'instance'|'nested'} */
-          let standsIn = isStatic ? 'static' : 'instance';
+      AstWalk.firstOf(part, null, new Set(), null,
+        (n, at_unused, shadow, span_unused, isNested) => {
+          const names = /** @type {Set<string>} */ (shadow);
 
-          if (names.has(AstWalk.IN_CLASS)) {
-            standsIn = 'nested';
+          if ((n.kind === 'staticRef')
+              && (targetOf(n.target, names) !== null)) {
+            result.set(n, isNested ? 'nested' : side);
           }
 
-          result.set(n, standsIn);
-        }
-
-        return null;
-      });
+          return null;
+        });
     }
 
     return result;

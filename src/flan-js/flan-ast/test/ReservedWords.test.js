@@ -32,8 +32,8 @@ const KEYWORDS = [
   Try.KEYWORD, Try.CATCH_KEYWORD, Try.FINALLY_KEYWORD, Throw.KEYWORD,
   Call.NEW_KEYWORD,
   Class.KEYWORD, Class.FINAL_KEYWORD, Class.PUBLIC_KEYWORD,
-  Class.STATIC_KEYWORD, Class.THIS_NAME, Class.EXTENDS_KEYWORD,
-  Class.SUPER_NAME,
+  Class.STATIC_KEYWORD, Class.THIS_KEYWORD, Class.EXTENDS_KEYWORD,
+  Class.SUPER_KEYWORD,
   ...Intrinsics.WORD_OPERATORS
 ];
 
@@ -53,19 +53,22 @@ describe('ReservedWords', () => {
     }
   });
 
-  test('has as its reference words those a class\'s code binds', () => {
-    expect([...ReservedWords.REFERENCE_WORDS].sort()).toStrictEqual(
-      [Class.THIS_NAME, Class.SUPER_NAME, Class.KEYWORD].sort());
+  test('has as its reference words those of the names a class\'s code binds', () => {
+    expect([...ReservedWords.REFERENCE_WORDS]).toStrictEqual([
+      [Class.THIS_NAME, Class.THIS_KEYWORD], [Class.CLASS_NAME, Class.KEYWORD]
+    ]);
   });
 
   test.each(ReservedWords.WORDS)(
     'a reference to the variable `%s` is written as a program writes it',
     (word) => {
-      const isReference = ReservedWords.REFERENCE_WORDS.includes(word);
-
-      expect(VarRef.referenceTextOf(word))
-        .toBe(isReference ? word : `#ident("${word}")`);
+      expect(VarRef.referenceTextOf(word)).toBe(`#ident("${word}")`);
       expect(VarRef.referenceTextOf(`break ${word}`))
         .toBe(`#ident("break ${word}")`);
+    });
+
+  test.each([...ReservedWords.REFERENCE_WORDS])(
+    'a reference to `%s` is written `%s`', (name, word) => {
+      expect(VarRef.referenceTextOf(name)).toBe(word);
     });
 });

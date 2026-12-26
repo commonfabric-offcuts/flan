@@ -535,31 +535,33 @@ their `captures` array without copying it:
 
 * **Instance level.** Each object constructed by `ClassExec#makeLevel()`
   allocates one transient `ExecFrame` whose `captures` is `classCaptures` and
-  whose `locals` holds `this` (the object), `class` (when the object's code
-  makes class-side references), `super` (when the code uses `super`), each
-  instance variable's `Cell` (including member-class slots, kept as
-  `Cell`s so `FabricUserObject`'s state table and methods share them),
-  and the object's helper functions (bound by the function-only `FuncsExec`
-  two-pass fill). Each method captures only the slots of this level frame it
-  actually uses into its own flat `captures` array. A `SimpleConstructor`'s
-  assignments run directly in this level frame; once construction completes,
-  the level frame is dropped and only each method's and helper's compact
-  capture array remains alive on the object.
+  whose `locals` holds what `this` is (the object), what `class` is (when the
+  object's code makes class-side references), the superclass (when the code uses
+  `super`), each instance variable's `Cell` (including member-class slots, kept
+  as `Cell`s so `FabricUserObject`'s state table and methods share them), and
+  the object's helper functions (bound by the function-only `FuncsExec` two-pass
+  fill). Each method captures only the slots of this level frame it actually
+  uses into its own flat `captures` array. A `SimpleConstructor`'s assignments
+  run directly in this level frame; once construction completes, the level frame
+  is dropped and only each method's and helper's compact capture array remains
+  alive on the object.
 * **Static level.** `ClassExec#makeStaticLevel()` mirrors the instance level
-  for each class part: a transient `ExecFrame` holding `this` (the class
-  receiver), `super` (when used), static variables' `Cell`s, and
-  static helper functions, from which static methods and the static constructor
-  capture only what they use.
+  for each class part: a transient `ExecFrame` holding what `this` is (the class
+  receiver), the superclass (when `super` is used), static variables' `Cell`s,
+  and static helper functions, from which static methods and the static
+  constructor capture only what they use.
 * **Implicit `this` and `super` references.** `SuperTargetExec`,
   `SuperConstructExec`, and `ClassStateExec` (when standing in the referenced
   class's own static or instance code) resolve what `this` is (and the
   superclass, for the first two) through `LexicalScope` at translation time, so
   nested closures inside methods automatically capture them in their flat
   capture arrays. They resolve `LexicalScope.SELF` and `LexicalScope.SUPERCLASS`,
-  which are no names, so that a variable which a program names `#ident("this")`
-  or `#ident("super")` doesn't hide what they stand for. `class` is not kept
-  apart so: a member named `#ident("class")` hides what `class.<name>` is about,
-  which then fails.
+  which are no names, so that no variable hides what they stand for. The words
+  `this` and `class` themselves refer to names, `class this` and `class class`
+  (see [names a desugaring makes](#names-a-desugaring-makes)). With a program's
+  own `#ident("class this")` in scope, `this` is that, and yet a `super.<name>()`
+  has the receiver which its method's code counts on, with no check of it at run
+  time.
 * **Class expressions.** A class expression evaluates its `superclass` in the
   outer scope, then reserves a self-capture slot in `classCaptures` if its body
   refers to its own name, filling it with the new `FabricUserClass` before
@@ -1433,13 +1435,13 @@ name the text writes can have any form, and an AST read as data is checked as
 the parse it came from was, with no record of which names were made up.
 
 The fixed names of a desugaring's own bindings (`break return`, `break
-break`, and the like) are internals: the manual states the desugaring
-plainly, and the names are such that no ordinary declaration can collide with
-them. A program that reaches one deliberately, by `#ident` or by a
-hand-built AST, gets whatever results from what it did; no reservation,
-check, or special error stops it, since the only code it can harm is its
-own. A guard belongs where ordinary code could meet the problem by accident,
-or where the harm reaches beyond the program's own behavior.
+break`, `class this`, and the like) are internals: the manual states the
+desugaring plainly, and the names are such that no ordinary declaration can
+collide with them. A program that reaches one deliberately, by `#ident` or by a
+hand-built AST, gets whatever results from what it did; no reservation, check,
+or special error stops it, since the only code it can harm is its own. A guard
+belongs where ordinary code could meet the problem by accident, or where the
+harm reaches beyond the program's own behavior.
 
 ## Coercion: syntax, not methods
 

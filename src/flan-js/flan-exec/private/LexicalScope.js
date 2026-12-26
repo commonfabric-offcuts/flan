@@ -545,7 +545,8 @@ export class LexicalScope {
    * @type {symbol} What binds, in a class's code, the object (or, in its static
    * code, the class) which the code is running for: what `this` is, for a form
    * of the language which needs it without naming it. It is no name, so no
-   * declaration of one hides it, not even one written `#ident("this")`.
+   * declaration of one hides it, not even one of the name `this` refers to,
+   * `#ident("class this")`.
    */
   static SELF = Symbol('LexicalScope.SELF');
 

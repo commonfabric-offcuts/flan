@@ -6,9 +6,9 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::{
-    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr,
-    FnDef, GuardRef, KeywordArgValue, MessageName, ParamDecl, ParamKind, PickleTag, RecordEntry,
-    RecordKey, RecordValue, ResultGuard, Statement,
+    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CLASS_NAME, CallArg, ClassDef,
+    ClassVarDecl, Expr, FnDef, GuardRef, KeywordArgValue, MessageName, ParamDecl, ParamKind,
+    PickleTag, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, THIS_NAME,
 };
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -1919,8 +1919,8 @@ fn first_free_occurrence_in(
             stack.push(Work::Shadow(v.name.clone()));
         }
         stack.push(Work::Shadow(c.own_name()));
-        stack.push(Work::Shadow(FlanStringAtom::from("this")));
-        stack.push(Work::Shadow(FlanStringAtom::from("class")));
+        stack.push(Work::Shadow(FlanStringAtom::from(THIS_NAME)));
+        stack.push(Work::Shadow(FlanStringAtom::from(CLASS_NAME)));
         stack.push(Work::PushScope);
         stack.push(Work::Expr(&c.superclass));
     }
@@ -2052,8 +2052,7 @@ pub(super) fn rewrite_all_state_refs(
         }
     }
 
-    let this_name = FlanStringAtom::from("this");
-    let class_kw = FlanStringAtom::from("class");
+    let class_name = FlanStringAtom::from(CLASS_NAME);
 
     let mut infos: Vec<ClassStaticInfo> = Vec::new();
     let mut bindings = TargetBindings::new();
@@ -2198,15 +2197,13 @@ pub(super) fn rewrite_all_state_refs(
                 }
                 stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
                 // Push in reverse of execution order so that after `superclass`:
-                // 1. `own_name` -> `cid` (or `None` if no statics)
-                // 2. all members + `this` -> `None` (which also hides
-                //    `own_name` if a member shares `own_name`, matching `name_hidden`)
-                // 3. `class` -> `cid` (so `class.<x>` inside `c` always targets `c`).
-                stack.push(MutWork::Bind(class_kw.clone(), cid));
-                stack.push(MutWork::Bind(this_name.clone(), None));
+                // 1. `own_name` and `class` -> `cid` (or `None` if no statics)
+                // 2. all members -> `None` (which also hides `own_name` if a member
+                //    shares `own_name`, matching `name_hidden`)
                 for n in member_shadows {
                     stack.push(MutWork::Bind(n, None));
                 }
+                stack.push(MutWork::Bind(class_name.clone(), cid));
                 stack.push(MutWork::Bind(own_name, cid));
                 stack.push(MutWork::Expr(c.superclass.as_mut()));
             }
@@ -2576,9 +2573,6 @@ pub(super) fn rewrite_all_state_refs(
                         let mark = bindings.mark();
                         stack.push(MutWork::Restore(mark));
                         if let Some(b) = breaker {
-                            if b == &this_name || b == &class_kw {
-                                bindings.push(class_kw.clone(), None);
-                            }
                             bindings.push(b.clone(), None);
                         }
                         if let Some(res) = result {

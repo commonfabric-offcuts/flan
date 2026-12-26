@@ -21,7 +21,7 @@ use crate::core_ast::{
     CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, NodeKind, NodeSpec, Want,
     normalize_span,
 };
-use crate::reference_text_of;
+use crate::{CLASS_NAME, THIS_NAME, reference_text_of};
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
 const MAX_SAFE_SPAN_INT: u64 = 9_007_199_254_740_991;
@@ -4358,7 +4358,7 @@ impl Reader {
             return Err(err);
         }
 
-        if free.iter().any(|n| n.as_ascii() == Some("class")) {
+        if free.iter().any(|n| n.as_ascii() == Some(CLASS_NAME)) {
             self.push_static("body");
             let err = AstError::at_path(
                 self.cur_path(),
@@ -5211,8 +5211,8 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
             }
             Work::Class(c) => {
                 let mut c_bound: Vec<FlanStringAtom> = vec![
-                    FlanStringAtom::from("this"),
-                    FlanStringAtom::from("class"),
+                    FlanStringAtom::from(THIS_NAME),
+                    FlanStringAtom::from(CLASS_NAME),
                     c.own_name(),
                 ];
                 for v in &c.instance_vars {

@@ -4440,7 +4440,7 @@ export class LanguageParser extends LanguageValueParser {
         start);
     } else if (LanguageParser.#isAssignmentOperator(this._prot_peek())) {
       throw FlanSyntaxError.sideRefAssigned(
-        `${Class.SUPER_NAME}.${IdentifierUtil.nameTextOf(written)}`,
+        `${Class.SUPER_KEYWORD}.${IdentifierUtil.nameTextOf(written)}`,
         keyword.location);
     }
 
@@ -4902,7 +4902,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const start  = keyword.position;
-    const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
+    const target = VarRef.of(Class.CLASS_NAME, this.#spanOf(start));
 
     if (this._prot_next().isPunctuation('(')) {
       // The application of a message to the class, `class(*<message>)`.
@@ -5909,13 +5909,13 @@ export class LanguageParser extends LanguageValueParser {
           // An import begins a statement at a program's top; anywhere an
           // operand is wanted, it is misplaced.
           throw FlanSyntaxError.importNotAtTop(token.location);
-        } else if (token.text === Class.THIS_NAME) {
+        } else if (token.text === Class.THIS_KEYWORD) {
           if (!this.#thisAllowed) {
             throw FlanSyntaxError.thisNotAllowed(token.location);
           }
 
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
-        } else if (token.text === Class.SUPER_NAME) {
+        } else if (token.text === Class.SUPER_KEYWORD) {
           return this.#parseSuperRest(token);
         } else if ((token.text === Class.KEYWORD) && this.#isSideRefAhead()) {
           return this.#parseSideRefRest(token);

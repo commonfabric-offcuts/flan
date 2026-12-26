@@ -133,7 +133,7 @@ export class FreeVariables {
         this.#add(node.superclass);
 
         const inner = new FreeVariables();
-        const bound = new Set([Class.THIS_NAME, Class.KEYWORD,
+        const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
           FreeVariables.#SUPER, node.ownName,
           ...node.instanceVars.map((v) => v.name),
           ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
@@ -317,7 +317,7 @@ export class FreeVariables {
       case 'superConstruct': {
         if (!this.#variables.has(FreeVariables.#SUPER)) {
           this.#variables.set(FreeVariables.#SUPER,
-            VarRef.of(Class.SUPER_NAME, node.span));
+            VarRef.of(Class.SUPER_KEYWORD, node.span));
         }
 
         if (node.kind === 'superConstruct') {

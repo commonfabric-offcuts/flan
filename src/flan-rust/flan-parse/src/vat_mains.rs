@@ -15,6 +15,7 @@ use flan_ast::core_ast::{
     CoreCheckGuard, CoreClass, CoreExpr, CoreFunction, CoreImport, CoreImportBinding, CoreProgram,
     CoreResultGuard, CoreVarDef, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::{ArrayItem, Problem, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
 use num_bigint::BigInt;
@@ -1147,8 +1148,8 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     stack.push(FreeWork::Declare(v.name.clone()));
                 }
                 stack.push(FreeWork::Declare(c.own_name()));
-                stack.push(FreeWork::Declare(FlanStringAtom::from("class")));
-                stack.push(FreeWork::Declare(FlanStringAtom::from("this")));
+                stack.push(FreeWork::Declare(FlanStringAtom::from(CLASS_NAME)));
+                stack.push(FreeWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(FreeWork::PushScope);
                 stack.push(FreeWork::Expr(&c.superclass));
             }

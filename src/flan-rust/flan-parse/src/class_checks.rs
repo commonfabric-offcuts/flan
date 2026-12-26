@@ -12,6 +12,7 @@ use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
     CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
@@ -321,26 +322,29 @@ enum MemberKind {
 #[derive(Clone, Copy)]
 enum ScopeBinding {
     Local,
-    ClassOwnName { class_idx: usize },
-    ClassMember { class_idx: usize, kind: MemberKind },
+    /// `class`, of the innermost active class.
+    ClassWord,
+    ClassOwnName {
+        class_idx: usize,
+    },
+    ClassMember {
+        class_idx: usize,
+        kind: MemberKind,
+    },
 }
 
 /// Undo-log lexical scope table mapping each name to its stack of enclosing
 /// bindings in O(1) push, lookup, and pop.
 struct ScopeMap {
     stacks: HashMap<FlanStringAtom, Vec<ScopeBinding>>,
-    undo: Vec<(FlanStringAtom, u8)>,
-    class_shadows: usize,
+    undo: Vec<FlanStringAtom>,
 }
-
-const FLAG_CLASS: u8 = 1;
 
 impl ScopeMap {
     fn new() -> Self {
         Self {
             stacks: HashMap::new(),
             undo: Vec::new(),
-            class_shadows: 0,
         }
     }
 
@@ -351,21 +355,13 @@ impl ScopeMap {
 
     #[inline]
     fn push(&mut self, name: FlanStringAtom, binding: ScopeBinding) {
-        let mut flags = 0u8;
-        if matches!(binding, ScopeBinding::Local) && name.as_ascii() == Some("class") {
-            self.class_shadows += 1;
-            flags |= FLAG_CLASS;
-        }
         self.stacks.entry(name.clone()).or_default().push(binding);
-        self.undo.push((name, flags));
+        self.undo.push(name);
     }
 
     fn restore(&mut self, mark: usize) {
         while self.undo.len() > mark {
-            let (name, flags) = self.undo.pop().expect("undo length > mark");
-            if (flags & FLAG_CLASS) != 0 {
-                self.class_shadows -= 1;
-            }
+            let name = self.undo.pop().expect("undo length > mark");
             if let Some(stack) = self.stacks.get_mut(&name) {
                 stack.pop();
                 if stack.is_empty() {
@@ -394,7 +390,6 @@ struct ActiveClass<'a> {
     static_func_names: HashSet<&'a FlanStringAtom>,
     static_getter_names: HashSet<FlanStringAtom>,
     part: ClassPart,
-    entry_class_shadows: usize,
     assign_state: AssignState,
     guarded: VarBits,
     making_var_idx: Option<usize>,
@@ -455,7 +450,7 @@ impl<'a> ActiveClass<'a> {
 
 struct Checker<'a> {
     built_in_classes: &'a [&'a str],
-    class_kw: FlanStringAtom,
+    class_name: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
     errors: Vec<Option<(u8, CoreCheckProblem)>>,
@@ -466,7 +461,7 @@ impl<'a> Checker<'a> {
     fn new(built_in_classes: &'a [&'a str]) -> Self {
         Self {
             built_in_classes,
-            class_kw: FlanStringAtom::from("class"),
+            class_name: FlanStringAtom::from(CLASS_NAME),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
             errors: Vec::new(),
@@ -856,7 +851,7 @@ impl<'a> Checker<'a> {
                     ));
                     break;
                 }
-                if g.name.as_ascii() == Some("class") {
+                if g.name == self.class_name && self.is_class_word_visible() {
                     found = Some((
                         gspan.cloned(),
                         gptr,
@@ -869,6 +864,21 @@ impl<'a> Checker<'a> {
         if let Some((err_span, target, msg)) = found {
             self.record_err(class_id, PHASE_SIDES, err_span.as_ref(), target, msg);
         }
+    }
+
+    /// Whether `class` is the innermost active class here, and not a variable
+    /// which a program has declared under its name.
+    fn is_class_word_visible(&self) -> bool {
+        matches!(
+            self.scope.top(&self.class_name),
+            Some(ScopeBinding::ClassWord)
+        )
+    }
+
+    /// Whether an expression is the `class` of the innermost active class.
+    fn is_class_word(&self, expr: &CoreExpr) -> bool {
+        matches!(expr, CoreExpr::VarRef(v) if v.name == self.class_name)
+            && self.is_class_word_visible()
     }
 
     fn check_guard_ref(
@@ -890,13 +900,18 @@ impl<'a> Checker<'a> {
             return;
         }
 
-        if name == &self.class_kw {
-            let cur = self
-                .active_classes
-                .last()
-                .expect("non-empty active_classes");
-            if self.scope.class_shadows == cur.entry_class_shadows {
-                let class_id = cur.class_id;
+        let Some(top) = self.scope.top(name) else {
+            return;
+        };
+
+        match top {
+            ScopeBinding::Local => {}
+            ScopeBinding::ClassWord => {
+                let class_id = self
+                    .active_classes
+                    .last()
+                    .expect("non-empty active_classes")
+                    .class_id;
                 self.record_err(
                     class_id,
                     PHASE_SIDES,
@@ -905,15 +920,6 @@ impl<'a> Checker<'a> {
                     "Cannot use `class` except to begin a class or `class.<name>`.",
                 );
             }
-            return;
-        }
-
-        let Some(top) = self.scope.top(name) else {
-            return;
-        };
-
-        match top {
-            ScopeBinding::Local => {}
             ScopeBinding::ClassOwnName { class_idx } => {
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
@@ -1356,14 +1362,9 @@ impl<'a> Checker<'a> {
         node_ptr: NodePtr,
     ) {
         let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
-            if v.name == self.class_kw {
-                self.active_classes.last().and_then(|cur| {
-                    if self.scope.class_shadows == cur.entry_class_shadows {
-                        Some((self.active_classes.len() - 1, true))
-                    } else {
-                        None
-                    }
-                })
+            if v.name == self.class_name {
+                (self.is_class_word_visible() && !self.active_classes.is_empty())
+                    .then(|| (self.active_classes.len() - 1, true))
             } else if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(&v.name) {
                 Some((class_idx, false))
             } else {
@@ -1470,13 +1471,13 @@ impl<'a> Checker<'a> {
         let CoreExpr::VarRef(v) = target else {
             return;
         };
-        if v.name != self.class_kw {
+        if v.name != self.class_name {
             return;
         }
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if cur.part.is_static() && self.scope.class_shadows == cur.entry_class_shadows {
+        if cur.part.is_static() && self.is_class_word_visible() {
             let class_id = cur.class_id;
             let shown = match shown_member {
                 Some(m) => {
@@ -1534,6 +1535,13 @@ impl<'a> Checker<'a> {
                 check_guard_in_outer(checker, g, gspan);
             }
         };
+
+        // What `this` and `class` refer to in its code is its own.
+        let words_mark = self.scope.mark();
+        for name in [THIS_NAME, CLASS_NAME] {
+            self.scope
+                .push(FlanStringAtom::from(name), ScopeBinding::Local);
+        }
 
         // 2a. Instance constructor/methods/helpers guards (with `mcls.own_name` shadowed).
         let inst_mark = self.scope.mark();
@@ -1610,6 +1618,7 @@ impl<'a> Checker<'a> {
             }
         }
         self.scope.restore(svar_mark);
+        self.scope.restore(words_mark);
     }
 
     fn finish_ctor_checks(&mut self, class_idx: usize, is_static: bool) {
@@ -2337,13 +2346,15 @@ pub(crate) fn check_core_classes_in_expr(
                 let scope_mark = checker.scope.mark();
                 let class_idx = checker.active_classes.len();
 
-                // `this` is this class's here, whatever has the name around it.
-                checker
-                    .scope
-                    .push(FlanStringAtom::from("this"), ScopeBinding::Local);
                 checker
                     .scope
                     .push(cls.own_name(), ScopeBinding::ClassOwnName { class_idx });
+                checker
+                    .scope
+                    .push(FlanStringAtom::from(THIS_NAME), ScopeBinding::Local);
+                checker
+                    .scope
+                    .push(FlanStringAtom::from(CLASS_NAME), ScopeBinding::ClassWord);
                 for (i, v) in cls.instance_vars.iter().enumerate() {
                     checker.scope.push(
                         v.name.clone(),
@@ -2394,7 +2405,6 @@ pub(crate) fn check_core_classes_in_expr(
                     static_func_names,
                     static_getter_names,
                     part: ClassPart::None,
-                    entry_class_shadows: checker.scope.class_shadows,
                     assign_state: AssignState {
                         assigned: VarBits::new(ivar_count + 1),
                         maybe: VarBits::new(ivar_count + 1),
@@ -3304,8 +3314,7 @@ pub(crate) fn check_core_classes_in_expr(
                             opt_span_or(sr.span.as_ref(), here),
                             NodePtr::Expr(expr),
                         );
-                        if !matches!(sr.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_ascii() == Some("class"))
-                        {
+                        if !checker.is_class_word(&sr.target) {
                             stack.push(Frame::Expr(&sr.target, here));
                         }
                     }
@@ -3313,8 +3322,7 @@ pub(crate) fn check_core_classes_in_expr(
                         if matches!(c.target.as_ref(), CoreExpr::Super(_)) {
                             // `super` as call target is claimed by the call.
                             stack.push(Frame::Expr(&c.message, here));
-                        } else if matches!(c.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_ascii() == Some("class"))
-                        {
+                        } else if checker.is_class_word(&c.target) {
                             let shown = call_method_name_of(&c.message);
                             checker.on_class_side_call(
                                 &c.target,

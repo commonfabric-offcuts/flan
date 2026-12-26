@@ -38,21 +38,21 @@ gives, and its
 class's parts are made, one of each class from the topmost one made by a class
 statement or expression down to this one (see [class
 initialization](../initialization.md#class-initialization)), each by that class:
-a scope inside the one that class's code runs in, in which `this` is bound to
-this class, each of that class's `staticVars` to a variable of its own (this
-class's slot of it), and each of its `staticFuncs` made as a block's `funcs`
-are; each of its `staticMethods` made in that scope as a `Function` would be;
-and this class's static methods are those of the parts, each name's from the
-part of the class nearest this one which defines it. Once every class of the
-`funcs` is that far, class by class in the order of the `funcs`, each part's
-class's `staticConstructor` is made in that part's scope and called with no
-arguments, from the topmost part down. The class's `op new` makes an object of
-it: a new object (taking the next `iota` sequence number, named `name` too); a
-scope inside the one its objects' code runs in, in which `this` is bound to the
-object (and `class` to the class), each instance variable to a variable of its
-own (the object's slot of it), and each helper function made as a block's
-`funcs` are, so that they can call each other; each method made in that scope as
-a `Function` would be, bound to the object under its name; then
+a scope inside the one that class's code runs in, in which `class this` is
+bound to this class, each of that class's `staticVars` to a variable of its own
+(this class's slot of it), and each of its `staticFuncs` made as a block's
+`funcs` are; each of its `staticMethods` made in that scope as a `Function`
+would be; and this class's static methods are those of the parts, each name's
+from the part of the class nearest this one which defines it. Once every class
+of the `funcs` is that far, class by class in the order of the `funcs`, each
+part's class's `staticConstructor` is made in that part's scope and called with
+no arguments, from the topmost part down. The class's `op new` makes an object
+of it: a new object (taking the next `iota` sequence number, named `name` too);
+a scope inside the one its objects' code runs in, in which `class this` is bound
+to the object (and `class class` to the class), each instance variable to a
+variable of its own (the object's slot of it), and each helper function made as
+a block's `funcs` are, so that they can call each other; each method made in
+that scope as a `Function` would be, bound to the object under its name; then
 `instanceConstructor` made in that scope and called with `new`'s arguments
 (which makes the object's member classes, each a `Class` assigned to its slot);
 and the object given.
@@ -182,18 +182,19 @@ not allowed in `instanceMethods` or `instanceFuncs` guards.
 
 In the code of `instanceConstructor`, `instanceMethods`, and
 `instanceFuncs`, these names are bound as described
-above: `this`, `class`, the names in `instanceVars`, and the names in
+above: `class this` and `class class` (which `this` and `class` refer to; see
+[from text](./from-text.md)), the names in `instanceVars`, and the names in
 `instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
-`staticFuncs`, these names are bound: `this`, the names in `staticVars`, and
-the names in `staticFuncs`.
-A `VarRef` of `class` may appear only as the `target` of a `Call`, and only
-in the first of those (the instance code); inside a class
+`staticFuncs`, these names are bound: `class this`, the names in `staticVars`,
+and the names in `staticFuncs`.
+A `VarRef` of `class class` may appear only as the `target` of a `Call`, and
+only in the first of those (the instance code); inside a class
 nested in this one's code, it refers to the nested class. So may a `Super`,
 in either, under the rules of [subclasses](../classes.md#subclasses), and
 a `SuperConstruct`, as a statement of `instanceConstructor`; inside a class
 nested in this one's code, each is the nested class's.
 
-A `Call` whose `target` is a `VarRef` of `class`, or of the
+A `Call` whose `target` is a `VarRef` of `class class`, or of the
 class's `name` where that refers to this class (no node between declares the
 name anew), is a [class-side
 reference](../classes.md#class-side-references) to a method of the class

@@ -1384,7 +1384,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   class's static code, which names its members otherwise. Located at the
   use.
 * ``Cannot use `class` except to begin a class or `class.<name>`.`` -- the
-  AST reader's, for a `VarRef` of `class`
+  AST reader's, for a `VarRef` of `class class`
   which is not the `target` of a `Call`. Located at the
   reference.
 * ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --

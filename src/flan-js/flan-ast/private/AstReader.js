@@ -1246,7 +1246,7 @@ export class AstReader {
 
         // `class` (as in `class.<name>`) is written only in a class's code
         // (inside which it is no free name), as in a program's text.
-        if (free.includes(Class.KEYWORD)) {
+        if (free.includes(Class.CLASS_NAME)) {
           throw FlanAstErrors.sideRefOutsideClass(
             FlanAstErrors.pathText(at('body')));
         }
