@@ -380,12 +380,11 @@ export class FlanRuntimeError extends FlanError {
    * cannot be converted by exactly (as a `float` which is not integral cannot
    * be an `int`).
    *
-   * @param {string} className The name of the value's class. (The value
-   *   itself is not shown, since an `int` may be enormous.)
+   * @param {string} className The name of the value's class.
    * @param {string} toClassName The name of the class it was to be
    *   converted to.
-   * @param {string} why Why not, as a clause: `it is not integral`, and so
-   *   on.
+   * @param {string} why Why not, as a clause which says what the value is:
+   *   `` `1.5` is not integral ``, and so on.
    * @returns {FlanRuntimeError} The error.
    */
   static cannotConvertExactly(className, toClassName, why) {

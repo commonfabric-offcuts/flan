@@ -172,7 +172,7 @@ $ flan
 > #char("abc"[2])
 #char("c")
 > #char(n - 98)
-(entry #5):1:1-13: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+(entry #5):1:1-13: Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point.
 > #char("ab")
 (entry #6):1:7: A `char` must be one code point; got a `string` of 2 code points.
 > #char([97])

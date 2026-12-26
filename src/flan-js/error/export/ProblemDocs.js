@@ -835,7 +835,9 @@ export class ProblemDocs {
           + '`float`. A coercion to `char`, by `as` or by the form '
           + '`#char(...)`, of an `int` which is not a code point, or of a '
           + '`string` or a `symbol` which is not one code point, is reported '
-          + 'the same way.'
+          + 'the same way. _why_ says what the value is: `` `1.5` is not '
+          + 'integral ``, ``it is 2 code points, not one``. It has the word '
+          + '`it` in place of an `int` which does not fit in 64 bits.'
       }],
 
       ['NotAChildVat', {

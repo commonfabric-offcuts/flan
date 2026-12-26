@@ -966,7 +966,7 @@ export final class String extends Value {
   > "a" as Char
   #char("a")
   > "ab" as Char
-  (entry #5):1:1-12: Cannot convert a value of class `String` to class `Char`: it is not one code point.
+  (entry #5):1:1-12: Cannot convert a value of class `String` to class `Char`: it is 2 code points, not one.
   ```
 
   * args:

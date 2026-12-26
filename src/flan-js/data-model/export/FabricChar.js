@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanText, MessageText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -193,12 +194,15 @@ export class FabricChar extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if the value is no code point.
    */
   static forAs(value, content) {
-    const [result, why] = (typeof content === 'bigint')
-      ? [FabricChar.fromIntElseNull(content), 'it is not a code point']
-      : [FabricChar.fromTextElseNull(content), 'it is not one code point'];
+    const isInt  = (typeof content === 'bigint');
+    const result = isInt
+      ? FabricChar.fromIntElseNull(content)
+      : FabricChar.fromTextElseNull(content);
 
     if (result === null) {
-      throw FlanRuntimeError.cannotConvertExactly(value.className, 'Char', why);
+      throw FlanRuntimeError.cannotConvertExactly(value.className, 'Char', isInt
+        ? `${MessageText.intOrIt(content)} is not a code point`
+        : `it is ${FlanText.lengthOf(content)} code points, not one`);
     }
 
     return result;

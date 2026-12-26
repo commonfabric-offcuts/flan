@@ -1036,11 +1036,11 @@ fn operators_as_instanceof_bitwise_wrangler_presence_and_messages() {
     );
     assert_eq!(
         eval_err_msg("9007199254740993 as Float", ParseMode::Eval),
-        "e:1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact."
+        "e:1:1-25: Cannot convert a value of class `Int` to class `Float`: `9007199254740993` is too large to be exact."
     );
     assert_eq!(
         eval_err_msg("2.7 as Int", ParseMode::Eval),
-        "e:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral."
+        "e:1:1-10: Cannot convert a value of class `Float` to class `Int`: `2.7` is not integral."
     );
     assert_eq!(
         eval_err_msg("1 instanceof 5", ParseMode::Eval),

@@ -350,11 +350,11 @@ describe('FabricIntrinsics', () => {
 
     test('an inexact conversion is the value\'s side\'s error', () => {
       expect(() => as(new FabricFloat(1.5), INT_CLASS))
-        .toThrow('Cannot convert a value of class `Float` to class `Int`: it is not integral.');
+        .toThrow('Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.');
       expect(() => as(new FabricFloat(NaN), INT_CLASS))
-        .toThrow('Cannot convert a value of class `Float` to class `Int`: it is not finite.');
+        .toThrow('Cannot convert a value of class `Float` to class `Int`: `nan` is not finite.');
       expect(() => as(new FabricInt((2n ** 53n) + 1n), FLOAT_CLASS))
-        .toThrow('Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.');
+        .toThrow('Cannot convert a value of class `Int` to class `Float`: `9007199254740993` is too large to be exact.');
     });
 
     test('with no answer from the value, the target class\'s `op as from` converts', () => {
