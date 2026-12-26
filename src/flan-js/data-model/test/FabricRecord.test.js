@@ -336,6 +336,15 @@ describe('`overlay`', () => {
       new FlanRuntimeError('Argument 2 of `.overlay()` must be a `Record`; got'
         + ' a value of class `Array`.'));
   });
+
+  test('lays a record of many properties over another', () => {
+    const count = 300000;
+    const long  = new FabricRecord(Array.from({ length: count },
+      (_unused, i) => /** @type {[string, FabricInt]} */ ([`k${i}`, int(i)])));
+
+    expect(rec(['a', 1])._model_overlay(long).size).toBe(count + 1);
+    expect(long._model_overlay(rec(['a', 1])).size).toBe(count + 1);
+  });
 });
 
 describe('`keys`', () => {
