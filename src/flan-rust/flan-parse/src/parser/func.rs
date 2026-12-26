@@ -399,9 +399,9 @@ impl<'a> Parser<'a> {
         mut params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
         binds_own_name: bool,
-        doc_text: Option<String>,
+        doc_text: Option<FlanStringAtom>,
         doc_section: Option<Box<DocSection>>,
-        arg_docs: Option<Vec<Option<String>>>,
+        arg_docs: Option<Vec<Option<FlanStringAtom>>>,
         state: FnBodyState,
         ret: Ret,
     ) -> Result<Step, ParseError> {
@@ -500,15 +500,12 @@ impl<'a> Parser<'a> {
         let (doc, result_doc) = if let Some(raw) = doc_text {
             if let Some(arg_docs) = arg_docs {
                 for (param, adoc) in params.iter_mut().zip(arg_docs) {
-                    param.doc = adoc.map(FlanStringAtom::from);
+                    param.doc = adoc;
                 }
             }
             match doc_section {
-                None => (Some(FlanStringAtom::from(raw)), None),
-                Some(sec) => (
-                    sec.prose().map(FlanStringAtom::from),
-                    sec.returns().map(FlanStringAtom::from),
-                ),
+                None => (Some(raw), None),
+                Some(sec) => (sec.prose().cloned(), sec.returns().cloned()),
             }
         } else {
             (None, None)

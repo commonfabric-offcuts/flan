@@ -717,7 +717,7 @@ static `const` variable or static member class of the class are allowed and
 evaluated once per class part (once for the class and once for each subclass)
 at the end of the static declaration phase, just before the static block, or for
 a static helper function called [before
-then](./initialization.md#reads-before-assignment), as it is first called (so a
+then](./initialization.md#uses-before-assignment), as it is first called (so a
 static `const` assigned only in the static block cannot be used as a guard, and
 static helper functions cannot be named as guards).
 

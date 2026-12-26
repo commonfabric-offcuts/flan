@@ -26,7 +26,9 @@ nothing yet, and then runs `C`'s construction on it:
 
 1. The constructor's declared arguments are bound to the values passed.
 2. The instance variables named like constructor arguments are bound from
-   them (see [the constructor](./classes.md#the-constructor)).
+   them (see [the constructor](./classes.md#the-constructor)), but for those
+   with a guard, each of which is bound where its declaration comes in the next
+   step.
 3. The instance variables' initializers, and the [member
    classes](#member-classes), in the order of the class's text.
 4. The constructor's own body. Its <code>super(<i>args</i>)</code> runs the
@@ -112,7 +114,8 @@ not name an argument of the constructor which is not an instance variable, as
 in the constructor's body that name would refer to the argument. These two
 rules are rules of the text: in an AST read as data, the arguments are bound
 before the assignments the initializers become, so an AST may have one of those
-assignments (or a member's guard) use an instance variable an argument assigns.
+assignments (or a member's guard) use an instance variable an argument assigns
+(one with a guard, only after its declaration).
 
 ### Helper functions and member classes
 
@@ -136,8 +139,8 @@ No name in a member class's code is an argument of the constructor, since
 it is made in the constructor's scope. The rest of the member class's own code,
 that of its objects, its static methods, and its static helper functions, may
 use any of the object's instance variables and helper functions. It mostly runs
-after the constructor has assigned them all; for when it doesn't, see [reads
-before assignment](#reads-before-assignment).
+after the constructor has assigned them all; for when it doesn't, see [uses
+before assignment](#uses-before-assignment).
 
 A class which is made in a member class's static initialization, such as a
 static member class of it, is ready, and may be used, while the member class is
@@ -156,7 +159,7 @@ $ flan --eval 'class Outer {
 (program):3:49: Cannot use instance variable `n` before it is assigned.
 ```
 
-### Reads before assignment
+### Uses before assignment
 
 Static initialization can run a member class's own code while the constructor is
 still at work: by `new (this)()`, say, or by `this.superclass` in a subclass's,
@@ -167,7 +170,17 @@ object before it is [ready](#readiness) is: ``Cannot use instance variable
 `<name>` before it is assigned.``, whose problem is
 [`VariableNotAssigned`](./errors.md#variablenotassigned). For a member class
 which isn't made yet, it is ``Cannot use member class `<name>` before it is
-made.`` A variable which may hold `void`, and was assigned it, is assigned.
+made.``
+
+Nor may such code assign a `let` variable which isn't assigned yet, since only
+the constructor gives a variable its first value. That's an error of the same
+problem: ``Cannot assign instance variable `<name>` before it is initialized.``
+A compound assignment, such as `x += 1`, reads the variable first, and so has the
+read's error.
+
+A variable which may hold `void`, and was assigned it, is assigned. One with a
+guard is assigned once the guard has accepted its value, which for a value from
+an argument of the constructor's is where the variable's declaration stands.
 
 The same goes for a static member class's code and the static variables of the
 class around it. A guard of a static helper function which names a static
@@ -448,5 +461,6 @@ run](./errors.md#errors-which-end-the-run)):
   readiness](#class-readiness).
 * ``Cannot use instance variable `<name>` before it is assigned.`` (or ``static
   variable``), and ``Cannot use member class `<name>` before it is made.`` (or
-  ``static member class``): [reads before
-  assignment](#reads-before-assignment).
+  ``static member class``); and ``Cannot assign instance variable `<name>` before
+  it is initialized.`` (or ``static variable``): [uses before
+  assignment](#uses-before-assignment).

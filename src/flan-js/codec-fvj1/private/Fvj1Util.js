@@ -47,9 +47,9 @@ export class Fvj1Util {
   /**
    * Checks a base64url state, padding included, reporting the first problem
    * found, if any. Padding, when present, must be what standard base64 would
-   * write: enough `=` to make the length a multiple of 4, the length counted
-   * in code points (see `Base64Url.lengthOf()`); anything else is a
-   * `badPadding` problem, which comes first. The rest is checked as
+   * write: `=` at the end alone, and enough to make the length a multiple of 4,
+   * the length counted in code points (see `Base64Url.lengthOf()`); anything
+   * else is a `badPadding` problem, which comes first. The rest is checked as
    * {@link Base64Url.problemOf} does.
    *
    * @param {string} text The state text.
@@ -59,7 +59,8 @@ export class Fvj1Util {
     const unpadded = Fvj1Util.unpadBase64url(text);
     const padding  = text.length - unpadded.length;
 
-    if (!Fvj1Util.#isPaddingValid(Base64Url.lengthOf(unpadded), padding)) {
+    if (unpadded.includes('=')
+        || !Fvj1Util.#isPaddingValid(Base64Url.lengthOf(unpadded), padding)) {
       return new Base64UrlProblem('badPadding');
     }
 

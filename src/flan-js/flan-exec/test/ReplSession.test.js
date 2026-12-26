@@ -434,11 +434,18 @@ describe('ReplSession checkpoints', () => {
     const ints = (/** @type {Array<number>} */ ...xs) =>
       new FabricArray(xs.map((n) => new FabricInt(BigInt(n))));
 
-    test('logs each assignment the construction makes', () => {
+    test('logs an assignment of a variable which was assigned before', () => {
       const session = makeSession();
 
-      evalEntry(session, 'new Pair()');
+      evalEntry(session, 'kept.set(1, 2)');
       expect(session.lastUndoLogSize).toBe(2);
+    });
+
+    test('logs no assignment of a variable of an object which it makes', () => {
+      const session = makeSession();
+
+      evalEntry(session, 'new Pair().set(1, 2)');
+      expect(session.lastUndoLogSize).toBe(0);
     });
 
     test('restores variables when the entry crashes after the construction', () => {

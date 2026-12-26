@@ -249,7 +249,6 @@ pub(crate) enum CaptureSlot {
 }
 
 /// Why a cell which has no value is an error to read, and doesn't hold `void`.
-#[derive(Clone)]
 pub(crate) enum NotYet {
     /// A definition of the name, in a `fn`/`class` run, which isn't evaluated yet.
     Defined(FlanStringAtom),
@@ -396,7 +395,7 @@ pub(crate) struct BreakerEntry {
 #[derive(Default)]
 pub(crate) struct CheckpointLog {
     pub(crate) entry_epoch: u64,
-    pub(crate) saved_cells: HashMap<CellId, (Option<RuntimeValue>, Option<NotYet>)>,
+    pub(crate) saved_cells: HashMap<CellId, Option<RuntimeValue>>,
 }
 
 impl CheckpointLog {
@@ -682,7 +681,7 @@ impl SessionHeap {
         {
             cp.saved_cells
                 .entry(id)
-                .or_insert_with(|| (cell.value.clone(), cell.not_yet.clone()));
+                .or_insert_with(|| cell.value.clone());
         }
         if value.is_none() {
             cell.not_yet = None;
@@ -692,10 +691,9 @@ impl SessionHeap {
 
     /// Restores every cell recorded in `checkpoint` to its pre-entry value.
     pub(crate) fn rollback(&mut self, checkpoint: CheckpointLog) {
-        for (id, (old_val, not_yet)) in checkpoint.saved_cells {
+        for (id, old_val) in checkpoint.saved_cells {
             if let Some(Some(cell)) = self.cells.get_mut(id.0 as usize) {
                 cell.value = old_val;
-                cell.not_yet = not_yet;
             }
         }
     }
@@ -1520,7 +1518,7 @@ impl GcMarker<'_, '_> {
     }
 
     pub(crate) fn mark_checkpoint(&mut self, checkpoint: &CheckpointLog) {
-        for (&cid, (saved_val, _)) in &checkpoint.saved_cells {
+        for (&cid, saved_val) in &checkpoint.saved_cells {
             self.mark_cell(cid);
             self.mark_opt_value(saved_val);
         }
