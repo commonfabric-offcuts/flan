@@ -78,19 +78,19 @@ stderr:
 --
 exit 2
 
-$ fvi 'it.f(void)' < null.fval
+$ fvi 'it.f(stdout.printStr(""))' < null.fval
 --
 stderr:
-(stdin): (program):1:6-9: Cannot use an expression which produces `void` as a method argument.
+(stdin): (program):1:6-24: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
 $ fvi 'it[void]' < null.fval
 --
 stderr:
-(stdin): (program):1:4-7: Cannot use an expression which produces `void` as a bracket key.
+(program):1:4: Cannot use an expression which produces `void` as a bracket key.
 --
-exit 1
+exit 2
 
 $ fvi 'it.f(1,)' < null.fval
 --

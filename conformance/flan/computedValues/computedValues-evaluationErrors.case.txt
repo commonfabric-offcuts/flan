@@ -159,10 +159,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval '[void * 3]'
+$ flan --eval '[stdout.printStr("") * 3]'
 --
 stderr:
-(program):1:2-5: Cannot use an expression which produces `void` as a method argument.
+(program):1:2-20: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

@@ -196,8 +196,8 @@ describe('parsing', () => {
     ${'{ a: (void) }'}           | ${'1:7: Cannot use an expression which produces `void` as a record\'s value.'}
     ${'{ a: delete * 2 }'}       | ${'1:13: Unexpected token `*`; expected `,` or `}`.'}
     ${'{ a: delete.size }'}      | ${'1:12: Unexpected token `.`; expected `,` or `}`.'}
-    ${'{ a: void * 2 }'}         | ${null}
-    ${'{ a: void.size }'}        | ${null}
+    ${'{ a: void * 2 }'}         | ${'1:6: Cannot use an expression which produces `void` as an operand.'}
+    ${'{ a: void.size }'}        | ${'1:6: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'{ a: void ?? 1 }'}        | ${null}
     ${'delete'}                  | ${'1:1: Unexpected word: `delete`.'}
     ${'[delete]'}                | ${'1:2: Unexpected word: `delete`.'}

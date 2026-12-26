@@ -335,7 +335,8 @@ Four kinds of errors come later than that:
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and
-  variables. These are looked for once the program has no other syntax error.
+  variables, and that the word `void` is not where a value is required. These
+  are looked for once the program has no other syntax error.
 
 ### `Expected` and `Unexpected token`
 
@@ -579,8 +580,7 @@ Each of these is located at the start of the offending token.
   start of the line.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
-  FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
-  reserved word and not a variable, and for `as` (`[as]`), the
+  FVAL1 text, and in a program for `as` (`[as]`), the
   [coercion operator](./operators.md#the-coercion-operator-as), which is no
   operand. Includes a keyword run together with
   more word characters, such as `truefalse`.
@@ -661,6 +661,24 @@ Each of these is located at the start of the offending token.
 * ``Cannot use a `[` after `#char`: write `#char(<value>)`.`` -- A
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax)
   whose content is in brackets. Located at the `[`.
+* ``Cannot use an expression which produces `void` as <use>.`` -- In a program,
+  the word `void` where a value is required (see [producing
+  `void`](./evaluation.md#producing-void)). Located at the `void`. _use_ says
+  what the value is for: `an argument`, `a keyword argument`, `an operand`,
+  `a bracket key`, or `a slice bound`; `the receiver of a call` (or of
+  `a method call`, `a getter call`, `a bracket form`, `a slice form`, or
+  `an applied message`), or ``the class of a `new` ``; `a message to apply`;
+  `a test`, of an `if`, a `while`, a `?:`, or an `&&` or `||`;
+  `the value of a variable`; `a class's superclass`;
+  `the value which a guard checks`; or ``the problem of a `throw` ``. For
+  `the result of this block`, `the result of this function`, and
+  `the result of this constructor`, the message ends with ``; to give none,
+  write `=> ?void`.`` For ``the value of a `return` `` and ``the value of a
+  `break` ``, it ends with ``; to give none, write `return`.``, or the same with
+  `break`, or `break k` for a block named `k`. In the parts of a literal form,
+  _use_ is what an [impossible literal](./expressions.md#expressions)'s error
+  has. Any other expression which produces `void` there is the runtime error
+  [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
   -- A `#char(...)` form whose argument is a literal `string` or `symbol` of no
   code points, or of more than one. Located at the argument. For an argument
@@ -677,8 +695,8 @@ Each of these is located at the start of the offending token.
   argument which is not a literal, this is the runtime error
   [`NotConvertible`](#notconvertible).
 * The text of a runtime error, for an [impossible
-  literal](./expressions.md#expressions): one with a part which is itself a
-  literal, or `void`, and is nothing which its place takes. Located at the part.
+  literal](./expressions.md#expressions): a literal form with an invalid part,
+  where that part is itself a literal or `void`. Located at the part.
   They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
   a `quant`, a `#hash[...]`, or a message;
   [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a

@@ -85,7 +85,7 @@ export class DocCommentGenerator extends BaseGenerator {
     '---\n* args:\n  * a: None.\n---\nfn f(-) => 1\n=> f(0)',
     '---\n* returns: Bad.\n---\nfn f() :: void {}\n=> f()',
     '---\n* returns: Bad.\n---\nfn f() {}\n=> f()',
-    '---\n* returns: Bad.\n---\nfn f() => void\n=> f()',
+    '---\n* returns: Bad.\n---\nfn f() => ?void\n=> f()',
     'class A {\n  ---\n  * returns: Bad.\n  ---\n  constructor() {}\n}\n=> new A()'
   ]);
 
@@ -431,7 +431,7 @@ export class DocCommentGenerator extends BaseGenerator {
 
       case 'arrowVoid': {
         return (uses.length === 0)
-          ? `${indent}fn f(${sig}) => void`
+          ? `${indent}fn f(${sig}) => ?void`
           : `${indent}fn f(${sig}) { ${expr} }`;
       }
 

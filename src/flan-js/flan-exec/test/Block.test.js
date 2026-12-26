@@ -230,9 +230,9 @@ describe('Block', () => {
 
   describe('a result which must produce a value', () => {
     test('is a runtime error where it produces `void`', () => {
-      expect(() => run('{ => void }')).toThrow(
+      expect(() => run('{ => {}[@a] }')).toThrow(
         'Cannot use an expression which produces `void` as the result of this block.');
-      expect(() => run('block k { => void }')).toThrow(
+      expect(() => run('block k { => {}[@a] }')).toThrow(
         /as the result of this block/);
     });
 
@@ -296,7 +296,7 @@ describe('Block', () => {
     test.each`
     text
     ${'{ void }'}
-    ${'{ => void }'}
+    ${'{ => ?void }'}
     ${'{ true }'}
     `('parses `$text` as a block', ({ text }) => {
       expect(FlanParser.parseExpression(text).kind).toBe('block');
@@ -331,13 +331,9 @@ describe('Block', () => {
     ${'void.class'}
     ${'[void.class]'}
     ${'[1].f(void)'}
-    `('is a runtime error where a value is required: `$text`', ({ text }) => {
-      expect(() => run(text)).toThrow(FlanRuntimeError);
-    });
-
-    test('is a runtime error as a `const` value', () => {
-      expect(() => run('{ unused const a = void; => 1 }'))
-        .toThrow(FlanRuntimeError);
+    ${'{ unused const a = void; => 1 }'}
+    `('is a syntax error where a value is required: `$text`', ({ text }) => {
+      expect(() => run(text)).toThrow(FlanSyntaxError);
     });
 
     test('is an ordinary `??` operand in an array element', () => {

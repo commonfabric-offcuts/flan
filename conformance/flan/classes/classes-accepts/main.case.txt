@@ -66,17 +66,17 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read 'Int.accepts(void)'
+$ fvi --no-read 'Int.accepts(stdout.printStr(""))'
 --
 stderr:
-(program):1:13-16: Cannot use an expression which produces `void` as a method argument.
+(program):1:13-31: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
-$ fvi --no-read 'Int.assertAccepts(void)'
+$ fvi --no-read 'Int.assertAccepts(stdout.printStr(""))'
 --
 stderr:
-(program):1:19-22: Cannot use an expression which produces `void` as a method argument.
+(program):1:19-37: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

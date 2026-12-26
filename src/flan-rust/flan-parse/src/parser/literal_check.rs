@@ -1,7 +1,6 @@
-//! Checks of the literals with expressions in them, for the ones of which no value can be made,
-//! whatever runs: where a part is itself a literal, or `void`, and is nothing which its place
-//! takes. Each is a syntax error, with the message which making the value would have, or the one
-//! which the syntax has for the same thing, and is located at the part.
+//! Checks for impossible literals: literal forms with an invalid part, where that part is itself a
+//! literal or `void`. Each is a syntax error, with the message of the runtime error for the same
+//! part, or the one which the syntax has for it, and is located at the part.
 //!
 //! A literal is checked once all of it has been read, part by part in the order of the text.
 

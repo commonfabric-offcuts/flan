@@ -1435,7 +1435,8 @@ export class ProblemDocs {
         doc:
           'An expression which [produces '
           + '`void`](./evaluation.md#producing-void) where a value is '
-          + 'required. _use_ says what the value was for: `the receiver of a '
+          + 'required. (The word `void` itself there is a [syntax '
+          + 'error](#syntax-errors).) _use_ says what the value was for: `the receiver of a '
           + 'getter call` (or of `a method call`, `a bracket form`, `a slice '
           + 'form`, `a call`), a guard being `the receiver of a method call`, '
           + 'that of its `.assertAccepts()`; `a method argument`, `a call '
@@ -1506,7 +1507,8 @@ export class ProblemDocs {
           + 'message argument`, and `"abc"."op []"(?void, void)`, where '
           + '`"abc"."op []"(void)` is about `a bracket key`; and so is '
           + '`f(...void)`, whose operand is the argument of the spread\'s '
-          + 'conversion.'
+          + 'conversion. (In these examples, `void` stands for any other '
+          + 'expression which produces it.)'
       }],
 
       ['WidthUnknown', {

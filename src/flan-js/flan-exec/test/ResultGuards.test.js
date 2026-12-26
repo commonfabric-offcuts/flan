@@ -218,8 +218,8 @@ describe('result guards', () => {
     expect(errorOf('fn f(?x) :: Int { => ?x }\n=> f()').catalogMessage)
       .toBe(voidMsg);
 
-    // Unguarded `=> void` still uses `VoidUsed` wording.
-    expect(errorOf('fn f() => void\n=> f()').catalogMessage).toBe(
+    // One with no guard still uses `VoidUsed` wording.
+    expect(errorOf('fn f() => [][0]\n=> f()').catalogMessage).toBe(
       'Cannot use an expression which produces `void` as the result of this '
       + 'function.');
 

@@ -175,7 +175,8 @@ order, each depending only on those before it:
   `Intrinsics`, `Try`, `Throw`, `Class`, `ClassVar`, `StaticRef`, `Super`,
   `SuperConstruct`, `Import`, and `Program`, each with a `kind` and a
   static factory; the checks of a parsed tree (`ClassChecks`,
-  `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `UnusedBindings`, and
+  `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `PlainVoids`,
+  `UnusedBindings`, and
   the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
   `TopLevelBlocks`); `UniversalPrelude`, the names every program has without
   writing them; `ReservedWords`, the one list of Flan's reserved words, which

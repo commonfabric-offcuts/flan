@@ -9,31 +9,31 @@
 # An escape whose value is `void` is a runtime error, located at the value.
 #
 
-$ flan --eval 'fn f() { return void }; => f()'
+$ flan --eval 'fn f() { return stdout.printStr("") }; => f()'
 --
 stderr:
-(program):1:17-20: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:17-35: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
-$ flan --eval 'while (true) { break void }'
+$ flan --eval 'while (true) { break stdout.printStr("") }'
 --
 stderr:
-(program):1:22-25: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:22-40: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
-$ flan --eval 'block k { break k void }'
+$ flan --eval 'block k { break k stdout.printStr("") }'
 --
 stderr:
-(program):1:19-22: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:19-37: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 
-$ flan --eval 'fn f() { return (void) }; => f()'
+$ flan --eval 'fn f() { return (stdout.printStr("")) }; => f()'
 --
 stderr:
-(program):1:18-21: Cannot use an expression which produces `void` as the value of a `break` or `return`.
+(program):1:18-36: Cannot use an expression which produces `void` as the value of a `break` or `return`.
 --
 exit 1
 

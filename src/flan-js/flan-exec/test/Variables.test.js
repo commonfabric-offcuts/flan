@@ -274,12 +274,12 @@ describe('evaluation', () => {
 
   test.each`
     text                            | message
-    ${'unused let x = 1; x = void'}  | ${'@22+4: Cannot use an expression which produces `void` as the value of an assignment.'}
-    ${'unused let ?x = 1; x = void'} | ${'@23+4: Cannot use an expression which produces `void` as the value of an assignment.'}
-    ${'unused let x = void'}         | ${'@15+4: Cannot use an expression which produces `void` as the value of a `let`.'}
+    ${'unused let x = 1; x = [][0]'}  | ${'@22+5: Cannot use an expression which produces `void` as the value of an assignment.'}
+    ${'unused let ?x = 1; x = [][0]'} | ${'@23+5: Cannot use an expression which produces `void` as the value of an assignment.'}
+    ${'unused let x = [][0]'}         | ${'@15+5: Cannot use an expression which produces `void` as the value of a `let`.'}
     ${'let ?x; [x]'}                 | ${'@9+1: Cannot use an expression which produces `void` as a method argument.'}
     ${'let ?x; x += 1'}              | ${'@8+1: Cannot use an expression which produces `void` as a method argument.'}
-    ${'let x = 1; x -= void'}        | ${'@16+4: Cannot use an expression which produces `void` as a method argument.'}
+    ${'let x = 1; x -= [][0]'}        | ${'@16+5: Cannot use an expression which produces `void` as a method argument.'}
   `('fails for $text', ({ text, message }) => {
     const e = errorOf(() => run(text), FlanRuntimeError);
 

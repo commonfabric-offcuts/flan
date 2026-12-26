@@ -6,7 +6,7 @@ import { BaseFabricValue } from '#x/BaseFabricValue';
  * What the parts of the value forms take: a `quant`'s unit, a pickle's tag, and
  * so on. The intrinsics object's methods which make such a value check what
  * they are given by this, and so does the parser, for a part which is a literal
- * (see the manual on literals of which no value can be made).
+ * (see "impossible literal" in the manual).
  */
 export class FormPart {
   //

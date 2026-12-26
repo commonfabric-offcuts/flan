@@ -195,7 +195,7 @@ message ::= "#." (memberName | part) "(" args? ")"
   element or a record value included. So a message in a place which takes none
   does not make an [impossible
   literal](../../../../../docs/flan/expressions.md#expressions):
-  `#quant(m: #.m())` is an error as it runs.
+  `#quant(m: #.m())` is an error at run time.
 
 ```console
 $ flan
