@@ -1,12 +1,16 @@
-(class A
+const a = (class A
 { }).name
-[final
+const b = [final
 class
 B
 extends ({ o: Object })
 [@o]
 { }].length
-(class extends #ident("Object")
+const c = (class extends #ident("Object")
 { static public "get two"() => 2 }).two
-(fn (x)
+const d = (new (class {})
+()).class.name
+const e = (fn (x)
 => x)(3)
+
+=> [a, b, c, d, e]

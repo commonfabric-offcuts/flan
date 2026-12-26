@@ -46,10 +46,8 @@ exit 1
 # of an `#ident(...)` included.
 #
 
-$ fvi --no-read --write-format=compact --load-from=afterIdent.flan
+$ flan --eval "$(cat afterIdent.flan)"
 @Intrinsics
-1
-2
 --
 
 #
@@ -83,11 +81,14 @@ $ fvi --write-format=compact --load-from=delimiters.flan < value.fval
 # there, a class's among them.
 #
 
-$ fvi --no-read --write-format=compact --load-from=enclosedForms.flan
-@A
-1
-2
-3
+$ flan --eval "$(cat enclosedForms.flan)"
+[
+  @A,
+  1,
+  2,
+  @"(anonymous)",
+  3
+]
 --
 
 #

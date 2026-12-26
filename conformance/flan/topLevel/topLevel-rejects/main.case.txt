@@ -97,6 +97,13 @@ extendsOperator.flan:1:25: Expected `{`.
 --
 exit 1
 
+$ flan extendsComma.flan
+--
+stderr:
+extendsComma.flan:1:25: Unexpected token `,`; expected `{`.
+--
+exit 1
+
 $ flan newParen.flan
 --
 stderr:

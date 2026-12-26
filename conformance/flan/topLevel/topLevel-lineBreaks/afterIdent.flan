@@ -1,5 +1,5 @@
 import #ident("the base") from core:base
-#ident("the base").Intrinsics.name
-const #ident("a b") = 1
-#ident("a b")
+const #ident("a b") = #ident("the base").Intrinsics.name
+const last = #ident("a b")
 (2)
+=> last

@@ -154,6 +154,10 @@ $ flan --eval 'class C { unused static fn loop() => C.loop(); public m() => 2 };
 2
 --
 
+$ flan --eval 'class C { static let D = 1; static public m() { D = (class { public q() => C.D }) } }; => C.m()?'
+false
+--
+
 $ flan --eval 'class C { fn a() => b(); fn b() => a(); public m() => 2 }; => new C().m()'
 2
 --
