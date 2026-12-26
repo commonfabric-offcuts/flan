@@ -1,0 +1,154 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [
+            #core.flan.ast.Arg@1 {
+              kind: @required,
+              name: @"arg x"
+            }
+          ],
+          expr: #core.flan.ast.Block@1 {
+            result: #core.flan.ast.Block@1 {
+              result: #core.flan.ast.Block@1 {
+                span: { length: 3, start: 39 },
+                statements: []
+              },
+              resultOpt: true,
+              span: { length: 18, start: 24 },
+              statements: [
+                #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
+              ]
+            },
+            resultOpt: true,
+            span: { length: 18, start: 24 },
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.VarRef@1 { name: @"arg x" },
+                name: @x
+              }
+            ]
+          },
+          resultOpt: true,
+          span: { length: 18, start: 24 }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            args: [],
+            expr: #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [
+                  #core.flan.ast.Literal@1 {
+                    value: [
+                      "",
+                      "\\n"
+                    ]
+                  },
+                  #core.flan.ast.Call@1 {
+                    message: #core.flan.ast.Message@1 {
+                      args: [
+                        #core.flan.ast.Literal@1 {
+                          span: { length: 4, start: 61 },
+                          value: @value
+                        },
+                        #core.flan.ast.VarRef@1 {
+                          name: @x,
+                          span: { length: 1, start: 63 }
+                        }
+                      ],
+                      name: @record
+                    },
+                    span: { length: 4, start: 61 },
+                    target: #core.flan.ast.Intrinsics@1(null)
+                  }
+                ],
+                name: @interpolate
+              },
+              span: { length: 8, start: 60 },
+              target: #core.flan.ast.Intrinsics@1(null)
+            },
+            name: @all,
+            span: { length: 24, start: 44 }
+          }
+        ],
+        instanceVars: [
+          #core.flan.ast.ClassVar@1 {
+            guard: #core.flan.ast.VarRef@1 {
+              name: @Int,
+              span: { length: 3, start: 19 }
+            },
+            mutable: true,
+            name: @x,
+            span: { length: 12, start: 10 }
+          }
+        ],
+        name: @C,
+        span: { length: 70, start: 0 },
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 { statements: [] },
+          resultOpt: true
+        },
+        superclass: #core.flan.ast.VarRef@1 { name: @Object }
+      }
+    ],
+    span: { length: 105, start: 0 },
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [],
+                name: @all
+              },
+              span: { length: 16, start: 88 },
+              target: #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [
+                    #core.flan.ast.Literal@1 {
+                      span: { length: 3, start: 94 },
+                      value: "a"
+                    }
+                  ],
+                  name: @"op new"
+                },
+                span: { length: 10, start: 88 },
+                target: #core.flan.ast.VarRef@1 {
+                  name: @C,
+                  span: { length: 1, start: 92 }
+                }
+              }
+            }
+          ],
+          name: @printStr
+        },
+        span: { length: 33, start: 72 },
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout,
+          span: { length: 6, start: 72 }
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        },
+        {
+          key: @Int,
+          name: @Int
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 105,
+    start: 0
+  }
+}

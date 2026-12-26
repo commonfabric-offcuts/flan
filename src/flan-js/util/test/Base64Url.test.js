@@ -211,6 +211,7 @@ describe('Base64Url', () => {
       ${'A\udc00'}                | ${2}
       ${'\udc00\ud800'}           | ${2}
       ${'\ud800\ud800\udc00'}     | ${2}
+      ${'A\ud800\uffff\udc00'}    | ${3}
     `('counts `$text` as $length', ({ text, length }) => {
       expect(Base64Url.lengthOf(text)).toBe(length);
     });

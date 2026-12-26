@@ -2298,7 +2298,6 @@ impl<'a> Parser<'a> {
         if let FlanTokenKind::Malformed(error) = &token.kind {
             return self.syn((**error).clone());
         }
-        let text = token.text(self.src());
         if matches!(token.kind, FlanTokenKind::DocComment(_)) {
             return self.doc_comment_not_expected(token.pos);
         }
@@ -2311,10 +2310,14 @@ impl<'a> Parser<'a> {
             } else {
                 self.syn_msg(
                     token.pos,
-                    format!("Cannot use `{}` in an expression.", visible_of(text)),
+                    format!(
+                        "Cannot use `{}` in an expression.",
+                        visible_of(token.text(self.src()))
+                    ),
                 )
             };
         }
+        let text = self.lexer.token_bytes(token);
         if closer == Some("{") {
             // A class's superclass, which a line break ends, but no `;` does.
             return self.syn(SyntaxError::unexpected_token(
@@ -2349,7 +2352,10 @@ impl<'a> Parser<'a> {
             ));
         }
         if token.is_closer() {
-            return self.syn(SyntaxError::unmatched_closer(text, self.loc(token.pos)));
+            return self.syn(SyntaxError::unmatched_closer(
+                token.text(self.src()),
+                self.loc(token.pos),
+            ));
         }
         if in_list {
             return self.syn(SyntaxError::unexpected_token(

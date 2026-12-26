@@ -1652,7 +1652,7 @@ impl<'a> Vm<'a> {
             CompiledStmt::Assign(s) => self.run_assign(code, s, site),
             CompiledStmt::FuncsRun { entries } => Ok(self.run_functions(entries)?),
             CompiledStmt::DefRun { entries, span } => self.run_definitions(code, entries, span),
-            CompiledStmt::MemberGuard { guard, mode } => self.run_member_guard(guard, mode, site),
+            CompiledStmt::MemberGuard { guard, mode } => self.run_member_guard(guard, mode),
         }
     }
 
@@ -1688,7 +1688,7 @@ impl<'a> Vm<'a> {
     #[inline(never)]
     fn run_assign(&mut self, code: &CodeUnit, s: &CompiledAssign, site: Site) -> Result<(), Stop> {
         let guard = match &s.guard_mode {
-            AssignGuardMode::Normal | AssignGuardMode::PendingGuardedArg => None,
+            AssignGuardMode::Normal => None,
             AssignGuardMode::CheckedConstInit { guard, .. }
             | AssignGuardMode::InitGuardedCell { guard, .. } => Some(self.read_guard(guard)?),
             AssignGuardMode::SlotChecked { guard_slot, .. } => {
@@ -2004,8 +2004,16 @@ impl<'a> Vm<'a> {
             }
         };
 
+        let cell = self.heap.cell(cid);
+        // Only its constructor gives a class's variable its first value.
+        if matches!(member_kind, MemberVarKind::Local)
+            && cell.value.is_none()
+            && let Some(ref not_yet) = cell.not_yet
+        {
+            return Err(not_yet_err(not_yet, name, true, self.stamp(stmt_span)).into());
+        }
         let guard = match guard_mode {
-            AssignGuardMode::Normal => self.heap.cell(cid).guard.clone(),
+            AssignGuardMode::Normal => cell.guard.clone(),
             _ => guard,
         };
         self.check_stmt_guard(&guard, &new_val, site)?;
@@ -2014,8 +2022,12 @@ impl<'a> Vm<'a> {
         {
             self.heap.init_cell_guard(cid, guard);
         }
-        self.heap
-            .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+        // An entry's checkpoint is of the session's own vat. What it changes in a child vat stays.
+        let checkpoint = self
+            .checkpoint
+            .as_deref_mut()
+            .filter(|_| self.current_vat == VatId::ROOT);
+        self.heap.write_cell(cid, new_val, checkpoint);
         Ok(())
     }
 
@@ -2026,26 +2038,14 @@ impl<'a> Vm<'a> {
         &mut self,
         guard: &CompiledGuardRef,
         mode: &MemberGuardMode,
-        site: Site,
     ) -> Result<(), Stop> {
         let guard = self.read_guard(guard)?;
         match mode {
             MemberGuardMode::StoreLocal(slot) => {
                 self.frame_mut().locals[*slot as usize] = LocalSlot::Val(Some(guard));
             }
-            MemberGuardMode::CheckCell { level_slot, .. } => {
-                let val = self.heap.cell(self.member_cell(*level_slot)).value.clone();
-                self.check_stmt_guard(&Some(guard), &val, site)?;
-            }
-            MemberGuardMode::InitCell {
-                level_slot,
-                check_span,
-            } => {
+            MemberGuardMode::InitCell(level_slot) => {
                 let cell = self.member_cell(*level_slot);
-                let val = self.heap.cell(cell).value.clone();
-                if check_span.is_some() {
-                    self.check_stmt_guard(&Some(guard.clone()), &val, site)?;
-                }
                 self.heap.init_cell_guard(cell, guard);
             }
             MemberGuardMode::StoreStaticGuard {
@@ -2111,7 +2111,7 @@ impl<'a> Vm<'a> {
         if cell.value.is_none()
             && let Some(ref not_yet) = cell.not_yet
         {
-            return Err(not_yet_err(not_yet, name, stamp_span(span, source)));
+            return Err(not_yet_err(not_yet, name, false, stamp_span(span, source)));
         }
         Ok(cell.value.clone())
     }
@@ -6314,10 +6314,15 @@ fn early_static_guards(
     })
 }
 
-/// Makes the error of a read at `span` of the variable `name`, whose cell is `not_yet` ready
-/// to be read.
+/// Makes the error of a read at `span` of the variable `name`, or an assignment, whose cell is
+/// `not_yet` ready for it.
 #[cold]
-fn not_yet_err(not_yet: &NotYet, name: &FlanStringAtom, span: Span) -> EvalError {
+fn not_yet_err(
+    not_yet: &NotYet,
+    name: &FlanStringAtom,
+    is_assignment: bool,
+    span: Span,
+) -> EvalError {
     let reference = |name| FlanStringAtom::from(flan_parse::reference_text_of(name));
     let err = match *not_yet {
         NotYet::Defined(ref name) => problem_err(Problem::DefinitionNotEvaluated {
@@ -6328,6 +6333,7 @@ fn not_yet_err(not_yet: &NotYet, name: &FlanStringAtom, span: Span) -> EvalError
             is_member_class,
         } => problem_err(Problem::VariableNotAssigned {
             reference: reference(name),
+            is_assignment: is_assignment.then_some(true),
             is_member_class: is_member_class.then_some(true),
             is_static: is_static.then_some(true),
         })

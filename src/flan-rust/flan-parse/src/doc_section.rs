@@ -1,9 +1,13 @@
 //! Parsing and validation of `* args:` and `* returns:` sections at the end of
 //! a function's doc comment (mirroring JS `DocSection`).
+//!
+//! All of the syntax here is ASCII, and the text around it may have unpaired
+//! surrogates. So this goes through the text as WTF-8, as a lexer does, in which a
+//! place in a line is as many bytes from its start as in the source.
 
 use flan_ast::{ParamDecl, ParamKind};
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::visible_of;
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, visible_of_wtf8_bytes};
 
 use crate::lexer::DocCommentData;
 use crate::parser::{ParseError, reference_text_of};
@@ -19,19 +23,19 @@ pub(crate) enum VoidReason {
 
 #[derive(Clone, Debug)]
 struct DocEntry {
-    rest: String,
+    rest: Vec<u8>,
     line: usize,
-    more: Vec<String>,
+    more: Vec<Vec<u8>>,
 }
 
 /// Validated `* args:` and `* returns:` section extracted from a doc comment.
 #[derive(Clone, Debug)]
 pub(crate) struct DocSection {
-    prose: Option<String>,
+    prose: Option<FlanStringAtom>,
     args: Option<Vec<DocEntry>>,
     args_line: usize,
     returns_line: Option<usize>,
-    returns: Option<String>,
+    returns: Option<FlanStringAtom>,
     line_starts: Vec<usize>,
     fallback_pos: usize,
 }
@@ -44,15 +48,16 @@ impl DocSection {
         doc_pos: usize,
         loc_at: &impl Fn(usize) -> SyntaxLocation,
     ) -> Result<Option<Self>, ParseError> {
-        let Some(start) = section_start_of(&doc.text) else {
+        let text = &*doc.text.to_utf8_bytes();
+        let Some(start) = section_start_of(text) else {
             return Ok(None);
         };
 
-        let first = doc.text[..start].bytes().filter(|&b| b == b'\n').count();
-        let tail = &doc.text[start..];
-        let mut lines: Vec<&str> = tail.split('\n').collect();
-        // The doc comment text ends with `\n`, so split ends with `""`.
-        if lines.last() == Some(&"") {
+        let (before, tail) = text.split_at(start);
+        let first = before.iter().filter(|&&b| b == b'\n').count();
+        let mut lines: Vec<&[u8]> = lines_of(tail).collect();
+        // The doc comment text ends with `\n`, so the last line is empty.
+        if lines.last().is_some_and(|line| line.is_empty()) {
             lines.pop();
         }
 
@@ -68,7 +73,7 @@ impl DocSection {
         let mut args: Option<Vec<DocEntry>> = None;
         let mut args_line = 0usize;
         let mut returns_line: Option<usize> = None;
-        let mut returns_lines: Vec<String> = Vec::new();
+        let mut returns_lines: Vec<Vec<u8>> = Vec::new();
         // `None` = not in a part; `Some(true)` = in `* returns:`; `Some(false)` = in last arg entry.
         let mut active_part: Option<bool> = None;
         let mut indentation = 0usize;
@@ -82,7 +87,7 @@ impl DocSection {
                 continue;
             }
 
-            let spaces = line_text.bytes().take_while(|&b| b == b' ').count();
+            let spaces = count_leading(line_text, |b| b == b' ');
             let part = if spaces == 0 {
                 parse_part_header(line_text)
             } else {
@@ -100,10 +105,7 @@ impl DocSection {
                         ))));
                     }
                     if !is_blank(after) {
-                        let non_ws_offset = after
-                            .bytes()
-                            .take_while(|&b| b == b' ' || b == b'\t')
-                            .count();
+                        let non_ws_offset = count_leading(after, is_blank_byte);
                         let col = line_text.len() - after.len() + non_ws_offset;
                         return Err(ParseError::Syntax(Box::new(SyntaxError::new(
                             "Expected a line break after `* args:`; each argument's entry goes on a line of its own after it.",
@@ -126,27 +128,27 @@ impl DocSection {
                         ))));
                     }
                     returns_line = Some(line);
-                    returns_lines.push(trimmed(after).to_string());
+                    returns_lines.push(trimmed(after).to_vec());
                     active_part = Some(true);
                     indentation = 2;
                 }
             } else if let Some(ref mut arg_list) = args
                 && returns_line.is_none()
                 && spaces == 2
-                && line_text[2..].starts_with("* ")
+                && line_text[2..].starts_with(b"* ")
             {
                 active_part = Some(false);
                 blanks = 0;
                 indentation = 4;
                 arg_list.push(DocEntry {
-                    rest: line_text[4..].to_string(),
+                    rest: line_text[4..].to_vec(),
                     line,
                     more: Vec::new(),
                 });
             } else if let Some(is_returns) = active_part
                 && spaces >= indentation
             {
-                let target: &mut Vec<String> = if is_returns {
+                let target: &mut Vec<Vec<u8>> = if is_returns {
                     &mut returns_lines
                 } else {
                     &mut args
@@ -157,15 +159,11 @@ impl DocSection {
                         .more
                 };
                 for _ in 0..blanks {
-                    target.push(String::new());
+                    target.push(Vec::new());
                 }
                 blanks = 0;
-                target.push(
-                    line_text[indentation..]
-                        .trim_end_matches([' ', '\t'])
-                        .to_string(),
-                );
-            } else if line_text.as_bytes().get(spaces) == Some(&b'\t') {
+                target.push(trimmed_end(&line_text[indentation..]).to_vec());
+            } else if line_text.get(spaces) == Some(&b'\t') {
                 return Err(ParseError::Syntax(Box::new(SyntaxError::new(
                     "Cannot indent a line of a doc comment's `* args:` or `* returns:` section with a tab; indent it with spaces.",
                     locate(line, spaces),
@@ -195,13 +193,10 @@ impl DocSection {
             }
         }
 
-        let prose_raw = strip_trailing_blank_lines(&doc.text[..start]);
-        let prose = if prose_raw.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\n')) {
-            None
-        } else {
-            Some(prose_raw)
-        };
-        let returns = returns_line.map(|_| format!("{}\n", returns_lines.join("\n")));
+        let prose = strip_trailing_blank_lines(before);
+        let has_prose = !prose.iter().all(|&b| is_blank_byte(b) || b == b'\n');
+        let prose = has_prose.then(|| FlanStringAtom::from_utf8_bytes(prose));
+        let returns = returns_line.map(|_| text_of_lines(&returns_lines));
 
         Ok(Some(Self {
             prose,
@@ -214,12 +209,12 @@ impl DocSection {
         }))
     }
 
-    pub(crate) fn prose(&self) -> Option<&str> {
-        self.prose.as_deref()
+    pub(crate) fn prose(&self) -> Option<&FlanStringAtom> {
+        self.prose.as_ref()
     }
 
-    pub(crate) fn returns(&self) -> Option<&str> {
-        self.returns.as_deref()
+    pub(crate) fn returns(&self) -> Option<&FlanStringAtom> {
+        self.returns.as_ref()
     }
 
     fn locate(
@@ -243,7 +238,7 @@ impl DocSection {
         &self,
         params: &[ParamDecl],
         loc_at: &impl Fn(usize) -> SyntaxLocation,
-    ) -> Result<Option<Vec<Option<String>>>, ParseError> {
+    ) -> Result<Option<Vec<Option<FlanStringAtom>>>, ParseError> {
         let Some(ref entries) = self.args else {
             return Ok(None);
         };
@@ -260,7 +255,7 @@ impl DocSection {
             .iter()
             .map(|p| reference_text_of(p.name.as_ref().expect("named param")))
             .collect();
-        let mut texts: Vec<String> = Vec::with_capacity(entries.len());
+        let mut texts: Vec<FlanStringAtom> = Vec::with_capacity(entries.len());
 
         for (at, entry) in entries.iter().enumerate() {
             let Some(name) = names.get(at) else {
@@ -269,14 +264,14 @@ impl DocSection {
                 return Err(ParseError::Syntax(Box::new(SyntaxError::new(
                     format!(
                         "Unexpected entry `{}` in `* args:`; the function's last argument is `{last}`.",
-                        visible_of(&got)
+                        visible_of_wtf8_bytes(&got)
                     ),
                     self.locate(entry.line, 4, loc_at),
                 ))));
             };
 
-            let prefix_with_colon = format!("{name}:");
-            if !entry.rest.starts_with(&prefix_with_colon) {
+            let after_name = entry.rest.strip_prefix(name.as_bytes());
+            let Some(text) = after_name.and_then(|after| after.strip_prefix(b":")) else {
                 return Err(self.name_error(
                     named[at],
                     &names,
@@ -285,9 +280,9 @@ impl DocSection {
                     entry.line,
                     loc_at,
                 ));
-            }
+            };
 
-            let first_line = trimmed(&entry.rest[name.len() + 1..]);
+            let first_line = trimmed(text);
             if first_line.is_empty() {
                 return Err(ParseError::Syntax(Box::new(SyntaxError::new(
                     format!("Expected text after `{name}:` in `* args:`."),
@@ -295,13 +290,9 @@ impl DocSection {
                 ))));
             }
 
-            let mut full = String::from(first_line);
-            for line in &entry.more {
-                full.push('\n');
-                full.push_str(line);
-            }
-            full.push('\n');
-            texts.push(full);
+            let mut lines = vec![first_line];
+            lines.extend(entry.more.iter().map(Vec::as_slice));
+            texts.push(text_of_lines(&lines));
         }
 
         if entries.len() < names.len() {
@@ -358,14 +349,14 @@ impl DocSection {
         param: &ParamDecl,
         names: &[String],
         at: usize,
-        rest: &str,
+        rest: &[u8],
         line: usize,
         loc_at: &impl Fn(usize) -> SyntaxLocation,
     ) -> ParseError {
         let name = &names[at];
         let written = trimmed(rest);
-        if let Some(after) = written.strip_prefix(name.as_str())
-            && (after.is_empty() || matches!(after.as_bytes()[0], b' ' | b'\t' | b':'))
+        if let Some(after) = written.strip_prefix(name.as_bytes())
+            && matches!(after.first(), None | Some(b' ' | b'\t' | b':'))
         {
             return ParseError::Syntax(Box::new(SyntaxError::new(
                 format!(
@@ -377,18 +368,18 @@ impl DocSection {
 
         let got = entry_name(rest);
         let bare = bare_name(&got);
-        let got_at = names.iter().position(|n| n == &got);
+        let got_at = names.iter().position(|n| n.as_bytes() == got);
         let param_key = match &param.kind {
             ParamKind::Keyword { key } | ParamKind::OptionalKeyword { key } => Some(key),
             _ => None,
         };
 
-        let shown = visible_of(&got);
-        let msg = if bare == name && got != *name {
+        let shown = visible_of_wtf8_bytes(&got);
+        let msg = if bare == name.as_bytes() && got != bare {
             format!(
                 "Expected the argument `{name}` in `* args:`, by its name alone; got `{shown}`."
             )
-        } else if param_key.is_some_and(|k| *k == *got) {
+        } else if param_key.is_some_and(|k| *k.to_utf8_bytes() == *got) {
             format!(
                 "Expected the argument `{name}` in `* args:`, by the name it binds, not its keyword; got `{shown}`."
             )
@@ -413,133 +404,137 @@ impl DocSection {
     }
 }
 
-fn strip_trailing_blank_lines(prefix: &str) -> String {
+/// Returns the text of lines, each of which has a newline after it.
+fn text_of_lines(lines: &[impl AsRef<[u8]>]) -> FlanStringAtom {
+    let mut text = FlanStringAtomBuf::new();
+    for line in lines {
+        text.push_utf8_bytes(line.as_ref());
+        text.push_char('\n');
+    }
+    text.into_atom()
+}
+
+fn lines_of(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+    text.split(|&b| b == b'\n')
+}
+
+fn count_leading(text: &[u8], is_counted: impl Fn(u8) -> bool) -> usize {
+    text.iter().take_while(|&&b| is_counted(b)).count()
+}
+
+fn strip_trailing_blank_lines(prefix: &[u8]) -> &[u8] {
     // Mirrors JS `text.slice(0, start).replace(/\n(?:[\t ]*\n)*$/, '\n')`.
-    if !prefix.ends_with('\n') {
-        return prefix.to_string();
+    if !prefix.ends_with(b"\n") {
+        return prefix;
     }
     let mut end = prefix.len();
     loop {
         // Check if the line immediately preceding `end` (which ends at `\n`) is blank.
         let before_nl = end - 1;
-        let line_start = prefix[..before_nl].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        let line_start = prefix[..before_nl]
+            .iter()
+            .rposition(|&b| b == b'\n')
+            .map_or(0, |i| i + 1);
         if line_start > 0 && is_blank(&prefix[line_start..before_nl]) {
             end = line_start;
         } else {
             break;
         }
     }
-    prefix[..end].to_string()
+    &prefix[..end]
 }
 
-fn is_blank(s: &str) -> bool {
-    s.bytes().all(|b| b == b' ' || b == b'\t')
+fn is_blank_byte(b: u8) -> bool {
+    b == b' ' || b == b'\t'
 }
 
-fn trimmed(s: &str) -> &str {
-    s.trim_matches(|c| c == ' ' || c == '\t')
+fn is_blank(s: &[u8]) -> bool {
+    s.iter().all(|&b| is_blank_byte(b))
 }
 
-fn parse_part_header(line: &str) -> Option<(&'static str, &str)> {
-    if let Some(after) = line.strip_prefix("* args:") {
+fn trimmed_start(s: &[u8]) -> &[u8] {
+    &s[count_leading(s, is_blank_byte)..]
+}
+
+fn trimmed_end(s: &[u8]) -> &[u8] {
+    let end = s.iter().rposition(|&b| !is_blank_byte(b));
+    &s[..end.map_or(0, |i| i + 1)]
+}
+
+fn trimmed(s: &[u8]) -> &[u8] {
+    trimmed_end(trimmed_start(s))
+}
+
+fn parse_part_header(line: &[u8]) -> Option<(&'static str, &[u8])> {
+    if let Some(after) = line.strip_prefix(b"* args:") {
         Some(("args", after))
-    } else if let Some(after) = line.strip_prefix("* returns:") {
+    } else if let Some(after) = line.strip_prefix(b"* returns:") {
         Some(("returns", after))
     } else {
         None
     }
 }
 
-fn strip_arg_prefix(s: &str) -> (&str, &str) {
-    let prefix_len = if s.starts_with("...:") {
+fn split_arg_prefix(s: &[u8]) -> (&[u8], &[u8]) {
+    let prefix_len = if s.starts_with(b"...:") {
         4
-    } else if s.starts_with("...") {
+    } else if s.starts_with(b"...") {
         3
-    } else if s.starts_with(":?") {
+    } else if s.starts_with(b":?") {
         2
-    } else if s.starts_with(':') || s.starts_with('?') {
+    } else if s.starts_with(b":") || s.starts_with(b"?") {
         1
     } else {
-        return ("", s);
+        return (b"", s);
     };
-    let rest = &s[prefix_len..];
-    let ws = rest
-        .bytes()
-        .take_while(|&b| b == b' ' || b == b'\t')
-        .count();
-    (&s[..prefix_len + ws], &rest[ws..])
+    s.split_at(prefix_len + count_leading(&s[prefix_len..], is_blank_byte))
 }
 
-fn bare_name(name: &str) -> &str {
-    strip_arg_prefix(name).1
+fn bare_name(name: &[u8]) -> &[u8] {
+    split_arg_prefix(name).1
 }
 
-fn match_ident_form(s: &str) -> Option<&str> {
-    let after = s.strip_prefix("#ident")?;
-    let mut i = 6usize;
-    while matches!(s.as_bytes().get(i), Some(b' ' | b'\t')) {
-        i += 1;
+fn match_ident_form(s: &[u8]) -> Option<&[u8]> {
+    let mut i = 0usize;
+    for part in [b"#ident".as_slice(), b"(", b"\""] {
+        i += count_leading(&s[i..], is_blank_byte);
+        if !s[i..].starts_with(part) {
+            return None;
+        }
+        i += part.len();
     }
-    if s.as_bytes().get(i) != Some(&b'(') {
-        let _ = after;
-        return None;
-    }
-    i += 1;
-    while matches!(s.as_bytes().get(i), Some(b' ' | b'\t')) {
-        i += 1;
-    }
-    if s.as_bytes().get(i) != Some(&b'"') {
-        return None;
-    }
-    i += 1;
-    let bytes = s.as_bytes();
-    while i < bytes.len() {
-        match bytes[i] {
+    while i < s.len() {
+        match s[i] {
             b'"' => {
                 i += 1;
-                while matches!(bytes.get(i), Some(b' ' | b'\t')) {
-                    i += 1;
-                }
-                if bytes.get(i) == Some(&b')') {
-                    return Some(&s[..=i]);
-                }
-                return None;
+                i += count_leading(&s[i..], is_blank_byte);
+                return (s.get(i) == Some(&b')')).then(|| &s[..=i]);
             }
-            b'\\' => {
-                if i + 1 >= bytes.len() || bytes[i + 1] == b'\n' {
-                    return None;
-                }
-                i += 2;
-            }
-            b'\n' => return None,
+            // The byte after it is the character it escapes, or the first of its.
+            b'\\' => i += 2,
             _ => i += 1,
         }
     }
     None
 }
 
-fn entry_name(rest: &str) -> String {
-    let written = rest.trim_start_matches([' ', '\t']);
-    let (prefix, after) = strip_arg_prefix(written);
-    let name = if let Some(ident) = match_ident_form(after) {
-        ident
-    } else {
-        let end = after.find([' ', '\t', ':']).unwrap_or(after.len());
-        &after[..end]
-    };
-    format!("{prefix}{name}")
+fn entry_name(rest: &[u8]) -> Vec<u8> {
+    let (prefix, after) = split_arg_prefix(trimmed_start(rest));
+    let name = match_ident_form(after)
+        .unwrap_or_else(|| &after[..count_leading(after, |b| !is_blank_byte(b) && b != b':')]);
+    [prefix, name].concat()
 }
 
-fn fence_run(line: &str) -> Option<(u8, usize, usize)> {
-    let spaces = line.bytes().take_while(|&b| b == b' ').count();
+fn fence_run(line: &[u8]) -> Option<(u8, usize, usize)> {
+    let spaces = count_leading(line, |b| b == b' ');
     if spaces > 3 {
         return None;
     }
-    let ch = *line.as_bytes().get(spaces)?;
+    let ch = *line.get(spaces)?;
     if ch != b'`' && ch != b'~' {
         return None;
     }
-    let run_len = line[spaces..].bytes().take_while(|&b| b == ch).count();
+    let run_len = count_leading(&line[spaces..], |b| b == ch);
     if run_len >= 3 {
         Some((ch, run_len, spaces + run_len))
     } else {
@@ -547,12 +542,10 @@ fn fence_run(line: &str) -> Option<(u8, usize, usize)> {
     }
 }
 
-fn section_start_of(text: &str) -> Option<usize> {
+fn section_start_of(text: &[u8]) -> Option<usize> {
     let mut fence: Option<(u8, usize)> = None;
     let mut at = 0usize;
-    while at < text.len() {
-        let end = text[at..].find('\n').map(|i| at + i).unwrap_or(text.len());
-        let line = &text[at..end];
+    for line in lines_of(text) {
         if let Some((f_ch, f_len)) = fence {
             if let Some((r_ch, r_len, r_end)) = fence_run(line)
                 && r_ch == f_ch
@@ -563,14 +556,66 @@ fn section_start_of(text: &str) -> Option<usize> {
             }
         } else if let Some((r_ch, r_len, _)) = fence_run(line) {
             fence = Some((r_ch, r_len));
-        } else if line.starts_with("* args:") || line.starts_with("* returns:") {
+        } else if parse_part_header(line).is_some() {
             return Some(at);
         }
-        at = if end < text.len() {
-            end + 1
-        } else {
-            text.len()
-        };
+        at += line.len() + 1;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use flan_ast::Statement;
+    use flan_util::{FlanStringAtom, FlanStringAtomBuf};
+
+    use crate::{ParseMode, ParseOptions, ScopeBindings, parse_program_string_with_options};
+
+    /// Returns a text with half of a surrogate pair for each `H`, and the other
+    /// half for each `L`.
+    fn with_halves(text: &str) -> FlanStringAtom {
+        let mut out = FlanStringAtomBuf::new();
+        for c in text.chars() {
+            let cp = match c {
+                'H' => 0xd83d,
+                'L' => 0xde00,
+                _ => u32::from(c),
+            };
+            out.push_code_point(cp).unwrap();
+        }
+        out.into_atom()
+    }
+
+    /// A program with no unpaired surrogate can have its docs kept through
+    /// `--debug-ast=docs`. Nothing but this shows the docs of one which has some.
+    #[test]
+    fn keeps_the_surrogates_of_docs() {
+        let source = "---\nFile H.\n---\n\n---\n  H\n \tHL é\n---\nunused const x = 1\n\
+                      ---\nHL😀\n\n* args:\n  * a: \t H L \n     LH \n\n    b\n* returns: L\n  H\n---\n\
+                      unused fn f(a, -) => a";
+        let options = ParseOptions {
+            keep_docs: true,
+            ..Default::default()
+        };
+        let program = parse_program_string_with_options(
+            &with_halves(source),
+            None,
+            ParseMode::Program,
+            &ScopeBindings::new(),
+            &ScopeBindings::new(),
+            options,
+        )
+        .unwrap();
+        let doc_of = |text| Some(with_halves(text));
+
+        assert_eq!(program.doc, doc_of("File H.\n"));
+        let [Statement::Const(var), Statement::Fn(func)] = &program.statements[..] else {
+            panic!("expected a `const` and a function");
+        };
+        assert_eq!(var.doc, doc_of("  H\n \tHL é\n"));
+        assert_eq!(func.doc, doc_of("HL😀\n"));
+        assert_eq!(func.params[0].doc, doc_of("H L\n LH\n\nb\n"));
+        assert_eq!(func.params[1].doc, None);
+        assert_eq!(func.result_doc, doc_of("L\nH\n"));
+    }
 }

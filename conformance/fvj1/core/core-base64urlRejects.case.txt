@@ -134,3 +134,42 @@ stderr:
 (stdin):1:92: Bad state for `Bytes@1`: Invalid base64url character: `😀`.
 --
 exit 1
+
+#
+# An `=` before another character is a break of the rule on padding, wherever
+# else the state goes wrong.
+#
+
+$ fvi --no-read 'dataFormats.fvj1.parse("fvj1:{\"/Bytes@1\":\"AA=A\"}")'
+--
+stderr:
+(text):1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+--
+exit 1
+
+$ fvi --no-read 'dataFormats.fvj1.parse("fvj1:{\"/Bytes@1\":\"A=A=A\"}")'
+--
+stderr:
+(text):1:18: Bad state for `Bytes@1`: Invalid base64url padding.
+--
+exit 1
+
+#
+# The two halves of a surrogate pair, which are two code points where nothing
+# makes a pair of them, count as two: so the first is four characters, reported
+# for the first half, and the second five, reported for its length.
+#
+
+$ fvi --no-read 'dataFormats.fvj1.parse("fvj1:{\"/Bytes@1\":\"AA\u{d83d, de00}\"}")'
+--
+stderr:
+(text):1:18: Bad state for `Bytes@1`: Invalid base64url character: `\u{d83d}`.
+--
+exit 1
+
+$ fvi --no-read 'dataFormats.fvj1.parse("fvj1:{\"/Bytes@1\":\"AAA\u{d83d, de00}\"}")'
+--
+stderr:
+(text):1:18: Bad state for `Bytes@1`: Invalid base64url length.
+--
+exit 1
