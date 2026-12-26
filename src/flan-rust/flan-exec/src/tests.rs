@@ -697,13 +697,17 @@ fn enforces_tag_place_and_reserved_reference_words() {
         );
     }
 
-    assert_eq!(flan_parse::reference_text_of(&"this".into()), "this");
-    assert_eq!(flan_parse::reference_text_of(&"super".into()), "super");
-    assert_eq!(flan_parse::reference_text_of(&"class".into()), "class");
+    assert_eq!(flan_parse::reference_text_of(&"class this".into()), "this");
     assert_eq!(
-        flan_parse::reference_text_of(&"import".into()),
-        "#ident(\"import\")"
+        flan_parse::reference_text_of(&"class class".into()),
+        "class"
     );
+    for word in ["this", "super", "class", "import"] {
+        assert_eq!(
+            flan_parse::reference_text_of(&word.into()),
+            format!("#ident(\"{word}\")")
+        );
+    }
     assert_eq!(
         flan_parse::reference_text_of(&"break this".into()),
         "#ident(\"break this\")"
@@ -1345,7 +1349,7 @@ fn calls_take_no_more_of_the_stack_than_they_should() {
         ),
         (
             "fn f(n) => (n == 0) ? 0 : [0].map(fn (-, -) => f(n - 1))[0]",
-            [6480, 25328, 6240, 23440],
+            [6528, 25504, 6240, 23440],
         ),
         (
             "fn f(n) { if (n == 0) { return 0 }; try { return f(n - 1) } finally { void } }",
@@ -2567,6 +2571,14 @@ fn check(items) {
         || ((items.locateSeq([1], :from) ?? @none) :!=: expected)) {
       wrong = [...wrong, from]
     };
+    // The last one at `from` or before it.
+    let last = from;
+    while ((last >= 0) && ((items[last] ?? @hole) :!=: 1)) { last -= 1 };
+    const expectedLast = (last >= 0) ? last : @none;
+    if (((items.locateLast(1, :from) ?? @none) :!=: expectedLast)
+        || ((items.locateLastSeq([1], :from) ?? @none) :!=: expectedLast)) {
+      wrong = [...wrong, [from, @last]]
+    };
     from += 1
   }
 }
@@ -2581,6 +2593,51 @@ check([hole * 2, 1, hole * 3, f, 1, hole * 2]);
         eval_debug(src, ParseMode::Program).0.as_deref(),
         Some("[[],169]")
     );
+}
+
+#[test]
+fn changes_at_many_places_are_as_changes_one_at_a_time() {
+    // Every `step`th slot of an array gets an element, one of the other kind, or a hole; and so
+    // do some past its end.
+    let src = r#"
+const f = fn () => 1
+let long = []
+while (long.length < 100) { long = long.append(long.length) }
+let wrong = []
+let checked = 0
+[[], [f], [7], long[..3], long, long.map(fn (-, -) => f), [f, ...long, hole * 40, ...long, f, hole], intrinsics.emptyArray(70)].forEach(fn (k, xs) => ?{
+  [1, 2, 3, 7, 33, 50].forEach(fn (-, step) => ?{
+    [f, 5].forEach(fn (-, value) => ?{
+      let changes = []
+      let indexes = []
+      let overlay = []
+      let changed = xs
+      let cut = xs
+      let at = step - 1
+      while (at < (xs.length + 9)) {
+        changes = changes.append(at, value)
+        indexes = indexes.append(at)
+        overlay = overlay.with(at, value)
+        changed = changed.with(at, value)
+        cut = cut.without(at)
+        at += step
+      }
+      if ((xs.with(...changes) :!=: changed) || (xs.overlay(overlay) :!=: changed)) { wrong = wrong.append([k, step]) }
+      if (xs.without(...indexes) :!=: cut) { wrong = wrong.append([k, step, @without]) }
+      // The changes may come in any order.
+      if (xs.without(...indexes[1..], ...indexes[..1]) :!=: cut) { wrong = wrong.append([k, step, @order]) }
+      checked += 1
+    })
+  })
+})
+// What makes an array longer may be only holes.
+const grown = [[f], [1], long, [f, ...long]].map(fn (-, xs) => {
+  => xs.overlay(intrinsics.emptyArray(xs.length + 1)) :==: [...xs, hole]
+})
+=> [wrong, checked, grown]
+"#;
+    let (val, _) = eval_debug(src, ParseMode::Program);
+    assert_eq!(val.unwrap(), "[[],96,[true,true,true,true]]");
 }
 
 #[test]
@@ -3350,6 +3407,43 @@ fn escape_with_no_value_leaves_results_which_need_one() {
 }
 
 #[test]
+fn fvj1_writes_each_run_of_holes_before_an_object() {
+    let (mut s, out) = new_session();
+    let src = "dataFormats.fvj1.write(stdout, [1.5, hole * 50, null, hole, 2.5, Int], incrementalWrites: true)";
+    let err = s.eval(src, Some("program"), ParseMode::Eval).unwrap_err();
+    let message = s.format_error(&err, Some(src), Some("program"));
+    assert!(message.contains("`metaclass Int`"), "{message}");
+    let written = String::from_utf8(out.0.lock().unwrap().clone()).unwrap();
+    assert_eq!(written, r#"fvj1:[1.5,{"/hole":50},null,{"/hole":1},2.5,"#);
+}
+
+#[test]
+fn arrays_of_any_number_of_objects_cross_between_vats() {
+    // Each object is a `Forwarder` on the other side, and is itself when it comes back.
+    let src = r#"
+import { flanCode } from core:dataFormats
+const far = vats.make(flanCode.parse("fn main() => fn (xs) => [xs, xs.map(fn (-, x) => x.class.name)]")).init()
+let mixed = []
+let plain = []
+let wrong = []
+let i = 0
+while (i < 70) {
+  mixed = mixed.append(fn () => 1, i)
+  plain = plain.append(fn () => 1)
+  i += 1
+  [mixed, plain, [hole, ...plain, hole * 40]].forEach(fn (-, xs) => ?{
+    const got = far(xs)
+    const expected = xs.map(fn (-, x) => (x instanceof Int) ? @Int : @Forwarder)
+    if (got :!=: [xs, expected]) { wrong = wrong.append(i) }
+  })
+}
+=> wrong
+"#;
+    let (val, _) = eval_debug(src, ParseMode::Program);
+    assert_eq!(val.unwrap(), "[]");
+}
+
+#[test]
 fn json_write_checks_array_elements_and_holes_in_index_order() {
     let (mut s, out) = new_session();
 
@@ -3644,6 +3738,14 @@ fn array_walks_keep_what_they_hold_through_a_collection_at_every_allocation() {
             "#,
             "[1,3,4]",
         ),
+        (
+            r#"
+                class C { const f; constructor(n) { f = make(n) }; public get() => f() }
+                fn inside(x) => (x instanceof Function) ? x() : (x instanceof C) ? x.get() : inside(x[0])
+                => [make(1), [make(2)], new C(3), ...holes, [[new C(4)]]].map(fn (-, x) => inside(x))
+            "#,
+            "[1,2,3,hole*2,4]",
+        ),
     ];
 
     for (body, expected) in cases {
@@ -3775,10 +3877,39 @@ fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
 }
 
 #[test]
+fn visiting_methods_find_each_element_of_a_long_array() {
+    // Arrays of data and with an object, dense and with holes at either end and in the middle.
+    // What each method finds is what an index does.
+    let src = r#"
+let long = []
+while (long.length < 70) { long = long.append(long.length * 2) }
+let looked = 0
+[long, long.append(Int), [Int, ...long]].forEach(fn (-, whole) => ?{
+  const others = [[hole, ...whole], [...whole, hole * 40, ...whole, hole], whole.without(0, 31, 32, 33, 69)]
+  [whole, ...others].forEach(fn (-, a) => ?{
+    let seen = []
+    a.forEach(fn (i, x) => ?{
+      seen = seen.append(i)
+      if (a[i] :!=: x) { throw #forEach@1(i) }
+    })
+    if (seen != a.keys()) { throw #forEach@1(seen) }
+    looked += seen.length
+    if (a.map(fn (i, -) => a[i]) :!=: a) { throw #map@1(a) }
+    if (a.filter(fn (i, -) => i >= 35) :!=: a[35..].filter(fn (-, -) => true)) { throw #filter@1(a) }
+  })
+})
+=> looked
+"#;
+    let (val, _) = eval_debug(src, ParseMode::Program);
+    let expected: usize = [70, 71, 71].iter().map(|n| n + n + 2 * n + n - 5).sum();
+    assert_eq!(val.unwrap(), expected.to_string());
+}
+
+#[test]
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique
-    // `Arc<SparseRuntimeArray>` nodes), then allocate 1,050 short-lived
+    // `RuntimeArrayObject`s), then allocate 1,050 short-lived
     // functions to trigger GC.
     let mut prog = String::from("let x = Int\n");
     for _ in 0..25 {
@@ -3802,6 +3933,33 @@ fn gc_traces_shared_runtime_container_dag_once_per_collection() {
         steps > 0 && steps < 5_000,
         "expected O(V) GC trace steps for 25-deep diamond DAG, got {steps}"
     );
+}
+
+#[test]
+fn gc_traces_what_versions_of_an_array_share_once_per_collection() {
+    // Keeps each of the arrays which it makes on the way to a long one, whose elements are
+    // functions and numbers by turns. All of them together have about a million functions.
+    const COUNT: usize = 2_000;
+    let (mut s, _) = new_session();
+    let src = format!(
+        "fn make(n) => fn () => n
+         let x = []
+         let all = []
+         while (all.length < {COUNT}) {{
+           x = x.append(make(all.length), 0)
+           all = all.append(x)
+         }}
+         let i = 0
+         while (i < 2_000) {{ i = make(i + 1)() }}
+         => [all[{COUNT} - 1].size, all[500][998](), x[0]()]"
+    );
+    let val = s.eval(&src, None, ParseMode::Program).unwrap().unwrap();
+    let text = stringify_runtime_debug(&val, Layout::Compact).unwrap();
+    assert_eq!(text, format!("[{},499,0]", 2 * COUNT));
+
+    // Each has a piece of its own, of up to 32 elements, and a few parts of its tree.
+    let steps = s.last_gc_trace_steps();
+    assert!(steps > COUNT && steps < 32 * COUNT, "{steps}");
 }
 
 #[test]
@@ -7090,6 +7248,15 @@ fn fused_wrapper_spans_preserved_on_spanless_asts() {
             r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, name: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { name: @String }, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
             "p@7+20: The value must be accepted by `String`; got a value of class `Int`.",
         ),
+        // 12. Guard check with a span, and with only the parts around it having one.
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.GuardCheck@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.Literal@1 { value: "x" }, guard: #core.flan.ast.VarRef@1 { name: @Int } } }"#,
+            "p@7+20: The value must be accepted by `Int`; got a value of class `String`.",
+        ),
+        (
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Block@1 { statements: [] }, guard: #core.flan.ast.VarRef@1 { span: { start: 40, length: 3 }, name: @Int } } } }"#,
+            "p@7+20: Cannot use an expression which produces `void` as the value which a guard checks.",
+        ),
     ];
 
     for (idx, (src, expected)) in cases.iter().enumerate() {
@@ -7535,6 +7702,22 @@ unused const all = [arrayOf, from, union, make, work, slow, Held, Copy, Made, Va
         ),
         ("instance variable", "new Variable().f", "1"),
         ("result", "(fn () :: slow => make(1))()()", "1"),
+        ("value within an expression", "(make(1) :: slow)()", "1"),
+        (
+            "value within an expression, which may be `void`",
+            "(make(1) :: ?slow)()",
+            "1",
+        ),
+        (
+            "value within an expression, by a guard which calls back",
+            "(fn () { const g = from(fn (f) => work(f() == 1)); return (make(1) :: g)() })()",
+            "1",
+        ),
+        (
+            "left operand, as a guard checks the right one",
+            "new Held(make(1)) + (make(2) :: slow)()",
+            "3",
+        ),
         (
             "elements",
             "arrayOf(from(fn (f) => work(f() > 0))).accepts([make(1), make(2), make(3)])",

@@ -15,9 +15,9 @@ export {
   FlanSyntaxError, SpanText
 } from '@this/error';
 export {
-  Arg, Block, Call, Class, ClassVar, FlanAst, Function, If, Import, Intrinsics,
-  IsVoid, Literal, Loop, Message, Program, StaticRef, Super, SuperConstruct,
-  Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
+  Arg, Block, Call, Class, ClassVar, FlanAst, Function, GuardCheck, If, Import,
+  Intrinsics, IsVoid, Literal, Loop, Message, Program, StaticRef, Super,
+  SuperConstruct, Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 export {
   ImportSources, PreparedExpression, PreparedTopLevelProgram, StandardImports,

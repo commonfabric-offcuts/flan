@@ -59,11 +59,10 @@ The two forms:
     it is one, and otherwise as a string literal; and a variable's (an
     argument's, a class's member's, a namespace's, a named block's), as a
     reference to it is written (`` `#ident("a b")` ``), the name where it is an
-    identifier which is not a [reserved word](./grammar.md#reserved-words), or
-    is one of the reserved words which are references themselves (`this`,
-    `super`, and `class`), and otherwise the `#ident(...)` form (as
-    `` `#ident("import")` ``). Such a string literal's content is as the next
-    form shows a string.
+    identifier which is not a [reserved word](./grammar.md#reserved-words), and
+    otherwise the `#ident(...)` form (as `` `#ident("import")` ``); what `this`
+    or `class` refers to is shown as the word. Such a string literal's content
+    is as the next form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
@@ -163,8 +162,9 @@ ordinary syntax are:
   guards](./functions.md#argument-guards), [result
   guards](./functions.md#result-guards),
   [`const`](./declarations.md#const-declarations) and
-  [`let`](./declarations.md#let-declarations-and-assignments) declarations, and
-  [class members](./classes.md#instance-variables), tried ahead of `:`) and
+  [`let`](./declarations.md#let-declarations-and-assignments) declarations,
+  [class members](./classes.md#instance-variables), and [guard
+  checks](./guards.md#guard-checks), tried ahead of `:`) and
   `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
@@ -410,9 +410,10 @@ _what_ is one of the following, each used in the situation it describes:
     `Unexpected token` form. (A stray `=` or compound assignment operator
     has errors of its own, below.)
   * `end of statement`, or `` end of statement or `}` `` in a block or a class's
-    body -- after a statement or a member which does not end with an expression,
-    when something follows it on its line: an [import](./imports.md#imports), a
-    `let` with no value (`let ?x 1`), and a class's member. Always the
+    body -- after a statement or a member which no operator may go on with, when
+    something follows it on its line: an [import](./imports.md#imports), a `let`
+    with no value (`let ?x 1`), a class's member, and a statement which ends
+    with a [guard check](./guards.md#guard-checks) (`x :: Int y`). Always the
     `Unexpected token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
@@ -745,14 +746,16 @@ keyword:
   namespace which names no type, or another version of one.
 * ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
   an `Import`, an `OptionalGuard`, a `VoidGuard`, or a `Program` where an
-  expression must be (a `Program` stands only at the root, and an
-  `OptionalGuard` or a `VoidGuard` only as a `Function`'s `resultGuard`); also
+  expression must be (a `Program` stands only at the root, a `VoidGuard` only as
+  a `Function`'s `resultGuard`, and an `OptionalGuard` only as that or as a
+  `GuardCheck`'s `guard`); also
   ``Expected an expression or a `VarSet`; ...`` for a block's statement,
   ``Expected a `VarDef`; ...`` for one of its `vars`, ``Expected a `VarRef`;
   ...`` for an `Arg`'s, a `VarDef`'s, a `ClassVar`'s, or an `OptionalGuard`'s
   `guard`, ``Expected a `VarRef`, an `OptionalGuard`, or a `VoidGuard`; ...``
-  for a `Function`'s `resultGuard`, and ``Expected an `Import`; ...`` for one of
-  a program's `imports`.
+  for a `Function`'s `resultGuard`, ``Expected a `VarRef` or an `OptionalGuard`;
+  ...`` for a `GuardCheck`'s `guard`, and ``Expected an `Import`; ...`` for one
+  of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
@@ -789,7 +792,7 @@ keyword:
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.
 * ``Cannot use `class.<name>` outside a class's body.`` -- a class-side
-  reference (a `VarRef` of `class`) in a `Program`'s `body` but not in a
+  reference (a `VarRef` of `class class`) in a `Program`'s `body` but not in a
   class's code; located at the body.
 * ``Cannot declare the keyword argument `<key>` twice.`` -- two keyword
   arguments of one keyword.

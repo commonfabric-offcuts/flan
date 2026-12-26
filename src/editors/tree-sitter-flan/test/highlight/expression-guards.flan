@@ -1,0 +1,13 @@
+// The guard of an expression highlights as a declaration's does.
+const a = f(x.y() :: String)
+//                ^ punctuation.delimiter
+//                   ^ type
+
+x :: ?#ident("my int")
+//^ punctuation.delimiter
+//   ^ operator
+//            ^ type
+
+const b = (1 + 2) :: from
+//                ^ punctuation.delimiter
+//                   ^ type

@@ -1,0 +1,19 @@
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:base",
+      namespace: @base,
+      bindings: [{ key: @NoSuch, name: @"base NoSuch" }]
+    }
+  ],
+  body: #core.flan.ast.GuardCheck@1 {
+    expr: #core.flan.ast.VarRef@1 {
+      span: { path: "nowhere", start: 5, length: 3 },
+      name: @"base NoSuch"
+    },
+    guard: #core.flan.ast.VarRef@1 {
+      span: { path: "nowhere", start: 12, length: 3 },
+      name: @"base NoSuch"
+    }
+  }
+}

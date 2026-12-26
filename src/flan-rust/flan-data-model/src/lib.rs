@@ -13,7 +13,7 @@ pub mod record;
 pub mod sha256;
 pub mod value;
 
-pub use array::{ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder};
+pub use array::{ArrayElements, ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder};
 pub use blob::FabricBlob;
 pub use float_fmt::format_float;
 pub use hash::{

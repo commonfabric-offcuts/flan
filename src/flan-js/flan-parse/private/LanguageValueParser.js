@@ -27,7 +27,8 @@ import { WithoutItem } from '#p/WithoutItem';
  *   |import('@this/flan-ast').If
  *   |import('@this/flan-ast').Loop|import('@this/flan-ast').Function
  *   |import('@this/flan-ast').Class
- *   |import('@this/flan-ast').IsVoid|import('@this/flan-ast').Try
+ *   |import('@this/flan-ast').IsVoid
+ *   |import('@this/flan-ast').GuardCheck|import('@this/flan-ast').Try
  *   |import('@this/flan-ast').Throw|import('@this/flan-ast').Super
  *   |import('@this/flan-ast').SuperConstruct
  *   |import('@this/flan-ast').StaticRef}
@@ -803,6 +804,17 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _prot_endAtLineBreaks() {
     this.#statementTokenizer?.endAtLineBreaks();
+  }
+
+  /**
+   * Turns line mode back on after the closing delimiter which matches the
+   * opening one at the given position, if that is what turned it off (see
+   * `StatementTokenizer`'s `resumeAtLineBreaks()`).
+   *
+   * @param {number} openerPosition The position of the opening delimiter.
+   */
+  _prot_resumeAtLineBreaks(openerPosition) {
+    this.#statementTokenizer?.resumeAtLineBreaks(openerPosition);
   }
 
   /**

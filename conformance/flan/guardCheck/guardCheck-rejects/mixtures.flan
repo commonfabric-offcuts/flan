@@ -1,0 +1,28 @@
+// The error of each mixture of a guard check with a binary operator: first
+// before the `::`, and then after the guard.
+
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+const operators = [
+  "??", "&&", "||", "as", "instanceof",
+  ":==:", ":!=:", ":<:", ":<=:", ":>:", ":>=:", ":<=>:",
+  "==", "!=", "<", "<=", ">", ">=", "<=>",
+  "+", "-", "*", "/", "%", "**", "<<", ">>", "&", "^", "|"
+]
+
+// Returns the message of the error in a program's text.
+fn errorOf(text :: String) :: String {
+  try {
+    flanCode.parse(text)
+  } catch (e) {
+    return messageOf(e)
+  }
+
+  return "none"
+}
+
+operators.forEach(fn (-, op) {
+  stdout.printStr(`${errorOf(`a ${op} b :: C`)}\n`)
+  stdout.printStr(`${errorOf(`a :: C ${op} b`)}\n`)
+})

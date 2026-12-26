@@ -202,10 +202,26 @@ pushes and pops are mixed. A _rope_, by which two arrays put together are made
 into one run only when something reads them, does nothing for a program which
 appends and reads by turns.
 
-In the Rust, all this is so of an array of data. One with an object among its
-elements is held as one run of them, and an array which is made out of such a
-one is a copy, but for some [slices](#slices). In the JS, there is one kind of
-array, whatever its elements are.
+In the JS, there is one kind of array, whatever its elements are. In the Rust,
+an array which is all data is a `FabricArray`, and one with an object among its
+elements (a function, say) is a `RuntimeArrayObject`, in `runtime_array.rs` of
+`flan-exec`. That is the same kind of tree, but with other pieces. Each is a run
+of at most 32 elements with an object among them, or it is a whole array of
+data, of any length.
+
+* **An object which is put on a long array of data** makes a tree of two pieces,
+  one of which is that array itself. When the object is taken off again, that
+  piece is the result. So nothing is copied from one kind of array into the
+  other, however often a program goes back and forth.
+* **Two pieces of data next to each other** are always made one. So a tree with
+  no object in it is always one piece of data, and what makes a value of a tree
+  (`value_of()`) needs only to look for that. Much code relies on an array which
+  is all data being held as one.
+* **What has to look at an array of either kind** does it through `ArrayView`.
+* **The collector** goes by the parts of the tree, and passes over a part which
+  it has seen. So a program which keeps every version of a growing array doesn't
+  have all of each one looked at. It passes over pieces of data, too, since data
+  holds nothing for it to mark.
 
 ### Slices
 
@@ -220,11 +236,10 @@ is one function in each implementation: `shares_storage()` in the Rust (in
 `flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
 the JS (in `@this/data-model`).
 
-In the Rust implementation, an array which has an object among its elements goes
-by the rule. In a string and a `blob`, each piece goes by it (see "[The text of
-strings](#the-text-of-strings)"), so the storage is the piece's. An array of
-data needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what
-holds the items:
+An array needs no rule (see "[Arrays](#arrays)"). In the Rust implementation,
+each piece of a string or of a `blob` goes by it (see "[The text of
+strings](#the-text-of-strings)"), so the storage is the piece's. In the JS one,
+it depends on what holds the items:
 
 * In a `blob`, each piece goes by it, as in the Rust, but only for a part of at
   least 1,024 bytes. A shorter part is always a copy, since that takes less time
@@ -232,21 +247,8 @@ holds the items:
 * A string goes by it if it is held as an array of its code points (see "[The
   text of strings](#the-text-of-strings)"). If it is held as a JS string, then
   whether a slice shares is up to the JS engine.
-* An array needs no rule, whatever its elements are.
 
-The bound is on the number of items, and not on their size. A slice of an array
-of 17 elements or more may hide one which is large, and keep it in memory. In
-small arrays that is likely, as when each step of a program gives a large state
-and a few results beside it, and the program keeps the results, so those are
-always copied.
-
-What a slice shares is not to be observable. Each slice of an array is an array
-of its own, never "the same" as another by identity. In the Rust, the collector
-marks only the elements which a slice shows, since nothing can get at the others
-through it. An array which is all data is always held as an array of data there,
-a slice too. So that finding this out takes no look at the whole slice each
-time, a slice of any other array records where the last thing in it is which
-isn't data.
+What a slice shares is not to be observable.
 
 ## Flan's parsed form and its evaluation
 
@@ -512,6 +514,10 @@ or checks for `void` on the guard:
   phase (just before the static block), populating the class part's holders in
   place.
 
+The guard of a guard check within an expression is resolved in the expression's
+own scope, as a declaration's is in its, and is read each time the check is
+evaluated (`GuardCheckExec`).
+
 A standalone function expression (`fn f(x) => ...` or an anonymous function
 referring to `#ident("(anonymous)")`) binds its own name lazily: if its body
 resolves its own name without an argument shadowing it, the translator reserves
@@ -532,26 +538,33 @@ their `captures` array without copying it:
 
 * **Instance level.** Each object constructed by `ClassExec#makeLevel()`
   allocates one transient `ExecFrame` whose `captures` is `classCaptures` and
-  whose `locals` holds `this` (the object), `class` (when the object's code
-  makes class-side references), `super` (when the code uses `super`), each
-  instance variable's `Cell` (including member-class slots, kept as
-  `Cell`s so `FabricUserObject`'s state table and methods share them),
-  and the object's helper functions (bound by the function-only `FuncsExec`
-  two-pass fill). Each method captures only the slots of this level frame it
-  actually uses into its own flat `captures` array. A `SimpleConstructor`'s
-  assignments run directly in this level frame; once construction completes,
-  the level frame is dropped and only each method's and helper's compact
-  capture array remains alive on the object.
+  whose `locals` holds what `this` is (the object), what `class` is (when the
+  object's code makes class-side references), the superclass (when the code uses
+  `super`), each instance variable's `Cell` (including member-class slots, kept
+  as `Cell`s so `FabricUserObject`'s state table and methods share them), and
+  the object's helper functions (bound by the function-only `FuncsExec` two-pass
+  fill). Each method captures only the slots of this level frame it actually
+  uses into its own flat `captures` array. A `SimpleConstructor`'s assignments
+  run directly in this level frame; once construction completes, the level frame
+  is dropped and only each method's and helper's compact capture array remains
+  alive on the object.
 * **Static level.** `ClassExec#makeStaticLevel()` mirrors the instance level
-  for each class part: a transient `ExecFrame` holding `this` (the class
-  receiver), `super` (when used), static variables' `Cell`s, and
-  static helper functions, from which static methods and the static constructor
-  capture only what they use.
+  for each class part: a transient `ExecFrame` holding what `this` is (the class
+  receiver), the superclass (when `super` is used), static variables' `Cell`s,
+  and static helper functions, from which static methods and the static
+  constructor capture only what they use.
 * **Implicit `this` and `super` references.** `SuperTargetExec`,
   `SuperConstructExec`, and `ClassStateExec` (when standing in the referenced
-  class's own static or instance code) resolve `this` (and `super`, for the
-  first two) through `LexicalScope` at translation time, so nested closures
-  inside methods automatically capture them in their flat capture arrays.
+  class's own static or instance code) resolve what `this` is (and the
+  superclass, for the first two) through `LexicalScope` at translation time, so
+  nested closures inside methods automatically capture them in their flat
+  capture arrays. They resolve `LexicalScope.SELF` and `LexicalScope.SUPERCLASS`,
+  which are no names, so that no variable hides what they stand for. The words
+  `this` and `class` themselves refer to names, `class this` and `class class`
+  (see [names a desugaring makes](#names-a-desugaring-makes)). With a program's
+  own `#ident("class this")` in scope, `this` is that, and yet a `super.<name>()`
+  has the receiver which its method's code counts on, with no check of it at run
+  time.
 * **Class expressions.** A class expression evaluates its `superclass` in the
   outer scope, then reserves a self-capture slot in `classCaptures` if its body
   refers to its own name, filling it with the new `FabricUserClass` before
@@ -1425,13 +1438,13 @@ name the text writes can have any form, and an AST read as data is checked as
 the parse it came from was, with no record of which names were made up.
 
 The fixed names of a desugaring's own bindings (`break return`, `break
-break`, and the like) are internals: the manual states the desugaring
-plainly, and the names are such that no ordinary declaration can collide with
-them. A program that reaches one deliberately, by `#ident` or by a
-hand-built AST, gets whatever results from what it did; no reservation,
-check, or special error stops it, since the only code it can harm is its
-own. A guard belongs where ordinary code could meet the problem by accident,
-or where the harm reaches beyond the program's own behavior.
+break`, `class this`, and the like) are internals: the manual states the
+desugaring plainly, and the names are such that no ordinary declaration can
+collide with them. A program that reaches one deliberately, by `#ident` or by a
+hand-built AST, gets whatever results from what it did; no reservation, check,
+or special error stops it, since the only code it can harm is its own. A guard
+belongs where ordinary code could meet the problem by accident, or where the
+harm reaches beyond the program's own behavior.
 
 ## Coercion: syntax, not methods
 

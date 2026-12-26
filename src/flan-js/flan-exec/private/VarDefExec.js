@@ -2,7 +2,7 @@ import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
 import { Cell } from '#p/Cell';
 import { Evaluation } from '#p/Evaluation';
-import { GuardCheck } from '#p/GuardCheck';
+import { GuardUtil } from '#p/GuardUtil';
 import { GuardedCell } from '#p/GuardedCell';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -188,7 +188,7 @@ export class VarDefExec {
       }
 
       if (value !== null) {
-        GuardCheck.check(guard, value, guardSpan);
+        GuardUtil.check(guard, value, guardSpan);
       }
 
       frame.locals[this.#slot] = value;
@@ -203,7 +203,7 @@ export class VarDefExec {
       return;
     }
 
-    GuardCheck.check(guard, value, guardSpan);
+    GuardUtil.check(guard, value, guardSpan);
     frame.locals[this.#slot] = value;
   }
 

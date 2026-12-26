@@ -9,16 +9,18 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
 
 use flan_ast::{BinaryOp, UnaryOp};
+use flan_data_model::array::MAX_PIECE;
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH,
-    MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
+    MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
+use crate::runtime_array::{ArrayView, RuntimeArrayBuilder, array_of};
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue,
+    BuiltinClass, ClassObject, IotaObject, RuntimeRecordBuilder, RuntimeValue, ValueRef,
 };
 use crate::session::{EvalError, InterruptSource};
 
@@ -402,13 +404,12 @@ pub(crate) fn builtin_op_as(
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
             BuiltinClass::Blob,
         ) => {
-            let (len, map) = array_sparse_map(val);
-            let mut bytes = Vec::with_capacity(map.len());
-            for i in 0..len {
-                let Some(elem) = map.get(&i) else {
-                    return Err(array_as_err("Blob", format!("element {i} is a hole")));
-                };
-                let RuntimeValue::Data(Value::Int(n)) = elem else {
+            let array = ArrayView::of_array(val);
+            let mut bytes = Vec::with_capacity(array.size());
+            for (i, slot) in array.dense_elements().enumerate() {
+                let elem =
+                    slot.map_err(|hole| array_as_err("Blob", format!("element {hole} is a hole")))?;
+                let ValueRef::Data(Value::Int(n)) = elem else {
                     return Err(array_as_err(
                         "Blob",
                         format!("element {i} is not an `int` from 0 to 255"),
@@ -428,13 +429,11 @@ pub(crate) fn builtin_op_as(
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
             BuiltinClass::String,
         ) => {
-            let (len, map) = array_sparse_map(val);
             let mut buf = FlanStringBuf::default();
-            for i in 0..len {
-                let Some(elem) = map.get(&i) else {
-                    return Err(array_as_err("String", format!("element {i} is a hole")));
-                };
-                let RuntimeValue::Data(Value::String(s)) = elem else {
+            for (i, slot) in ArrayView::of_array(val).dense_elements().enumerate() {
+                let elem = slot
+                    .map_err(|hole| array_as_err("String", format!("element {hole} is a hole")))?;
+                let ValueRef::Data(Value::String(s)) = elem else {
                     return Err(array_as_err(
                         "String",
                         format!("element {i} is not a one-code-point `string`"),
@@ -458,17 +457,15 @@ pub(crate) fn builtin_op_as(
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
             BuiltinClass::Record,
         ) => {
-            let (len, map) = array_sparse_map(val);
             let mut seen: HashMap<FlanStringAtom, usize> = HashMap::new();
             let mut out = BTreeMap::new();
             let key_sym = FlanStringAtom::from("key");
             let val_sym = FlanStringAtom::from("value");
-            for i in 0..len {
-                let Some(elem) = map.get(&i) else {
-                    return Err(array_as_err("Record", format!("element {i} is a hole")));
-                };
+            for (i, slot) in ArrayView::of_array(val).dense_elements().enumerate() {
+                let elem = slot
+                    .map_err(|hole| array_as_err("Record", format!("element {hole} is a hole")))?;
                 let (k_val, v_val) = match elem {
-                    RuntimeValue::Data(Value::Record(r)) if r.len() == 2 => {
+                    ValueRef::Data(Value::Record(r)) if r.len() == 2 => {
                         match (r.get(&key_sym), r.get(&val_sym)) {
                             (Some(k), Some(v)) => {
                                 (RuntimeValue::Data(k.clone()), RuntimeValue::Data(v.clone()))
@@ -481,7 +478,7 @@ pub(crate) fn builtin_op_as(
                             }
                         }
                     }
-                    RuntimeValue::RuntimeRecord(r) if r.len() == 2 => {
+                    ValueRef::Runtime(RuntimeValue::RuntimeRecord(r)) if r.len() == 2 => {
                         match (r.get(&key_sym), r.get(&val_sym)) {
                             (Some(k), Some(v)) => (k.clone(), v.clone()),
                             _ => {
@@ -596,42 +593,15 @@ fn f64_integral_to_bigint(x: f64) -> BigInt {
 /// copying elements. Assumes the caller already checked that `val` is an
 /// `Array`.
 fn check_dense_array_no_holes(val: &RuntimeValue) -> Result<(), RuntimeError> {
-    match val {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            if arr.size() == arr.len() {
-                return Ok(());
-            }
-            for item in arr.items() {
-                if let ArrayItem::Holes { index, .. } = item {
-                    return Err(problem_err(Problem::ArgsHaveHole {
-                        index: BigInt::from(index),
-                    }));
-                }
-            }
-            Ok(())
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            if arr.size() == arr.len() {
-                return Ok(());
-            }
-            let mut cursor = 0usize;
-            for (idx, _) in arr.entries() {
-                if idx > cursor {
-                    return Err(problem_err(Problem::ArgsHaveHole {
-                        index: BigInt::from(cursor),
-                    }));
-                }
-                cursor = idx + 1;
-            }
-            if arr.len() > cursor {
-                return Err(problem_err(Problem::ArgsHaveHole {
-                    index: BigInt::from(cursor),
-                }));
-            }
-            Ok(())
-        }
-        _ => unreachable!("caller verified Array class"),
-    }
+    let checked = ArrayView::of_array(val).check_dense();
+    checked.map_err(args_have_hole_error)
+}
+
+/// Makes the error for arguments, given as an array, which have a hole at `index`.
+fn args_have_hole_error(index: usize) -> RuntimeError {
+    problem_err(Problem::ArgsHaveHole {
+        index: BigInt::from(index),
+    })
 }
 
 /// Extracts all elements from a dense `Array` (`Value::Array` or
@@ -640,46 +610,14 @@ fn check_dense_array_no_holes(val: &RuntimeValue) -> Result<(), RuntimeError> {
 pub(crate) fn extract_dense_array_args(
     val: &RuntimeValue,
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {
-    match val {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            let mut out = Vec::with_capacity(arr.size());
-            for item in arr.items() {
-                match item {
-                    ArrayItem::Value { value, .. } => out.push(RuntimeValue::Data(value.clone())),
-                    ArrayItem::Holes { index, .. } => {
-                        return Err(problem_err(Problem::ArgsHaveHole {
-                            index: BigInt::from(index),
-                        }));
-                    }
-                }
-            }
-            Ok(out)
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            let mut out = Vec::with_capacity(arr.size());
-            let mut cursor = 0usize;
-            for (idx, elem) in arr.entries() {
-                if idx > cursor {
-                    return Err(problem_err(Problem::ArgsHaveHole {
-                        index: BigInt::from(cursor),
-                    }));
-                }
-                out.push(elem.clone());
-                cursor = idx + 1;
-            }
-            if arr.len() > cursor {
-                return Err(problem_err(Problem::ArgsHaveHole {
-                    index: BigInt::from(cursor),
-                }));
-            }
-            Ok(out)
-        }
-        other => Err(problem_err(Problem::PartWrongClass {
+    let Some(array) = ArrayView::of(val) else {
+        return Err(problem_err(Problem::PartWrongClass {
             part: FlanStringAtom::from("arguments"),
             expected: vec![FlanStringAtom::from("Array")],
-            class_name: FlanStringAtom::from(other.class_name().as_ref()),
-        })),
-    }
+            class_name: FlanStringAtom::from(val.class_name().as_ref()),
+        }));
+    };
+    array.to_dense_vec().map_err(args_have_hole_error)
 }
 
 fn eval_arith(
@@ -848,7 +786,8 @@ pub(crate) fn builtin_index(
         }
         RuntimeValue::RuntimeArray(arr) => {
             let idx = expect_index_int(key)?;
-            Ok(idx.and_then(|i| arr.get(i)).cloned())
+            let element = idx.and_then(|i| ArrayView::Runtime(arr).get(i));
+            Ok(element.map(ValueRef::to_value))
         }
         RuntimeValue::Data(Value::String(s)) => {
             let idx = expect_index_int(key)?;
@@ -1297,20 +1236,13 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Intrinsics { .. }, Some("emptyArray")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             let count = expect_nonneg_int_arg(name, 1, &args[0])?;
-            if count > MAX_ARRAY_LENGTH {
-                return Err(EvalError::Runtime(RuntimeError::array_too_long()));
-            }
-            let mut builder = FabricArrayBuilder::new();
-            builder.push_holes(count as u64)?;
-            Ok(Some(RuntimeValue::Data(Value::Array(builder.build()))))
+            Ok(Some(RuntimeValue::Data(Value::Array(FabricArray::holes(
+                count,
+            )?))))
         }
         (RuntimeValue::Intrinsics { .. }, Some("array")) => {
             check_no_keywords(name, keywords)?;
-            let mut builder = RuntimeArrayBuilder::with_capacity(args.len());
-            for arg in args {
-                builder.push(arg.clone())?;
-            }
-            Ok(Some(builder.finish()?))
+            Ok(Some(array_of(args)?))
         }
         (RuntimeValue::Intrinsics { .. }, Some("record")) => {
             check_no_keywords(name, keywords)?;
@@ -2034,7 +1966,7 @@ pub(crate) fn builtin_method(
             if from == 0 && to == len {
                 return Ok(Some(target.clone()));
             }
-            Ok(Some(slice_array(target, from, to)?))
+            Ok(Some(ArrayView::of_array(target).slice(from, to)))
         }
         (
             RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_),
@@ -2122,19 +2054,10 @@ pub(crate) fn builtin_method(
             let found = array_locate_last_seq(target, &seq, from)?;
             Ok(found.map(|i| RuntimeValue::Data(Value::int(i))))
         }
-        (RuntimeValue::Data(Value::Array(arr)), Some("keys")) => {
+        (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("keys")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            let keys = arr.items().filter_map(|item| match item {
-                ArrayItem::Value { index, .. } => Some(Value::int(index)),
-                ArrayItem::Holes { .. } => None,
-            });
-            Ok(Some(RuntimeValue::Data(Value::Array(
-                FabricArray::from_values(keys)?,
-            ))))
-        }
-        (RuntimeValue::RuntimeArray(arr), Some("keys")) => {
-            check_arg_count(name, 0, Some(0), args.len())?;
-            let keys = arr.entries().map(|(i, _)| Value::int(i));
+            let elements = ArrayView::of_array(target).elements();
+            let keys = elements.map(|(index, _)| Value::int(index));
             Ok(Some(RuntimeValue::Data(Value::Array(
                 FabricArray::from_values(keys)?,
             ))))
@@ -2147,22 +2070,10 @@ pub(crate) fn builtin_method(
             if (array_len(target) as u64) + (args.len() as u64) > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            if let RuntimeValue::Data(Value::Array(array)) = target
-                && args.iter().all(|arg| as_data(arg).is_some())
-            {
-                let mut more = FabricArrayBuilder::with_capacity(args.len());
-                for value in args.iter().filter_map(as_data) {
-                    more.push_value(value.clone())?;
-                }
-                let more = more.build();
-                return Ok(Some(RuntimeValue::Data(Value::Array(array.join(&more)?))));
-            }
-            let mut builder = RuntimeArrayBuilder::with_capacity(array_size(target) + args.len());
-            builder.extend_from_runtime(target)?;
-            for arg in args {
-                builder.push(arg.clone())?;
-            }
-            Ok(Some(builder.finish()?))
+            let more = array_of(args)?;
+            Ok(Some(
+                ArrayView::of_array(target).join(ArrayView::of_array(&more))?,
+            ))
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("concat")) => {
             check_no_keywords(name, keywords)?;
@@ -2194,25 +2105,11 @@ pub(crate) fn builtin_method(
             if total_len > MAX_ARRAY_LENGTH as u64 {
                 return Err(EvalError::Runtime(RuntimeError::array_too_long()));
             }
-            if let Some(Value::Array(first)) = as_data(target)
-                && let Some(others) = args.iter().map(as_data).collect::<Option<Vec<_>>>()
-            {
-                let mut array = first.clone();
-                for other in others {
-                    let Value::Array(other) = other else {
-                        unreachable!("checked above");
-                    };
-                    array = array.join(other)?;
-                }
-                return Ok(Some(RuntimeValue::Data(Value::Array(array))));
-            }
-            let size = array_size(target) + args.iter().map(array_size).sum::<usize>();
-            let mut builder = RuntimeArrayBuilder::with_capacity(size);
-            builder.extend_from_runtime(target)?;
+            let mut array = target.clone();
             for arg in args {
-                builder.extend_from_runtime(arg)?;
+                array = ArrayView::of_array(&array).join(ArrayView::of_array(arg))?;
             }
-            Ok(Some(builder.finish()?))
+            Ok(Some(array))
         }
         (RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_), Some("with")) => {
             check_no_keywords(name, keywords)?;
@@ -2286,20 +2183,8 @@ pub(crate) fn builtin_method(
             }
             let mut changes = OrderedChanges::new();
             for arg in args {
-                match arg {
-                    RuntimeValue::Data(Value::Array(a)) => {
-                        for item in a.items() {
-                            if let ArrayItem::Value { index, value } = item {
-                                changes.set(index, Some(RuntimeValue::Data(value.clone())));
-                            }
-                        }
-                    }
-                    RuntimeValue::RuntimeArray(a) => {
-                        for (index, val) in a.entries() {
-                            changes.set(index, Some(val.clone()));
-                        }
-                    }
-                    _ => unreachable!("overlay arguments already validated"),
+                for (index, value) in ArrayView::of_array(arg).elements() {
+                    changes.set(index, Some(value.to_value()));
                 }
             }
             Ok(Some(array_with_changes(target, changes, len)?))
@@ -2809,58 +2694,22 @@ fn expect_dense_array_seq_arg(
     name: &FlanStringAtom,
     arg: &RuntimeValue,
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {
-    match arg {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            if arr.size() != arr.len() {
-                for item in arr.items() {
-                    if let ArrayItem::Holes { index, .. } = item {
-                        return Err(problem_err(Problem::ArgHasHole {
-                            callee: FlanStringAtom::from("method"),
-                            name: name.clone(),
-                            index: BigInt::from(1),
-                            hole: BigInt::from(index),
-                        }));
-                    }
-                }
-            }
-            let mut out = Vec::with_capacity(arr.len());
-            for item in arr.items() {
-                if let ArrayItem::Value { value, .. } = item {
-                    out.push(RuntimeValue::Data(value.clone()));
-                }
-            }
-            Ok(out)
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            if arr.size() != arr.len() {
-                let mut expected_idx = 0usize;
-                for (index, _) in arr.entries() {
-                    if index != expected_idx {
-                        return Err(problem_err(Problem::ArgHasHole {
-                            callee: FlanStringAtom::from("method"),
-                            name: name.clone(),
-                            index: BigInt::from(1),
-                            hole: BigInt::from(expected_idx),
-                        }));
-                    }
-                    expected_idx += 1;
-                }
-                return Err(problem_err(Problem::ArgHasHole {
-                    callee: FlanStringAtom::from("method"),
-                    name: name.clone(),
-                    index: BigInt::from(1),
-                    hole: BigInt::from(expected_idx),
-                }));
-            }
-            Ok(arr.entries().map(|(_, v)| v.clone()).collect())
-        }
-        other => Err(arg_wrong_class(
+    let Some(array) = ArrayView::of(arg) else {
+        return Err(arg_wrong_class(
             name,
             1,
             &["Array"],
-            other.class_name().as_ref(),
-        )),
-    }
+            arg.class_name().as_ref(),
+        ));
+    };
+    array.to_dense_vec().map_err(|hole| {
+        problem_err(Problem::ArgHasHole {
+            callee: FlanStringAtom::from("method"),
+            name: name.clone(),
+            index: BigInt::from(1),
+            hole: BigInt::from(hole),
+        })
+    })
 }
 
 /// Returns the string of `first`'s code points followed by those of `rest`, or an error if
@@ -2920,29 +2769,15 @@ fn string_split(s: &FlanString, sep: &FlanString) -> Result<FabricArray, Runtime
     Ok(parts.build())
 }
 
-/// Makes a slice of an array: its elements and holes in `from..to`.
-fn slice_array(
-    target: &RuntimeValue,
-    from: usize,
-    to: usize,
-) -> Result<RuntimeValue, RuntimeError> {
-    match target {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            Ok(RuntimeValue::Data(Value::Array(arr.slice(from, to))))
-        }
-        RuntimeValue::RuntimeArray(arr) => arr.slice(from, to),
-        _ => unreachable!("slice_array expects Array"),
-    }
-}
-
 fn array_matches_at(
     target: &RuntimeValue,
     seq: &[RuntimeValue],
     at: usize,
 ) -> Result<bool, RuntimeError> {
+    let array = ArrayView::of_array(target);
     for (offset, expected) in seq.iter().enumerate() {
-        match array_get(target, at + offset) {
-            Some(ref actual) if actual.data_equals(expected)? => {}
+        match array.get(at + offset) {
+            Some(actual) if actual.data_equals(ValueRef::of(expected))? => {}
             _ => return Ok(false),
         }
     }
@@ -2954,27 +2789,12 @@ fn array_locate(
     item: &RuntimeValue,
     from: usize,
 ) -> Result<Option<usize>, RuntimeError> {
-    match target {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items_from(from) {
-                if let ArrayItem::Value { index, value } = entry
-                    && RuntimeValue::Data(value.clone()).data_equals(item)?
-                {
-                    return Ok(Some(index));
-                }
-            }
-            Ok(None)
+    for (index, value) in ArrayView::of_array(target).elements_from(from) {
+        if value.data_equals(ValueRef::of(item))? {
+            return Ok(Some(index));
         }
-        RuntimeValue::RuntimeArray(arr) => {
-            for (index, val) in arr.entries_from(from) {
-                if val.data_equals(item)? {
-                    return Ok(Some(index));
-                }
-            }
-            Ok(None)
-        }
-        _ => unreachable!(),
     }
+    Ok(None)
 }
 
 fn array_locate_last(
@@ -2983,34 +2803,13 @@ fn array_locate_last(
     from: usize,
 ) -> Result<Option<usize>, RuntimeError> {
     let mut found = None;
-    match target {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items() {
-                match entry {
-                    ArrayItem::Value { index, value } => {
-                        if index > from {
-                            break;
-                        }
-                        if RuntimeValue::Data(value.clone()).data_equals(item)? {
-                            found = Some(index);
-                        }
-                    }
-                    ArrayItem::Holes { index, .. } if index > from => break,
-                    ArrayItem::Holes { .. } => {}
-                }
-            }
+    for (index, value) in ArrayView::of_array(target).elements() {
+        if index > from {
+            break;
         }
-        RuntimeValue::RuntimeArray(arr) => {
-            for (index, val) in arr.entries() {
-                if index > from {
-                    break;
-                }
-                if val.data_equals(item)? {
-                    found = Some(index);
-                }
-            }
+        if value.data_equals(ValueRef::of(item))? {
+            found = Some(index);
         }
-        _ => unreachable!(),
     }
     Ok(found)
 }
@@ -3028,34 +2827,13 @@ fn array_locate_seq(
         return Ok(None);
     }
     let last = len - seq.len();
-    match target {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items_from(from) {
-                match entry {
-                    ArrayItem::Value { index, .. } => {
-                        if index > last {
-                            break;
-                        }
-                        if array_matches_at(target, seq, index)? {
-                            return Ok(Some(index));
-                        }
-                    }
-                    ArrayItem::Holes { index, .. } if index > last => break,
-                    ArrayItem::Holes { .. } => {}
-                }
-            }
+    for (index, _) in ArrayView::of_array(target).elements_from(from) {
+        if index > last {
+            break;
         }
-        RuntimeValue::RuntimeArray(arr) => {
-            for (index, _) in arr.entries_from(from) {
-                if index > last {
-                    break;
-                }
-                if array_matches_at(target, seq, index)? {
-                    return Ok(Some(index));
-                }
-            }
+        if array_matches_at(target, seq, index)? {
+            return Ok(Some(index));
         }
-        _ => unreachable!(),
     }
     Ok(None)
 }
@@ -3074,34 +2852,13 @@ fn array_locate_last_seq(
     }
     let last = from.min(len - seq.len());
     let mut found = None;
-    match target {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            for entry in arr.items() {
-                match entry {
-                    ArrayItem::Value { index, .. } => {
-                        if index > last {
-                            break;
-                        }
-                        if array_matches_at(target, seq, index)? {
-                            found = Some(index);
-                        }
-                    }
-                    ArrayItem::Holes { index, .. } if index > last => break,
-                    ArrayItem::Holes { .. } => {}
-                }
-            }
+    for (index, _) in ArrayView::of_array(target).elements() {
+        if index > last {
+            break;
         }
-        RuntimeValue::RuntimeArray(arr) => {
-            for (index, _) in arr.entries() {
-                if index > last {
-                    break;
-                }
-                if array_matches_at(target, seq, index)? {
-                    found = Some(index);
-                }
-            }
+        if array_matches_at(target, seq, index)? {
+            found = Some(index);
         }
-        _ => unreachable!(),
     }
     Ok(found)
 }
@@ -3142,56 +2899,25 @@ impl<K: Eq + Hash + Clone, V> OrderedChanges<K, V> {
 }
 
 fn is_array(val: &RuntimeValue) -> bool {
-    matches!(
-        val,
-        RuntimeValue::Data(Value::Array(_)) | RuntimeValue::RuntimeArray(_)
-    )
+    ArrayView::of(val).is_some()
 }
 
 pub(crate) fn array_len(val: &RuntimeValue) -> usize {
-    match val {
-        RuntimeValue::Data(Value::Array(a)) => a.len(),
-        RuntimeValue::RuntimeArray(a) => a.len(),
-        _ => unreachable!(),
-    }
+    ArrayView::of_array(val).len()
 }
 
 pub(crate) fn array_size(val: &RuntimeValue) -> usize {
-    match val {
-        RuntimeValue::Data(Value::Array(a)) => a.size(),
-        RuntimeValue::RuntimeArray(a) => a.size(),
-        _ => unreachable!(),
-    }
+    ArrayView::of_array(val).size()
 }
 
 pub(crate) fn array_get(val: &RuntimeValue, index: usize) -> Option<RuntimeValue> {
-    match val {
-        RuntimeValue::Data(Value::Array(a)) => a.get(index).cloned().map(RuntimeValue::Data),
-        RuntimeValue::RuntimeArray(a) => a.get(index).cloned(),
-        _ => unreachable!(),
-    }
+    ArrayView::of_array(val).get(index).map(ValueRef::to_value)
 }
 
-/// Returns the `pos`-th element of an array, not counting holes, and its index;
-/// or `None` if it has no more than `pos` elements.
-pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize, RuntimeValue)> {
-    match val {
-        RuntimeValue::Data(Value::Array(a)) => a
-            .present_at(pos)
-            .map(|(index, value)| (index, RuntimeValue::Data(value.clone()))),
-        RuntimeValue::RuntimeArray(a) => a.present_at(pos).map(|(i, v)| (i, v.clone())),
-        _ => unreachable!(),
-    }
-}
-
-/// Returns the plain data which a value is, or `None` if it isn't.
-fn as_data(value: &RuntimeValue) -> Option<&Value> {
-    match value {
-        RuntimeValue::Data(value) => Some(value),
-        _ => None,
-    }
-}
-
+/// Applies changes to an array: an element for an index, or `None` for a hole there. The
+/// changes come in the order that a program gave them in, by which it's found whether any of
+/// them changes the array. If none does, it is returned as it is. Then they are sorted, so that
+/// each run of slots which are next to each other can be put in at once.
 fn array_with_changes(
     target: &RuntimeValue,
     changes: OrderedChanges<usize, Option<RuntimeValue>>,
@@ -3215,59 +2941,63 @@ fn array_with_changes(
     if !changed {
         return Ok(target.clone());
     }
-    if let RuntimeValue::Data(Value::Array(array)) = target
-        && changes
-            .entries()
-            .iter()
-            .all(|(_, value)| value.as_ref().is_none_or(|value| as_data(value).is_some()))
-    {
-        return Ok(RuntimeValue::Data(Value::Array(data_array_with_changes(
-            array, changes, new_len,
-        )?)));
-    }
-    let (_, mut map) = array_sparse_map(target);
-    for (index, new_val) in changes.into_entries() {
-        match new_val {
-            Some(v) => {
-                map.insert(index, v);
-            }
-            None => {
-                map.remove(&index);
-            }
-        }
-    }
-    RuntimeArrayBuilder::from_sparse_map(new_len, map)
-}
 
-/// Makes the array which [`array_with_changes`] does, of data alone. It sorts the
-/// changes, which come in the order that a program gave them in, so that it can put
-/// in each run of slots which are next to each other at once.
-fn data_array_with_changes(
-    target: &FabricArray,
-    changes: OrderedChanges<usize, Option<RuntimeValue>>,
-    new_len: usize,
-) -> Result<FabricArray, RuntimeError> {
     let mut changes = changes.into_entries();
     changes.sort_unstable_by_key(|(index, _)| *index);
-
+    // Putting in a run copies the piece that it's in, or two. So with more runs than the array
+    // has pieces, it takes less time to go through all of it once.
+    let runs = changes.chunk_by(|(a, _), (b, _)| a + 1 == *b).count();
+    if runs > 1 + array_size(target) / MAX_PIECE {
+        return array_merged(target, changes, new_len);
+    }
     let mut array = target.clone();
     for run in changes.chunk_by(|(a, _), (b, _)| a + 1 == *b) {
-        let mut slots = FabricArrayBuilder::with_capacity(run.len());
+        let mut slots = RuntimeArrayBuilder::with_capacity(run.len());
         for (_, value) in run {
             match value {
-                Some(value) => {
-                    slots.push_value(as_data(value).expect("data alone").clone())?;
-                }
+                Some(value) => slots.push(value.clone())?,
                 None => slots.push_holes(1)?,
             }
         }
-        array = array.with_slots(run[0].0, &slots.build())?;
+        let slots = slots.finish()?;
+        array = ArrayView::of_array(&array).with_slots(run[0].0, ArrayView::of_array(&slots))?;
     }
-    if array.len() < new_len {
+    if array_len(&array) < new_len {
         // What makes it longer is only holes.
-        array = array.with_slots(new_len, &FabricArray::empty())?;
+        let none = FabricArray::empty();
+        array = ArrayView::of_array(&array).with_slots(new_len, ArrayView::Data(&none))?;
     }
     Ok(array)
+}
+
+/// Does the last part of [`array_with_changes`] by going through all of the array once. The
+/// changes are in the order of their indexes.
+fn array_merged(
+    target: &RuntimeValue,
+    changes: Vec<(usize, Option<RuntimeValue>)>,
+    new_len: usize,
+) -> Result<RuntimeValue, RuntimeError> {
+    let mut merged = RuntimeArrayBuilder::new();
+    let mut put = |index: usize, value: RuntimeValue| {
+        merged.push_holes(index - merged.len())?;
+        merged.push(value)
+    };
+    let mut elements = ArrayView::of_array(target).elements().peekable();
+    for (index, new) in changes {
+        while let Some((at, old)) = elements.next_if(|(at, _)| *at < index) {
+            put(at, old.to_value())?;
+        }
+        // What was there gives way to it.
+        elements.next_if(|(at, _)| *at == index);
+        if let Some(new) = new {
+            put(index, new)?;
+        }
+    }
+    for (at, old) in elements {
+        put(at, old.to_value())?;
+    }
+    merged.push_holes(new_len - merged.len())?;
+    merged.finish()
 }
 
 pub(crate) fn is_record(val: &RuntimeValue) -> bool {
@@ -3297,25 +3027,6 @@ fn record_get(val: &RuntimeValue, key: &FlanStringAtom) -> Option<RuntimeValue> 
     match val {
         RuntimeValue::Data(Value::Record(r)) => r.get(key).cloned().map(RuntimeValue::Data),
         RuntimeValue::RuntimeRecord(r) => r.get(key).cloned(),
-        _ => unreachable!(),
-    }
-}
-
-fn array_sparse_map(val: &RuntimeValue) -> (usize, BTreeMap<usize, RuntimeValue>) {
-    match val {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            let mut map = BTreeMap::new();
-            for item in arr.items() {
-                if let ArrayItem::Value { index, value } = item {
-                    map.insert(index, RuntimeValue::Data(value.clone()));
-                }
-            }
-            (arr.len(), map)
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            let map = arr.entries().map(|(i, v)| (i, v.clone())).collect();
-            (arr.len(), map)
-        }
         _ => unreachable!(),
     }
 }

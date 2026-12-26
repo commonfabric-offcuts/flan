@@ -514,6 +514,8 @@ enum Task {
     Class {
         first: FlanToken,
         doc: Option<FlanStringAtom>,
+        /// Whether it is in a list, where a line break ends it before its `{`.
+        in_list: bool,
     },
 }
 
@@ -768,6 +770,9 @@ enum OpCluster {
     Arithmetic,
     Bitwise,
     Coercion,
+    /// The `::` of a guard check, which is no operator, but which the parser
+    /// takes for one in a cluster by itself, so that it mixes with no other.
+    GuardCheck,
 }
 
 #[derive(Clone, Copy)]
@@ -818,6 +823,7 @@ enum ParseFrame {
     NewTarget {
         kw_pos: usize,
         kw_end: usize,
+        open_pos: usize,
     },
     NewArgs {
         kw_pos: usize,
@@ -1455,13 +1461,16 @@ impl<'a> Parser<'a> {
         Ok(Some(format!("{}:", token.text(self.src()))))
     }
 
+    /// Makes the reference for a name, which goes on with a `.<name>` if it is a
+    /// namespace's, unless it is a shorthand's, which takes a name alone.
     fn reference_of(
         &mut self,
         name: FlanStringAtom,
         start: usize,
+        is_shorthand: bool,
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
-            if !self.lexer.peek_token().is_punct(".") {
+            if is_shorthand || !self.lexer.peek_token().is_punct(".") {
                 let ns = reference_text_of(&name);
                 return Err(self.syn_msg(
                     start,
@@ -1641,12 +1650,13 @@ impl<'a> Parser<'a> {
             self.lexer.inner_mut().try_advance("ident".len()),
             "expected `ident` word"
         );
-        let _open = self.expect_punct("(", None)?;
+        let open = self.expect_punct("(", None)?;
         let name_tok = self.lexer.next_token()?;
         let FlanTokenKind::String(s) = name_tok.kind else {
             return Err(self.mismatch(&name_tok, "a string"));
         };
         self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open.pos);
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
             return Err(self.syn(SyntaxError::symbol_too_long(
                 MAX_SYMBOL_LENGTH,
@@ -1855,7 +1865,11 @@ impl<'a> Parser<'a> {
                 }
                 self.start_next_arg(closer, Vec::new(), ArgRules::new(kind), stack)
             }
-            Task::Class { first, doc } => self.start_class(&first, doc, stack),
+            Task::Class {
+                first,
+                doc,
+                in_list,
+            } => self.start_class(&first, doc, in_list, stack),
         }
     }
 
@@ -1938,9 +1952,11 @@ impl<'a> Parser<'a> {
 
             ParseFrame::ThrowValue { kw_pos } => self.resume_throw_value(kw_pos, ret),
 
-            ParseFrame::NewTarget { kw_pos, kw_end } => {
-                self.resume_new_target(kw_pos, kw_end, ret, stack)
-            }
+            ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_pos,
+            } => self.resume_new_target(kw_pos, kw_end, open_pos, ret, stack),
 
             ParseFrame::NewArgs {
                 kw_pos,
@@ -2428,6 +2444,9 @@ mod tests {
                 let ternaries = format!("{}{}{}", "true ? ".repeat(1024), "1", " : 2".repeat(1024));
                 assert!(parse_eval(&ternaries).is_ok());
 
+                let checks = format!("{}{}{}", "(".repeat(2048), "1", " :: x)".repeat(2048));
+                assert!(parse_eval(&checks).is_ok());
+
                 let wranglers = format!("x{}", " ?? x".repeat(2048));
                 assert!(parse_eval(&wranglers).is_ok());
 
@@ -2459,6 +2478,41 @@ mod tests {
         // Unterminated doc comment lexed immediately at `---` (inside `[...]` where line mode is off).
         let e = parse_eval("[a.\n---\nhello\n]").unwrap_err();
         assert_eq!(e.to_string(), "test:4:2: Unterminated doc comment.");
+
+        // A guard check mixes with nothing, and nothing but the end of the expression follows it.
+        for (src, expected) in [
+            (
+                "x ?? y :: z",
+                "test:1:8: Cannot mix `??` with `::` without parentheses.",
+            ),
+            (
+                "-x :: y",
+                "test:1:4: Cannot mix `-` with `::` without parentheses.",
+            ),
+            (
+                "a ? b :: c : d",
+                "test:1:7: Cannot mix `?` with `::` without parentheses.",
+            ),
+            (
+                "(x :: y? )",
+                "test:1:8: Cannot mix `::` with `?` without parentheses.",
+            ),
+            (
+                "x :: y z",
+                "test:1:8: Unexpected token `z`; expected end of statement.",
+            ),
+            (
+                "{ x :: y z }",
+                "test:1:10: Unexpected token `z`; expected end of statement or `}`.",
+            ),
+            (
+                "[x :: void]",
+                "test:1:7: Cannot use `void` as the guard of an expression.",
+            ),
+            ("[x :: y", "test:1:8: Expected `,` or `]`."),
+        ] {
+            assert_eq!(parse_eval(src).unwrap_err().to_string(), expected, "{src}");
+        }
 
         // `*` in call args and method calls.
         let e = parse_eval("f(1, *m)").unwrap_err();

@@ -3,10 +3,9 @@
  * keyword, block, or anything else a program names with an identifier
  * (see "Reserved words" on the manual's grammar page). This is the one
  * list: the parser checks names against it, `VarRef.referenceTextOf()`
- * writes a reference to a variable of one of these names, but for the
- * {@link #REFERENCE_WORDS}, in the `#ident(...)` form, and the manual's table
- * is checked against it (by `check-docs.js`), so that the table and the list
- * cannot drift.
+ * writes a reference to a variable of one of these names in the `#ident(...)`
+ * form, and the manual's table is checked against it (by `check-docs.js`), so
+ * that the table and the list cannot drift.
  *
  * The list is written out word by word, not gathered from the keyword
  * constants of the AST classes, so that a reader (and the docs check) sees
@@ -37,13 +36,13 @@ export class ReservedWords {
   ]);
 
   /**
-   * @type {ReadonlyArray<string>} The reserved words which are references
-   * themselves, each to what a class's code binds under it: `this`, the
-   * object; `super`, its superclass's side; and `class`, the class, the
-   * target of `class.<name>`. A program writes a reference to the binding of
-   * one of these names as the word.
+   * @type {ReadonlyMap<string, string>} The reserved words which are references
+   * themselves, in a class's code, by the names which they refer to:
+   * `Class.THIS_NAME` and `Class.CLASS_NAME`. Neither is a word, so that no
+   * reserved word written plainly is a reference to a variable of its own name.
    */
-  static REFERENCE_WORDS = Object.freeze(['this', 'super', 'class']);
+  static REFERENCE_WORDS =
+    new Map([['class this', 'this'], ['class class', 'class']]);
 
   /** @type {Set<string>} The reserved words, as a set. */
   static #WORD_SET = new Set(ReservedWords.WORDS);

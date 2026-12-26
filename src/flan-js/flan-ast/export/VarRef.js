@@ -95,9 +95,10 @@ export class VarRef extends FabricPickle {
   /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
-   * identifier which is not a reserved word, or is one of
-   * `ReservedWords.REFERENCE_WORDS`, such as `this`); for the name a `block`
-   * binds its breaker under, `break <name>`, the form `breaker <name>`; and
+   * identifier which is not a reserved word); for the name which `this` or
+   * `class` refers to, the word (see `ReservedWords.REFERENCE_WORDS`); for the
+   * name a `block` binds its breaker under, `break <name>`, the form
+   * `breaker <name>`; and
    * otherwise the `#ident("<name>")` form (as for the names loops and
    * functions bind theirs under, `break break` and the like), its string
    * literal's content as a message shows a string's
@@ -112,9 +113,14 @@ export class VarRef extends FabricPickle {
       throw FlanArgError.mustBe('name', 'string');
     }
 
-    if (IdentifierUtil.isIdentifier(name) && (!ReservedWords.has(name)
-        || ReservedWords.REFERENCE_WORDS.includes(name))) {
+    if (IdentifierUtil.isIdentifier(name) && !ReservedWords.has(name)) {
       return name;
+    }
+
+    const word = ReservedWords.REFERENCE_WORDS.get(name);
+
+    if (word !== undefined) {
+      return word;
     }
 
     // The name a `block` binds its breaker under, `break <name>`, is

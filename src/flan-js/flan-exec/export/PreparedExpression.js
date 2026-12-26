@@ -12,6 +12,7 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
+/** @typedef {import('@this/flan-ast').GuardCheck} GuardCheck */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -67,8 +68,8 @@ export class PreparedExpression {
    * `Vat#prepareProgram()` rather than calling this directly.
    *
    * @param {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
-   *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef
-   *   |Program}
+   *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
+   *   |SuperConstruct|StaticRef|Program}
    *   node The expression, an expression node; or the program, a `Program`
    *   whose body is an expression.
    * @param {Translator} translator What translates it, with the options

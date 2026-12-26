@@ -1,5 +1,5 @@
 //! Iterative lowering from surface [`flan_ast::Program`] to canonical
-//! [`flan_ast::core_ast::CoreProgram`] (the 25 `core.flan.ast.*@1` types),
+//! [`flan_ast::core_ast::CoreProgram`] (the 26 `core.flan.ast.*@1` types),
 //! mirroring JS `FlanParser`, `LanguageParser`, `LanguageValueParser`,
 //! `UniversalPrelude`, `CommandLinePrelude`, and `FreeVariables`.
 //!
@@ -9,16 +9,17 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use flan_ast::core_ast::{
-    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass,
-    CoreClassVar, CoreExpr, CoreFunction, CoreIf, CoreImport, CoreImportBinding, CoreIsVoid,
-    CoreLoop, CoreMessage, CoreOptionalGuard, CoreProgram, CoreResultGuard, CoreStaticRef,
-    CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet,
-    CoreVoidGuard, CoreVoidWrangler, non_empty_span,
+    CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
+    CoreClass, CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport,
+    CoreImportBinding, CoreIsVoid, CoreLoop, CoreMessage, CoreOptionalGuard, CoreProgram,
+    CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef,
+    CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, non_empty_span,
 };
 use flan_ast::{
-    ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr,
-    FnDef, GuardRef, ImportDecl, KeywordArgValue, MessageName, ParamDecl, ParamKind, PickleTag,
-    Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, UnaryOp,
+    ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CLASS_NAME, CallArg, CheckGuard, ClassDef,
+    ClassVarDecl, Expr, FnDef, GuardRef, ImportDecl, KeywordArgValue, MessageName, ParamDecl,
+    ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
+    THIS_NAME, UnaryOp,
 };
 use flan_data_model::{FabricArrayBuilder, FabricRecord, FabricSymbol, Value};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -510,20 +511,15 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     .clone()
                     .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                 stack.push(Work::Bind(own));
-                stack.push(Work::Bind(FlanStringAtom::from("super")));
-                stack.push(Work::Bind(FlanStringAtom::from("class")));
-                stack.push(Work::Bind(FlanStringAtom::from("this")));
+                stack.push(Work::Bind(FlanStringAtom::from(CLASS_NAME)));
+                stack.push(Work::Bind(FlanStringAtom::from(THIS_NAME)));
                 stack.push(Work::PushScope);
                 stack.push(Work::Expr(&c.superclass));
             }
             Work::Expr(e) => match e {
-                CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
+                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => note_ref(&v.name, &bound_counts, &mut free),
-                CoreExpr::Super(_) => {
-                    note_ref(&FlanStringAtom::from("super"), &bound_counts, &mut free);
-                }
                 CoreExpr::SuperConstruct(sc) => {
-                    note_ref(&FlanStringAtom::from("super"), &bound_counts, &mut free);
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
                     }
@@ -550,6 +546,10 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     }
                 }
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
+                CoreExpr::GuardCheck(gc) => {
+                    stack.push(Work::RefName(&gc.guard.var_ref().name));
+                    stack.push(Work::Expr(&gc.expr));
+                }
                 CoreExpr::Loop(lp) => stack.push(Work::Expr(&lp.expr)),
                 CoreExpr::If(i) => {
                     if let Some(ref eb) = i.else_branch {
@@ -756,6 +756,10 @@ enum LowerWork<'a> {
         span: Option<Span>,
     },
     FinishIsPresent {
+        span: Option<Span>,
+    },
+    FinishGuardCheck {
+        guard: CoreCheckGuard,
         span: Option<Span>,
     },
     FinishGet {
@@ -1129,6 +1133,16 @@ impl Lowerer {
                         Vec::new(),
                         span,
                     ));
+                }
+
+                LowerWork::FinishGuardCheck { guard, span } => {
+                    let expr = self.expr_results.pop().expect("guard check expr");
+                    self.expr_results
+                        .push(CoreExpr::GuardCheck(Box::new(CoreGuardCheck {
+                            expr: Box::new(expr),
+                            guard,
+                            span,
+                        })));
                 }
 
                 LowerWork::FinishGet { name, span } => {
@@ -1760,6 +1774,13 @@ impl Lowerer {
             }
             Expr::IsPresent { expr, span } => {
                 work.push(LowerWork::FinishIsPresent {
+                    span: opt_span(span),
+                });
+                work.push(LowerWork::Expr(expr));
+            }
+            Expr::GuardCheck { expr, guard, span } => {
+                work.push(LowerWork::FinishGuardCheck {
+                    guard: lower_check_guard(guard),
                     span: opt_span(span),
                 });
                 work.push(LowerWork::Expr(expr));
@@ -3679,6 +3700,17 @@ fn lower_result_guard(rg: &ResultGuard) -> CoreResultGuard {
     }
 }
 
+fn lower_check_guard(cg: &CheckGuard) -> CoreCheckGuard {
+    let guard = lower_guard_ref(&cg.guard);
+    match &cg.opt_span {
+        None => CoreCheckGuard::VarRef(guard),
+        Some(span) => CoreCheckGuard::OptionalGuard(CoreOptionalGuard {
+            guard,
+            span: opt_span(span),
+        }),
+    }
+}
+
 fn lower_param(p: &ParamDecl) -> CoreArg {
     let (kind, key) = match &p.kind {
         ParamKind::Required => (CoreArgKind::Required, None),
@@ -4003,8 +4035,8 @@ mod tests {
 
     #[test]
     fn parser_edge_cases_from_differential_testing() {
-        // Record/array/paren superclass keeps line mode off across the newline
-        // until the operand ends.
+        // The line break after a superclass ends it, though a closing delimiter
+        // comes before the line break.
         let err = parse_and_lower(
             "class B extends {}\nclass C {}",
             ParseMode::Program,
@@ -4013,10 +4045,7 @@ mod tests {
             None,
         )
         .expect_err("missing class body brace");
-        assert_eq!(
-            err.to_string(),
-            "test.flan:2:1: Unexpected token `class`; expected `{`."
-        );
+        assert_eq!(err.to_string(), "test.flan:1:19: Expected `{`.");
 
         // `class(1)` in `extends` position is parsed as a class-side reference
         // outside a class body, while a bare `class` literal is rejected as an

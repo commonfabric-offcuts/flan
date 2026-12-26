@@ -1,0 +1,542 @@
+#
+# The reserved words `this`, `class`, and `super` in a class's code, beside the
+# variables of those names, which only `#ident(...)` writes. Each word is about
+# the object, or the class, which the code is running for, whatever variables
+# there are; and each variable is as any other.
+#
+
+#
+# A class binds no variable of those names, so one in its code is unbound, or is
+# that which is declared around the class.
+#
+
+$ flan --eval 'class A { public m() => #ident("super") }; => new A().m()'
+--
+stderr:
+(program):1:25-39: Unbound variable: `#ident("super")`.
+--
+exit 1
+
+$ flan --eval 'class A { static public m() => #ident("super") }; => A.m()'
+--
+stderr:
+(program):1:32-46: Unbound variable: `#ident("super")`.
+--
+exit 1
+
+$ flan --eval "$(cat superVariable.flan)"
+[
+  [
+    @baseClass,
+    #1=#Class(Int)
+  ],
+  [
+    @base,
+    #1
+  ],
+  [
+    @base,
+    #1
+  ],
+  3
+]
+--
+
+$ flan --eval 'let #ident("super") = 1; class A { public m() { #ident("super") = 2 } }; new A().m(); => #ident("super")'
+2
+--
+
+$ flan --eval 'class A { public m() => #ident("this") }; => new A().m()'
+--
+stderr:
+(program):1:25-38: Unbound variable: `#ident("this")`.
+--
+exit 1
+
+$ flan --eval 'class A { static public m() => #ident("this") }; => A.m()'
+--
+stderr:
+(program):1:32-45: Unbound variable: `#ident("this")`.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => #ident("class") }; => new A().m()'
+--
+stderr:
+(program):1:25-39: Unbound variable: `#ident("class")`.
+--
+exit 1
+
+$ flan --eval 'class A { static public m() => #ident("class").name }; => A.m()'
+--
+stderr:
+(program):1:32-46: Unbound variable: `#ident("class")`.
+--
+exit 1
+
+$ flan --eval 'class A { public m(x :: #ident("this")) => x }; => new A().m(1)'
+--
+stderr:
+(program):1:25-38: Unbound variable: `#ident("this")`.
+--
+exit 1
+
+$ flan --eval 'class A { constructor() { super(); #ident("this") = 1 } }; => new A()'
+--
+stderr:
+(program):1:36: Cannot assign to undeclared variable `#ident("this")`.
+--
+exit 1
+
+$ flan --eval "$(cat around.flan)"
+[
+  [
+    #1=#Class(Int),
+    5,
+    6,
+    @A
+  ],
+  [
+    #1,
+    5,
+    5,
+    6,
+    @A
+  ],
+  [
+    #1,
+    5
+  ],
+  7
+]
+--
+
+$ flan --eval 'let #ident("class") = 1; class A { public m() { #ident("class") += 2 }; static public m() { #ident("class") *= 5 } }; new A().m(); A.m(); => #ident("class")'
+15
+--
+
+$ flan --eval 'let #ident("this") = 1; class A { constructor() { super(); #ident("this") += 2 }; static { #ident("this") *= 5 } }; new A(); => #ident("this")'
+7
+--
+
+#
+# Nor is a plain word a use of the variable.
+#
+
+$ flan --eval 'class A { let #ident("this") = 1; public m() { this = 2 }; public n() => #ident("this") }; => new A().m()'
+--
+stderr:
+(program):1:48: Cannot assign to undeclared variable `this`.
+--
+exit 1
+
+$ flan --eval 'class A { class D { public m() => #ident("super") }; constructor(#ident("super")) {} }; => A'
+--
+stderr:
+(program):1:35: Cannot use `#ident("super")` in member class `D`: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'class A { public m(#ident("this")) => this }; => new A().m(1)'
+--
+stderr:
+(program):1:20: Unused argument `#ident("this")`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'class A { static const x = 1; public m(#ident("class")) => class.x }; => new A().m(1)'
+--
+stderr:
+(program):1:40: Unused argument `#ident("class")`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'const #ident("this") = 1; class A { public m() => this }; => new A().m()'
+--
+stderr:
+(program):1:1: Unused variable `#ident("this")`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'const #ident("this") = 1; => [this, #ident("this")]'
+--
+stderr:
+(program):1:31: Cannot use `this` outside a class's code.
+--
+exit 1
+
+$ flan --eval 'const #ident("class") = { x: 1 }; => class.x'
+--
+stderr:
+(program):1:38: Cannot use `class.<name>` outside a class's body.
+--
+exit 1
+
+#
+# A variable, an argument, a member, or a function of one of those names hides no
+# `super`.
+#
+
+$ flan --eval "$(cat declared.flan)"
+[
+  [
+    1,
+    2,
+    3
+  ],
+  [
+    [
+      @baseClass,
+      1
+    ],
+    [
+      @baseClass,
+      2
+    ],
+    [
+      @baseClass,
+      3
+    ]
+  ],
+  [
+    [
+      @base,
+      1
+    ],
+    [
+      @base,
+      2
+    ],
+    [
+      @base,
+      3
+    ],
+    [
+      @base,
+      4,
+      5
+    ]
+  ],
+  [
+    @base,
+    6,
+    7,
+    8
+  ]
+]
+--
+
+#
+# Nor does one hide `this` or `class`, in the code of an object or of a class, or
+# of a function or a class within it, whatever declares it.
+#
+
+$ flan --eval "$(cat words.flan)"
+[
+  [
+    @A,
+    1,
+    2
+  ],
+  [
+    @A,
+    1,
+    3,
+    @state
+  ],
+  [
+    @A,
+    @state,
+    @helper,
+    @A,
+    1,
+    2
+  ],
+  [
+    @A,
+    @state,
+    1,
+    3
+  ],
+  [
+    [
+      @A,
+      @Function
+    ],
+    [
+      @state,
+      @Function
+    ]
+  ],
+  [
+    [
+      @A,
+      #Oops@1(1)
+    ],
+    [
+      @state,
+      #Oops@1(2)
+    ]
+  ],
+  [
+    @A,
+    @state,
+    1,
+    2
+  ],
+  [
+    [
+      @B,
+      @inner,
+      @state,
+      1,
+      2
+    ],
+    @A,
+    @state
+  ]
+]
+--
+
+$ flan --eval "$(cat members.flan)"
+[
+  [
+    @Variables,
+    3,
+    1,
+    12
+  ],
+  [
+    @Functions,
+    4
+  ],
+  [
+    @Statics,
+    5,
+    8
+  ],
+  [
+    @Classes,
+    7,
+    @this,
+    [
+      8,
+      7
+    ]
+  ],
+  [
+    @Made,
+    9,
+    1,
+    2
+  ]
+]
+--
+
+$ flan --eval "$(cat imported.flan)"
+[
+  @A,
+  1,
+  #Class(Int),
+  #Class(String)
+]
+--
+
+#
+# Nor does one named `this` hide the class's static state, which is that of the
+# class the code is running for.
+#
+
+$ flan --eval "$(cat staticState.flan)"
+[
+  [
+    [
+      1,
+      @a
+    ],
+    [
+      1,
+      @b
+    ],
+    [
+      1,
+      @c
+    ],
+    [
+      1,
+      @d
+    ]
+  ],
+  [
+    [
+      2,
+      @a
+    ],
+    [
+      2,
+      @b
+    ],
+    [
+      2,
+      @c
+    ],
+    [
+      2,
+      @d
+    ]
+  ]
+]
+--
+
+#
+# `this` in a member class's code is its own, though the class around it has a
+# member of that name.
+#
+
+$ flan --eval 'class C { static fn #ident("this")() => 1; class D { public m() => this.class.name }; public m() => [new D().m(), class.n()]; static public n() => #ident("this")() }; => new C().m()'
+[
+  @D,
+  1
+]
+--
+
+$ flan --eval 'class C { static class #ident("this") { static public m() => k; static const k = this }; static const z = 1; static public m() => [#ident("this"), z].length }; => C.m()'
+2
+--
+
+#
+# A class of one of those names has a reference to itself by its name, which the
+# word `this` is not.
+#
+
+$ flan --eval 'class #ident("this") { static const x = 1; public x() => 2; public m() => [#ident("this").x, class.x, this.x()] }; => new (#ident("this"))().m()'
+[
+  1,
+  1,
+  2
+]
+--
+
+$ flan --eval 'class #ident("this") { static const x = 1; public n() => class.x; public m() => this.x }; => new (#ident("this"))().m()'
+--
+stderr:
+(program):1:81-86: Cannot get `.x` of `this`: it has no such getter.
+--
+exit 1
+
+$ flan --eval 'class #ident("class") { static const x = 1; public n() => class.x; static public m() => #ident("class").x }; => [new (#ident("class"))().n(), #ident("class").m()]'
+[
+  1,
+  1
+]
+--
+
+#
+# So a function takes a keyword argument by the name which its caller has for it.
+#
+
+$ flan --eval 'fn f(class: #ident("class"), this: #ident("this")) => [#ident("class"), #ident("this")]; => f(class: 1, this: 2)'
+[
+  1,
+  2
+]
+--
+
+#
+# In an AST given as data, too, a reference to the variable `this` or `class` is
+# no reference to what the word is about.
+#
+
+$ flan unbound.fval1
+--
+stderr:
+flan: Unbound variable: `#ident("this")`.
+--
+exit 1
+
+$ flan declared.fval1
+1 2 3
+--
+
+#
+# A constructor which declares the name `this` calls `super(...)` as any does.
+#
+
+$ flan --eval "$(cat constructors.flan)"
+[
+  @unread,
+  1,
+  2
+]
+--
+
+#
+# What `this` and `class` refer to has a name of its own, as a breaker has. A
+# program which declares that name hides them, but not what `super` or the
+# class's static state is about.
+#
+
+$ flan --eval "$(cat hidden.flan)"
+[
+  [
+    5,
+    @baseClass,
+    1,
+    [
+      @baseClass,
+      1
+    ]
+  ],
+  [
+    5,
+    @base,
+    1,
+    1,
+    [
+      @base,
+      1
+    ]
+  ],
+  [
+    @Made,
+    5,
+    6
+  ]
+]
+--
+
+$ flan --eval "$(cat hiddenMember.flan)"
+[
+  1,
+  @Member
+]
+--
+
+$ flan --eval 'class C { static const x = 1; const #ident("class class") = "abc"; public m() => [#ident("class class"), class.length, C.x] }; => new C().m()'
+[
+  "abc",
+  3,
+  1
+]
+--
+
+$ flan --eval 'class C { class D { unused static const k :: #ident("class class") = 1 }; const #ident("class class") = 1; public m() => [D, #ident("class class")] }; => new C().m()'
+--
+stderr:
+(program):1:46: Cannot use `class` except to begin a class or `class.<name>`.
+--
+exit 1
+
+$ flan --eval 'class #ident("class this") { static const x = 1; public m() => [this.class.name, class.x] }; => new (#ident("class this"))().m()'
+[
+  @"class this",
+  1
+]
+--
+
+$ flan --eval "$(cat hiddenClass.flan)"
+--
+stderr:
+(program):5:20-41: Cannot get `.x` of `class this`: it has no such getter.
+--
+exit 1

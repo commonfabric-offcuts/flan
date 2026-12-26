@@ -56,13 +56,14 @@ import { VarRef } from '#x/VarRef';
  * its code, or a static one as `class.x` or `C.x`). The rest is no binding
  * of a program's own and does not count: a placeholder argument (`-`),
  * which binds no name; a method, which a message reaches; a function
- * expression's or a class's own name inside its own code, so that a function
- * which only calls itself is unused; a top-level program's arguments, which
- * its run binds; and the universal prelude's `intrinsics`. A module's
- * exported definitions, and a program's top-level function `main` (which its
- * vat calls), are read by definition. A binding the parser makes up in a
- * desugaring (a constructor's renamed argument, say) counts as any other
- * does, and is read by the code made with it.
+ * expression's, a helper function's, or a class's own name inside its own
+ * code, written in any of those ways, so that a function which only calls
+ * itself is unused; a top-level program's arguments, which its run binds; and
+ * the universal prelude's `intrinsics`. A module's exported definitions, and a
+ * program's top-level function `main` (which its vat calls), are read by
+ * definition. A binding the parser makes up in a desugaring (a constructor's
+ * renamed argument, say) counts as any other does, and is read by the code made
+ * with it.
  */
 export class UnusedBindings {
   /**
@@ -79,6 +80,13 @@ export class UnusedBindings {
    * which a class-side reference (`StaticRef`) reads.
    */
   #classes = [];
+
+  /**
+   * @type {Set<Binding>} The bindings of the static member classes and the
+   * helper functions whose own code the walk is in, where a reference to one is
+   * no use of it, however it is written (`f`, `class.f`, or `C.f`).
+   */
+  #inCodeOf = new Set();
 
   /** @type {Array<Binding>} Every binding which counts, in walk order. */
   #bindings = [];
@@ -266,17 +274,22 @@ export class UnusedBindings {
       }
 
       case 'varRef': {
-        const binding = this.#lookup(node.name);
-
-        if (binding !== null) {
-          binding.used = true;
-        }
+        this.#noteUse(this.#lookup(node.name));
         break;
       }
 
       case 'varSet': {
         // An assignment is no read of its variable.
-        walk(node.expr, 'expr');
+        const { expr } = node;
+        const binding  = this.#lookup(node.name);
+
+        if ((expr.kind === 'class')
+            && (binding?.what === UnusedBindings.#STATIC_MEMBER_CLASS)) {
+          // The making of a static member class, which its slot is assigned.
+          this.#walkClass(expr, [...path, 'expr'], expr.span ?? span, binding);
+        } else {
+          walk(expr, 'expr');
+        }
         break;
       }
 
@@ -295,6 +308,12 @@ export class UnusedBindings {
       case 'message': {
         walkAll(node.args, 'args');
         this.#walkKeywords(node.keywords, walk);
+        break;
+      }
+
+      case 'guardCheck': {
+        walk(node.expr, 'expr');
+        walk(node.guard, 'guard');
         break;
       }
 
@@ -516,20 +535,31 @@ export class UnusedBindings {
 
   /**
    * Walks a class: its superclass expression in the scope around it, and
-   * its code in a scope which binds `this`, `class`, `super`, its own name,
-   * and its private members.
+   * its code in a scope which binds `this`, `class`, its own name, and its
+   * private members.
+   *
+   * @param {*} node The class.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} span Its span, or the nearest around.
+   * @param {?Binding} [slot] The binding of its slot, for a static member
+   *   class, or `null` (the default) for any other.
+   */
+  #walkClass(node, path, span, slot = null) {
+    this.#walk(node.superclass, [...path, 'superclass'], span);
+    this.#walkOwnCode(slot, () => { this.#walkClassCode(node, path, span); });
+  }
+
+  /**
+   * Helps {@link #walkClass}: walks a class's code.
    *
    * @param {*} node The class.
    * @param {ReadonlyArray<string|number>} path Its path.
    * @param {?FlanSpan} span Its span, or the nearest around.
    */
-  #walkClass(node, path, span) {
-    this.#walk(node.superclass, [...path, 'superclass'], span);
-
+  #walkClassCode(node, path, span) {
     this.#scopes.push(new Map());
 
-    for (const name of [Class.THIS_NAME, Class.KEYWORD, Class.SUPER_NAME,
-      node.ownName]) {
+    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.ownName]) {
       this.#declare(name, null, false, path, span);
     }
 
@@ -556,7 +586,10 @@ export class UnusedBindings {
     }
 
     for (const [i, v] of node.staticVars.entries()) {
-      member(v, v.memberClass ? 'static member class' : 'static variable',
+      member(v,
+        v.memberClass
+          ? UnusedBindings.#STATIC_MEMBER_CLASS
+          : 'static variable',
         'staticVars', i, true);
     }
 
@@ -580,23 +613,55 @@ export class UnusedBindings {
       }
     }
 
-    const walkFn = (/** @type {*} */ f, /** @type {string} */ field,
-        /** @type {?number} */ i = null) =>
-      this.#walkFunction(f,
-        (i === null) ? [...path, field] : [...path, field, i], span, true);
-
-    walkFn(node.instanceConstructor, 'instanceConstructor');
-    walkFn(node.staticConstructor, 'staticConstructor');
+    for (const field of ['instanceConstructor', 'staticConstructor']) {
+      this.#walkFunction(node[field], [...path, field], span, true);
+    }
 
     for (const field of ['instanceMethods', 'instanceFuncs', 'staticMethods',
       'staticFuncs']) {
+      // A helper function binds no name of its own in its code, where its name
+      // is the class's binding of it. A method's name is no binding.
+      const isHelper = (field === 'instanceFuncs') || (field === 'staticFuncs');
+
       for (const [i, f] of node[field].entries()) {
-        walkFn(f, field, i);
+        this.#walkOwnCode(isHelper ? this.#lookup(f.name) : null, () => {
+          this.#walkFunction(f, [...path, field, i], span, true);
+        });
       }
     }
 
     this.#classes.pop();
     this.#scopes.pop();
+  }
+
+  /**
+   * Walks code which is a definition's own, in which a reference to it is no
+   * use of it.
+   *
+   * @param {?Binding} binding The definition's binding, or `null` if the code
+   *   is that of none.
+   * @param {() => void} walk Function which walks the code.
+   */
+  #walkOwnCode(binding, walk) {
+    if (binding === null) {
+      walk();
+    } else {
+      this.#inCodeOf.add(binding);
+      walk();
+      this.#inCodeOf.delete(binding);
+    }
+  }
+
+  /**
+   * Notes a reference to a binding, which is a use of it but in its own code.
+   *
+   * @param {?Binding} binding The binding, or `null` for one which does not
+   *   count.
+   */
+  #noteUse(binding) {
+    if ((binding !== null) && !this.#inCodeOf.has(binding)) {
+      binding.used = true;
+    }
   }
 
   /**
@@ -616,12 +681,8 @@ export class UnusedBindings {
     for (let i = this.#classes.length - 1; i >= 0; i--) {
       const cls = this.#classes[i];
 
-      if ((target.name === Class.KEYWORD) || (target.name === cls.ownName)) {
-        const binding = cls.statics.get(node.name);
-
-        if (binding !== undefined) {
-          binding.used = true;
-        }
+      if ((target.name === Class.CLASS_NAME) || (target.name === cls.ownName)) {
+        this.#noteUse(cls.statics.get(node.name) ?? null);
         return;
       }
     }
@@ -652,6 +713,9 @@ export class UnusedBindings {
   //
   // Static members
   //
+
+  /** @type {string} What a static member class is, as an error names it. */
+  static #STATIC_MEMBER_CLASS = 'static member class';
 
   /** @type {string} The name of the function a program's vat calls. */
   static #MAIN = 'main';

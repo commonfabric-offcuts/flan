@@ -8,6 +8,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
+/** @typedef {import('#x/GuardCheck').GuardCheck} GuardCheck */
 /** @typedef {import('#x/If').If} If */
 /** @typedef {import('#x/Import').Import} Import */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
@@ -29,10 +30,10 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
- *   |IsVoid|Literal|Loop|Message|OptionalGuard|Program|StaticRef|Super
- *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard|VoidWrangler}
- *   FlanNode
+ * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|GuardCheck|If|Import
+ *   |Intrinsics|IsVoid|Literal|Loop|Message|OptionalGuard|Program|StaticRef
+ *   |Super|SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard
+ *   |VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
 
@@ -53,8 +54,9 @@ import { VarRef } from '#x/VarRef';
  */
 export class FreeVariables {
   /**
-   * @type {Map<string, VarRef>} The first occurrence of each variable
-   * gathered so far, by name, in order.
+   * @type {Map<string|symbol, VarRef>} The first occurrence of each variable
+   * gathered so far, by name, in order; and of `super`, by
+   * {@link FreeVariables.#SUPER}, since it is no variable.
    */
   #variables = new Map();
 
@@ -126,14 +128,13 @@ export class FreeVariables {
         // besides where a class statement binds it (among a block's
         // `funcs`).
         // Its superclass expression is outside its code, in the scope around
-        // the class statement; in its code, `super` is bound too (to its
-        // superclass, which `ClassChecks` says what of the class's code may
-        // use, and how).
+        // the class statement; in its code, `super` reaches its superclass
+        // (`ClassChecks` says what of the class's code may use it, and how).
         this.#add(node.superclass);
 
         const inner = new FreeVariables();
-        const bound = new Set([Class.THIS_NAME, Class.KEYWORD, Class.SUPER_NAME,
-          node.ownName,
+        const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
+          FreeVariables.#SUPER, node.ownName,
           ...node.instanceVars.map((v) => v.name),
           ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
           ...node.staticVars.map((v) => v.name),
@@ -183,6 +184,7 @@ export class FreeVariables {
         // bound in its expression only; a class's member, and a top-level
         // program's function, bind no name of their own there.
         const inner = new FreeVariables();
+        /** @type {Set<string|symbol>} */
         const bound = new Set(node.args.flatMap((a) =>
           (a.name === null) ? [] : [a.name]));
 
@@ -208,6 +210,12 @@ export class FreeVariables {
       }
 
       case 'optionalGuard': {
+        this.#add(node.guard);
+        break;
+      }
+
+      case 'guardCheck': {
+        this.#add(node.expr);
         this.#add(node.guard);
         break;
       }
@@ -263,6 +271,7 @@ export class FreeVariables {
         // The names the imports bind are bound in the body, and so is the
         // universal prelude's `intrinsics`, which is no import.
         const inner = new FreeVariables();
+        /** @type {Set<string|symbol>} */
         const bound = new Set(
           [...node.importedNames, UniversalPrelude.INTRINSICS_NAME]);
 
@@ -306,11 +315,9 @@ export class FreeVariables {
 
       case 'super':
       case 'superConstruct': {
-        // Each refers to `super`, the binding of a class's superclass in its
-        // code (which no text can write as a name, `super` being reserved).
-        if (!this.#variables.has(Class.SUPER_NAME)) {
-          this.#variables.set(Class.SUPER_NAME,
-            VarRef.of(Class.SUPER_NAME, node.span));
+        if (!this.#variables.has(FreeVariables.#SUPER)) {
+          this.#variables.set(FreeVariables.#SUPER,
+            VarRef.of(Class.SUPER_KEYWORD, node.span));
         }
 
         if (node.kind === 'superConstruct') {
@@ -409,6 +416,14 @@ export class FreeVariables {
   static #NO_VARIABLES = Object.freeze([]);
 
   /**
+   * @type {symbol} What stands for `super` among what a node refers to: a
+   * `Super` or a `SuperConstruct`, which is that of the class whose code it is
+   * in. It is no name, since a variable may have any name at all, `super`
+   * included.
+   */
+  static #SUPER = Symbol('FreeVariables.SUPER');
+
+  /**
    * Gets the names of the variables a parsed program or expression (or any
    * node of one) refers to, as the class header describes them, each once,
    * in order of first appearance.
@@ -417,11 +432,7 @@ export class FreeVariables {
    * @returns {ReadonlyArray<string>} The names; frozen.
    */
   static of(node) {
-    const variables = FreeVariables.#gather(node);
-
-    return (variables.size === 0)
-      ? FreeVariables.#NO_VARIABLES
-      : Object.freeze([...variables.keys()]);
+    return FreeVariables.usesOf(node).names;
   }
 
   /**
@@ -437,16 +448,40 @@ export class FreeVariables {
   static occurrencesOf(node) {
     const variables = FreeVariables.#gather(node);
 
+    variables.delete(FreeVariables.#SUPER);
+
     return (variables.size === 0)
       ? FreeVariables.#NO_VARIABLES
       : Object.freeze([...variables.values()]);
   }
 
   /**
-   * Gathers the first occurrence of each variable a node refers to.
+   * Gets the names of the variables a node refers to, as {@link #of} does, and
+   * whether it refers to the superclass of a class whose code it is in, by a
+   * `Super` or a `SuperConstruct` which is not in the code of a class within
+   * the node.
    *
    * @param {FlanNode} node The node.
-   * @returns {Map<string, VarRef>} The variable nodes, by name, in order.
+   * @returns {{ names: ReadonlyArray<string>, usesSuper: boolean }} The names,
+   *   frozen, and whether it does.
+   */
+  static usesOf(node) {
+    const variables = FreeVariables.#gather(node);
+    const usesSuper = variables.delete(FreeVariables.#SUPER);
+    const names     = (variables.size === 0)
+      ? FreeVariables.#NO_VARIABLES
+      : Object.freeze(/** @type {Array<string>} */ ([...variables.keys()]));
+
+    return { names, usesSuper };
+  }
+
+  /**
+   * Gathers the first occurrence of each variable a node refers to, and of
+   * `super`.
+   *
+   * @param {FlanNode} node The node.
+   * @returns {Map<string|symbol, VarRef>} The variable nodes, by name, in
+   *   order, and that of `super`, by {@link FreeVariables.#SUPER}.
    */
   static #gather(node) {
     if (typeof node?.kind !== 'string') {

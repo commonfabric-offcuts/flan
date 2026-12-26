@@ -1,0 +1,5 @@
+// The value which fails is on the second line.
+
+=> [1 :: Int, (
+  "two"
+) :: Int]

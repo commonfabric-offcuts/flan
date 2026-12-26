@@ -1,0 +1,23 @@
+const #ident("super") = Int
+
+class Base {
+  static public greet() => @baseClass
+
+  public greet() => @base
+}
+
+class Derived extends Base {
+  const n :: #ident("super") = 1
+
+  static public both() => [super.greet(), #ident("super")]
+
+  public both() => [super.greet(), #ident("super")]
+
+  public nested() => (fn () => [super.greet(), #ident("super")])()
+
+  public plus(v :: #ident("super")) :: #ident("super") => v + n
+}
+
+const it = new Derived()
+
+=> [Derived.both(), it.both(), it.nested(), it.plus(2)]

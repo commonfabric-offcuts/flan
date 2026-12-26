@@ -134,7 +134,7 @@ $ flan --eval "$(cat noPathCaller.fval1)"
 #
 # The errors found before the program runs are located the same way: an import
 # with no span, of what is not there, at the program and not at a use of its
-# name; and an unbound variable with none, at what is around it.
+# name.
 #
 
 $ flan import.fval1
@@ -143,6 +143,73 @@ stderr:
 nowhere@0+90: Cannot import from `core:nope`: no such source.
 --
 exit 1
+
+#
+# A reference to what a namespace import's source doesn't have is located at the
+# first which is to the import, and not to a nearer declaration of the name.
+#
+
+$ flan importHidden.fval1
+--
+stderr:
+nowhere@70+1: Cannot import `base.Nope`: `core:base` has no `Nope`.
+--
+exit 1
+
+#
+# So are those which `vats.make()` finds in the program it is given.
+#
+
+$ flan --eval "$(cat importMake.flan)"
+{
+  afterHidden: {
+    length: 1,
+    start: 40
+  },
+  firstInProgram: {
+    length: 90,
+    path: "nowhere",
+    start: 0
+  },
+  firstUse: @none,
+  name: @none,
+  nameInProgram: {
+    length: 90,
+    path: "nowhere",
+    start: 0
+  },
+  nameSpanned: {
+    length: 9,
+    path: "nowhere",
+    start: 2
+  },
+  source: @none,
+  sourceInProgram: {
+    length: 90,
+    path: "nowhere",
+    start: 0
+  },
+  use: {
+    length: 1,
+    path: "nowhere",
+    start: 40
+  },
+  useInGuard: {
+    length: 2,
+    path: "elsewhere",
+    start: 60
+  },
+  useInPart: {
+    length: 5,
+    path: "nowhere",
+    start: 38
+  }
+}
+--
+
+#
+# An unbound variable with no span is located at what is around it.
+#
 
 $ flan unbound.fval1
 --
@@ -278,6 +345,33 @@ nowhere@7+20: Cannot use `D` before its definition is evaluated.
 exit 1
 
 $ flan constGuardPending.fval1
+--
+stderr:
+nowhere@7+20: Cannot use `D` before its definition is evaluated.
+--
+exit 1
+
+#
+# A guard check with no span is located at what is around it, even if its guard
+# has one, both for a value which the guard does not accept and for `void` in the
+# place of one. A guard is located at its own nearest.
+#
+
+$ flan guardCheck.fval1
+--
+stderr:
+nowhere@7+20: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan guardCheckVoid.fval1
+--
+stderr:
+nowhere@7+20: Cannot use an expression which produces `void` as the value which a guard checks.
+--
+exit 1
+
+$ flan guardCheckPending.fval1
 --
 stderr:
 nowhere@7+20: Cannot use `D` before its definition is evaluated.

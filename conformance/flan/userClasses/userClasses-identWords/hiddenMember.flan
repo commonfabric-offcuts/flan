@@ -1,0 +1,13 @@
+class Outer {
+  class Member {
+    static const own = this.name
+
+    static public "get own"() => own
+  }
+
+  const #ident("class this") = 1
+
+  public all() => [this, Member.own]
+}
+
+=> new Outer().all()

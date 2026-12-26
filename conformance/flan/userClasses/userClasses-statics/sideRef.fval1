@@ -19,7 +19,7 @@ fval1: #core.flan.ast.Program@1 {
             name: @get,
             args: [],
             expr: #core.flan.ast.StaticRef@1 {
-              target: #core.flan.ast.VarRef@1 { name: @class },
+              target: #core.flan.ast.VarRef@1 { name: @"class class" },
               name: @k
             }
           }

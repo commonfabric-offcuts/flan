@@ -55,6 +55,8 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
 * `Function`: argument declarations (positional and keyword) and an expression,
   whose
   value is a new function closing over the environment.
+* `GuardCheck`: what an expression produces, once a guard has accepted it, as
+  `x :: Int` states within an expression.
 * `IsVoid`: whether an expression produces `void`; the presence test `x?`
   is a call of `op !` on one.
 * `Intrinsics`: the intrinsics object itself, which a runtime evaluates

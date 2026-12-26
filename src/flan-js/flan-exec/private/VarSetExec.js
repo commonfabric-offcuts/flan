@@ -4,7 +4,7 @@ import { VarRef } from '@this/flan-ast';
 import { Cell } from '#p/Cell';
 import { Environment } from '#p/Environment';
 import { Evaluation } from '#p/Evaluation';
-import { GuardCheck } from '#p/GuardCheck';
+import { GuardUtil } from '#p/GuardUtil';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -396,7 +396,7 @@ export class VarSetExec {
     }
 
     if (value !== null) {
-      GuardCheck.check(guard, value, this.#checkSpan);
+      GuardUtil.check(guard, value, this.#checkSpan);
     }
 
     cell.value = value;
@@ -423,7 +423,7 @@ export class VarSetExec {
     }
 
     if (value !== null) {
-      GuardCheck.check(guard, value, this.#checkSpan);
+      GuardUtil.check(guard, value, this.#checkSpan);
     }
 
     cell.value = value;

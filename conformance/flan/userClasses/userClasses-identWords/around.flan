@@ -1,0 +1,20 @@
+const #ident("this") = Int
+const #ident("class") = 5
+
+class A {
+  const n :: #ident("this") = #ident("class")
+  static const s :: #ident("this") = #ident("class") + 1
+
+  static public both() => [#ident("this"), #ident("class"), s, this.name]
+
+  public both() => [
+    #ident("this"), #ident("class"), n, class.s, this.class.name
+  ]
+
+  public nested() => (fn () => [#ident("this"), #ident("class")])()
+  public plus(v :: #ident("this")) :: #ident("this") => v + #ident("class")
+}
+
+const it = new A()
+
+=> [A.both(), it.both(), it.nested(), it.plus(2)]

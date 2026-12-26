@@ -18,5 +18,6 @@ inside it (where `this` is that class's). It stands only in the code of the
 class it refers to; which class that is follows the scope (a class inside it
 which declares the same name refers to itself).
 
-* `target`: the reference to `class`, or to the class's name.
+* `target`: the reference which `class` is, a `VarRef` of `class class`, or one
+  to the class's name.
 * `name`: the static variable's or static helper function's name.

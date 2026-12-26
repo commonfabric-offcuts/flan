@@ -62,8 +62,9 @@ runs and the parts of that message which the call's text has no stretch of
 text. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
-`(`. A [declaration](./VarDefAst.md) starts at the word `const` or `let`, and an
-[assignment](./VarSetAst.md) at its variable's name. An [argument
+`(`, as does a [`GuardCheck`](./GuardCheckAst.md) of it, which ends with the
+guard's name. A [declaration](./VarDefAst.md) starts at the word `const` or
+`let`, and an [assignment](./VarSetAst.md) at its variable's name. An [argument
 declaration](./ArgAst.md) covers its whole form (`?x`, `x :: ?Int`, `...xs`, `k:
 ?v`, `:k`, `...: kws`), and a catch name its name; a class's
 [variable](./ClassVarAst.md) covers its declaration (`static let ?n = 0`), as

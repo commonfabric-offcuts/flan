@@ -2,8 +2,8 @@
 //! primary-expression parsing for [`Parser`].
 
 use flan_ast::{
-    BinaryOp, CallArg, Expr, KeywordArg, KeywordArgValue, RecordKey, TemplateExpr, TemplateHole,
-    UnaryOp,
+    BinaryOp, CLASS_NAME, CallArg, CheckGuard, Expr, KeywordArg, KeywordArgValue, RecordKey,
+    THIS_NAME, TemplateExpr, TemplateHole, UnaryOp,
 };
 use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
@@ -320,7 +320,75 @@ impl<'a> Parser<'a> {
                 first.prefix_op,
                 stack,
             ),
+            OpCluster::GuardCheck => {
+                let in_conditional = matches!(
+                    stack.last(),
+                    Some(ParseFrame::ConditionalThen { .. } | ParseFrame::ConditionalElse { .. })
+                );
+                self.parse_guard_check_rest(first, in_list, closer, comma_ends, in_conditional)
+            }
         }
+    }
+
+    /// Parses the rest of a guard check, `<operand> :: <guard>`, from its `::`,
+    /// after which there may be nothing more of the expression. Nor may the
+    /// operand have an operator of its own but in parentheses, or the guard
+    /// check be a part of a conditional (`in_conditional`).
+    fn parse_guard_check_rest(
+        &mut self,
+        first: ParsedOperand,
+        in_list: bool,
+        closer: Option<&'static str>,
+        comma_ends: bool,
+        in_conditional: bool,
+    ) -> Result<Step, ParseError> {
+        let tok = self.lexer.next_token()?;
+        if let Some(before) = first.prefix_op.or(in_conditional.then_some("?")) {
+            return Err(self.mixed_operators(before, "::", tok.pos));
+        }
+
+        let mark = self.parse_guard_mark(in_list)?;
+        let word = self.lexer.peek_token();
+        if word.is_word(self.src(), "void") {
+            return Err(self.syn_msg(word.pos, "Cannot use `void` as the guard of an expression."));
+        }
+        let guard = CheckGuard {
+            guard: self.parse_guard_name()?,
+            opt_span: mark.map(|m| self.span_from(m.pos)),
+        };
+        let expr = Expr::GuardCheck {
+            expr: Box::new(first.expr),
+            guard,
+            span: self.span_from(first.start),
+        };
+
+        if in_list {
+            self.lexer.end_at_line_breaks();
+        }
+        let next = self.lexer.peek_token();
+        if next.kind == FlanTokenKind::End {
+            if let Some(c) = closer
+                && !in_list
+            {
+                return Err(self.mismatch(&next, &expression_ends(c, comma_ends)));
+            }
+        } else if next.is_punct("?") || is_binary_operator(&next, self.src()) {
+            return Err(self.mixed_operators("::", next.text(self.src()), next.pos));
+        } else if !ends_expression(&next, in_list, closer, comma_ends) {
+            return Err(self.after_operand_error(
+                &next,
+                in_list,
+                closer,
+                comma_ends,
+                in_list && self.statement_nesting == Some(self.nesting),
+                false,
+            ));
+        }
+
+        Ok(Step::Done(Ret::Expr(ParsedExpr {
+            expr,
+            bare_form: None,
+        })))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -416,10 +484,7 @@ impl<'a> Parser<'a> {
             }
 
             let next = self.lexer.peek_token();
-            if (in_list && next.is_punct(";"))
-                || closer.is_some_and(|c| next.is_punct(c))
-                || (closer == Some("]") && is_slice_token(&next))
-                || (comma_ends && next.is_punct(","))
+            if ends_expression(&next, in_list, closer, comma_ends)
                 || (next.is_punct("?") && !self.presence_test_ahead()?)
             {
                 return Ok(Step::Done(Ret::Operand(ParsedOperand {
@@ -621,6 +686,7 @@ impl<'a> Parser<'a> {
                     closer,
                     comma_ends,
                     in_list && self.statement_nesting == Some(self.nesting),
+                    true,
                 ));
             }
 
@@ -870,7 +936,7 @@ impl<'a> Parser<'a> {
             let name = self.name_from(&name_tok, false)?;
             let key_span = self.span_from(arg_start);
             self.keyword_arg_at(&mut rules, KeywordForm::Named(&name), arg_start)?;
-            let var_ref = self.reference_of(name.clone(), name_tok.pos)?.expr;
+            let var_ref = self.reference_of(name.clone(), name_tok.pos, true)?.expr;
             let value = if let Some(q) = opt_mark {
                 KeywordArgValue::Optional {
                     expr: Box::new(var_ref),
@@ -1604,7 +1670,7 @@ impl<'a> Parser<'a> {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
-                        let this_name = FlanStringAtom::from("this");
+                        let this_name = FlanStringAtom::from(THIS_NAME);
                         self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
                             name: this_name,
@@ -1621,12 +1687,14 @@ impl<'a> Parser<'a> {
                         return Ok(Step::Call(Task::Class {
                             first: token,
                             doc: None,
+                            in_list,
                         }));
                     }
                     "final" => {
                         return Ok(Step::Call(Task::Class {
                             first: token,
                             doc: None,
+                            in_list,
                         }));
                     }
                     "public" => {
@@ -1657,7 +1725,7 @@ impl<'a> Parser<'a> {
                     _ => {
                         let name = self.name_from(&token, false)?;
                         return Ok(Step::Done(Ret::Primary(
-                            self.reference_of(name, token.pos)?,
+                            self.reference_of(name, token.pos, false)?,
                         )));
                     }
                 }
@@ -1675,7 +1743,7 @@ impl<'a> Parser<'a> {
                 "#" if word_form_ahead(self.lexer.inner(), "ident") => {
                     let name = self.parse_ident_form_rest()?;
                     return Ok(Step::Done(Ret::Primary(
-                        self.reference_of(name, token.pos)?,
+                        self.reference_of(name, token.pos, false)?,
                     )));
                 }
                 "#" if self.lexer.inner().peek_byte() == Some(b'.')
@@ -1757,7 +1825,7 @@ impl<'a> Parser<'a> {
                 && self.consume_format_prefix(&token)?.is_none()
             {
                 let name = self.name_from(&token, false)?;
-                self.reference_of(name, token.pos)?.expr
+                self.reference_of(name, token.pos, false)?.expr
             } else {
                 return Err(self.syn_msg(
                     kw_pos,
@@ -1766,9 +1834,13 @@ impl<'a> Parser<'a> {
             }
         } else if token.is_punct("#") && word_form_ahead(self.lexer.inner(), "ident") {
             let name = self.parse_ident_form_rest()?;
-            self.reference_of(name, token.pos)?.expr
+            self.reference_of(name, token.pos, false)?.expr
         } else if token.is_punct("(") {
-            stack.push(ParseFrame::NewTarget { kw_pos, kw_end });
+            stack.push(ParseFrame::NewTarget {
+                kw_pos,
+                kw_end,
+                open_pos: token.pos,
+            });
             return Ok(Step::Call(Task::Expr {
                 in_list: false,
                 closer: Some(")"),
@@ -1789,6 +1861,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_end: usize,
+        open_pos: usize,
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
@@ -1796,6 +1869,7 @@ impl<'a> Parser<'a> {
             unreachable!();
         };
         self.expect_punct(")", None)?;
+        self.lexer.resume_at_line_breaks(open_pos);
         self.start_new_args(kw_pos, kw_end, inner.expr, stack)
     }
 
@@ -2046,7 +2120,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(keyword.pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
             target: Box::new(Expr::Var {
-                name: FlanStringAtom::from("class"),
+                name: FlanStringAtom::from(CLASS_NAME),
                 span: class_span,
             }),
             name,
@@ -2077,7 +2151,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::ApplyMessage {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     span: class_span,
                 }),
                 message: Box::new(msg_pe.expr),
@@ -2104,7 +2178,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("class"),
+                    name: FlanStringAtom::from(CLASS_NAME),
                     span: class_span,
                 }),
                 name,
@@ -2204,6 +2278,9 @@ impl<'a> Parser<'a> {
         self.advance_template(start_pos, state, pieces, holes, stack)
     }
 
+    /// Makes the error for a token which follows a complete operand and which
+    /// neither goes on with the expression nor ends it. `may_go_on` is whether
+    /// an operator could follow the operand, as none can a guard check's guard.
     #[cold]
     fn after_operand_error(
         &self,
@@ -2212,6 +2289,7 @@ impl<'a> Parser<'a> {
         closer: Option<&str>,
         comma_ends: bool,
         statement_top: bool,
+        may_go_on: bool,
     ) -> ParseError {
         if let FlanTokenKind::Malformed(error) = &token.kind {
             return self.syn((**error).clone());
@@ -2233,6 +2311,14 @@ impl<'a> Parser<'a> {
                 )
             };
         }
+        if closer == Some("{") {
+            // A class's superclass, which a line break ends, but no `;` does.
+            return self.syn(SyntaxError::unexpected_token(
+                text,
+                &expression_ends("{", comma_ends),
+                self.loc(token.pos),
+            ));
+        }
         if token.is_punct(":") && closer == Some("]") && comma_ends {
             return self.syn_msg(
                 token.pos,
@@ -2241,9 +2327,14 @@ impl<'a> Parser<'a> {
         }
         if let Some(c) = closer {
             if in_list {
+                let wanted = if may_go_on {
+                    format!("an expression operator, end of statement, or `{c}`")
+                } else {
+                    format!("end of statement or `{c}`")
+                };
                 return self.syn(SyntaxError::unexpected_token(
                     text,
-                    &format!("an expression operator, end of statement, or `{c}`"),
+                    &wanted,
                     self.loc(token.pos),
                 ));
             }
@@ -2259,7 +2350,11 @@ impl<'a> Parser<'a> {
         if in_list {
             return self.syn(SyntaxError::unexpected_token(
                 text,
-                "an expression operator or end of statement",
+                if may_go_on {
+                    "an expression operator or end of statement"
+                } else {
+                    "end of statement"
+                },
                 self.loc(token.pos),
             ));
         }
@@ -2269,6 +2364,20 @@ impl<'a> Parser<'a> {
             self.loc(token.pos),
         ))
     }
+}
+
+/// Returns whether a token which is not the end of the text ends an expression,
+/// after a complete operand.
+fn ends_expression(
+    next: &FlanToken,
+    in_list: bool,
+    closer: Option<&str>,
+    comma_ends: bool,
+) -> bool {
+    (in_list && next.is_punct(";"))
+        || closer.is_some_and(|c| next.is_punct(c))
+        || (closer == Some("]") && is_slice_token(next))
+        || (comma_ends && next.is_punct(","))
 }
 
 /// Returns whether `word` begins a form which stands bare: one which is an
@@ -2375,6 +2484,11 @@ pub(super) fn binary_op_info(op: &str) -> Option<BinaryOpInfo> {
         "as" => BinaryOpInfo {
             cluster: OpCluster::Coercion,
             level: 1,
+            conjunct: false,
+        },
+        "::" => BinaryOpInfo {
+            cluster: OpCluster::GuardCheck,
+            level: 0,
             conjunct: false,
         },
         _ => return None,

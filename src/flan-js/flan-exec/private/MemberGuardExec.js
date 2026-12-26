@@ -1,7 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
-import { GuardCheck } from '#p/GuardCheck';
+import { GuardUtil } from '#p/GuardUtil';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -115,7 +115,7 @@ export class MemberGuardExec {
         const value = frame.captures[this.#slot].value;
 
         if (value !== null) {
-          GuardCheck.check(guard, value, this.#checkSpan);
+          GuardUtil.check(guard, value, this.#checkSpan);
         }
         break;
       }

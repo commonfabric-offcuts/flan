@@ -5,10 +5,10 @@ import {
 import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
-  FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
-  Literal, Loop, Message, OptionalGuard, Program, ReservedWords, StaticRef,
-  Super, SuperConstruct, Throw, Try, UniversalPrelude, UnusedBindings, VarDef,
-  VarRef, VarSet, VoidGuard, VoidWrangler
+  FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
+  IsVoid, Literal, Loop, Message, OptionalGuard, Program, ReservedWords,
+  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
+  UnusedBindings, VarDef, VarRef, VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -48,8 +48,8 @@ import { ThrowArgRules } from '#p/ThrowArgRules';
 
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
- *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct
- *   |StaticRef} FlanExpression
+ *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
+ *   |SuperConstruct|StaticRef} FlanExpression
  * An expression node.
  */
 
@@ -798,7 +798,9 @@ export class LanguageParser extends LanguageValueParser {
    * with a binary operator between each and the next
    * ({@link #parseOperatorChain}); and either of those may be the test of a
    * conditional, `<test> ? <then> : <else>` ({@link #parseConditionalRest}),
-   * which binds loosest of all.
+   * which binds loosest of all. Or it is one operand and the guard which checks
+   * its value, `<operand> :: <guard>` ({@link #parseGuardCheckRest}), and
+   * nothing more.
    *
    * In a list, the tokenizer is in line mode (see `StatementTokenizer`)
    * wherever the expression is outside every delimiter, so that a line break
@@ -823,8 +825,9 @@ export class LanguageParser extends LanguageValueParser {
    *   which case what follows it is read from the next token.
    * @param {?number} [givenStart] The position of the given `primary`'s
    *   first token, if there is one.
-   * @param {boolean} [isPart] Whether the expression is part of another, so
-   *   that a form which stands bare (see {@link #bareForms}) may not begin it.
+   * @param {boolean} [isPart] Whether the expression is part of a conditional,
+   *   so that a form which stands bare (see {@link #bareForms}) may not begin
+   *   it, and it may not be a guard check.
    * @returns {ParsedExpression} The expression's node, and where its text
    *   starts and ends; see {@link #expressionOf}.
    */
@@ -834,7 +837,7 @@ export class LanguageParser extends LanguageValueParser {
       inList, closer, commaEnds, givenPrimary, givenStart, isPart);
     const test    = (operand.operator === null)
       ? operand
-      : this.#parseOperatorChain(operand, inList, closer, commaEnds);
+      : this.#parseOperatorChain(operand, inList, closer, commaEnds, isPart);
 
     return this.#parseConditionalRest(test, inList, closer, commaEnds);
   }
@@ -1293,7 +1296,8 @@ export class LanguageParser extends LanguageValueParser {
     const mark      = this._prot_consumePunctuation('?');
     const nameToken = this._prot_next();
     const name      = this.#nameFrom(nameToken, false);
-    const varRef    = this.#referenceOf(name, nameToken.position, nameToken);
+    const varRef    = this.#referenceOf(name, nameToken.position, nameToken,
+      true);
     const value     = (mark === null)
       ? new NodeBox(varRef)
       : new OptItem(varRef, this.#spanOf(mark.position));
@@ -1754,22 +1758,24 @@ export class LanguageParser extends LanguageValueParser {
    * name of a namespace import in scope (one no declaration nearer hides),
    * the binding its `.<name>`, which must come next, names (see {@link
    * #namespaceRefOf}). A namespace's name anywhere else is no value, and so
-   * a syntax error.
+   * a syntax error, in a shorthand always, since that takes a name alone.
    *
    * @param {string} name The name.
    * @param {number} position Where its text starts.
    * @param {Token} token The token it starts with, whose location an error
    *   gives (found only then, since finding it costs).
+   * @param {boolean} [isShorthand] Whether it is a shorthand's (`false` by
+   *   default).
    * @returns {VarRef} The reference.
    */
-  #referenceOf(name, position, token) {
+  #referenceOf(name, position, token, isShorthand = false) {
     // Most names are no namespace's, which one lookup tells, before the
     // walk of the scopes which tells whether a nearer declaration hides one.
     if (!this.#namespaces.has(name)
         || (this.#declarationOf(name)
           !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
-    } else if (!this._prot_peek().isPunctuation('.')) {
+    } else if (isShorthand || !this._prot_peek().isPunctuation('.')) {
       throw FlanSyntaxError.namespaceAsValue(
         VarRef.referenceTextOf(name), token.location);
     }
@@ -2311,19 +2317,7 @@ export class LanguageParser extends LanguageValueParser {
       const end  = this._prot_stream.position;
       const next = this._prot_peek();
 
-      if (next.kind === 'end') {
-        // In a list (a block's statements among them), the end token is
-        // also a line break's, which ends the statement; the block finds a
-        // true end of the text missing its `}`.
-        if ((closer !== null) && !inList) {
-          throw this._prot_mismatch(next,
-            LanguageParser.#expressionEnds(closer, commaEnds));
-        }
-        return { node, bare, operator: null, start, end };
-      } else if ((inList && next.isPunctuation(';'))
-          || ((closer !== null) && next.isPunctuation(closer))
-          || ((closer === ']') && LanguageParser.#isSliceToken(next))
-          || (commaEnds && next.isPunctuation(','))
+      if (this.#endsExpression(next, inList, closer, commaEnds)
           || (next.isPunctuation('?') && !this.#presenceTestAhead())) {
         // A `?` which begins no presence test is a conditional's, which
         // `parseExpression()` reads.
@@ -2401,6 +2395,37 @@ export class LanguageParser extends LanguageValueParser {
       node = this.#callNodeOf(node, name, args, argSpans, argsStart, start);
       bare = false;
     }
+  }
+
+  /**
+   * Indicates whether a token, after a complete operand, ends the expression
+   * (see {@link #parseExpression}).
+   *
+   * @param {Token} next The token, not yet consumed.
+   * @param {boolean} inList Whether the expression is one of a list.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @returns {boolean} `true` iff so.
+   * @throws {FlanSyntaxError} Thrown if it is the end of the text, with the
+   *   delimiter which must end the expression missing.
+   */
+  #endsExpression(next, inList, closer, commaEnds) {
+    if (next.kind === 'end') {
+      // In a list (a block's statements among them), the end token is also a
+      // line break's, which ends the statement; the block finds a true end of
+      // the text missing its `}`.
+      if ((closer !== null) && !inList) {
+        throw this._prot_mismatch(next,
+          LanguageParser.#expressionEnds(closer, commaEnds));
+      }
+
+      return true;
+    }
+
+    return (inList && next.isPunctuation(';'))
+      || ((closer !== null) && next.isPunctuation(closer))
+      || ((closer === ']') && LanguageParser.#isSliceToken(next))
+      || (commaEnds && next.isPunctuation(','));
   }
 
   /**
@@ -2484,16 +2509,20 @@ export class LanguageParser extends LanguageValueParser {
    * used (the form produces a value or fails), where `!(a ?? b)` is what
    * was most likely meant. So we take it as mixing the two operators.
    *
+   * The `::` of a guard check is taken for a binary operator of a cluster by
+   * itself ({@link #parseGuardCheckRest}), so that it mixes with no other.
+   *
    * @param {ParsedExpression & { operator: ?string }} first The first
    *   operand, as {@link #parseOperand} returned it, with its operator.
    * @param {boolean} inList Whether the expression is one of a list.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @param {boolean} isPart Whether the expression is part of a conditional.
    * @returns {ParsedExpression} What the operators make, a `void` wrangler
    *   or the call of the comparison's intrinsic, and where the text of all
    *   of it starts and ends.
    */
-  #parseOperatorChain(first, inList, closer, commaEnds) {
+  #parseOperatorChain(first, inList, closer, commaEnds, isPart) {
     const operator = /** @type {string} */ (first.operator);
 
     if (LanguageParser.#isConjunct(operator)) {
@@ -2509,6 +2538,11 @@ export class LanguageParser extends LanguageValueParser {
       case 'bitwise':
       case 'coercion': {
         return this.#parseLeveled(first, inList, closer, commaEnds);
+      }
+
+      case 'guardCheck': {
+        return this.#parseGuardCheckRest(
+          first, inList, closer, commaEnds, isPart);
       }
     }
 
@@ -2565,6 +2599,66 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.mixedOperators(
         prefixOp, /** @type {string} */ (operand.operator), location);
     }
+  }
+
+  /**
+   * Parses the rest of a guard check, `<operand> :: <guard>`, from its `::`:
+   * the guard, a bare `name` with a `?` before it if the operand may produce
+   * `void`, and then nothing more of the expression. What the operand and the
+   * guard each are would be in doubt beside any operator, since a guard may
+   * come to have operators of its own; so a guard check has none, neither
+   * before its `::` nor after its guard, but in parentheses. That goes for a
+   * prefix operator, a presence test, a conditional which it would be one of
+   * the three parts of, and a second `::`, too.
+   *
+   * @param {ParsedExpression & { operator: ?string }} first The operand, as
+   *   {@link #parseOperand} returned it.
+   * @param {boolean} inList Whether the expression is one of a list.
+   * @param {?string} closer What closing delimiter ends the expression.
+   * @param {boolean} commaEnds Whether a `,` ends the expression too.
+   * @param {boolean} isPart Whether the expression is part of a conditional.
+   * @returns {ParsedExpression} The guard check, and where its text starts and
+   *   ends.
+   */
+  #parseGuardCheckRest(first, inList, closer, commaEnds, isPart) {
+    const operator = GuardCheck.OPERATOR;
+    const token    = this._prot_next();
+    const before   = this.#prefixForms.get(/** @type {*} */ (first.node))
+      ?? (isPart ? '?' : null);
+
+    if (before !== null) {
+      throw FlanSyntaxError.mixedOperators(before, operator, token.location);
+    }
+
+    const mark = this.#parseGuardMark(inList);
+    const word = this._prot_peek();
+
+    if (LanguageParser.#isVoidWord(word)) {
+      throw FlanSyntaxError.voidCheckGuard(word.location);
+    }
+
+    const { start } = first;
+    const guard     = this.#parseMarkedGuard(mark);
+    const end       = this._prot_stream.position;
+    const node      =
+      GuardCheck.of(this.expressionOf(first), guard, this.#spanOf(start, end));
+
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+
+    if (this.#endsExpression(next, inList, closer, commaEnds)) {
+      return { node, bare: false, start, end };
+    } else if (next.isPunctuation('?')
+        || LanguageParser.#isBinaryOperator(next)) {
+      throw FlanSyntaxError.mixedOperators(operator, next.text, next.location);
+    }
+
+    // Reading the token is what throws if it is not a well-formed one.
+    throw LanguageParser.#afterOperandError(this._prot_next(), inList, closer,
+      commaEnds, inList && (this.#nesting === this.#statementNesting), false);
   }
 
   /**
@@ -3663,16 +3757,20 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} doc The text of the doc comment before it, or `null`:
    *   only a class beginning a statement has one (see {@link
    *   #parseExpressionStatement}).
+   * @param {boolean} [inList] Whether the class is in a list (`true` by
+   *   default), where a line break ends it before its `{`.
    * @returns {Class} The class.
    */
-  #parseClassRest(first, doc) {
-    // The class's own parts are read in line mode, whatever is around it.
+  #parseClassRest(first, doc, inList = true) {
     const lineMode = this._prot_saveLineMode();
     let   isFinal  = false;
 
     if (first.text === Class.FINAL_KEYWORD) {
       isFinal = true;
-      this._prot_endAtLineBreaks();
+
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
 
       const keyword = this._prot_next();
 
@@ -3681,7 +3779,9 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    this._prot_endAtLineBreaks();
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
 
     const peeked = this._prot_peek();
     /** @type {?string} */
@@ -3705,11 +3805,13 @@ export class LanguageParser extends LanguageValueParser {
       this.#checkStatementName(first, name, nameToken);
     }
 
-    this._prot_endAtLineBreaks();
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
 
     // With no `extends`, the superclass is a reference to `Object`, bound
     // as any name is.
-    const superclass = this.#parseExtendsElseNull()
+    const superclass = this.#parseExtendsElseNull(inList)
       ?? VarRef.of(LanguageParser.#OBJECT_NAME, null);
 
     const open = this._prot_expectPunctuation('{');
@@ -4175,10 +4277,12 @@ export class LanguageParser extends LanguageValueParser {
    * parentheses, as a binary operator's operand is), which the class's
    * `{` follows. Evaluating it is part of evaluating the class statement.
    *
+   * @param {boolean} inList Whether the class is in a list, where a line break
+   *   ends it before its `{`.
    * @returns {?FlanExpression} The superclass expression, or `null` if the
    *   class has none.
    */
-  #parseExtendsElseNull() {
+  #parseExtendsElseNull(inList) {
     const next = this._prot_peek();
 
     if ((next.kind !== 'word') || (next.text !== Class.EXTENDS_KEYWORD)) {
@@ -4186,15 +4290,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_next();
-    this._prot_endAtLineBreaks();
 
-    const operand = this.#parseOperand(false, '{', false);
+    const operand = this.#parseOperand(inList, '{', false);
 
     if (operand.operator !== null) {
       throw this._prot_mismatch(this._prot_next(), '`{`');
     }
-
-    this._prot_endAtLineBreaks();
 
     return this.expressionOf(operand);
   }
@@ -4223,7 +4324,11 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_stream.advance(1); // The `.`.
 
-    if (this._prot_peek().position !== (start + 2)) {
+    const next = this._prot_peek();
+
+    // An `end` token before the end of the text is a line break's.
+    if ((next.position !== (start + 2))
+        || ((next.kind === 'end') && !this._prot_stream.atEnd)) {
       throw FlanSyntaxError.expected(
         'a message name', this._prot_stream.locationAt(start + 2));
     }
@@ -4335,7 +4440,7 @@ export class LanguageParser extends LanguageValueParser {
         start);
     } else if (LanguageParser.#isAssignmentOperator(this._prot_peek())) {
       throw FlanSyntaxError.sideRefAssigned(
-        `${Class.SUPER_NAME}.${IdentifierUtil.nameTextOf(written)}`,
+        `${Class.SUPER_KEYWORD}.${IdentifierUtil.nameTextOf(written)}`,
         keyword.location);
     }
 
@@ -4797,7 +4902,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const start  = keyword.position;
-    const target = VarRef.of(Class.KEYWORD, this.#spanOf(start));
+    const target = VarRef.of(Class.CLASS_NAME, this.#spanOf(start));
 
     if (this._prot_next().isPunctuation('(')) {
       // The application of a message to the class, `class(*<message>)`.
@@ -5086,6 +5191,17 @@ export class LanguageParser extends LanguageValueParser {
       return VoidGuard.of(this.#spanOf(next.position));
     }
 
+    return this.#parseMarkedGuard(mark);
+  }
+
+  /**
+   * Parses the bare `name` of a guard (see {@link #parseGuardName}) which may
+   * have had a `?` before it, as a node which says whether it did.
+   *
+   * @param {?Token} mark The `?`, just read, or `null` for none.
+   * @returns {VarRef|OptionalGuard} The guard.
+   */
+  #parseMarkedGuard(mark) {
     const guard = this.#parseGuardName();
 
     return (mark === null)
@@ -5334,6 +5450,7 @@ export class LanguageParser extends LanguageValueParser {
     } else if (token.isPunctuation('(')) {
       target = this._impl_parseExpression();
       this._prot_expectPunctuation(')');
+      this._prot_resumeAtLineBreaks(token.position);
     } else {
       throw FlanSyntaxError.newNoClass(keyword.location);
     }
@@ -5700,8 +5817,8 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseIdentFormRest() {
     this._prot_stream.advance(VarRef.FORM_WORD.length);
-    this._prot_expectPunctuation('(');
 
+    const open      = this._prot_expectPunctuation('(');
     const nameToken = this._prot_next();
 
     if (nameToken.kind !== 'string') {
@@ -5709,6 +5826,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_expectPunctuation(')');
+    this._prot_resumeAtLineBreaks(open.position);
 
     const name = LanguageParser.#nameText(nameToken);
 
@@ -5791,19 +5909,19 @@ export class LanguageParser extends LanguageValueParser {
           // An import begins a statement at a program's top; anywhere an
           // operand is wanted, it is misplaced.
           throw FlanSyntaxError.importNotAtTop(token.location);
-        } else if (token.text === Class.THIS_NAME) {
+        } else if (token.text === Class.THIS_KEYWORD) {
           if (!this.#thisAllowed) {
             throw FlanSyntaxError.thisNotAllowed(token.location);
           }
 
           return VarRef.of(Class.THIS_NAME, this.#spanOf(token.position));
-        } else if (token.text === Class.SUPER_NAME) {
+        } else if (token.text === Class.SUPER_KEYWORD) {
           return this.#parseSuperRest(token);
         } else if ((token.text === Class.KEYWORD) && this.#isSideRefAhead()) {
           return this.#parseSideRefRest(token);
         } else if ((token.text === Class.KEYWORD)
             || (token.text === Class.FINAL_KEYWORD)) {
-          return this.#parseClassRest(token, null);
+          return this.#parseClassRest(token, null, inList);
         } else if ((token.text === Class.PUBLIC_KEYWORD)
             || (token.text === Class.STATIC_KEYWORD)
             || (token.text === Class.EXTENDS_KEYWORD)) {
@@ -6265,7 +6383,7 @@ export class LanguageParser extends LanguageValueParser {
 
       const keyEnd    = this._prot_stream.position;
       const varRef    =
-        this.#referenceOf(name, nameToken.position, nameToken);
+        this.#referenceOf(name, nameToken.position, nameToken, true);
       const value     = (mark === null)
         ? varRef
         : new OptItem(varRef, this.#spanOf(mark.position));
@@ -6748,7 +6866,8 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #isConjunct}). The clusters are the `void` wrangler, which
    * is `??` alone; the comparison operators, `instanceof` among them; the
    * boolean operators `&&` and `||`, which make `If`s; the arithmetic
-   * operators; the bitwise operators; and the coercion operator `as` alone.
+   * operators; the bitwise operators; the coercion operator `as` alone; and
+   * the `::` of a guard check alone, which is no operator, but is read as one.
    * Each comparison, arithmetic, bitwise, and coercion operator is defined
    * as a call of the intrinsics object's method named `infix ` and then the
    * operator.
@@ -6801,7 +6920,8 @@ export class LanguageParser extends LanguageValueParser {
     ['^',          { cluster: 'bitwise', methodName: 'infix ^', level: 2 }],
     ['|',          { cluster: 'bitwise', methodName: 'infix |', level: 1 }],
     [Intrinsics.AS_KEYWORD,
-      { cluster: 'coercion', methodName: Intrinsics.AS_METHOD, level: 1 }]
+      { cluster: 'coercion', methodName: Intrinsics.AS_METHOD, level: 1 }],
+    [GuardCheck.OPERATOR,   { cluster: 'guardCheck', methodName: null }]
   ]);
 
   /**
@@ -7432,9 +7552,12 @@ export class LanguageParser extends LanguageValueParser {
    *   form which nests an expression of its own), where an assignment
    *   operator is an attempt to assign to that expression rather than an
    *   assignment inside an expression.
+   * @param {boolean} [mayGoOn] Whether an operator could follow the operand, as
+   *   the default has it; `false` after a guard check's guard.
    * @returns {FlanSyntaxError} The error, ready to throw.
    */
-  static #afterOperandError(token, inList, closer, commaEnds, statementTop) {
+  static #afterOperandError(token, inList, closer, commaEnds, statementTop,
+      mayGoOn = true) {
     const { text, location } = token;
 
     if (token.kind === 'docComment') {
@@ -7443,13 +7566,19 @@ export class LanguageParser extends LanguageValueParser {
       return statementTop
         ? FlanSyntaxError.assignmentToExpression(location)
         : FlanSyntaxError.assignmentInExpression(text, location);
+    } else if (closer === '{') {
+      // A class's superclass, which a line break ends, but no `;` does.
+      return FlanSyntaxError.unexpectedToken(
+        text, LanguageParser.#expressionEnds(closer, commaEnds), location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.
       return FlanSyntaxError.indexedEntryIndex(location);
     } else if ((closer !== null) && inList) {
-      return FlanSyntaxError.unexpectedToken(
-        text, `an expression operator, end of statement, or \`${closer}\``,
+      return FlanSyntaxError.unexpectedToken(text,
+        mayGoOn
+          ? `an expression operator, end of statement, or \`${closer}\``
+          : `end of statement or \`${closer}\``,
         location);
     } else if (closer !== null) {
       return FlanSyntaxError.unexpectedToken(
@@ -7457,8 +7586,11 @@ export class LanguageParser extends LanguageValueParser {
     } else if (token.isCloser()) {
       return FlanSyntaxError.unmatchedCloser(text, location);
     } else if (inList) {
-      return FlanSyntaxError.unexpectedToken(
-        text, 'an expression operator or end of statement', location);
+      return FlanSyntaxError.unexpectedToken(text,
+        mayGoOn
+          ? 'an expression operator or end of statement'
+          : 'end of statement',
+        location);
     } else {
       return FlanSyntaxError.unexpectedTokenAfter(
         text, 'the expression', location);

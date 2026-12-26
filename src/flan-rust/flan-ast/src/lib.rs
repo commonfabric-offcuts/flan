@@ -50,6 +50,15 @@ pub const RESERVED_WORDS: &[&str] = &[
     "instanceof",
 ];
 
+/// The name which `this` refers to, bound in a class's code. It is neither an
+/// identifier nor a reserved word, as with the names of breakers (`break k`), so
+/// a program's own `#ident("this")` is another variable.
+pub const THIS_NAME: &str = "class this";
+
+/// The name which `class` refers to in `class.<name>`, bound in an object's code,
+/// of the kind that [`THIS_NAME`] is.
+pub const CLASS_NAME: &str = "class class";
+
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
 pub fn is_reserved_word(word: &str) -> bool {
     RESERVED_WORDS.contains(&word)
@@ -58,8 +67,13 @@ pub fn is_reserved_word(word: &str) -> bool {
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
 pub fn reference_text_of(name: &FlanStringAtom) -> String {
     if let Some(s) = name.as_ascii() {
-        if matches!(s, "this" | "super" | "class") || (is_identifier(s) && !is_reserved_word(s)) {
+        if is_identifier(s) && !is_reserved_word(s) {
             return s.to_string();
+        }
+        match s {
+            THIS_NAME => return "this".to_string(),
+            CLASS_NAME => return "class".to_string(),
+            _ => {}
         }
         if let Some(rest) = s.strip_prefix("break ")
             && is_identifier(rest)
@@ -171,6 +185,16 @@ pub enum ResultGuard {
     },
     /// Void-only result (`:: void`).
     Void(Span),
+}
+
+/// Guard of an expression after `::`.
+#[derive(Clone, Debug)]
+pub struct CheckGuard {
+    /// Guard reference.
+    pub guard: GuardRef,
+    /// Span from `?` through the guard name, if there is a `?` (`:: ?Name`), by
+    /// which the expression may produce `void`.
+    pub opt_span: Option<Span>,
 }
 
 /// Kind of declared parameter in a `fn` argument list.
@@ -1012,6 +1036,16 @@ pub enum Expr {
         /// Whole presence-test span.
         span: Span,
     },
+    /// A guard check `expr :: Guard` or `expr :: ?Guard` (produces what `expr`
+    /// does, once the guard has accepted it).
+    GuardCheck {
+        /// Checked expression.
+        expr: Box<Expr>,
+        /// Guard.
+        guard: CheckGuard,
+        /// Whole guard-check span.
+        span: Span,
+    },
     /// A getter call `target.name`.
     Get {
         /// Receiver expression.
@@ -1155,6 +1189,7 @@ impl Expr {
             | Self::Binary { span, .. }
             | Self::VoidWrangler { span, .. }
             | Self::IsPresent { span, .. }
+            | Self::GuardCheck { span, .. }
             | Self::Get { span, .. }
             | Self::MethodCall { span, .. }
             | Self::Index { span, .. }
@@ -1189,6 +1224,7 @@ impl Expr {
             | Self::Binary { span, .. }
             | Self::VoidWrangler { span, .. }
             | Self::IsPresent { span, .. }
+            | Self::GuardCheck { span, .. }
             | Self::Get { span, .. }
             | Self::MethodCall { span, .. }
             | Self::Index { span, .. }
@@ -1370,7 +1406,7 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                 stack.push(op);
             }
         }
-        Expr::IsPresent { expr: inner, .. } => {
+        Expr::IsPresent { expr: inner, .. } | Expr::GuardCheck { expr: inner, .. } => {
             stack.push(mem::replace(inner.as_mut(), dummy_expr()));
         }
         Expr::Get { target, .. } | Expr::StaticRef { target, .. } => {
@@ -1599,7 +1635,9 @@ mod tests {
 
     use flan_util::Span;
 
-    use super::{BinaryOp, BlockResult, CallArg, Expr, FnDef, RecordKey, Statement};
+    use super::{
+        BinaryOp, BlockResult, CallArg, CheckGuard, Expr, FnDef, GuardRef, RecordKey, Statement,
+    };
 
     #[test]
     fn ast_enums_stay_compact() {
@@ -1672,6 +1710,25 @@ mod tests {
                     }));
                 }
                 drop(nested);
+
+                // 200,000-deep guard checks.
+                let mut checked = Expr::Void {
+                    span: Span::default(),
+                };
+                for _ in 0..200_000 {
+                    checked = Expr::GuardCheck {
+                        expr: Box::new(checked),
+                        guard: CheckGuard {
+                            guard: GuardRef {
+                                name: "Int".into(),
+                                span: Span::default(),
+                            },
+                            opt_span: None,
+                        },
+                        span: Span::default(),
+                    };
+                }
+                drop(checked);
             })
             .expect("spawn 1 MiB thread");
         handle

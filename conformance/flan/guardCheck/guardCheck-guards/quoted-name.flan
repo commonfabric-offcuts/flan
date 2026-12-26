@@ -1,0 +1,3 @@
+const #ident("a b") = Int
+1 :: #ident("a b")
+=> 2 :: ?#ident("a b")

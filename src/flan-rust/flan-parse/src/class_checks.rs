@@ -12,6 +12,7 @@ use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
     CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
 };
+use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
@@ -321,29 +322,29 @@ enum MemberKind {
 #[derive(Clone, Copy)]
 enum ScopeBinding {
     Local,
-    ClassOwnName { class_idx: usize },
-    ClassMember { class_idx: usize, kind: MemberKind },
+    /// `class`, of the innermost active class.
+    ClassWord,
+    ClassOwnName {
+        class_idx: usize,
+    },
+    ClassMember {
+        class_idx: usize,
+        kind: MemberKind,
+    },
 }
 
 /// Undo-log lexical scope table mapping each name to its stack of enclosing
 /// bindings in O(1) push, lookup, and pop.
 struct ScopeMap {
     stacks: HashMap<FlanStringAtom, Vec<ScopeBinding>>,
-    undo: Vec<(FlanStringAtom, u8)>,
-    this_shadows: usize,
-    class_shadows: usize,
+    undo: Vec<FlanStringAtom>,
 }
-
-const FLAG_THIS: u8 = 1;
-const FLAG_CLASS: u8 = 2;
 
 impl ScopeMap {
     fn new() -> Self {
         Self {
             stacks: HashMap::new(),
             undo: Vec::new(),
-            this_shadows: 0,
-            class_shadows: 0,
         }
     }
 
@@ -354,29 +355,13 @@ impl ScopeMap {
 
     #[inline]
     fn push(&mut self, name: FlanStringAtom, binding: ScopeBinding) {
-        let mut flags = 0u8;
-        if matches!(binding, ScopeBinding::Local) {
-            if name.as_ascii() == Some("this") {
-                self.this_shadows += 1;
-                flags |= FLAG_THIS;
-            } else if name.as_ascii() == Some("class") {
-                self.class_shadows += 1;
-                flags |= FLAG_CLASS;
-            }
-        }
         self.stacks.entry(name.clone()).or_default().push(binding);
-        self.undo.push((name, flags));
+        self.undo.push(name);
     }
 
     fn restore(&mut self, mark: usize) {
         while self.undo.len() > mark {
-            let (name, flags) = self.undo.pop().expect("undo length > mark");
-            if (flags & FLAG_THIS) != 0 {
-                self.this_shadows -= 1;
-            }
-            if (flags & FLAG_CLASS) != 0 {
-                self.class_shadows -= 1;
-            }
+            let name = self.undo.pop().expect("undo length > mark");
             if let Some(stack) = self.stacks.get_mut(&name) {
                 stack.pop();
                 if stack.is_empty() {
@@ -405,13 +390,16 @@ struct ActiveClass<'a> {
     static_func_names: HashSet<&'a FlanStringAtom>,
     static_getter_names: HashSet<FlanStringAtom>,
     part: ClassPart,
-    entry_this_shadows: usize,
-    entry_class_shadows: usize,
     assign_state: AssignState,
     guarded: VarBits,
     making_var_idx: Option<usize>,
     member_of: Option<usize>,
     in_making_static_ctor: bool,
+    /// Whether the walk is in a part of a member class of this one to which the
+    /// checks of what this one's constructor has assigned do not apply: its own
+    /// code which does not run as it is made; or a guard of one of its static
+    /// variables or functions, which `check_member_class_guards_for_outer` checks.
+    is_exempting: bool,
 }
 
 impl<'a> ActiveClass<'a> {
@@ -464,10 +452,9 @@ impl<'a> ActiveClass<'a> {
 
 struct Checker<'a> {
     built_in_classes: &'a [&'a str],
-    class_kw: FlanStringAtom,
+    class_name: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
-    ctor_active_from: usize,
     errors: Vec<Option<(u8, CoreCheckProblem)>>,
     unclaimed_static_ref_err: Option<CoreCheckProblem>,
 }
@@ -476,10 +463,9 @@ impl<'a> Checker<'a> {
     fn new(built_in_classes: &'a [&'a str]) -> Self {
         Self {
             built_in_classes,
-            class_kw: FlanStringAtom::from("class"),
+            class_name: FlanStringAtom::from(CLASS_NAME),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
-            ctor_active_from: 0,
             errors: Vec::new(),
             unclaimed_static_ref_err: None,
         }
@@ -867,7 +853,7 @@ impl<'a> Checker<'a> {
                     ));
                     break;
                 }
-                if g.name.as_ascii() == Some("class") {
+                if g.name == self.class_name && self.is_class_word_visible() {
                     found = Some((
                         gspan.cloned(),
                         gptr,
@@ -880,6 +866,21 @@ impl<'a> Checker<'a> {
         if let Some((err_span, target, msg)) = found {
             self.record_err(class_id, PHASE_SIDES, err_span.as_ref(), target, msg);
         }
+    }
+
+    /// Whether `class` is the innermost active class here, and not a variable
+    /// which a program has declared under its name.
+    fn is_class_word_visible(&self) -> bool {
+        matches!(
+            self.scope.top(&self.class_name),
+            Some(ScopeBinding::ClassWord)
+        )
+    }
+
+    /// Whether an expression is the `class` of the innermost active class.
+    fn is_class_word(&self, expr: &CoreExpr) -> bool {
+        matches!(expr, CoreExpr::VarRef(v) if v.name == self.class_name)
+            && self.is_class_word_visible()
     }
 
     fn check_guard_ref(
@@ -901,15 +902,18 @@ impl<'a> Checker<'a> {
             return;
         }
 
-        if name == &self.class_kw {
-            let cur = self
-                .active_classes
-                .last()
-                .expect("non-empty active_classes");
-            if self.scope.this_shadows == cur.entry_this_shadows
-                && self.scope.class_shadows == cur.entry_class_shadows
-            {
-                let class_id = cur.class_id;
+        let Some(top) = self.scope.top(name) else {
+            return;
+        };
+
+        match top {
+            ScopeBinding::Local => {}
+            ScopeBinding::ClassWord => {
+                let class_id = self
+                    .active_classes
+                    .last()
+                    .expect("non-empty active_classes")
+                    .class_id;
                 self.record_err(
                     class_id,
                     PHASE_SIDES,
@@ -918,20 +922,11 @@ impl<'a> Checker<'a> {
                     "Cannot use `class` except to begin a class or `class.<name>`.",
                 );
             }
-            return;
-        }
-
-        let Some(top) = self.scope.top(name) else {
-            return;
-        };
-
-        match top {
-            ScopeBinding::Local => {}
             ScopeBinding::ClassOwnName { class_idx } => {
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
                     && let Some(parent_idx) = cls.member_of
-                    && parent_idx >= self.ctor_active_from
+                    && !self.active_classes[parent_idx].is_exempting
                 {
                     self.check_outer_ctor_below(name, span, target, class_idx);
                 }
@@ -970,7 +965,7 @@ impl<'a> Checker<'a> {
                     self.record_err(class_id, PHASE_SIDES, span, target, msg);
                 }
 
-                if class_idx >= self.ctor_active_from
+                if !self.active_classes[class_idx].is_exempting
                     && part.is_ctor()
                     && !self.active_classes[class_idx].assign_state.done
                 {
@@ -980,7 +975,7 @@ impl<'a> Checker<'a> {
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
                     && let Some(parent_idx) = cls.member_of
-                    && parent_idx >= self.ctor_active_from
+                    && !self.active_classes[parent_idx].is_exempting
                 {
                     match kind {
                         MemberKind::StaticHelper => {
@@ -1004,10 +999,10 @@ impl<'a> Checker<'a> {
                                 );
                             }
                         }
-                        MemberKind::InstanceVar { .. } | MemberKind::InstanceHelper => {
-                            self.check_outer_ctor_below(name, span, target, class_idx);
-                        }
-                        MemberKind::StaticVar { .. } => {}
+                        // One of its own, if of the wrong side, as noted above.
+                        MemberKind::InstanceVar { .. }
+                        | MemberKind::InstanceHelper
+                        | MemberKind::StaticVar { .. } => {}
                     }
                 }
             }
@@ -1044,7 +1039,7 @@ impl<'a> Checker<'a> {
         }
         if let Some(ScopeBinding::ClassMember { class_idx, kind }) = below
             && class_idx == parent_idx
-            && class_idx >= self.ctor_active_from
+            && !self.active_classes[class_idx].is_exempting
         {
             let parent = &self.active_classes[parent_idx];
             if parent.part.is_ctor() && !parent.assign_state.done {
@@ -1284,7 +1279,7 @@ impl<'a> Checker<'a> {
 
         // Phase 4 / 5 (`check_uses`): assignment to ctor var in non-flow position.
         if flow_class_idx != Some(class_idx)
-            && class_idx >= self.ctor_active_from
+            && !self.active_classes[class_idx].is_exempting
             && part.is_ctor()
             && !self.active_classes[class_idx].assign_state.done
         {
@@ -1326,9 +1321,6 @@ impl<'a> Checker<'a> {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if self.scope.this_shadows > cur.entry_this_shadows {
-            return;
-        }
         let class_id = cur.class_id;
         self.record_err(
             class_id,
@@ -1343,9 +1335,6 @@ impl<'a> Checker<'a> {
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if self.scope.this_shadows > cur.entry_this_shadows {
-            return;
-        }
         let class_id = cur.class_id;
         let part = cur.part;
         if part != ClassPart::InstanceCtor {
@@ -1375,16 +1364,9 @@ impl<'a> Checker<'a> {
         node_ptr: NodePtr,
     ) {
         let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
-            if v.name == self.class_kw {
-                self.active_classes.last().and_then(|cur| {
-                    if self.scope.this_shadows == cur.entry_this_shadows
-                        && self.scope.class_shadows == cur.entry_class_shadows
-                    {
-                        Some((self.active_classes.len() - 1, true))
-                    } else {
-                        None
-                    }
-                })
+            if v.name == self.class_name {
+                (self.is_class_word_visible() && !self.active_classes.is_empty())
+                    .then(|| (self.active_classes.len() - 1, true))
             } else if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(&v.name) {
                 Some((class_idx, false))
             } else {
@@ -1422,7 +1404,7 @@ impl<'a> Checker<'a> {
         };
         let has_getter = owner.static_getter_names.contains(&getter_name);
         let own_name = owner.node.own_name();
-        let unassigned_svar = owner_idx >= self.ctor_active_from
+        let unassigned_svar = !self.active_classes[owner_idx].is_exempting
             && part == ClassPart::StaticCtor
             && !owner.assign_state.done
             && owner
@@ -1491,16 +1473,13 @@ impl<'a> Checker<'a> {
         let CoreExpr::VarRef(v) = target else {
             return;
         };
-        if v.name != self.class_kw {
+        if v.name != self.class_name {
             return;
         }
         let Some(cur) = self.active_classes.last() else {
             return;
         };
-        if cur.part.is_static()
-            && self.scope.this_shadows == cur.entry_this_shadows
-            && self.scope.class_shadows == cur.entry_class_shadows
-        {
+        if cur.part.is_static() && self.is_class_word_visible() {
             let class_id = cur.class_id;
             let shown = match shown_member {
                 Some(m) => {
@@ -1530,17 +1509,13 @@ impl<'a> Checker<'a> {
             else {
                 return;
             };
-            if class_idx >= checker.ctor_active_from {
-                let cls = &checker.active_classes[class_idx];
-                if cls.part.is_ctor() && !cls.assign_state.done {
-                    checker.check_member_ctor_use(
-                        class_idx,
-                        kind,
-                        &g.name,
-                        gspan,
-                        NodePtr::VarRef(g),
-                    );
-                }
+            // A use of a class further out is found as the walk reaches it.
+            if class_idx != parent_idx {
+                return;
+            }
+            let cls = &checker.active_classes[class_idx];
+            if cls.part.is_ctor() && !cls.assign_state.done {
+                checker.check_member_ctor_use(class_idx, kind, &g.name, gspan, NodePtr::VarRef(g));
             }
         };
 
@@ -1558,6 +1533,13 @@ impl<'a> Checker<'a> {
                 check_guard_in_outer(checker, g, gspan);
             }
         };
+
+        // What `this` and `class` refer to in its code is its own.
+        let words_mark = self.scope.mark();
+        for name in [THIS_NAME, CLASS_NAME] {
+            self.scope
+                .push(FlanStringAtom::from(name), ScopeBinding::Local);
+        }
 
         // 2a. Instance constructor/methods/helpers guards (with `mcls.own_name` shadowed).
         let inst_mark = self.scope.mark();
@@ -1592,8 +1574,13 @@ impl<'a> Checker<'a> {
 
         // 3a. Static variable guards.
         let svar_mark = self.scope.mark();
-        for v in &mcls.static_vars {
+        for v in mcls.instance_vars.iter().chain(&mcls.static_vars) {
             self.scope.push(v.name.clone(), ScopeBinding::Local);
+        }
+        for f in &mcls.instance_funcs {
+            if let Some(ref fn_name) = f.name {
+                self.scope.push(fn_name.clone(), ScopeBinding::Local);
+            }
         }
         let own_sfuncs: HashSet<&FlanStringAtom> = mcls
             .static_funcs
@@ -1603,7 +1590,7 @@ impl<'a> Checker<'a> {
         for v in &mcls.static_vars {
             if let Some(ref g) = v.guard {
                 let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), here));
-                if own_sfuncs.contains(&g.name) && parent_idx >= self.ctor_active_from {
+                if own_sfuncs.contains(&g.name) {
                     let parent = &self.active_classes[parent_idx];
                     if parent.part.is_ctor()
                         && !parent.assign_state.done
@@ -1629,6 +1616,7 @@ impl<'a> Checker<'a> {
             }
         }
         self.scope.restore(svar_mark);
+        self.scope.restore(words_mark);
     }
 
     fn finish_ctor_checks(&mut self, class_idx: usize, is_static: bool) {
@@ -1998,7 +1986,10 @@ pub(crate) fn check_core_classes_in_expr(
     enum Frame<'a> {
         RestoreScope(usize),
         ShadowLocal(FlanStringAtom),
-        SetCtorActiveFrom(usize),
+        SetExempting {
+            class_idx: Option<usize>,
+            val: bool,
+        },
         SetClassPart {
             class_idx: usize,
             part: ClassPart,
@@ -2023,6 +2014,7 @@ pub(crate) fn check_core_classes_in_expr(
         },
         EnterClassBody {
             cls: &'a CoreClass,
+            class_id: usize,
             cspan: Option<&'a Span>,
             member_of: Option<(usize, usize)>,
         },
@@ -2208,7 +2200,11 @@ pub(crate) fn check_core_classes_in_expr(
         match frame {
             Frame::RestoreScope(mark) => checker.scope.restore(mark),
             Frame::ShadowLocal(name) => checker.scope.push(name, ScopeBinding::Local),
-            Frame::SetCtorActiveFrom(prev) => checker.ctor_active_from = prev,
+            Frame::SetExempting { class_idx, val } => {
+                if let Some(idx) = class_idx {
+                    checker.active_classes[idx].is_exempting = val;
+                }
+            }
             Frame::SetClassPart { class_idx, part } => {
                 checker.active_classes[class_idx].part = part;
             }
@@ -2239,8 +2235,13 @@ pub(crate) fn check_core_classes_in_expr(
                 member_of,
             } => {
                 let cspan = opt_span_or(cls.span.as_ref(), where_span);
+                // It is numbered before what is in its superclass expression, since
+                // the first class's error is the one reported.
+                let class_id = checker.errors.len();
+                checker.errors.push(None);
                 stack.push(Frame::EnterClassBody {
                     cls,
+                    class_id,
                     cspan,
                     member_of,
                 });
@@ -2269,8 +2270,7 @@ pub(crate) fn check_core_classes_in_expr(
                             _ => None,
                         };
                         if let Some((sup_idx, word)) = matched_mc {
-                            if parent_idx >= checker.ctor_active_from
-                                && parent.part.is_ctor()
+                            if parent.part.is_ctor()
                                 && !parent.assign_state.done
                                 && !parent.assign_state.assigned.contains(sup_idx)
                             {
@@ -2303,15 +2303,13 @@ pub(crate) fn check_core_classes_in_expr(
             }
             Frame::EnterClassBody {
                 cls,
+                class_id,
                 cspan,
                 member_of,
             } => {
                 if let Some((parent_idx, _)) = member_of {
                     checker.check_member_class_guards_for_outer(cls, parent_idx, cspan);
                 }
-
-                let class_id = checker.errors.len();
-                checker.errors.push(None);
 
                 let ivar_indices: HashMap<&FlanStringAtom, usize> = cls
                     .instance_vars
@@ -2352,6 +2350,12 @@ pub(crate) fn check_core_classes_in_expr(
                 checker
                     .scope
                     .push(cls.own_name(), ScopeBinding::ClassOwnName { class_idx });
+                checker
+                    .scope
+                    .push(FlanStringAtom::from(THIS_NAME), ScopeBinding::Local);
+                checker
+                    .scope
+                    .push(FlanStringAtom::from(CLASS_NAME), ScopeBinding::ClassWord);
                 for (i, v) in cls.instance_vars.iter().enumerate() {
                     checker.scope.push(
                         v.name.clone(),
@@ -2402,8 +2406,6 @@ pub(crate) fn check_core_classes_in_expr(
                     static_func_names,
                     static_getter_names,
                     part: ClassPart::None,
-                    entry_this_shadows: checker.scope.this_shadows,
-                    entry_class_shadows: checker.scope.class_shadows,
                     assign_state: AssignState {
                         assigned: VarBits::new(ivar_count + 1),
                         maybe: VarBits::new(ivar_count + 1),
@@ -2413,10 +2415,11 @@ pub(crate) fn check_core_classes_in_expr(
                     making_var_idx: None,
                     member_of: member_of.map(|(p, _)| p),
                     in_making_static_ctor: false,
+                    is_exempting: false,
                 });
 
                 let is_member = member_of.is_some();
-                let prev_ctor_active = checker.ctor_active_from;
+                let parent = member_of.map(|(p, _)| p);
 
                 stack.push(Frame::LeaveClass {
                     scope_mark,
@@ -2425,7 +2428,10 @@ pub(crate) fn check_core_classes_in_expr(
 
                 // 7-8. static_methods & static_funcs
                 if is_member && (!cls.static_methods.is_empty() || !cls.static_funcs.is_empty()) {
-                    stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: false,
+                    });
                 }
                 for f in cls.static_funcs.iter().rev() {
                     stack.push(Frame::EnterClassPartFn {
@@ -2444,7 +2450,10 @@ pub(crate) fn check_core_classes_in_expr(
                     });
                 }
                 if is_member && (!cls.static_methods.is_empty() || !cls.static_funcs.is_empty()) {
-                    stack.push(Frame::SetCtorActiveFrom(class_idx));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: true,
+                    });
                 }
 
                 // 6. static_constructor
@@ -2477,11 +2486,17 @@ pub(crate) fn check_core_classes_in_expr(
                         let gspan =
                             opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), cspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: false,
+                            });
                         }
                         stack.push(Frame::Guard(g, gspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(class_idx));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: true,
+                            });
                         }
                     }
                 }
@@ -2492,7 +2507,10 @@ pub(crate) fn check_core_classes_in_expr(
 
                 // 2-4. instance_constructor, instance_methods, instance_funcs
                 if is_member {
-                    stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: false,
+                    });
                 }
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(Frame::EnterClassPartFn {
@@ -2517,7 +2535,10 @@ pub(crate) fn check_core_classes_in_expr(
                     cspan,
                 });
                 if is_member {
-                    stack.push(Frame::SetCtorActiveFrom(class_idx));
+                    stack.push(Frame::SetExempting {
+                        class_idx: parent,
+                        val: true,
+                    });
                 }
 
                 // 1. instance_vars guards
@@ -2526,11 +2547,17 @@ pub(crate) fn check_core_classes_in_expr(
                         let gspan =
                             opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), cspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(prev_ctor_active));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: false,
+                            });
                         }
                         stack.push(Frame::Guard(g, gspan));
                         if is_member {
-                            stack.push(Frame::SetCtorActiveFrom(class_idx));
+                            stack.push(Frame::SetExempting {
+                                class_idx: parent,
+                                val: true,
+                            });
                         }
                     }
                 }
@@ -3176,9 +3203,7 @@ pub(crate) fn check_core_classes_in_expr(
                         }
                     }
                     CoreExpr::SuperConstruct(sc)
-                        if checker.active_classes[class_idx].part == ClassPart::InstanceCtor
-                            && checker.scope.this_shadows
-                                == checker.active_classes[class_idx].entry_this_shadows =>
+                        if checker.active_classes[class_idx].part == ClassPart::InstanceCtor =>
                     {
                         stack.push(Frame::CtorSuperAfterArgs {
                             class_idx,
@@ -3290,8 +3315,7 @@ pub(crate) fn check_core_classes_in_expr(
                             opt_span_or(sr.span.as_ref(), here),
                             NodePtr::Expr(expr),
                         );
-                        if !matches!(sr.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_ascii() == Some("class"))
-                        {
+                        if !checker.is_class_word(&sr.target) {
                             stack.push(Frame::Expr(&sr.target, here));
                         }
                     }
@@ -3299,8 +3323,7 @@ pub(crate) fn check_core_classes_in_expr(
                         if matches!(c.target.as_ref(), CoreExpr::Super(_)) {
                             // `super` as call target is claimed by the call.
                             stack.push(Frame::Expr(&c.message, here));
-                        } else if matches!(c.target.as_ref(), CoreExpr::VarRef(v) if v.name.as_ascii() == Some("class"))
-                        {
+                        } else if checker.is_class_word(&c.target) {
                             let shown = call_method_name_of(&c.message);
                             checker.on_class_side_call(
                                 &c.target,
@@ -3365,7 +3388,14 @@ pub(crate) fn check_core_classes_in_expr(
                         where_span: here,
                         member_of: None,
                     }),
-                    other => push_core_expr_children(other, &mut stack, |e| Frame::Expr(e, here)),
+                    other => {
+                        if let CoreExpr::GuardCheck(gc) = other {
+                            let g = gc.guard.var_ref();
+                            let around = opt_span_or(gc.guard.optional_span(), here);
+                            stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), around)));
+                        }
+                        push_core_expr_children(other, &mut stack, |e| Frame::Expr(e, here));
+                    }
                 }
             }
         }
