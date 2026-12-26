@@ -231,7 +231,7 @@ const ARITHMETIC_AND_CONVERSION = [
     'Division by zero.'],
   [() => FlanRuntimeError.negativeExponent(-2n), 'NegativeExponent',
     'Exponent must not be negative; got `-2`.'],
-  [() => FlanRuntimeError.charWrongLength(2), 'CharWrongLength',
+  [() => FlanRuntimeError.charWrongLength('string', 2), 'CharWrongLength',
     'A `char` must be one code point; got a `string` of 2 code points.'],
   [() => FlanRuntimeError.codePointOutOfRange(-2n), 'CodePointOutOfRange',
     'Code point out of range: `-2`.'],

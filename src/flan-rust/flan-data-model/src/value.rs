@@ -198,6 +198,43 @@ impl FabricChar {
         }
     }
 
+    /// Creates the [`FabricChar`] of what the form `#char(...)` has in its parentheses: an `int`
+    /// which is a code point, or a `string` or a `symbol` of just one. Of anything else, returns
+    /// the problem which it is.
+    pub fn from_content(content: &Value) -> Result<Self, Box<Problem>> {
+        let wrong_length = |type_name: &str, length: usize| {
+            Box::new(Problem::CharWrongLength {
+                type_name: FlanStringAtom::from(type_name),
+                length: BigInt::from(length),
+            })
+        };
+        match content {
+            Value::Int(n) => Self::from_int(n).ok_or_else(|| {
+                Box::new(Problem::CodePointOutOfRange {
+                    value: n.as_bigint().clone(),
+                })
+            }),
+            Value::String(s) => {
+                Self::from_text(s).ok_or_else(|| wrong_length("string", s.code_point_len()))
+            }
+            Value::Symbol(s) => {
+                Self::from_text(s).ok_or_else(|| wrong_length("symbol", s.code_point_len()))
+            }
+            other => Err(Self::content_wrong_class(other.class_name())),
+        }
+    }
+
+    /// Returns the problem of content for `#char(...)` which is of a class it doesn't take.
+    pub fn content_wrong_class(class_name: &str) -> Box<Problem> {
+        Box::new(Problem::PartWrongClass {
+            part: FlanStringAtom::from("char content"),
+            expected: ["Int", "String", "Symbol"]
+                .map(FlanStringAtom::from)
+                .to_vec(),
+            class_name: FlanStringAtom::from(class_name),
+        })
+    }
+
     /// Returns the code point.
     pub const fn code_point(self) -> u32 {
         self.0

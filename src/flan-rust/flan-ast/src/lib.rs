@@ -1181,6 +1181,38 @@ pub enum Expr {
 }
 
 impl Expr {
+    /// Returns the name of the class of the value this expression is, if it's a literal by itself: a
+    /// [`Expr::Literal`], or an array or a record of nothing but literals, some in parentheses
+    /// (`[(1)]`), which lowering makes a literal of.
+    pub fn literal_class_name(&self) -> Option<&'static str> {
+        let is_literal = |expr: &Self| expr.literal_class_name().is_some();
+        match self {
+            Self::Literal { value, .. } => Some(value.class_name()),
+            Self::Array { items, .. } => items
+                .iter()
+                .all(|item| match item {
+                    ArrayItem::Element { expr, .. } => is_literal(expr),
+                    ArrayItem::LitHoles { .. } => true,
+                    _ => false,
+                })
+                .then_some("Array"),
+            Self::Record { entries, .. } => entries
+                .iter()
+                .all(|entry| {
+                    let RecordEntry::Pair(pair) = entry else {
+                        return false;
+                    };
+                    let is_key = match &pair.key {
+                        RecordKey::Static(_) => true,
+                        RecordKey::Computed(key) => key.literal_class_name() == Some("Symbol"),
+                    };
+                    is_key && matches!(&pair.value, RecordValue::Expr(value) if is_literal(value))
+                })
+                .then_some("Record"),
+            _ => None,
+        }
+    }
+
     /// Returns the source [`Span`] of this expression.
     pub const fn span(&self) -> &Span {
         match self {

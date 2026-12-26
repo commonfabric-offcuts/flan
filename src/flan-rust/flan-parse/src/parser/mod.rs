@@ -1009,6 +1009,7 @@ enum ParseFrame {
     ValueChar {
         open_pos: usize,
         open_paren_pos: usize,
+        content_pos: usize,
     },
     ValueParenEntry,
     ValueExprEntry,
@@ -2330,7 +2331,8 @@ impl<'a> Parser<'a> {
             ParseFrame::ValueChar {
                 open_pos,
                 open_paren_pos,
-            } => self.resume_value_char(open_pos, open_paren_pos, ret),
+                content_pos,
+            } => self.resume_value_char(open_pos, open_paren_pos, content_pos, ret),
 
             ParseFrame::ValueParenEntry => {
                 let Ret::Expr(pe) = ret else {
@@ -2534,6 +2536,25 @@ mod tests {
             e.to_string()
                 .contains("Cannot apply a message in a method call")
         );
+
+        // A literal which no `char` can be made of is refused at the literal.
+        for (src, expected) in [
+            (
+                "#char(\"ab\")",
+                "test:1:7: A `char` must be one code point; got a `string` of 2 code points.",
+            ),
+            (
+                "#char( (0x110000) )",
+                "test:1:8: Code point out of range: `1114112`.",
+            ),
+            (
+                "#char([1])",
+                "test:1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value \
+                 of class `Array`.",
+            ),
+        ] {
+            assert_eq!(parse_eval(src).unwrap_err().to_string(), expected, "{src}");
+        }
 
         // `#0x[...]` uses Flan fallback tokens (`<`, backtick) for unexpected-token errors,
         // and signs after a quoted hash tag are operators whereas signs among digits begin numbers.

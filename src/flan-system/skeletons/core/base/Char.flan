@@ -10,10 +10,11 @@ const Converted = union(Int, String, Symbol)
 ---
 A `char` ("character"), one Unicode code point.
 
-A program writes one as a literal, by a string of just that one, as in
-`#char("a")`, or by its number, as in `#char(0x61)`; or with an expression for
-either, as in `#char(n + 1)` (see [Flan syntax](#flan-syntax)). It also converts
-an `int`, a `string`, or a `symbol` to one with `as Char`.
+A program writes one as a literal, by a string or a symbol of just that one, as
+in `#char("a")` or `#char(@a)`, or by its number, as in `#char(0x61)`; or with
+an expression for any of those, as in `#char(n + 1)` (see [Flan
+syntax](#flan-syntax)). It also converts an `int`, a `string`, or a `symbol` to
+one with `as Char`.
 
 ## Overview and semantics
 
@@ -61,11 +62,11 @@ true
 ## FVAL1 syntax
 
 ```
-char ::= "#" "char" "(" (string | int) ")"
+char ::= "#" "char" "(" (string | symbol | int) ")"
 ```
 
 A `char` is written as a `#`, the word `char`, and in parentheses, what it is:
-`#char("a")` or `#char(97)`.
+`#char("a")`, `#char(@a)`, or `#char(97)`.
 
 * The word `char` is in lowercase, and immediately follows the `#`, with no
   whitespace or comment between, as a pickle's tag follows its `#`. `#char`
@@ -78,6 +79,8 @@ A `char` is written as a `#`, the word `char`, and in parentheses, what it is:
   `#char("")`, `#char("ab")`, and `#char("\u{d83d, de00}")` are syntax errors,
   the last being the two halves of a surrogate pair, each a code point of its
   own.
+* A [`symbol`](./Symbol.flan#fval1-syntax) in the parentheses, quoted or not,
+  must likewise be exactly one code point: `#char(@a)`, `#char(@"\n")`.
 * An [`int`](./Int.flan#fval1-syntax) in the parentheses, in any of its forms,
   is the number of the code point, and must be from `0` through `0x10ffff`.
 * Whitespace and comments may come between the `char` and the `(`, and anywhere
@@ -90,6 +93,8 @@ Examples:
 #char("é")
 #char("\n")
 #char("\u{d800}")
+#char(@a)
+#char(@"\n")
 #char(97)
 #char(0x1f389)
 #char ( "a" )
@@ -118,6 +123,9 @@ included.
 $ fvi <<<'#char(0x61)'
 #char("a")
 
+$ fvi <<<'#char(@a)'
+#char("a")
+
 $ fvi <<<'[#char(10), #char(0), #char(0x1f389), #char(0xd800)]'
 [
   #char("\n"),
@@ -136,13 +144,15 @@ char ::= "#" "char" "(" expression ")"
 ```
 
 * It is an expression, which must give an [`int`](./Int.flan) which is a code
-  point or a [`string`](./String.flan) of just one: `#char(n + 1)`. One which is
-  a literal of such an `int` or `string` by itself, in parentheses or not, is
-  just that, so `#char("a")` and `#char(("a"))` are values, as in FVAL1.
+  point, or a [`string`](./String.flan) or a [`symbol`](./Symbol.flan) of just
+  one: `#char(n + 1)`. One which is a literal by itself, in parentheses or not,
+  must be of such a value, and the whole is then a value, as in FVAL1:
+  `#char("a")` and `#char((@a))` are values, and `#char("ab")`, `#char(-1)`, and
+  `#char([97])` are syntax errors.
 * Any other is a call of the [intrinsics object](./Intrinsics.flan)'s method
   [`.charFrom()`](./Intrinsics.flan#charfrom): `#char(n + 1)` means
   `intrinsics.charFrom(n + 1)`, but with the intrinsics object itself, as for a
-  [`pickle`](./Pickle.flan#flan-syntax). So `#char("ab")` in a program is an
+  [`pickle`](./Pickle.flan#flan-syntax). So one which gives no `char` is an
   error when it runs, located as a call's is, at the whole `char`.
 
 ```console
@@ -152,12 +162,12 @@ $ flan
 #char("b")
 > #char("abc"[2])
 #char("c")
+> #char(n - 98)
+(entry #4):1:1-13: Code point out of range: `-1`.
 > #char("ab")
-(entry #4):1:1-11: A `char` must be one code point; got a `string` of 2 code points.
-> #char(-1)
-(entry #5):1:1-9: Code point out of range: `-1`.
-> #char(@a)
-(entry #6):1:1-9: Char content must be an `Int` or a `String`; got a value of class `Symbol`.
+(entry #5):1:7: A `char` must be one code point; got a `string` of 2 code points.
+> #char([97])
+(entry #6):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Array`.
 ```
 
 ## In a template

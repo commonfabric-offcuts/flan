@@ -295,7 +295,7 @@ base64Digit   ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9"
 quant         ::= "#" "quant" "(" tag ":" number ")"
 number        ::= int | float
 
-char          ::= "#" "char" "(" (string | int) ")"
+char          ::= "#" "char" "(" (string | symbol | int) ")"
 
 array         ::= "[" "]" | "[" element ("," element)* "]"
 element       ::= value | hole
@@ -342,7 +342,7 @@ Where each group's productions and rules are defined:
 * [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax):
   the word `quant`, the unit, and the one number.
 * [`char`](../../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax):
-  the word `char`, and what the string or the number may be.
+  the word `char`, and what the string, the symbol, or the number may be.
 * [`array`](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax):
   elements and holes.
 * [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax):

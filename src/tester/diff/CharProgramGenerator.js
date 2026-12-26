@@ -70,6 +70,9 @@ export class CharProgramGenerator extends BaseGenerator {
     'const c = #char("m")',
     'const n = 3',
     'const s = "a\u{1f600}\\u{d83d}"',
+    // The content of a `char` which is a literal must be one of a code point.
+    // One given by this may be any.
+    'fn same(x) => x',
     'fn attempt(f) {',
     '  try {',
     '    return f() ?? @none',
@@ -78,7 +81,7 @@ export class CharProgramGenerator extends BaseGenerator {
     '  }',
     '}',
     '=> [',
-    '  [c, n, s],'
+    '  [c, n, same(s)],'
   ]);
 
   /** @type {ReadonlyArray<string>} The binary operators. */
@@ -140,10 +143,10 @@ export class CharProgramGenerator extends BaseGenerator {
       `(${CharProgramGenerator.#expression(random, depth - 1)})`;
     const char = () => random.chance(0.5)
       ? random.pick(CharProgramGenerator.#CHARS)
-      : `#char(${random.pick([
+      : `#char(same(${random.pick([
         next(), random.pick(CharProgramGenerator.#INTS),
         random.pick(CharProgramGenerator.#TEXTS)
-      ])})`;
+      ])}))`;
     const op   = () => random.pick(CharProgramGenerator.#OPERATORS);
     const type = () =>
       random.pick(['Char', 'Int', 'String', 'Symbol', 'Array']);

@@ -459,8 +459,9 @@ _what_ is one of the following, each used in the situation it describes:
     expression), and, in FVAL1, the value of a `quant`
     (`#quant(si.meter@1: "1")`, `#quant(si.meter@1: (1))`). (In a program, that
     is an expression.)
-  * ``a string or an `int` `` -- in FVAL1, in the parentheses of a `char`
-    (`#char(1.0)`). (In a program, that is an expression.)
+  * ``a string, a symbol, or an `int` `` -- in FVAL1, in the parentheses of a
+    `char` (`#char(1.0)`). (In a program, that is an expression, and has an
+    error of its own.)
   * `a unit` -- where a `quant`'s unit is required, first inside its
     parentheses.
   * `a record key` -- where a record key is required.
@@ -652,14 +653,20 @@ Each of these is located at the start of the offending token.
 * ``Cannot use a `[` after `#char`: write `#char(<value>)`.`` -- A
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax)
   whose content is in brackets. Located at the `[`.
-* ``A `char` must be one code point; got a `string` of <length> code points.``
-  -- In FVAL1, a `char` whose string is of none, or of more than one. Located at
-  the string. In a program, the same is the runtime error
-  [`CharWrongLength`](#charwronglength).
-* ``Code point out of range: `<number>`.`` -- In FVAL1, a `char` whose number is
-  less than `0` or more than `0x10ffff`. _number_ is as written. Located at the
-  number. In a program, the same is the runtime error
+* ``A `char` must be one code point; got a `<type>` of <length> code points.``
+  -- A `char` whose content is a literal `string` or `symbol` of none, or of
+  more than one. Located at it. One which a program makes as it runs is the
+  runtime error [`CharWrongLength`](#charwronglength).
+* ``Code point out of range: `<number>`.`` -- A `char` whose content is a
+  literal number which is less than `0` or more than `0x10ffff`. _number_ is as
+  written, or in a program, in decimal. Located at the number. One which a
+  program makes as it runs is the runtime error
   [`CodePointOutOfRange`](#codepointoutofrange).
+* ``Char content must be an `Int` or a `String` or a `Symbol`; got a value of
+  class `<class>`.`` -- In a program, a `char` whose content is a literal of
+  another type (`#char([97])`, `#char(1.0)`). Located at the literal. One whose
+  content is another expression is the runtime error
+  [`PartWrongClass`](#partwrongclass).
 * ``Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.`` -- A
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)
   whose unit and value are in brackets, as a sequence's elements are. Located at

@@ -1346,19 +1346,13 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::Intrinsics { .. }, Some("charFrom")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            match &args[0] {
-                RuntimeValue::Data(Value::Int(n)) => Ok(Some(char_from_int(n)?)),
-                RuntimeValue::Data(Value::String(s)) => match FabricChar::from_text(s) {
-                    Some(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
-                    None => Err(EvalError::Runtime(problem_err(Problem::CharWrongLength {
-                        length: BigInt::from(s.code_point_len()),
-                    }))),
-                },
-                other => Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("char content"),
-                    expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("String")],
-                    class_name: FlanStringAtom::from(other.class_name().as_ref()),
-                }))),
+            let made = match &args[0] {
+                RuntimeValue::Data(content) => FabricChar::from_content(content),
+                other => Err(FabricChar::content_wrong_class(other.class_name().as_ref())),
+            };
+            match made {
+                Ok(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
+                Err(problem) => Err(EvalError::Runtime(problem_err(*problem))),
             }
         }
         (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {

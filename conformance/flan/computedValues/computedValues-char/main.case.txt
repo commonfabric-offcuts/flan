@@ -5,17 +5,14 @@
 
 $ flan literals.flan
 ["#char(\"a\")",@core.flan.ast.Literal@1,#char("a")]
+["#char(@a)",@core.flan.ast.Literal@1,#char("a")]
+["#char(@\"\\n\")",@core.flan.ast.Literal@1,#char("\n")]
 ["#char(97)",@core.flan.ast.Literal@1,#char("a")]
 ["#char(0x61)",@core.flan.ast.Literal@1,#char("a")]
 ["#char((\"a\"))",@core.flan.ast.Literal@1,#char("a")]
 ["#char ( /* a */ \"a\" )",@core.flan.ast.Literal@1,#char("a")]
 ["[#char((97))]",@core.flan.ast.Literal@1,[#char("a")]]
 ["#T@1(#char(\"a\"))",@core.flan.ast.Literal@1,#T@1(#char("a"))]
-["#char(\"\")",@core.flan.ast.Call@1,@none]
-["#char(\"ab\")",@core.flan.ast.Call@1,@none]
-["#char(-1)",@core.flan.ast.Call@1,@none]
-["#char(0x110000)",@core.flan.ast.Call@1,@none]
-["#char(1.0)",@core.flan.ast.Call@1,@none]
 ["#char(n)",@core.flan.ast.Call@1,@none]
 ["#char(\"abc\"[1])",@core.flan.ast.Call@1,@none]
 ["#char(90 + 7)",@core.flan.ast.Call@1,@none]
@@ -23,7 +20,7 @@ $ flan literals.flan
 --
 
 $ flan values.flan
-[true,true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,true,true,true]
 [#char("a"),{a:#char("a")},#T@1(#char("a")),#.m(#char("a"))]
 [#char("a"),5]
 --
@@ -55,70 +52,166 @@ $ flan --eval 'dataFormats.flanCode.parse("#char(n)", form: @expression).payload
 --
 
 #
-# What gives no `char` is an error when it runs, located at the whole form, but
-# an error of the expression's own at the expression.
+# A literal in the parentheses which gives no `char` is a syntax error, located
+# at the literal, though nothing would run it.
 #
 
 $ flan --eval '#char("")'
 --
 stderr:
-(program):1:1-9: A `char` must be one code point; got a `string` of 0 code points.
+(program):1:7: A `char` must be one code point; got a `string` of 0 code points.
 --
 exit 1
 
 $ flan --eval '1; #char("ab")'
 --
 stderr:
-(program):1:4-14: A `char` must be one code point; got a `string` of 2 code points.
+(program):1:10: A `char` must be one code point; got a `string` of 2 code points.
 --
 exit 1
 
 $ flan --eval '#char("\u{d83d, de00}")'
 --
 stderr:
-(program):1:1-23: A `char` must be one code point; got a `string` of 2 code points.
+(program):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char(("ab"))'
+--
+stderr:
+(program):1:7: A `char` must be one code point; got a `string` of 2 code points.
 --
 exit 1
 
 $ flan --eval '#char(-1)'
 --
 stderr:
-(program):1:1-9: Code point out of range: `-1`.
+(program):1:7: Code point out of range: `-1`.
 --
 exit 1
 
 $ flan --eval '#char(0x110000)'
 --
 stderr:
-(program):1:1-15: Code point out of range: `1114112`.
+(program):1:7: Code point out of range: `1114112`.
 --
 exit 1
 
 $ flan --eval '#char(1.0)'
 --
 stderr:
-(program):1:1-10: Char content must be an `Int` or a `String`; got a value of class `Float`.
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Float`.
 --
 exit 1
 
-$ flan --eval '#char(@a)'
+$ flan --eval '#char( /* a */ @ab)'
 --
 stderr:
-(program):1:1-9: Char content must be an `Int` or a `String`; got a value of class `Symbol`.
+(program):1:16: A `char` must be one code point; got a `symbol` of 2 code points.
 --
 exit 1
 
-$ flan --eval '#char(#char("a"))'
+$ flan --eval '#char(@"")'
 --
 stderr:
-(program):1:1-17: Char content must be an `Int` or a `String`; got a value of class `Char`.
+(program):1:7: A `char` must be one code point; got a `symbol` of 0 code points.
 --
 exit 1
 
 $ flan --eval '#char(null)'
 --
 stderr:
-(program):1:1-11: Char content must be an `Int` or a `String`; got a value of class `Null`.
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Null`.
+--
+exit 1
+
+$ flan --eval '#char(#char("a"))'
+--
+stderr:
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char([97])'
+--
+stderr:
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Array`.
+--
+exit 1
+
+$ flan --eval '#char([(97)])'
+--
+stderr:
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Array`.
+--
+exit 1
+
+$ flan --eval '#char({ (@a): (1) })'
+--
+stderr:
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Record`.
+--
+exit 1
+
+$ flan --eval '#char(#T@1(97))'
+--
+stderr:
+(program):1:7: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'fn f() => { a: #char("ab") }'
+--
+stderr:
+(program):1:22: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval 'if (false) { [#char("ab")] }'
+--
+stderr:
+(program):1:21: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+#
+# Any other expression which gives none is an error when it runs, located at the
+# whole form, but an error of the expression's own at the expression.
+#
+
+$ flan --eval '#char("abc"[..!2])'
+--
+stderr:
+(program):1:1-18: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+$ flan --eval '#char([@ab][0])'
+--
+stderr:
+(program):1:1-15: A `char` must be one code point; got a `symbol` of 2 code points.
+--
+exit 1
+
+$ flan --eval '1; #char(1 - 2)'
+--
+stderr:
+(program):1:4-15: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char(-(1))'
+--
+stderr:
+(program):1:1-11: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char([1 + 1])'
+--
+stderr:
+(program):1:1-14: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Array`.
 --
 exit 1
 

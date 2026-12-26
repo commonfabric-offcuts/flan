@@ -222,8 +222,7 @@ they build:
   with anything but a literal tag and a literal `blob` is
   <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>; and a
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax) with
-  anything but a literal which is one code point is
-  <code>intrinsics.charFrom(<i>content</i>)</code>.
+  anything but a literal is <code>intrinsics.charFrom(<i>content</i>)</code>.
 * A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
   whose name is computed or whose arguments are not plain (see [the

@@ -4,9 +4,9 @@
 import { Breaker, Class, Forwarder, Iota } from core:base
 import { arrayOf, oneOf, union } from core:guards
 
+const CharContent      = union(Int, String, Symbol)
 const ClassOrForwarder = union(Class, Forwarder)
 const IntOrFloat       = union(Int, Float)
-const IntOrString      = union(Int, String)
 const Ordering         = oneOf(@"<", @"==", @">")
 const Records          = arrayOf(Record)
 const Strings          = arrayOf(String)
@@ -213,8 +213,8 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`char`](./Char.flan) of a code point's number, or of a string of just
-  that code point. It is what a [`char` with an expression in
+  Makes a [`char`](./Char.flan) of a code point's number, or of a string or a
+  symbol of just that code point. It is what a [`char` with an expression in
   it](./Char.flan#flan-syntax) calls: `#char(n + 1)` is
   `intrinsics.charFrom(n + 1)`.
 
@@ -224,15 +224,18 @@ export final class Intrinsics extends Object {
   #char("a")
   > intrinsics.charFrom("abc"[1])
   #char("b")
+  > intrinsics.charFrom(@c)
+  #char("c")
   > intrinsics.charFrom("abc")
-  (entry #3):1:1-26: A `char` must be one code point; got a `string` of 3 code points.
+  (entry #4):1:1-26: A `char` must be one code point; got a `string` of 3 code points.
   ```
 
   * args:
-    * content: The number, from `0` through `0x10ffff`, or the string.
+    * content: The number, from `0` through `0x10ffff`, the string, or the
+      symbol.
   * returns: The `char`.
   ---
-  public charFrom(unused content :: IntOrString) :: Char {
+  public charFrom(unused content :: CharContent) :: Char {
     throw #core.DocSkeleton@1 {}
   }
 

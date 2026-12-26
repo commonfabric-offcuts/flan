@@ -645,35 +645,15 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * The method `charFrom`: makes a `char` from an `int`, which must be a code
-   * point, or from a `string` of one code point.
+   * point, or from a `string` or a `symbol` of one code point.
    *
-   * @param {BaseFabricValue} content The `int` or the `string`.
+   * @param {BaseFabricValue} content The `int`, the `string`, or the `symbol`.
    * @returns {FabricChar} The `char`.
-   * @throws {FlanRuntimeError} Thrown if the content is neither, or is not one
-   *   code point.
+   * @throws {FlanRuntimeError} Thrown if the content is none of them, or is not
+   *   one code point.
    */
   _model_charFrom(content) {
-    // A program's value, so checked: what it is is not known by construction.
-    if (content instanceof FabricInt) {
-      const result = FabricChar.fromIntElseNull(content.value);
-
-      if (result === null) {
-        throw FlanRuntimeError.codePointOutOfRange(content.value);
-      }
-
-      return result;
-    } else if (content instanceof FabricString) {
-      const result = FabricChar.fromTextElseNull(content.text);
-
-      if (result === null) {
-        throw FlanRuntimeError.charWrongLength(content.length);
-      }
-
-      return result;
-    }
-
-    throw FlanRuntimeError.partWrongClass(
-      'char content', ['Int', 'String'], content.className);
+    return FabricChar.fromContent(content);
   }
 
   /**

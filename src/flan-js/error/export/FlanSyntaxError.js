@@ -5,6 +5,9 @@ import { FlanError } from '#x/FlanError';
 /** @typedef {import('#x/FlanRuntimeError').ErrorFrame} ErrorFrame */
 /** @typedef {import('#x/FlanRuntimeError').ErrorSpan} ErrorSpan */
 /**
+ * @typedef {import('#x/FlanRuntimeError').FlanRuntimeError} FlanRuntimeError
+ */
+/**
  * @typedef {import('#x/StandardPayloadProblem').StandardPayloadProblem}
  *   StandardPayloadProblem
  */
@@ -207,6 +210,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * In a program, a literal of which no value can be made, whatever runs: the
+   * error is what making it as the program runs would be, and has its message.
+   *
+   * @param {FlanRuntimeError} error The error of making it.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static impossibleLiteral(error, location) {
+    return new FlanSyntaxError(error.message, location);
+  }
+
+  /**
    * In FVAL1, a `char` whose number is not a code point.
    *
    * @param {string} text The number as written.
@@ -219,15 +234,16 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * In FVAL1, a `char` whose string is not one code point.
+   * In FVAL1, a `char` whose string or symbol is not one code point.
    *
-   * @param {number} length How many code points the string has.
+   * @param {string} typeName Which of the two it is: `string` or `symbol`.
+   * @param {number} length How many code points it has.
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
-  static charWrongLength(length, location) {
+  static charWrongLength(typeName, length, location) {
     return new FlanSyntaxError(
-      `A \`char\` must be one code point; got a \`string\` of ${length} code points.`,
+      `A \`char\` must be one code point; got a \`${typeName}\` of ${length} code points.`,
       location);
   }
 

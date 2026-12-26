@@ -385,6 +385,7 @@ impl<'a> Parser<'a> {
         stack.push(ParseFrame::ValueChar {
             open_pos,
             open_paren_pos: open_paren.pos,
+            content_pos: self.lexer.inner().pos(),
         });
         Ok(Step::Call(Task::Expr {
             in_list: false,
@@ -394,29 +395,30 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    /// Finishes a `char`, whose content is a literal, which must be one that a
+    /// `char` can be made of, or another expression.
     pub(super) fn resume_value_char(
         &mut self,
         open_pos: usize,
         open_paren_pos: usize,
+        content_pos: usize,
         ret: Ret,
     ) -> Result<Step, ParseError> {
         let Ret::Expr(content) = ret else {
             unreachable!();
         };
+        let made = match &content.expr {
+            Expr::Literal { value, .. } => Some(FabricChar::from_content(value)),
+            other => other
+                .literal_class_name()
+                .map(|name| Err(FabricChar::content_wrong_class(name))),
+        };
+        let literal = made
+            .transpose()
+            .map_err(|problem| SyntaxError::impossible_literal(*problem, self.loc(content_pos)))?;
         self.expect_punct(")", None)?;
         self.lexer.resume_at_line_breaks(open_paren_pos);
 
-        let literal = match content.expr {
-            Expr::Literal {
-                value: Value::String(ref text),
-                ..
-            } => FabricChar::from_text(text),
-            Expr::Literal {
-                value: Value::Int(ref n),
-                ..
-            } => FabricChar::from_int(n),
-            _ => None,
-        };
         Ok(Step::Done(Ret::Value(match literal {
             Some(c) => ValueItem::Lit(Value::Char(c)),
             None => ValueItem::Expr {

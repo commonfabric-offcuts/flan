@@ -378,7 +378,8 @@ export class BaseValueParser extends BaseParser {
    * after the `(` of a `char`, up to the `)` or the `]` that ends it, which is
    * left unconsumed. A grammar which admits nothing more leaves this
    * unimplemented: this default returns `null`, and what FVAL1 has there is
-   * then required: a number, or for a `char`, a string or an `int`.
+   * then required: a number, or for a `char`, a string, a symbol, or an
+   * `int`.
    *
    * @param {string} type_unused The type: `quant`, `hash`, or `char`.
    * @param {boolean} isComputed_unused Whether the whole is a computed value
@@ -1550,11 +1551,11 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the rest of a `char` value, `#char(<string or int>)`, after its `#`
-   * and the word: the `(` (after any whitespace and comments), what the grammar
-   * admits after that (see {@link #_impl_parseSecond}) or, in a grammar which
-   * admits nothing more, a string of one code point or an `int` which is one;
-   * and the `)`. The form is no level of nesting.
+   * Parses the rest of a `char` value, `#char(<string, symbol, or int>)`, after
+   * its `#` and the word: the `(` (after any whitespace and comments), what the
+   * grammar admits after that (see {@link #_impl_parseSecond}) or, in a grammar
+   * which admits nothing more, a string or a symbol of one code point or an
+   * `int` which is one; and the `)`. The form is no level of nesting.
    *
    * @param {Token} hash The `#` token.
    * @returns {FabricChar|object} The value, or the computed value.
@@ -1596,21 +1597,21 @@ export class BaseValueParser extends BaseParser {
   }
 
   /**
-   * Parses the content of a `char` in FVAL1: a string of one code point, or an
-   * `int` which is one.
+   * Parses the content of a `char` in FVAL1: a string or a symbol of one code
+   * point, or an `int` which is one.
    *
    * @returns {FabricChar} The `char`.
    */
   #charContent() {
     const token = this._prot_next();
 
-    if (token.kind === 'string') {
+    if ((token.kind === 'string') || (token.kind === 'symbol')) {
       const text   = /** @type {string} */ (token.value);
       const result = FabricChar.fromTextElseNull(text);
 
       if (result === null) {
         throw FlanSyntaxError.charWrongLength(
-          FlanText.lengthOf(text), token.location);
+          token.kind, FlanText.lengthOf(text), token.location);
       }
 
       return result;
@@ -1628,7 +1629,7 @@ export class BaseValueParser extends BaseParser {
       }
     }
 
-    throw this._prot_mismatch(token, 'a string or an `int`');
+    throw this._prot_mismatch(token, 'a string, a symbol, or an `int`');
   }
 
   /**

@@ -267,9 +267,9 @@ those of the [grammar](./grammar.md#grammar).
   value. A `quant` and a `#hash[...]` are the same: a value if what is after the
   `:` is by itself a literal of a number, or of a `blob`, and the unit or the
   tag is no part, and otherwise a computed value. So is a `char`, a value if
-  what is in its parentheses is by itself a literal which is one code point. A
-  computed value is evaluated left to right; the calls it is made of are on
-  [desugaring](./desugaring.md#literals-with-expressions-in-them).
+  what is in its parentheses is by itself a literal, which must be of one code
+  point. A computed value is evaluated left to right; the calls it is made of
+  are on [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the

@@ -987,7 +987,20 @@ impl<'b, 'a> Parser<'b, 'a> {
         let token = self.lexer.next_value_token()?;
         let content = match &token.kind {
             TokenKind::String(text) => FabricChar::from_text(text).ok_or_else(|| {
-                SyntaxError::char_wrong_length(text.code_point_len(), self.location_at(token.pos))
+                SyntaxError::char_wrong_length(
+                    "string",
+                    text.code_point_len(),
+                    self.location_at(token.pos),
+                )
+            })?,
+            TokenKind::Symbol(name) => FabricChar::from_text(name).ok_or_else(|| {
+                let location = self.location_at(token.pos);
+                let length = name.code_point_len();
+                if length > MAX_SYMBOL_LENGTH {
+                    SyntaxError::symbol_too_long(MAX_SYMBOL_LENGTH, location)
+                } else {
+                    SyntaxError::char_wrong_length("symbol", length, location)
+                }
             })?,
             TokenKind::Number(_) => match self.value_from_number(&token)? {
                 Value::Int(n) => FabricChar::from_int(&n).ok_or_else(|| {
@@ -996,9 +1009,9 @@ impl<'b, 'a> Parser<'b, 'a> {
                         self.location_at(token.pos),
                     )
                 })?,
-                _ => return Err(self.mismatch(&token, "a string or an `int`")),
+                _ => return Err(self.mismatch(&token, "a string, a symbol, or an `int`")),
             },
-            _ => return Err(self.mismatch(&token, "a string or an `int`")),
+            _ => return Err(self.mismatch(&token, "a string, a symbol, or an `int`")),
         };
 
         self.expect_punctuation(b')', None)?;
@@ -1761,11 +1774,16 @@ mod tests {
                 7,
                 "A `char` must be one code point; got a `string` of 2 code points.",
             ),
+            (
+                "#char(@ab)",
+                7,
+                "A `char` must be one code point; got a `symbol` of 2 code points.",
+            ),
             ("#char(-0x1)", 7, "Code point out of range: `-0x1`."),
             (
                 "#char(1.0)",
                 7,
-                "Unexpected token `1.0`; expected a string or an `int`.",
+                "Unexpected token `1.0`; expected a string, a symbol, or an `int`.",
             ),
             (
                 "#quant [x: 1]",

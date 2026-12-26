@@ -1,8 +1,8 @@
 #
 # Non-canonical ways to write a `char`, and the canonical text of each: by a
-# string, in any of its forms and with any of its escapes, and by a number, in
-# any of its forms, from `0` through `0x10ffff`, half of a surrogate pair
-# included.
+# string or a symbol, in any of its forms and with any of its escapes, and by a
+# number, in any of its forms, from `0` through `0x10ffff`, half of a surrogate
+# pair included.
 #
 
 $ fvi < strings.fval
@@ -16,6 +16,24 @@ $ fvi < strings.fval
 #char("\n")
 #char("a")
 #char("a")
+--
+
+$ fvi < symbols.fval
+#char("a")
+#char("_")
+#char("a")
+#char("\n")
+#char(")")
+#char("😀")
+#char("\u{d800}")
+#char("a")
+[
+  #char("a"),
+  {
+    a: #char("b")
+  },
+  #T@1(#char("c"))
+]
 --
 
 $ fvi < numbers.fval

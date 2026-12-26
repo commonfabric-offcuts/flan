@@ -857,6 +857,7 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]'],
     ['intrinsics.charFrom(97)', '#char("a")'],
     ['intrinsics.charFrom("a")', '#char("a")'],
+    ['intrinsics.charFrom(@a)', '#char("a")'],
     ['intrinsics.charFrom("\\u{d800}")', '#char(0xd800)']
   ])('`%s` is what `%s` is', (call, literal) => {
     const vat = newVat();
@@ -880,9 +881,11 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.charFrom("ab")',
       'A `char` must be one code point; got a `string` of 2 code points.'],
     ['intrinsics.charFrom(-1)', 'Code point out of range: `-1`.'],
-    ['intrinsics.charFrom(@a)',
-      'Char content must be an `Int` or a `String`; got a value of class '
-      + '`Symbol`.'],
+    ['intrinsics.charFrom(@ab)',
+      'A `char` must be one code point; got a `symbol` of 2 code points.'],
+    ['intrinsics.charFrom([97])',
+      'Char content must be an `Int` or a `String` or a `Symbol`; got a value '
+      + 'of class `Array`.'],
     ['intrinsics.charFrom()', 'Method `.charFrom()` takes 1 argument; got 0.']
   ])('`%s` is an error', (call, message) => {
     expect(() => evaluate(newVat(), call)).toThrow(message);

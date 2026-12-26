@@ -29,6 +29,27 @@ stderr:
 --
 exit 1
 
+$ flan --eval '[intrinsics.charFrom(@a), intrinsics.charFrom(@"\n")]'
+[
+  #char("a"),
+  #char("\n")
+]
+--
+
+$ flan --eval 'intrinsics.charFrom(@"")'
+--
+stderr:
+(program):1:1-24: A `char` must be one code point; got a `symbol` of 0 code points.
+--
+exit 1
+
+$ flan --eval 'intrinsics.charFrom(@ab)'
+--
+stderr:
+(program):1:1-24: A `char` must be one code point; got a `symbol` of 2 code points.
+--
+exit 1
+
 $ flan --eval 'intrinsics.charFrom(1114112)'
 --
 stderr:
@@ -43,17 +64,17 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'intrinsics.charFrom(@a)'
+$ flan --eval 'intrinsics.charFrom(#.m())'
 --
 stderr:
-(program):1:1-23: Char content must be an `Int` or a `String`; got a value of class `Symbol`.
+(program):1:1-26: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Message`.
 --
 exit 1
 
 $ flan --eval 'intrinsics.charFrom(#char("a"))'
 --
 stderr:
-(program):1:1-31: Char content must be an `Int` or a `String`; got a value of class `Char`.
+(program):1:1-31: Char content must be an `Int` or a `String` or a `Symbol`; got a value of class `Char`.
 --
 exit 1
 

@@ -668,6 +668,23 @@ fn stop(message :: String, start :: ?Int) :: void {
 }
 
 ---
+Makes the value of a literal, or stops the parse, if no value can be made of it,
+with the message of the error which making it is.
+
+* args:
+  * make: Makes the value.
+  * start: Where what the message is about is.
+* returns: The value.
+---
+fn madeValue(make :: Function, start :: Int) {
+  try {
+    return make()
+  } catch (e) {
+    stop(messageOf(e), start)
+  }
+}
+
+---
 Shows some text as a message quotes what is written in a program: with a
 `\u{...}` for each run of characters which are not graphic.
 
@@ -10438,20 +10455,22 @@ class Parser {
     }
 
     expect("(", :place)
+
+    const contentStart = tokens[at][@start]
+
     parseExpression(IN_PARENTHESES, fn (content) {
+      const ?made = (isLiteral(content)
+        ? madeValue(
+          fn () => intrinsics.charFrom(content.payload[@value]), contentStart)
+        : void)
+
       expect(")")
 
-      const span   = spanFrom(start)
-      const ?value = isLiteral(content) ? content.payload[@value] : void
-      const isMade = value? && (value instanceof String
-        ? value.length == 1
-        : ((value instanceof Int) && (value >= 0) && (value <= 0x10ffff)))
+      const span = spanFrom(start)
 
-      if (isMade) {
-        go(then, literalNode(intrinsics.charFrom(value), span))
-      } else {
-        go(then, intrinsicNode(@charFrom, [content], span))
-      }
+      go(then, (made?
+        ? literalNode(made, span)
+        : intrinsicNode(@charFrom, [content], span)))
     })
   }
 

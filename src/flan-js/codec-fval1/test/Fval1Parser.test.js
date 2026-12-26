@@ -520,6 +520,8 @@ describe('`char` values', () => {
     ${'#char("\u{1f600}")'}        | ${0x1f600}
     ${'#char("\\u{d83d}")'}        | ${0xd83d}
     ${'#char("""\n\n""")'}         | ${0x0a}
+    ${'#char(@a)'}                 | ${0x61}
+    ${'#char(@"\\u{d83d}")'}       | ${0xd83d}
   `('reads $text, by itself and in an array', ({ text, value }) => {
     const expected = new FabricChar(value);
 
@@ -534,7 +536,8 @@ describe('`char` values', () => {
     ${'#char {}'}        | ${'1:7: Unexpected token `{`; expected `(`.'}
     ${'#char("")'}       | ${'1:7: A `char` must be one code point; got a `string` of 0 code points.'}
     ${'#char(0x110000)'} | ${'1:7: Code point out of range: `0x110000`.'}
-    ${'#char(1.0)'}      | ${'1:7: Unexpected token `1.0`; expected a string or an `int`.'}
+    ${'#char(@ab)'}      | ${'1:7: A `char` must be one code point; got a `symbol` of 2 code points.'}
+    ${'#char(1.0)'}      | ${'1:7: Unexpected token `1.0`; expected a string, a symbol, or an `int`.'}
     ${'#char("a" 1)'}    | ${'1:11: Unexpected token `1`; expected `)`.'}
   `('throws a syntax error for $text', ({ text, message }) => {
     expect(() => Fval1Parser.parseOne(text)).toThrow(FlanSyntaxError);

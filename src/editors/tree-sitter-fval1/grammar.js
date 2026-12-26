@@ -170,7 +170,7 @@ module.exports = grammar({
     char_literal: $ => seq(
       alias(token('#char'), $.char_prefix),
       '(',
-      field('content', choice($.string, $.int_literal)),
+      field('content', choice($.string, $.symbol_literal, $.int_literal)),
       ')',
     ),
 

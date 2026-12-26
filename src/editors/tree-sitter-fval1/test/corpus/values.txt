@@ -108,7 +108,7 @@ Strings, symbols, blobs, hashes, chars, quants, pickles, messages, and holes
   -"""
 [@sym, @Tag@1, @"a b"]
 [#0x[], #0x[01ab 99], #base64[AQID], #0x[fid1: 0102], #base64[com.example.digest@2: AQ]]
-[#char("a"), #char("\u{d800}"), #char(0x61)]
+[#char("a"), #char("\u{d800}"), #char(@a), #char(0x61)]
 [#quant(epochDay: 20000), #quant(si.meter@1: -1_000.5)]
 [#Tag@1(1), #Tag@2 [hole, hole * 3], #com.example.Widget@2 { x: 1 }]
 [#.size(), #.if(null: true), #."op +"(1, "a b": 2)]
@@ -164,6 +164,9 @@ Strings, symbols, blobs, hashes, chars, quants, pickles, messages, and holes
         (char_prefix)
         content: (string
           (escape_sequence)))
+      (char_literal
+        (char_prefix)
+        content: (symbol_literal))
       (char_literal
         (char_prefix)
         content: (int_literal))))

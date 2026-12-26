@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -149,6 +150,51 @@ export class FabricChar extends BaseFabricValue {
 
   /** @override */
   static TYPE_NAME = 'char';
+
+  /**
+   * Makes the `char` of what the form `#char(...)` has in its parentheses: an
+   * `int` which is a code point, or a `string` or a `symbol` of just one.
+   *
+   * @param {BaseFabricValue} content The value of what is in them.
+   * @returns {FabricChar} The `char`.
+   * @throws {FlanRuntimeError} Thrown if the content is none of those.
+   */
+  static fromContent(content) {
+    const { typeName } = content;
+
+    switch (typeName) {
+      case 'int': {
+        const { value } = /** @type {*} */ (content);
+        const result    = FabricChar.fromIntElseNull(value);
+
+        if (result === null) {
+          throw FlanRuntimeError.codePointOutOfRange(value);
+        }
+
+        return result;
+      }
+
+      case 'string':
+      case 'symbol': {
+        const text   = (typeName === 'string')
+          ? /** @type {*} */ (content).text
+          : /** @type {*} */ (content).string;
+        const result = FabricChar.fromTextElseNull(text);
+
+        if (result === null) {
+          throw FlanRuntimeError.charWrongLength(
+            typeName, FlanText.lengthOf(text));
+        }
+
+        return result;
+      }
+
+      default: {
+        throw FlanRuntimeError.partWrongClass(
+          'char content', ['Int', 'String', 'Symbol'], content.className);
+      }
+    }
+  }
 
   /**
    * Gets the `char` of a number, if it is a code point.

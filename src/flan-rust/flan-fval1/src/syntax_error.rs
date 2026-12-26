@@ -455,13 +455,35 @@ impl SyntaxError {
         )
     }
 
+    /// A literal in a program, of which no value can be made whatever runs. The
+    /// error is what making it would be, `problem`, and has its message.
+    #[doc(hidden)]
+    pub fn impossible_literal(problem: Problem, location: SyntaxLocation) -> Self {
+        let err = match RuntimeError::try_new(problem) {
+            Ok(err) => err,
+            Err(ProblemError::SymbolTooLong) => RuntimeError::symbol_too_long(),
+            Err(ProblemError::IntTooLarge) => RuntimeError::int_too_large(),
+            Err(ProblemError::EmptyField(field)) => {
+                unreachable!("empty problem field `{field}`")
+            }
+        };
+        let message = err.message().expect("a catalogued problem has a message");
+        Self::new(message.to_string_lossy(), location)
+    }
+
     pub(crate) fn char_out_of_range(text: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Code point out of range: `{text}`."), location)
     }
 
-    pub(crate) fn char_wrong_length(length: usize, location: SyntaxLocation) -> Self {
+    pub(crate) fn char_wrong_length(
+        type_name: &str,
+        length: usize,
+        location: SyntaxLocation,
+    ) -> Self {
         Self::new(
-            format!("A `char` must be one code point; got a `string` of {length} code points."),
+            format!(
+                "A `char` must be one code point; got a `{type_name}` of {length} code points."
+            ),
             location,
         )
     }

@@ -296,11 +296,13 @@ export class ProblemDocs {
       ['CharWrongLength', {
         doc:
           'A [`char`](../../src/flan-system/skeletons/core/base/Char.flan) '
-          + 'given as a `string` which is not one code point, in the form '
-          + '`#char(...)` or by a call of the method '
+          + 'given as a `string` or a `symbol` which is not one code point, '
+          + 'by an expression in the form `#char(...)` or by a call of the '
+          + 'method '
           + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom). '
-          + '_length_ is how many it has. In FVAL1, it is a syntax error with '
-          + 'the same text.'
+          + '_typeName_ is which of the two it is (`@string` or `@symbol`), '
+          + 'and _length_ is how many it has. A literal one in the form is a '
+          + 'syntax error with the same text.'
       }],
 
       ['ClassLacksGetter', {
@@ -346,12 +348,12 @@ export class ProblemDocs {
         doc:
           'An `int` which is not a code point, where a '
           + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) is '
-          + 'made of it: in the form `#char(...)`, or by a call of the method '
+          + 'made of it: by an expression in the form `#char(...)`, or by a '
+          + 'call of the method '
           + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom); '
           + 'and an operator, `+` or `-`, whose result would be such a `char`. '
-          + '_value_ is the `int`, or the result. In FVAL1, it is a syntax '
-          + 'error with the same text, but for the number, which is as it is '
-          + 'written.'
+          + '_value_ is the `int`, or the result. A literal one in the form is '
+          + 'a syntax error with the same text.'
       }],
 
       ['CommandOptionNeedsValue', {

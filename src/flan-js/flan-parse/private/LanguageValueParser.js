@@ -1,8 +1,9 @@
 import {
-  BaseFabricValue, FabricArray, FabricChar, FabricInt, FabricRecord,
-  FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricChar, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FlanInternalError, FlanSyntaxError } from '@this/error';
+import {
+  FlanInternalError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
 import { Call, FlanAst, Intrinsics, Literal, VarRef } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
 import { TagSyntax } from '@this/util';
@@ -595,9 +596,8 @@ export class LanguageValueParser extends BaseValueParser {
    * `#hash[...]`, or after the `(` of a `char`: an expression. One which is a
    * literal by itself, of a value which the type takes there (a number, or a
    * `blob`), is that value, where the whole may be a value; and for a `char`,
-   * one which is a literal of a string of one code point, or of an `int` which
-   * is one, is the `char`. Any other is the expression, whose node has its own
-   * span.
+   * a literal is the `char` it makes, and one which makes none is an error. Any
+   * other is the expression, whose node has its own span.
    *
    * @override
    * @param {string} type The type: `quant`, `hash`, or `char`.
@@ -606,10 +606,17 @@ export class LanguageValueParser extends BaseValueParser {
    * @returns {BaseFabricValue|NodeBox} The value, or the expression in a box.
    */
   _impl_parseSecond(type, isComputed) {
+    const start      = this._prot_stream.position;
     const expression = (type === 'hash')
       ? this._impl_parseBracketExpression()
       : this._impl_parseExpression();
-    const value      = (!isComputed && (expression instanceof Literal))
+
+    if ((type === 'char') && (expression instanceof Literal)) {
+      return this.#made(
+        () => FabricChar.fromContent(expression.value), start);
+    }
+
+    const value = (!isComputed && (expression instanceof Literal))
       ? LanguageValueParser.#secondOfElseNull(type, expression.value)
       : null;
 
@@ -1167,6 +1174,30 @@ export class LanguageValueParser extends BaseValueParser {
     return new IndexedItem(indexNode, this._impl_parseIndexedValue());
   }
 
+  /**
+   * Makes the value of a literal form whose parts are literals.
+   *
+   * @template {BaseFabricValue} T
+   * @param {() => T} make Makes it, as evaluating the form would.
+   * @param {number} start The position of the part which decides whether it can
+   *   be made.
+   * @returns {T} The value.
+   * @throws {FlanSyntaxError} Thrown if no value can be made: the error is the
+   *   one which evaluating the form would be.
+   */
+  #made(make, start) {
+    try {
+      return make();
+    } catch (e) {
+      if (!(e instanceof FlanRuntimeError)) {
+        throw e;
+      }
+
+      throw FlanSyntaxError.impossibleLiteral(
+        e, this._prot_stream.locationAt(start));
+    }
+  }
+
   //
   // Static members
   //
@@ -1420,26 +1451,15 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * Gets what a literal by itself after the `:` of a `quant` or of a `hash` in
-   * the form `#hash[...]`, or after the `(` of a `char`, gives the whole (see
-   * {@link #_impl_parseSecond}).
+   * the form `#hash[...]` gives the whole (see {@link #_impl_parseSecond}).
    *
-   * @param {string} type The type: `quant`, `hash`, or `char`.
+   * @param {string} type The type: `quant` or `hash`.
    * @param {BaseFabricValue} value The literal's value.
-   * @returns {?BaseFabricValue} The value which the whole takes there, or for a
-   *   `char`, the `char`; or `null` if it does not take this one.
+   * @returns {?BaseFabricValue} The value which the whole takes there, or
+   *   `null` if it does not take this one.
    */
   static #secondOfElseNull(type, value) {
     switch (type) {
-      case 'char': {
-        if (value instanceof FabricString) {
-          return FabricChar.fromTextElseNull(value.text);
-        }
-
-        return (value instanceof FabricInt)
-          ? FabricChar.fromIntElseNull(value.value)
-          : null;
-      }
-
       case 'quant': {
         return LanguageValueParser.#NUMBER_TYPES.has(value.typeName)
           ? value
