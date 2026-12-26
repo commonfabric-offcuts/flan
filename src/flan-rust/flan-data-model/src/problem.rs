@@ -1041,6 +1041,32 @@ define_problems! {
         },
     },
 
+    /// A `string` which is to be a `char` isn't one code point.
+    CharWrongLength {
+        fields: {
+            /// How many code points it has.
+            length: Int = "length",
+        },
+        render: |f, out| {
+            out.push_str("A `char` must be one code point; got a `string` of ");
+            out.push_str(&f.length.to_string());
+            out.push_str(" code points.");
+        },
+    },
+
+    /// An `int` which is to be a `char`, or the result of an operator on one, isn't a code point.
+    CodePointOutOfRange {
+        fields: {
+            /// The `int`.
+            value: Int = "value",
+        },
+        render: |f, out| {
+            out.push_str("Code point out of range: `");
+            out.push_str(&f.value.to_string());
+            out.push_str("`.");
+        },
+    },
+
     /// Unknown color name in an option or keyword argument.
     ColorUnknown {
         fields: {
@@ -2944,7 +2970,7 @@ define_problems! {
         render: |f, out| {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
-            out.push_str(": directive `quote` needs a `String`; got a value of class `");
+            out.push_str(": directive `quote` needs a `String` or a `Char`; got a value of class `");
             out.push_str(&content_of_string(f.class_name));
             out.push_str("`.");
         },

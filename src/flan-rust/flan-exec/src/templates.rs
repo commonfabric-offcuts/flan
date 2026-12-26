@@ -533,6 +533,7 @@ pub(crate) fn render_value_by_directive(
     let Some(dir) = directive else {
         return match val {
             RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
+            RuntimeValue::Data(Value::Char(c)) => Ok(c.to_text().into()),
             other => {
                 let empty = BTreeMap::new();
                 Ok(render_value_in_format(DataFormatKind::Debug, other, &empty)?.into())
@@ -540,16 +541,21 @@ pub(crate) fn render_value_by_directive(
         };
     };
     if dir.as_ascii() == Some("quote") {
-        if !matches!(val, RuntimeValue::Data(Value::String(_))) {
-            return Err(EvalError::Runtime(problem_err(
-                Problem::TemplateQuoteNotString {
-                    template_hole: BigInt::from(hole_number),
-                    class_name: FlanStringAtom::from(val.class_name().as_ref()),
-                },
-            )));
-        }
+        let text = match val {
+            RuntimeValue::Data(Value::String(s)) => s.clone(),
+            RuntimeValue::Data(Value::Char(c)) => c.to_text().into(),
+            _ => {
+                return Err(EvalError::Runtime(problem_err(
+                    Problem::TemplateQuoteNotString {
+                        template_hole: BigInt::from(hole_number),
+                        class_name: FlanStringAtom::from(val.class_name().as_ref()),
+                    },
+                )));
+            }
+        };
+        let text = RuntimeValue::Data(Value::String(text));
         let empty = BTreeMap::new();
-        return Ok(render_value_in_format(DataFormatKind::Fval1, val, &empty)?.into());
+        return Ok(render_value_in_format(DataFormatKind::Fval1, &text, &empty)?.into());
     }
     let df = directive_format(dir).expect("directive already validated");
     Ok(render_value_in_format(df, val, format_options)?.into())

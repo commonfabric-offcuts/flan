@@ -1,0 +1,21 @@
+#
+# Canonical round trips of `char` values. A `char` is written on one line, as
+# the string of just its code point, and the same way in the compact and the
+# indented form: a newline too, which a string is written across lines for.
+#
+
+$ fvi < chars.fval
+-- < chars.fval
+
+$ fvi --write-format=compact < chars.fval
+-- < chars.fval
+
+#
+# Inside other values, a `char` is no level of its own.
+#
+
+$ fvi --write-format=compact < indented.fval
+-- < compact.fval
+
+$ fvi < compact.fval
+-- < indented.fval

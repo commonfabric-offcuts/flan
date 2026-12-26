@@ -22,7 +22,7 @@ pub enum SpanKind {
     Null,
     /// A pickle tag, hash tag, quant unit, or message name.
     Type,
-    /// `#0x`, `#base64`, `#quant`, or `hole`.
+    /// `#0x`, `#base64`, `#char`, `#quant`, or `hole`.
     Keyword,
     /// Hex or base64url digits of a `blob` or `hash`.
     Blob,

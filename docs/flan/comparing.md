@@ -77,6 +77,9 @@ content. So an `int` is never equal to a `float`, nor a string to a symbol. What
   bytes, in the same order.
 * [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan) -- The
   same truth value.
+* [`char`](../../src/flan-system/skeletons/core/base/Char.flan) -- The same code
+  point. A `char` is not equal to the `string` of just that code point, nor to
+  the `int` which is its number.
 * [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- The same
   number, where `nan` is equal to `nan`, and `-0.0` is not equal to `0.0`. (IEEE
   754's own comparison says the opposite of both.) Two floats are equal exactly
@@ -152,11 +155,11 @@ type Ordering = @"<" | @"==" | @">"
 
 Two values of different types are in the order of the names of their
 [classes](../../src/flan-system/skeletons/core/base/Class.flan), whatever the
-values: `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Iota`, `Message`,
-`Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`; and every
-[object](../../src/flan-system/skeletons/core/base/Object.flan) is after all
-of them. So every `float` is before every `int`, every string before every
-symbol, and every object after `undefined`.
+values: `Array`, `Blob`, `Boolean`, `Char`, `Float`, `Hash`, `Int`, `Iota`,
+`Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`;
+and every [object](../../src/flan-system/skeletons/core/base/Object.flan) is
+after all of them. So every `float` is before every `int`, every string before
+every symbol, and every object after `undefined`.
 
 Two values of one type are in the order which the type defines:
 
@@ -169,6 +172,8 @@ Two values of one type are in the order which the type defines:
   the beginning of another is before it.
 * [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan) --
   `false` is before `true`.
+* [`char`](../../src/flan-system/skeletons/core/base/Char.flan) -- By the number
+  of the code point.
 * [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- By
   number, from `-infinity` up to `+infinity`, with `-0.0` before `0.0`, and with
   `nan` after every other `float`.

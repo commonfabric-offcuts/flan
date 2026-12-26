@@ -46,26 +46,27 @@ $ fvi --no-read --write-format=compact --load-from=alike.flan
 
 #
 # Every type against every other, one value of each: each line holds the
-# answers of `op :==:` for one value against each of the fifteen, in the same
+# answers of `op :==:` for one value against each of the sixteen, in the same
 # order, so each line has `true` at its own place and nowhere else.
 #
 
 $ fvi --no-read --write-format=compact --load-from=everyEq.flan
-[true,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
-[false,true,false,false,false,false,false,false,false,false,false,false,false,false,false]
-[false,false,true,false,false,false,false,false,false,false,false,false,false,false,false]
-[false,false,false,true,false,false,false,false,false,false,false,false,false,false,false]
-[false,false,false,false,true,false,false,false,false,false,false,false,false,false,false]
-[false,false,false,false,false,true,false,false,false,false,false,false,false,false,false]
-[false,false,false,false,false,false,true,false,false,false,false,false,false,false,false]
-[false,false,false,false,false,false,false,true,false,false,false,false,false,false,false]
-[false,false,false,false,false,false,false,false,true,false,false,false,false,false,false]
-[false,false,false,false,false,false,false,false,false,true,false,false,false,false,false]
-[false,false,false,false,false,false,false,false,false,false,true,false,false,false,false]
-[false,false,false,false,false,false,false,false,false,false,false,true,false,false,false]
-[false,false,false,false,false,false,false,false,false,false,false,false,true,false,false]
-[false,false,false,false,false,false,false,false,false,false,false,false,false,true,false]
-[false,false,false,false,false,false,false,false,false,false,false,false,false,false,true]
+[true,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
+[false,true,false,false,false,false,false,false,false,false,false,false,false,false,false,false]
+[false,false,true,false,false,false,false,false,false,false,false,false,false,false,false,false]
+[false,false,false,true,false,false,false,false,false,false,false,false,false,false,false,false]
+[false,false,false,false,true,false,false,false,false,false,false,false,false,false,false,false]
+[false,false,false,false,false,true,false,false,false,false,false,false,false,false,false,false]
+[false,false,false,false,false,false,true,false,false,false,false,false,false,false,false,false]
+[false,false,false,false,false,false,false,true,false,false,false,false,false,false,false,false]
+[false,false,false,false,false,false,false,false,true,false,false,false,false,false,false,false]
+[false,false,false,false,false,false,false,false,false,true,false,false,false,false,false,false]
+[false,false,false,false,false,false,false,false,false,false,true,false,false,false,false,false]
+[false,false,false,false,false,false,false,false,false,false,false,true,false,false,false,false]
+[false,false,false,false,false,false,false,false,false,false,false,false,true,false,false,false]
+[false,false,false,false,false,false,false,false,false,false,false,false,false,true,false,false]
+[false,false,false,false,false,false,false,false,false,false,false,false,false,false,true,false]
+[false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,true]
 --
 
 #
@@ -73,19 +74,20 @@ $ fvi --no-read --write-format=compact --load-from=everyEq.flan
 #
 
 $ fvi --no-read --write-format=compact --load-from=everyNe.flan
-[false,true,true,true,true,true,true,true,true,true,true,true,true,true,true]
-[true,false,true,true,true,true,true,true,true,true,true,true,true,true,true]
-[true,true,false,true,true,true,true,true,true,true,true,true,true,true,true]
-[true,true,true,false,true,true,true,true,true,true,true,true,true,true,true]
-[true,true,true,true,false,true,true,true,true,true,true,true,true,true,true]
-[true,true,true,true,true,false,true,true,true,true,true,true,true,true,true]
-[true,true,true,true,true,true,false,true,true,true,true,true,true,true,true]
-[true,true,true,true,true,true,true,false,true,true,true,true,true,true,true]
-[true,true,true,true,true,true,true,true,false,true,true,true,true,true,true]
-[true,true,true,true,true,true,true,true,true,false,true,true,true,true,true]
-[true,true,true,true,true,true,true,true,true,true,false,true,true,true,true]
-[true,true,true,true,true,true,true,true,true,true,true,false,true,true,true]
-[true,true,true,true,true,true,true,true,true,true,true,true,false,true,true]
-[true,true,true,true,true,true,true,true,true,true,true,true,true,false,true]
-[true,true,true,true,true,true,true,true,true,true,true,true,true,true,false]
+[false,true,true,true,true,true,true,true,true,true,true,true,true,true,true,true]
+[true,false,true,true,true,true,true,true,true,true,true,true,true,true,true,true]
+[true,true,false,true,true,true,true,true,true,true,true,true,true,true,true,true]
+[true,true,true,false,true,true,true,true,true,true,true,true,true,true,true,true]
+[true,true,true,true,false,true,true,true,true,true,true,true,true,true,true,true]
+[true,true,true,true,true,false,true,true,true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,false,true,true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,false,true,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,false,true,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,true,false,true,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,true,true,false,true,true,true,true,true]
+[true,true,true,true,true,true,true,true,true,true,true,false,true,true,true,true]
+[true,true,true,true,true,true,true,true,true,true,true,true,false,true,true,true]
+[true,true,true,true,true,true,true,true,true,true,true,true,true,false,true,true]
+[true,true,true,true,true,true,true,true,true,true,true,true,true,true,false,true]
+[true,true,true,true,true,true,true,true,true,true,true,true,true,true,true,false]
 --

@@ -47,14 +47,16 @@ const greeting = ```
   -```
 ````
 
-* **Holes.** A hole is `$`, then `{`, an expression, and `}`:
-  `${a.b + 1}`. Its value is rendered: a `string` as its content, and any
-  other value as the [`debug` format](../formats/debug.md) writes it,
-  compact. A hole's expression may span lines, a line break there being
-  whitespace, as inside parentheses; and its line, in a multi-line
-  template, counts for indentation as if the hole's contents were not
-  there, so its continuation lines need no indentation. The text after a
-  hole continues its line. A hole may hold a template, so templates nest.
+* **Holes.** A hole is `$`, then `{`, an expression, and `}`: `${a.b + 1}`. Its
+  value is rendered: a `string` as its content, a
+  [`char`](../../src/flan-system/skeletons/core/base/Char.flan#in-a-template) as
+  the string of just it, and any other value as the [`debug`
+  format](../formats/debug.md) writes it, compact. A hole's expression may span
+  lines, a line break there being whitespace, as inside parentheses; and its
+  line, in a multi-line template, counts for indentation as if the hole's
+  contents were not there, so its continuation lines need no indentation. The
+  text after a hole continues its line. A hole may hold a template, so templates
+  nest.
 * **Keywords.** After its expression, a hole may take keyword arguments, in
   every form a call's take (see [keyword
   arguments](./functions.md#keyword-arguments)):
@@ -74,8 +76,9 @@ const greeting = ```
 * **Directives.** A hole may be named, <code>&#36;<i>name</i>{...}</code>, the
   name an identifier directly after the `$`, for how its value is rendered:
 
-  * `quote` renders a `string` as an FVAL1 string literal, quotes and
-    escapes included; a value of another class is an error.
+  * `quote` renders a `string`, or a `char` as the string of just it, as an
+    FVAL1 string literal, quotes and escapes included; a value of another class
+    is an error.
   * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`, the names of the [data
     formats](../../src/flan-system/skeletons/core/dataFormats.flan), render
     the value as that format's `write` writes it, compact unless the hole
@@ -162,7 +165,7 @@ $ flan
 }
 -"""
 > `$quote{5}`
-(entry #6):1:1-11: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
+(entry #6):1:1-11: Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of class `Int`.
 > `$nope{5}`
 (entry #7):1:1-10: Template hole 1: unknown directive `nope`.
 ```

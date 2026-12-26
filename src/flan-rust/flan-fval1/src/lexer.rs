@@ -610,7 +610,7 @@ impl<'a> Lexer<'a> {
     ///
     /// A tag's place is only the token starting immediately after `#` (with no
     /// intervening whitespace, comments, or parser-consumed prefix such as
-    /// `0x`, `base64`, `quant`, or `.`) or the token after [`Self::expect_tag`].
+    /// `0x`, `base64`, `char`, `quant`, or `.`) or the token after [`Self::expect_tag`].
     pub fn next_value_token(&mut self) -> Result<Token, SyntaxError> {
         self.skip_whitespace()?;
         let start = self.pos;

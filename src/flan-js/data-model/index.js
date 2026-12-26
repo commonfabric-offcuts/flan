@@ -2,6 +2,7 @@ export { BaseFabricValue } from '#x/BaseFabricValue';
 export { FabricArray } from '#x/FabricArray';
 export { FabricBlob } from '#x/FabricBlob';
 export { FabricBoolean } from '#x/FabricBoolean';
+export { FabricChar } from '#x/FabricChar';
 export { FabricClass } from '#x/FabricClass';
 export { FabricFloat } from '#x/FabricFloat';
 export { FabricFunction } from '#x/FabricFunction';

@@ -1,29 +1,30 @@
 Grammar
 =======
 
-The syntax, in the [notation](../formats/fval1/README.md#notation) of the
-FVAL1 chapter. The AST that each form parses to is given on the
-[Flan AST types](./ast/from-text.md) page. `identifier`,
+The syntax, in the [notation](../formats/fval1/README.md#notation) of the FVAL1
+chapter. The AST that each form parses to is given on the [Flan AST
+types](./ast/from-text.md) page. `identifier`,
 [`string`](../../src/flan-system/skeletons/core/base/String.flan#flan-syntax),
 [`int`](../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax), and
 `value` are those of FVAL1's [grammar](../formats/fval1/README.md#grammar), and
 `literal` is any `value`, except that within it the productions below from
 `array` on are Flan's own, in place of FVAL1's: `array`, an array's `element`,
 `hole`, and `indexed` entry, a record's `property`, `pickle`, `formPayload`,
-`message`, `hash`, and `quant`, and `tag`, which in Flan is the tag of a pickle
-and of a hash and a `quant`'s unit, in place of FVAL1's `typeTag` and `tag`. An
-`element`, a `hole`'s count, and a `property`'s value take an `expression`,
-which the `,` or the closing bracket after it ends; a `property`'s key and a
-`pickle`'s tag take a `part`, a parenthesized expression; `property` also takes
-`"delete"` as its value, a `delete` entry; `element` and `property` each also
-take a `spread`; and `formPayload`, a pickle's payload, takes an `expression`
-between its parentheses.
+`message`, `hash`, `quant`, and `char`, and `tag`, which in Flan is the tag of a
+pickle and of a hash and a `quant`'s unit, in place of FVAL1's `typeTag` and
+`tag`. An `element`, a `hole`'s count, and a `property`'s value take an
+`expression`, which the `,` or the closing bracket after it ends; a `property`'s
+key and a `pickle`'s tag take a `part`, a parenthesized expression; `property`
+also takes `"delete"` as its value, a `delete` entry; `element` and `property`
+each also take a `spread`; and `formPayload`, a pickle's payload, takes an
+`expression` between its parentheses.
 
 What Flan adds to each type's literal, and what each of its positions takes, is
 on the type's page, under "Flan syntax":
 [`array`](../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax),
 [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan#flan-syntax),
 [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan#flan-syntax),
+[`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax),
 [`float`](../../src/flan-system/skeletons/core/base/Float.flan#flan-syntax),
 [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax),
 [`int`](../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax),
@@ -210,6 +211,7 @@ message        ::= "#." (memberName | part) "(" args? ")"
 hash           ::= "#" base "[" tag ":" byteDigits "]"
                  | "#" "hash" "[" (tag | part) ":" expression "]"
 quant          ::= "#" "quant" "(" (tag | part) ":" expression ")"
+char           ::= "#" "char" "(" expression ")"
 tag            ::= (component ".")* component ("@" version)? | string
 ```
 
@@ -218,67 +220,56 @@ calls, is on [desugaring](./desugaring.md).
 
 An `expression` with a `?` is a
 [conditional](./operators.md#the-conditional-operator), defined as an `if`,
-whose test is
-an `operatorExpr` and whose other two parts are `expression`s, neither of them a
-`guardCheck` but in parentheses, which makes it bind loosest and join from the
-right. A `guardCheck` is a whole
+whose test is an `operatorExpr` and whose other two parts are `expression`s,
+neither of them a `guardCheck` but in parentheses, which makes it bind loosest
+and join from the right. A `guardCheck` is a whole
 [`expression`](./operators.md#guard-checks-and-operators), and no `operand`. An
-`operatorExpr` with a `??` is a
-[`void` wrangler](./operators.md#the-void-wrangler), which is core syntax and
-has no other
-form. A `?` after a `postfixed` is the conditional's when the token after
-it can begin an `operand`, and otherwise the presence test of
-`postfixed "?"`; `??` is one token, so a test of a test is written with a
-space or parentheses (`a? ?`, `(a?)?`). In each `"?" operand` (a
-`result`, an `assignment`'s value, an `arg`, a `keywordArg`'s value, an
-`element`, an `indexed` entry's value, a `property`'s value, or a
-`templateHole`'s), the `operand` stands alone, so that a binary operator or
-a conditional there needs parentheses; it is in a position which
-[accepts `void`](./evaluation.md#producing-void). In a slice form,
-each `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are
-each one token, and a number takes a `.` only where a digit directly
-follows it (see [the slice
-forms](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
-A `comparison` has one
-[comparison operator](./operators.md#comparison-operators), and none follows its
-second
-`operand` (but a [boolean operator](./operators.md#boolean-operators) may,
-making the
-comparison a `conjunct`); `instanceof` is one of the comparison
-operators. A `logical` has at least one `&&` or `||`, `&&`
-binding tighter, each joining from the left; `&&` and `||` are each one
-token. Each `comparisonOp` and `prefixOp` is one token, and a `!`
-directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at least
-one [arithmetic operator](./operators.md#arithmetic-operators), whose operators
-of one
-level join from the left, but for `**`, which joins from the right; the
-`postfixed` before a `**` is not a number written with a sign, and `**` is
-one token. A `bitwise` has at least one
-[bitwise operator](./operators.md#bitwise-operators) (so it is not a lone
-`operand`),
-each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
-one token, the longest that matches (`&&` and `||` before `&` and `|`,
-`<<` before `<=` and `<`, `>>` before `>=` and `>`, and a `compoundOp`
-before the operator it begins with). A `coercion` has at
-least one `as`, each joining from the left. `as` and `instanceof` are
-reserved words, and no `operand`. A `+` or `-` directly
-after the end of an `operand`
-is the binary operator; otherwise, directly before a digit or the word
-`infinity` or `nan`, it is the sign of a number, part of its token, and not
-a `prefixOp`. A `key` ends at the `]`
-after it, and each `arg` at the `,` or the `)` after it. A `*` after a
-call's `(` begins the
-[application of a
+`operatorExpr` with a `??` is a [`void`
+wrangler](./operators.md#the-void-wrangler), which is core syntax and has no
+other form. A `?` after a `postfixed` is the conditional's when the token after
+it can begin an `operand`, and otherwise the presence test of `postfixed "?"`;
+`??` is one token, so a test of a test is written with a space or parentheses
+(`a? ?`, `(a?)?`). In each `"?" operand` (a `result`, an `assignment`'s value,
+an `arg`, a `keywordArg`'s value, an `element`, an `indexed` entry's value, a
+`property`'s value, or a `templateHole`'s), the `operand` stands alone, so that
+a binary operator or a conditional there needs parentheses; it is in a position
+which [accepts `void`](./evaluation.md#producing-void). In a slice form, each
+`key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are each one
+token, and a number takes a `.` only where a digit directly follows it (see [the
+slice
+forms](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls)). A
+`comparison` has one [comparison operator](./operators.md#comparison-operators),
+and none follows its second `operand` (but a [boolean
+operator](./operators.md#boolean-operators) may, making the comparison a
+`conjunct`); `instanceof` is one of the comparison operators. A `logical` has at
+least one `&&` or `||`, `&&` binding tighter, each joining from the left; `&&`
+and `||` are each one token. Each `comparisonOp` and `prefixOp` is one token,
+and a `!` directly followed by `=` is the `comparisonOp` `!=`. A `sum` has at
+least one [arithmetic operator](./operators.md#arithmetic-operators), whose
+operators of one level join from the left, but for `**`, which joins from the
+right; the `postfixed` before a `**` is not a number written with a sign, and
+`**` is one token. A `bitwise` has at least one [bitwise
+operator](./operators.md#bitwise-operators) (so it is not a lone `operand`),
+each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each one
+token, the longest that matches (`&&` and `||` before `&` and `|`, `<<` before
+`<=` and `<`, `>>` before `>=` and `>`, and a `compoundOp` before the operator
+it begins with). A `coercion` has at least one `as`, each joining from the left.
+`as` and `instanceof` are reserved words, and no `operand`. A `+` or `-`
+directly after the end of an `operand` is the binary operator; otherwise,
+directly before a digit or the word `infinity` or `nan`, it is the sign of a
+number, part of its token, and not a `prefixOp`. A `key` ends at the `]` after
+it, and each `arg` at the `,` or the `)` after it. A `*` after a call's `(`
+begins the [application of a
 message](../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message),
 whose message is the call's only argument; no other `args` (a method call's, a
 `new`'s, a `superRef`'s, or a message's) take one. An `arg` which begins with a
 `part` followed by a `:` is a `keywordArg`. Here `recordKey`, `component`,
-`version`, `base`, and `byteDigits` are FVAL1's, and so is `record`,
-made of the `property` above. An `indexed` entry's `int` is an `int` literal
-that is not negative. As in FVAL1, a pickle's tag, a `base`, and the words
-`quant` and `hash` immediately follow the `#`. A hole's count which is an `int` literal by
-itself is a literal count. A message's `.` immediately follows its `#`, and its
-`memberName` or `part` the `.`; a `#` followed by `..` begins no message. A
+`version`, `base`, and `byteDigits` are FVAL1's, and so is `record`, made of the
+`property` above. An `indexed` entry's `int` is an `int` literal that is not
+negative. As in FVAL1, a pickle's tag, a `base`, and the words `quant`, `hash`,
+and `char` immediately follow the `#`. A hole's count which is an `int` literal
+by itself is a literal count. A message's `.` immediately follows its `#`, and
+its `memberName` or `part` the `.`; a `#` followed by `..` begins no message. A
 message is never a value, but a computed value, whatever its arguments. Which
 `literal`s are values and which are computed values is as the
 [expressions](./expressions.md#expressions) section states.

@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricRecord, FabricSymbol
+  BaseFabricValue, FabricArray, FabricChar, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { Call, FlanAst, Intrinsics, Literal, VarRef } from '@this/flan-ast';
@@ -52,29 +53,28 @@ import { WithoutItem } from '#p/WithoutItem';
  * Parser for Flan's value grammar, the literals of an expression, per the
  * manual's Flan page: FVAL1's value grammar ({@link BaseValueParser}'s
  * productions) with three extensions. The broad tag forms, which are syntax
- * errors in FVAL1, are admitted: a pickle or hash tag may be any string
- * literal (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
- * optional version of at least 1, including those the tag syntax leaves out
+ * errors in FVAL1, are admitted: a pickle or hash tag may be any string literal
+ * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an optional
+ * version of at least 1, including those the tag syntax leaves out
  * (`com.example.Draft`, `a.b`), except that an unquoted pickle tag that is a
  * single identifier with no version (`#widget`) is a syntax error
- * (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an expression
- * is admitted at each value position of a compound literal: written as it
- * stands at an array element, a record value, or a hole count, wherever it is
- * anything other than a literal value by itself; and in parentheses at a
- * record key, a pickle tag, or a `quant`'s unit, where a word is a literal key
- * or tag. After the `:` of a `quant` is an expression too; and there is a form
- * `#hash[<tag>: <expression>]`, a `hash` of a tag, or an expression in
- * parentheses, and of a `blob`. The
- * parentheses of the payload of a pickle, `#<tag>(...)`, hold an
- * expression rather than a value: one which is a plain literal is that value,
- * and any other is the expression. Parentheses are syntax only: an
- * expression in them is the expression's own node, with its own span. And a
- * record entry's value may be `delete`, `{ <key>: delete }`, meaning the
- * record is without that key. And an array element or a record entry may be a
- * spread, `...` and an expression. A compound literal with any of these is
- * the calls it desugars to (see {@link #_impl_construct}). There is no document
- * level here: an expression reads its literals one value at a time, and
- * never takes a format prefix.
+ * (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an expression is
+ * admitted at each value position of a compound literal: written as it stands
+ * at an array element, a record value, or a hole count, wherever it is anything
+ * other than a literal value by itself; and in parentheses at a record key, a
+ * pickle tag, or a `quant`'s unit, where a word is a literal key or tag. After
+ * the `:` of a `quant`, and in the parentheses of a `char`, is an expression
+ * too; and there is a form `#hash[<tag>: <expression>]`, a `hash` of a tag, or
+ * an expression in parentheses, and of a `blob`. The parentheses of the payload
+ * of a pickle, `#<tag>(...)`, hold an expression rather than a value: one which
+ * is a plain literal is that value, and any other is the expression.
+ * Parentheses are syntax only: an expression in them is the expression's own
+ * node, with its own span. And a record entry's value may be `delete`,
+ * `{ <key>: delete }`, meaning the record is without that key. And an array
+ * element or a record entry may be a spread, `...` and an expression. A
+ * compound literal with any of these is the calls it desugars to (see
+ * {@link #_impl_construct}). There is no document level here: an expression
+ * reads its literals one value at a time, and never takes a format prefix.
  *
  * The expression grammar itself is a subclass's, which reads the expression
  * inside parentheses ({@link #_impl_parseExpression}) and the one at
@@ -299,11 +299,11 @@ export class LanguageValueParser extends BaseValueParser {
   /**
    * Makes the node for a compound literal from the parts the base class hands
    * over, with a span for it and for each node in it which the base class's
-   * positions give one to. A pickle is a call of the intrinsics object's
-   * method `pickleFrom` with its tag and payload, and a `quant` and a `hash`
-   * are such calls of `quantFrom` and `hashFrom`. An array and a record are
-   * the calls they desugar to (see {@link #_prot_arrayNodeOf} and
-   * {@link #recordNodeOf}).
+   * positions give one to. A pickle is a call of the intrinsics object's method
+   * `pickleFrom` with its tag and payload, a `quant` and a `hash` are such
+   * calls of `quantFrom` and `hashFrom`, and a `char` is one of `charFrom` with
+   * its content. An array and a record are the calls they desugar to (see
+   * {@link #_prot_arrayNodeOf} and {@link #recordNodeOf}).
    *
    * @override
    * @param {string} type The type.
@@ -348,11 +348,12 @@ export class LanguageValueParser extends BaseValueParser {
       }
 
       default: {
-        // One of two parts: a `pickle`, a `quant`, or a `hash`.
+        // One of two parts, a `pickle`, a `quant`, or a `hash`; or of one, a
+        // `char`.
         const nodes  = parts.map((part) =>
           LanguageValueParser.#nodeOf(part, nextSpan()));
         const method = /** @type {string} */ (
-          LanguageValueParser.#PAIR_METHODS.get(type));
+          LanguageValueParser.#FORM_METHODS.get(type));
 
         return new NodeBox(Call.of(Intrinsics.of(), method, nodes, span));
       }
@@ -591,35 +592,28 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * Parses what comes after the `:` of a `quant` or of a `hash` in the form
-   * `#hash[...]`: an expression. One which is a literal by itself, of a value
-   * which the type takes there (a number, or a `blob`), is that value, where
-   * the whole may be a value; any other is the expression, whose node has its
-   * own span.
+   * `#hash[...]`, or after the `(` of a `char`: an expression. One which is a
+   * literal by itself, of a value which the type takes there (a number, or a
+   * `blob`), is that value, where the whole may be a value; and for a `char`,
+   * one which is a literal of a string of one code point, or of an `int` which
+   * is one, is the `char`. Any other is the expression, whose node has its own
+   * span.
    *
    * @override
-   * @param {string} type The type: `quant` or `hash`.
+   * @param {string} type The type: `quant`, `hash`, or `char`.
    * @param {boolean} isComputed Whether the whole is a computed value whatever
    *   this is.
    * @returns {BaseFabricValue|NodeBox} The value, or the expression in a box.
    */
   _impl_parseSecond(type, isComputed) {
-    const isQuant    = (type === 'quant');
-    const expression = isQuant
-      ? this._impl_parseExpression()
-      : this._impl_parseBracketExpression();
+    const expression = (type === 'hash')
+      ? this._impl_parseBracketExpression()
+      : this._impl_parseExpression();
+    const value      = (!isComputed && (expression instanceof Literal))
+      ? LanguageValueParser.#secondOfElseNull(type, expression.value)
+      : null;
 
-    if (!isComputed && (expression instanceof Literal)) {
-      const value   = expression.value;
-      const isTaken = isQuant
-        ? LanguageValueParser.#NUMBER_TYPES.has(value.typeName)
-        : (value.typeName === 'blob');
-
-      if (isTaken) {
-        return value;
-      }
-    }
-
-    return new NodeBox(expression);
+    return value ?? new NodeBox(expression);
   }
 
   /**
@@ -1218,10 +1212,11 @@ export class LanguageValueParser extends BaseValueParser {
 
   /**
    * @type {ReadonlyMap<string, string>} The name of the intrinsics object's
-   * method which a pickle, a `quant`, or a `hash` which is not a literal
-   * desugars to a call of, by its type.
+   * method which a `char`, a `hash`, a pickle, or a `quant` which is not a
+   * literal desugars to a call of, by its type.
    */
-  static #PAIR_METHODS = new Map([
+  static #FORM_METHODS = new Map([
+    ['char',   'charFrom'],
     ['hash',   'hashFrom'],
     ['pickle', 'pickleFrom'],
     ['quant',  'quantFrom']
@@ -1421,6 +1416,40 @@ export class LanguageValueParser extends BaseValueParser {
     }
 
     return (part instanceof BaseFabricValue) ? Literal.of(part, span) : part;
+  }
+
+  /**
+   * Gets what a literal by itself after the `:` of a `quant` or of a `hash` in
+   * the form `#hash[...]`, or after the `(` of a `char`, gives the whole (see
+   * {@link #_impl_parseSecond}).
+   *
+   * @param {string} type The type: `quant`, `hash`, or `char`.
+   * @param {BaseFabricValue} value The literal's value.
+   * @returns {?BaseFabricValue} The value which the whole takes there, or for a
+   *   `char`, the `char`; or `null` if it does not take this one.
+   */
+  static #secondOfElseNull(type, value) {
+    switch (type) {
+      case 'char': {
+        if (value instanceof FabricString) {
+          return FabricChar.fromTextElseNull(value.text);
+        }
+
+        return (value instanceof FabricInt)
+          ? FabricChar.fromIntElseNull(value.value)
+          : null;
+      }
+
+      case 'quant': {
+        return LanguageValueParser.#NUMBER_TYPES.has(value.typeName)
+          ? value
+          : null;
+      }
+
+      default: {
+        return (value.typeName === 'blob') ? value : null;
+      }
+    }
   }
 
   static {

@@ -1,0 +1,195 @@
+#
+# Arithmetic on `char`s: a `char` and an `int` give the `char` that far along
+# the code points, and two `char`s give how far apart they are.
+#
+
+$ fvi --no-read --write-format=compact '[#char("a") + 1, #char("a") + 0, #char("b") + -1, #char("b") - 1, #char("a") - -1]'
+[#char("b"),#char("a"),#char("a"),#char("a"),#char("b")]
+--
+
+$ fvi --no-read --write-format=compact '[#char("c") - #char("a"), #char("a") - #char("c"), #char("a") - #char("a"), #char(0x10ffff) - #char(0)]'
+[2,-2,0,1114111]
+--
+
+$ fvi --no-read --write-format=compact 'const c = #char("a"); [c + 1 + 2, c + 5 - 2, c + 2 - c, c + (2 * 3)]'
+[#char("d"),#char("d"),2,#char("g")]
+--
+
+$ flan --eval 'let c = #char("a"); c += 2; c -= 1; => c'
+#char("b")
+--
+
+#
+# From one end of the code points to the other, halves of surrogate pairs among
+# them.
+#
+
+$ fvi --no-read --write-format=compact '[#char(0) + 0x10ffff, #char(0x10ffff) - 0x10ffff, #char(0xd7ff) + 1, #char(0xe000) - 1, #char(0xffff) + 1]'
+[#char("􏿿"),#char("\u{0}"),#char("\u{d800}"),#char("\u{dfff}"),#char("𐀀")]
+--
+
+$ flan --eval '#char(0x10ffff) + 1'
+--
+stderr:
+(program):1:1-19: Code point out of range: `1114112`.
+--
+exit 1
+
+$ flan --eval '#char(0) - 1'
+--
+stderr:
+(program):1:1-12: Code point out of range: `-1`.
+--
+exit 1
+
+$ flan --eval '#char("a") + 0x110000'
+--
+stderr:
+(program):1:1-21: Code point out of range: `1114209`.
+--
+exit 1
+
+$ flan --eval '#char("a") - 2 ** 70'
+--
+stderr:
+(program):1:1-20: Code point out of range: `-1180591620717411303327`.
+--
+exit 1
+
+$ flan --eval '#char("a") + -(2 ** 70)'
+--
+stderr:
+(program):1:1-23: Code point out of range: `-1180591620717411303327`.
+--
+exit 1
+
+#
+# All else is an error: an `int` is never first, two `char`s have no sum, and
+# nothing is converted.
+#
+
+$ flan --eval '1 + #char("a")'
+--
+stderr:
+(program):1:1-14: Cannot add a value of class `Int` and one of class `Char`.
+--
+exit 1
+
+$ flan --eval '1 - #char("a")'
+--
+stderr:
+(program):1:1-14: Cannot subtract a value of class `Int` and one of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") + #char("b")'
+--
+stderr:
+(program):1:1-23: Cannot add a value of class `Char` and one of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") + 1.0'
+--
+stderr:
+(program):1:1-16: Cannot add a value of class `Char` and one of class `Float`.
+--
+exit 1
+
+$ flan --eval '#char("a") - 1.0'
+--
+stderr:
+(program):1:1-16: Cannot subtract a value of class `Char` and one of class `Float`.
+--
+exit 1
+
+$ flan --eval '#char("a") + "b"'
+--
+stderr:
+(program):1:1-16: Cannot add a value of class `Char` and one of class `String`.
+--
+exit 1
+
+$ flan --eval '#char("a") - "a"'
+--
+stderr:
+(program):1:1-16: Cannot subtract a value of class `Char` and one of class `String`.
+--
+exit 1
+
+$ flan --eval '"a" + #char("b")'
+--
+stderr:
+(program):1:1-16: Cannot call `."op +"()` on a value of class `String`.
+--
+exit 1
+
+$ flan --eval '1.0 + #char("a")'
+--
+stderr:
+(program):1:1-16: Cannot add a value of class `Float` and one of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") * 2'
+--
+stderr:
+(program):1:1-14: Cannot call `."op *"()` on a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") / 2'
+--
+stderr:
+(program):1:1-14: Cannot call `."op /"()` on a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") % 2'
+--
+stderr:
+(program):1:1-14: Cannot call `."op %"()` on a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") ** 2'
+--
+stderr:
+(program):1:1-15: Cannot call `."op **"()` on a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") << 1'
+--
+stderr:
+(program):1:1-15: Cannot call `."op <<"()` on a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '#char("a") | 1'
+--
+stderr:
+(program):1:1-14: Cannot call `."op |"()` on a value of class `Char`.
+--
+exit 1
+
+$ flan --eval '(-#char("a"))'
+--
+stderr:
+(program):1:2-12: Method `."op -"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ flan --eval '(+#char("a"))'
+--
+stderr:
+(program):1:2-12: Method `."op +"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ flan --eval '~#char("a")'
+--
+stderr:
+(program):1:1-11: Cannot call `."op ~"()` on a value of class `Char`.
+--
+exit 1

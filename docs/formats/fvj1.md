@@ -296,16 +296,17 @@ units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semanti
 and its value is an `int`. A pickle under a standard pickle tag can be written
 only if its payload is one the [tag takes](../flan/standard-pickle-tags.md).
 Writing any other pickle, hash, or `quant` (or a value containing one) is a
-[runtime error](../flan/errors.md#fvj1-encoding-errors). So `#EpochDay@1(7)`, a
-pickle, is an error to write, since FVJ1's `EpochDay@1` is the form of
-`#quant(epochDay: 7)`, and FVJ1 never reads a pickle under that tag. A pickle
-FVAL1 can write, FVJ1 can too if it can write the payload, but for those cases:
-`#com.example.Widget@2(1.0)` is written as `fvj1:{"/com.example.Widget@2":1}`,
-and `#quote@1(1.0)` as `fvj1:{"/quote@1":1}`, a type tag rather than the escape.
-A tag outside the rule is an error: one with no version, such as `widget`, the
-special forms' names, and `com.example.Draft`, and one which only the quoted
-syntax can write. The same goes for a hash: FVJ1 writes one exactly when FVAL1
-can.
+[runtime error](../flan/errors.md#fvj1-encoding-errors), and so is writing any
+[`char`](../../src/flan-system/skeletons/core/base/Char.flan), which the wire
+format has no type for. So `#EpochDay@1(7)`, a pickle, is an error to write,
+since FVJ1's `EpochDay@1` is the form of `#quant(epochDay: 7)`, and FVJ1 never
+reads a pickle under that tag. A pickle FVAL1 can write, FVJ1 can too if it can
+write the payload, but for those cases: `#com.example.Widget@2(1.0)` is written
+as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.0)` as
+`fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule
+is an error: one with no version, such as `widget`, the special forms' names,
+and `com.example.Draft`, and one which only the quoted syntax can write. The
+same goes for a hash: FVJ1 writes one exactly when FVAL1 can.
 
 ## References
 

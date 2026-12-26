@@ -2,13 +2,18 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 import { Class } from core:base
+import { union } from core:guards
+
+const CharOrFloat = union(Char, Float)
 
 ---
 An `int`, an integer with no fixed width, of up to 2^19 bits.
 
 A program writes one as a literal, such as `42`, `-1_000`, or `0xff`, or
 converts a `float` with no fractional part to one, as
-[`4.0 as Int`](./Float.flan#coercion-operator-x-as-c) does.
+[`4.0 as Int`](./Float.flan#coercion-operator-x-as-c) does, or a `char` to its
+code point's number, as [`#char("a") as
+Int`](./Char.flan#coercion-operator-x-as-c) does.
 
 ## Overview and semantics
 
@@ -383,12 +388,14 @@ export final class Int extends Value {
   }
 
   ---
-  Converts the value to a `float`, exactly. The [coercion
+  Converts the value to a `float`, exactly, or to the [`char`](./Char.flan)
+  whose code point has it for a number. The [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  calls this, as `x as Float`.
+  calls this, as `x as Float` and `x as Char`.
 
   Every `int` from `-(2 ** 53)` through `2 ** 53` converts, and beyond them only
-  some do. One which a `float` cannot hold exactly is an error.
+  some do. One which a `float` cannot hold exactly is an error, and so is one
+  which is no code point, for `as Char`.
 
   ```console
   $ flan
@@ -396,14 +403,18 @@ export final class Int extends Value {
   5.0
   > 9007199254740993 as Float
   (entry #2):1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+  > 97 as Char
+  #char("a")
+  > -1 as Char
+  (entry #4):1:1-10: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
   ```
 
   * args:
     * target: The class to convert to.
-  * returns: Where `target` is `Float`, the `float`. Otherwise `void`, which is
-    no answer.
+  * returns: Where `target` is `Float`, the `float`, and where it is `Char`, the
+    `char`. Otherwise `void`, which is no answer.
   ---
-  public "op as"(unused target :: Class) :: ?Float {
+  public "op as"(unused target :: Class) :: ?CharOrFloat {
     throw #core.DocSkeleton@1 {}
   }
 

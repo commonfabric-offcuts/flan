@@ -1,0 +1,8 @@
+import { fval1 } from core:dataFormats
+
+const a = #char(
+  "a"
+)
+const b = #char("b")
+
+fval1.write(stdout, [a, b], layout: @compact)

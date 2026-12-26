@@ -38,6 +38,7 @@ pub const UNIVERSAL_PRELUDE_CLASS_NAMES: &[&str] = &[
     "Array",
     "Blob",
     "Boolean",
+    "Char",
     "Float",
     "Hash",
     "Int",

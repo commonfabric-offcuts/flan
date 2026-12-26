@@ -188,6 +188,8 @@ export class Fvj1Writer {
         return;
       }
 
+      // The format has no form for a `char`, though it is data.
+      case 'char':
       case 'iota':
       case 'object': {
         throw FlanRuntimeError.fvj1CannotWriteClass(value.className);

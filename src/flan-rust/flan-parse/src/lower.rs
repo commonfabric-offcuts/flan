@@ -38,6 +38,7 @@ pub const UNIVERSAL_PRELUDE_CLASS_NAMES: &[&str] = &[
     "Array",
     "Blob",
     "Boolean",
+    "Char",
     "Float",
     "Hash",
     "Int",
@@ -798,6 +799,9 @@ enum LowerWork<'a> {
         static_tag: Option<(FlanStringAtom, Option<Span>)>,
         span: Option<Span>,
     },
+    FinishChar {
+        span: Option<Span>,
+    },
     FinishArray {
         items_meta: Vec<ArrayItemMeta>,
         span: Option<Span>,
@@ -1267,6 +1271,16 @@ impl Lowerer {
                         CoreExpr::Intrinsics,
                         FlanStringAtom::from(method),
                         vec![tag_expr, payload],
+                        span,
+                    ));
+                }
+
+                LowerWork::FinishChar { span } => {
+                    let content = self.expr_results.pop().expect("char content");
+                    self.expr_results.push(call_of(
+                        CoreExpr::Intrinsics,
+                        FlanStringAtom::from("charFrom"),
+                        vec![content],
                         span,
                     ));
                 }
@@ -1968,6 +1982,12 @@ impl Lowerer {
                 if let Some(te) = tag_expr {
                     work.push(LowerWork::Expr(te));
                 }
+            }
+            Expr::Char { content, span } => {
+                work.push(LowerWork::FinishChar {
+                    span: opt_span(span),
+                });
+                work.push(LowerWork::Expr(content));
             }
             Expr::Array { items, span } => {
                 let mut items_meta = Vec::with_capacity(items.len());

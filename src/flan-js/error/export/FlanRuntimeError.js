@@ -538,8 +538,8 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A template hole with the directive `quote` whose value is not a
-   * `string`.
+   * A template hole with the directive `quote` whose value is neither a
+   * `string` nor a `char`.
    *
    * @param {string} className The name of the value's class.
    * @param {number} templateHole Which of the template's holes it is
@@ -637,6 +637,28 @@ export class FlanRuntimeError extends FlanError {
    */
   static negativeExponent(exponent) {
     return FlanRuntimeError.ofProblem('NegativeExponent', { exponent });
+  }
+
+  /**
+   * A `char` made of a `string` which is not one code point (see
+   * `FlanSyntaxError.charWrongLength()`, whose text this is).
+   *
+   * @param {number} length How many code points the string has.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static charWrongLength(length) {
+    return FlanRuntimeError.ofProblem('CharWrongLength', { length });
+  }
+
+  /**
+   * An `int` which is no code point, where one is wanted: what a `char` is made
+   * of, or the result of an operator on one.
+   *
+   * @param {bigint} value The `int`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static codePointOutOfRange(value) {
+    return FlanRuntimeError.ofProblem('CodePointOutOfRange', { value });
   }
 
   /**

@@ -2,6 +2,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricChar } from '#x/FabricChar';
 
 /** @typedef {import('#x/FabricString').FabricString} FabricString */
 
@@ -70,15 +71,21 @@ export class FabricSymbol extends BaseFabricValue {
   /**
    * The method `op as`, a symbol's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the symbol's string, as the getter
-   * `string` gives it. Any other target is no answer.
+   * `string` gives it, or the `char` which is the whole of that. Any other
+   * target is no answer.
    *
    * @param {BaseFabricValue} cls The target.
-   * @returns {?FabricString} The string, or `null` (`void`) for no answer.
+   * @returns {?(FabricChar|FabricString)} The converted value, or `null`
+   *   (`void`) for no answer.
+   * @throws {FlanRuntimeError} Thrown if the target is the class of `char` but
+   *   this symbol's string is not one code point.
    */
   ['_model_op as'](cls) {
-    return (BaseFabricValue.typeNameOfClassElseNull(cls) === 'string')
-      ? this['_model_get string']()
-      : null;
+    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+      case 'char':   return FabricChar.forAs(this, this.#string);
+      case 'string': return this['_model_get string']();
+      default:       return null;
+    }
   }
 
   //

@@ -2530,7 +2530,12 @@ pub(super) fn rewrite_all_state_refs(
                             stack.push(MutWork::Expr(n.as_mut()));
                         }
                     }
-                    Expr::Unary { operand, .. } => stack.push(MutWork::Expr(operand.as_mut())),
+                    Expr::Char {
+                        content: operand, ..
+                    }
+                    | Expr::Unary { operand, .. } => {
+                        stack.push(MutWork::Expr(operand.as_mut()));
+                    }
                     Expr::Binary { left, right, .. } => {
                         stack.push(MutWork::Expr(right.as_mut()));
                         stack.push(MutWork::Expr(left.as_mut()));
@@ -2767,7 +2772,10 @@ fn push_expr_children<'a, T>(
                 stack.push(wrap(e));
             }
         }
-        Expr::Unary { operand, .. }
+        Expr::Char {
+            content: operand, ..
+        }
+        | Expr::Unary { operand, .. }
         | Expr::IsPresent { expr: operand, .. }
         | Expr::GuardCheck { expr: operand, .. } => {
             stack.push(wrap(operand));

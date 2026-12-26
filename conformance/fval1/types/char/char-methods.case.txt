@@ -1,0 +1,141 @@
+#
+# Methods on `char` values, and what a `char` does not have.
+#
+
+value-1.fval:
+#char("a")
+--
+
+value-2.fval:
+#char("\u{d800}")
+--
+
+$ fvi --write-format=compact 'it.class.name; it instanceof Value; it as Int; it as String; it as Symbol' \
+  < value-1.fval
+@Char
+true
+97
+"a"
+@a
+--
+
+$ fvi --write-format=compact 'it as Int; it as String; it as Symbol; it as Char; it as Value' < value-2.fval
+55296
+"\u{d800}"
+@"\u{d800}"
+#char("\u{d800}")
+#char("\u{d800}")
+--
+
+$ fvi --write-format=compact 'it + 1; it - 1; it - it; it."op +"(2); it."op -"(it)' < value-1.fval
+#char("b")
+#char("`")
+0
+#char("c")
+0
+--
+
+$ fvi 'it.length' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-9: Cannot get `.length` of a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it.size' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-7: Cannot get `.size` of a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it.string' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-9: Cannot get `.string` of a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it.value' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-8: Cannot get `.value` of a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it.displayWidth' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-15: Cannot get `.displayWidth` of a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it[0]' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-5: Cannot index a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it[0..1]' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-8: Cannot slice a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it.append("b")' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-14: Cannot call `.append()` on a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it.keys()' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-9: Cannot call `.keys()` on a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it * 2' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-6: Cannot call `."op *"()` on a value of class `Char`.
+--
+exit 1
+
+$ fvi 'it & 1' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-6: Cannot call `."op &"()` on a value of class `Char`.
+--
+exit 1
+
+$ fvi '!it' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-3: Cannot call `."op !"()` on a value of class `Char`.
+--
+exit 1
+
+$ fvi '(-it)' < value-1.fval
+--
+stderr:
+(stdin): (program):1:2-4: Method `."op -"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi '+it' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-3: Method `."op +"()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi 'it()' < value-1.fval
+--
+stderr:
+(stdin): (program):1:1-4: Cannot call a value of class `Char`.
+--
+exit 1

@@ -217,10 +217,13 @@ they build:
   [`.pickleFrom()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
 * A [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)
   with anything but a literal unit and a literal number is, likewise,
-  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>, and a
+  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>; a
   [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
   with anything but a literal tag and a literal `blob` is
-  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>.
+  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>; and a
+  [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax) with
+  anything but a literal which is one code point is
+  <code>intrinsics.charFrom(<i>content</i>)</code>.
 * A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
   whose name is computed or whose arguments are not plain (see [the

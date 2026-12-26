@@ -936,8 +936,8 @@ pub struct ThrowExpr {
 /// A Flan expression.
 pub enum Expr {
     /// A pre-parsed data literal (`null`, `undefined`, `boolean`, `int`,
-    /// `float`, `string`, `symbol`, `blob`, `hash`, `quant`, or pure compound
-    /// literal).
+    /// `float`, `char`, `string`, `symbol`, `blob`, `hash`, `quant`, or pure
+    /// compound literal).
     Literal {
         /// The literal value.
         value: Value,
@@ -987,6 +987,13 @@ pub enum Expr {
         tag: PickleTag,
         /// Value expression.
         value: Box<Expr>,
+        /// Span in source.
+        span: Span,
+    },
+    /// A computed `#char(expr)` form.
+    Char {
+        /// Content expression.
+        content: Box<Expr>,
         /// Span in source.
         span: Span,
     },
@@ -1184,6 +1191,7 @@ impl Expr {
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
             | Self::PairForm { span, .. }
+            | Self::Char { span, .. }
             | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
@@ -1219,6 +1227,7 @@ impl Expr {
             | Self::Record { span, .. }
             | Self::Pickle { span, .. }
             | Self::PairForm { span, .. }
+            | Self::Char { span, .. }
             | Self::MessageLiteral { span, .. }
             | Self::Unary { span, .. }
             | Self::Binary { span, .. }
@@ -1394,7 +1403,10 @@ fn take_expr_children(expr: &mut Expr, stack: &mut Vec<Expr>) {
                 take_call_arg_children(arg, stack);
             }
         }
-        Expr::Unary { operand, .. } => {
+        Expr::Char {
+            content: operand, ..
+        }
+        | Expr::Unary { operand, .. } => {
             stack.push(mem::replace(operand.as_mut(), dummy_expr()));
         }
         Expr::Binary { left, right, .. } => {

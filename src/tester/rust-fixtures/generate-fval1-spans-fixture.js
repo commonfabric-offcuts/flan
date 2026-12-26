@@ -17,7 +17,7 @@ import { argv, exit, stdout } from 'node:process';
 import { pathToFileURL } from 'node:url';
 
 /**
- * Representative FVAL1 values covering all 14 interchange types, escapes,
+ * Representative FVAL1 values covering all 15 interchange types, escapes,
  * sparse arrays, records, pickles, messages, blobs, hashes, and quants.
  *
  * @type {ReadonlyArray<string>}
@@ -45,6 +45,9 @@ const INPUTS = [
   '#0x[000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20212223]',
   '#base64[fid1:AQIDBA]',
   '#base64[sha256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA]',
+  '#char("a")',
+  '#char("\\n")',
+  '#char("\\u{d83d}")',
   '#quant(ms: 100)',
   '#quant(sec: -1.5)',
   '[]',

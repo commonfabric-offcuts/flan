@@ -1,0 +1,8 @@
+import { fval1 } from core:dataFormats
+
+const c    = #char("\n")
+const code = #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Literal@1 { value: [c] }
+}
+
+fval1.write(stdout, vats.make(code).init(), layout: @compact)

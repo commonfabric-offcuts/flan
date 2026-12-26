@@ -392,7 +392,8 @@ _what_ is one of the following, each used in the situation it describes:
   * `` `(`, `[`, or `{` `` -- after a pickle tag, where the payload
     begins.
   * `` `)` `` -- after the payload in parentheses of a pickle, in FVAL1, and
-    after the value of a `quant` (`#quant(si.meter@1: 1 2)`). (In a program,
+    after the value of a `quant` (`#quant(si.meter@1: 1 2)`) or what is in the
+    parentheses of a `char` (`#char("a" "b")`). (In a program,
     those parentheses hold an expression, which ends as a parenthesized
     expression does, with `` `)` ``.)
   * `` an expression `` -- at the start of an expression, when the
@@ -458,6 +459,8 @@ _what_ is one of the following, each used in the situation it describes:
     expression), and, in FVAL1, the value of a `quant`
     (`#quant(si.meter@1: "1")`, `#quant(si.meter@1: (1))`). (In a program, that
     is an expression.)
+  * ``a string or an `int` `` -- in FVAL1, in the parentheses of a `char`
+    (`#char(1.0)`). (In a program, that is an expression.)
   * `a unit` -- where a `quant`'s unit is required, first inside its
     parentheses.
   * `a record key` -- where a record key is required.
@@ -467,8 +470,8 @@ _what_ is one of the following, each used in the situation it describes:
     tag must immediately follow the `#` (as with the symbol case above).
   * `` `[` `` -- after the base of a `blob` or `hash` value (`#base64(1)`), and,
     in a program, after `#hash` (`#hash(1)`).
-  * `` `(` `` -- after the `#quant` of a `quant` (`#quant {}`), but for a `[`,
-    which has an error of its own, below.
+  * `` `(` `` -- after the `#quant` of a `quant` (`#quant {}`) or the `#char` of
+    a `char`, but for a `[`, which has an error of its own, below.
   * `` `]` `` -- after the `blob` of a `#hash[...]`.
   * `` hex digits, a tag, or `]` `` -- first inside the brackets of a value
     in hex (`#0x[...]`), when what is there begins none of those.
@@ -631,14 +634,14 @@ Each of these is located at the start of the offending token.
   `com.example.Draft`, which Flan reads too, or `widget`, which Flan reports as
   the next entry states. _tag_ is as written, quotes included. A tag malformed
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
-* ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
-  Flan, a `#` followed by an identifier other than
-  `base64`, `hash`, and `quant` (which begin a
-  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) or a
-  [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) in base64, a
-  `hash` of a `blob`, and a
-  [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan)), an
-  unquoted tag of a single component with no version, whatever comes after it:
+* ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In Flan, a
+  `#` followed by an identifier other than `base64`, `char`, `hash`, and `quant`
+  (which begin a [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan)
+  or a [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) in base64,
+  a [`char`](../../src/flan-system/skeletons/core/base/Char.flan), a `hash` of a
+  `blob`, and a
+  [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan)), an unquoted
+  tag of a single component with no version, whatever comes after it:
   `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
   quoted (see
   [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)).
@@ -646,6 +649,17 @@ Each of these is located at the start of the offending token.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
   [tag syntax](./values.md#tags), such as `"x-y"` or `a.b`.
+* ``Cannot use a `[` after `#char`: write `#char(<value>)`.`` -- A
+  [`char`](../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax)
+  whose content is in brackets. Located at the `[`.
+* ``A `char` must be one code point; got a `string` of <length> code points.``
+  -- In FVAL1, a `char` whose string is of none, or of more than one. Located at
+  the string. In a program, the same is the runtime error
+  [`CharWrongLength`](#charwronglength).
+* ``Code point out of range: `<number>`.`` -- In FVAL1, a `char` whose number is
+  less than `0` or more than `0x10ffff`. _number_ is as written. Located at the
+  number. In a program, the same is the runtime error
+  [`CodePointOutOfRange`](#codepointoutofrange).
 * ``Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.`` -- A
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax)
   whose unit and value are in brackets, as a sequence's elements are. Located at
@@ -1219,29 +1233,28 @@ which names its problem) and the compact `debug` form of any other pickle
 make its message from (see [a problem's
 facts](../../src/flan-system/skeletons/core/errors.flan#a-problems-facts)).
 
-**What can be caught**: every `Error` a `throw` throws, and the
-system's errors converted to problems, which are the entries above that
-name their problem (`Its problem is …`), or which [the problems of options and
+**What can be caught**: every `Error` a `throw` throws, and the system's errors
+converted to problems, which are the entries above that name their problem
+(`Its problem is …`), or which [the problems of options and
 I/O](#the-problems-of-options-and-io) list, except those [which end the
-run](#errors-which-end-the-run): the errors of values and calls,
-such as indexing, keys, slices, method and function arguments and their
-counts, keyword arguments, `void` where a value is needed, getters and methods
-a value lacks, unbound and non-variable names, and finished breakers; the
-errors of arithmetic (operands of different classes, division by zero, a
-negative exponent), of comparison (values of different types, `quant`s of
-different units), of conversion and coercion (`as`, and spreads), and of
-templates' holes; the errors of options, of streams and files, of the
-data formats' writing (the encoding errors below), and of hashing; and a
-syntax error which a call raises as the program runs, as a data format's
-`parse` or `read` does (the problem `NotWellFormed`, see [syntax
-errors](#syntax-errors)). The errors which end the run pass through every
-`catch`, by design (see [errors which end the
-run](#errors-which-end-the-run)), as do a program's own syntax and AST
-errors, and the errors found when a program is prepared (an unbound variable
-`fvi` finds first, an import of what is not there), which arise before it
-runs. Those found in a program a vat is made of are errors of the
-[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make)
-call, which the making program can catch.
+run](#errors-which-end-the-run): the errors of values and calls, such as
+indexing, keys, slices, method and function arguments and their counts, keyword
+arguments, `void` where a value is needed, getters and methods a value lacks,
+unbound and non-variable names, and finished breakers; the errors of arithmetic
+(operands of different classes, division by zero, a negative exponent, a sum or
+difference which is no code point), of comparison (values of different types,
+`quant`s of different units), of conversion and coercion (`as`, and spreads),
+and of templates' holes; the errors of options, of streams and files, of the
+data formats' writing (the encoding errors below), and of hashing; and a syntax
+error which a call raises as the program runs, as a data format's `parse` or
+`read` does (the problem `NotWellFormed`, see [syntax errors](#syntax-errors)).
+The errors which end the run pass through every `catch`, by design (see [errors
+which end the run](#errors-which-end-the-run)), as do a program's own syntax and
+AST errors, and the errors found when a program is prepared (an unbound variable
+`fvi` finds first, an import of what is not there), which arise before it runs.
+Those found in a program a vat is made of are errors of the
+[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) call,
+which the making program can catch.
 
 A problem's name for why something failed, and the direction for errors no
 `catch` in a vat can catch (below), follow E's broken references: in E, a
@@ -1387,8 +1400,9 @@ location only when it comes from a method call, such as a data format's `write`:
 ### FVJ1 encoding errors
 
 Writing a value as [FVJ1](../formats/fvj1.md) is a runtime error for a value
-with a tag or a string the format cannot carry, and for a `quant` it has no form
-for. The message has a location only when it comes from a method call:
+with a tag or a string the format cannot carry, for a `char`, and for a `quant`
+it has no form for. The message has a location only when it comes from a method
+call:
 
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](./values.md#tags), as for FVAL1 above.
@@ -1397,9 +1411,10 @@ for. The message has a location only when it comes from a method call:
   formatName :: Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName:
   @fvj1` and `kind: @pickle`.
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An [identity-bearing
-  object](./values.md#identity-bearing-objects), as for FVAL1
-  above. Its problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol,
-  className :: Symbol }`, with `formatName: @fvj1`.
+  object](./values.md#identity-bearing-objects), as for FVAL1 above, or a
+  `char`, which is data but has no form there. Its problem is
+  `core.problem.ClassNotWritable@1 { formatName :: Symbol, className :: Symbol
+  }`, with `formatName: @fvj1`.
 * `Cannot write a string with a split surrogate pair as FVJ1.` -- A string in
   the value has a [split surrogate
   pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
@@ -1474,10 +1489,10 @@ JSON has no form for; nothing is converted (death before confusion). The message
 has a location only when it comes from a method call:
 
 * `` Cannot write a value of class `<class>` as JSON. `` -- The class's values
-  have no JSON form: `Int` (JSON has only floats), `Undefined`, `Symbol`,
-  `Blob`, `Hash`, `Pickle`, `Iota`, and the classes of objects. Its problem is
-  `core.problem.ClassNotWritable@1 { formatName :: Symbol, className ::
-  Symbol }`, with `formatName: @json`.
+  have no JSON form: `Int` (JSON has only floats), `Undefined`, `Char`,
+  `Symbol`, `Blob`, `Hash`, `Pickle`, `Iota`, and the classes of objects. Its
+  problem is `core.problem.ClassNotWritable@1 { formatName :: Symbol, className
+  :: Symbol }`, with `formatName: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
   Its problem is `core.problem.JsonFloatNotWritable@1 { text :: String }`,

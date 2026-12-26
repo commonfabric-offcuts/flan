@@ -17,8 +17,8 @@ types. Its import of any other is on that class's page.
 
 ```
 Any
-├── Value     Array, Blob, Boolean, Float, Hash, Int, Message, Null,
-│             Pickle, Quant, Record, String, Symbol, Undefined
+├── Value     Array, Blob, Boolean, Char, Float, Hash, Int, Message,
+│             Null, Pickle, Quant, Record, String, Symbol, Undefined
 ├── Iota
 └── Object    Breaker, Class, DataFormat (DebugFormat, DebuggerFormat,
               FlanCodeFormat, StringFormat, ValueFormat), Debugger,

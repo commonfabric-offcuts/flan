@@ -1,4 +1,4 @@
-//! Core [`Value`] enum covering all 14 types of the Flan interchange data
+//! Core [`Value`] enum covering all 15 types of the Flan interchange data
 //! model, along with data-model equality (`:==:`), total order (`:<=>:`), and
 //! intra-type comparisons (`==`, `<=>`).
 
@@ -19,7 +19,7 @@ use crate::pickle::{FabricPickle, PickleInner};
 use crate::problem::{MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
 
-/// The 14 types of the Flan interchange data model, ordered in the manual's
+/// The 15 types of the Flan interchange data model, ordered in the manual's
 /// canonical cross-type order (alphabetical by class name).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum ValueType {
@@ -29,6 +29,8 @@ pub enum ValueType {
     Blob,
     /// `Boolean`
     Boolean,
+    /// `Char`
+    Char,
     /// `Float`
     Float,
     /// `Hash`
@@ -60,6 +62,7 @@ impl ValueType {
             Self::Array => "Array",
             Self::Blob => "Blob",
             Self::Boolean => "Boolean",
+            Self::Char => "Char",
             Self::Float => "Float",
             Self::Hash => "Hash",
             Self::Int => "Int",
@@ -163,6 +166,49 @@ impl Deref for FabricSymbol {
     }
 }
 
+/// A validated Flan `char`: one Unicode code point, any surrogate among them.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct FabricChar(u32);
+
+impl FabricChar {
+    /// The greatest code point.
+    pub const MAX: u32 = 0x10_ffff;
+
+    /// Creates a [`FabricChar`] of a code point, or returns `None` if `value` isn't one.
+    pub const fn new(value: u32) -> Option<Self> {
+        if value <= Self::MAX {
+            Some(Self(value))
+        } else {
+            None
+        }
+    }
+
+    /// Creates a [`FabricChar`] of an integer, or returns `None` if it isn't a code point.
+    pub fn from_int(value: &BigInt) -> Option<Self> {
+        Self::new(u32::try_from(value).ok()?)
+    }
+
+    /// Creates a [`FabricChar`] of the whole of a text, or returns `None` if that isn't one code
+    /// point.
+    pub fn from_text(text: &FlanString) -> Option<Self> {
+        if text.code_point_len() == 1 {
+            Self::new(text.code_point_at(0)?)
+        } else {
+            None
+        }
+    }
+
+    /// Returns the code point.
+    pub const fn code_point(self) -> u32 {
+        self.0
+    }
+
+    /// Returns the text of just this code point.
+    pub fn to_text(self) -> FlanStringAtom {
+        FlanStringAtom::from_code_point(self.0).expect("a `char` is a code point")
+    }
+}
+
 /// The numeric payload of a `quant` value: either an `int` or a `float`.
 #[derive(Clone, Debug)]
 pub enum QuantNumber {
@@ -249,6 +295,8 @@ pub enum Value {
     Int(FabricInt),
     /// IEEE 754 binary64 `float`
     Float(f64),
+    /// Validated `char` (one code point)
+    Char(FabricChar),
     /// `string` (code point sequence)
     String(FlanString),
     /// Validated `symbol` (at most [`MAX_SYMBOL_LENGTH`] code points)
@@ -345,6 +393,7 @@ impl Value {
             Self::Array(_) => ValueType::Array,
             Self::Blob(_) => ValueType::Blob,
             Self::Boolean(_) => ValueType::Boolean,
+            Self::Char(_) => ValueType::Char,
             Self::Float(_) => ValueType::Float,
             Self::Hash { .. } => ValueType::Hash,
             Self::Int(_) => ValueType::Int,
@@ -376,6 +425,7 @@ impl Value {
             Self::Null => matches!(other, Self::Null),
             Self::Undefined => matches!(other, Self::Undefined),
             Self::Boolean(x) => matches!(other, Self::Boolean(y) if x == y),
+            Self::Char(x) => matches!(other, Self::Char(y) if x == y),
             Self::Int(x) => matches!(other, Self::Int(y) if x == y),
             Self::Float(x) => matches!(other, Self::Float(y) if float_data_equals(*x, *y)),
             Self::String(x) => matches!(other, Self::String(y) if x == y),
@@ -633,6 +683,7 @@ fn run_debug_tasks(mut stack: Vec<DebugTask<'_>>, f: &mut fmt::Formatter<'_>) ->
                 Value::Null => f.write_str("Null")?,
                 Value::Undefined => f.write_str("Undefined")?,
                 Value::Boolean(b) => write!(f, "Boolean({b:?})")?,
+                Value::Char(c) => write!(f, "Char({c:?})")?,
                 Value::Int(n) => write!(f, "Int({n:?})")?,
                 Value::Float(x) => write!(f, "Float({x:?})")?,
                 Value::String(s) => write!(f, "String({s:?})")?,
@@ -958,6 +1009,11 @@ fn data_equals_iter(
                         return Ok(false);
                     }
                 }
+                (Value::Char(x), Value::Char(y)) => {
+                    if x != y {
+                        return Ok(false);
+                    }
+                }
                 (Value::Int(x), Value::Int(y)) => {
                     if x != y {
                         return Ok(false);
@@ -1212,6 +1268,12 @@ fn data_compare_iter(
                         return Ok(ord);
                     }
                 }
+                (Value::Char(x), Value::Char(y)) => {
+                    let ord = x.cmp(y);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
                 (Value::Float(x), Value::Float(y)) => {
                     let ord = float_data_compare(*x, *y);
                     if ord != Ordering::Equal {
@@ -1424,7 +1486,7 @@ mod tests {
     use flan_util::FlanStringAtom;
     use num_bigint::BigInt;
 
-    use super::{IntraCompare, QuantNumber, Value};
+    use super::{FabricChar, IntraCompare, QuantNumber, Value};
     use crate::array::{ArrayItem, FabricArray, FabricArrayBuilder};
     use crate::message::FabricMessage;
     use crate::problem::{MAX_ARRAY_LENGTH, MAX_COMPARE_DEPTH, MAX_INT_BITS, MAX_SYMBOL_LENGTH};
@@ -1593,6 +1655,47 @@ mod tests {
         let rec = FabricRecord::from_map(map).unwrap();
         let keys: Vec<&str> = rec.keys().map(|k| k.as_ascii().unwrap()).collect();
         assert_eq!(keys, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn a_char_is_one_code_point() {
+        for cp in [0, 0x61, 0xd83d, 0xde00, 0xffff, 0x1f600, FabricChar::MAX] {
+            let c = FabricChar::new(cp).unwrap();
+            assert_eq!(c.code_point(), cp);
+            assert_eq!(FabricChar::from_int(&BigInt::from(cp)), Some(c));
+            assert_eq!(FabricChar::from_text(&c.to_text()), Some(c));
+        }
+
+        assert_eq!(FabricChar::new(FabricChar::MAX + 1), None);
+        assert_eq!(FabricChar::from_int(&BigInt::from(-1)), None);
+        assert_eq!(FabricChar::from_int(&(BigInt::from(1) << 70)), None);
+        for cps in [vec![], vec![0x61, 0x62], vec![0xd83d, 0xde00]] {
+            let text = FlanStringAtom::from_code_points(cps).unwrap();
+            assert_eq!(FabricChar::from_text(&text), None);
+        }
+    }
+
+    #[test]
+    fn char_comparisons() {
+        let char_of = |cp| Value::Char(FabricChar::new(cp).unwrap());
+
+        assert!(char_of(0x61).data_equals(&char_of(0x61)).unwrap());
+        assert!(!char_of(0x61).data_equals(&Value::string("a")).unwrap());
+        assert!(!char_of(0x61).data_equals(&Value::int(0x61)).unwrap());
+        assert!(char_of(0x61).intra_equals(&Value::string("a")).is_err());
+        assert_eq!(
+            char_of(0xffff).intra_compare(&char_of(0x10000)).unwrap(),
+            IntraCompare::Less
+        );
+        // By the classes' names: `Boolean`, `Char`, `Float`.
+        assert_eq!(
+            Value::Boolean(true).data_compare(&char_of(0)).unwrap(),
+            Ordering::Less
+        );
+        assert_eq!(
+            char_of(0x10ffff).data_compare(&Value::Float(0.0)).unwrap(),
+            Ordering::Less
+        );
     }
 
     #[test]

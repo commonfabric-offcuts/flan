@@ -11,8 +11,8 @@ use std::hash::Hash;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::array::MAX_PIECE;
 use flan_data_model::{
-    FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH, MAX_INT_BITS,
-    MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    FabricArray, FabricArrayBuilder, FabricBlob, FabricChar, IntraCompare, MAX_ARRAY_LENGTH,
+    MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
 };
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
@@ -96,14 +96,23 @@ pub(crate) fn builtin_unary(op: UnaryOp, val: &RuntimeValue) -> Result<RuntimeVa
                 Ok(RuntimeValue::Data(Value::checked_int(-n.as_bigint())?))
             }
             RuntimeValue::Data(Value::Float(x)) => Ok(RuntimeValue::Data(Value::Float(-x))),
+            RuntimeValue::Data(Value::Char(_)) => Err(no_operand_error("op -")),
             _ => Err(missing_method_error(val, &FlanStringAtom::from("op -"))),
         },
         UnaryOp::Pos => match val {
             RuntimeValue::Data(Value::Int(n)) => Ok(RuntimeValue::Data(Value::Int(n.clone()))),
             RuntimeValue::Data(Value::Float(x)) => Ok(RuntimeValue::Data(Value::Float(*x))),
+            RuntimeValue::Data(Value::Char(_)) => Err(no_operand_error("op +")),
             _ => Err(missing_method_error(val, &FlanStringAtom::from("op +"))),
         },
     }
+}
+
+/// Makes the error for a prefix operator on a value whose method of the name takes an argument, as
+/// a binary operator's does.
+fn no_operand_error(method: &str) -> RuntimeError {
+    check_positional_count(&FlanStringAtom::from(method), 1, Some(1), 0)
+        .expect_err("no argument is too few")
 }
 
 /// Evaluates a non-short-circuiting binary operator (arithmetic, bitwise,
@@ -192,6 +201,54 @@ pub(crate) fn builtin_binary(
         BinaryOp::And | BinaryOp::Or => {
             unreachable!("&& and || short-circuit in vm.rs")
         }
+    }
+}
+
+/// Evaluates `+` or `-` on a `char`, matching `FabricChar`: the `char` moved along by an `int`, or
+/// for `-`, how far it is past another `char`.
+fn eval_char_arith(
+    left: FabricChar,
+    right: &RuntimeValue,
+    verb: &'static str,
+    int_fn: fn(&BigInt, &BigInt) -> Result<BigInt, RuntimeError>,
+) -> Result<RuntimeValue, RuntimeError> {
+    let at = BigInt::from(left.code_point());
+    match right {
+        RuntimeValue::Data(Value::Int(n)) => char_from_int(&int_fn(&at, n)?),
+        RuntimeValue::Data(Value::Char(other)) if verb == "subtract" => Ok(RuntimeValue::Data(
+            Value::checked_int(at - BigInt::from(other.code_point()))?,
+        )),
+        _ => Err(problem_err(Problem::OperandClassesDiffer {
+            verb: FlanStringAtom::from(verb),
+            first_class_name: FlanStringAtom::from("Char"),
+            second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
+        })),
+    }
+}
+
+/// Makes a `char` of a number, which must be a code point.
+fn char_from_int(value: &BigInt) -> Result<RuntimeValue, RuntimeError> {
+    match FabricChar::from_int(value) {
+        Some(c) => Ok(RuntimeValue::Data(Value::Char(c))),
+        None => Err(problem_err(Problem::CodePointOutOfRange {
+            value: value.clone(),
+        })),
+    }
+}
+
+/// Makes the answer of `op as` to `Char`, given the `char` if the value is one.
+fn as_char(
+    class_name: &str,
+    converted: Option<FabricChar>,
+    why: &str,
+) -> Result<Option<RuntimeValue>, RuntimeError> {
+    match converted {
+        Some(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
+        None => Err(problem_err(Problem::NotConvertibleExactly {
+            class_name: FlanStringAtom::from(class_name),
+            to_class_name: FlanStringAtom::from("Char"),
+            why: FlanStringAtom::from(why),
+        })),
     }
 }
 
@@ -330,6 +387,28 @@ pub(crate) fn builtin_op_as(
             let f = bigint_to_f64_exact(n.as_bigint())?;
             Ok(Some(RuntimeValue::Data(Value::Float(f))))
         }
+        (RuntimeValue::Data(Value::Int(n)), BuiltinClass::Char) => {
+            as_char("Int", FabricChar::from_int(n), "it is not a code point")
+        }
+        (RuntimeValue::Data(Value::Char(c)), BuiltinClass::Int) => {
+            Ok(Some(RuntimeValue::Data(Value::int(c.code_point()))))
+        }
+        (RuntimeValue::Data(Value::Char(c)), BuiltinClass::String) => {
+            Ok(Some(RuntimeValue::Data(Value::string(c.to_text()))))
+        }
+        (RuntimeValue::Data(Value::Char(c)), BuiltinClass::Symbol) => {
+            Ok(Some(RuntimeValue::Data(Value::symbol(c.to_text())?)))
+        }
+        (RuntimeValue::Data(Value::String(s)), BuiltinClass::Char) => as_char(
+            "String",
+            FabricChar::from_text(s),
+            "it is not one code point",
+        ),
+        (RuntimeValue::Data(Value::Symbol(s)), BuiltinClass::Char) => as_char(
+            "Symbol",
+            FabricChar::from_text(s),
+            "it is not one code point",
+        ),
         (RuntimeValue::Data(Value::Float(x)), BuiltinClass::Int) => {
             if !x.is_finite() {
                 return Err(problem_err(Problem::NotConvertibleExactly {
@@ -649,6 +728,9 @@ fn eval_arith(
                 second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
             })),
         },
+        RuntimeValue::Data(Value::Char(c)) if matches!(verb, "add" | "subtract") => {
+            eval_char_arith(*c, right, verb, int_fn)
+        }
         // `FabricIntrinsics.#callBinary` always reports `ClassLacksMethod`
         // (even for `Object` receivers such as `stdout` or `Int`).
         _ => Err(problem_err(Problem::ClassLacksMethod {
@@ -1262,6 +1344,23 @@ pub(crate) fn builtin_method(
             }
             Ok(Some(builder.finish()?))
         }
+        (RuntimeValue::Intrinsics { .. }, Some("charFrom")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            match &args[0] {
+                RuntimeValue::Data(Value::Int(n)) => Ok(Some(char_from_int(n)?)),
+                RuntimeValue::Data(Value::String(s)) => match FabricChar::from_text(s) {
+                    Some(c) => Ok(Some(RuntimeValue::Data(Value::Char(c)))),
+                    None => Err(EvalError::Runtime(problem_err(Problem::CharWrongLength {
+                        length: BigInt::from(s.code_point_len()),
+                    }))),
+                },
+                other => Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
+                    part: FlanStringAtom::from("char content"),
+                    expected: vec![FlanStringAtom::from("Int"), FlanStringAtom::from("String")],
+                    class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                }))),
+            }
+        }
         (RuntimeValue::Intrinsics { .. }, Some("pickleFrom")) => {
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
@@ -1693,6 +1792,16 @@ pub(crate) fn builtin_method(
         (RuntimeValue::Data(Value::Int(_)), Some("op >>")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
             Ok(builtin_binary(BinaryOp::Shr, target, &args[0])?)
+        }
+
+        // Char methods.
+        (RuntimeValue::Data(Value::Char(_)), Some("op +")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            Ok(builtin_binary(BinaryOp::Add, target, &args[0])?)
+        }
+        (RuntimeValue::Data(Value::Char(_)), Some("op -")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            Ok(builtin_binary(BinaryOp::Sub, target, &args[0])?)
         }
 
         // Float methods.

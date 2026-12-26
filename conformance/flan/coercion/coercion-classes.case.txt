@@ -10,8 +10,8 @@
 # Each data type's value, as its own class, is itself.
 #
 
-$ fvi --no-read --write-format=compact '[[1, 2] as Array, #0x[01] as Blob, true as Boolean, 1.5 as Float, #0x[01].hash(@sha256) as Hash, 1 as Int, null as Null, #t@1(1) as Pickle, #quant(m: 1) as Quant, { a: 1 } as Record, "s" as String, @s as Symbol, undefined as Undefined]'
-[[1,2],#0x[01],true,1.5,#base64[sha256:S_USLzRFVMU73i67jNK349FgCtYxw4Wl18ziPHeFRZo],1,null,#t@1(1),#quant(m:1),{a:1},"s",@s,undefined]
+$ fvi --no-read --write-format=compact '[[1, 2] as Array, #0x[01] as Blob, true as Boolean, #char("a") as Char, 1.5 as Float, #0x[01].hash(@sha256) as Hash, 1 as Int, null as Null, #t@1(1) as Pickle, #quant(m: 1) as Quant, { a: 1 } as Record, "s" as String, @s as Symbol, undefined as Undefined]'
+[[1,2],#0x[01],true,#char("a"),1.5,#base64[sha256:S_USLzRFVMU73i67jNK349FgCtYxw4Wl18ziPHeFRZo],1,null,#t@1(1),#quant(m:1),{a:1},"s",@s,undefined]
 --
 
 #

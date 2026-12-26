@@ -29,4 +29,4 @@ pub use problem::{
 };
 pub use record::FabricRecord;
 pub use sha256::Sha256;
-pub use value::{FabricInt, FabricSymbol, IntraCompare, QuantNumber, Value, ValueType};
+pub use value::{FabricChar, FabricInt, FabricSymbol, IntraCompare, QuantNumber, Value, ValueType};

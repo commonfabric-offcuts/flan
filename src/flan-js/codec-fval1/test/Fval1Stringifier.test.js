@@ -1,8 +1,8 @@
 import { DebugStringifier } from '@this/codec-debug';
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  FabricArray, FabricBlob, FabricFloat, FabricHash, FabricInt, FabricPickle,
-  FabricQuant, FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricBlob, FabricChar, FabricFloat, FabricHash, FabricInt,
+  FabricPickle, FabricQuant, FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
@@ -417,6 +417,25 @@ describe('stringify()', () => {
       .toBe(`[\n  #base64[x:\n    ${p50.slice(0, 48)}\n    ${p50.slice(48)}\n  ]\n]`);
     expect(indented('#base64[x:]')).toBe('#base64[x:]');
     expect(indented('[#0x[x:]]')).toBe('[\n  #base64[x:]\n]');
+  });
+
+  test('writes a `char` as the string of just it, the same way in both forms', () => {
+    for (const [value, text] of [
+      [0x61, '"a"'], [0x22, '"\\""'], [0x0a, '"\\n"'], [0, '"\\u{0}"'],
+      [0xd83d, '"\\u{d83d}"'], [0x1f600, '"\u{1f600}"']
+    ]) {
+      const c = new FabricChar(/** @type {number} */ (value));
+
+      for (const form of [
+        Fval1Stringifier.COMPACT, Fval1Stringifier.INDENTED
+      ]) {
+        expect(Fval1Stringifier.stringify(c, form)).toBe(`#char(${text})`);
+      }
+    }
+
+    expect(kindsOf('#char("a")', 'compact')).toStrictEqual([
+      'keyword:#char', 'delimiter:(', 'string:"a"', 'delimiter:)'
+    ]);
   });
 
   test('lays out a `quant` on one line in both forms, spaced after the `:` when indented', () => {

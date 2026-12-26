@@ -1,0 +1,34 @@
+#
+# A `char` is data: it crosses from one vat to another as itself, alone or
+# inside another value, both ways, and in an error's problem, and is equal there
+# to one which that vat makes.
+#
+
+$ flan crosses.flan
+[#char("a"),true,#char("b"),{k:[#char("a")]}]
+--
+
+$ flan throws.flan
+#my.P@1(#char("a"))
+--
+
+#
+# It may be the value of a literal of a program which is made from data.
+#
+
+$ flan fromData.flan
+[#char("\n")]
+--
+
+#
+# `debugger` shows it as `debug` writes it.
+#
+
+$ flan --eval 'debugger.inspect([#char("a"), #char("\n")])'
+"""
+[
+  #char("a"),
+  #char("\\n")
+]
+-"""
+--

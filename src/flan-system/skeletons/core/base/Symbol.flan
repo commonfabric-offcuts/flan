@@ -2,15 +2,18 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 import { Class } from core:base
+import { union } from core:guards
+
+const CharOrString = union(Char, String)
 
 ---
 A `symbol`, a name used as a value, which stands for itself rather than for
 text.
 
 A program writes one as a literal, such as `@name`, `@com.example.Draft`, or
-`@"any text"`, or converts a `string` to one with `as Symbol`. The keys of a
-record, the tag of a pickle or of a hash, the name of a message, and the unit of
-a quant are each a symbol too.
+`@"any text"`, or converts a `string` or a `char` to one with `as Symbol`. The
+keys of a record, the tag of a pickle or of a hash, the name of a message, and
+the unit of a quant are each a symbol too.
 
 ## Overview and semantics
 
@@ -155,11 +158,15 @@ use `.string` and then access the resulting string.
 ---
 export final class Symbol extends Value {
   ---
-  Converts the symbol to its string, the same as [`.string`](#string). The
-  [coercion
+  Converts the symbol to its string, the same as [`.string`](#string), or to the
+  [`char`](./Char.flan) which is the whole of that. The [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  calls this, as `x as String`. The string converts back with
-  [`as Symbol`](./String.flan#coercion-operator-x-as-c).
+  calls this, as `x as String` and `x as Char`. Either converts back with
+  `as Symbol`: see [`String`](./String.flan#coercion-operator-x-as-c) and
+  [`Char`](./Char.flan#coercion-operator-x-as-c).
+
+  Only a symbol whose string is just one code point converts to a `char`, and
+  any other is an error.
 
   ```console
   $ flan
@@ -172,14 +179,18 @@ export final class Symbol extends Value {
   ]
   > @foo as String as Symbol
   @foo
+  > @a as Char
+  #char("a")
+  > @foo as Char
+  (entry #5):1:1-12: Cannot convert a value of class `Symbol` to class `Char`: it is not one code point.
   ```
 
   * args:
     * target: The class to convert to.
-  * returns: Where `target` is `String`, the symbol's string. Otherwise `void`,
-    which is no answer.
+  * returns: Where `target` is `String`, the symbol's string. Where it is
+    `Char`, the one code point. Otherwise `void`, which is no answer.
   ---
-  public "op as"(unused target :: Class) :: ?String {
+  public "op as"(unused target :: Class) :: ?CharOrString {
     throw #core.DocSkeleton@1 {}
   }
 

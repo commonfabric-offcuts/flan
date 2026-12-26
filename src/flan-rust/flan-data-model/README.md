@@ -1,11 +1,11 @@
 flan-data-model
 ===============
 
-The Flan interchange data model in Rust: all 14 `FabricValue` types, data-model
+The Flan interchange data model in Rust: all 15 `FabricValue` types, data-model
 equality (`:==:`), total order (`:<=>:`), intra-type comparisons (`==`, `<=>`),
 and canonical ECMA-262 `float` formatting.
 
-* `Value`: enum covering `null`, `undefined`, `boolean`, `int`, `float`,
+* `Value`: enum covering `null`, `undefined`, `boolean`, `int`, `float`, `char`,
   `string`, `symbol`, `blob`, `hash`, `quant`, `array`, `record`, `pickle`, and
   `message`.
 * `FabricArray`: immutable array, as a tree of runs of elements and runs of
@@ -25,7 +25,7 @@ and canonical ECMA-262 `float` formatting.
 
 * `docs/flan/values.md` and `docs/flan/comparing.md`, and the pages of the
   types' classes, in `src/flan-system/skeletons/core/base/`: the authoritative
-  specification of the 14 types, equality, order, and intra-type comparisons.
+  specification of the 15 types, equality, order, and intra-type comparisons.
 * `src/flan-js/error/export/ProblemCatalog.js` and `ProblemDocs.js`: the
   JavaScript reference's problem names, payload schemas, message templates, and
   `ends_run` / `self_located` flags.

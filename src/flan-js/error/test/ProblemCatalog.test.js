@@ -231,6 +231,10 @@ const ARITHMETIC_AND_CONVERSION = [
     'Division by zero.'],
   [() => FlanRuntimeError.negativeExponent(-2n), 'NegativeExponent',
     'Exponent must not be negative; got `-2`.'],
+  [() => FlanRuntimeError.charWrongLength(2), 'CharWrongLength',
+    'A `char` must be one code point; got a `string` of 2 code points.'],
+  [() => FlanRuntimeError.codePointOutOfRange(-2n), 'CodePointOutOfRange',
+    'Code point out of range: `-2`.'],
   [() => FlanRuntimeError.cannotCombineClasses('add', 'Int', 'String'),
     'OperandClassesDiffer',
     'Cannot add a value of class `Int` and one of class `String`.'],
@@ -290,8 +294,8 @@ const ARITHMETIC_AND_CONVERSION = [
       + ' `minWidth` (`5`); got `2`.'],
   [() => FlanRuntimeError.templateQuoteNotString('C', 2),
     'TemplateQuoteNotString',
-    'Template hole 2: directive `quote` needs a `String`; got a value of class'
-      + ' `C`.'],
+    'Template hole 2: directive `quote` needs a `String` or a `Char`; got a'
+      + ' value of class `C`.'],
   [() => FlanRuntimeError.templateUnknownDirective('nope', 2),
     'TemplateUnknownDirective', 'Template hole 2: unknown directive `nope`.']
 ];

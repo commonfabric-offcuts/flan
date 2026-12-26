@@ -125,6 +125,8 @@ pub enum BuiltinClass {
     Blob,
     /// `Boolean`
     Boolean,
+    /// `Char`
+    Char,
     /// `Float`
     Float,
     /// `Hash`
@@ -196,13 +198,14 @@ pub enum BuiltinClass {
 }
 
 impl BuiltinClass {
-    /// All 41 built-in classes exposed in `core:base` (matching `CoreSources.#BASE`).
+    /// All 42 built-in classes exposed in `core:base` (matching `CoreSources.#BASE`).
     pub const ALL: &[Self] = &[
         Self::Any,
         Self::Array,
         Self::Blob,
         Self::Boolean,
         Self::Breaker,
+        Self::Char,
         Self::Class,
         Self::DataFormat,
         Self::DebugFormat,
@@ -240,7 +243,7 @@ impl BuiltinClass {
         Self::Vat,
         Self::Vats,
     ];
-    /// The 19 built-in classes exposed in the universal prelude (matching
+    /// The 20 built-in classes exposed in the universal prelude (matching
     /// `UniversalPrelude.CLASS_NAMES`).
     pub const PRELUDE: &[Self] = &[
         Self::Any,
@@ -249,6 +252,7 @@ impl BuiltinClass {
         Self::Array,
         Self::Blob,
         Self::Boolean,
+        Self::Char,
         Self::Float,
         Self::Hash,
         Self::Int,
@@ -297,6 +301,7 @@ impl BuiltinClass {
             Self::Array => "Array",
             Self::Blob => "Blob",
             Self::Boolean => "Boolean",
+            Self::Char => "Char",
             Self::Float => "Float",
             Self::Hash => "Hash",
             Self::Int => "Int",
@@ -352,6 +357,7 @@ impl BuiltinClass {
             Self::Array
             | Self::Blob
             | Self::Boolean
+            | Self::Char
             | Self::Float
             | Self::Hash
             | Self::Int
@@ -372,6 +378,7 @@ impl BuiltinClass {
             flan_data_model::ValueType::Array => Self::Array,
             flan_data_model::ValueType::Blob => Self::Blob,
             flan_data_model::ValueType::Boolean => Self::Boolean,
+            flan_data_model::ValueType::Char => Self::Char,
             flan_data_model::ValueType::Float => Self::Float,
             flan_data_model::ValueType::Hash => Self::Hash,
             flan_data_model::ValueType::Int => Self::Int,

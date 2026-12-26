@@ -854,7 +854,10 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.quantFrom(@"", 3)', '#quant("": 3)'],
     ['intrinsics.hashFrom(@fid1, #0x[0102])', '#0x[fid1: 0102]'],
     ['intrinsics.hashFrom(@"a b", #0x[])', '#0x["a b":]'],
-    ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]']
+    ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]'],
+    ['intrinsics.charFrom(97)', '#char("a")'],
+    ['intrinsics.charFrom("a")', '#char("a")'],
+    ['intrinsics.charFrom("\\u{d800}")', '#char(0xd800)']
   ])('`%s` is what `%s` is', (call, literal) => {
     const vat = newVat();
 
@@ -873,7 +876,14 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.hashFrom(@m, "ab")',
       'Hash payload must be a `Blob`; got a value of class `String`.'],
     ['intrinsics.hashFrom(@m)',
-      'Method `.hashFrom()` takes 2 arguments; got 1.']
+      'Method `.hashFrom()` takes 2 arguments; got 1.'],
+    ['intrinsics.charFrom("ab")',
+      'A `char` must be one code point; got a `string` of 2 code points.'],
+    ['intrinsics.charFrom(-1)', 'Code point out of range: `-1`.'],
+    ['intrinsics.charFrom(@a)',
+      'Char content must be an `Int` or a `String`; got a value of class '
+      + '`Symbol`.'],
+    ['intrinsics.charFrom()', 'Method `.charFrom()` takes 1 argument; got 0.']
   ])('`%s` is an error', (call, message) => {
     expect(() => evaluate(newVat(), call)).toThrow(message);
   });
@@ -1123,7 +1133,7 @@ describe('FabricIntrinsics', () => {
       expect(() => evaluate(vat, '`$nope{1}`')).toThrow(
         'Template hole 1: unknown directive `nope`.');
       expect(() => evaluate(vat, '`$quote{1}`')).toThrow(
-        'Template hole 1: directive `quote` needs a `String`; got a value of'
+        'Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of'
           + ' class `Int`.');
       expect(() => evaluate(vat, '`$quote{"x", layout: @compact}`')).toThrow(
         'Template hole 1: directive `quote` takes no keyword argument'

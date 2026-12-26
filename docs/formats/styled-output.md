@@ -85,14 +85,14 @@ The text is a sequence of spans, each of one kind:
   FVJ1 and JSON, a comma or a colon.
 * `delimiter`: A bracket or brace (the brackets of a blob or hash value among
   them), or a parenthesis around the payload of a pickle, around the arguments
-  of a message, or around the unit and the value of a quant; in FVJ1 and JSON, a
-  bracket or brace.
+  of a message, around the unit and the value of a quant, or around the string
+  of a char; in FVJ1 and JSON, a bracket or brace.
 * `key`: A record key, and a keyword of a message's keyword arguments, each
   quoted or not; in FVJ1 and JSON, an object key.
-* `string`: A string, quotes included. A multi-line string is a span for each
-  of its lines which has text: the opening run of quotes, each content line
-  after its indentation, and the closing run, with the `-` before it if there
-  is one.
+* `string`: A string, quotes included, that of a char among them. A multi-line
+  string is a span for each of its lines which has text: the opening run of
+  quotes, each content line after its indentation, and the closing run, with the
+  `-` before it if there is one.
 * `int`: An `int`, including the count of a <code>hole &#42; <i>N</i></code>
   hole run and the value of a quant.
 * `float`: A float, the words `nan`, `infinity`, and `-infinity` among them,
@@ -100,13 +100,13 @@ The text is a sequence of spans, each of one kind:
   FVJ1, a special-number state.
 * `boolean`: `true` and `false`, in any format.
 * `null`: `null` and `undefined`; in FVJ1 and JSON, `null`.
-* `keyword`: A keyword of FVAL: `hole`, alone or in a
-  <code>hole &#42; <i>N</i></code> hole run; the `#` and base that begin a blob
-  or hash value, `#0x` and `#base64`; the `#quant` that begins a quant
-  value; and in the `debug` form, a [label](./debug.md#labels), its `#`, its
-  number, and its `=` if it has one, and what stands for a part which is [cut
-  short](./debug.md#cutting-large-values-short), such as `... size 500` or
-  `... cut at 1000 lines`.
+* `keyword`: A keyword of FVAL: `hole`, alone or in a <code>hole &#42;
+  <i>N</i></code> hole run; the `#` and base that begin a blob or hash value,
+  `#0x` and `#base64`; the `#quant` that begins a quant value, and the `#char`
+  that begins a char; and in the `debug` form, a [label](./debug.md#labels), its
+  `#`, its number, and its `=` if it has one, and what stands for a part which
+  is [cut short](./debug.md#cutting-large-values-short), such as `... size 500`
+  or `... cut at 1000 lines`.
 * `type`: A pickle's `#` and tag, a message's `#.` and name (quoted or not), a
   hash algorithm tag, and a quant's unit; in FVJ1, a tag or escape key such as
   `"/Bytes@1"` or `"/hole"`, and a hash's `tag` state.

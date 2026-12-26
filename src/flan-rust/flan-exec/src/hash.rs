@@ -159,6 +159,9 @@ fn hash_fid1_or_flan(
                         writer.write_byte(hash_tags::BOOLEAN);
                         writer.write_byte(u8::from(*b));
                     }
+                    Value::Char(c) => {
+                        writer.write_tagged_i64(hash_tags::CHAR, i64::from(c.code_point()));
+                    }
                     Value::Int(n) => writer.write_tagged_bigint(hash_tags::INT, n.as_bigint()),
                     Value::Float(f) => {
                         writer.write_byte(hash_tags::FLOAT);

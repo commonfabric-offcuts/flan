@@ -1006,6 +1006,10 @@ enum ParseFrame {
         open_bracket_pos: usize,
         state: PairFormState,
     },
+    ValueChar {
+        open_pos: usize,
+        open_paren_pos: usize,
+    },
     ValueParenEntry,
     ValueExprEntry,
     ValueOptionalEntry,
@@ -2322,6 +2326,11 @@ impl<'a> Parser<'a> {
                 open_bracket_pos,
                 state,
             } => self.resume_value_pair_form(kind, open_pos, open_bracket_pos, state, ret, stack),
+
+            ParseFrame::ValueChar {
+                open_pos,
+                open_paren_pos,
+            } => self.resume_value_char(open_pos, open_paren_pos, ret),
 
             ParseFrame::ValueParenEntry => {
                 let Ret::Expr(pe) = ret else {

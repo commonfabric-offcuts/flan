@@ -176,6 +176,8 @@ describe('LanguageValueParser', () => {
     ${'#foo-bar(1)'}          | ${'foo'}
     ${'#Quant(x: 1)'}         | ${'Quant'}
     ${'#quants(1)'}           | ${'quants'}
+    ${'#Char("a")'}           | ${'Char'}
+    ${'#char_("a")'}          | ${'char_'}
     ${'#Base64[AA]'}          | ${'Base64'}
     ${'#base64s(1)'}          | ${'base64s'}
     ${'#_x(1)'}               | ${'_x'}

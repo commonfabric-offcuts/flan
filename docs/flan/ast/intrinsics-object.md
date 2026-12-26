@@ -34,10 +34,11 @@ program is prepared. The methods the forms call are the AST's **intrinsics**:
   spreads' conversions (see [Arrays](./from-text.md#arrays) and [Records](./from-text.md#records)).
 * `pickleFrom`: the method
   [`.pickleFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
-* `quantFrom`, `hashFrom`: the methods
-  [`.quantFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom)
+* `quantFrom`, `hashFrom`, `charFrom`: the methods
+  [`.quantFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom),
+  [`.hashFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom),
   and
-  [`.hashFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom).
+  [`.charFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom).
 * `message`: the method
   [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message).
 * `interpolate`: the method

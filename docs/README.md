@@ -85,6 +85,7 @@ manual. They are in [`development`](./development/README.md).
       * [`Array`](../src/flan-system/skeletons/core/base/Array.flan)
       * [`Blob`](../src/flan-system/skeletons/core/base/Blob.flan)
       * [`Boolean`](../src/flan-system/skeletons/core/base/Boolean.flan)
+      * [`Char`](../src/flan-system/skeletons/core/base/Char.flan)
       * [`Float`](../src/flan-system/skeletons/core/base/Float.flan)
       * [`Hash`](../src/flan-system/skeletons/core/base/Hash.flan)
       * [`Int`](../src/flan-system/skeletons/core/base/Int.flan)

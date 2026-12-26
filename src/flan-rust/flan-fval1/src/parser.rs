@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
 use flan_data_model::{
-    FabricArray, FabricArrayBuilder, FabricMessage, FabricRecord, MAX_ARRAY_LENGTH,
+    FabricArray, FabricArrayBuilder, FabricChar, FabricMessage, FabricRecord, MAX_ARRAY_LENGTH,
     MAX_SYMBOL_LENGTH, QuantNumber, Value,
 };
 use flan_util::{
@@ -702,8 +702,8 @@ impl<'b, 'a> Parser<'b, 'a> {
     }
 
     // -----------------------------------------------------------------------
-    // `#` forms: `#0x[...]`, `#base64[...]`, `#quant(...)`, `#.<name>(...)`,
-    // `#<tag>...`
+    // `#` forms: `#0x[...]`, `#base64[...]`, `#char(...)`, `#quant(...)`,
+    // `#.<name>(...)`, `#<tag>...`
     // -----------------------------------------------------------------------
 
     fn begin_hash_form(
@@ -727,6 +727,11 @@ impl<'b, 'a> Parser<'b, 'a> {
         if self.word_form_ahead("base64") {
             assert!(self.lexer.try_advance(6), "expected `base64` word");
             return self.parse_digits_form_rest(false).map(StepResult::Done);
+        }
+
+        if self.word_form_ahead("char") {
+            assert!(self.lexer.try_advance(4), "expected `char` word");
+            return self.parse_char_rest().map(StepResult::Done);
         }
 
         if self.word_form_ahead("quant") {
@@ -968,6 +973,36 @@ impl<'b, 'a> Parser<'b, 'a> {
                 unreachable!("tokenizer only emits base64url + `+`, `/`, `=`")
             }
         }
+    }
+
+    fn parse_char_rest(&mut self) -> Result<Value, SyntaxError> {
+        let opener = self.lexer.next_value_token()?;
+        if opener.is_punctuation(b'[') {
+            return Err(SyntaxError::char_in_brackets(self.location_at(opener.pos)));
+        }
+        if !opener.is_punctuation(b'(') {
+            return Err(self.mismatch(&opener, "`(`"));
+        }
+
+        let token = self.lexer.next_value_token()?;
+        let content = match &token.kind {
+            TokenKind::String(text) => FabricChar::from_text(text).ok_or_else(|| {
+                SyntaxError::char_wrong_length(text.code_point_len(), self.location_at(token.pos))
+            })?,
+            TokenKind::Number(_) => match self.value_from_number(&token)? {
+                Value::Int(n) => FabricChar::from_int(&n).ok_or_else(|| {
+                    SyntaxError::char_out_of_range(
+                        self.token_str(&token),
+                        self.location_at(token.pos),
+                    )
+                })?,
+                _ => return Err(self.mismatch(&token, "a string or an `int`")),
+            },
+            _ => return Err(self.mismatch(&token, "a string or an `int`")),
+        };
+
+        self.expect_punctuation(b')', None)?;
+        Ok(Value::Char(content))
     }
 
     fn parse_quant_rest(&mut self) -> Result<Value, SyntaxError> {
@@ -1397,6 +1432,7 @@ mod tests {
   g_pickle: #example.Thing@1 {
     nested: #Box@2(42)
   },
+  h_char: [#char("a"), #char("\n"), #char(0xd83d)],
   h_quant: #quant(ms: 250),
   i_str: "hello\nworld",
   j_sym: @foo.bar@1,
@@ -1714,6 +1750,23 @@ mod tests {
             ("#0x a.b", 5, "Unexpected token `a`; expected `[`."),
             ("#0x Aa.b: [", 5, "Unexpected token `Aa`; expected `[`."),
             ("#quant a.b", 8, "Unexpected token `a`; expected `(`."),
+            ("#char a.b", 7, "Unexpected token `a`; expected `(`."),
+            (
+                "#char[\"a\"]",
+                6,
+                "Cannot use a `[` after `#char`: write `#char(<value>)`.",
+            ),
+            (
+                "#char(\"ab\")",
+                7,
+                "A `char` must be one code point; got a `string` of 2 code points.",
+            ),
+            ("#char(-0x1)", 7, "Code point out of range: `-0x1`."),
+            (
+                "#char(1.0)",
+                7,
+                "Unexpected token `1.0`; expected a string or an `int`.",
+            ),
             (
                 "#quant [x: 1]",
                 8,

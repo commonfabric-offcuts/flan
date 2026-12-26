@@ -446,6 +446,26 @@ impl SyntaxError {
         )
     }
 
+    /// A `char` whose content is in brackets.
+    #[doc(hidden)]
+    pub fn char_in_brackets(location: SyntaxLocation) -> Self {
+        Self::new(
+            "Cannot use a `[` after `#char`: write `#char(<value>)`.",
+            location,
+        )
+    }
+
+    pub(crate) fn char_out_of_range(text: &str, location: SyntaxLocation) -> Self {
+        Self::new(format!("Code point out of range: `{text}`."), location)
+    }
+
+    pub(crate) fn char_wrong_length(length: usize, location: SyntaxLocation) -> Self {
+        Self::new(
+            format!("A `char` must be one code point; got a `string` of {length} code points."),
+            location,
+        )
+    }
+
     /// A `quant` whose unit and value are in brackets.
     #[doc(hidden)]
     pub fn quant_in_brackets(location: SyntaxLocation) -> Self {

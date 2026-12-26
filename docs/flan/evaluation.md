@@ -7,14 +7,13 @@ Evaluation
   once, when the expression is); a computed value, to the value it builds
   (below); and a parenthesized expression, to that expression's result, in
   the same environment.
-* A computed value is built anew each time it is evaluated. Its expressions
-  (at value positions, in parts, and in spread entries) are evaluated in the
+* A computed value is built anew each time it is evaluated. Its expressions (at
+  value positions, in parts, and in spread entries) are evaluated in the
   environment the computed value is, left to right as written, each once, and
-  the value is the literal's with each expression's result in its place, and
-  the elements or properties of each spread entry's result in that entry's
-  place. Each position takes values of
-  its own kind, which the page of the type it belongs to gives under "Flan
-  syntax": an
+  the value is the literal's with each expression's result in its place, and the
+  elements or properties of each spread entry's result in that entry's place.
+  Each position takes values of its own kind, which the page of the type it
+  belongs to gives under "Flan syntax": an
   [array](../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax)'s
   elements, hole counts, and spread entries, a
   [record](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)'s
@@ -23,9 +22,10 @@ Evaluation
   [pickle](../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)'s
   tag and payload, a
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)'s
-  unit and value, and a
-  [hash](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)'s
-  tag and, in the form `#hash[...]`, its payload.
+  unit and value, a
+  [hash](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)'s tag
+  and, in the form `#hash[...]`, its payload, and what is in the parentheses of
+  a [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax).
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
   the receiver. So a chain is applied left to right: `it[1][@x][2]` gets
@@ -131,8 +131,8 @@ give produces `void` too.
   whose entry lists each of these places in the words of its message); as the
   target or the message of an applied message, or an argument of a message
   written out; as an array element, a hole count, a record key or value, or a
-  pickle's tag or payload, or either part of a `quant` or a `#hash[...]`; as the
-  operand of a spread entry, and the arguments
+  pickle's tag or payload, either part of a `quant` or a `#hash[...]`, or what a
+  `char` is made of; as the operand of a spread entry, and the arguments
   of a call with an argument spread; as a guard, what a [guard
   check](./guards.md#guard-checks) checks, a test, a `throw`'s problem,
   or a class's superclass; and as the value of a `const`, a `let`, an

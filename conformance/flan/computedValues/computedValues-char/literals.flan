@@ -1,0 +1,29 @@
+import { flanCode, fval1 } from core:dataFormats
+
+// The kind of node which each text parses to, and the value of a literal.
+fn show(text :: String) :: void {
+  const body = flanCode.parse(text, form: @expression).payload[@body]
+  const name = body.tag
+
+  fval1.write(stdout, [text, name, body.payload[@value] ?? @none],
+    layout: @compact)
+}
+
+[
+  "#char(\"a\")",
+  "#char(97)",
+  "#char(0x61)",
+  "#char((\"a\"))",
+  "#char ( /* a */ \"a\" )",
+  "[#char((97))]",
+  "#T@1(#char(\"a\"))",
+  "#char(\"\")",
+  "#char(\"ab\")",
+  "#char(-1)",
+  "#char(0x110000)",
+  "#char(1.0)",
+  "#char(n)",
+  "#char(\"abc\"[1])",
+  "#char(90 + 7)",
+  "[#char(n)]"
+].forEach(fn (-, text) => ?show(text))

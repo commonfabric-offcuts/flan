@@ -510,6 +510,10 @@ export class ProblemCatalog {
           : `Cannot use an object of class \`${text(f.className)}\` before`
             + ' its construction is complete.'],
 
+      ['CharWrongLength', 'length:int',
+        (f) => 'A `char` must be one code point; got a `string` of'
+          + ` ${f.length} code points.`],
+
       ['ClassLacksGetter', 'name:symbol className:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of ${value(f)}.`],
 
@@ -518,6 +522,9 @@ export class ProblemCatalog {
 
       ['ClassNotWritable', 'formatName:symbol+ className:symbol',
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
+
+      ['CodePointOutOfRange', 'value:int',
+        (f) => `Code point out of range: \`${f.value}\`.`],
 
       ['ColorUnknown', 'subject:symbol+ name:symbol',
         (f) => `Unknown ${optWord(f)}color: \`${text(f.name)}\`.`],
@@ -998,8 +1005,8 @@ export class ProblemCatalog {
           + ` \`minWidth\` (\`${f.min}\`); got \`${f.max}\`.`],
 
       ['TemplateQuoteNotString', 'templateHole:int className:symbol',
-        (f) => `${hole(f)} directive \`quote\` needs a \`String\`; got`
-          + ` ${value(f)}.`],
+        (f) => `${hole(f)} directive \`quote\` needs a \`String\` or a \`Char\`;`
+          + ` got ${value(f)}.`],
 
       ['TemplateUnknownDirective', 'templateHole:int directive:symbol',
         (f) => `${hole(f)} unknown directive \`${text(f.directive)}\`.`],

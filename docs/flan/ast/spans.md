@@ -45,36 +45,35 @@ path: a stack's spans leave it out, and only a host's report of an error names
 the program in its place.
 
 The text a span covers is the node's own, from the start of its first token
-through the end of its last. A comment is not a token, so no span begins or
-ends with one: a span ends at the end of its last token, whatever comes after
-it (whitespace, a comment, a line break, or an operator), and covers a comment
-only between two of its tokens (all of `1 /* c */ + 2`, and of `1 + 2 // c`
-only `1 + 2`). A `Call` covers all of its text:
-its target and what is applied to it (`a.b[1]`, not just `[1]`), and for an
-operator, the operator and its operands (all of `a == b`, and all of `!a`).
-A `break`, a `continue`, or a `return` is a `Call` too, and covers its value,
-while its target, the reference to the breaker, covers just the words which say
-which one it is (`return` of `return x`, and `break k` of `break k x`).
-An `Intrinsics` node, which has no text of its own, has no span, and nor has
-a call's `Message`, nor the message of a call whose message is made as it
-runs and the parts of that message which the call's text has no stretch of
-(see [`Call`](./CallAst.md)); a message written alone, `#.m(...)`, covers its
-text. An
-expression in parentheses is its inner expression's node, whose span is the
-inner text, without the parentheses; a `Call` applied to it starts at its
-`(`, as does a [`GuardCheck`](./GuardCheckAst.md) of it, which ends with the
-guard's name. A [declaration](./VarDefAst.md) starts at the word `const` or
-`let`, and an [assignment](./VarSetAst.md) at its variable's name. An [argument
-declaration](./ArgAst.md) covers its whole form (`?x`, `x :: ?Int`, `...xs`, `k:
-?v`, `:k`, `...: kws`), and a catch name its name; a class's
+through the end of its last. A comment is not a token, so no span begins or ends
+with one: a span ends at the end of its last token, whatever comes after it
+(whitespace, a comment, a line break, or an operator), and covers a comment only
+between two of its tokens (all of `1 /* c */ + 2`, and of `1 + 2 // c` only
+`1 + 2`). A `Call` covers all of its text: its target and what is applied to it
+(`a.b[1]`, not just `[1]`), and for an operator, the operator and its operands
+(all of `a == b`, and all of `!a`). A `break`, a `continue`, or a `return` is a
+`Call` too, and covers its value, while its target, the reference to the
+breaker, covers just the words which say which one it is (`return` of
+`return x`, and `break k` of `break k x`). An `Intrinsics` node, which has no
+text of its own, has no span, and nor has a call's `Message`, nor the message of
+a call whose message is made as it runs and the parts of that message which the
+call's text has no stretch of (see [`Call`](./CallAst.md)); a message written
+alone, `#.m(...)`, covers its text. An expression in parentheses is its inner
+expression's node, whose span is the inner text, without the parentheses; a
+`Call` applied to it starts at its `(`, as does a
+[`GuardCheck`](./GuardCheckAst.md) of it, which ends with the guard's name. A
+[declaration](./VarDefAst.md) starts at the word `const` or `let`, and an
+[assignment](./VarSetAst.md) at its variable's name. An [argument
+declaration](./ArgAst.md) covers its whole form (`?x`, `x :: ?Int`, `...xs`,
+`k: ?v`, `:k`, `...: kws`), and a catch name its name; a class's
 [variable](./ClassVarAst.md) covers its declaration (`static let ?n = 0`), as
 its initializer's assignment does, and a member class's slot the member class
 statement. None of these covers the word `unused` before it, nor does any span
-cover a doc comment. The `Call` a pickle literal, a `quant`, or a `#hash[...]`
-is covers the whole of it, and so does the outermost `Call` an array or record
-literal is; each node the literal desugars to covers the stretch of the
-literal's text it stands for (see
-[arrays](./from-text.md#arrays)), and a record's literal key covers the key.
+cover a doc comment. The `Call` a pickle literal, a `quant`, a `#hash[...]`, or
+a `char` is covers the whole of it, and so does the outermost `Call` an array or
+record literal is; each node the literal desugars to covers the stretch of the
+literal's text it stands for (see [arrays](./from-text.md#arrays)), and a
+record's literal key covers the key.
 
 A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an

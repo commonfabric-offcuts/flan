@@ -132,14 +132,14 @@ $ flan --eval 'import c from core:; => [c.options.size, c.tty.size > 0, intrinsi
 #
 
 $ flan shared.flan
-[101,[]]
+[103,[]]
 --
 
 $ flan --eval '[Any, Any.class, Array, Int, Value].map(fn (-, x) => x.iota.sequence)'
 [
+  -107,
+  -106,
   -105,
-  -104,
-  -103,
   -65,
   -31
 ]

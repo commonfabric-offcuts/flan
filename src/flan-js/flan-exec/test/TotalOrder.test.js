@@ -104,6 +104,9 @@ const IN_ORDER = [
   ['#0x[80]'], ['#0x[ff]'],
   // boolean
   ['false'], ['true'],
+  // char
+  ['#char(0)', '#char("\\u{0}")'], ['#char("Z")'], ['#char("a")', '#char(97)'],
+  ['#char("\\u{d800}")'], ['#char("\\u{ffff}")'], ['#char("\\u{1f600}")'],
   // float
   ['-infinity'], ['-1e300'], ['-1.5'], ['-5e-324'], ['-0.0'], ['0.0', '0.0'],
   ['5e-324'], ['1.0', '1.0', '1e0'], ['1e300'], ['infinity', '+infinity'],
@@ -178,9 +181,9 @@ describe('the total order', () => {
     }
 
     expect(types).toStrictEqual([
-      'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'message',
-      'null', 'pickle', 'quant', 'record', 'string', 'symbol', 'undefined',
-      'object'
+      'array', 'blob', 'boolean', 'char', 'float', 'hash', 'int', 'iota',
+      'message', 'null', 'pickle', 'quant', 'record', 'string', 'symbol',
+      'undefined', 'object'
     ]);
   });
 

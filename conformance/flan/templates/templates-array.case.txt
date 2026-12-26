@@ -120,7 +120,7 @@ exit 1
 $ flan --eval '`$quote{["a", 1], array: { sep: "," }}`'
 --
 stderr:
-(program):1:1-39: Template hole 1: directive `quote` needs a `String`; got a value of class `Int`.
+(program):1:1-39: Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of class `Int`.
 --
 exit 1
 

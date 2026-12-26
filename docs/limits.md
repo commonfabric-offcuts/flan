@@ -168,21 +168,19 @@ vat cannot observe where an implementation's limits fall (see
 
 * **Reading text.** FVAL1, FVJ1, JSON, and JSONC text is read to 512 levels of
   nesting, counted as levels of the value: each array, record, and pickle is a
-  level, so a pickle whose payload is an array or a record is two; a message
-  is a level and its arguments another, as the elements of an array and the
-  values of a record within it; and no other value is a level (a `quant`
+  level, so a pickle whose payload is an array or a record is two; a message is
+  a level and its arguments another, as the elements of an array and the values
+  of a record within it; and no other value is a level (a `quant` and a `char`
   included). In FVJ1, an escape (`/object`, `/quote`), a `/hole` entry, and a
-  standard type's state (that of a standard pickle tag included, and that of
-  a `Message@1` but for its arguments) are none, so a value's JSON can nest
-  deeper than the value.
-  Text nested deeper is a syntax error, located at the token where the level
-  past the limit begins (in FVJ1, the `[` or `{` where that value's text
-  starts):
-  `Nesting too deep: more than 512 levels.` FVJ1 text whose JSON nests deeper
-  than any value of 512 levels needs (1,026 levels) is the same syntax error,
-  reported as the JSON is read and located where it passes that. The limit is
-  on text, not on values: a value nested deeper can be built, as by a Flan
-  computed value.
+  standard type's state (that of a standard pickle tag included, and that of a
+  `Message@1` but for its arguments) are none, so a value's JSON can nest deeper
+  than the value. Text nested deeper is a syntax error, located at the token
+  where the level past the limit begins (in FVJ1, the `[` or `{` where that
+  value's text starts): `Nesting too deep: more than 512 levels.` FVJ1 text
+  whose JSON nests deeper than any value of 512 levels needs (1,026 levels) is
+  the same syntax error, reported as the JSON is read and located where it
+  passes that. The limit is on text, not on values: a value nested deeper can be
+  built, as by a Flan computed value.
 * **Writing text.** FVAL1, FVJ1, and JSON (and so JSONC) are written to the same
   512 levels, counted as each format's reader counts them, so that whatever is
   written reads back. A value nested deeper is a runtime error: `Cannot write

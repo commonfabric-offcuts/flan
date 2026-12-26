@@ -1,0 +1,459 @@
+#
+# Texts that fail to parse as `char` values, with their syntax errors.
+#
+
+#
+# A `#char` without its parentheses.
+#
+
+reject-1.fval:
+#char
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-1.fval
+--
+stderr:
+(stdin):1:6: Expected `(`.
+--
+exit 1
+
+reject-2.fval:
+#char["a"]
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-2.fval
+--
+stderr:
+(stdin):1:6: Cannot use a `[` after `#char`: write `#char(<value>)`.
+--
+exit 1
+
+reject-3.fval:
+#char { a: 1 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-3.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `{`; expected `(`.
+--
+exit 1
+
+reject-4.fval:
+#char "a"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-4.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `"a"`; expected `(`.
+--
+exit 1
+
+reject-5.fval:
+#char a.b
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-5.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `a`; expected `(`.
+--
+exit 1
+
+#
+# A string which is not one code point: the two halves of a surrogate pair,
+# and a letter and its accent, are two.
+#
+
+reject-6.fval:
+#char("")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-6.fval
+--
+stderr:
+(stdin):1:7: A `char` must be one code point; got a `string` of 0 code points.
+--
+exit 1
+
+reject-7.fval:
+#char("ab")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-7.fval
+--
+stderr:
+(stdin):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+reject-8.fval:
+#char("\u{d83d, de00}")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-8.fval
+--
+stderr:
+(stdin):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+reject-9.fval:
+#char("\u{d83d}\u{de00}")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-9.fval
+--
+stderr:
+(stdin):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+reject-10.fval:
+#char("e\u{301}")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-10.fval
+--
+stderr:
+(stdin):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+reject-11.fval:
+#char("👍🏽")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-11.fval
+--
+stderr:
+(stdin):1:7: A `char` must be one code point; got a `string` of 2 code points.
+--
+exit 1
+
+#
+# A number which is no code point.
+#
+
+reject-12.fval:
+#char(-1)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-12.fval
+--
+stderr:
+(stdin):1:7: Code point out of range: `-1`.
+--
+exit 1
+
+reject-13.fval:
+#char(1114112)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-13.fval
+--
+stderr:
+(stdin):1:7: Code point out of range: `1114112`.
+--
+exit 1
+
+reject-14.fval:
+#char(0x110000)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-14.fval
+--
+stderr:
+(stdin):1:7: Code point out of range: `0x110000`.
+--
+exit 1
+
+reject-15.fval:
+#char(123456789012345678901234567890)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-15.fval
+--
+stderr:
+(stdin):1:7: Code point out of range: `123456789012345678901234567890`.
+--
+exit 1
+
+#
+# What is neither a string nor an `int`, or is not just one.
+#
+
+reject-16.fval:
+#char()
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-16.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `)`; expected a string or an `int`.
+--
+exit 1
+
+reject-17.fval:
+#char(1.0)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-17.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `1.0`; expected a string or an `int`.
+--
+exit 1
+
+reject-18.fval:
+#char(nan)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-18.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `nan`; expected a string or an `int`.
+--
+exit 1
+
+reject-19.fval:
+#char(@a)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-19.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `@a`; expected a string or an `int`.
+--
+exit 1
+
+reject-20.fval:
+#char(a)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-20.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `a`; expected a string or an `int`.
+--
+exit 1
+
+reject-21.fval:
+#char(null)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-21.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `null`; expected a string or an `int`.
+--
+exit 1
+
+reject-22.fval:
+#char([97])
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-22.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `[`; expected a string or an `int`.
+--
+exit 1
+
+reject-23.fval:
+#char(#char("a"))
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-23.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `#`; expected a string or an `int`.
+--
+exit 1
+
+reject-24.fval:
+#char(("a"))
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-24.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `(`; expected a string or an `int`.
+--
+exit 1
+
+reject-25.fval:
+#char('a')
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-25.fval
+--
+stderr:
+(stdin):1:7: Unexpected character: `'`.
+--
+exit 1
+
+reject-26.fval:
+#char("a", "b")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-26.fval
+--
+stderr:
+(stdin):1:10: Unexpected token `,`; expected `)`.
+--
+exit 1
+
+reject-27.fval:
+#char("a" 1)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-27.fval
+--
+stderr:
+(stdin):1:11: Unexpected token `1`; expected `)`.
+--
+exit 1
+
+reject-28.fval:
+#char(a: 1)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-28.fval
+--
+stderr:
+(stdin):1:7: Unexpected token `a`; expected a string or an `int`.
+--
+exit 1
+
+reject-29.fval:
+#char("a"
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-29.fval
+--
+stderr:
+(stdin):1:10: Expected `)`.
+--
+exit 1
+
+reject-30.fval:
+#char(007)
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-30.fval
+--
+stderr:
+(stdin):1:7: Invalid number: `007`.
+--
+exit 1
+
+reject-31.fval:
+#char("\u{110000}")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-31.fval
+--
+stderr:
+(stdin):1:8: Code point out of range: `\u{110000}`.
+--
+exit 1
+
+#
+# The word is `char`, in lowercase, right after the `#`. Any other is a
+# pickle's tag, which FVAL1 reads only with a version.
+#
+
+reject-32.fval:
+# char("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-32.fval
+--
+stderr:
+(stdin):1:2: Expected a tag.
+--
+exit 1
+
+reject-33.fval:
+#Char("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-33.fval
+--
+stderr:
+(stdin):1:2: Cannot use the pickle tag `Char` in FVAL1: it is not a valid type tag.
+--
+exit 1
+
+reject-34.fval:
+#chars("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-34.fval
+--
+stderr:
+(stdin):1:2: Cannot use the pickle tag `chars` in FVAL1: it is not a valid type tag.
+--
+exit 1
+
+reject-35.fval:
+#"char"("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-35.fval
+--
+stderr:
+(stdin):1:2: Cannot use the pickle tag `"char"` in FVAL1: it is not a valid type tag.
+--
+exit 1
+
+reject-36.fval:
+#char.x("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-36.fval
+--
+stderr:
+(stdin):1:2: Cannot use the pickle tag `char.x` in FVAL1: it is not a valid type tag.
+--
+exit 1
+
+#
+# A `char` is no record key, and no symbol's string.
+#
+
+reject-37.fval:
+{ #char("a"): 1 }
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-37.fval
+--
+stderr:
+(stdin):1:3: Unexpected token `#`; expected a record key.
+--
+exit 1
+
+reject-38.fval:
+@#char("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < reject-38.fval
+--
+stderr:
+(stdin):1:2: Expected an identifier.
+--
+exit 1
+
+#
+# With a version, `char` is a pickle's tag like any other.
+#
+
+accept-1.fval:
+#char@1("a")
+-- no-newline
+
+$ fvi --read-format=fval1:whole-file < accept-1.fval
+#char@1("a")
+--

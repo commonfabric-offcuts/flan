@@ -15,6 +15,7 @@ pub(crate) const CLASS_NAMES: &[&str] = &[
     "Blob",
     "Boolean",
     "Breaker",
+    "Char",
     "Class",
     "DataFormat",
     "DebugFormat",
@@ -141,8 +142,8 @@ mod tests {
 
     #[test]
     fn numbers_go_up_to_minus_one() {
-        assert_eq!(class_id("Any"), -105);
-        assert_eq!(metaclass_id("Any"), -104);
+        assert_eq!(class_id("Any"), -107);
+        assert_eq!(metaclass_id("Any"), -106);
         assert_eq!(metaclass_id("Vats"), -24);
         assert_eq!(id_of("core:dataFormats.debug"), -23);
         assert_eq!(id_of("vat face.class.class"), -1);

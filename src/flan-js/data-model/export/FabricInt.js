@@ -1,6 +1,7 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
+import { FabricChar } from '#x/FabricChar';
 import { FabricFloat } from '#x/FabricFloat';
 
 /**
@@ -279,22 +280,35 @@ export class FabricInt extends BaseFabricValue {
   /**
    * The model method `op as`, which the coercion operator `as` calls (see the
    * intrinsics object's `infix as`): given the class `Float`, this value as a
-   * `float`, exactly, so only a value which a `float` holds
-   * exactly converts; and given anything else, `void`, which is no answer
-   * (the coercion goes on to the target's side).
+   * `float`, exactly, so only a value which a `float` holds exactly converts;
+   * given the class `Char`, the `char` whose code point this is; and given
+   * anything else, `void`, which is no answer (the coercion goes on to the
+   * target's side).
    *
    * @param {BaseFabricValue} cls What to convert to.
-   * @returns {?FabricFloat} The `float`, or `null` (`void`) for no answer.
+   * @returns {?(FabricChar|FabricFloat)} The converted value, or `null`
+   *   (`void`) for no answer.
    * @throws {FlanRuntimeError} Thrown if the class is `Float` and this
-   *   value is too large for a `float` to hold it exactly.
+   *   value is too large for a `float` to hold it exactly, or if the class is
+   *   `Char` and this value is not a code point.
    */
   ['_model_op as'](cls) {
-    if (BaseFabricValue.typeNameOfClassElseNull(cls)
-        !== FabricFloat.TYPE_NAME) {
-      return null;
+    const value = this.#value;
+
+    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
+      case FabricChar.TYPE_NAME: {
+        return FabricChar.forAs(this, value);
+      }
+
+      case FabricFloat.TYPE_NAME: {
+        break;
+      }
+
+      default: {
+        return null;
+      }
     }
 
-    const value  = this.#value;
     const result = Number(value);
 
     if (!(Number.isFinite(result) && (BigInt(result) === value))) {

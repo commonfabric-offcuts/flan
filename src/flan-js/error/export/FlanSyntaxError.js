@@ -196,6 +196,42 @@ export class FlanSyntaxError extends FlanError {
   static NAME = 'FlanSyntaxError';
 
   /**
+   * A `char` whose content is in brackets.
+   *
+   * @param {object} location Where the `[` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static charInBrackets(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `[` after `#char`: write `#char(<value>)`.', location);
+  }
+
+  /**
+   * In FVAL1, a `char` whose number is not a code point.
+   *
+   * @param {string} text The number as written.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static charOutOfRange(text, location) {
+    return new FlanSyntaxError(
+      `Code point out of range: \`${text}\`.`, location);
+  }
+
+  /**
+   * In FVAL1, a `char` whose string is not one code point.
+   *
+   * @param {number} length How many code points the string has.
+   * @param {object} location Where.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static charWrongLength(length, location) {
+    return new FlanSyntaxError(
+      `A \`char\` must be one code point; got a \`string\` of ${length} code points.`,
+      location);
+  }
+
+  /**
    * A `\u{...}` escape whose code point is beyond `10ffff`.
    *
    * @param {string} hex The hex digits as written.
@@ -1426,9 +1462,9 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * In Flan, a `#` followed by an identifier other than the words that begin
-   * forms of their own (`base64`, `hash`, `quant`), an unquoted tag of one
-   * component with no version (`#widget`), which is not a pickle: such a pickle
-   * tag is written quoted.
+   * forms of their own (`base64`, `char`, `hash`, `quant`), an unquoted tag of
+   * one component with no version (`#widget`), which is not a pickle: such a
+   * pickle tag is written quoted.
    *
    * @param {string} text The identifier as written.
    * @param {object} location Where.

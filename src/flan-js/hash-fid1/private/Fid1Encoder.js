@@ -8,6 +8,7 @@ import { TwosComplement, Utf8 } from '@this/util';
 import { ByteSink } from '#p/ByteSink';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricChar} FabricChar */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').FabricInt} FabricInt */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
@@ -15,15 +16,16 @@ import { ByteSink } from '#p/ByteSink';
 /** @typedef {import('@this/data-model').FabricQuant} FabricQuant */
 
 /**
- * Encoder of a value as the `fid1` byte stream, for `Fid1`: we feed the
- * stream to a `ByteSink` as we walk the value, keeping our own stack of the
- * containers we are within, so that a value of any depth is encoded. A
- * `quant` under one of the standard quant units with an `int` value
+ * Encoder of a value as the `fid1` byte stream, for `Fid1`: we feed the stream
+ * to a `ByteSink` as we walk the value, keeping our own stack of the containers
+ * we are within, so that a value of any depth is encoded. A `quant` under one
+ * of the standard quant units with an `int` value
  * (`StandardQuantUnit.forUnit()`) is fed in the stream form of its unit's
- * value, and any other `quant` in the form of a unit-and-number value.
- * Feeding one hash context as the walk goes is based on `labs`
- * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state
- * of one walk.
+ * value, and any other `quant` in the form of a unit-and-number value. A
+ * `char`, which the format has no form for, is fed under a tag byte of this
+ * project's own. Feeding one hash context as the walk goes is based on `labs`
+ * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state of
+ * one walk.
  *
  * The `fid1` stream encodes data, and so an identity-bearing object (an
  * `iota` or an `object`), anywhere in the value, is a runtime error. So is a
@@ -205,6 +207,12 @@ export class Fid1Encoder {
         sink.appendByte(Fid1Encoder.#TAG_BLOB);
         sink.appendLeb128(value.length);
         sink.appendFabricBlob(value);
+        break;
+      }
+
+      case 'char': {
+        this.#feedInteger(Fid1Encoder.#TAG_CHAR,
+          BigInt(/** @type {FabricChar} */ (value).value));
         break;
       }
 
@@ -482,11 +490,12 @@ export class Fid1Encoder {
   // (section 4.23), as it reserves `TAG_QUANT`.
   static #TAG_MESSAGE = 0x13;
 
-  // The tag bytes of the identity-bearing objects, which are this project's
-  // own: values the format leaves unassigned, which change if it assigns
-  // them.
+  // The tag bytes of the identity-bearing objects and of a `char`, which are
+  // this project's own: values the format leaves unassigned, which change if it
+  // assigns them.
   static #TAG_IOTA   = 0x80;
   static #TAG_OBJECT = 0x81;
+  static #TAG_CHAR   = 0x82;
 
   /**
    * Computes the SHA-256 of a string's UTF-8 (WTF-8) bytes, for the hashed

@@ -109,7 +109,8 @@ parentheses, separated by a `:`: `#quant(durationNsec: 123123456)`.
   ``Unexpected token `{`; expected `(`.``. Any other word after a `#`
   (`#Quant`, `#quants`, `#quant_`) is a pickle's tag, except `base64`, which
   begins a
-  [`blob`](./Blob.flan#fval1-syntax) or [`hash`](./Hash.flan) value in base64.
+  [`blob`](./Blob.flan#fval1-syntax) or [`hash`](./Hash.flan) value in base64,
+  and `char`, which begins a [`char`](./Char.flan#fval1-syntax).
 * The unit is in the [tag
   syntax](../../../../../docs/flan/values.md#tags), written
   unquoted (`epochDay`, `si.meter@1`, `com.example.Furlong@2`), as a hash's
