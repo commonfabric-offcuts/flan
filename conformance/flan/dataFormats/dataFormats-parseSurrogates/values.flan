@@ -1,0 +1,63 @@
+import { flanCode, fval1, fvj1, json } from core:dataFormats
+
+// A half of a surrogate pair by itself, and the two as code points of their
+// own, side by side.
+const halves = ["\u{d83d}", "\u{de00}", "\u{d83d, de00}"]
+
+// Programs with one of those in each kind of place which may have it.
+const programs = [
+  fn (h) => `=> "a${h}b"`,
+  fn (h) => `=> """\n  a${h}b\n  """`,
+  fn (h) => `=> $`a${h}b$``,
+  fn (h) => `=> $`$`$`\n  a${h}b\n  $`$`$``,
+  fn (h) => `=> @"a${h}b"`,
+  fn (h) => `=> { "a${h}b": 1 }`,
+  fn (h) => `const #ident("${h}") = 1; => #ident("${h}")`,
+  fn (h) => `=> 1 // ${h}`,
+  fn (h) => `=> /* ${h} */ 1`,
+  fn (h) => `---\n${h}\n---\n\n=> 1`,
+  fn (h) => `---\n${h}a${h}\n---\nconst x = 1; => x`,
+  fn (h) => `----\n  ---${h}\n  \t${h}\n  ----\nconst x = 1; => x`,
+  fn (h) => ```
+    ---
+    ${h}
+
+    * args:
+      * x: ${h}
+        ${h}
+    * returns: ${h}
+    ---
+    fn f(x) => x
+    => f(1)
+    ```,
+  fn (h) => ```
+    class C {
+      ---
+      ${h}
+      ---
+      public m() => 1
+    }
+    => new C().m()
+    ```
+]
+
+---
+Writes an array of what is made of a text with each of `halves` in it.
+
+* args:
+  * textOf: Makes the text.
+  * valueOf: Makes the value.
+---
+fn show(textOf :: Function, valueOf :: Function) :: void {
+  const values = halves.map(fn (-, h) => valueOf(textOf(h)))
+
+  fval1.write(stdout, values, layout: @compact)
+}
+
+programs.forEach(fn (-, programOf) {
+  show(programOf, fn (text) => vats.make(flanCode.parse(text)).init())
+})
+
+show(fn (h) => `["a${h}b", @"${h}"] // ${h}`, fn (text) => fval1.parse(text))
+show(fn (h) => `fvj1:["a${h}b"]`, fn (text) => fvj1.parse(text))
+show(fn (h) => `["a${h}b"]`, fn (text) => json.parse(text))

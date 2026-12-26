@@ -571,7 +571,7 @@ impl<'a> Parser<'a> {
                         self.parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
 
                     let member_doc = if self.keep_docs {
-                        doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                        doc_tok.map(|(d, _)| d.text)
                     } else {
                         None
                     };
@@ -676,7 +676,7 @@ impl<'a> Parser<'a> {
                             let (guard, opt) = self
                                 .parse_binding_guard(name_mark.as_ref(), BinderKind::Declaration)?;
                             let member_doc = if self.keep_docs {
-                                doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                                doc_tok.map(|(d, _)| d.text)
                             } else {
                                 None
                             };
@@ -823,7 +823,7 @@ impl<'a> Parser<'a> {
                             let after_cls = self.lexer.peek_token();
                             self.check_static_not_after("class", &after_cls)?;
                             let member_doc = if self.keep_docs {
-                                doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                                doc_tok.map(|(d, _)| d.text)
                             } else {
                                 None
                             };
@@ -851,7 +851,7 @@ impl<'a> Parser<'a> {
                             self.check_static_not_after("final", &after_fin)?;
                             if after_fin.is_word(self.src(), "class") {
                                 let member_doc = if self.keep_docs {
-                                    doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                                    doc_tok.map(|(d, _)| d.text)
                                 } else {
                                     None
                                 };
@@ -982,7 +982,7 @@ impl<'a> Parser<'a> {
                     self.check_static_not_after("final", &next)?;
                     if next.is_word(self.src(), "class") {
                         let member_doc = if self.keep_docs {
-                            doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                            doc_tok.map(|(d, _)| d.text)
                         } else {
                             None
                         };
@@ -1031,7 +1031,7 @@ impl<'a> Parser<'a> {
                     let next = self.lexer.peek_token();
                     self.check_static_not_after("class", &next)?;
                     let member_doc = if self.keep_docs {
-                        doc_tok.map(|(d, _)| FlanStringAtom::from(d.text))
+                        doc_tok.map(|(d, _)| d.text)
                     } else {
                         None
                     };

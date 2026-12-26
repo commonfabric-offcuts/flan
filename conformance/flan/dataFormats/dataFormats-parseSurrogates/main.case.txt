@@ -1,0 +1,64 @@
+#
+# `.parse()` of a string which has a surrogate in it, a half of a pair, as text
+# from a file never has: `flanCode`, and the formats of values, take one as they
+# do any other character. It may be raw in a string, a symbol, a template, a
+# comment, or a doc comment, where it stands for itself, and two halves side by
+# side stay two code points. Elsewhere, it is an error.
+#
+
+$ flan values.flan
+["a\u{d83d}b","a\u{de00}b","a\u{d83d,de00}b"]
+["a\u{d83d}b\n","a\u{de00}b\n","a\u{d83d,de00}b\n"]
+["a\u{d83d}b","a\u{de00}b","a\u{d83d,de00}b"]
+["a\u{d83d}b\n","a\u{de00}b\n","a\u{d83d,de00}b\n"]
+[@"a\u{d83d}b",@"a\u{de00}b",@"a\u{d83d,de00}b"]
+[{"a\u{d83d}b":1},{"a\u{de00}b":1},{"a\u{d83d,de00}b":1}]
+[1,1,1]
+[1,1,1]
+[1,1,1]
+[1,1,1]
+[1,1,1]
+[1,1,1]
+[1,1,1]
+[1,1,1]
+[["a\u{d83d}b",@"\u{d83d}"],["a\u{de00}b",@"\u{de00}"],["a\u{d83d,de00}b",@"\u{d83d,de00}"]]
+[["a\u{d83d}b"],["a\u{de00}b"],["a\u{d83d,de00}b"]]
+[["a\u{d83d}b"],["a\u{de00}b"],["a\u{d83d,de00}b"]]
+--
+
+#
+# An error quotes a surrogate as it does any character which is not graphic, and
+# counts it as one column.
+#
+
+$ flan errors.flan
+(text):1:1: Unexpected character: `\u{d83d}`.
+(text):1:6: Unexpected character: `\u{d83d}`.
+(text):1:5: Unexpected character: `\u{d83d}`.
+(text):1:6: Unexpected character: `\u{de00}`.
+(text):1:8: Unexpected character: `\u{d83d}`.
+(text):1:11: Unexpected character: `\u{de00}`.
+(text):1:12: Unexpected character: `\u{d83d}`.
+(text):1:6: Unexpected token `"a\u{d83d}"`; expected an expression operator or end of statement.
+(text):1:7: Unexpected token `@"\u{de00}"`; expected `,` or `]`.
+(text):1:8: Unexpected token `"\u{d83d,de00}"`; expected `,` or `)`.
+(text):1:19: Unexpected token `"\u{d83d}"`; expected `{`.
+(text):1:11: Unexpected token `"\u{d83d}"`; expected hex digits or `]`.
+(text):1:5: Invalid escape: `\\u{d83d}`.
+(text):1:5: Invalid escape: `\\u{d83d}`.
+(text):1:2: Cannot use the pickle tag `"a\u{d83d}"` in FVAL1: it is not a valid type tag.
+(text):1:5: Cannot use the hash tag `"\u{d83d,de00}"` in FVAL1: it is not a valid tag.
+(text):1:8: Cannot use the quant unit `"\u{de00}"` in FVAL1: it is not a valid tag.
+(text):2:2: Unterminated doc comment.
+(text):3:1: Unterminated doc comment.
+(text):1:4: Expected a line break after the opening dashes of a doc comment.
+(text):2:2: Cannot have control character `\u{7}` in a doc comment.
+(text):3:1: A line of a doc comment must match the indentation of its closing dashes.
+(text):1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
+(text):3:5: Expected the argument `x` in `* args:`; got `\u{d83d}`.
+(text):3:5: Expected the argument `x` in `* args:`; got `x\u{d83d,de00}`.
+(text):4:5: Unexpected entry `\u{de00}` in `* args:`; the function's last argument is `x`.
+(text):2:9: Expected a line break after `* args:`; each argument's entry goes on a line of its own after it.
+(text):3:5: Expected the argument `x` in `* args:`; got `#ident("\\u{d83d} a")`.
+(text):3:5: Expected the argument `x` in `* args:`; got `#ident("\\u{2028} a")`.
+--

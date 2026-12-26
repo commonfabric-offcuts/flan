@@ -231,9 +231,19 @@ impl<'b, 'a> Parser<'b, 'a> {
         }
     }
 
+    /// Returns the text as written of a token which is all ASCII, as any is but a
+    /// string or a symbol. For those, see [`Self::token_bytes`].
     #[inline]
     fn token_str(&self, token: &Token) -> &str {
-        self.lexer.slice_utf8(token.pos, token.end).unwrap_or("")
+        self.lexer
+            .slice_utf8(token.pos, token.end)
+            .expect("the token is of a kind which is all ASCII")
+    }
+
+    /// Returns the text as written of any token, as WTF-8.
+    #[inline]
+    fn token_bytes(&self, token: &Token) -> &[u8] {
+        self.lexer.slice_raw_bytes(token.pos, token.end)
     }
 
     #[cold]
@@ -245,8 +255,8 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn mismatch(&self, token: &Token, what: &str) -> SyntaxError {
         match token.kind {
             TokenKind::End => SyntaxError::expected(what, self.location_at(token.pos)),
-            _ => SyntaxError::unexpected_token_bytes(
-                self.lexer.slice_bytes(token.pos, token.end),
+            _ => SyntaxError::unexpected_token(
+                self.token_bytes(token),
                 what,
                 self.location_at(token.pos),
             ),
@@ -298,11 +308,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             return Err(if next.is_closer() {
                 SyntaxError::unmatched_closer(self.token_str(&next), loc)
             } else {
-                SyntaxError::unexpected_token_after_bytes(
-                    self.lexer.slice_bytes(next.pos, next.end),
-                    "the value",
-                    loc,
-                )
+                SyntaxError::unexpected_token_after(self.token_bytes(&next), "the value", loc)
             });
         }
         Ok(value)
@@ -1235,7 +1241,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             return Ok(tag);
         }
 
-        let raw = self.token_str(token);
+        let raw = self.token_bytes(token);
         let loc = self.location_at(token.pos);
         match kind {
             TagKind::Pickle => Err(SyntaxError::fval1_pickle_tag_outside_syntax(raw, loc)),

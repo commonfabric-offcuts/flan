@@ -196,25 +196,10 @@ impl SyntaxError {
         Self::new("Expected a value; found none.", location)
     }
 
-    /// Unexpected token where `what` was expected.
+    /// Unexpected token, given as its WTF-8 (in which a string may have unpaired
+    /// surrogates), where `what` was expected.
     #[doc(hidden)]
-    pub fn unexpected_token(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
-        Self::new(
-            format!(
-                "Unexpected token `{}`; expected {what}.",
-                visible_of(token_text)
-            ),
-            location,
-        )
-    }
-
-    /// Unexpected token (possibly containing unpaired surrogates in WTF-8)
-    /// where `what` was expected.
-    pub(crate) fn unexpected_token_bytes(
-        token_bytes: &[u8],
-        what: &str,
-        location: SyntaxLocation,
-    ) -> Self {
+    pub fn unexpected_token(token_bytes: &[u8], what: &str, location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Unexpected token `{}`; expected {what}.",
@@ -224,21 +209,9 @@ impl SyntaxError {
         )
     }
 
-    /// Unexpected token after `what`.
+    /// Unexpected token, given as its WTF-8, after `what`.
     #[doc(hidden)]
-    pub fn unexpected_token_after(token_text: &str, what: &str, location: SyntaxLocation) -> Self {
-        Self::new(
-            format!(
-                "Unexpected token `{}` after {what}.",
-                visible_of(token_text)
-            ),
-            location,
-        )
-    }
-
-    /// Unexpected token (possibly containing unpaired surrogates in WTF-8)
-    /// after `what`.
-    pub(crate) fn unexpected_token_after_bytes(
+    pub fn unexpected_token_after(
         token_bytes: &[u8],
         what: &str,
         location: SyntaxLocation,
@@ -426,21 +399,21 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn fval1_pickle_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
+    pub(crate) fn fval1_pickle_tag_outside_syntax(text: &[u8], location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Cannot use the pickle tag `{}` in FVAL1: it is not a valid type tag.",
-                visible_of(text)
+                visible_of_wtf8_bytes(text)
             ),
             location,
         )
     }
 
-    pub(crate) fn fval1_hash_tag_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
+    pub(crate) fn fval1_hash_tag_outside_syntax(text: &[u8], location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Cannot use the hash tag `{}` in FVAL1: it is not a valid tag.",
-                visible_of(text)
+                visible_of_wtf8_bytes(text)
             ),
             location,
         )
@@ -455,11 +428,11 @@ impl SyntaxError {
         )
     }
 
-    pub(crate) fn fval1_quant_unit_outside_syntax(text: &str, location: SyntaxLocation) -> Self {
+    pub(crate) fn fval1_quant_unit_outside_syntax(text: &[u8], location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "Cannot use the quant unit `{}` in FVAL1: it is not a valid tag.",
-                visible_of(text)
+                visible_of_wtf8_bytes(text)
             ),
             location,
         )

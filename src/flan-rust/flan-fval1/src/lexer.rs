@@ -352,9 +352,33 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Returns the full UTF-8 source text.
+    /// Creates another lexer over the same text, at its start, which locates
+    /// errors as this one does.
     ///
-    /// Panics if this lexer was constructed over non-UTF-8 WTF-8 or streaming input.
+    /// Panics if this lexer's input is a stream.
+    pub fn over_same_text(&self) -> Self {
+        let LexerBuf::Borrowed { src, bytes, origin } = self.buf else {
+            panic!("Lexer::over_same_text is not available on streaming lexers");
+        };
+        Self {
+            id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
+            buf: LexerBuf::Borrowed { src, bytes, origin },
+            path: self.path,
+            pos: 0,
+            token_start: None,
+            pinned_floor: None,
+            tag_position: None,
+            tag_expected: false,
+        }
+    }
+
+    /// Returns the full source text in UTF-8, in which each surrogate of the
+    /// source is a `U+FFFD` (see [`Self::new_wtf8_with_lossy`]). So this is for
+    /// finding what is ASCII. Any text which a program or a message is to have
+    /// is from [`Self::slice_raw_bytes`], whose offsets are the same.
+    ///
+    /// Panics if this lexer was constructed over non-UTF-8 WTF-8 with no such
+    /// text, or over streaming input.
     #[inline]
     pub fn src(&self) -> &'a str {
         match &self.buf {
@@ -374,12 +398,6 @@ impl<'a> Lexer<'a> {
     /// Returns the raw WTF-8 byte slice for `start..end`.
     #[inline]
     pub fn slice_raw_bytes(&self, start: usize, end: usize) -> &[u8] {
-        self.slice_bytes(start, end)
-    }
-
-    /// Returns the raw WTF-8 byte slice for `start..end`.
-    #[inline]
-    pub(crate) fn slice_bytes(&self, start: usize, end: usize) -> &[u8] {
         self.bytes().get(start..end).unwrap_or(&[])
     }
 
@@ -414,17 +432,18 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Consumes and returns the next UTF-8 scalar value at the cursor, keeping
-    /// the cursor on a character boundary.
+    /// Consumes and returns the next code point at the cursor, which may be a
+    /// surrogate, or returns `None` at the end of the text and nowhere else. So a
+    /// loop which goes on by this always comes to an end.
     #[inline]
-    pub fn advance_char(&mut self) -> Option<char> {
+    pub fn advance_code_point(&mut self) -> Option<u32> {
         if !self.ensure_at(self.pos) {
             return None;
         }
-        let (cp, next) = decode_wtf8_next(self.bytes(), self.pos)?;
-        let ch = char::from_u32(cp)?;
+        let (cp, next) = decode_wtf8_next(self.bytes(), self.pos)
+            .expect("the cursor is at a code point of well-formed WTF-8");
         self.pos = next;
-        Some(ch)
+        Some(cp)
     }
 
     /// Returns the byte at the current offset, if any.
@@ -1678,6 +1697,8 @@ fn is_float_body(s: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use flan_util::FlanStringAtom;
+
     use super::Lexer;
 
     #[test]
@@ -1693,22 +1714,22 @@ mod tests {
         assert_eq!(lex.pos(), 0);
         assert!(lex.try_advance(2));
         assert_eq!(lex.pos(), 2);
-        assert_eq!(lex.advance_char(), Some('x'));
+        assert_eq!(lex.advance_code_point(), Some(u32::from('x')));
         assert_eq!(lex.pos(), 3);
-        assert_eq!(lex.advance_char(), None);
+        assert_eq!(lex.advance_code_point(), None);
         assert!(lex.try_set_pos(0));
-        assert_eq!(lex.advance_char(), Some('é'));
+        assert_eq!(lex.advance_code_point(), Some(u32::from('é')));
         assert_eq!(lex.pos(), 2);
 
         // A mark from another lexer must not move this lexer onto an invalid
-        // byte offset or cause `advance_char()` to panic.
+        // byte offset or cause `advance_code_point()` to panic.
         let mut other = Lexer::new("ab", None);
         assert!(other.try_advance(1));
         let foreign_mark = other.mark();
         let mut euro = Lexer::new("€", None);
         assert!(!euro.reset(foreign_mark));
         assert_eq!(euro.pos(), 0);
-        assert_eq!(euro.advance_char(), Some('€'));
+        assert_eq!(euro.advance_code_point(), Some(u32::from('€')));
 
         // `location_at` clamps and aligns mid-char / out-of-bounds offsets.
         let euro_loc = Lexer::new("€", None).location_at(1);
@@ -1734,5 +1755,21 @@ mod tests {
         let mut lex3 = Lexer::new("ab", None);
         assert!(lex3.try_advance(1));
         assert_eq!(lex3.peek_byte_at(usize::MAX), None);
+    }
+
+    #[test]
+    fn advances_over_any_code_point() {
+        // Both halves of a pair, side by side, and what is of each length.
+        let cps = [
+            0xd83d, 0x41, 0xde00, 0xd83d, 0xde00, 0xe9, 0xffff, 0x1f600, 0,
+        ];
+        let text = FlanStringAtom::from_code_points(cps).unwrap();
+        let bytes = text.to_utf8_bytes();
+        let mut lex = Lexer::new_wtf8(&bytes, None);
+        for cp in cps {
+            assert_eq!(lex.advance_code_point(), Some(cp));
+        }
+        assert_eq!(lex.pos(), bytes.len());
+        assert_eq!(lex.advance_code_point(), None);
     }
 }

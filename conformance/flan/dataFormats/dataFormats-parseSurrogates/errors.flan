@@ -1,0 +1,69 @@
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+---
+Writes the error which there is in parsing each of some texts.
+
+* args:
+  * format: The data format.
+  * texts: The texts.
+---
+fn showErrors(format, texts :: Array) :: void {
+  texts.forEach(fn (-, text) {
+    const message = try { => format.parse(text).tag } catch (e) {
+      => messageOf(e)
+    }
+
+    stdout.printStr(`${message}\n`)
+  })
+}
+
+// A half where a token cannot begin.
+showErrors(flanCode, [
+  "\u{d83d}",
+  "=> 1 \u{d83d}",
+  "=> 1\u{d83d, de00}",
+  "=> x.\u{de00}",
+  "=> #0x[\u{d83d}]",
+  "=> #0x[01 \u{de00}]",
+  "=> #base64[\u{d83d}]"
+])
+
+// One in a token which cannot be where it is.
+showErrors(flanCode, [
+  "=> 1 \"a\u{d83d}\"",
+  "=> [1 @\"\u{de00}\"]",
+  "=> f(1 \"\u{d83d, de00}\")",
+  "class A extends B \"\u{d83d}\" {}",
+  "=> #0x[01 \"\u{d83d}\"]",
+  "=> `\\\u{d83d}`",
+  "=> \"\\\u{d83d}\""
+])
+
+// One in a tag of `fval1`, which has no quoted ones.
+showErrors(fval1, [
+  "#\"a\u{d83d}\"(1)",
+  "#0x[\"\u{d83d, de00}\": 01]",
+  "#quant(\"\u{de00}\": 1)"
+])
+
+// Doc comments which do not end, one with a problem after a half, and ones
+// with a problem in the section on the arguments.
+showErrors(flanCode, [
+  "---\n\u{d83d}",
+  "---\n  \u{d83d, de00}\n",
+  "---\u{d83d}\n---\n=> 1",
+  "---\n\u{d83d}\u{7}\n---\n=> 1",
+  "---\n  \u{d83d}\n\u{de00}\n  ---\n=> 1",
+  "---\n\u{d83d}\n---\n1",
+  "---\n* args:\n  * \u{d83d}: A.\n---\nunused fn f(x) => x",
+  "---\n* args:\n  * x\u{d83d, de00}: A.\n---\nunused fn f(x) => x",
+  "---\n* args:\n  * x: A.\n  * \u{de00}: B.\n---\nunused fn f(x) => x",
+  "---\n* args: \u{d83d}\n---\nunused fn f(x) => x",
+  "---\n* args:\n  * #ident(\"\\\u{d83d} a\"): A.\n---\nunused fn f(x) => x"
+])
+
+// `U+2028`, which JavaScript takes for the end of a line, after a `\`.
+showErrors(flanCode, [
+  "---\n* args:\n  * #ident(\"\\\u{2028} a\"): A.\n---\nunused fn f(x) => x"
+])
