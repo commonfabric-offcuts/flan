@@ -368,6 +368,13 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'fn f(...: k) => k; f(k: void)'
+--
+stderr:
+(program):1:25-28: Cannot use an expression which produces `void` as a keyword argument.
+--
+exit 1
+
 #
 # What can be made is as it was.
 #
@@ -421,6 +428,13 @@ x
 -- no-newline
 stderr:
 (program):1:28-32: Cannot convert a value of class `Int` to class `Array`.
+--
+exit 1
+
+$ flan --eval '[block k {}]'
+--
+stderr:
+(program):1:2-11: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
