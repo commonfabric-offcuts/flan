@@ -227,6 +227,13 @@ methodAssigns.fval1: At `body.funcs[0].instanceMethods[0].expr.statements[0]`: C
 --
 exit 1
 
+$ flan memberAssigns.fval1
+--
+stderr:
+memberAssigns.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1].expr.instanceMethods[0].expr.statements[0]`: Cannot assign to instance variable `x` outside the constructor.
+--
+exit 1
+
 $ flan falseFinal.fval1
 --
 stderr:
