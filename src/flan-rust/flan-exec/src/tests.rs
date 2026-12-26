@@ -3779,6 +3779,35 @@ fn slices_keep_what_they_show_through_a_collection_at_every_allocation() {
 }
 
 #[test]
+fn visiting_methods_find_each_element_of_a_long_array() {
+    // Arrays of data and with an object, dense and with holes at either end and in the middle.
+    // What each method finds is what an index does.
+    let src = r#"
+let long = []
+while (long.length < 70) { long = long.append(long.length * 2) }
+let looked = 0
+[long, long.append(Int), [Int, ...long]].forEach(fn (-, whole) => ?{
+  const others = [[hole, ...whole], [...whole, hole * 40, ...whole, hole], whole.without(0, 31, 32, 33, 69)]
+  [whole, ...others].forEach(fn (-, a) => ?{
+    let seen = []
+    a.forEach(fn (i, x) => ?{
+      seen = seen.append(i)
+      if (a[i] :!=: x) { throw #forEach@1(i) }
+    })
+    if (seen != a.keys()) { throw #forEach@1(seen) }
+    looked += seen.length
+    if (a.map(fn (i, -) => a[i]) :!=: a) { throw #map@1(a) }
+    if (a.filter(fn (i, -) => i >= 35) :!=: a[35..].filter(fn (-, -) => true)) { throw #filter@1(a) }
+  })
+})
+=> looked
+"#;
+    let (val, _) = eval_debug(src, ParseMode::Program);
+    let expected: usize = [70, 71, 71].iter().map(|n| n + n + 2 * n + n - 5).sum();
+    assert_eq!(val.unwrap(), expected.to_string());
+}
+
+#[test]
 fn gc_traces_shared_runtime_container_dag_once_per_collection() {
     let (mut s, _) = new_session();
     // Build a 25-level diamond DAG holding `Int` (2^25 = 33.5M paths, 26 unique

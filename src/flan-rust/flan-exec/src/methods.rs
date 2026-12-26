@@ -10,15 +10,17 @@ use std::hash::Hash;
 
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{
-    ArrayItem, FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare, MAX_ARRAY_LENGTH,
-    MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber, RuntimeError, Value,
+    ArrayItem, ArrayItems, FabricArray, FabricArrayBuilder, FabricBlob, IntraCompare,
+    MAX_ARRAY_LENGTH, MAX_INT_BITS, MAX_STRING_LENGTH, MAX_SYMBOL_LENGTH, Problem, QuantNumber,
+    RuntimeError, Value,
 };
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf};
 use num_bigint::{BigInt, Sign};
 
 use crate::problem_err;
 use crate::runtime_value::{
-    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue,
+    BuiltinClass, ClassObject, IotaObject, RuntimeArrayBuilder, RuntimeEntries,
+    RuntimeRecordBuilder, RuntimeValue,
 };
 use crate::session::{EvalError, InterruptSource};
 
@@ -3172,15 +3174,36 @@ pub(crate) fn array_get(val: &RuntimeValue, index: usize) -> Option<RuntimeValue
     }
 }
 
-/// Returns the `pos`-th element of an array, not counting holes, and its index;
-/// or `None` if it has no more than `pos` elements.
-pub(crate) fn array_present_at(val: &RuntimeValue, pos: usize) -> Option<(usize, RuntimeValue)> {
-    match val {
-        RuntimeValue::Data(Value::Array(a)) => a
-            .present_at(pos)
-            .map(|(index, value)| (index, RuntimeValue::Data(value.clone()))),
-        RuntimeValue::RuntimeArray(a) => a.present_at(pos).map(|(i, v)| (i, v.clone())),
-        _ => unreachable!(),
+/// Iterator over the elements of an array of either kind, each with its index.
+pub(crate) enum ArrayElements<'a> {
+    Data(ArrayItems<'a>),
+    Runtime(RuntimeEntries<'a>),
+}
+
+impl<'a> ArrayElements<'a> {
+    /// Makes one over the elements of `val`, which is an array.
+    pub(crate) fn of(val: &'a RuntimeValue) -> Self {
+        match val {
+            RuntimeValue::Data(Value::Array(a)) => Self::Data(a.items()),
+            RuntimeValue::RuntimeArray(a) => Self::Runtime(a.entries()),
+            _ => unreachable!(),
+        }
+    }
+}
+
+impl Iterator for ArrayElements<'_> {
+    type Item = (usize, RuntimeValue);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Data(items) => items.find_map(|item| match item {
+                ArrayItem::Value { index, value } => {
+                    Some((index, RuntimeValue::Data(value.clone())))
+                }
+                ArrayItem::Holes { .. } => None,
+            }),
+            Self::Runtime(entries) => entries.next().map(|(index, value)| (index, value.clone())),
+        }
     }
 }
 
