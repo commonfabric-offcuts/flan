@@ -305,7 +305,7 @@ of the class: an `Array`, a `Record`.
 ---
 fn aClass(cls :: Class) :: String {
   const name  = cls.name.string
-  const vowel = (name != "") && "AEIOU".locate(name[0])?
+  const vowel = "AEIOU".locate(name[0])?
 
   return `${vowel ? "an" : "a"} ${code(name)}`
 }

@@ -922,6 +922,23 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
+   * Indicates whether each of the elements is a `string`, and there is no hole.
+   *
+   * @returns {boolean} `true` iff that is so.
+   */
+  #isAllStrings() {
+    const items = this.items();
+
+    while (items.next()) {
+      if (items.element?.typeName !== 'string') {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * Converts this array to a `string`, for `op as`.
    *
    * @returns {BaseFabricValue} The `string`.
@@ -941,7 +958,7 @@ export class FabricArray extends BaseFabricValue {
         // What joins strings is another thing, which this may well be meant as.
         throw FabricArray.#notConvertible('String',
           `element ${index} is not a \`char\``
-            + ((element.typeName === 'string')
+            + (this.#isAllStrings()
               ? ' (to join strings, use `"".concat(...array)`)'
               : ''));
       }

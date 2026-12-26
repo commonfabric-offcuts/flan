@@ -510,11 +510,11 @@ pub(crate) fn builtin_op_as(
                     .map_err(|hole| array_as_err("String", format!("element {hole} is a hole")))?;
                 let ValueRef::Data(Value::Char(c)) = elem else {
                     // What joins strings is another thing, which this may well be meant as.
-                    let instead = match elem {
-                        ValueRef::Data(Value::String(_)) => {
-                            " (to join strings, use `\"\".concat(...array)`)"
-                        }
-                        _ => "",
+                    let is_string = |elem| matches!(elem, Ok(ValueRef::Data(Value::String(_))));
+                    let instead = if ArrayView::of_array(val).dense_elements().all(is_string) {
+                        " (to join strings, use `\"\".concat(...array)`)"
+                    } else {
+                        ""
                     };
                     return Err(array_as_err(
                         "String",

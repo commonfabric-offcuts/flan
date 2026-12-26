@@ -147,9 +147,41 @@ stderr:
 --
 exit 1
 
+$ flan --eval '["a", "b"] as String'
+--
+stderr:
+(program):1:1-20: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char` (to join strings, use `"".concat(...array)`).
+--
+exit 1
+
 $ flan --eval 'const strings = ["ab", "c", ""]; => "".concat(...strings)'
 "abc"
 --
+
+#
+# But not where the array holds what `concat()` does not take either.
+#
+
+$ flan --eval '[..."ab", "c"] as String'
+--
+stderr:
+(program):1:1-24: Cannot convert a value of class `Array` to class `String`: element 2 is not a `char`.
+--
+exit 1
+
+$ flan --eval '["a", #char("b")] as String'
+--
+stderr:
+(program):1:1-27: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char`.
+--
+exit 1
+
+$ flan --eval '["a", hole] as String'
+--
+stderr:
+(program):1:1-21: Cannot convert a value of class `Array` to class `String`: element 0 is not a `char`.
+--
+exit 1
 
 $ flan --eval '[#char("a"), hole] as String'
 --
