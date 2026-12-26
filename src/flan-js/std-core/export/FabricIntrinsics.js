@@ -127,7 +127,8 @@ export class FabricIntrinsics extends FabricObject {
    * replaced: an evaluation prepared with it calls the replacements where the
    * forms parsing generates (operators, literals, spreads, templates) call
    * the methods. Each replacement is a JS function, called as the method it
-   * replaces would be: with the same arguments (each a value, and keyword
+   * replaces would be: with the same arguments (each a value, or one array of
+   * them for a method which takes any number, and keyword
    * arguments as that method takes them), checked as that method's are, and
    * `this` the new set. It may replace only a method this set has. The new
    * set's `iota` has the standard set's sequence number and name, as it
@@ -198,7 +199,7 @@ export class FabricIntrinsics extends FabricObject {
           const keywords = BaseFabricValue.keywordArgsOf(original);
 
           if (BaseFabricValue.isVariadic(original)) {
-            this._prot_variadic(name);
+            this._prot_variadic(name, BaseFabricValue.arityOf(original));
           } else if (optCount !== 0) {
             this._prot_optArgs(name, optCount);
           }
@@ -615,20 +616,19 @@ export class FabricIntrinsics extends FabricObject {
    * `TemplateRenderer`). It takes any number of arguments, the pieces first
    * (see `BaseFabricValue._prot_variadic()`), and so at least one.
    *
-   * @param {BaseFabricValue|undefined} pieces The literal pieces, an `array`
-   *   of `string`s, one more than the holes, or `undefined` for a call with
-   *   no arguments.
-   * @param {...BaseFabricValue} holes The holes' records.
+   * @param {ReadonlyArray<BaseFabricValue>} args The literal pieces, an
+   *   `array` of `string`s, one more than the holes; and then the holes'
+   *   records.
    * @returns {FabricString} The text.
    * @throws {FlanRuntimeError} Thrown if there are no arguments, or if a hole
    *   cannot be rendered.
    */
-  _model_interpolate(pieces, ...holes) {
-    if (pieces === undefined) {
+  _model_interpolate(args) {
+    if (args.length === 0) {
       throw FlanRuntimeError.methodArgCountAtLeast('interpolate', 1, 0);
     }
 
-    return TemplateRenderer.interpolate(pieces, holes);
+    return TemplateRenderer.interpolate(args[0], args.slice(1));
   }
 
   /**
@@ -636,10 +636,10 @@ export class FabricIntrinsics extends FabricObject {
    * takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
    *
-   * @param {...BaseFabricValue} elements The elements.
+   * @param {ReadonlyArray<BaseFabricValue>} elements The elements.
    * @returns {FabricArray} The array.
    */
-  _model_array(...elements) {
+  _model_array(elements) {
     return new FabricArray(elements);
   }
 
@@ -794,11 +794,11 @@ export class FabricIntrinsics extends FabricObject {
    * of an empty record, and takes any number of arguments, an even number
    * (see `BaseFabricValue._prot_variadic()`).
    *
-   * @param {...BaseFabricValue} args The arguments, key and value
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments, key and value
    *   alternating.
    * @returns {FabricRecord} The record.
    */
-  _model_record(...args) {
+  _model_record(args) {
     return FabricIntrinsics.#EMPTY_RECORD.withPairs(args, 'record');
   }
 
@@ -1002,7 +1002,7 @@ export class FabricIntrinsics extends FabricObject {
 
   static {
     this._prot_variadic('array');
-    this._prot_variadic('interpolate');
+    this._prot_variadic('interpolate', 1);
     this._prot_optArgs('message', 1);
     this._prot_variadic('record');
     Object.freeze(this);

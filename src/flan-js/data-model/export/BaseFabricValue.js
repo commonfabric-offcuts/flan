@@ -36,10 +36,12 @@ import { FlanText } from '@this/text-syntax';
  *   method with optional arguments declares each with a default of `null`
  *   and says how many there are with `_prot_optArgs()`. A method
  *   which takes any number of arguments (a **variadic** method) takes them
- *   as a rest argument, checks their count itself if it cares, and says so
- *   with `_prot_variadic()`: the method `op ()` (the member
- *   `['_model_op ()']()`, which a call calls), since how many a call takes is
- *   a matter of the value called, and the intrinsics object's `array`. This
+ *   as one array, checks their count itself if it cares, and says so
+ *   with `_prot_variadic()`: `append` and `concat`, say, and the method `op ()`
+ *   (the member `['_model_op ()'](args)`, which a call calls), since how many a
+ *   call takes is a matter of the value called. As a rest argument, they would
+ *   each go on the engine's stack, which would bound how many a program can
+ *   give. This
  *   base class defines only `['_model_get class']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   `['_model_op <=>']()`, and `['_model_op as']()`, the methods every value
@@ -836,10 +838,10 @@ export class BaseFabricValue {
   static #optCounts = new WeakMap();
 
   /**
-   * @type {WeakSet<Function>} The members of the model protocol which take
-   * any number of arguments.
+   * @type {WeakMap<Function, number>} The members of the model protocol which
+   * take any number of arguments, and how many each requires.
    */
-  static #variadicMethods = new WeakSet();
+  static #variadicMethods = new WeakMap();
 
   /**
    * @type {WeakSet<Function>} The members of the model protocol which are a
@@ -946,6 +948,18 @@ export class BaseFabricValue {
   }
 
   /**
+   * Gets how many arguments a member of the model protocol requires: as many as
+   * its function declares, or for a variadic one, what its class said with
+   * {@link BaseFabricValue._prot_variadic}.
+   *
+   * @param {Function} method The member, a function.
+   * @returns {number} The count.
+   */
+  static arityOf(method) {
+    return BaseFabricValue.#variadicMethods.get(method) ?? method.length;
+  }
+
+  /**
    * Gets how many optional arguments a member of the model protocol takes,
    * after the ones its function declares: `0` unless its class said
    * otherwise with {@link BaseFabricValue._prot_optArgs}. The
@@ -968,9 +982,8 @@ export class BaseFabricValue {
    * argument after the positional ones, a `Map` from each keyword's name to
    * its value (after `undefined` for each optional positional argument the
    * call leaves out, so that the map always comes right after the last
-   * positional argument, except for a member taking any number of
-   * arguments, after which it is last); a call which gives none passes no
-   * such argument.
+   * positional argument, or after the array of them for a member taking any
+   * number of arguments); a call which gives none passes no such argument.
    *
    * @param {Function} method The member, a function.
    * @returns {?ReadonlyArray<string>|undefined} The keywords' names, `null`,
@@ -1195,13 +1208,16 @@ export class BaseFabricValue {
 
   /**
    * Declares that a method of the calling class (`this`) takes any number of
-   * arguments. The member takes them as a rest argument, and checks their
-   * count itself if it cares; the runtime checks none. Each class with such a
-   * method calls this from its static block.
+   * arguments. The member takes them as one array, which it doesn't change, and
+   * checks their count itself if it cares; the runtime checks none. Each class
+   * with such a method calls this from its static block.
    *
    * @param {string} name The method's name.
+   * @param {number} [arity] How many arguments it requires, which is only for
+   *   what describes the method (see {@link BaseFabricValue.arityOf}); default
+   *   `0`.
    */
-  static _prot_variadic(name) {
+  static _prot_variadic(name, arity = 0) {
     const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
     const method = /** @type {*} */ (this.prototype)[member];
 
@@ -1209,7 +1225,7 @@ export class BaseFabricValue {
       throw FlanArgError.mustBe('name', 'name of a model method');
     }
 
-    BaseFabricValue.#variadicMethods.add(method);
+    BaseFabricValue.#variadicMethods.set(method, arity);
   }
 
   /**

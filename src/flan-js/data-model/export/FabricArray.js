@@ -140,12 +140,13 @@ export class FabricArray extends BaseFabricValue {
    * of arguments, none included (see `BaseFabricValue._prot_variadic()`).
    * With none, the result is this array itself, not a copy.
    *
-   * @param {...BaseFabricValue} items The elements to follow this array's.
+   * @param {ReadonlyArray<BaseFabricValue>} items The elements to follow this
+   *   array's.
    * @returns {FabricArray} The extended array.
    * @throws {FlanRuntimeError} Thrown if the result would be longer than
    *   an array may be.
    */
-  _model_append(...items) {
+  _model_append(items) {
     if (items.length === 0) {
       return this;
     } else if ((this.length + items.length) > FabricArray.MAX_LENGTH) {
@@ -165,12 +166,13 @@ export class FabricArray extends BaseFabricValue {
    * join. Where the result is equal to one of the arrays given (when every
    * other one is empty), it is that array, not a copy.
    *
-   * @param {...BaseFabricValue} arrays The arrays to follow this one.
+   * @param {ReadonlyArray<BaseFabricValue>} arrays The arrays to follow this
+   *   one.
    * @returns {FabricArray} The concatenation.
    * @throws {FlanRuntimeError} Thrown if an argument is not an `array`,
    *   or if the result would be longer than an array may be.
    */
-  _model_concat(...arrays) {
+  _model_concat(arrays) {
     // A program's values, so checked: what they are is not known by
     // construction.
     let length   = this.length;
@@ -516,11 +518,12 @@ export class FabricArray extends BaseFabricValue {
    * result is equal to this array or to an argument (nothing else lays an
    * element over it), it is that array, not a copy.
    *
-   * @param {...BaseFabricValue} arrays The arrays to lay over this one.
+   * @param {ReadonlyArray<BaseFabricValue>} arrays The arrays to lay over this
+   *   one.
    * @returns {FabricArray} The array.
    * @throws {FlanRuntimeError} Thrown if an argument is not an `array`.
    */
-  _model_overlay(...arrays) {
+  _model_overlay(arrays) {
     // A program's values, so checked: what they are is not known by
     // construction.
     let length = this.length;
@@ -581,14 +584,14 @@ export class FabricArray extends BaseFabricValue {
    * array, as a record's `with` of a key alone is that record. Where the
    * result is equal to this array, it is this array, not a copy.
    *
-   * @param {...BaseFabricValue} args The arguments: index and element
-   *   alternating, or one index.
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments: index and
+   *   element alternating, or one index.
    * @returns {FabricArray} The array.
    * @throws {FlanRuntimeError} Thrown if there is an odd number of
    *   arguments other than one, if an index is not an `int` or is negative,
    *   or if the result would be longer than an array may be.
    */
-  _model_with(...args) {
+  _model_with(args) {
     // A program's values, so checked: what they are is not known by
     // construction.
     if (args.length === 1) {
@@ -622,12 +625,12 @@ export class FabricArray extends BaseFabricValue {
    * `BaseFabricValue._prot_variadic()`). Where the result is equal to this
    * array, it is this array, not a copy.
    *
-   * @param {...BaseFabricValue} indices The indices.
+   * @param {ReadonlyArray<BaseFabricValue>} indices The indices.
    * @returns {FabricArray} The array.
    * @throws {FlanRuntimeError} Thrown if an index is not an `int` or is
    *   negative, or if the result would be longer than an array may be.
    */
-  _model_without(...indices) {
+  _model_without(indices) {
     // A program's values, so checked: what they are is not known by
     // construction.
     const changes = new FabricArray.#Changes();

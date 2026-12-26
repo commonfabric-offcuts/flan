@@ -10,7 +10,7 @@ const TWO = new FabricInt(2n);
  * @returns {FabricFunction} The function.
  */
 const second = () =>
-  new FabricFunction(new FabricIota(-5n, 'second'), 2, (a_unused, b) => b);
+  new FabricFunction(new FabricIota(-5n, 'second'), 2, ([a_unused, b]) => b);
 
 describe('FabricFunction', () => {
   test('holds its `iota` and its arity, and has its `iota`\'s name', () => {
@@ -40,7 +40,7 @@ describe('FabricFunction', () => {
   });
 
   test('the method `()` calls the function with its arguments', () => {
-    expect(second()['_model_op ()'](ONE, TWO)).toBe(TWO);
+    expect(second()['_model_op ()']([ONE, TWO])).toBe(TWO);
   });
 
   test.each`
@@ -51,7 +51,7 @@ describe('FabricFunction', () => {
   `('a call with $args.length argument(s) is a runtime error', ({ args, message }) => {
     expect(() => second().call(args)).toThrow(FlanRuntimeError);
     expect(() => second().call(args)).toThrow(message);
-    expect(() => second()['_model_op ()'](...args)).toThrow(message);
+    expect(() => second()['_model_op ()'](args)).toThrow(message);
   });
 
   test('has no method `apply`', () => {
@@ -59,14 +59,14 @@ describe('FabricFunction', () => {
   });
 
   test('a function with no name is not named in the message', () => {
-    const func = new FabricFunction(new FabricIota(4n), 1, (a) => a);
+    const func = new FabricFunction(new FabricIota(4n), 1, ([a]) => a);
 
     expect(() => func.call([]))
       .toThrow('Function takes 1 argument; got 0.');
   });
 
   test('names one argument in the singular', () => {
-    const func = new FabricFunction(new FabricIota(0n, 'one'), 1, (a) => a);
+    const func = new FabricFunction(new FabricIota(0n, 'one'), 1, ([a]) => a);
 
     expect(() => func.call([]))
       .toThrow('Function `one` takes 1 argument; got 0.');
@@ -74,7 +74,7 @@ describe('FabricFunction', () => {
 
   test('with a rest argument, takes at least its arity', () => {
     const func = new FabricFunction(new FabricIota(0n, 'r'), 1,
-      (...args) => ((args.length === 1) ? ONE : TWO), true);
+      (args) => ((args.length === 1) ? ONE : TWO), true);
 
     expect(func.hasRest).toBe(true);
     expect(func.call([ONE])).toBe(ONE);
@@ -89,7 +89,7 @@ describe('FabricFunction', () => {
 
   test('with one optional argument, takes its arity or one more', () => {
     const func = new FabricFunction(new FabricIota(0n, 'o'), 1,
-      (...args) => ((args.length === 1) ? ONE : TWO), false, 1);
+      (args) => ((args.length === 1) ? ONE : TWO), false, 1);
 
     expect(func.optCount).toBe(1);
     expect(func.call([ONE])).toBe(ONE);
@@ -137,6 +137,20 @@ describe('FabricFunction', () => {
     expect(func.equals(func)).toBe(true);
     expect(func.equals(new FabricFunction(iota, 0, body))).toBe(false);
     expect(func.equals(iota)).toBe(false);
+  });
+
+  test('gives its body all the arguments as one array, however many', () => {
+    const got  = [];
+    const func = new FabricFunction(new FabricIota(0n, 'f'), 0,
+      (args, keywords) => {
+        got.push([args.length, keywords]);
+        return null;
+      }, true);
+    const many = new Array(1000000).fill(ONE);
+
+    expect(func.call(many)).toBeNull();
+    expect(func['_model_op ()'](many)).toBeNull();
+    expect(got).toStrictEqual([[1000000, null], [1000000, null]]);
   });
 
   test('checks its arguments', () => {

@@ -140,7 +140,7 @@ export class FabricRecord extends BaseFabricValue {
    * already mapped to a value equal to the one given, by {@link #equals}), it
    * is this record, not a copy.
    *
-   * @param {Array<BaseFabricValue>} args The arguments, key and value
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments, key and value
    *   alternating.
    * @param {string} methodName The name of the method being called, for
    *   error messages.
@@ -413,11 +413,12 @@ export class FabricRecord extends BaseFabricValue {
    * to one of the records given (when
    * every other one is empty), it is that record, not a copy.
    *
-   * @param {...BaseFabricValue} records The records to lay over this one.
+   * @param {ReadonlyArray<BaseFabricValue>} records The records to lay over
+   *   this one.
    * @returns {FabricRecord} The record.
    * @throws {FlanRuntimeError} Thrown if an argument is not a `record`.
    */
-  _model_overlay(...records) {
+  _model_overlay(records) {
     // A program's values, so checked: what they are is not known by
     // construction.
     let count = (this.size === 0) ? 0 : 1;
@@ -465,13 +466,13 @@ export class FabricRecord extends BaseFabricValue {
    * value (see {@link #withPairs}). Exactly one argument, a key alone, is
    * that key with no value, which lays nothing: the result is this record.
    *
-   * @param {...BaseFabricValue} args The arguments, key and value
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments, key and value
    *   alternating, or one key.
    * @returns {FabricRecord} The record.
    * @throws {FlanRuntimeError} Thrown as {@link #withPairs} is, or if one
    *   argument is neither a `symbol` nor a `string`.
    */
-  _model_with(...args) {
+  _model_with(args) {
     if (args.length === 1) {
       // A key alone, with no value: that key is left as it is. Its type is
       // checked all the same.
@@ -499,12 +500,12 @@ export class FabricRecord extends BaseFabricValue {
    * no key given is one of this record's, the result is this record itself,
    * not a copy.
    *
-   * @param {...BaseFabricValue} keys The keys to leave out.
+   * @param {ReadonlyArray<BaseFabricValue>} keys The keys to leave out.
    * @returns {FabricRecord} The record.
    * @throws {FlanRuntimeError} Thrown if a key is neither a `symbol` nor
    *   a `string`.
    */
-  _model_without(...keys) {
+  _model_without(keys) {
     // A program's values, so checked: what they are is not known by
     // construction.
     const names = new Set();

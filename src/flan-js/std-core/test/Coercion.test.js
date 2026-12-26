@@ -195,8 +195,8 @@ describe('array `concat` and record `overlay` do not convert', () => {
   test('`concat` takes arrays only', () => {
     const array = /** @type {FabricArray} */ (value('[0]'));
 
-    expectValue(array._model_concat(value('[1]')), '[0, 1]');
-    expect(() => array._model_concat(value('"ab"')))
+    expectValue(array._model_concat([value('[1]')]), '[0, 1]');
+    expect(() => array._model_concat([value('"ab"')]))
       .toThrow('Argument 1 of `.concat()` must be an `Array`; got a value of '
         + 'class `String`.');
   });
@@ -204,8 +204,8 @@ describe('array `concat` and record `overlay` do not convert', () => {
   test('`overlay` takes records only', () => {
     const record = /** @type {FabricRecord} */ (value('{ a: 1 }'));
 
-    expectValue(record._model_overlay(value('{ b: 2 }')), '{ a: 1, b: 2 }');
-    expect(() => record._model_overlay(value('[{ key: @b, value: 2 }]')))
+    expectValue(record._model_overlay([value('{ b: 2 }')]), '{ a: 1, b: 2 }');
+    expect(() => record._model_overlay([value('[{ key: @b, value: 2 }]')]))
       .toThrow('Argument 1 of `.overlay()` must be a `Record`; got a value of '
         + 'class `Array`.');
   });

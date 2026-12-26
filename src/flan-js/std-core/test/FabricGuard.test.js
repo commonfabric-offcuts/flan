@@ -277,9 +277,9 @@ describe('FabricGuard', () => {
   test('`from()` wraps a callable, checks boolean results, and picks names', () => {
     const factory = new IotaFactory();
     const namedFn = new FabricFunction(factory.makeIota('isPos'), 1,
-      (x) => FabricBoolean.from((x instanceof FabricInt) && (x.value > 0n)));
+      ([x]) => FabricBoolean.from((x instanceof FabricInt) && (x.value > 0n)));
     const anonFn  = new FabricFunction(factory.makeIota(null), 1,
-      (x) => FabricBoolean.from(x instanceof FabricString));
+      ([x]) => FabricBoolean.from(x instanceof FabricString));
     const badFn   = new FabricFunction(factory.makeIota('bad'), 1,
       () => FabricInt.from(1n));
     const voidFn  = new FabricFunction(factory.makeIota('none'), 1, () => null);

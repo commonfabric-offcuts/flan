@@ -623,6 +623,21 @@ describe('methods', () => {
       .toBe(false);
   });
 
+  test('require what they declare, or if variadic, what their class says', () => {
+    const call = /** @type {*} */ (FabricFunction.prototype)['_model_op ()'];
+
+    class AtLeastTwo extends FabricPickle {
+      _model_some(args_unused) { return null; }
+
+      static { this._prot_variadic('some', 2); }
+    }
+
+    expect(BaseFabricValue.arityOf(BaseFabricValue.prototype._model_hash))
+      .toBe(1);
+    expect(BaseFabricValue.arityOf(call)).toBe(0);
+    expect(BaseFabricValue.arityOf(AtLeastTwo.prototype._model_some)).toBe(2);
+  });
+
   test('the keys not taken are every one, in key order', () => {
     // `\u{ffff}` before `😀`, by code point (UTF-16 would put `😀` first).
     const given = ['k', '\u{1f600}', 'a', 'j', '\u{ffff}', 'from'];

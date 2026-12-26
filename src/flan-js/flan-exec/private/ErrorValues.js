@@ -357,7 +357,7 @@ export class ErrorValues {
    * none), each optional. The stack is captured at the `new` unless one is
    * given, as a `throw` of a pickle does.
    *
-   * @param {Array<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments.
    * @returns {FabricError} The error.

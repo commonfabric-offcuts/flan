@@ -173,7 +173,7 @@ export class BuiltInClasses {
     const keywords = BaseFabricValue.keywordArgsOf(method);
 
     return {
-      arity:          method.length,
+      arity:          BaseFabricValue.arityOf(method),
       optCount:       BaseFabricValue.optArgsOf(method),
       hasRest:        BaseFabricValue.isVariadic(method),
       keywords:       (keywords ?? []).map((key) => ({ key, opt: true })),

@@ -140,7 +140,7 @@ describe('what a top-level program\'s vat has for running it', () => {
       (value) => written.push(value));
 
     face.forward('run', [
-      new FabricFunction(caller.makeIota(), 1, (emit) => {
+      new FabricFunction(caller.makeIota(), 1, ([emit]) => {
         got.push(emit);
         return null;
       })

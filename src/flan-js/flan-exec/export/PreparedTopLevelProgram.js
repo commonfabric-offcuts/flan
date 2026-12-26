@@ -195,7 +195,8 @@ export class PreparedTopLevelProgram {
 
     // It takes its one argument optionally: a statement which produces
     // `void` calls it with none (see `FlanParser.parseTopLevelProgram()`).
-    const emitImpl = (/** @type {BaseFabricValue|undefined} */ value) => {
+    /** @type {import('@this/data-model').FunctionBody} */
+    const emitImpl = ([value]) => {
       if (value !== undefined) {
         try {
           onResult(value);

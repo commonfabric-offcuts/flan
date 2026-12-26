@@ -196,12 +196,13 @@ export class FabricString extends BaseFabricValue {
    * the given ones. It takes any number of arguments, none included (see
    * `BaseFabricValue._prot_variadic()`).
    *
-   * @param {...BaseFabricValue} items The code points, each a `char`.
+   * @param {ReadonlyArray<BaseFabricValue>} items The code points, each a
+   *   `char`.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if an argument is not a `char`, or if the
    *   result would be longer than a string may be.
    */
-  _model_append(...items) {
+  _model_append(items) {
     return this.#joined(
       items.map((item, i) => FabricString.#itemOf('append', item, i + 1)));
   }
@@ -212,12 +213,13 @@ export class FabricString extends BaseFabricValue {
    * included (see `BaseFabricValue._prot_variadic()`), each a `string`; it
    * converts no other value.
    *
-   * @param {...BaseFabricValue} strings The strings to follow this one.
+   * @param {ReadonlyArray<BaseFabricValue>} strings The strings to follow this
+   *   one.
    * @returns {FabricString} The string.
    * @throws {FlanRuntimeError} Thrown if an argument is not a `string`, or if
    *   the result would be longer than a string may be.
    */
-  _model_concat(...strings) {
+  _model_concat(strings) {
     return this.#joined(
       strings.map((string, i) => FabricString.#seqOf('concat', string, i + 1)));
   }

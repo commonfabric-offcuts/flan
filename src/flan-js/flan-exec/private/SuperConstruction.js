@@ -5,7 +5,7 @@ import { FlanInternalError, FlanRuntimeError } from '@this/error';
 /** @typedef {import('@this/data-model').FabricUserObject} FabricUserObject */
 /**
  * @typedef {{
- *   run: (args: Array<BaseFabricValue>,
+ *   run: (args: ReadonlyArray<BaseFabricValue>,
  *     keywords: ReadonlyMap<string, BaseFabricValue>) => void
  * }} ConstructionLevel
  * A class part's construction runner, registered on an object while `new` is
@@ -64,7 +64,7 @@ export class SuperConstruction {
    *
    * @param {FabricUserObject} obj The object.
    * @param {FabricClass} superclass The superclass.
-   * @param {Array<BaseFabricValue>} args The arguments.
+   * @param {ReadonlyArray<BaseFabricValue>} args The arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments.
    * @returns {null} Nothing: `void`.

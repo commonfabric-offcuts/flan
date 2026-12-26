@@ -46,11 +46,12 @@ export class FabricTty {
    * The function `modeOf`: the color mode, `@light` or `@dark`, which
    * suits a background of a color, by its luma.
    *
-   * @param {BaseFabricValue} color The color, as a palette record gives
-   *   one: one color in any form, or a record of colors per depth.
+   * @param {ReadonlyArray<BaseFabricValue>} args The color, as a palette
+   *   record gives one: one color in any form, or a record of colors per
+   *   depth.
    * @returns {FabricSymbol} The mode.
    */
-  static #modeOf(color) {
+  static #modeOf([color]) {
     BaseFabricValue.mustBeValue(color);
 
     const name = 'modeOf';
@@ -73,16 +74,16 @@ export class FabricTty {
    *
    * @param {string} name The function's name.
    * @param {number} arity How many arguments it takes.
-   * @param {function(...BaseFabricValue): BaseFabricValue} impl What it
-   *   does, which throws its argument errors worded as a method's.
+   * @param {(args: ReadonlyArray<BaseFabricValue>) => BaseFabricValue} impl
+   *   What it does, which throws its argument errors worded as a method's.
    * @returns {FabricFunction} The function.
    */
   static #functionOf(name, arity, impl) {
     return new FabricFunction(
       SystemIotas.sharedExport('core:tty', name), arity,
-      (/** @type {Array<BaseFabricValue>} */ ...args) => {
+      (args) => {
         try {
-          return impl(...args);
+          return impl(args);
         } catch (e) {
           throw FlanRuntimeError.forFunction(e, name, 'core:tty');
         }

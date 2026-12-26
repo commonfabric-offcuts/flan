@@ -235,16 +235,16 @@ describe('keyword arguments', () => {
 describe('`FabricFunction` keyword arguments', () => {
   const iota = new FabricIota(-1n, 'f');
 
-  test('passes the keywords to its body, last', () => {
+  test('passes the keywords to its body, after the arguments', () => {
     /** @type {Array<*>} */
     let got = [];
-    const f = new FabricFunction(iota, 1, (...args) => {
-      got = args;
+    const f = new FabricFunction(iota, 1, (args, keywords) => {
+      got = [args, keywords];
       return new FabricInt(0n);
     }, false, 0, [{ key: 'k', opt: true }]);
 
     f.call([new FabricInt(1n)], new Map([['k', new FabricInt(2n)]]));
-    expect(got.length).toBe(2);
+    expect(got[0]).toStrictEqual([new FabricInt(1n)]);
     expect(got[1]).toBeInstanceOf(Map);
     expect(f.keywords).toStrictEqual([{ key: 'k', opt: true }]);
 
@@ -351,17 +351,17 @@ describe('keyword rest arguments and keyword spreads', () => {
 
   test('a `FabricFunction` with a keyword rest takes any keyword', () => {
     const iota = new FabricIota(-1n, 'f');
-    /** @type {Array<*>} */
-    let got = [];
-    const f = new FabricFunction(iota, 0, (...args) => {
-      got = args;
+    /** @type {?ReadonlyMap<string, *>} */
+    let got = null;
+    const f = new FabricFunction(iota, 0, (args_unused, keywords) => {
+      got = keywords;
       return new FabricInt(0n);
     }, false, 0, null, true);
 
     expect(f.hasKeywordRest).toBe(true);
     f.call([], new Map([['z', new FabricInt(1n)]]));
-    expect(got[0]).toBeInstanceOf(Map);
-    expect(got[0].get('z')).toStrictEqual(new FabricInt(1n));
+    expect(got).toBeInstanceOf(Map);
+    expect(/** @type {*} */ (got).get('z')).toStrictEqual(new FabricInt(1n));
     expect(() => new FabricFunction(iota, 0, () => null, false, 0, null,
       /** @type {*} */ ('yes'))).toThrow(FlanArgError);
   });
