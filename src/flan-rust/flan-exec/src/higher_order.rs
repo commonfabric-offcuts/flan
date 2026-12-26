@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use flan_data_model::{Problem, Value};
+use flan_data_model::{FabricChar, Problem, Value};
 use flan_util::{FlanStringAtom, content_of_string};
 use num_bigint::{BigInt, Sign};
 
@@ -181,8 +181,8 @@ pub(crate) fn expect_filter_bool(val: Option<RuntimeValue>) -> Result<bool, Eval
     }
 }
 
-pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, EvalError> {
-    let expected = FlanStringAtom::from("a one-code-point `string`");
+pub(crate) fn expect_map_char(val: Option<RuntimeValue>) -> Result<FabricChar, EvalError> {
+    let expected = FlanStringAtom::from("a `Char`");
     match val {
         None => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
@@ -192,20 +192,7 @@ pub(crate) fn expect_map_code_point(val: Option<RuntimeValue>) -> Result<u32, Ev
                 actual: FlanStringAtom::from("`void`"),
             },
         ))),
-        Some(RuntimeValue::Data(Value::String(ref s))) => {
-            let cp_len = s.code_point_len();
-            if cp_len != 1 {
-                return Err(EvalError::Runtime(problem_err(
-                    Problem::GivenFunctionResult {
-                        callee: FlanStringAtom::from("method"),
-                        name: FlanStringAtom::from("map"),
-                        expected,
-                        actual: FlanStringAtom::from(format!("a `string` of {cp_len} code points")),
-                    },
-                )));
-            }
-            Ok(s.code_points().next().expect("checked 1 code point"))
-        }
+        Some(RuntimeValue::Data(Value::Char(c))) => Ok(c),
         Some(other) => Err(EvalError::Runtime(problem_err(
             Problem::GivenFunctionResult {
                 callee: FlanStringAtom::from("method"),

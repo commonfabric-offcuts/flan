@@ -7,6 +7,6 @@ fn main() :: Record => {
   odd:   fn (-, x) => (x % 2) == 1,
   plain: new Plain(),
   seen:  fn () => seen,
-  shout: fn (-, c) => (c == "a") ? "A" : c,
+  shout: fn (-, c) => (c == #char("a")) ? #char("A") : c,
   twice: fn (-, x) => x * 2
 }
