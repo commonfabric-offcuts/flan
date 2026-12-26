@@ -449,7 +449,11 @@ export class FabricRecord extends BaseFabricValue {
     for (const record of records) {
       const that = /** @type {FabricRecord} */ (record);
 
-      entries.push(...that.#properties);
+      // One by one, since `push(...that.#properties)` would put each on the
+      // engine's stack, which a long record overflows.
+      for (const entry of that.#properties) {
+        entries.push(entry);
+      }
     }
 
     return new FabricRecord(entries);
