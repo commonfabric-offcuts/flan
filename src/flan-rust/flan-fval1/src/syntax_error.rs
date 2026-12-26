@@ -428,8 +428,8 @@ impl SyntaxError {
         )
     }
 
-    /// A literal in a program, of which no value can be made whatever runs. The
-    /// error is what making it would be, `problem`, and has its message.
+    /// An impossible literal in a program: a literal form with an invalid part, where that part is
+    /// itself a literal or `void`. The message is that of the runtime error `problem`.
     #[doc(hidden)]
     pub fn impossible_literal(problem: Problem, location: SyntaxLocation) -> Self {
         let err = match RuntimeError::try_new(problem) {
@@ -444,15 +444,15 @@ impl SyntaxError {
         Self::new(message.to_string_lossy(), location)
     }
 
-    pub(crate) fn char_out_of_range(text: &str, location: SyntaxLocation) -> Self {
+    /// A `char` whose number isn't a code point.
+    #[doc(hidden)]
+    pub fn char_out_of_range(text: &str, location: SyntaxLocation) -> Self {
         Self::new(format!("Code point out of range: `{text}`."), location)
     }
 
-    pub(crate) fn char_wrong_length(
-        type_name: &str,
-        length: usize,
-        location: SyntaxLocation,
-    ) -> Self {
+    /// A `char` whose string or symbol, as `type_name` says, isn't one code point.
+    #[doc(hidden)]
+    pub fn char_wrong_length(type_name: &str, length: usize, location: SyntaxLocation) -> Self {
         Self::new(
             format!(
                 "A `char` must be one code point; got a `{type_name}` of {length} code points."

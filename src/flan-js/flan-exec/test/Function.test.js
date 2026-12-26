@@ -245,7 +245,7 @@ describe('Function', () => {
     });
 
     test('is a runtime error where a call produces `void`', () => {
-      expect(messageOf(() => run('const f = fn () => void; => f()'),
+      expect(messageOf(() => run('const f = fn () => {}[@a]; => f()'),
         FlanRuntimeError)).toMatch(
         /Cannot use an expression which produces `void` as the result of this function\./);
       expect(messageOf(
@@ -431,7 +431,7 @@ describe('Function', () => {
         expect(evaluate('(fn () { return })()')).toBeNull();
         expect(evaluate('(fn () { return ?void })()')).toBeNull();
         expect(evaluate('(fn () { return void ?? 5 })()').value).toBe(5n);
-        expect(() => evaluate('(fn () { return void })()')).toThrow(
+        expect(() => evaluate('(fn () { return {}[@a] })()')).toThrow(
           'Cannot use an expression which produces `void` as the value of a '
             + '`break` or `return`.');
       });
@@ -484,7 +484,7 @@ describe('Function', () => {
       ${'fn f(...r) => r; => f(?void)'}                                   | ${[]}
       ${'fn f(...r) => r; const r = { a: 1 }; => f(?r[@b], ?r[@a])'}      | ${[1n]}
       ${'fn f(...r) => r; => f(? 1 , 2)'}                                 | ${[1n, 2n]}
-      ${'const s = "abc"; => [s.locate(?"c")]'}                           | ${[2n]}
+      ${'const s = "abc"; => [s.locate(?#char("c"))]'}                           | ${[2n]}
     `('`$text` is $expected', ({ text, expected }) => {
       const result = /** @type {FabricArray} */ (evaluate(`{ ${text} }`));
       const values = Array.from({ length: result.length },

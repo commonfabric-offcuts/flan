@@ -15,9 +15,9 @@ exit 1
 $ fvi --no-read 'void ? 1 : 2'
 --
 stderr:
-(program):1:1-4: Cannot use an expression which produces `void` as an if test.
+(program):1:1: Cannot use an expression which produces `void` as a test.
 --
-exit 1
+exit 2
 
 $ fvi --no-read '{ 1; => @b } ? 1 : 2'
 --

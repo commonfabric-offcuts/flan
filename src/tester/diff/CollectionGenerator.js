@@ -56,6 +56,7 @@ export class CollectionGenerator extends BaseGenerator {
   static #SEQUENCES = Object.freeze([
     '[]', '[1, 2, 3]', '[1, hole, 3]', '[hole]', '["a", "b", "c"]',
     '[[1], [2]]', '[1, "x", @s, 1.5, null]', '[2: "z"]', '[1, 2, 1, 2, 3]',
+    '[#char("a"), #char("\\u{d800}"), #char("b")]',
     '""', '"abc"', '"a\u{1f600}b"', '"a\\u{d800}b"', '"a,b,,c"',
     '"\u5b57\u5b57"', '"e\\u{301}"', '"aaa"', '"x y z"',
     '#0x[]', '#0x[01 02 03]', '#0x[ff 00 ff]'
@@ -83,10 +84,10 @@ export class CollectionGenerator extends BaseGenerator {
   /** @type {ReadonlyArray<string>} Functions for a collection's methods. */
   static #FUNCTIONS = Object.freeze([
     'fn (i, x) => [i, x]', 'fn (-, x) => x', 'fn (i, -) => i',
-    'fn (-, -) => true', 'fn (i, -) => i == 1', 'fn (-, -) => void',
+    'fn (-, -) => true', 'fn (i, -) => i == 1', 'fn (-, -) => ?void',
     'fn (-, -) { throw #t@1 {} }', 'fn (x) => x', 'fn (-, x) => `${x}`',
     'fn (-, x) { if (x == 2) { break k x }; => x }', '5',
-    'intrinsics."infix +"'
+    'fn (-, x) => (x instanceof Char) ? x + 1 : x', 'intrinsics."infix +"'
   ]);
 
   /** @type {ReadonlyArray<string>} The parts of a template between holes. */
@@ -160,6 +161,7 @@ export class CollectionGenerator extends BaseGenerator {
     const args   = Array.from({ length: random.below(4) },
       () => random.pick([
         '0', '255', '256', '"a"', '"\u{1f600}"', '"\\u{dc00}"',
+        '#char("a")', '#char("\u{1f600}")', '#char("\\u{dc00}")',
         CollectionGenerator.#value(random)
       ]));
 
@@ -200,7 +202,8 @@ export class CollectionGenerator extends BaseGenerator {
     const method = random.pick(CollectionGenerator.#SEARCHES);
     const arg    = random.pick([
       '1', '2', '"a"', '""', '","', '"b"', '[1, 2]', '[]', '#0x[01]', '#0x[]',
-      '"\u{1f600}"', '"\\u{d800}"', '255'
+      '"\u{1f600}"', '"\\u{d800}"', '255', '#char("a")', '#char(",")',
+      '#char("\u{1f600}")', '#char("\\u{d800}")'
     ]);
     const extra  =
       random.pick(['', '', ', from: 1', ', from: -1', ', from: "x"', ', 1']);

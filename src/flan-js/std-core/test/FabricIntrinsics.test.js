@@ -350,11 +350,11 @@ describe('FabricIntrinsics', () => {
 
     test('an inexact conversion is the value\'s side\'s error', () => {
       expect(() => as(new FabricFloat(1.5), INT_CLASS))
-        .toThrow('Cannot convert a value of class `Float` to class `Int`: it is not integral.');
+        .toThrow('Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.');
       expect(() => as(new FabricFloat(NaN), INT_CLASS))
-        .toThrow('Cannot convert a value of class `Float` to class `Int`: it is not finite.');
+        .toThrow('Cannot convert a value of class `Float` to class `Int`: `nan` is not finite.');
       expect(() => as(new FabricInt((2n ** 53n) + 1n), FLOAT_CLASS))
-        .toThrow('Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.');
+        .toThrow('Cannot convert a value of class `Int` to class `Float`: `9007199254740993` is too large to be exact.');
     });
 
     test('with no answer from the value, the target class\'s `op as from` converts', () => {
@@ -854,11 +854,7 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.quantFrom(@"", 3)', '#quant("": 3)'],
     ['intrinsics.hashFrom(@fid1, #0x[0102])', '#0x[fid1: 0102]'],
     ['intrinsics.hashFrom(@"a b", #0x[])', '#0x["a b":]'],
-    ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]'],
-    ['intrinsics.charFrom(97)', '#char("a")'],
-    ['intrinsics.charFrom("a")', '#char("a")'],
-    ['intrinsics.charFrom(@a)', '#char("a")'],
-    ['intrinsics.charFrom("\\u{d800}")', '#char(0xd800)']
+    ['intrinsics.hashFrom(@"", #0x[00])', '#0x["": 00]']
   ])('`%s` is what `%s` is', (call, literal) => {
     const vat = newVat();
 
@@ -877,16 +873,7 @@ describe('FabricIntrinsics', () => {
     ['intrinsics.hashFrom(@m, "ab")',
       'Hash payload must be a `Blob`; got a value of class `String`.'],
     ['intrinsics.hashFrom(@m)',
-      'Method `.hashFrom()` takes 2 arguments; got 1.'],
-    ['intrinsics.charFrom("ab")',
-      'A `char` must be one code point; got a `string` of 2 code points.'],
-    ['intrinsics.charFrom(-1)', 'Code point out of range: `-1`.'],
-    ['intrinsics.charFrom(@ab)',
-      'A `char` must be one code point; got a `symbol` of 2 code points.'],
-    ['intrinsics.charFrom([97])',
-      'Char content must be an `Int`, a `String`, or a `Symbol`; got a value '
-      + 'of class `Array`.'],
-    ['intrinsics.charFrom()', 'Method `.charFrom()` takes 1 argument; got 0.']
+      'Method `.hashFrom()` takes 2 arguments; got 1.']
   ])('`%s` is an error', (call, message) => {
     expect(() => evaluate(newVat(), call)).toThrow(message);
   });

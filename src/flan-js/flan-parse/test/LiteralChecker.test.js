@@ -3,7 +3,7 @@ import { FlanParser } from '@this/flan-parse';
 
 const parse = (text) => FlanParser.parseExpression(text);
 
-describe('a literal of which no value can be made', () => {
+describe('an impossible literal', () => {
   test.each`
     text                         | message
     ${'#(3)(1)'}                 | ${'1:3: Pickle tag must be a `Symbol`; got a value of class `Int`.'}
@@ -11,7 +11,8 @@ describe('a literal of which no value can be made', () => {
     ${'#quant(m: "x")'}          | ${'1:11: Quant value must be an `Int` or a `Float`; got a value of class `String`.'}
     ${'#quant((x): ("x"))'}      | ${'1:14: Quant value must be an `Int` or a `Float`; got a value of class `String`.'}
     ${'#hash[(3): x]'}           | ${'1:8: Hash tag must be a `Symbol`; got a value of class `Int`.'}
-    ${'#char([(97)])'}           | ${'1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.'}
+    ${'#char(void)'}             | ${'1:7: Cannot use an expression which produces `void` as the char content.'}
+    ${'#char([(97)])'}           | ${'1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value of class `Array`.'}
     ${'#.("m")()'}               | ${'1:4: Message name must be a `Symbol`; got a value of class `String`.'}
     ${'#.m(x, void)'}            | ${'1:8: Cannot use an expression which produces `void` as a message argument.'}
     ${'#.m(k: void)'}            | ${'1:8: Cannot use an expression which produces `void` as a keyword argument.'}
@@ -56,7 +57,7 @@ describe('a literal of which no value can be made', () => {
   });
 });
 
-describe('a literal whose value can be made, or may be', () => {
+describe('a literal form whose literal parts are valid', () => {
   test.each([
     '#quant((@m): (1))', '#quant(m: "1"[0])', '#(@"bad tag!")(1)',
     '#char("a" + 1)', '#.(@m)(?void, k: ?void)', '[hole * (0)]',
@@ -67,7 +68,7 @@ describe('a literal whose value can be made, or may be', () => {
     '[4294967294: x]', '[(0): ?void]', '[?void]',
     '[void ?? 1]', '[(void) ?? 1]', '[void?]', '[..."ab"]', '[...{ a: 1 }]',
     '[...#0x[01]]', '{ a: 1, ("a"): 2 }', '{ a: ?void }',
-    '{ ...[{ key: @a, value: 1 }] }', 'f(void)', 'f(...[1])',
+    '{ ...[{ key: @a, value: 1 }] }', 'f(...[1])',
     '[block k {}]', '`$quote{1}`'
   ])('is no syntax error: `%s`', (text) => {
     expect(() => parse(text)).not.toThrow();

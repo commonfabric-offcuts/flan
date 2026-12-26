@@ -605,7 +605,7 @@ describe('singletons and constructors', () => {
     expect(parse('[hole, 1]').size).toBe(1);
     expect(parse('"a\u{1f600}"')['_model_get length']().value).toBe(2n);
     expect(parse('"a\u{1f600}"').length).toBe(2);
-    expect(parse('"a\u{1f600}"')['_model_op []'](int(1)).value).toBe('\u{1f600}');
+    expect(parse('"a\u{1f600}"')['_model_op []'](int(1)).value).toBe(0x1f600);
   });
 });
 

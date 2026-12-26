@@ -402,11 +402,11 @@ export final class Int extends Value {
   > 5 as Float
   5.0
   > 9007199254740993 as Float
-  (entry #2):1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+  (entry #2):1:1-25: Cannot convert a value of class `Int` to class `Float`: `9007199254740993` is too large to be exact.
   > 97 as Char
   #char("a")
   > -1 as Char
-  (entry #4):1:1-10: Cannot convert a value of class `Int` to class `Char`: it is not a code point.
+  (entry #4):1:1-10: Cannot convert a value of class `Int` to class `Char`: `-1` is not a code point.
   ```
 
   * args:

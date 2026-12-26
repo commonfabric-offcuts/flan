@@ -4,7 +4,6 @@
 import { Breaker, Class, Forwarder, Iota } from core:base
 import { arrayOf, oneOf, union } from core:guards
 
-const CharContent      = union(Int, String, Symbol)
 const ClassOrForwarder = union(Class, Forwarder)
 const IntOrFloat       = union(Int, Float)
 const Ordering         = oneOf(@"<", @"==", @">")
@@ -110,8 +109,7 @@ The methods are of these kinds:
   the comparison methods do.
 * What the other forms call: [`.interpolate()`](#interpolate),
   [`.pickleFrom()`](#picklefrom), [`.quantFrom()`](#quantfrom),
-  [`.hashFrom()`](#hashfrom), [`.charFrom()`](#charfrom),
-  [`.message()`](#message), [`.array()`](#array-1),
+  [`.hashFrom()`](#hashfrom), [`.message()`](#message), [`.array()`](#array-1),
   [`.emptyArray()`](#emptyarray), and [`.record()`](#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
@@ -213,29 +211,16 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`char`](./Char.flan) of a code point's number, or of a string or a
-  symbol of just that code point. It is what a [`char` with an expression in
-  it](./Char.flan#flan-syntax) calls: `#char(n + 1)` is
-  `intrinsics.charFrom(n + 1)`.
+  The class [`Char`](./Char.flan), for the calls which parsing generates. The
+  form [`#char(...)`](./Char.flan#flan-syntax) converts with it.
 
   ```console
   $ flan
-  > intrinsics.charFrom(97)
-  #char("a")
-  > intrinsics.charFrom("abc"[1])
-  #char("b")
-  > intrinsics.charFrom(@c)
-  #char("c")
-  > intrinsics.charFrom("abc")
-  (entry #4):1:1-26: A `char` must be one code point; got a `string` of 3 code points.
+  > intrinsics.Char == Char
+  true
   ```
-
-  * args:
-    * content: The number, from `0` through `0x10ffff`, the string, or the
-      symbol.
-  * returns: The `char`.
   ---
-  public charFrom(unused content :: CharContent) :: Char {
+  public "get Char"() :: Class {
     throw #core.DocSkeleton@1 {}
   }
 

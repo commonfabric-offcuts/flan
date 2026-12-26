@@ -140,10 +140,10 @@ $ flan --eval 'let ?x = 1; x += 1; => x'
 2
 --
 
-$ flan --eval 'let x = 1; x += void'
+$ flan --eval 'let x = 1; x += stdout.printStr("")'
 --
 stderr:
-(program):1:17-20: Cannot use an expression which produces `void` as a method argument.
+(program):1:17-35: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

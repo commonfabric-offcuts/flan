@@ -169,3 +169,24 @@ stderr:
 --
 exit 1
 
+#
+# An index has no leading zero, and an RGB value begins with a `#`.
+#
+
+$ flan --eval 'import { resolvePalette } from core:tty; dataFormats.fval1.write(stdout, resolvePalette({ int: { color: "xterm0" }, key: { color: "xterm7" }, string: { color: "#fff" } }, @rgb), layout: @compact)'
+{int:{color:"#000000"},key:{color:"#e5e5e5"},string:{color:"#ffffff"}}
+--
+
+$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "xterm007" } }, @rgb)'
+--
+stderr:
+(program):1:42-93: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"xterm007"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1
+
+$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "xffffff" } }, @rgb)'
+--
+stderr:
+(program):1:42-92: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"xffffff"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+--
+exit 1

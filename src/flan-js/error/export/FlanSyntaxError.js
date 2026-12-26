@@ -210,10 +210,11 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * In a program, a literal of which no value can be made, whatever runs: the
-   * error is what making it as the program runs would be, and has its message.
+   * In a program, an impossible literal: a literal form with an invalid part,
+   * where that part is itself a literal or `void`. The message is that of the
+   * runtime error for such a part.
    *
-   * @param {FlanRuntimeError} error The error of making it.
+   * @param {FlanRuntimeError} error The runtime error.
    * @param {object} location Where.
    * @returns {FlanSyntaxError} The error.
    */
@@ -658,6 +659,20 @@ export class FlanSyntaxError extends FlanError {
    * @returns {FlanSyntaxError} The error.
    */
   static resultNotUsed(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
+   * The word `void` where a value is required, as the AST analysis
+   * `PlainVoids` finds it (which composes the message, by what the value is
+   * for; see the manual's errors page).
+   *
+   * @param {string} message The message, as `PlainVoids.messageOf()` composes
+   *   it.
+   * @param {object} location Where the `void` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static plainVoid(message, location) {
     return new FlanSyntaxError(message, location);
   }
 

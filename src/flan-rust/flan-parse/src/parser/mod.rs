@@ -2558,7 +2558,7 @@ mod tests {
                 .contains("Cannot apply a message in a method call")
         );
 
-        // A literal of which no value can be made is refused at the part which is why.
+        // An impossible literal is an error at its invalid part.
         for (src, expected) in [
             (
                 "#quant((x): (\"x\"))",
@@ -2586,7 +2586,7 @@ mod tests {
             assert_eq!(parse_eval(src).unwrap_err().to_string(), expected, "{src}");
         }
 
-        // A literal which no `char` can be made of is refused at the literal.
+        // A `#char(...)` form with an invalid literal argument is an error at the argument.
         for (src, expected) in [
             (
                 "#char(\"ab\")",
@@ -2602,7 +2602,7 @@ mod tests {
             ),
             (
                 "#char([1])",
-                "test:1:7: Char content must be an `Int`, a `String`, or a `Symbol`; got a value \
+                "test:1:7: Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a value \
                  of class `Array`.",
             ),
         ] {

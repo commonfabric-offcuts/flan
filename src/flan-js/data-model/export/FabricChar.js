@@ -1,5 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FlanText } from '@this/text-syntax';
+import { FlanText, MessageText } from '@this/text-syntax';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 
@@ -152,51 +152,6 @@ export class FabricChar extends BaseFabricValue {
   static TYPE_NAME = 'char';
 
   /**
-   * Makes the `char` of what the form `#char(...)` has in its parentheses: an
-   * `int` which is a code point, or a `string` or a `symbol` of just one.
-   *
-   * @param {BaseFabricValue} content The value of what is in them.
-   * @returns {FabricChar} The `char`.
-   * @throws {FlanRuntimeError} Thrown if the content is none of those.
-   */
-  static fromContent(content) {
-    const { typeName } = content;
-
-    switch (typeName) {
-      case 'int': {
-        const { value } = /** @type {*} */ (content);
-        const result    = FabricChar.fromIntElseNull(value);
-
-        if (result === null) {
-          throw FlanRuntimeError.codePointOutOfRange(value);
-        }
-
-        return result;
-      }
-
-      case 'string':
-      case 'symbol': {
-        const text   = (typeName === 'string')
-          ? /** @type {*} */ (content).text
-          : /** @type {*} */ (content).string;
-        const result = FabricChar.fromTextElseNull(text);
-
-        if (result === null) {
-          throw FlanRuntimeError.charWrongLength(
-            typeName, FlanText.lengthOf(text));
-        }
-
-        return result;
-      }
-
-      default: {
-        throw FlanRuntimeError.partWrongClass(
-          'char content', ['Int', 'String', 'Symbol'], content.className);
-      }
-    }
-  }
-
-  /**
    * Gets the `char` of a number, if it is a code point.
    *
    * @param {bigint} value The number.
@@ -239,12 +194,15 @@ export class FabricChar extends BaseFabricValue {
    * @throws {FlanRuntimeError} Thrown if the value is no code point.
    */
   static forAs(value, content) {
-    const [result, why] = (typeof content === 'bigint')
-      ? [FabricChar.fromIntElseNull(content), 'it is not a code point']
-      : [FabricChar.fromTextElseNull(content), 'it is not one code point'];
+    const isInt  = (typeof content === 'bigint');
+    const result = isInt
+      ? FabricChar.fromIntElseNull(content)
+      : FabricChar.fromTextElseNull(content);
 
     if (result === null) {
-      throw FlanRuntimeError.cannotConvertExactly(value.className, 'Char', why);
+      throw FlanRuntimeError.cannotConvertExactly(value.className, 'Char', isInt
+        ? `${MessageText.intOrIt(content)} is not a code point`
+        : `it is ${FlanText.lengthOf(content)} code points, not one`);
     }
 
     return result;

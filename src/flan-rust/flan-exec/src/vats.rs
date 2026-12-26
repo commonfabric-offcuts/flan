@@ -3200,7 +3200,7 @@ class NoLoc {
 }
 class BadLoc {
   public "get location"() => [][@x]
-  public readSome(unused n) => void
+  public readSome(unused n) => ?void
 }
 => {
   badLoc:      new BadLoc(),
@@ -3359,7 +3359,7 @@ fn head(r) {
   let i = 0
   while (i < frames.length) {
     out = [...out, frames[i]]
-    if (frames[i][0] != "*") { break }
+    if (frames[i][0] != #char("*")) { break }
     i += 1
   }
   return out
@@ -4259,7 +4259,7 @@ class NoLoc {
 class Other {}
 class ThrowsObjLacksLoc {
   public "get location"() => (new Other()).location
-  public readSome(unused max) => void
+  public readSome(unused max) => ?void
 }
 => {
   log:      fn () => log,

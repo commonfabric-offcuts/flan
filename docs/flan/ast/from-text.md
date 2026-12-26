@@ -276,7 +276,7 @@ shape is known as written has it, and a call written
   by an expression anywhere in it is a `Literal` holding its value, even if it
   is a compound literal. A pickle literal with any of them is a `Call` of the
   intrinsics object's method `pickleFrom`, a `quant` one of `quantFrom`, a
-  `#hash[...]` one of `hashFrom`, and a `char` one of `charFrom`, as in
+  `#hash[...]` one of `hashFrom`, and a `char` one of `infix as`, as in
   [`Call`](./CallAst.md); and an array or record literal with any of them is the
   calls it desugars to, as [below](#arrays).
 * A

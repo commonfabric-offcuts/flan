@@ -66,7 +66,7 @@ $ fvi --no-read '1 as Float'
 $ fvi --no-read '1.5 as Int'
 --
 stderr:
-(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+(program):1:1-10: Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.
 --
 exit 1
 

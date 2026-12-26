@@ -54,11 +54,11 @@ describe('FabricChar', () => {
     ['', 'nothing'], ['ab', 'two'], ['\u{1f600}a', 'a pair and one more'],
     ['\ud83d\uffff\ude00', 'a split pair, in its form with a mark'],
     ['\ud83d\ud83d', 'two halves']
-  ])('makes none of the text %j, which is %s', (text) => {
+  ])('gives `null` for the text %j, which is %s', (text) => {
     expect(FabricChar.fromTextElseNull(text)).toBeNull();
   });
 
-  test('makes none of a number which is out of range', () => {
+  test('gives `null` for a number which is out of range', () => {
     expect(FabricChar.fromIntElseNull(-1n)).toBeNull();
     expect(FabricChar.fromIntElseNull(0x110000n)).toBeNull();
     expect(FabricChar.fromIntElseNull(2n ** 100n)).toBeNull();
@@ -139,11 +139,13 @@ describe('FabricChar', () => {
 
     test('throws for what is not one code point', () => {
       expect(() => as(int(-1), 'Char')).toThrow('Cannot convert a value of'
-        + ' class `Int` to class `Char`: it is not a code point.');
+        + ' class `Int` to class `Char`: `-1` is not a code point.');
       expect(() => as(str('ab'), 'Char')).toThrow('Cannot convert a value of'
-        + ' class `String` to class `Char`: it is not one code point.');
+        + ' class `String` to class `Char`: it is 2 code points, not one.');
       expect(() => as(sym(''), 'Char')).toThrow('Cannot convert a value of'
-        + ' class `Symbol` to class `Char`: it is not one code point.');
+        + ' class `Symbol` to class `Char`: it is 0 code points, not one.');
+      expect(() => as(str('\u{1f600}\ud83d'), 'Char')).toThrow('Cannot convert a'
+        + ' value of class `String` to class `Char`: it is 2 code points, not one.');
     });
   });
 });

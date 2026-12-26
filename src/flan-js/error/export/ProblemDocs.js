@@ -187,8 +187,11 @@ export class ProblemDocs {
           'A method argument of a class the method does not take. _index_ '
           + 'is the argument\'s position, counting from 1. `.hash()` takes a '
           + '`Symbol`, so `.hash("fid1")` is `` Argument 1 of `.hash()` must '
-          + 'be a `Symbol`; got a value of class `String`. `` Where an '
-          + 'argument may be of more than one class, _expected_ lists them, '
+          + 'be a `Symbol`; got a value of class `String`. `` An element of a '
+          + 'string is a `Char`, so `"abc".startsWith("a")` is `` Argument 1 '
+          + 'of `.startsWith()` must be a `Char`; got a value of class '
+          + '`String`. `` (a string to look for goes to `.startsWithSeq()` and '
+          + 'its kin). Where an argument may be of more than one class, _expected_ lists them, '
           + 'joined by `or`: a record key given to `.with()` is ``must be a '
           + '`Symbol` or a `String` ``. The stream a data format\'s `write` '
           + 'writes to is such an argument: `json.write(5, x)` is `` Argument '
@@ -199,11 +202,7 @@ export class ProblemDocs {
       ['ArgWrongValue', {
         doc:
           'A method argument of the right class which is not a value the '
-          + 'method takes in that place. A string\'s search methods take a '
-          + 'one-code-point string as an item: `"abc".startsWith("ab")` is `` '
-          + 'Argument 1 of `.startsWith()` must be a one-code-point `string`; '
-          + 'got a `string` of 2 code points. `` (a string to look for goes to '
-          + '`.startsWithSeq()` and its kin). A built-in function\'s argument '
+          + 'method takes in that place. A built-in function\'s argument '
           + 'errors are worded the same way, the call written as the '
           + 'function\'s, <code><i>name</i>()</code>: a depth given to '
           + '`core:tty`\'s `resolvePalette()` must be one of three symbols, so '
@@ -293,18 +292,6 @@ export class ProblemDocs {
         ]
       }],
 
-      ['CharWrongLength', {
-        doc:
-          'A [`char`](../../src/flan-system/skeletons/core/base/Char.flan) '
-          + 'given as a `string` or a `symbol` which is not one code point, '
-          + 'by an expression in the form `#char(...)` or by a call of the '
-          + 'method '
-          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom). '
-          + '_typeName_ is which of the two it is (`@string` or `@symbol`), '
-          + 'and _length_ is how many it has. A literal one in the form is a '
-          + 'syntax error with the same text.'
-      }],
-
       ['ClassLacksGetter', {
         doc:
           'A getter call on a value whose class has no getter of that _name_: '
@@ -346,14 +333,10 @@ export class ProblemDocs {
 
       ['CodePointOutOfRange', {
         doc:
-          'An `int` which is not a code point, where a '
-          + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) is '
-          + 'made of it: by an expression in the form `#char(...)`, or by a '
-          + 'call of the method '
-          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom); '
-          + 'and an operator, `+` or `-`, whose result would be such a `char`. '
-          + '_value_ is the `int`, or the result. A literal one in the form is '
-          + 'a syntax error with the same text.'
+          'A `+` or a `-` of a '
+          + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) and '
+          + 'an `int` whose result would be no code point. _value_ is the '
+          + 'number which it would be.'
       }],
 
       ['CommandOptionNeedsValue', {
@@ -588,11 +571,11 @@ export class ProblemDocs {
           + 'where the guard is used (at `.accepts()`, `.assertAccepts()`, or '
           + 'the guarded call, result guard, declaration, assignment, or guard '
           + 'check). '
-          + '_what_ is `` `void` ``, ``a value of class `<class>` ``, a '
-          + 'string\'s length, or an out-of-range `int` in plain decimal. A '
+          + '_what_ is `` `void` ``, ``a value of class `<class>` ``, or an '
+          + 'out-of-range `int` in plain decimal. A '
           + 'string\'s and a `blob`\'s `.map()` need an element of their own: '
           + '`"ab".map(fn (-, -) => 1)` is `` The result of the function given '
-          + 'to `.map()` must be a one-code-point `string`; got a value of '
+          + 'to `.map()` must be a `Char`; got a value of '
           + 'class `Int`. ``, and `#0x[01].map(fn (-, -) => 256)` is `` The '
           + 'result of the function given to `.map()` must be an `int` from 0 '
           + 'to 255; got `256`. `` (A record\'s and an array\'s `.map()` take '
@@ -838,7 +821,9 @@ export class ProblemDocs {
           + 'method `op as from` converts the value; and a spread of a value '
           + 'which does not convert to an `array` (or, for a record or keyword '
           + 'spread, a `record`), located at the spread\'s expression (see '
-          + '[spreads and `as`](./operators.md#spreads-and-as)): ``Cannot '
+          + '[spreads and `as`](./operators.md#spreads-and-as)). The form '
+          + '[`#char(...)`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax) '
+          + 'converts its argument the same way. An example: ``Cannot '
           + 'convert a value of class `String` to class `Int`.``'
       }],
 
@@ -847,9 +832,12 @@ export class ProblemDocs {
           'A coercion between `int` and `float` which is not exact: a '
           + '`float` which is not integral, or is `nan` or an infinity, to '
           + '`int`; or an `int` which a `float` does not hold exactly, to '
-          + '`float`. A coercion to `char` of an `int` which is not a code '
-          + 'point, or of a `string` or a `symbol` which is not one code point, '
-          + 'is reported the same way.'
+          + '`float`. A coercion to `char`, by `as` or by the form '
+          + '`#char(...)`, of an `int` which is not a code point, or of a '
+          + '`string` or a `symbol` which is not one code point, is reported '
+          + 'the same way. _why_ says what the value is: `` `1.5` is not '
+          + 'integral ``, ``it is 2 code points, not one``. It has the word '
+          + '`it` in place of an `int` which does not fit in 64 bits.'
       }],
 
       ['NotAChildVat', {
@@ -1043,11 +1031,9 @@ export class ProblemDocs {
           + 'tag`, at the call: `#(n)(2)` reports `` Pickle tag must be a '
           + '`Symbol`; got a value of class `Int`. `` So do the methods '
           + '[`quantFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom), '
-          + 'whose parts are `Quant unit` and `Quant value`, '
+          + 'whose parts are `Quant unit` and `Quant value`, and '
           + '[`hashFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom), '
-          + 'whose parts are `Hash tag` and `Hash payload`, and '
-          + '[`charFrom`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom), '
-          + 'whose one part is `Char content`. So does the [method '
+          + 'whose parts are `Hash tag` and `Hash payload`. So does the [method '
           + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
           + 'a name which is not a `symbol`, as `Message name`: `#.(n)()` '
           + 'reports `` Message name must be a `Symbol`; got a value of class '
@@ -1449,7 +1435,8 @@ export class ProblemDocs {
         doc:
           'An expression which [produces '
           + '`void`](./evaluation.md#producing-void) where a value is '
-          + 'required. _use_ says what the value was for: `the receiver of a '
+          + 'required. (The word `void` itself there is a [syntax '
+          + 'error](#syntax-errors).) _use_ says what the value was for: `the receiver of a '
           + 'getter call` (or of `a method call`, `a bracket form`, `a slice '
           + 'form`, `a call`), a guard being `the receiver of a method call`, '
           + 'that of its `.assertAccepts()`; `a method argument`, `a call '
@@ -1520,7 +1507,8 @@ export class ProblemDocs {
           + 'message argument`, and `"abc"."op []"(?void, void)`, where '
           + '`"abc"."op []"(void)` is about `a bracket key`; and so is '
           + '`f(...void)`, whose operand is the argument of the spread\'s '
-          + 'conversion.'
+          + 'conversion. (In these examples, `void` stands for any other '
+          + 'expression which produces it.)'
       }],
 
       ['WidthUnknown', {

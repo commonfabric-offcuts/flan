@@ -239,8 +239,8 @@ describe('while', () => {
       'Cannot `break` with a value out of a `while` whose value is not used.');
   });
 
-  test('rejects `break void`, whose value produces `void`', () => {
-    expect(() => run('while (true) { break void }')).toThrow(
+  test('rejects a `break` whose value produces `void`', () => {
+    expect(() => run('while (true) { break [][0] }')).toThrow(
       'Cannot use an expression which produces `void` as the value of a '
         + '`break` or `return`.');
   });

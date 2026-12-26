@@ -32,9 +32,9 @@ $ fvi --no-read --write-format=compact --load-from=void-ways.flan
 $ fvi --no-read 'fn f() :: ?Int { => void }; f()'
 --
 stderr:
-(program):1:21-24: Cannot use an expression which produces `void` as the result of this block.
+(program):1:21: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
 --
-exit 1
+exit 2
 
 #
 # A value which the guard does not accept: located at the guard, whose `?` is

@@ -231,8 +231,6 @@ const ARITHMETIC_AND_CONVERSION = [
     'Division by zero.'],
   [() => FlanRuntimeError.negativeExponent(-2n), 'NegativeExponent',
     'Exponent must not be negative; got `-2`.'],
-  [() => FlanRuntimeError.charWrongLength('string', 2), 'CharWrongLength',
-    'A `char` must be one code point; got a `string` of 2 code points.'],
   [() => FlanRuntimeError.codePointOutOfRange(-2n), 'CodePointOutOfRange',
     'Code point out of range: `-2`.'],
   [() => FlanRuntimeError.cannotCombineClasses('add', 'Int', 'String'),
@@ -252,9 +250,9 @@ const ARITHMETIC_AND_CONVERSION = [
     'Cannot convert a value of class `A` to class `B`.'],
   [
     () => FlanRuntimeError.cannotConvertExactly('Float', 'Int',
-      'it is not integral'),
+      '`1.5` is not integral'),
     'NotConvertibleExactly',
-    'Cannot convert a value of class `Float` to class `Int`: it is not integral.'
+    'Cannot convert a value of class `Float` to class `Int`: `1.5` is not integral.'
   ],
   [
     () => FlanRuntimeError.cannotConvertExactly('Int', 'Float',

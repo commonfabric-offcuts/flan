@@ -320,7 +320,7 @@ In the first, the second `k:` can't be right, whatever comes after it. In the
 second, `x` alone could have begun a keyword argument, `x: 2`; the `blorp` shows
 that it is a positional argument, and is itself unexpected, and `x` comes first.
 
-Three kinds of errors come later than that:
+Four kinds of errors come later than that:
 
 * A record literal's repeated keys, which are looked for once its `}` is read
   (see `Duplicate key`, [below](#something-present-but-wrong)).
@@ -328,10 +328,15 @@ Three kinds of errors come later than that:
   once the whole of the literal or the argument list is read: `[...3, 1 2]`
   reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
   reported.
+* What is wrong with an [FVJ1](../formats/fvj1.md) value other than its JSON,
+  which is looked at once all of the value's JSON is read:
+  `fvj1:[{"/a b": 2}, ]` reports the `]`, and `fvj1:[{"/a b": 2}]` the reserved
+  key.
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
   and most of the rules of a [class](./classes.md#errors)'s members and
-  variables. These are looked for once the program has no other syntax error.
+  variables, and that the word `void` is not where a value is required. These
+  are looked for once the program has no other syntax error.
 
 ### `Expected` and `Unexpected token`
 
@@ -575,8 +580,7 @@ Each of these is located at the start of the offending token.
   start of the line.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
-  FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
-  reserved word and not a variable, and for `as` (`[as]`), the
+  FVAL1 text, and in a program for `as` (`[as]`), the
   [coercion operator](./operators.md#the-coercion-operator-as), which is no
   operand. Includes a keyword run together with
   more word characters, such as `truefalse`.
@@ -657,20 +661,44 @@ Each of these is located at the start of the offending token.
 * ``Cannot use a `[` after `#char`: write `#char(<value>)`.`` -- A
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#fval1-syntax)
   whose content is in brackets. Located at the `[`.
+* ``Cannot use an expression which produces `void` as <use>.`` -- In a program,
+  the word `void` where a value is required (see [producing
+  `void`](./evaluation.md#producing-void)). Located at the `void`. _use_ says
+  what the value is for: `an argument`, `a keyword argument`, `an operand`,
+  `a bracket key`, or `a slice bound`; `the receiver of a call` (or of
+  `a method call`, `a getter call`, `a bracket form`, `a slice form`, or
+  `an applied message`), or ``the class of a `new` ``; `a message to apply`;
+  `a test`, of an `if`, a `while`, a `?:`, or an `&&` or `||`;
+  `the value of a variable`; `a class's superclass`;
+  `the value which a guard checks`; or ``the problem of a `throw` ``. For
+  `the result of this block`, `the result of this function`, and
+  `the result of this constructor`, the message ends with ``; to give none,
+  write `=> ?void`.`` For ``the value of a `return` `` and ``the value of a
+  `break` ``, it ends with ``; to give none, write `return`.``, or the same with
+  `break`, or `break k` for a block named `k`. In the parts of a literal form,
+  _use_ is what an [impossible literal](./expressions.md#expressions)'s error
+  has. Any other expression which produces `void` there is the runtime error
+  [`VoidUsed`](#voidused).
 * ``A `char` must be one code point; got a `<type>` of <length> code points.``
-  -- A `char` whose content is a literal `string` or `symbol` of none, or of
-  more than one. Located at it. One which a program makes as it runs is the
-  runtime error [`CharWrongLength`](#charwronglength).
-* ``Code point out of range: `<number>`.`` -- A `char` whose content is a
-  literal number which is less than `0` or more than `0x10ffff`. _number_ is as
-  written, or in a program, in decimal. Located at the number. One which a
-  program makes as it runs is the runtime error
-  [`CodePointOutOfRange`](#codepointoutofrange).
+  -- A `#char(...)` form whose argument is a literal `string` or `symbol` of no
+  code points, or of more than one. Located at the argument. For an argument
+  which is not a literal, this is the runtime error
+  [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Code point out of range: `<number>`.`` -- A `#char(...)` form whose
+  argument is a literal number which is less than `0` or more than `0x10ffff`.
+  _number_ is as written, or in a program, in decimal. Located at the number.
+  For an argument which is not a literal, this is the runtime error
+  [`NotConvertibleExactly`](#notconvertibleexactly).
+* ``Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`; got a
+  value of class `<class>`.`` -- In a program, a `#char(...)` form whose
+  argument is a literal of another type. Located at the argument. For an
+  argument which is not a literal, this is the runtime error
+  [`NotConvertible`](#notconvertible).
 * The text of a runtime error, for an [impossible
-  literal](./expressions.md#expressions): one with a part which is itself a
-  literal, or `void`, and is nothing which its place takes. Located at the part.
+  literal](./expressions.md#expressions): a literal form with an invalid part,
+  where that part is itself a literal or `void`. Located at the part.
   They are those of [`PartWrongClass`](#partwrongclass), for a part of a pickle,
-  a `quant`, a `#hash[...]`, a `char`, or a message;
+  a `quant`, a `#hash[...]`, or a message;
   [`RecordKeyWrongClass`](#recordkeywrongclass), for a record's key, or a
   keyword; [`IndexNotInt`](#indexnotint), for an indexed entry's index;
   [`NotConvertible`](#notconvertible) and

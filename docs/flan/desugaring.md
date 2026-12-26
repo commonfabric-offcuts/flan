@@ -209,8 +209,8 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
 
 A [computed value](./expressions.md#expressions), a literal with an expression,
 a spread, or a `delete` entry in it, is calls of methods, and means the value
-they build. (One of which no value can be made is a syntax error; see
-[expressions](./expressions.md#expressions).) The calls are:
+they build. (An [impossible literal](./expressions.md#expressions) is a syntax
+error instead.) The calls are:
 
 * A pickle with anything but a literal payload is
   <code>intrinsics.pickleFrom(<i>tag</i>, <i>payload</i>)</code>, a call of the
@@ -218,12 +218,16 @@ they build. (One of which no value can be made is a syntax error; see
   [`.pickleFrom()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
 * A [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax)
   with anything but a literal unit and a literal number is, likewise,
-  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>; a
+  <code>intrinsics.quantFrom(<i>unit</i>, <i>value</i>)</code>; and a
   [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
   with anything but a literal tag and a literal `blob` is
-  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>; and a
-  [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax) with
-  anything but a literal is <code>intrinsics.charFrom(<i>content</i>)</code>.
+  <code>intrinsics.hashFrom(<i>tag</i>, <i>blob</i>)</code>.
+* A [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax)
+  with anything but a literal converts its argument as
+  [`as`](./operators.md#the-coercion-operator-as) does: `#char(x)` is
+  `intrinsics."infix as"(x, intrinsics.Char)`, `intrinsics.Char` being the class
+  `Char`. A variable of the program named `Char` does not change what the form
+  means. It is otherwise the same as `x as Char`.
 * A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
   whose name is computed or whose arguments are not plain (see [the

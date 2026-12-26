@@ -8,8 +8,7 @@ use flan_ast::{
     RecordEntry, RecordKey, RecordPair, RecordValue,
 };
 use flan_data_model::{
-    FabricArrayBuilder, FabricChar, FabricRecord, FormPart, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH,
-    Value,
+    FabricArrayBuilder, FabricRecord, FormPart, MAX_ARRAY_LENGTH, MAX_SYMBOL_LENGTH, Value,
 };
 use flan_fval1::internal::{
     NumberValue, TagKind, is_word_byte, parse_base64_form_broad_with, parse_broad_tag,
@@ -399,8 +398,8 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    /// Finishes a `char`, whose content is a literal, which must be one that a
-    /// `char` can be made of, or another expression.
+    /// Finishes a `char`, given its argument. A literal argument must be a valid one, and makes the
+    /// whole a value. Any other expression makes the whole an expression.
     pub(super) fn resume_value_char(
         &mut self,
         open_pos: usize,
@@ -410,15 +409,7 @@ impl<'a> Parser<'a> {
         let Ret::Expr(content) = ret else {
             unreachable!();
         };
-        self.check_part(FormPart::CharContent, &content.expr)?;
-        let literal = content
-            .expr
-            .literal_value()
-            .map(|value| FabricChar::from_content(&value))
-            .transpose()
-            .map_err(|problem| {
-                SyntaxError::impossible_literal(*problem, self.loc_of_span(content.expr.span()))
-            })?;
+        let literal = self.char_of(&content.expr)?;
         self.expect_punct(")", None)?;
         self.lexer.resume_at_line_breaks(open_paren_pos);
 

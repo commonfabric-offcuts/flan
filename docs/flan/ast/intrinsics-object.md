@@ -32,13 +32,14 @@ program is prepared. The methods the forms call are the AST's **intrinsics**:
   method.
 * `get Array`, `get Record`: the classes `Array` and `Record`, for the
   spreads' conversions (see [Arrays](./from-text.md#arrays) and [Records](./from-text.md#records)).
+* `get Char`: the class `Char`, for the conversion which `#char(...)` is (see
+  [`Call`](./CallAst.md)).
 * `pickleFrom`: the method
   [`.pickleFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#picklefrom).
-* `quantFrom`, `hashFrom`, `charFrom`: the methods
-  [`.quantFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom),
-  [`.hashFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom),
+* `quantFrom`, `hashFrom`: the methods
+  [`.quantFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#quantfrom)
   and
-  [`.charFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#charfrom).
+  [`.hashFrom()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#hashfrom).
 * `message`: the method
   [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message).
 * `interpolate`: the method

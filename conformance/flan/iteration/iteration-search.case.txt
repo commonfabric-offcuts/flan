@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=compact '[[hole, 1].locate(1), [hole * 5, 1, hole
 [1,5,@none]
 --
 
-$ fvi --no-read --write-format=compact '["a\u{1f600}b\u{1f600}".locate("\u{1f600}"), "a\u{1f600}b\u{1f600}".locateLast("\u{1f600}"), "abcabc".locateSeq("bc"), "abcabc".locateLastSeq("bc")]'
+$ fvi --no-read --write-format=compact '["a\u{1f600}b\u{1f600}".locate(#char("\u{1f600}")), "a\u{1f600}b\u{1f600}".locateLast(#char("\u{1f600}")), "abcabc".locateSeq("bc"), "abcabc".locateLastSeq("bc")]'
 [1,3,1,4]
 --
 
@@ -42,7 +42,7 @@ $ fvi --no-read --write-format=compact '[[1, 2, 1, 2].locate(1, from: 1), [1, 2,
 [2,0,2,0]
 --
 
-$ fvi --no-read --write-format=compact '["abab".locate("a", from: 0), "abab".locate("a", from: 9) ?? @none, "abab".locateLast("a", from: 0), "abab".locateLast("b", from: 99)]'
+$ fvi --no-read --write-format=compact '["abab".locate(#char("a"), from: 0), "abab".locate(#char("a"), from: 9) ?? @none, "abab".locateLast(#char("a"), from: 0), "abab".locateLast(#char("b"), from: 99)]'
 [0,@none,0,3]
 --
 
@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact '[[@a, @b].startsWith(@a), [@a, @b].endsW
 [true,false,false,false,true,true]
 --
 
-$ fvi --no-read --write-format=compact '["abc".startsWith("a"), "abc".endsWith("c"), "abc".startsWithSeq("ab"), "abc".endsWithSeq("ab"), "".startsWith("a")]'
+$ fvi --no-read --write-format=compact '["abc".startsWith(#char("a")), "abc".endsWith(#char("c")), "abc".startsWithSeq("ab"), "abc".endsWithSeq("ab"), "".startsWith(#char("a"))]'
 [true,true,true,false,false]
 --
 
@@ -89,11 +89,11 @@ $ fvi --no-read --write-format=compact '[#0x[0102].startsWith(1), #0x[0102].ends
 # where it stands alone.
 #
 
-$ fvi --no-read --write-format=compact '["\u{1f600}".locate("\u{de00}") ?? @none, "\u{d83d}x".locate("\u{d83d}"), "\u{1f600}".startsWith("\u{d83d}"), "a\u{d83d}".endsWith("\u{d83d}")]'
+$ fvi --no-read --write-format=compact '["\u{1f600}".locate(#char("\u{de00}")) ?? @none, "\u{d83d}x".locate(#char("\u{d83d}")), "\u{1f600}".startsWith(#char("\u{d83d}")), "a\u{d83d}".endsWith(#char("\u{d83d}"))]'
 [@none,0,false,true]
 --
 
-$ fvi --no-read --write-format=compact '["\u{1f600}x\u{1f600}x".locate("x", from: 2), "\u{1f600}x\u{1f600}x".locateLastSeq("\u{1f600}x", from: 1)]'
+$ fvi --no-read --write-format=compact '["\u{1f600}x\u{1f600}x".locate(#char("x"), from: 2), "\u{1f600}x\u{1f600}x".locateLastSeq("\u{1f600}x", from: 1)]'
 [3,0]
 --
 
@@ -116,14 +116,14 @@ $ fvi --no-read --write-format=compact 'const ?i = [1, 2].locate(3); [i?, i ?? @
 $ fvi --no-read '"abc".startsWith("ab")'
 --
 stderr:
-(program):1:1-22: Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points.
+(program):1:1-22: Argument 1 of `.startsWith()` must be a `Char`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '"abc".locate(1)'
 --
 stderr:
-(program):1:1-15: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`.
+(program):1:1-15: Argument 1 of `.locate()` must be a `Char`; got a value of class `Int`.
 --
 exit 1
 
@@ -169,17 +169,17 @@ stderr:
 --
 exit 1
 
-$ fvi --no-read '"abc".locate("b", from: "x")'
+$ fvi --no-read '"abc".locate(#char("b"), from: "x")'
 --
 stderr:
-(program):1:1-28: Keyword argument `from` must be an `Int`; got a value of class `String`.
+(program):1:1-35: Keyword argument `from` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read '"abc".locate("b", from: -1)'
+$ fvi --no-read '"abc".locate(#char("b"), from: -1)'
 --
 stderr:
-(program):1:1-27: Keyword argument `from` must not be negative; got `-1`.
+(program):1:1-34: Keyword argument `from` must not be negative; got `-1`.
 --
 exit 1
 
