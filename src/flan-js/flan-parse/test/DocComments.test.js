@@ -256,6 +256,17 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     expect(func.resultDoc).toBe('R.\n');
   });
 
+  test('keeps the unpaired surrogates of the text, each of them as it is', () => {
+    const func = funcOf('---\n\ud83d\n\n* args:\n  * a: \ude00\ud83d \n'
+      + '    \ude00\n* returns: \ud83d\uffff\ude00\n---\n'
+      + 'unused fn f(a) => a');
+
+    expect(func.doc).toBe('\ud83d\n');
+    expect(func.args[0].doc).toBe('\ude00\ud83d\n\ude00\n');
+    // This is how a JS string has the two halves with nothing between them.
+    expect(func.resultDoc).toBe('\ud83d\uffff\ude00\n');
+  });
+
   test('an entry\'s text may have a list of its own', () => {
     const func = funcOf('---\n* args:\n  * opts: A record of:\n'
       + '    * width: The width.\n    * height: The height.\n---\n'
@@ -533,6 +544,7 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     ${'an entry with `...:`'}              | ${fn('* args:\n  * ...: g: G.\n', 'unused fn f(...: g) => g')}       | ${'p:5:5: Expected the argument `g` in `* args:`, by its name alone; got `...: g`.'}
     ${'an entry with `:?`'}                | ${fn('* args:\n  * :?k: K.\n', 'unused fn f(:?k) => k')}            | ${'p:5:5: Expected the argument `k` in `* args:`, by its name alone; got `:?k`.'}
     ${'an entry of an `#ident` name'}      | ${fn('* args:\n  * #ident("x:y"): X.\n', 'unused fn f(a) => a')}   | ${'p:5:5: Expected the argument `a` in `* args:`; got `#ident("x:y")`.'}
+    ${'an entry of an `#ident` with `U+2028`'} | ${fn('* args:\n  * #ident("\\\u2028 b"): X.\n', 'unused fn f(a) => a')} | ${'p:5:5: Expected the argument `a` in `* args:`; got `#ident("\\\\u{2028} b")`.'}
     ${'an entry indented with a tab'}      | ${fn('* args:\n\t* a: A.\n')}                                        | ${'p:5:1: Cannot indent a line of a doc comment\'s `* args:` or `* returns:` section with a tab; indent it with spaces.'}
     ${'an entry\'s line with a tab'}       | ${fn('* args:\n  * a: A,\n  \tmore.\n')}                            | ${'p:6:3: Cannot indent a line of a doc comment\'s `* args:` or `* returns:` section with a tab; indent it with spaces.'}
     ${'`* returns:`, a `void` body'}       | ${fn('* returns: R.\n', 'unused fn f() => void')}                    | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose body is `void`, which always produces `void`.'}

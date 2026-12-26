@@ -82,8 +82,9 @@ pub struct TemplatePiece {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DocCommentData {
     /// Stripped content lines, each terminated by `\n`.
-    pub text: String,
-    /// Starting byte offset in source for each line of `text`.
+    pub text: FlanStringAtom,
+    /// Starting byte offset in source for each line of `text`. A place in a line
+    /// is as many bytes after it as the line has before the place, as WTF-8.
     pub line_starts: Vec<usize>,
     /// Whether two or more line breaks lie between the closing dashes and the
     /// next token.
@@ -135,7 +136,9 @@ pub struct FlanToken {
 }
 
 impl FlanToken {
-    /// Returns the raw source slice of this token.
+    /// Returns the slice of this token of the lexer's [`StatementLexer::src`],
+    /// which is as written but in a string or a symbol. For the text of any token,
+    /// see [`StatementLexer::token_bytes`].
     #[inline]
     pub fn text<'a>(&self, src: &'a str) -> &'a str {
         &src[self.pos..self.end]
@@ -266,10 +269,17 @@ impl<'a> StatementLexer<'a> {
         &mut self.inner
     }
 
-    /// Returns the full source text.
+    /// Returns the full source text, with a `U+FFFD` in place of each surrogate:
+    /// see [`Lexer::src`].
     #[inline]
     pub fn src(&self) -> &'a str {
         self.inner.src()
+    }
+
+    /// Returns the text of `token` as written, as WTF-8.
+    #[inline]
+    pub fn token_bytes(&self, token: &FlanToken) -> &[u8] {
+        self.inner.slice_raw_bytes(token.pos, token.end)
     }
 
     /// Returns the current byte offset.
@@ -582,7 +592,7 @@ impl<'a> StatementLexer<'a> {
         start: usize,
         after_operand: bool,
     ) -> Result<Token, SyntaxError> {
-        let mut tmp = StatementLexer::new(lexer.src(), lexer.path());
+        let mut tmp = StatementLexer::from_inner(lexer.over_same_text());
         assert!(
             tmp.inner.try_set_pos(start),
             "invalid digit-fallback start {start}"
@@ -860,14 +870,7 @@ impl<'a> StatementLexer<'a> {
                         break;
                     }
                 } else {
-                    let ch = self.src()[self.inner.pos()..]
-                        .chars()
-                        .next()
-                        .expect("valid UTF-8 char");
-                    assert!(
-                        self.inner.try_advance(ch.len_utf8()),
-                        "expected single-line UTF-8 char"
-                    );
+                    self.inner.advance_code_point();
                 }
             }
             text.push_utf8_bytes(self.inner.slice_raw_bytes(run_start, self.inner.pos()));
@@ -987,14 +990,7 @@ impl<'a> StatementLexer<'a> {
                         break;
                     }
                 } else {
-                    let ch = self.src()[self.inner.pos()..]
-                        .chars()
-                        .next()
-                        .expect("valid UTF-8 char");
-                    assert!(
-                        self.inner.try_advance(ch.len_utf8()),
-                        "expected multi-line UTF-8 char"
-                    );
+                    self.inner.advance_code_point();
                 }
             }
             text.push_utf8_bytes(self.inner.slice_raw_bytes(run_start, self.inner.pos()));
@@ -1126,20 +1122,13 @@ impl<'a> StatementLexer<'a> {
         // Consume `\` and the full Unicode code point (possibly lone surrogate) following it.
         assert!(self.inner.try_advance(1), "expected backslash");
         let after_bs = self.inner.pos();
-        let next_ch = self.src()[after_bs..]
-            .chars()
-            .next()
-            .expect("checked non-EOF above");
-        assert!(
-            self.inner.try_advance(next_ch.len_utf8()),
-            "expected char after backslash"
-        );
+        let escaped = self.inner.advance_code_point();
 
-        let mut text = FlanStringAtomBuf::with_capacity(1 + next_ch.len_utf8());
+        let mut text = FlanStringAtomBuf::with_capacity(1 + self.inner.pos() - after_bs);
         text.push_char('\\');
         text.push_utf8_bytes(self.inner.slice_raw_bytes(after_bs, self.inner.pos()));
 
-        if next_ch == 'u' && self.inner.peek_byte() == Some(b'{') {
+        if escaped == Some(u32::from('u')) && self.inner.peek_byte() == Some(b'{') {
             assert!(self.inner.try_advance(1), "expected `{{`");
             text.push_char('{');
             let body_start = self.inner.pos();
@@ -1203,7 +1192,7 @@ impl<'a> StatementLexer<'a> {
         let indentation = self.scan_doc_comment_to_closing(count);
         self.inner.reset(content_start);
 
-        let mut text = String::new();
+        let mut text = FlanStringAtomBuf::new();
         let mut line_starts = Vec::new();
 
         loop {
@@ -1264,8 +1253,8 @@ impl<'a> StatementLexer<'a> {
                 match self.inner.peek_byte() {
                     Some(b'\n' | b'\r') => {
                         let rest_end = self.inner.pos();
-                        text.push_str(&self.src()[rest_start..rest_end]);
-                        text.push('\n');
+                        text.push_utf8_bytes(self.inner.slice_raw_bytes(rest_start, rest_end));
+                        text.push_char('\n');
                         self.consume_line_break();
                         break;
                     }
@@ -1279,7 +1268,7 @@ impl<'a> StatementLexer<'a> {
                         assert!(self.inner.try_advance(1), "expected ASCII doc-comment byte");
                     }
                     Some(b) if b >= 0x80 => {
-                        let _ = self.inner.advance_char();
+                        self.inner.advance_code_point();
                     }
                     Some(b) => {
                         return Err(SyntaxError::new(
@@ -1316,7 +1305,7 @@ impl<'a> StatementLexer<'a> {
 
         Ok(FlanToken {
             kind: FlanTokenKind::DocComment(Box::new(DocCommentData {
-                text,
+                text: text.into_atom(),
                 line_starts,
                 blank_line_after: breaks >= 2,
                 comment_after,
@@ -1346,7 +1335,7 @@ impl<'a> StatementLexer<'a> {
                 }
             }
             while !matches!(self.inner.peek_byte(), None | Some(b'\n' | b'\r')) {
-                let _ = self.inner.advance_char();
+                self.inner.advance_code_point();
             }
             if !self.consume_line_break() {
                 return None;

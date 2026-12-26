@@ -857,9 +857,9 @@ enum ParseFrame {
         params: Vec<ParamDecl>,
         result_guard: Option<ResultGuard>,
         binds_own_name: bool,
-        doc_text: Option<String>,
+        doc_text: Option<FlanStringAtom>,
         doc_section: Option<Box<DocSection>>,
-        arg_docs: Option<Vec<Option<String>>>,
+        arg_docs: Option<Vec<Option<FlanStringAtom>>>,
         state: FnBodyState,
     },
     ClassExtends {
@@ -1358,7 +1358,7 @@ impl<'a> Parser<'a> {
             FlanTokenKind::DocComment(_) => self.doc_comment_not_expected(token.pos),
             FlanTokenKind::End => self.syn(SyntaxError::expected(what, self.loc(token.pos))),
             _ => self.syn(SyntaxError::unexpected_token(
-                token.text(self.src()),
+                self.lexer.token_bytes(token),
                 what,
                 self.loc(token.pos),
             )),

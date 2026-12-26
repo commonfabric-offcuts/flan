@@ -202,6 +202,17 @@ $ printf '1 x + ]\nmore\n' | flan --eval 'import { RewindableInputStream } from 
 --
 
 #
+# So is one in the digits of a `blob`, after another read.
+#
+
+$ printf '1\n=> #0x[é]' | flan --eval 'import { RewindableInputStream } from core:base; import { flanCode, fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); fval1.reader(s).read(); flanCode.readToEnd(s)'
+--
+stderr:
+(stdin):2:8: Unexpected character: `é`.
+--
+exit 1
+
+#
 # After the read, the input is at its end; reads before it share its
 # position.
 #
