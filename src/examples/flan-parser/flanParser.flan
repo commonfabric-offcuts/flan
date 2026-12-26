@@ -970,7 +970,8 @@ const BAD_INDEX = """
   -"""
 
 ---
-The message for the content of a `char` which is of no class that it may be.
+The start of the message for a `#char(...)` form with an argument of the wrong
+class.
 ---
 const BAD_CHAR_CONTENT = """
   Char content must be a `Char`, an `Int`, a `String`, or a `Symbol`
@@ -2854,9 +2855,9 @@ fn spreadNode(node :: Pickle, type :: Symbol) :: Pickle {
 }
 
 ---
-Makes the node which converts a value to a built-in class, as `as` does, but
-with the class from the intrinsics object, whatever its name is bound to in the
-program.
+Makes the node which converts a value to a built-in class, as `as` does. The
+class is that of the intrinsics object, so a variable of the program with the
+same name does not change what the node means.
 
 * args:
   * node: The value's node.
@@ -3801,12 +3802,12 @@ fn checkPart(node :: Pickle, use :: String, make :: Function) :: void {
 }
 
 ---
-Makes the `char` of what `#char(...)` has in its parentheses, if it is a
-literal. Stops if it is one which converts to no `char`, or is `void`.
+Checks the argument of a `#char(...)` form. If it is a literal, this makes the
+`char` from it. Stops if the argument is `void`, or an invalid literal.
 
 * args:
-  * node: Its node.
-* returns: The `char`, or `void` if it is not a literal.
+  * node: The argument's node.
+* returns: The `char`, or `void` if the argument is not a literal.
 ---
 fn charOf(node :: Pickle) :: ?Char {
   checkNotVoid(node, "the char content")

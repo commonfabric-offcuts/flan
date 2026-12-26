@@ -152,8 +152,9 @@ char ::= "#" "char" "(" expression ")"
   or an [`object`](./Object.flan) whose own method `op as` gives a `char`. Any
   other is an error at run time, the one which `as` gives, located at the whole
   form.
-* It means the class `Char` whatever that name is bound to in the program, as it
-  is a call of the [intrinsics object](./Intrinsics.flan)'s methods (see
+* A variable of the program named `Char` does not change what the form means,
+  since the form gets the class from the [intrinsics object](./Intrinsics.flan)
+  (see
   [desugaring](../../../../../docs/flan/desugaring.md#literals-with-expressions-in-them)).
 * Where the argument is a literal by itself, in parentheses or not, the whole is
   a value, as in FVAL1: `#char("a")` and `#char((@a))` are values. An invalid

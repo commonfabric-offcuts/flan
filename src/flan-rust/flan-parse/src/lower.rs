@@ -3517,9 +3517,9 @@ fn spread_of(expr: CoreExpr, kind: SpreadKind, span: Option<Span>) -> CoreExpr {
     conversion_of(expr, class_getter, call_span)
 }
 
-/// Returns the expression which converts another's value to a built-in class, as `as` does, but
-/// with the class from the intrinsics object, by its getter, whatever its name is bound to in the
-/// program.
+/// Returns the expression which converts the value of another expression to a built-in class, as
+/// `as` does. It gets the class from the intrinsics object by `class_getter`, so a variable of the
+/// program with the class's name doesn't change what it means.
 fn conversion_of(expr: CoreExpr, class_getter: &str, span: Option<Span>) -> CoreExpr {
     let target = call_of(
         CoreExpr::Intrinsics,

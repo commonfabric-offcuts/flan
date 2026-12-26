@@ -105,8 +105,8 @@ impl Parser<'_> {
         }
     }
 
-    /// Checks what the form `#char(...)` has in its parentheses, and returns the `char` of it, if
-    /// it's a literal: one which converts to a `char`.
+    /// Checks the argument of a `#char(...)` form. If it's a literal, returns the `char` made from
+    /// it. An argument which is `void`, or an invalid literal, is an error.
     pub(super) fn char_of(&self, expr: &Expr) -> Result<Option<FabricChar>, ParseError> {
         self.check_part(FormPart::CharContent, expr)?;
         let of_text = |type_name: &str, text: &FlanString| {

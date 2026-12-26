@@ -226,8 +226,8 @@ they build. (One of which no value can be made is a syntax error; see
   with anything but a literal converts its argument as
   [`as`](./operators.md#the-coercion-operator-as) does: `#char(x)` is
   `intrinsics."infix as"(x, intrinsics.Char)`, `intrinsics.Char` being the class
-  `Char`. So it means that class whatever the name `Char` is bound to, and is
-  otherwise the same as `x as Char`.
+  `Char`. A variable of the program named `Char` does not change what the form
+  means. It is otherwise the same as `x as Char`.
 * A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)
   whose name is computed or whose arguments are not plain (see [the

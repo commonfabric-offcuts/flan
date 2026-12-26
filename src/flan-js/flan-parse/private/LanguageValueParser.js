@@ -1297,9 +1297,10 @@ export class LanguageValueParser extends BaseValueParser {
   static #WITHOUT_METHOD = 'without';
 
   /**
-   * Gets the expression which converts another's value to a built-in class, as
-   * `<expression> as <class>` does, but with the class from the intrinsics
-   * object, whatever its name is bound to in the program:
+   * Gets the expression which converts the value of another expression to a
+   * built-in class, as `<expression> as <class>` does. It gets the class from
+   * the intrinsics object, so a variable of the program with the class's name
+   * does not change what it means:
    * `intrinsics."infix as"(<expression>, intrinsics.<class>)`.
    *
    * @param {FlanExpression} expression The expression.

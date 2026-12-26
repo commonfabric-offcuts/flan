@@ -130,12 +130,13 @@ export class LiteralChecker {
   }
 
   /**
-   * Checks what the form `#char(...)` has in its parentheses, and makes the
-   * `char` of it, if it is a literal: one which converts to a `char` (see
-   * `FabricChar`).
+   * Checks the argument of a `#char(...)` form. If it is a literal, this makes
+   * the `char` from it. An argument which is `void`, or an invalid literal, is
+   * an error.
    *
-   * @param {*} node The expression.
-   * @returns {?FabricChar} The `char`, or `null` if it is not a literal.
+   * @param {*} node The argument's expression.
+   * @returns {?FabricChar} The `char`, or `null` if the argument is not a
+   *   literal.
    */
   charOfElseNull(node) {
     this.#checkNotVoid(node, 'the char content');

@@ -260,8 +260,8 @@ stderr:
 exit 1
 
 #
-# It is what `as Char` is, for whatever its argument is, an object with its own
-# `op as` among them. The name `Char` has no bearing on it.
+# The form converts any argument just as `as Char` does. That includes an object
+# whose class has its own `op as`. A variable named `Char` does not change it.
 #
 
 $ flan as.flan
