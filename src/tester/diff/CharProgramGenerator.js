@@ -182,7 +182,7 @@ export class CharProgramGenerator extends BaseGenerator {
       ])}(${char()})`,
       () => `[${char()}, 1, ${next()}].locate(${next()})`,
       () => `[${char()}] as ${random.pick(['String', 'Blob', 'Record'])}`,
-      () => `[...s, ${char()}, ...(${next()})] as String`,
+      () => `[...s, ${char()}, ...same(${next()})] as String`,
       () => `s.map(fn (i, x) => (i == 1) ? ${next()} : x)`,
       () => `#T@1(${next()})`,
       () => `#.m(${char()}, k: ${next()})`,
