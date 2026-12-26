@@ -43,6 +43,21 @@ export class Base64Url {
   static #HOST_ENCODE_MIN = 24;
 
   /**
+   * Checks that bytes can be encoded, by how many there are: that the text
+   * would not be longer than a string can be (`StringUtil.MAX_LENGTH`). What
+   * would have to gather many bytes to encode them asks this first.
+   *
+   * @param {number} length The number of bytes.
+   * @throws {FlanRuntimeError} Thrown if they cannot, as for a value that
+   *   cannot be written.
+   */
+  static checkEncodable(length) {
+    if (Math.ceil((length * 4) / 3) > StringUtil.MAX_LENGTH) {
+      throw FlanRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
+    }
+  }
+
+  /**
    * Decodes a base64url string. Padding is not allowed, and the encoding must
    * be canonical: any leftover bits in the final character must be zero.
    *
@@ -188,9 +203,7 @@ export class Base64Url {
    *   written.
    */
   static encode(bytes) {
-    if (Math.ceil((bytes.length * 4) / 3) > StringUtil.MAX_LENGTH) {
-      throw FlanRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
-    }
+    Base64Url.checkEncodable(bytes.length);
 
     return (HostByteCodec.isAvailable
         && (bytes.length >= Base64Url.#HOST_ENCODE_MIN))

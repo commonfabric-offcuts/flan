@@ -1784,11 +1784,7 @@ fn trace_runtime_value<'a, 'v>(
         }
         RuntimeValue::Intrinsics { exit: None, .. } => {}
         RuntimeValue::RuntimeArray(arr) => {
-            if seen_containers.insert(Arc::as_ptr(arr) as usize) {
-                for (_, elem) in arr.entries() {
-                    val_stack.push(elem);
-                }
-            }
+            arr.trace(seen_containers, val_stack);
         }
         RuntimeValue::RuntimeRecord(map) => {
             if seen_containers.insert(Arc::as_ptr(map) as usize) {

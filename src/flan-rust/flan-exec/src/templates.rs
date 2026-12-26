@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use flan_data_model::{ArrayItem, Problem, Value};
+use flan_data_model::{Problem, Value};
 use flan_text_width::{display_width_of_string, truncate_atom_to_width};
 use flan_util::{
     EscapeError, FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, content_of_string,
@@ -21,7 +21,8 @@ use crate::formats::render_value_in_format;
 use crate::heap::SessionHeap;
 use crate::methods::record_map;
 use crate::problem_err;
-use crate::runtime_value::{DataFormatKind, RuntimeValue};
+use crate::runtime_array::ArrayView;
+use crate::runtime_value::{DataFormatKind, RuntimeValue, ValueRef};
 use crate::session::EvalError;
 
 /// Maximum UTF-16 code-unit length of a Flan string (`limits.stringLength`).
@@ -87,31 +88,22 @@ fn is_debug_limit_keyword(key: &str) -> bool {
 /// Validates and cooks the `pieces` argument of `intrinsics.interpolate`,
 /// returning one cooked [`FlanStringAtom`] per piece (`TemplateRenderer.#piecesOf`).
 pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<FlanStringAtom>, EvalError> {
-    let len = match pieces {
-        RuntimeValue::Data(Value::Array(arr)) => arr.len(),
-        RuntimeValue::RuntimeArray(arr) => arr.len(),
-        other => {
-            return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
-                callee: FlanStringAtom::from("method"),
-                name: FlanStringAtom::from("interpolate"),
-                index: BigInt::from(1),
-                expected: vec![FlanStringAtom::from("Array")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
-            })));
-        }
+    let Some(array) = ArrayView::of(pieces) else {
+        return Err(EvalError::Runtime(problem_err(Problem::ArgWrongClass {
+            callee: FlanStringAtom::from("method"),
+            name: FlanStringAtom::from("interpolate"),
+            index: BigInt::from(1),
+            expected: vec![FlanStringAtom::from("Array")],
+            class_name: FlanStringAtom::from(pieces.class_name().as_ref()),
+        })));
     };
 
     let mut out = Vec::new();
-    for i in 0..len {
-        let elem = match pieces {
-            RuntimeValue::Data(Value::Array(arr)) => arr.get(i).cloned().map(RuntimeValue::Data),
-            RuntimeValue::RuntimeArray(arr) => arr.get(i).cloned(),
-            _ => unreachable!(),
-        };
-        let Some(RuntimeValue::Data(Value::String(ref raw))) = elem else {
+    for (i, elem) in array.dense_elements().enumerate() {
+        let Ok(ValueRef::Data(Value::String(raw))) = elem else {
             let actual = match elem {
-                None => format!("a hole at index {i}"),
-                Some(v) => format!(
+                Err(_) => format!("a hole at index {i}"),
+                Ok(v) => format!(
                     "a value of class `{}` at index {i}",
                     content_of_string(&FlanStringAtom::from(v.class_name().as_ref()))
                 ),
@@ -513,58 +505,18 @@ pub(crate) fn extract_template_array_elements(
     value: &RuntimeValue,
     hole_number: usize,
 ) -> Result<Vec<RuntimeValue>, EvalError> {
-    match value {
-        RuntimeValue::Data(Value::Array(arr)) => {
-            if arr.size() != arr.len() {
-                for item in arr.items() {
-                    if let ArrayItem::Holes { index, .. } = item {
-                        return Err(EvalError::Runtime(problem_err(
-                            Problem::TemplateArrayHasHole {
-                                template_hole: BigInt::from(hole_number),
-                                hole: BigInt::from(index),
-                            },
-                        )));
-                    }
-                }
-            }
-            let mut out = Vec::with_capacity(arr.len());
-            for item in arr.items() {
-                if let ArrayItem::Value { value, .. } = item {
-                    out.push(RuntimeValue::Data(value.clone()));
-                }
-            }
-            Ok(out)
-        }
-        RuntimeValue::RuntimeArray(arr) => {
-            if arr.size() != arr.len() {
-                let mut expected_idx = 0usize;
-                for (index, _) in arr.entries() {
-                    if index != expected_idx {
-                        return Err(EvalError::Runtime(problem_err(
-                            Problem::TemplateArrayHasHole {
-                                template_hole: BigInt::from(hole_number),
-                                hole: BigInt::from(expected_idx),
-                            },
-                        )));
-                    }
-                    expected_idx += 1;
-                }
-                return Err(EvalError::Runtime(problem_err(
-                    Problem::TemplateArrayHasHole {
-                        template_hole: BigInt::from(hole_number),
-                        hole: BigInt::from(expected_idx),
-                    },
-                )));
-            }
-            Ok(arr.entries().map(|(_, v)| v.clone()).collect())
-        }
-        other => Err(EvalError::Runtime(problem_err(
-            Problem::TemplateArrayNotArray {
-                template_hole: BigInt::from(hole_number),
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
-            },
-        ))),
-    }
+    let problem = match ArrayView::of(value).map(ArrayView::to_dense_vec) {
+        Some(Ok(elements)) => return Ok(elements),
+        Some(Err(hole)) => Problem::TemplateArrayHasHole {
+            template_hole: BigInt::from(hole_number),
+            hole: BigInt::from(hole),
+        },
+        None => Problem::TemplateArrayNotArray {
+            template_hole: BigInt::from(hole_number),
+            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+        },
+    };
+    Err(EvalError::Runtime(problem_err(problem)))
 }
 
 /// Renders one non-array value according to the hole's directive and format

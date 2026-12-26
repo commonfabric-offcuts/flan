@@ -32,6 +32,21 @@ export class Hex {
   static #HOST_RANGE_MIN = 8;
 
   /**
+   * Checks that bytes can be encoded, by how many there are: that the text
+   * would not be longer than a string can be (`StringUtil.MAX_LENGTH`). What
+   * would have to gather many bytes to encode them asks this first.
+   *
+   * @param {number} length The number of bytes.
+   * @throws {FlanRuntimeError} Thrown if they cannot, as for a value that
+   *   cannot be written.
+   */
+  static checkEncodable(length) {
+    if ((length * 2) > StringUtil.MAX_LENGTH) {
+      throw FlanRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
+    }
+  }
+
+  /**
    * Decodes hex digits, either case, two per byte.
    *
    * @param {string} text The text to decode.
@@ -59,9 +74,7 @@ export class Hex {
    *   written.
    */
   static encode(bytes, start = 0, end = bytes.length) {
-    if (((end - start) * 2) > StringUtil.MAX_LENGTH) {
-      throw FlanRuntimeError.cannotWriteTooLong(StringUtil.MAX_LENGTH);
-    }
+    Hex.checkEncodable(end - start);
 
     if (HostByteCodec.isAvailable) {
       if ((start === 0) && (end === bytes.length)) {

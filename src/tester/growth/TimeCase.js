@@ -182,6 +182,18 @@ export class TimeCase {
       (n) => `let r = { a: [${TimeCase.#list(n, String)}] }; let i = 0; while (i < ${n}) { r = r.with(@a, r[@a].with(i, "a")); i += 1 }; => r.size`),
     new TimeCase('an array with each element taken out', 10000, (n) =>
       TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, 'x.without(i)')),
+    new TimeCase('an array of functions, grown at its end', 20000, (n) =>
+      TimeCase.#steps(n, '[]', 'x.append(f)', TimeCase.#FUNCTION)),
+    new TimeCase('an array of functions, with each element changed', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, () => 'f')}]`, 'x.with(i, Int)', TimeCase.#FUNCTION)),
+    new TimeCase('an array with an object put on its end and taken off', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, `x.append(f)[0..!${n}]`, TimeCase.#FUNCTION)),
+    new TimeCase('an array with an object put on its start and taken off', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, '[f, ...x][1..]', TimeCase.#FUNCTION)),
+    new TimeCase('an array with an object put in at each place and taken out', 10000, (n) =>
+      TimeCase.#steps(n, `[${TimeCase.#list(n, String)}]`, 'x.with(i, f).with(i, 0)', TimeCase.#FUNCTION)),
+    new TimeCase('an array with an object, compared with each made of it', 4000, (n) =>
+      `${TimeCase.#FUNCTION}; const x = [${TimeCase.#list(n, String)}, f]; let i = 0; let c = 0; while (i < ${n}) { if (x != x.with(i, "a")) { c += 1 }; i += 1 }; => c`),
     new TimeCase('the rest of a string of ASCII, again and again', 60000,
       (n) => TimeCase.#rests(`"${'a'.repeat(n)}"`)),
     new TimeCase('the rest of a string with one other character', 20000,
@@ -234,6 +246,9 @@ export class TimeCase {
       `import { json } from core:dataFormats\n=> json.parse("[${TimeCase.#list(n, String)}]").length`)
   ]);
 
+  /** @type {string} What makes a function, `f`, as Flan. */
+  static #FUNCTION = 'const f = fn () => 1';
+
   /**
    * Makes a list of items.
    *
@@ -268,10 +283,13 @@ export class TimeCase {
    * @param {string} value The first value, as Flan.
    * @param {string} next What makes the next one, of `x`, the last one, and
    *   `i`, the number of the step, from `0`.
+   * @param {?string} [before] What comes before all that, if anything.
    * @returns {string} The program.
    */
-  static #steps(count, value, next) {
-    return `let x = ${value}; let i = 0; while (i < ${count}) { x = ${next}; i += 1 }; => x.length`;
+  static #steps(count, value, next, before = null) {
+    const first = (before === null) ? '' : `${before}; `;
+
+    return `${first}let x = ${value}; let i = 0; while (i < ${count}) { x = ${next}; i += 1 }; => x.length`;
   }
 
   static {

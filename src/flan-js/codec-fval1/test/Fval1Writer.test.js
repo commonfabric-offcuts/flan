@@ -8,6 +8,9 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { SpanSink, TextSink } from '@this/output';
+import { StringUtil } from '@this/util';
+
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 describe('`Fval1Writer`', () => {
   const one      = new FabricInt(1n);
@@ -132,15 +135,16 @@ describe('`Fval1Writer`, writing objects', () => {
 
 describe('`Fval1Writer`, cutting a value short', () => {
   /**
-   * Writes a value, given as FVAL1, cut short past some limits.
+   * Writes a value cut short past some limits.
    *
-   * @param {string} text The value.
+   * @param {string|BaseFabricValue} given The value, or its FVAL1.
    * @param {Partial<{ maxDepth: number, maxItems: number, maxLength: number }>}
    *   limits The limits, with none for each which is not given.
    * @returns {[string, string]} Its compact and its indented text.
    */
-  const write = (text, limits) => {
-    const value     = Fval1Parser.parseOne(text);
+  const write = (given, limits) => {
+    const value     =
+      (typeof given === 'string') ? Fval1Parser.parseOne(given) : given;
     const compact   = new TextSink();
     const indented  = new TextSink();
     const cutLimits = new CutLimits(limits.maxDepth ?? Infinity,
@@ -244,6 +248,54 @@ describe('`Fval1Writer`, cutting a value short', () => {
       .toBe(`#0x[${line} ... size 80]`);
     expect(write(blob(80), { maxLength: 36 })[1])
       .toBe(`#0x[\n  ${line}\n  00000000\n  ... size 80\n]`);
+  });
+
+  test('writes a `blob` made of others as it does one made at once', () => {
+    const bytes = Uint8Array.from({ length: 3000 }, (_unused, i) => i & 0xff);
+    const long  = new FabricBlob(bytes);
+    const made  = long._model_concat(new FabricBlob(Uint8Array.of(5)), long);
+    const whole = new FabricBlob(Uint8Array.from([...bytes, 5, ...bytes]));
+
+    for (const maxLength of [10, 3000, 3001, 3010, 6000, 6001, Infinity]) {
+      expect(write(made, { maxLength }))
+        .toStrictEqual(write(whole, { maxLength }));
+    }
+  });
+
+  test('refuses a `blob` too long to write, before it gathers the bytes', () => {
+    const blob  = new FabricBlob(new Uint8Array(100));
+    const hash  = new FabricHash(new FabricSymbol('fid1'), blob);
+    const saved = FabricBlob.prototype._unsafe_borrowBuffer;
+
+    FabricBlob.prototype._unsafe_borrowBuffer = () => {
+      throw new Error('The bytes were asked for.');
+    };
+
+    try {
+      StringUtil._testing_withMaxLength(100, () => {
+        const error = FlanRuntimeError.cannotWriteTooLong(100);
+
+        expect(() => new Fval1Writer(new TextSink()).writeCompact(blob))
+          .toThrow(error);
+        expect(() => new Fval1Writer(new TextSink()).writeCompact(hash))
+          .toThrow(error);
+        expect(() => new Fval1Writer(new TextSink()).writeIndented(hash))
+          .toThrow(error);
+      });
+    } finally {
+      FabricBlob.prototype._unsafe_borrowBuffer = saved;
+    }
+  });
+
+  test('writes the start of a `blob` as long as one may be', () => {
+    let blob = new FabricBlob(new Uint8Array(2 ** 16));
+
+    while (blob.length < (2 ** 31)) {
+      blob = blob._model_concat(blob);
+    }
+
+    expect(write(blob, { maxLength: 2 })).toStrictEqual(
+      ['#0x[0000...size 2147483648]', '#0x[0000 ... size 2147483648]']);
   });
 
   test('writes what stands for a part as one `keyword` span', () => {

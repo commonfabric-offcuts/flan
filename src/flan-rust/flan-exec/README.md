@@ -40,9 +40,12 @@ supported.
 * `runtime_value`: `RuntimeValue` combining all 14 `flan-data-model` types with
   identity-bearing runtime objects (`Iota`, all 41 built-in `Class` and
   metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`, `DataFormat`,
-  `Intrinsics`, `OutputStream`), sparse runtime arrays, runtime messages,
-  `StreamWriter` error propagation (`ReaderGone` / `StreamWriteFailed`),
-  iterative drop and `debug`/FVAL1 rendering, and comparison semantics.
+  `Intrinsics`, `OutputStream`), runtime messages, `StreamWriter` error
+  propagation (`ReaderGone` / `StreamWriteFailed`), iterative drop and
+  `debug`/FVAL1 rendering, and comparison semantics.
+* `runtime_array`: `RuntimeArrayObject`, an array with an object among its
+  elements, as a tree of pieces; and `ArrayView`, by which code looks at, and
+  works on, an array of either kind.
 * `builtins`: `core:base`, `core:dataFormats`, `core:errors`,
   `core:implementation`, `core:intrinsics` (shared standard intrinsics without
   `.iota()` or `.exit`), `core:tty` (with vat-local `overlayPalette` and

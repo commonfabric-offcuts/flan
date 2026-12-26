@@ -40,9 +40,32 @@ export class HashSha256 {
         value.className, HashSha256.NAME);
     }
 
-    // The digest only reads the buffer, and does not keep it.
     return new FabricHash(HashSha256.#HASH_TAG,
-      new FabricBlob(Sha256.digest(value._unsafe_borrowBuffer())));
+      new FabricBlob(HashSha256.#digestOf(value)));
+  }
+
+  /**
+   * Computes the digest of a blob's bytes, a piece at a time if it is held in
+   * more than one.
+   *
+   * @param {FabricBlob} blob The blob.
+   * @returns {Uint8Array} The digest.
+   */
+  static #digestOf(blob) {
+    // What takes the pieces only reads them, and does not keep them.
+    const pieces = blob._unsafe_borrowPieces();
+
+    if (pieces.length === 1) {
+      return Sha256.digest(pieces[0]);
+    }
+
+    const hasher = Sha256.create();
+
+    for (const piece of pieces) {
+      hasher.update(piece);
+    }
+
+    return hasher.digest();
   }
 
   static {

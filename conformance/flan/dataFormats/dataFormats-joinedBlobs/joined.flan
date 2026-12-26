@@ -1,0 +1,35 @@
+/** Makes an array of as many bytes as asked for, which start at a given one. */
+fn bytesFrom(start, count) {
+  let result = [start]
+
+  while (result.length < count) {
+    const at = result.length
+
+    result = result.concat(result.map(fn (-, byte) => (byte + at) % 251))
+  }
+
+  => result[0..!count]
+}
+
+const first  = bytesFrom(0, 1100)
+const second = bytesFrom(100, 1300)
+const joined = (first as Blob).concat(second as Blob)
+const whole  = first.concat(second) as Blob
+
+/** Writes a value in each way. */
+fn textsOf(value) => [
+  `$fval1{value}`,
+  `$fval1{value, layout: @indented}`,
+  `$fvj1{value}`,
+  `$debug{value}`
+]
+
+/** Compares two arrays of texts, one by one. */
+fn compared(some, others) => some.map(fn (i, text) => text == others[i])
+
+fn hashOf(blob) => intrinsics.hashFrom(@fid1, blob)
+
+stdout.printStr(`${joined == whole}\n`)
+stdout.printStr(`${compared(textsOf(joined), textsOf(whole))}\n`)
+stdout.printStr(
+  `${compared(textsOf(hashOf(joined)), textsOf(hashOf(whole)))}\n`)

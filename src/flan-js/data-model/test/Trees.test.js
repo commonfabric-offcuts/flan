@@ -268,3 +268,166 @@ test('gives what it was given where there is nothing to make', () => {
   expect(TREES.join([], tree)).toBe(tree);
   expect(TREES.slice(tree, 0, 9)).toBe(tree);
 });
+
+describe('what goes through trees by their pieces', () => {
+  /** The most items in a sequence which is looked through. */
+  const MAX_LENGTH = 6;
+
+  /**
+   * Makes every sequence of zeros and ones of a length.
+   *
+   * @param {number} length The length.
+   * @returns {Array<Array<number>>} The sequences.
+   */
+  const sequencesOf = (length) =>
+    Array.from({ length: 2 ** length }, (_unused, bits) =>
+      Array.from({ length }, (_bit_unused, i) => (bits >> i) & 1));
+
+  /**
+   * Makes a tree of a sequence for every way to cut it into pieces.
+   *
+   * @param {Array<number>} items The sequence.
+   * @returns {Array<*>} The trees.
+   */
+  const treesOf = (items) => {
+    const count = 2 ** Math.max(items.length - 1, 0);
+
+    return Array.from({ length: count }, (_unused, cuts) => {
+      /** @type {Array<Array<number>>} */
+      const pieces = [[]];
+
+      items.forEach((item, i) => {
+        if ((i > 0) && ((cuts >> (i - 1)) & 1)) {
+          pieces.push([]);
+        }
+
+        pieces.at(-1)?.push(item);
+      });
+
+      return TREES.ofPieces(pieces);
+    });
+  };
+
+  /**
+   * Indicates whether a sequence is in another at an index.
+   *
+   * @param {Array<number>} items The other.
+   * @param {Array<number>} wanted The sequence.
+   * @param {number} at The index.
+   * @returns {boolean} `true` iff so.
+   */
+  const isIn = (items, wanted, at) => (at >= 0)
+    && ((at + wanted.length) <= items.length)
+    && wanted.every((item, i) => item === items[at + i]);
+
+  const compare = (piece, from, other, otherFrom, count) => {
+    for (let i = 0; i < count; i++) {
+      if (piece[from + i] !== other[otherFrom + i]) {
+        return piece[from + i] - other[otherFrom + i];
+      }
+    }
+
+    return 0;
+  };
+
+  test('finds the piece which holds each item', () => {
+    for (const items of sequencesOf(MAX_LENGTH).slice(0, 3)) {
+      for (const tree of treesOf(items)) {
+        const pieces = piecesOf(tree);
+        const found  = items.map((_unused, i) => Trees.pieceAt(tree, i));
+        const wanted = pieces.flatMap((piece, i) => piece.map(() => ({
+          piece, start: pieces.slice(0, i).flat().length
+        })));
+
+        expect(found).toStrictEqual(wanted);
+        expect(Trees.pieceAt(tree, items.length)).toStrictEqual(wanted.at(-1));
+      }
+    }
+  });
+
+  test('finds every sequence in every small tree, from every place', () => {
+    const wantedOnes = [0, 1, 2, 3, 4].flatMap(sequencesOf);
+    let   wrong      = 0;
+
+    for (const length of [0, 1, 2, MAX_LENGTH]) {
+      for (const items of sequencesOf(length)) {
+        for (const tree of treesOf(items)) {
+          for (const wanted of wantedOnes) {
+            const places =
+              items.concat(0).map((_unused, i) => isIn(items, wanted, i));
+
+            const inPiece = (piece, from) =>
+              piece.findIndex((_unused, i) =>
+                (i >= from) && isIn(piece, wanted, i));
+            const inPieceLast = (piece, from) => {
+              // It is told of no place which leaves no room for all of them.
+              wrong += ((from + wanted.length) > piece.length) ? 1 : 0;
+
+              return piece.findLastIndex((_unused, i) =>
+                (i <= from) && isIn(piece, wanted, i));
+            };
+            const isAt = (piece, at, index) =>
+              (piece[at] === items[index]) && isIn(items, wanted, index);
+
+            for (let from = 0; from <= length; from++) {
+              const first = places.indexOf(true, from);
+              const last  = places.lastIndexOf(true, from);
+
+              // Not by `expect()` each time, as above.
+              if ((Trees.locate(tree, wanted.length, from, inPiece, isAt)
+                    !== first)
+                  || (Trees.locateLast(
+                    tree, wanted.length, from, inPieceLast, isAt) !== last)) {
+                wrong++;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect(wrong).toBe(0);
+  });
+
+  test('finds how every two small trees differ, from every place', () => {
+    const others = [0, 1, 3].flatMap(sequencesOf).flatMap((items) =>
+      treesOf(items).map((tree) => ({ tree, items })));
+    let   wrong  = 0;
+
+    for (const items of sequencesOf(5)) {
+      for (const tree of treesOf(items)) {
+        for (const other of others) {
+          for (let from = 0; from <= items.length; from++) {
+            const count = Math.min(items.length - from, other.items.length);
+            const got   =
+              Trees.firstDifference(tree, from, other.tree, compare);
+
+            if (got !== compare(items, from, other.items, 0, count)) {
+              wrong++;
+            }
+          }
+        }
+      }
+    }
+
+    expect(wrong).toBe(0);
+  });
+
+  test('passes over what two trees share', () => {
+    const pieces  =
+      Array.from({ length: 1000 }, (_unused, i) => [i, i + 1, i + 2]);
+    const tree    = TREES.ofPieces(pieces);
+    const changed = TREES.withPiece(tree, 1500, [500, 501, 0]);
+    let   count   = 0;
+
+    const counting = (...args) => {
+      count++;
+      return compare(...args);
+    };
+
+    expect(Trees.firstDifference(tree, 0, changed, counting)).toBe(502);
+    expect(count).toBe(1);
+    expect(Trees.firstDifference(tree, 0, tree, counting)).toBe(0);
+    expect(count).toBe(1);
+  });
+});
