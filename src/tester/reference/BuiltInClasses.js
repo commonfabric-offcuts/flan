@@ -199,7 +199,7 @@ export class BuiltInClasses {
    */
   static #isConstructable(cls) {
     try {
-      cls['_model_op new']();
+      cls['_model_op new']([]);
     } catch (e) {
       return /** @type {*} */ (e).problem?.name
         !== 'NotConstructable';

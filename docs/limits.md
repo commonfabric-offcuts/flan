@@ -442,7 +442,10 @@ shapes in the table under [recursion depth](#recursion-depth) reach different
 depths. Those figures are for the binary, called from the program's top level;
 only the 256 calls there are promised. Past what the stack holds, the run ends
 with the problem
-[`EngineFailure`](./flan/errors.md#enginefailure), and status `1`.
+[`EngineFailure`](./flan/errors.md#enginefailure), and status `1`. For a host
+which embeds the library, the promise holds only if little of the stack is in
+use as it calls Flan: with more than about a tenth of it in use (about 100 KB, of
+V8's default of 984 KB), the last shape in the table may not reach 256 calls.
 
 A [`while`](./flan/blocks.md#while) takes no stack for its time rounds, so
 a computation over more items than recursion reaches is written as a loop,

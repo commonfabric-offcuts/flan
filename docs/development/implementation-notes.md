@@ -712,8 +712,11 @@ number of them:
 
 * The parts of a program which make calls (`CallExec`, `ApplyExec`, and
   `SendExec`) each make the array, and give it to `MethodCaller#invoke()`, which
-  finds the method and calls it. That is the one place which knows how a method
-  takes its arguments.
+  finds the method and calls it. That is the one place which can call any
+  method, with any arguments. What a built-in calls for itself, such as the
+  method which a coercion or an operator stands for, takes just one argument, and
+  so `Coercion` and `FabricIntrinsics` (`@this/std-core`) call that member
+  directly.
 * A built-in method which takes any number of arguments, such as `concat`, takes
   the array. Its class says that it's such a method, with `_prot_variadic()`.
   Any other takes its arguments as JS arguments, once their count is known to be
@@ -732,7 +735,12 @@ So `invoke()`, and the method `op ()` of a function, do their work without a
 helper which would be in progress during the call. The reverse goes for what is
 done before the call or only in rare cases, as binding the arguments to
 variables is: that's best in a helper, since the variables of a JS function take
-room in its stack frame for as long as it runs.
+room in its stack frame for as long as it runs. That has a cost for a function
+which nearly always throws. V8 finds which functions to optimize by their loops
+and their returns, and without the binding's loops, such a function's body has
+neither. So an error which goes through many calls takes a little longer.
+Written out in the body, though, the binding makes a recursion go 3% to 12% less
+deep.
 
 ### The options of evaluation
 
