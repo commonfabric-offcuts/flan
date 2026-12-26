@@ -45,16 +45,16 @@ use crate::higher_order::{
     expect_map_code_point,
 };
 use crate::methods::{
-    ArrayElements, arg_wrong_class, array_get, array_len, array_size, builtin_as, builtin_binary,
-    builtin_getter, builtin_index, builtin_method, builtin_unary, check_allowed_keywords,
-    check_no_keywords, check_positional_count, expect_key_class, extract_dense_array_args,
-    is_record, missing_method_error, record_contains_key, record_len, record_map,
+    arg_wrong_class, array_get, array_len, array_size, builtin_as, builtin_binary, builtin_getter,
+    builtin_index, builtin_method, builtin_unary, check_allowed_keywords, check_no_keywords,
+    check_positional_count, expect_key_class, extract_dense_array_args, is_record,
+    missing_method_error, record_contains_key, record_len, record_map,
 };
 use crate::problem_err;
+use crate::runtime_array::{ArrayView, RuntimeArrayBuilder};
 use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, HostFnContext,
-    HostFnHandle, RawStackFrame, RuntimeArrayBuilder, RuntimeRecordBuilder, RuntimeValue,
-    validate_stack_array,
+    HostFnHandle, RawStackFrame, RuntimeRecordBuilder, RuntimeValue, validate_stack_array,
 };
 use crate::session::{EvalError, InterruptSource};
 use crate::site::Site;
@@ -3077,7 +3077,8 @@ impl<'a> Vm<'a> {
     ) -> Evaluated {
         let mut out = RuntimeArrayBuilder::new();
         let mut changed = array_len(source) != array_size(source) && method == Visiting::Filter;
-        for (idx, elem) in ArrayElements::of(source) {
+        for (idx, elem) in ArrayView::of_array(source).elements() {
+            let elem = elem.to_value();
             let result = call(self, Value::int(idx), elem.clone())?;
             match method {
                 Visiting::Map => {

@@ -132,6 +132,17 @@ impl<L: Leaf> Tree<L> {
         Arc::ptr_eq(&self.0, &other.0)
     }
 
+    /// Returns an address which no other tree has for as long as this one is in use.
+    pub fn address(&self) -> usize {
+        Arc::as_ptr(&self.0).addr()
+    }
+
+    /// Returns `true` if there is more than one handle of this tree, as where it is a
+    /// part of more than one other.
+    pub fn is_shared(&self) -> bool {
+        Arc::strong_count(&self.0) > 1
+    }
+
     /// Returns how many levels there are above the lowest leaf.
     fn height(&self) -> u8 {
         match &*self.0 {
@@ -145,6 +156,14 @@ impl<L: Leaf> Tree<L> {
         match &*self.0 {
             Node::Leaf(leaf) => Some(leaf),
             Node::Pair { .. } => None,
+        }
+    }
+
+    /// Returns the two trees which this is made of, or `None` if it is one leaf.
+    pub fn as_pair(&self) -> Option<(&Self, &Self)> {
+        match &*self.0 {
+            Node::Leaf(_) => None,
+            Node::Pair { left, right, .. } => Some((left, right)),
         }
     }
 
@@ -167,39 +186,18 @@ impl<L: Leaf> Tree<L> {
         }
     }
 
-    /// Finds the leaf which holds the `pos`th of the items which count, by
-    /// [`Leaf::size`]; the index in the sequence of that leaf's first item; and how
-    /// many which count are before the leaf. Past the end, it's the last leaf.
-    pub fn leaf_with(&self, pos: usize) -> (&L, usize, usize) {
-        let (mut tree, mut start, mut before) = (self, 0, 0);
-        loop {
-            match &*tree.0 {
-                Node::Leaf(leaf) => return (leaf, start, before),
-                Node::Pair { left, right, .. } => {
-                    if pos < before + left.size() {
-                        tree = left;
-                    } else {
-                        start += left.len();
-                        before += left.size();
-                        tree = right;
-                    }
-                }
-            }
-        }
-    }
-
-    /// Returns how many items there are from `index` on which are in one part of both
-    /// this tree and `other`, at the same place in each; or `0` if none are known to
-    /// be. There may be more of them after those.
-    pub fn shared_at(&self, other: &Self, index: usize) -> usize {
-        let (mut a, mut b) = (self.part_at(index), other.part_at(index));
+    /// Returns how many items there are, from `index` in this tree and `other_index` in
+    /// `other`, which are in one part of both; or `0` if none are known to be. There may
+    /// be more of them after those.
+    pub fn shared_at(&self, index: usize, other: &Self, other_index: usize) -> usize {
+        let (mut a, mut b) = (self.part_at(index), other.part_at(other_index));
         while let (Some(part), Some(other_part)) = (a, b) {
             if part.ptr_eq(other_part) {
                 return part.len();
             } else if part.len() >= other_part.len() {
-                a = part.first_part();
+                a = part.as_pair().map(|(first, _)| first);
             } else {
-                b = other_part.first_part();
+                b = other_part.as_pair().map(|(first, _)| first);
             }
         }
         0
@@ -220,14 +218,6 @@ impl<L: Leaf> Tree<L> {
             }
         }
         Some(tree)
-    }
-
-    /// Returns the first of the two parts of a tree which isn't one leaf.
-    fn first_part(&self) -> Option<&Self> {
-        match &*self.0 {
-            Node::Leaf(_) => None,
-            Node::Pair { left, .. } => Some(left),
-        }
     }
 
     /// Returns an iterator over the leaves.
@@ -431,12 +421,10 @@ impl<L: Leaf> Tree<L> {
         })
     }
 
-    /// Returns the two parts of a tree which isn't one leaf.
+    /// Returns handles of the two trees which a tree of more than one leaf is made of.
     fn parts(&self) -> (Self, Self) {
-        match &*self.0 {
-            Node::Leaf(_) => unreachable!("a taller tree is not one leaf"),
-            Node::Pair { left, right, .. } => (left.clone(), right.clone()),
-        }
+        let (left, right) = self.as_pair().expect("a taller tree is not one leaf");
+        (left.clone(), right.clone())
     }
 }
 
@@ -548,16 +536,9 @@ mod tests {
         assert_eq!(leaves.concat(), expected);
         assert!(leaves.windows(2).all(|w| w[0].joined(&w[1]).is_none()));
 
-        let mut odd = 0;
         for (i, n) in expected.iter().enumerate() {
             let (leaf, start) = tree.leaf_at(i);
             assert_eq!(leaf[i - start], *n);
-            if n % 2 == 1 {
-                let (leaf, start, before) = tree.leaf_with(odd);
-                let at = leaf.iter().enumerate().filter(|(_, n)| *n % 2 == 1);
-                assert_eq!(at.map(|(at, _)| start + at).nth(odd - before), Some(i));
-                odd += 1;
-            }
         }
     }
 
@@ -707,8 +688,11 @@ mod tests {
             check(&apart, &numbers(&slice));
 
             // It isn't made again if it's of its own already.
-            let address = Arc::as_ptr(&apart.0);
-            assert_eq!(Arc::as_ptr(&apart.apart().0), address);
+            let address = apart.address();
+            assert!(!apart.is_shared());
+            let apart = apart.apart();
+            assert_eq!(apart.address(), address);
+            assert!(apart.clone().is_shared());
         }
     }
 
@@ -717,7 +701,7 @@ mod tests {
     fn shared(a: &Tree<Numbers>, b: &Tree<Numbers>) -> (usize, usize) {
         let (mut index, mut found, mut looks) = (0, 0, 0);
         while index < a.len().min(b.len()) {
-            let count = a.shared_at(b, index);
+            let count = a.shared_at(index, b, index);
             for i in index..index + count {
                 let ((leaf, start), (other, other_start)) = (a.leaf_at(i), b.leaf_at(i));
                 assert_eq!(leaf[i - start], other[i - other_start]);
@@ -738,7 +722,7 @@ mod tests {
 
         assert_eq!(shared(&whole, &whole), (LEN, 1));
         assert_eq!(shared(&whole, &other), (0, LEN));
-        assert_eq!(whole.shared_at(&whole, LEN), 0);
+        assert_eq!(whole.shared_at(LEN, &whole, LEN), 0);
 
         for i in 0..LEN {
             // All but the one leaf, in about a look for each level on either side.
@@ -754,6 +738,14 @@ mod tests {
                 shared(&whole, &whole.slice(i, LEN)).0,
                 if i == 0 { LEN } else { 0 }
             );
+
+            // It is all there, from where the cut leaf ends.
+            let (mut at, rest) = (i.next_multiple_of(3), whole.slice(i, LEN));
+            while at < LEN {
+                let count = whole.shared_at(at, &rest, at - i);
+                assert!(count > 0 || at < i + MAX_LEAF);
+                at += count.max(1);
+            }
         }
     }
 

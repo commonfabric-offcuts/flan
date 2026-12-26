@@ -201,10 +201,26 @@ pushes and pops are mixed. A _rope_, by which two arrays put together are made
 into one run only when something reads them, does nothing for a program which
 appends and reads by turns.
 
-In the Rust, all this is so of an array of data. One with an object among its
-elements is held as one run of them, and an array which is made out of such a
-one is a copy, but for some [slices](#slices). In the JS, there is one kind of
-array, whatever its elements are.
+In the JS, there is one kind of array, whatever its elements are. In the Rust,
+an array which is all data is a `FabricArray`, and one with an object among its
+elements (a function, say) is a `RuntimeArrayObject`, in `runtime_array.rs` of
+`flan-exec`. That is the same kind of tree, but with other pieces. Each is a run
+of at most 32 elements with an object among them, or it is a whole array of
+data, of any length.
+
+* **An object which is put on a long array of data** makes a tree of two pieces,
+  one of which is that array itself. When the object is taken off again, that
+  piece is the result. So nothing is copied from one kind of array into the
+  other, however often a program goes back and forth.
+* **Two pieces of data next to each other** are always made one. So a tree with
+  no object in it is always one piece of data, and what makes a value of a tree
+  (`value_of()`) needs only to look for that. Much code relies on an array which
+  is all data being held as one.
+* **What has to look at an array of either kind** does it through `ArrayView`.
+* **The collector** goes by the parts of the tree, and passes over a part which
+  it has seen. So a program which keeps every version of a growing array doesn't
+  have all of each one looked at. It passes over pieces of data, too, since data
+  holds nothing for it to mark.
 
 ### Slices
 
@@ -219,11 +235,10 @@ is one function in each implementation: `shares_storage()` in the Rust (in
 `flan-util`, whose module `sharing` says more), and `SliceSharing.isShared()` in
 the JS (in `@this/data-model`).
 
-In the Rust implementation, an array which has an object among its elements goes
-by the rule. In a string and a `blob`, each piece goes by it (see "[The text of
-strings](#the-text-of-strings)"), so the storage is the piece's. An array of
-data needs no rule (see "[Arrays](#arrays)"). In the JS one, it depends on what
-holds the items:
+An array needs no rule (see "[Arrays](#arrays)"). In the Rust implementation,
+each piece of a string or of a `blob` goes by it (see "[The text of
+strings](#the-text-of-strings)"), so the storage is the piece's. In the JS one,
+it depends on what holds the items:
 
 * A `blob` goes by it for a slice of at least 1,024 bytes. A shorter one is
   always a copy, since that takes less time than to get the length of the
@@ -231,21 +246,8 @@ holds the items:
 * A string goes by it if it is held as an array of its code points (see "[The
   text of strings](#the-text-of-strings)"). If it is held as a JS string, then
   whether a slice shares is up to the JS engine.
-* An array needs no rule, whatever its elements are.
 
-The bound is on the number of items, and not on their size. A slice of an array
-of 17 elements or more may hide one which is large, and keep it in memory. In
-small arrays that is likely, as when each step of a program gives a large state
-and a few results beside it, and the program keeps the results, so those are
-always copied.
-
-What a slice shares is not to be observable. Each slice of an array is an array
-of its own, never "the same" as another by identity. In the Rust, the collector
-marks only the elements which a slice shows, since nothing can get at the others
-through it. An array which is all data is always held as an array of data there,
-a slice too. So that finding this out takes no look at the whole slice each
-time, a slice of any other array records where the last thing in it is which
-isn't data.
+What a slice shares is not to be observable.
 
 ## Flan's parsed form and its evaluation
 
