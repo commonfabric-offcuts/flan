@@ -546,6 +546,16 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
+   * Indicates whether this string has been looked into, for unit tests: whether
+   * it is held as what goes by index needs it.
+   *
+   * @returns {boolean} `true` iff so.
+   */
+  _testing_isSettled() {
+    return this.#isSettled;
+  }
+
+  /**
    * Gets the texts of the pieces which hold this string, for unit tests. (One
    * which has not been looked into is one piece.)
    *

@@ -26,13 +26,25 @@ const sequencesTo = (length) => (length === 0)
 const textOf = (points) => FlanText.ofPoints(Uint32Array.from(points));
 
 test('knows how long the text of a tree is, and what it is no longer than', () => {
-  for (const points of sequencesTo(5)) {
-    const text = textOf(points);
+  for (const points of sequencesTo(4)) {
+    const text  = textOf(points);
+    const count = 2 ** Math.max(points.length - 1, 0);
 
-    for (let cut = 0; cut <= points.length; cut++) {
+    // Cut into pieces in every way.
+    for (let cuts = 0; cuts < count; cuts++) {
+      /** @type {Array<Array<number>>} */
+      const parts = [[]];
+
+      points.forEach((point, i) => {
+        if ((i > 0) && ((cuts >> (i - 1)) & 1)) {
+          parts.push([]);
+        }
+
+        parts.at(-1)?.push(point);
+      });
+
       const tree   = TextPiece.TREES.ofPieces(
-        [points.slice(0, cut), points.slice(cut)]
-          .map((part) => TextPiece.treeOf(textOf(part))));
+        parts.map((part) => TextPiece.treeOf(textOf(part))));
       const bound  = TextPiece.textLengthBound(tree);
       const isBare = !points.includes(0xde00);
 
@@ -68,6 +80,26 @@ test('makes a part of a run, with a count of its own', () => {
   }
 
   expect(shared).toBeGreaterThan(1000);
+});
+
+test('joins what comes to a run of up to 1,024, with a count of its own', () => {
+  const emoji = '\u{1f600}';
+
+  for (const [one, other] of [
+    [emoji.repeat(3), emoji.repeat(1021)], [emoji.repeat(1000), 'a'.repeat(24)],
+    ['a'.repeat(1000), emoji.repeat(24)], [emoji, '\ude00'.repeat(1023)]
+  ]) {
+    const [first, second] = [one, other].map(TextPiece.treeOf);
+    const joined          = TextPiece.TREES.join(first, second);
+    const longer          = TextPiece.TREES.join(joined, second);
+
+    expect(joined).toBeInstanceOf(PointRun);
+    expect(joined.length).toBe(1024);
+    expect(TextPiece.TREES.sizeOf(joined)).toBe(
+      TextPiece.TREES.sizeOf(first) + TextPiece.TREES.sizeOf(second));
+    expect(TextPiece.textOf(joined)).toBe(one + other);
+    expect(longer.left).toBe(joined);
+  }
 });
 
 test('holds a copy with no surrogate in it as a JS string', () => {

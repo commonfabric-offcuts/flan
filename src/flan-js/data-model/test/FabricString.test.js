@@ -558,8 +558,9 @@ describe('FabricString in pieces', () => {
   });
 
   test('is held to the bound on strings just as a text is', () => {
-    const some  = sequencesTo(2).flatMap((points) =>
-      [...stringsOf(points), new FabricString(textOf(points))]);
+    const some  = [...sequencesTo(2), Array(4).fill('\u{1f600}')]
+      .flatMap((points) =>
+        [...stringsOf(points), new FabricString(textOf(points))]);
     const parts = [...some, '', '\uffff', '\ude00\ud83d'];
     const last  = parts.filter((part) => (part.length <= 1));
     const text  = (part) => (typeof part === 'string') ? part : part.text;
@@ -587,7 +588,7 @@ describe('FabricString in pieces', () => {
         for (const c of last) {
           const steps = [[a, b], [c]];
 
-          for (let max = 2; max <= 6; max++) {
+          for (const max of [2, 3, 5, 7]) {
             const got = StringUtil._testing_withMaxLength(max, () => {
               const builder = new FabricString.Builder();
 
@@ -630,13 +631,32 @@ describe('FabricString in pieces', () => {
     expect(more.text === `${long}\u{1f600}${long}y\u{1f600}z`).toBe(true);
   });
 
+  test('is not looked into when most of what it is made of has not been', () => {
+    const long  = `${'x'.repeat(100000)}\u{1f600}`;
+    const seen  = new FabricString(long);
+    const fresh = () => new FabricString(long);
+
+    expect(seen.length).toBe(100001);
+    expect(seen._testing_pieces().length).toBe(2);
+    expect(fresh()._model_concat(fresh())._testing_pieces().length).toBe(1);
+    expect(seen._model_concat(fresh(), fresh())._testing_pieces().length)
+      .toBe(1);
+    expect(seen._model_concat(seen, fresh())._testing_pieces().length)
+      .toBeGreaterThan(3);
+  });
+
   test('stays one JS string while it has no surrogate', () => {
     let s = new FabricString('\u{732b}'.repeat(3000));
 
-    for (let i = 0; i < 100; i++) {
-      expect(s.length).toBe(3000 + (i * 2));
+    expect(s._testing_isSettled()).toBe(false);
+    expect(s.length).toBe(3000);
+
+    // It is not looked through again as it is added to.
+    for (let i = 1; i < 100; i++) {
       s = s._model_concat(new FabricString('ab'));
+      expect(s._testing_isSettled()).toBe(true);
       expect(s._testing_pieces().length).toBe(1);
+      expect(s.length).toBe(3000 + (i * 2));
     }
   });
 
