@@ -2023,8 +2023,12 @@ impl<'a> Vm<'a> {
         {
             self.heap.init_cell_guard(cid, guard);
         }
-        self.heap
-            .write_cell(cid, new_val, self.checkpoint.as_deref_mut());
+        // An entry's checkpoint is of the session's own vat. What it changes in a child vat stays.
+        let checkpoint = self
+            .checkpoint
+            .as_deref_mut()
+            .filter(|_| self.current_vat == VatId::ROOT);
+        self.heap.write_cell(cid, new_val, checkpoint);
         Ok(())
     }
 
