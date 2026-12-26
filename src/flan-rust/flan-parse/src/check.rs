@@ -1481,8 +1481,8 @@ impl<'a> PlainVoids<'a> {
     }
 }
 
-/// Returns the name of the method which a call calls, whose message is made as it runs, given the
-/// message's expression, or `None` if the call is of a message which is applied.
+/// Returns the name of the method which a call calls, given the expression which makes the call's
+/// message at run time. Returns `None` if the call instead applies a message, as in `f(*m)`.
 fn made_call_name(message: &CoreExpr) -> Option<&str> {
     let CoreExpr::Call(call) = message else {
         return None;

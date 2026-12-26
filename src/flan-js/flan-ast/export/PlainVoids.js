@@ -281,11 +281,12 @@ export class PlainVoids {
   }
 
   /**
-   * Gets the name of the method which a call calls, whose message is made as it
-   * runs, if the call is not of a message which is applied.
+   * Gets the name of the method which a call calls, given the expression which
+   * makes the call's message at run time.
    *
-   * @param {*} message The expression of the call's message.
-   * @returns {?string} The name, or `null` for an applied message.
+   * @param {*} message The expression.
+   * @returns {?string} The name, or `null` if the call instead applies a
+   *   message, as in `f(*m)`.
    */
   static #madeNameElseNull(message) {
     if ((message.kind !== 'call') || (message.span !== null)

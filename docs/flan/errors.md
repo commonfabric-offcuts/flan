@@ -576,8 +576,7 @@ Each of these is located at the start of the offending token.
   start of the line.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
-  FVAL1 text, and in a program for `void` (`it.f(void)`), which is a
-  reserved word and not a variable, and for `as` (`[as]`), the
+  FVAL1 text, and in a program for `as` (`[as]`), the
   [coercion operator](./operators.md#the-coercion-operator-as), which is no
   operand. Includes a keyword run together with
   more word characters, such as `truefalse`.

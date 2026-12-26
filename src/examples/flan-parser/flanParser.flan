@@ -4489,7 +4489,8 @@ fn methodOf(message :: Pickle) :: ?Symbol {
     return message.payload[@name]
   }
 
-  // One which is made as it runs has no span, and one which is applied has.
+  // The message of a call such as `f(?x)` is made at run time by a call with no
+  // span. The message in `f(*m)` has one.
   return ?(message.payload[@span]? ? void : madeName(message))
 }
 
