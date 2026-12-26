@@ -78,13 +78,13 @@ nearly every one, each code unit is a code point, so that the JS string can be
 indexed as it is. One with a surrogate in it, as text with an emoji has, cannot
 be. The first time that such a string is indexed, sliced, or searched, or asked
 for its length if it is long, the JS string gives way to a tree of pieces, for
-good. It is by the same `Trees` as an [array](#arrays), and `TextPiece` says what
-a piece is:
+good. It is by the same `Trees` as an [array](#arrays), and `TextPiece` says
+what a piece is:
 
 * A stretch with no surrogate is a JS string, however long.
 * A part with one, of up to 64 Ki, is a run of code points (`PointRun`), each a
-  number in a `Uint32Array`. "[Slices](#slices)" says when a part of a run shares
-  the array.
+  number in a `Uint32Array`. "[Slices](#slices)" says when a part of a run
+  shares the array.
 
 So one emoji in a long text costs little, wherever it is. Text which is only
 joined, compared, or written stays as it was made.
@@ -107,9 +107,9 @@ which only writes what it makes never comes to that, and so never pays for a
 tree.
 
 That link is dropped once it has been used. It may never be, so a string keeps
-no more than two others in memory by it: the long one, and the one which that was
-made from. Both are parts of its own text. A text which just grows has no such
-link, since each string on the way is joined once.
+no more than two others in memory by it: the long one, and the one which that
+was made from. Both are parts of its own text. A text which just grows has no
+such link, since each string on the way is joined once.
 
 None of this is a [cache](coding-guidelines/README.md#caching). There is never a
 text and its tree side by side, since either is derived from the other: a string
@@ -121,8 +121,8 @@ are of what was done with it, and the third is part of how a tree is held:
 * A string which is held as a JS string records whether it has been looked into,
   since that is what tells which of the two ways it is held in. One made of two
   which were looked into, and stayed JS strings, has no surrogate either, so it
-  starts out as one which has been. That is why `s.length` at each step of a loop
-  which adds to `s` does not go through all of `s` each time.
+  starts out as one which has been. That is why `s.length` at each step of a
+  loop which adds to `s` does not go through all of `s` each time.
 * It also records whether it has been joined, and which string it was made from,
   as above. That is what a program did, and says nothing of the text.
 * A node of a tree has the length of what is under it, as an array's does, and
@@ -292,8 +292,8 @@ it depends on what holds the items:
 * In a string, each run of code points goes by it (see "[The text of
   strings](#the-text-of-strings)"). In a part which is held as a JS string,
   whether a slice shares is up to the JS engine, but where the string has a
-  surrogate elsewhere: then a slice of up to 1,024 code points which is less than
-  half of the part is always a copy.
+  surrogate elsewhere: then a slice of up to 1,024 code points which is less
+  than half of the part is always a copy.
 
 What a slice shares is not to be observable.
 
