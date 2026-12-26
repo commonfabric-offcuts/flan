@@ -24,15 +24,15 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   name in parentheses (which may be left out, `catch { ... }`), and the `try`
   produces what the handler produces. The name is in scope in the handler
   only, and is bound once, as a function's argument is: an assignment to it
-  is a syntax error. A `try` passes `void` through, as an `if` does, and a
-  `=>` in its body or handler whose value goes nowhere is an error, as in an
-  `if`'s blocks.
+  is a syntax error. A `try` passes `void` through, as an `if` does, and a `=>`
+  in its body or handler whose value is not used is an error, as in an `if`'s
+  blocks.
 * **`finally`** is evaluated on every way out of the `try`: when the body
   (or the handler) finishes, when it throws, and when a breaker (`return`,
   `break`, `continue`, or a named block's) leaves through it. It is not
-  evaluated where the run ends within the `try`, as below. Its value goes
-  nowhere, so a `=>` in it is always an error. A `try` has a `catch`, a
-  `finally`, or both.
+  evaluated where the run ends within the `try`, as below. Its value is never
+  used, so a `=>` in it is always an error. A `try` has a `catch`, a `finally`,
+  or both.
 * **Breakers pass through.** A `catch` catches errors only: `return`,
   `break`, `continue`, and a named block's breaker go through a
   `try` uncaught (its `finally`, if any, running on the way).
@@ -99,18 +99,19 @@ $ flan
 @none
 ```
 
-**The stack** is captured when an error is made, as JS does it: the frames from
-the innermost out, each a record `{ span, name?, builtIn? }`: the span of what
-was being evaluated in the frame (in the first, where the error arose; in each
-later one, the call of the frame inside it), which is an empty record for a call
-with no [span](./ast/spans.md), as in an AST built without them; the name of the
-function or method the frame is a call of, as a symbol (absent at the top of the
-program, for an anonymous function, and for a class's own code, below); and
-`builtIn`, which is `true` for a frame of [what is built
-in](#frames-of-what-is-built-in), and absent for any other. What runs once the
-error has arisen, such as a `finally` on its way out, changes none of it. Making
-an error, with its stack, takes time in proportion to the depth of the calls;
-throwing an error already made does not.
+**The stack** is captured when an error is made, as JS does it. It is an array
+of the frames from the innermost out, each a record `{ span, name?, builtIn? }`.
+The `span` is that of what was being evaluated in the frame: in the first frame,
+where the error arose, and in each later one, the call of the frame inside it.
+It is an empty record for a call with no [span](./ast/spans.md), as in an AST
+built without them. The `name` is that of the function or method which the frame
+is a call of, as a symbol. It is absent at the top of the program, for an
+anonymous function, and for a class's own code (below). The field `builtIn` is
+`true` for a frame of [what is built in](#frames-of-what-is-built-in), and
+absent for any other. What runs once the error has arisen, such as a `finally`
+on its way out, changes none of it. Making an error, with its stack, takes time
+in proportion to the depth of the calls; throwing an error already made does
+not.
 
 ```console
 $ flan
@@ -254,17 +255,19 @@ As that shows, the frame is in one of two places:
   argument, a value which it can't convert, or text which it can't parse. The
   next frame has the span of the call.
 * **After the frame of what the built-in calls,** and before the one of the code
-  which called the built-in: as `map` calls the function which it is given, `+`
-  an object's method `op +`, `as` its `op as`, a [template](./templates.md) its
-  `map`, and a [guard](./guards.md) which was made of another one that one's
-  `accepts`. An error in how it makes that call, such as a function which takes
-  another count of arguments, is one which the built-in itself finds.
+  which called the built-in, for an error in what the built-in calls. So `map`
+  calls the function which it is given, `+` calls an object's method `op +`,
+  `as` calls its `op as`, a [template](./templates.md) calls its `map`, and a
+  [guard](./guards.md) which was made of another one calls that one's `accepts`.
+  An error in how it makes that call, such as a function which takes another
+  count of arguments, is one which the built-in itself finds.
 
-A form which means a call of a method is one: an operator is a call of the
-[intrinsics object](./ast/intrinsics-object.md)'s, `"infix +"` say, a template
-is one of its `interpolate`, and an array or record literal with an expression
-in it is one or more. What a built-in does without the program's code, such as
-an operator's use of an `Int`'s own method, has no frame.
+A form which is defined as a call of a method has the frame of that call. An
+operator is a call of a method of the [intrinsics
+object](./ast/intrinsics-object.md), such as `"infix +"`. A template is a call
+of its `interpolate`, and an array or record literal with an expression in it is
+one or more calls. What a built-in does without the program's code, such as an
+operator's use of an `Int`'s own method, has no frame.
 
 An error in the call itself arises in the caller's frame, before there is one
 for what is called. That is so of:
@@ -277,8 +280,8 @@ for what is called. That is so of:
   is called.
 * An argument which its [guard](./functions.md#argument-guards) does not accept.
 
-A `throw` calls nothing, and nor does a `new` of an `Error` as far as the stack
-goes: the first frame has the span of the `throw` or the `new`.
+Neither a `throw` nor a `new` of an `Error` has a frame of its own: the first
+frame of the stack has the span of the `throw` or the `new`.
 
 ## Errors
 
@@ -294,7 +297,8 @@ The syntax errors of `try` and `throw`, each with where it is located. See
 * ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
   `try` whose block has neither after it. Located at the `try`.
 * ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a
-  `throw` as an operand without parentheses.`` -- As for an `if`, above.
+  `throw` as an operand without parentheses.`` -- As for [an
+  `if`](./blocks.md#errors).
 * ``A `throw` must be followed by what it throws.`` -- A `throw` followed by
   what ends it. Located at the `throw`. (A `throw void` is the runtime error
   for a problem which produces `void`.)

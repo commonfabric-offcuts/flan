@@ -2,26 +2,26 @@ Comparing values
 ================
 
 Two values can be compared for equality, and for which of the two is before the
-other. This page has what the answers are, for every type of value, and which
-operator and which method gives each. How the operators are written, and how
-they go together with others, is on the page on
+other. This page specifies the result of each comparison, for every type of
+value, and which operator and which method gives it. How the operators are
+written, and how they are combined with others, is on the page on
 [operators](./operators.md#comparison-operators).
 
 ## The two ways to compare
 
-* **The inter-type comparisons** compare any two values, of one type or of two,
-  and each pair has an answer: no two types are an error to compare. They are by
+* **The inter-type comparisons** compare any two values, of the same type or
+  not, and a difference in type is never an error. They compare by
   [equality](#equality) and by [the order](#order) of all values. Their
   operators are written between two colons.
-* **The intra-type comparisons** compare like with like: two values of different
-  types are an error, and not an answer. For two values of one type they are the
+* **The intra-type comparisons** compare two values of the same type, and are an
+  error for two of different types. For two values of one type they are the
   inter-type comparisons, except in two cases: `float`s are compared as IEEE 754
   compares them, and `quant`s must be of one unit, and are compared as their
   values are. [The intra-type comparisons](#the-intra-type-comparisons), below,
   has the rules.
 
-Each question has an operator of either kind, and each operator has its answer
-from one method of its first operand (see [what an operator
+Each question has an operator of each kind, and each operator gets its result by
+calling one method of its first operand (see [what an operator
 does](#what-an-operator-does)):
 
 | Question | Inter-type | Its method | Intra-type | Its method |
@@ -35,8 +35,8 @@ does](#what-an-operator-does)):
 | How do the two stand? | `a :<=>: b` | `op :<=>:` | `a <=> b` | `op <=>` |
 
 The last two, `:<=>:` and `<=>`, are the **trinary compare** and the
-**quaternary compare**, for how many answers each has (see [what an operator
-does](#what-an-operator-does)).
+**quaternary compare**, named for how many results each can have (see [what an
+operator does](#what-an-operator-does)).
 
 The two kinds differ only at the top, in how the two values themselves are
 compared. **The parts of a value are compared by the inter-type comparisons,
@@ -82,8 +82,8 @@ content. So an `int` is never equal to a `float`, nor a string to a symbol. What
   the `int` which is its number.
 * [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- The same
   number, where `nan` is equal to `nan`, and `-0.0` is not equal to `0.0`. (IEEE
-  754's own comparison says the opposite of both.) Two floats are equal exactly
-  when FVAL1 writes them the same.
+  754's own comparison is the opposite in both cases.) Two floats are equal
+  exactly when FVAL1 writes them the same.
 * [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan) -- Equal
   algorithm tags, and equal payloads.
 * [`int`](../../src/flan-system/skeletons/core/base/Int.flan) -- The same
@@ -240,7 +240,7 @@ numbers](../../src/flan-system/skeletons/core/base/Iota.flan#sequence-numbers),
 so that of two which a program makes, the one made first is before the other,
 and those of the built-in objects are before both. Two
 [objects](../../src/flan-system/skeletons/core/base/Object.flan) are ordered by
-these, each deciding where the ones before it do not:
+the first of these in which they differ:
 
 * The names of their classes, as strings are ordered. So a function which a
   program makes is before `stdout`, of the class `OutputStream`, though `stdout`
@@ -265,27 +265,27 @@ true
 
 ## The intra-type comparisons
 
-The intra-type comparisons are first of all a check: the two values must be of
-one type, and two `quant`s of one unit. Any others are an error.
+An intra-type comparison first checks that the two values are of one type, and,
+if they are `quant`s, of one unit. It is an error if they are not.
 
-Past the check, two values are compared by [equality](#equality) and [the
-order](#order), parts and all, except for two types:
+After the check, the two values and all of their parts are compared by
+[equality](#equality) and [the order](#order), except for two types:
 
 * [`float`](../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE 754
   compares them: by number, where `-0.0` is equal to `0.0`, and `nan` is
   **unordered** with every `float`, itself included: neither before it, nor
   equal to it, nor after it.
-* [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) -- As their
-  values are by the intra-type comparisons: two with `float` values as those
-  `float`s are, and two whose values are an `int` and a `float` are the error of
-  two types.
+* [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) -- By their
+  values, with the intra-type comparisons. So two with `float` values are
+  compared as those `float`s are, and it is an error if one has an `int` value
+  and the other a `float` value.
 
 So two arrays of different lengths, two records of different keys, and two
 pickles of different tags are compared, and are not an error. Two
 [objects](../../src/flan-system/skeletons/core/base/Object.flan) are of one type
 whatever their classes, and are compared too. And a `float` or a `quant` which
-is a part of an array, a record, a pickle, or a message is compared as equality
-and the order have it.
+is a part of an array, a record, a pickle, or a message is compared by equality
+and the order, and not as above.
 
 The only unordered pairs are those of two `float`s, and of two `quant`s of one
 unit whose values are both `float`s, where at least one of the two `float`s is
@@ -327,9 +327,9 @@ named `infix ` and then the operator: `a :==: b` is
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object) states,
 whatever a program binds the name `intrinsics` to. That method calls one of the
 first value's own, the one in the [table above](#the-two-ways-to-compare), with
-the second value, and answers from what that returns:
+the second value, and makes its result from what that returns:
 
-| Operator | Its answer |
+| Operator | Its result |
 |----------|------------|
 | `:==:`, `==` | What the method returns, a `boolean`. |
 | `:!=:`, `!=` | The opposite of what the method returns. |
@@ -340,12 +340,12 @@ the second value, and answers from what that returns:
 | `:>:`, `>` | Whether it returns `@">"`. |
 | `:>=:`, `>=` | Whether it returns `@">"` or `@"=="`. |
 
-An inter-type operator looks at the types of the two values first, and calls no
-method if they differ. It has its answer then from [equality](#equality), that
-the two are not equal, or from [the order](#order) of the types.
+An inter-type operator looks at the types of the two values first. If they
+differ, it calls no method: the two values are not [equal](#equality), and are
+in [the order](#order) of their types.
 
-An intra-type operator has no such step. The method is the error for two values
-which cannot be compared, and an error from the method is the operator's.
+An intra-type operator has no such step. If the two values cannot be compared,
+the method throws the error.
 
 So for an unordered pair, `<=>` [produces
 `void`](./evaluation.md#producing-void), and a default for one is written
@@ -378,8 +378,8 @@ method for any other of the operators.
 
 A program may call one itself. Given a value of another type, `op :==:` returns
 `false`, and the other three are an error. So a call differs from the operator
-of the same name only for `op :<=>:`: to order two values of different types is
-what the operator does by itself.
+of the same name only for `op :<=>:`, since it is the operator, and not the
+method, which orders two values of different types.
 
 ```console
 $ flan
@@ -482,9 +482,9 @@ that, for two arrays, records, pickles, or messages, `==`, `!=`, and the method
 `op ==` do just what `:==:` does, and the others just what `:<=>:` does, each
 part included.
 
-The methods which compare values by equality compare one pair after another,
-each as `:==:` does with the value's own element, or its value at a key, first,
-and stop where the answer is settled:
+The methods which compare values by equality compare one pair after another, and
+stop as soon as the result is known. They compare each pair as `:==:` does, with
+the receiver's own element, or its value at a key, as the left operand:
 
 * **The search methods of an array.** `.locate()` compares the elements from
   `from` on, in order of index, until one is equal to the item, and
@@ -502,9 +502,9 @@ and stop where the answer is settled:
   has elements.
 
 So equality and the order can differ in where they stop, and equality can stop
-in another place where the two arrays are the other way round. Here `x` and
-`y` are equal, and each is nested 512 levels, so that inside another array,
-comparing them reaches the level past the limit:
+in a different place if its two operands are swapped. Here `x` and `y` are
+equal, and each is nested 512 levels, so that inside another array, comparing
+them reaches the level past the limit:
 
 ```console
 $ flan
@@ -525,11 +525,11 @@ Note: Checkpoint restored from before this entry.
 ### The same value
 
 Values have no identity in the data model, and nothing else a program does
-tells two equal values apart. But a comparison takes a value compared with the
-same value as equal without looking into it, so which values are the same
-value decides whether some comparisons past the limit are errors. A value is
-the same value as another where it is the one value passed on, and not one made
-again:
+tells two equal values apart. But when both of the values which a comparison is
+given are the **same value**, it takes them as equal without looking into them.
+So whether some comparisons past the limit are errors depends on which values
+are the same value. Two are the same value if one is the other passed on, and
+not made again:
 
 * What a variable, a constant, or an argument holds, each time it is read, and
   a value as it is passed on: as an argument, as the result of a function or a
@@ -551,10 +551,10 @@ again:
   it is the value itself, or one of its arguments, as a slice of a whole array
   is, and `x as Array` of an array `x`.
 
-Otherwise, an array, a record, a pickle, or a message which a literal, a
-method of a type of the data model or of the intrinsics object, or a data
-format's reader makes is a new value, not the same as any other, but for these,
-of which it is not promised whether they are the same value or not:
+Otherwise, an array, a record, a pickle, or a message is a new value, not the
+same as any other, if it is made by a literal, by a method of a type of the data
+model or of the intrinsics object, or by a data format's reader. These are the
+exceptions, and it is not promised whether they are the same value or not:
 
 * What one literal gives each time it is evaluated, and likewise one message
   whose arguments are all literals.
@@ -562,11 +562,11 @@ of which it is not promised whether they are the same value or not:
 * The records which `intrinsics.record()` makes of no arguments.
 * A value which crosses into another vat, and what it is there.
 
-A comparison of such values past the limit may be an error or not. Of the
-other types, whose values a comparison never looks into, nothing is promised
-but what the first list states: which values are the same matters there only
-to `.map()`, whose result is the value itself where each result is the element
-it was called with (see [the visiting
+A comparison of such values past the limit may be an error or not. A comparison
+never looks into a value of any other type, so for those types, nothing is
+promised but what the first list states. Which of their values are the same
+matters only to `.map()`, whose result is the value itself where each result is
+the element it was called with (see [the visiting
 methods](./shared-methods.md#the-visiting-methods)).
 
 ## References

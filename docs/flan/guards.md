@@ -59,10 +59,11 @@ Where what has the guard may be `void` instead of a value, the guard has a
 ## Guard checks
 
 A **guard check**, <code><i>expr</i> :: <i>guard</i></code>, checks a value in
-the middle of an expression. Its value is that of the expression before the
-`::`, if the guard accepts it, and otherwise it is the error which the guard's
-`.assertAccepts()` throws. So it states what a value is where nothing binds it
-to a name. As a statement by itself, it is an assertion.
+the middle of an expression. If the guard accepts the value of the expression
+before the `::`, that value is also the value of the guard check. Otherwise, the
+guard's `.assertAccepts()` throws an error. So a guard check can state what a
+value is without binding it to a name. As a statement by itself, it is an
+assertion.
 
 What is checked is an expression with no operator, such as a variable, a call,
 or a literal (`-1` being one), or any expression in parentheses. The guard check
@@ -89,9 +90,9 @@ $ flan
 3
 ```
 
-The error of a value which is not accepted is located at the guard check as a
-whole, unless it is one which a guard of the program's own throws, which has its
-place already.
+If the guard does not accept the value, the error is located at the guard check
+as a whole. An error which a guard of the program's own throws is located where
+the guard throws it.
 
 ## Guards which allow `void`
 
@@ -109,10 +110,11 @@ The `?` applies to the whole of the guard after it.
 * `fn f() :: ?Int`: a function which may produce `void` (see [optional result
   guards](./functions.md#optional-result-guards)).
 * `x :: ?Int`, within an expression: a guard check which produces what `x` does,
-  `void` included. It says nothing for the place it is in, which accepts a
-  `void` or does not as it does [any other](./evaluation.md#producing-void):
-  `(find(xs) :: ?Int) ?? 0`, or `f(?(find(xs) :: ?Int))`. Without the `?`, an
-  `x` which produces `void` is an error, located at `x`.
+  `void` included. The `?` does not mark the place which the guard check is in.
+  Whether that place accepts a `void` depends on the place, as for [any other
+  expression](./evaluation.md#producing-void): `(find(xs) :: ?Int) ?? 0`, or
+  `f(?(find(xs) :: ?Int))`. Without the `?`, an `x` which produces `void` is an
+  error, located at `x`.
 
 An argument or a declaration with no guard has its `?` before its name instead:
 `?x`, `?-`, `k: ?x`, `:?label`, `const ?x = y`, `let ?x`. The two mean the same
@@ -161,8 +163,8 @@ It may not refer to a mutable
 (in a block, at the top level, or as a class's instance or static variable):
 that is a preparation-time error, ``Cannot use `<name>` as a guard: it is a
 `let` variable.`` ([`MutableGuard`](./errors.md#mutableguard)), reported before
-any of the program runs. Because a guard's binding can never change, when a
-guard is evaluated never changes its value.
+any of the program runs. Since a guard's binding can never change, a guard has
+the same value whenever it is evaluated.
 
 ## When a guard is evaluated
 
@@ -204,8 +206,8 @@ when the value exists:
 Guards, and the word, come from the [E
 language](http://www.erights.org/elang/guarding/index.html), whose site puts
 them under the heading "Soft Type Checking". An E guard is an object too, stands
-in the same places (`def title :String := "abc"`), and is checked as the program
-runs. E's tutorial, [_E in a
+in the same places (`def title :String := "abc"`), and is checked at run time.
+E's tutorial, [_E in a
 Walnut_](http://web.archive.org/web/20151208204557/http://wiki.erights.org/wiki/Walnut/Ordinary_Programming),
 describes guards as performing "many of the functions usually thought of as type
 checking", and yet "so flexible, they also work as concise assertions". Both
@@ -255,8 +257,8 @@ accepts once it always accepts.
 ## Guards and proof
 
 In some languages, what is declared about a value must be proved before the
-program runs. That is the rule of a static type system, and the more so of one
-whose types can state arbitrary properties, with proofs to match. Such a
+program runs. That is the rule of a static type system. In some, types can even
+state arbitrary properties, and a program must come with their proofs. Such a
 language gives a strong assurance, at a price: a program which is correct, but
 which the checker cannot prove to be, does not run, and a property which it has
 no way to prove cannot be declared.
@@ -267,9 +269,9 @@ never to fail need not be made, and a mistake is better found early. The intent
 is for an implementation of Flan to prove as much of what a program's guards
 declare as it can. But proof is not a condition for writing a guard. Neither the
 syntax of guards nor what they mean is limited to what can be proved ahead of
-time. A guard whose rule is not proved is checked as the program runs, and means
-the same either way.
+time. A guard whose rule is not proved is checked at run time, and means the
+same either way.
 
-Today, every guard is checked as the program runs. What is settled before then
-is only that the names in guards refer to immutable bindings, and that a
+Today, every guard is checked at run time. All that is checked before the
+program runs is that the names in guards refer to immutable bindings, and that a
 function declared `:: void` has no result.

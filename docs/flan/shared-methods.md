@@ -14,8 +14,8 @@ which every value has are on the page of
 
 Most of these methods yield a value, so that one can be followed by another. A
 lookup, which is `op []` or one of the `locate` methods, may [produce
-`void`](./evaluation.md#producing-void), and takes `??` or `?` first.
-`.forEach()` always produces `void`.
+`void`](./evaluation.md#producing-void), so a program uses `??` or `?` on it
+first. `.forEach()` always produces `void`.
 
 The **array-like types** are arrays, strings, and `blob`s, each indexed by
 `int`, from zero (a string by code point). They share the methods that read or
@@ -33,8 +33,8 @@ records' and arrays' only.
 * **`.length` and `.size`.** The `.length` is of a value whose elements have a
   defined order, an array, a string, or a `blob`. The `.size` is the count of
   elements in a value that has a variable number of them, ordered or not, and so
-  a record has one too. The two differ only for an array with holes, which
-  count toward its `.length` alone.
+  a record has one too. The two differ only for an array with holes, which count
+  toward its `.length` and not its `.size`.
 
 The types that have parts, rather than elements, get them through getters named
 for the parts: a pickle's `.tag` and `.payload`, a `hash`'s `.tag` and `.blob`,
@@ -99,10 +99,10 @@ value's own. They share these rules:
   method's entry in the reference states. `.with()`, and arrays' `.overlay()`,
   find whether a call changes anything by comparing each element or value which
   it sets with the one there, by the data model's
-  [equality](./comparing.md#equality), so that on values nested past the limit
-  on nesting, such a call may be a comparison's error ([comparisons past the
-  limit](./comparing.md#comparisons-past-the-limit) has the order in which it
-  compares them).
+  [equality](./comparing.md#equality). So on values nested past the limit on
+  nesting, a comparison may make such a call an error ([comparisons past the
+  limit](./comparing.md#comparisons-past-the-limit) has the order in which the
+  call compares them).
 
 ## The search methods
 
@@ -114,7 +114,8 @@ named for where a search starts and what it looks for:
 * `.locateSeq(seq)` and `.locateLastSeq(seq)` look for a run of elements, which
   is a value of the same type.
 * `.startsWith(item)`, `.endsWith(item)`, `.startsWithSeq(seq)`, and
-  `.endsWithSeq(seq)` ask the like at either end, yielding a `boolean`.
+  `.endsWithSeq(seq)` test for the same at the start or the end, and return a
+  `boolean`.
 
 They share these rules:
 
