@@ -313,16 +313,15 @@ only ever assigned is unused too. The names which count:
   is read through any reference to it, `ns.name`);
 * a class's private members: its instance and static variables, its member
   classes, and its helper functions (a static one is read through
-  `class.<name>` or `C.<name>` too, but for that of a member class or a helper
-  function in its own code).
+  `class.<name>` or `C.<name>` too).
 
 A method is no binding: a message reaches it, by name, as the program runs.
-Neither is a function's or a class's own name inside its own code, so a
-function which only calls itself is unused, a class's helper function included. A
-[module](./imports.md#modules)'s exported definitions, and a
-program's top-level function `main`, which its [vat](./vats.md)
-calls, are read by definition, as are the names a top-level program's run
-binds (`it`) and the prelude's.
+A function or a class is not read by its own code, however its name is written
+there, so one which only refers to itself is unused, a helper function or a
+member class included. A [module](./imports.md#modules)'s exported definitions,
+and a program's top-level function `main`, which its [vat](./vats.md) calls, are
+read by definition, as are the names a top-level program's run binds (`it`) and
+the prelude's.
 
 A binding which is unused on purpose is marked so, with the word `unused`
 before its definition: an argument which a caller's shape requires, say.

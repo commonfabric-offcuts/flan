@@ -556,8 +556,10 @@ their `captures` array without copying it:
   superclass, for the first two) through `LexicalScope` at translation time, so
   nested closures inside methods automatically capture them in their flat
   capture arrays. They resolve `LexicalScope.SELF` and `LexicalScope.SUPERCLASS`,
-  which are no names, since a program may declare a variable of any name,
-  `#ident("this")` included, and none hides what those forms are about.
+  which are no names, so that a variable which a program names `#ident("this")`
+  or `#ident("super")` doesn't hide what they stand for. `class` is not kept
+  apart so: a member named `#ident("class")` hides what `class.<name>` is about,
+  which then fails.
 * **Class expressions.** A class expression evaluates its `superclass` in the
   outer scope, then reserves a self-capture slot in `classCaptures` if its body
   refers to its own name, filling it with the new `FabricUserClass` before
