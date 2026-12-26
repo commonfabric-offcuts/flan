@@ -49,14 +49,14 @@ export class LiteralChecker {
   //
 
   /**
-   * Checks the arguments of a call, or a message's name and arguments. A call is
-   * no literal, but its spreads and computed keywords are read as a literal's are, and checked
-   * alike; what else its arguments are is not.
+   * Checks the arguments of a call, or a message's name and arguments. A call
+   * is no literal, but its spreads and computed keywords are read as a
+   * literal's are, and checked alike; what else its arguments are is not.
    *
    * @param {Array<*>} args The arguments: each an expression, or a
    *   {@link SpreadItem}, an {@link OptItem}, or a {@link KeywordItem}.
-   * @param {*} messageName The expression of a message's name, or `null` if they
-   *   are a call's.
+   * @param {*} messageName The expression of a message's name, or `null` if
+   *   they are a call's.
    */
   checkArgs(args, messageName) {
     const isMessage = (messageName !== null);
