@@ -108,25 +108,15 @@ export class TemplateRenderer {
       throw FlanRuntimeError.templateHoleCount(texts.length, holes.length);
     }
 
-    const max     = StringUtil.MAX_LENGTH;
-    const builder = new TextBuilder();
+    const builder = new FabricString.Builder();
 
-    builder.add(texts[0]);
+    builder.add([texts[0]]);
 
     for (let i = 0; i < holes.length; i++) {
-      const rendered = TemplateRenderer.#render(holes[i], i + 1);
-      const next     = texts[i + 1];
-
-      if ((builder.length + rendered.length + next.length) > max) {
-        // Past the bound on strings, which the engine would reach first.
-        throw FlanRuntimeError.textTooLong(max);
-      }
-
-      builder.add(rendered);
-      builder.add(next);
+      builder.add([TemplateRenderer.#render(holes[i], i + 1), texts[i + 1]]);
     }
 
-    return new FabricString(builder.text);
+    return builder.build();
   }
 
   /**
@@ -209,10 +199,17 @@ export class TemplateRenderer {
    *
    * @param {BaseFabricValue} hole The hole's record.
    * @param {number} number Which of the template's holes it is (1-based).
-   * @returns {string} The rendering.
+   * @returns {string|FabricString} The rendering, which is the hole's value
+   *   itself if that is a `string` with nothing to change in it.
    */
   static #render(hole, number) {
     const { value, name, keywords } = TemplateRenderer.#partsOf(hole, number);
+
+    if ((value instanceof FabricString) && (name === null)
+        && (keywords.length === 0)) {
+      return value;
+    }
+
     const widths  = new Map();
 
     /** @type {Array<[string, BaseFabricValue]>} */

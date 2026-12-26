@@ -127,6 +127,41 @@ export class FlanText {
   }
 
   /**
+   * Finds a place where a text can be cut in two, each a text by itself, whose
+   * code points are, one after the other, those of the whole. That is anywhere
+   * but between the halves of a surrogate pair, or of a split one, beside its
+   * mark.
+   *
+   * @param {string} text The text.
+   * @param {number} index The index to look from.
+   * @returns {number} The first such index at or after it, which is the text's
+   *   length if there is none before the end.
+   */
+  static cutAt(text, index) {
+    if (index >= text.length) {
+      return text.length;
+    }
+
+    // The place is no good if there is a lead surrogate before it and a trail
+    // one after it, with nothing but `U+FFFF`s between them.
+    let before = index - 1;
+    let after  = index;
+
+    while (text.charCodeAt(before) === FlanText.#MARK_UNIT) {
+      before--;
+    }
+
+    while (text.charCodeAt(after) === FlanText.#MARK_UNIT) {
+      after++;
+    }
+
+    return (((text.charCodeAt(before) & ~0x3ff) === 0xd800)
+        && ((text.charCodeAt(after) & ~0x3ff) === 0xdc00))
+      ? (after + 1)
+      : index;
+  }
+
+  /**
    * Indicates whether a text, put before another, could have the first part of
    * a split pair at its end: whether it ends with a lead surrogate, or one and
    * then `U+FFFF`s. Internal: for `TextBuilder` only.
