@@ -17,21 +17,21 @@ or here, since the files have the same text. The [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md) have the rules for
 writing it.
 
-* `fviErrors.flan` -- `fvi`'s error messages: the one line it writes for
-  an error the program raised as it ran (located in the program, after the
+* `fviErrors.flan` -- `fvi`'s error messages: the one line it writes for an
+  error the program raised at run time (located in the program, after the
   input's source), for an error in reading the input, and for where in the
   program a span is; and the hint for an unbound `it` with `--no-read`.
 * `fviFormats.flan` -- The values of `fvi`'s `--read-format`,
   `--write-format`, and `--arg-format`, read into what `fvi` does with them.
 * `fviOptions.flan` -- `fvi`'s command line: the description of its options, the
-  reading of its arguments by that, all but what needs a file, and the usage
-  summary.
+  reading of its arguments by that description, except for what needs a file,
+  and the usage summary.
 * `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
   of a message, and the finding of the unknown keys of a record of options, for
   the modules in `core/` and `sys:`.
 * `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
-  record, with the messages about what is wrong with it, and the palette which
-  it and the facts about an output come to.
+  record, with the messages about what is wrong with it, and the choice of a
+  palette from it and the facts about an output.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the
@@ -65,14 +65,14 @@ Beside the modules are the system **programs**, in `programs/`, each
 which it runs in vats of their own (see [below](#programs)):
 
 * `programs/fviMain.flan` -- `fvi`: it reads the command line, parses the
-  user's program, makes its vat, opens the result file and settles how the
+  user's program, makes its vat, opens the result file and decides how the
   results are written, initializes the vat, reads the input, runs the program
   against each value, and reports what goes wrong, with the statuses `fvi`
   exits with. What it needs of the implementation is
   [below](#what-a-host-does-for-fvimain).
 
-In `skeletons/` are files which are written as modules are, but are for the docs
-alone, and never run (see [below](#skeletons)).
+In `skeletons/` are files which are written as modules are, but are only for the
+docs, and never run (see [below](#skeletons)).
 
 ## The module format
 
@@ -101,28 +101,28 @@ program's global environment binds no names), and is granted nothing, so
 its functions are pure functions of their arguments, and a module needs no
 capabilities. It may import from every `core:` source and every `sys:`
 one, in any vat: their built-in members, and what the other modules
-export. A module of a source with built-in members reaches them by
-importing its own source (`import { tty } from core:`, say), which gives it
-those alone, not its own exports. A module whose import names what another
-module exports is evaluated after that one, which a vat evaluates once, the
-first time a program or a module needs it; the imports of modules may not
-form a cycle (a module importing from one which imports from it, say).
-Loading a module which names anything else, imports from another source,
-or is in a cycle of imports, is an error. A module does not use its
-intrinsics' `iota()` or `exit`: it is prepared once for every vat, with
-the standard intrinsics, which have neither. (What it makes as it runs,
-its functions and classes, is the vat's own all the same.)
+export. A module of a source with built-in members reaches them by importing its
+own source (`import { tty } from core:`, say), which gives it only those, not
+its own exports. If a module imports what another module exports, the other
+module is evaluated first. A vat evaluates each module once, the first time a
+program or a module needs it. The imports of modules may not form a cycle (a
+module importing from one which imports from it, say). Loading a module which
+names anything else, imports from another source, or is in a cycle of imports,
+is an error. A module does not use its intrinsics' `iota()` or `exit`: it is
+prepared once for every vat, with the standard intrinsics, which have neither.
+(Even so, what a module makes when a vat evaluates it, such as its functions and
+classes, is that vat's own.)
 
 ## Skeletons
 
 Most `core:` sources are built in, and so have no Flan which the reference could
 take their docs from. A **skeleton**,
 <code>skeletons/core/<i>name</i>.flan</code>, declares the built-in members of
-the source <code>core:<i>name</i></code>, with their doc comments, for the
-reference alone. It is not code which runs: no build holds it, nothing can
-import it, and each function's body, and each constant's value, is a `throw`
-which stands in for what the implementation has. The docs lint checks it against
-the JavaScript implementation. Its form is in the [Flan coding
+the source <code>core:<i>name</i></code>, with their doc comments, only for the
+reference. It is not code which runs: no build holds it, nothing can import it,
+and each function's body, and each constant's value, is a `throw` which stands
+in for what the implementation has. The docs lint checks it against the
+JavaScript implementation. Its form is in the [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 
 * `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats,
@@ -168,15 +168,15 @@ fn main(grant :: Record) :: Object {
 
 ## What a host does for `fviMain`
 
-`programs/fviMain.flan` is `fvi`, all but what only an implementation can do.
-This section states that rest: what a **host**, the native part of an
+`programs/fviMain.flan` is all of `fvi` except what only an implementation can
+do. This section states what that is: what a **host**, the native part of an
 implementation's `fvi`, gives the program, does while it runs, and does after
-it. Two hosts which do it all behave alike to a user. The manual says what `fvi`
-as a whole does (its pages on [`fvi`](../../docs/tools/fvi.md) and [terminal
-output](../../docs/tools/terminal-output.md)).
+it. Two hosts which do all of it behave alike for a user. The manual states what
+`fvi` as a whole does (its pages on [`fvi`](../../docs/tools/fvi.md) and
+[terminal output](../../docs/tools/terminal-output.md)).
 
-A host neither reads the command line nor writes a message of its own, but for
-the two messages stated here.
+A host neither reads the command line nor writes any message of its own, except
+the two which are stated here.
 
 ### The run
 
@@ -187,9 +187,9 @@ the two messages stated here.
 3. When that call is over, however it ended, it ends the run (see [the end of
    the run](#the-end-of-the-run)).
 
-The host's own frames and the program's are beneath the user's program, which is
-still to have the whole recursion depth which the
-[limits](../../docs/limits.md#recursion-depth) guarantee it.
+On the stack, the host's own frames and those of `fviMain` are below the user's
+program. Even so, the user's program must have the whole recursion depth which
+the [limits](../../docs/limits.md#recursion-depth) guarantee.
 
 ### The grant
 
@@ -198,8 +198,8 @@ there. There may be no others: an object which `fviMain` passes on takes one of
 the identities of the user's vat, whose numbers a program can see
 (`intrinsics.iota()`, written in the `debug` format).
 
-`fviMain` passes these on to the user's program. Each is as the manual has it,
-and as `flan` grants it.
+`fviMain` passes these on to the user's program. Each is as the manual specifies
+it, and as `flan` grants it.
 
 * `argv`: the raw arguments, the program as the host names it first, and then
   every argument. This is the only way the command line reaches `fviMain`.
@@ -209,12 +209,13 @@ and as `flan` grants it.
   `columns` are the facts about each, whatever the command line says.
 * `fileSystem`, `terminal`, `debugger`.
 
-It makes `args` itself, and passes that on too. These it keeps:
+`fviMain` makes `args` itself, and passes that on too. It does not pass on
+these:
 
-* `vats`, as the manual has it. The vats it makes are of ordinary Flan, not of
-  system Flan.
+* `vats`, as the manual specifies it. The vats it makes are of ordinary Flan,
+  not of system Flan.
 * `openResultFile`, `setStreamDefaults`, `noteContext`, `endPartialLine`: the
-  host's functions, each a function which takes positional arguments alone.
+  host's functions, each of which takes only positional arguments.
 
 #### `openResultFile(path, append, notTerminal)`
 
@@ -224,7 +225,7 @@ Opens where the results go, and gives an `OutputStream` which writes there.
   and so `./-` is a file named `-`.
 * `append :: Boolean`. A file is created if it is not there. Otherwise, if this
   is `false`, it is emptied as it is opened, and if it is `true`, every write
-  goes to its end as that then is. It means nothing for `-`.
+  goes to wherever its end is at that time. It has no effect for `-`.
 * `notTerminal :: Boolean`. Whether to treat every output of the run as not a
   terminal, whatever it is (`--tty=none`).
 
@@ -235,9 +236,9 @@ program runs, and exits if it fails. It does not call it at all for `--help`,
 
 The stream:
 
-* Its `isTerminal` says truly whether what it writes to is a terminal, for a
-  file too (`/dev/tty`), unlike that of a stream which `fileSystem` opens. Its
-  `columns` is that terminal's width, if it reports one. With `notTerminal`,
+* Its `isTerminal` is whether what it writes to really is a terminal, even if
+  that is a file (`/dev/tty`), unlike that of a stream which `fileSystem` opens.
+  Its `columns` is that terminal's width, if it reports one. With `notTerminal`,
   they are `false` and `void`.
 * In messages, it is named `stdout` for `-`, and otherwise the path, as given:
   ``Cannot write to `out.txt`: ENOSPC.``
@@ -250,9 +251,9 @@ The stream:
 
 #### `setStreamDefaults(stdout, stderr)`
 
-Says how a value is printed to each standard stream where the program does not
-say. `fviMain` calls it once at most, before the user's program runs. Until
-then, a value would be plain, and not laid out.
+Sets how a value is printed to each standard stream where the program does not
+specify it. `fviMain` calls it once at most, before the user's program runs.
+Until then, a value would be plain, and not laid out.
 
 Each argument is a record:
 
@@ -262,10 +263,10 @@ Each argument is a record:
   record as a format's `write()` takes for `palette:`, each color in it being
   one color.
 
-They bear on a value written to that stream, in whatever vat, by a data format's
-`write()` or by `debugger`'s `inspectTo()` and `format`, and on nothing else:
-not on `printStr()`, and not on the result file, which is another stream, for
-`-` too.
+They apply to a value written to that stream, in whatever vat, by a data
+format's `write()` or by `debugger`'s `inspectTo()` and `format`, and to nothing
+else: not to `printStr()`, and not to the result file, which is another stream,
+even for `-`.
 
 * A value written with no `width:` has the stream's `width`.
 * One written with no `palette:` has the stream's palette, if it has one. Each
@@ -275,7 +276,7 @@ not on `printStr()`, and not on the result file, which is another stream, for
   when a value first needs one of the two. The palette is that of the mode which
   `core:tty`'s `modeOf()` gives for the answer, or `light` if there is none. It
   asks once in a run at most, and the answer holds for both streams. What the
-  program asks of `terminal` itself has no part in this. With one palette, the
+  program asks of `terminal` itself does not affect this. With one palette, the
   host asks nothing.
 * If the width which the value ends up with is no limit, whoever gave it, the
   stream's palette is used without its `border`. (A border in a palette which
@@ -283,22 +284,22 @@ not on `printStr()`, and not on the result file, which is another stream, for
 
 #### `noteContext(subject, status)`
 
-Says how to report an error which ends the run without `fviMain`'s being able to
-report it (see [below](#an-error-which-fvimain-cannot-report)). `subject` is a
+Sets how the host reports an error which ends the run and which `fviMain` cannot
+report (see [below](#an-error-which-fvimain-cannot-report)). `subject` is a
 `String`, possibly empty, already as a message shows it, and `status` is an
-`Int`. Each call replaces what the one before it said. Before the first, they
-are `""` and `2`.
+`Int`. Each call replaces the values which the one before it set. Before the
+first call, they are `""` and `2`.
 
 #### `endPartialLine()`
 
-Has the error message which `fviMain` is about to write start on a line of its
-own at a terminal.
+Makes sure that the error message which `fviMain` is about to write starts on a
+line of its own at a terminal.
 
 The host remembers the last text, or bytes, which the run wrote to a terminal
 through `stdout`, `stderr`, or the result file, whoever wrote it. Writing
 nothing (`""`) does not count. Nor does writing to an output which is not a
 terminal, or to a file which `fileSystem` opened. If what it remembers does not
-end with a newline (`U+000A`), this writes one where that went, and otherwise
+end with a newline (`U+000A`), this writes one to the same place, and otherwise
 nothing. If `openResultFile` was given `true` for `notTerminal`, or has not been
 called, or if the program has closed `stderr`, so that there is to be no
 message, this does nothing.
@@ -333,8 +334,9 @@ What is held is written out:
 It is not written out before a write to a file which `fileSystem` opened, nor
 before the terminal is asked for its background.
 
-Each piece of text is added to what is held whole, so that a batch never ends
-partway through one. A result which is not written incrementally is one piece.
+Each piece of text is added as a whole to what is held, so that a batch never
+ends partway through one. A result which is not written incrementally is one
+piece.
 
 #### A write which fails
 
@@ -349,7 +351,7 @@ partway through one. A result which is not written incrementally is one piece.
 #### A reader which has gone
 
 A write to the standard output or the standard error which finds its reader gone
-(`EPIPE`) ends the process at once, with status `141`, and says nothing. No more
+(`EPIPE`) ends the process at once, with status `141` and no message. No more
 Flan runs, no `catch` or `finally` included, and [the end of the
 run](#the-end-of-the-run) is not done.
 
@@ -369,7 +371,7 @@ out when it would have been.
 * **`stdout`.** A result file which is the standard output is closed from then
   on. A write to it is the error `StreamClosed`, as a write to `stdout` is, and
   is named `stdout` in the message: ``Cannot write to `stdout`: it is closed.``
-  A result file which is another file is not affected, though its path be
+  A result file which is another file is not affected, even if its path is
   `/dev/stdout`.
 * **`stderr`.** The host writes nothing to the standard error from then on: not
   the message of an error which `fviMain` cannot report, and not that of a
@@ -408,8 +410,8 @@ and reads the input, and so one may end its own vat. The host also reports an
 error which `run()` raises, such as a failure to write a message.
 
 The host does what `endPartialLine()` does, and then writes one line to the
-standard error. For an error which ended the vat, it is of what ended it, and
-not of the vat's having ended.
+standard error. If an error ended the vat, the line reports that error, and not
+that the vat ended.
 
 * For a syntax error (text nested too deep, say), it is the error's message,
   which begins with its location: ``(stdin):1:513: Nesting too deep: more than
@@ -432,7 +434,7 @@ not of the vat's having ended.
 ## How an implementation uses them
 
 An implementation ships every module and program here, but no skeleton, with
-each of its builds, and reads none of them from the file system as it runs. The
+each of its builds, and reads none of them from the file system at run time. The
 JavaScript implementation embeds their text when it is built, loads a
 module the first time a vat uses it (each vat evaluating its own, though
 the module is parsed and prepared only once per process), and makes a

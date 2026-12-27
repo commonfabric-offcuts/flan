@@ -41,22 +41,22 @@ both layers), and `--reinstall` reinstalls the `npm` trees from scratch.
 
 ### Scopes
 
-`scripts/dev-install-deps` and `scripts/dev-check-prerequisites` take the
-scopes that `scripts/dev-build` and `scripts/dev-conformance` take, the
-`--browser` that `scripts/dev-test` takes, and `--editors`, for the editor
-tooling, as options, and with none, act on every scope:
+`scripts/dev-install-deps` and `scripts/dev-check-prerequisites` take scopes as
+options, and with none, act on every scope. The scopes are those that
+`scripts/dev-build` and `scripts/dev-conformance` take, the `--browser` that
+`scripts/dev-test` takes, and `--editors`, for the editor tooling:
 
 * `--js`: The system tools are Node, `npm`, and Python. The project-local items
   are the `npm` trees of the JS build and its checks (test tooling, library,
   linter, typechecker).
 * `--sea`: The system tools are those of `--js`. The project-local items are
-  those of `--js`; the Node for the standalone build.
-* `--browser`: The system tools are those of `--js`. The project-local items
-  are those of `--js`; Playwright's Chromium.
+  those of `--js`, and the Node for the standalone build.
+* `--browser`: The system tools are those of `--js`. The project-local items are
+  those of `--js`, and Playwright's Chromium.
 * `--rust`: The system tools are the `rustup`-managed Rust toolchain, and no
   Homebrew `rust` formula. The project-local items are the Rust workspace's
   crates.
-* `--wasm`: The system tools are those of `--rust`; the `wasm32-wasip2` target,
+* `--wasm`: The system tools are those of `--rust`, the `wasm32-wasip2` target,
   `wasm-tools`, and `wasmtime`. The project-local items are those of `--rust`.
 * `--editors`: The system tools are Node, `npm`, and a C compiler (`cc`).
   The project-local items are the editor tooling's `npm` tree
@@ -138,21 +138,20 @@ standalone build's Node, and after `scripts/dev-clean`.
 No dev script other than `scripts/dev-install-deps` and
 `scripts/dev-check-prerequisites --install` reaches the network; the editor
 tooling's scripts under `src/editors/` count as dev scripts here. Each of the
-others checks, before doing its work, that what it needs is in place, by looking
-only: at whether each system tool it needs is on `PATH`, and at the
+others checks, before doing its work, that what it needs is in place. The check
+only looks for things: for each system tool it needs, on `PATH`, and for the
 project-local items' files (the `npm` trees' install stamps, Playwright's cache,
 the downloaded Node, Cargo's cache, with `cargo` itself always run offline and
-with `Cargo.lock` as it stands, and the Tree-sitter CLI, which is asked its
-version). Those looks cost nothing that shows in a script's run time; the full
-checks of the system tools run only once something is found missing, to write
-the message described above.
+never changing `Cargo.lock`, and the Tree-sitter CLI, which is asked its
+version). It adds no noticeable time to a script's run; the full checks of the
+system tools run only once something is found missing, to write the message
+described above.
 
-That makes the way of working a split one: the install step runs where the
-network is available, and everything else (build, test, conformance,
-benchmarks, rendering, typechecking, linting) runs with networking denied.
-The scripts do the denying themselves. A dev script other than the two above,
-before it does anything else, runs itself again inside an environment with
-no network access, by the mechanism of the platform:
+So the install step runs where the network is available, and everything else
+(build, test, conformance, benchmarks, rendering, typechecking, linting) runs
+with networking denied. The scripts themselves deny it. A dev script other than
+the two above, before it does anything else, runs itself again inside an
+environment with no network access, by the mechanism of the platform:
 
 * On macOS, `sandbox-exec`, with a profile that denies networking
   (`(deny network*)`) and also denies writing, as below. (Its manual page
@@ -183,10 +182,10 @@ A script that tries the network there fails rather than quietly fetching, so
 every run doubles as a check of the rule, and `scripts/dev-check-network`
 checks the restriction itself: that a connection is in fact denied (under
 `bwrap`, one beyond the machine), and, on macOS, a write to the home
-directory; that the two installing scripts refuse to run where it is; and
-that the option below does what it says. It is the first step of
-`scripts/dev-check`, whose first line of output says how the run is
-restricted.
+directory; that the two installing scripts stop with a message where networking
+is denied; and that the `--unrestricted` option below denies nothing. It is the
+first step of `scripts/dev-check`, whose first line of output says how the run
+is restricted.
 
 Three cases are not the default one:
 
@@ -208,8 +207,9 @@ Three cases are not the default one:
   with a message if they are run where networking is denied, as from another
   dev script: run them directly.
 
-`FLAN_DEV_RESTRICTION` is how a script tells the scripts it runs that the
-run is settled: the name of the mechanism, `outside`, or `unrestricted`.
+A script sets `FLAN_DEV_RESTRICTION` to tell the scripts it runs how the run is
+already restricted, so that they do nothing about it themselves. Its value is
+the name of the mechanism, `outside`, or `unrestricted`.
 
 ## Dependency versions
 
@@ -371,8 +371,8 @@ To change the version (after `scripts/dev-install-deps --update=editors` or
   `VERSION` and `ASSETS` to put in `TreeSitterCliRelease.js`. (The Tree-sitter
   project publishes no signed checksums, so this checks the download against
   GitHub's own record of the asset, not against a second source; from then on,
-  as with the lockfiles' integrity hashes, the checked-in values are what every
-  install is held to.)
+  as with the lockfiles' integrity hashes, every install is checked against the
+  checked-in values.)
 * Run `scripts/dev-install-deps --editors`, then the editor tooling's scripts,
   and commit the lockfile and `TreeSitterCliRelease.js` together.
 
@@ -441,8 +441,8 @@ that the first two lack:
   and writing `blob` and large `int` values and FVJ1. The library also has a
   portable codec, which it uses for short inputs, where it is the faster of
   the two, and on a host without the methods, as a browser may be; so the
-  library runs without them, but its figures on Node are not those of a
-  Node that lacks them.
+  library runs without them, but its measured speeds on Node are those of a Node
+  that has them.
 
 So line 26 is the oldest supported, and a version newer than 26 is accepted,
 untested. The checks last ran on 26.12.1.
@@ -658,10 +658,10 @@ the network; see "No networking" above. The two caches outside `out` that
 `scripts/dev-install-deps` fills (Playwright's and Cargo's) are shared by
 every checkout on the machine.
 
-The corollary governs `.gitignore`: it holds only `/out/`, `/.worktrees`, and
-`.DS_Store`, which the macOS Finder makes. Needing another entry in `.gitignore`
-means something is writing into the source tree where it should not; fix the
-writer rather than adding to the ignore list.
+So `.gitignore` holds only `/out/`, `/.worktrees`, and `.DS_Store`, which the
+macOS Finder makes. Needing another entry in `.gitignore` means something is
+writing into the source tree where it should not; fix the writer rather than
+adding to the ignore list.
 
 Build output is never committed, whether under `out/` or where a build or a
 tool writes when run outside the dev scripts (a `node_modules/`, Cargo's
@@ -675,7 +675,7 @@ to be removed and its writer fixed, rather than left unseen.
 Before opening a pull request, run the checks that bear on the change, enough
 for confidence in it, and leave the rest to the pull request's CI (see
 "Continuous integration" below), which must pass before the merge in any
-case. They are, as the change calls for them:
+case. These are the checks, each for a change which it bears on:
 
 * The unit tests of what it touches: `scripts/dev-test`, narrowed with
   `--node`, `--rust`, or `--tree` (see "Testing" below).
@@ -692,16 +692,17 @@ CI on a pull request does not run everything, so a change to one of these
 calls for a local run before the merge:
 
 * The CLIs' own code (argument and environment handling, the reading and
-  writing of real files and streams, the exit status), which the in-process
-  run of the conformance suite goes around: the whole suite against the
-  standalone binary, `scripts/dev-conformance --sea`.
+  writing of real files and streams, the exit status), which the in-process run
+  of the conformance suite does not use: the whole suite against the standalone
+  binary, `scripts/dev-conformance --sea`.
 * Anything that could behave differently in the JS build and the standalone
   binary: the suite against the JS build, `scripts/dev-conformance --js`.
 * The importers of the `labs` fixtures, or the fixtures:
   `scripts/dev-sync-labs-fixtures --recorded`.
-* What of the Rust tree could behave differently in its WASM builds:
-  `scripts/dev-build --rust`, since that CI builds only the native ones.
-* What the Rust `flan` does, beyond what the conformance suite has: the
+* Anything in the Rust tree that could behave differently in its WASM builds:
+  `scripts/dev-build --rust`, since CI on a pull request builds only the native
+  ones.
+* Behavior of the Rust `flan` which the conformance suite does not cover: the
   comparison with the JS, `scripts/dev-check-rust --diff`; and for a change
   which could affect how its time or its memory grows, `--growth`.
 * The bench cases, or a limit that their inputs could exceed:
@@ -716,11 +717,11 @@ scripts/dev-check [--full]
 ```
 
 Runs a whole set of checks locally, each of them one of the scripts described
-below, stopping at the first that fails. It is for when that is wanted, as
-when CI is not available or a change is far-reaching, and not a step of every
-change. The first check, in either set, is `scripts/dev-check-network` (see
-"No networking" above). Before the first, it checks that what all of them need
-is in place (see "Scopes"), so that one message lists anything missing.
+below, stopping at the first that fails. It is not a step of every change. It is
+for when you want the whole set, as when CI is not available or a change is
+far-reaching. The first check, in either set, is `scripts/dev-check-network`
+(see "No networking" above). Before the first, it checks that what all of them
+need is in place (see "Scopes"), so that one message lists anything missing.
 
 * Without `--full`, it runs the everyday set, which takes about two and a half
   minutes on an otherwise idle machine: it builds the JS trees, the standalone
@@ -747,10 +748,10 @@ is in place (see "Scopes"), so that one message lists anything missing.
   below), and runs every in-process bench case for a moment (`scripts/dev-bench
   --time=1`; see "Benchmarks in CI" below). An update must change nothing under
   `conformance/`: one which exits 0 and changes nothing is a run in which every
-  case passed and the updater has nothing to update, so it says all that a plain
-  run does, and more. The fixture sync reads the sibling `labs` checkout, and is
-  skipped, with a note saying so, where that checkout is absent or lacks the
-  recorded commit.
+  case passed and the updater has nothing to update, so it checks all that a
+  plain run does, and more. The fixture sync reads the sibling `labs` checkout,
+  and is skipped, with a note saying so, where that checkout is absent or lacks
+  the recorded commit.
 
 ### Checking the editor grammars
 
@@ -786,8 +787,8 @@ workflow `.github/workflows/ci.yml`:
   reopened): the everyday set, on the pull request merged with `main`, the
   merge commit that GitHub makes for it. A later push cancels the run it
   supersedes.
-* On each push to `main`, which is to say after each merge: the full set,
-  but for the run of the conformance suite against the JS build.
+* On each push to `main`, which is to say after each merge: the full set, except
+  the run of the conformance suite against the JS build.
 * Once a day: the full set, on the head of `main`. The run is skipped, with
   a notice saying so, when the last scheduled run that was not cancelled was
   on the same commit, so a day with no merge costs nothing.
@@ -939,14 +940,14 @@ One run goes at a time. A later one waits for the run in progress to finish, and
 takes the place of any other which is waiting, so the newest goes next.
 
 It needs two of the repository's settings: the source of Pages is GitHub
-Actions, and the environment `github-pages` allows deployment from `main` alone,
+Actions, and the environment `github-pages` allows deployment only from `main`,
 so that no workflow on another branch can deploy. Where Pages is off, the Build
 job succeeds and the Deploy job fails, with a message which says to turn it on.
 
 When only the Deploy job has failed, re-run the failed job, within the day for
 which the artifact is kept, or start a new run by hand. Re-running all of a
-run's jobs makes a second artifact of the same name, which the deployment
-refuses.
+run's jobs makes a second artifact of the same name, and the deployment then
+fails.
 
 ## Linting
 
@@ -978,21 +979,22 @@ modules in `src/flan-system/` and of the skeletons there, which the reference is
 made from, each a script in `src/tester/lint/`:
 
 * `check-reference.js`: the reference can be made from those doc comments. It is
-  an error if it cannot, as from a module with no doc comment, or one which
-  exports a function whose arguments have no docs. A skeleton is also checked
-  against the built-in members it declares, their values included, and an error
-  names each difference (see "Skeletons" in the [Flan coding
+  an error if it cannot, as when a module has no doc comment, or exports a
+  function whose arguments have no docs. A skeleton is also checked against the
+  built-in members it declares, their values included, and an error names each
+  difference (see "Skeletons" in the [Flan coding
   guidelines](./coding-guidelines/flan.md#skeletons)). A `core:` source which
   has built-in members and no skeleton is an error, and so is a built-in class
   which has none. The modules, and the built-in members, are those the built JS
   tree holds, so after changing a module, rebuild first, with
   `scripts/dev-build --js`; the skeletons are read from `src/`.
-* `check-docs.js`: the manual quotes code exactly where it does so. The default
-  palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the source, and
-  the fenced records in `src/flan-system/core/tty.flan` must match them byte for
-  byte; and the reserved words of `src/flan-js/flan-ast/export/ReservedWords.js`
-  must be those of the table in `docs/flan/grammar.md`, in the same order; and
-  the version of Unicode which [the
+* `check-docs.js`: wherever the manual quotes code, the quotation is exact. The
+  default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
+  source, and the fenced records in `src/flan-system/core/tty.flan` must match
+  them byte for byte; and the reserved words of
+  `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
+  `docs/flan/grammar.md`, in the same order; and the version of Unicode which
+  [the
   manual](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
   states must be that of the data files in `src/vendor/unicode/`.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
@@ -1013,8 +1015,8 @@ made from, each a script in `src/tester/lint/`:
   spans and fenced code are not links.
 * `check-doc-paths.js`: every path of a doc which a file of the project names in
   plain text, as a comment does (`docs/development/building.md`), is that of a
-  file or a directory which exists. This one reads every tracked file, whatever
-  kind it is, but for the archive, the changelog, and the unit tests of the test
+  file or a directory which exists. This check reads every tracked file, of any
+  kind, except the archive, the changelog, and the unit tests of the test
   tooling, whose paths are mostly made up. A path is one from the top of the
   project, or from the directory of the file. The few docs of `labs` which the
   project refers to by path are listed in the script.
@@ -1067,12 +1069,12 @@ mean.
 An example block is a fenced block with the info string `console` (which
 GitHub highlights as a shell session) whose first non-blank line begins with
 `$ `. A block with no info string whose first non-blank line begins with `$ `
-is an error, so that no example goes unchecked for want of its tag, and so is a
-`console` block whose first non-blank line does not. Each `$ ` line is a
-command, as typed at a shell (it continues over the following lines while a
-quote is open or a line ends in a backslash), and the lines after it, up to the
-next command or a blank line, are what the terminal shows: stdout and stderr
-together. In those lines, `...` elides any text, line breaks included.
+is an error, so that no example goes unchecked because it lacks the tag. So is a
+`console` block whose first non-blank line does not begin that way. Each `$ `
+line is a command, as typed at a shell (it continues over the following lines
+while a quote is open or a line ends in a backslash), and the lines after it, up
+to the next command or a blank line, are what the terminal shows: stdout and
+stderr together. In those lines, `...` elides any text, line breaks included.
 
 The check runs each example block as one shell session, in a fresh empty
 directory with empty stdin, under the conformance harness's environment (see
@@ -1143,8 +1145,9 @@ JavaScript: assembles `src/flan-js` as a Node-resolvable tree under
 points back at `src/`. `scripts/dev-install-deps` installs the `npm`
 dependencies of both, not the build: before building, the build writes each
 tree's manifest and checks the install against it and the lockfile (see
-"Dependency versions"; a changed dependency is a prerequisite failure, not a
-stale tree; see "Scopes" for what each side needs).
+"Dependency versions"; a changed dependency is reported as a missing
+prerequisite, and never leaves a stale tree; see "Scopes" for what each side
+needs).
 
 ### Package layout
 
@@ -1215,29 +1218,29 @@ manifest it is given: so `cargo` run by hand from anywhere in the project
 there too, and makes no `target/` in the source tree. The build collects the
 deliverables in `out/flan-rust/`: `flan` and `fvi` (native CLIs), `fvi.wasm`
 (the CLI for `wasmtime`), and `flan.wasm` with its extracted `flan.wit`.
-`--rust-native` builds the two native CLIs alone, which needs no WASM tools.
-Cargo runs offline and with the workspace's checked-in `Cargo.lock` as it
-stands, using the crates that `scripts/dev-install-deps` fetched into its
-cache; the build checks for them first.
+`--rust-native` builds only the two native CLIs, which needs no WASM tools.
+Cargo runs offline and never changes the workspace's checked-in `Cargo.lock`,
+using the crates that `scripts/dev-install-deps` fetched into its cache; the
+build checks for them first.
 
 The Rust is built in one of two ways, the native deliverables and the WASM ones
 alike. Either way they go to `out/flan-rust/`, so what is there is whichever was
 built last:
 
-* Without `--release`, a **debug build**, as with Cargo itself. It is the
-  quicker to make, above all after an edit, and it checks itself as it runs: an
-  integer overflow or a failed `debug_assert!` ends it with a panic. It isn't
-  optimized, and it does nothing more for whoever runs it.
+* Without `--release`, a **debug build**, as with Cargo itself. It is faster to
+  build, above all after an edit, and it checks for its own defects at run time:
+  an integer overflow or a failed `debug_assert!` ends it with a panic. It isn't
+  optimized, and has no other advantage for whoever runs it.
 * With `--release`, a **release build**, optimized as the workspace's
   `Cargo.toml` says (`[profile.release]`). This is the one to use, and the one to
-  time: a debug build's speed says nothing about that of the Rust.
+  time: the speed of a debug build is no measure of the speed of the Rust.
 
 `--release` goes with `--rust`, `--rust-native`, or `--rust-gc-stress` (see
-"Collecting garbage at every chance" below), or with neither side named, and is
-an error where the options leave the Rust out (`--js` or `--sea` alone). The
-scripts which run what is in `out/flan-rust/`, such as `scripts/dev-conformance`
-and `scripts/dev-check-rust`, take either build, and their own `--build` makes a
-debug one.
+"Collecting garbage at every chance" below), or with no option that selects what
+to build. It is an error where the options leave the Rust out (as `--js` or
+`--sea` by itself does). The scripts which run what is in `out/flan-rust/`, such
+as `scripts/dev-conformance` and `scripts/dev-check-rust`, take either build,
+and their own `--build` makes a debug one.
 
 `--js`, `--rust`, `--rust-native`, or `--rust-gc-stress` builds just that.
 `--clean` first removes everything in `out/` except what
@@ -1280,8 +1283,8 @@ archive for the host from `nodejs.org`, checks it against that checked-in
 SHA-256 (and against nothing fetched with it; a mismatch is an error, and
 nothing is kept), and keeps the `node` from it under
 `out/node-sea/node-dist/`, where the build uses it
-(`src/tester/build/sea-node.js` does both halves). The build itself reaches
-no network.
+(`src/tester/build/sea-node.js` does the download, and finds the `node` for the
+build). The build itself reaches no network.
 
 The version is changed when there is a reason to change it, and not to keep
 it current: a security fix that matters to the binary (which reads files and
@@ -1427,7 +1430,7 @@ The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
 `conformance/README.md` specifies, with the chosen implementation as `fvi` (or
 `flan` alone under `--flan-only`).
-It is the one judge for every implementation: one is complete when it
+Every implementation is checked with this one runner, and is complete when it
 passes every case. As it goes, it writes a line every ten case files done,
 <code>Working... <i>n</i> of <i>m</i> files done.</code>, the plain run and
 `--update` alike. Then it reports any failing case with its file
@@ -1445,17 +1448,17 @@ new expectations, and review the result with `git diff`.
 
 The same cases also reach the unit tests, in Node and in the browser, via the
 generated module `out/tester/conformance/generated/files.js` and the parser
-`CaseFile` (see `src/tester/README.md`), so that a library can be held to
-them in-process, without going through its CLI: the in-process run
+`CaseFile` (see `src/tester/README.md`), so that a library can be checked
+against them in-process, without going through its CLI: the in-process run
 recognizes the one shape of command line `conformance/README.md` documents
 for it, runs it through the library's `Fvi.run()`, and skips any other.
 
 ### The Rust `flan`
 
 `src/flan-rust/conformance-xfail.txt` lists each `flan` command of the suite
-which the Rust `flan` fails on for want of something that it does not support
-yet, with the first thing the command needs that is missing. It is empty while
-there are none. `scripts/dev-conformance --rust --flan-only` takes that file as its
+which fails with the Rust `flan` because it needs something that the Rust does
+not support yet, with the first such thing. It is empty while there are none.
+`scripts/dev-conformance --rust --flan-only` takes that file as its
 `--xfail-file` unless it is given another, and so fails on a command which
 fails and is not listed, on a listed one which fails in any other way than by
 reporting something as not supported yet, and on a listed one which passes. The
@@ -1482,7 +1485,7 @@ scripts/dev-conformance --rust --flan-only --xfail-update
 A command which passes leaves the list, and so does one which the suite no
 longer has. One which fails by reporting something as not supported yet is
 written with that as its reason, whether or not it was already in the list. Any
-other failure is reported as ever, and is not added. With
+other failure is reported as usual, and is not added. With
 <code>--only=<i>text</i></code>, the entries of what the run leaves out stay as
 they are. The review is `git diff`.
 
@@ -1500,23 +1503,24 @@ scripts/dev-build --js --rust-native --rust-gc-stress
 scripts/dev-conformance --rust --flan-only --gc-stress
 ```
 
-The Rust `flan` collects its own garbage, and has to tell its collector of each
-value which is still to be used. A value it forgets to tell of is lost only if a
-collection happens to come just then, so a run rarely shows the mistake. The
-`flan` which this builds, with the Cargo feature `gc-stress`, collects at every
-chance it has, and never uses again the place of what it collected. So a
-forgotten value is gone at once, and a program which goes on to use it ends with
-a panic. A forgotten vat ends before its time instead, which shows as an error
-in what the program writes.
+The Rust `flan` collects its own garbage, and its code has to tell the collector
+of each value which is still to be used. If the code fails to do so for a value,
+the value is lost only if a collection happens just then, so a run rarely shows
+the mistake. The `flan` which this builds, with the Cargo feature `gc-stress`,
+collects at every chance it has, and never reuses the place of what it
+collected. So such a value is gone at once, and a program which goes on to use
+it ends with a panic. If the mistake is about a vat, the vat ends too early
+instead, which shows as an error in what the program writes.
 
 It's a build of its own, rather than something which an environment variable
 turns on, so that no other build can be made to do this, and because the suite
 gives its commands an environment without the variables that it was run with.
 
-The suite has only some of the ways that a value can be waiting. The unit test
+The suite covers only some of the ways in which code can hold a value while
+something else is evaluated. The unit test
 `collection_keeps_what_is_still_to_be_used` of `flan-exec` goes through them on
-purpose: add to it whatever comes to hold a value while something else is
-evaluated.
+purpose. When you write code which holds a value in a new way, add that way to
+the test.
 
 ### Tidying the cases' files
 
@@ -1633,7 +1637,7 @@ browser; it needs no server. It builds what it needs first, the JS tree
 (`scripts/dev-build --js`) and the editor tooling's grammars, so it is the one
 command to run. It takes a few seconds, and the same input makes the same files.
 
-* **Pages.** The manual's Markdown is all of `docs/` but for its list of pages,
+* **Pages.** The manual's Markdown is all of `docs/` except its list of pages,
   `docs/README.md`, and the docs of `docs/development/`. Each file has an HTML
   page at the matching path (`docs/flan/blocks.md` is `flan/blocks.html`), a
   `README.md`'s being its directory's `index.html`, and the top-level
@@ -1661,9 +1665,10 @@ command to run. It takes a few seconds, and the same input makes the same files.
   page on that page and on those under it. A new page needs an entry there, as
   does a new module or built-in class, which has a page of the reference: the
   script exits with status 1 if a page has no entry, or more than one, or if an
-  entry's page is not there. An item is a link alone, for a page, or text alone,
-  for a group of pages which has no page of its own. A group is shown wherever
-  what it is in is, with what is in it, and has no part in a page's path.
+  entry's page is not there. An item is just a link, for a page, or just text,
+  for a group of pages which has no page of its own. Wherever the navigation
+  shows a group, it shows what is in the group too. A group does not affect the
+  paths of the pages in it.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in
@@ -1682,9 +1687,10 @@ command to run. It takes a few seconds, and the same input makes the same files.
   the Markdown by its info string (see "Form" in the [documentation
   guidelines](./documentation-guidelines.md#form)), as are the entries of an
   [interactive session](#interactive-sessions), the program given to a command's
-  `--eval`, and, through a stand-in which is Flan, signatures and type
-  declarations. What does not parse is shown plain. The script prints how many
-  there are of each.
+  `--eval`, and signatures and type declarations, which are not Flan, by
+  highlighting similar text which is (see `TypeNotation.js`). Code which does
+  not parse is shown plain. For each kind of block, the script prints how many
+  pieces of code are highlighted, and how many are plain.
 * **Markdown.** The script reads the Markdown which the docs use, in files and
   in doc comments, and stops with an error at a construct which they do not.
   Text which Markdown surely takes as something other than what its author meant
@@ -1959,10 +1965,10 @@ Compares the built tree `out/flan-js` with a baseline tree: a copy of
 alternately, each run in a fresh process, for `--rounds` rounds (default 3),
 with the first tree of each round alternating, so that both see the same load on
 the machine. `--time`, `--warm`, and `--styled` pass to the runner; `--only` may
-be given more than once, to run each text's cases in turn. Each tree's cases are
-its own, so a case added since the baseline shows for the tree under test alone.
-The report gives the load average at the start and at the end, then a line per
-case: its unit, each tree's median with its spread (least and greatest), the
+be given more than once, to run each text's cases in turn. Each tree runs its
+own cases, so a case added since the baseline shows only for the tree under
+test. The report gives the load average at the start and at the end, then a line
+per case: its unit, each tree's median with its spread (least and greatest), the
 ratio of the tree's median to the baseline's, and a verdict, `better` or
 `worse` when the two spreads are apart (every measurement of one beat every
 one of the other) and `~` when they overlap, with none for fewer than three
@@ -1984,12 +1990,12 @@ project's top-level repository (beside the main checkout, from a git worktree),
 or the one <code>--labs=<i>dir</i></code> names. Without Deno, or without a
 checkout in the default place, it reports that and does nothing; with a checkout
 that has uncommitted changes, it reports that and exits with status 2 without
-timing anything, since what it timed would be no commit of `labs`. It writes
-nothing into the checkout and reaches no network: the `labs` side runs as
-`deno run --frozen --cached-only --no-check` with the configuration of `labs`'
-`base/data-model` member (whose import map resolves the `labs` modules'
-imports), with permission to read only the checkout and the tooling, so a
-dependency Deno has not cached is an error rather than a fetch.
+timing anything, since the code it timed would not be that of any commit of
+`labs`. It writes nothing into the checkout and reaches no network: the `labs`
+side runs as `deno run --frozen --cached-only --no-check` with the configuration
+of `labs`' `base/data-model` member (whose import map resolves the `labs`
+modules' imports), with permission to read only the checkout and the tooling, so
+a dependency Deno has not cached is an error rather than a fetch.
 
 Both sides build the same values from one seeded source
 (`src/tester/bench/HashCompareCase.js`): the bench documents, each hashed
@@ -2132,8 +2138,8 @@ applies to every run. Several rules may have one name.
 
 An expectation block is a line <code>expect <i>name</i></code>, then its
 <code><i>key</i>: <i>value</i></code> lines, each indented; the block ends at
-the next line that is not indented. Its name is its own: no other entry has it.
-The keys:
+the next line that is not indented. No other entry may have the same name. The
+keys:
 
 * `modes`: the modes of its scope, separated by commas, or `all` (the
   default).
@@ -2259,7 +2265,7 @@ scripts/dev-check-rust [--build] [--diff] [--mixed] [--sessions] [--growth] \
 </pre>
 
 Checks the native Rust `flan` in the ways which take too long for every change.
-It does the parts named, or all five, and fails if any did:
+It runs the parts named, or all five, and fails if any of them does:
 
 * `--diff` compares it with the JS `flan`: see below. It takes about a minute.
 * `--mixed` runs the conformance suite's `flan` commands with the JS `fvi`
@@ -2295,12 +2301,12 @@ today's date. The run states the command which repeats it.
 
 `src/flan-rust/diff-expect.txt` is its file of expected differences: what the
 Rust does not support yet, and any known defect of either which is still to be
-fixed. The check fails on any other difference. A
-difference which it finds is settled by what the manual says: whichever `flan`
-departs from it is fixed, or, if that is to come later, the difference gets an
-entry in the file, as narrow as can be, which states which one is wrong. If the
-manual does not say, the answer goes into the manual, with a conformance case.
-An entry which the report marks `unused` is removed once its reason is gone.
+fixed. The check fails on any other difference. A difference which it finds is
+settled by what the manual states: whichever `flan` departs from it is fixed,
+or, if that is to come later, the difference gets an entry in the file, as
+narrow as can be, which states which one is wrong. If the manual does not cover
+the point, the answer goes into the manual, with a conformance case. An entry
+which the report marks `unused` is removed once its reason is gone.
 
 ### Example expectation files
 
@@ -2314,8 +2320,8 @@ it was written: a later change of syntax or wording does not update it.
 
 Each file states its own removal date on its first line, as a comment, which
 all three formats allow (each ignores lines whose first non-blank character
-is `#`). The rest of the comment at its top says what change it is for and
-how it was run:
+is `#`). The rest of the comment at its top states what change it is for and how
+it was run:
 
 ```
 # Remove after 2026-12-11.

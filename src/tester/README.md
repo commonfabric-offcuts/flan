@@ -153,15 +153,16 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `build/generate-unicode.js`: writes the library's Unicode data, and Unicode's
   test of grapheme clusters for the unit tests, as modules in the built trees;
   `scripts/dev-build` runs it.
-* `lint/check-unicode-data.js`: makes that check; `scripts/dev-lint` runs it.
+* `lint/check-unicode-data.js`: makes the check which `UnicodeDataDir.js`
+  (above) has; `scripts/dev-lint` runs it.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
   * `check-reference.js`: the reference can be made from the doc comments of the
     system Flan modules and skeletons, and each skeleton declares what is built
     in (see `reference/` below, whose reading makes the checks).
-  * `check-docs.js`: the manual restates code exactly where it quotes it:
-    the two default palette texts in `DefaultPalette.js` must appear verbatim
-    in `src/flan-system/core/tty.flan`, and the reserved words of
+  * `check-docs.js`: wherever the manual quotes code, the quotation is exact:
+    the two default palette texts in `DefaultPalette.js` must appear verbatim in
+    `src/flan-system/core/tty.flan`, and the reserved words of
     `ReservedWords.js` must be those of `docs/flan/grammar.md`'s
     table; and the version of Unicode which the manual states must be that of
     the data in `src/vendor/unicode/`.
@@ -193,29 +194,30 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   reference are made from it (see `site/`), and the documentation checks use it:
   the reading checks the docs and the skeletons, and the links and the examples
   in the docs are checked at their places in their files. All of it is
-  runtime-neutral but for what touches files:
+  runtime-neutral, except for what touches files:
   * Reading: `ProjectReader.js` (Node) finds the modules, the skeletons, and what
     is built in. `NamespaceReader.js` reads a source's module, its skeleton, or
     both, and the skeletons of its classes, into the model, and checks that each
     member is in one of them. `ModuleReader.js` reads the AST of one file, and
-    checks that its docs are all there (`ReferenceProblems.js` is the error the
-    two throw if not). `GuardTypes.js` works out the type which a guard stands
-    for, and `ModuleText.js` has the text of a node. `SkeletonChecker.js` checks a
-    skeleton's form, and what it declares against what is built in, with
-    `ConstChecker.js` for a constant, over `GuardValues.js` (the guards as
-    values, to ask what they accept) and `RecordFields.js` (the fields of a
-    record which a doc lists); `ClassSkeletonChecker.js` for a class; and
-    `SkeletonUtil.js` for what they share. `BuiltInClasses.js` reads the facts
-    of the built-in classes from the library, each a `BuiltInClass.js`.
+    checks that none of its docs is missing (`ReferenceProblems.js` is the error
+    which these two readers throw for a failed check). `GuardTypes.js` works out
+    the type which a guard stands for, and `ModuleText.js` has the text of a
+    node. `SkeletonChecker.js` checks a skeleton's form, and what it declares
+    against what is built in, with `ConstChecker.js` for a constant, over
+    `GuardValues.js` (the guards as values, to ask what they accept) and
+    `RecordFields.js` (the fields of a record which a doc lists);
+    `ClassSkeletonChecker.js` for a class; and `SkeletonUtil.js` for what they
+    share. `BuiltInClasses.js` reads the facts of the built-in classes from the
+    library, each a `BuiltInClass.js`.
   * The model: `ReferenceNamespace.js`, which has the module's exports, each a
     `ReferenceFunction.js` (with its `ReferenceArg.js`s) or a
     `ReferenceConst.js`, and the source's classes, each a `ReferenceClass.js`.
-    It has nothing of the layout. Over it are `NameOrder.js` (the order of
-    names), `SignatureText.js` (the text of a signature), `MethodName.js` (how a
-    method's name is written), `PageOutline.js` (the sections and the entries of
-    a page, with their anchors), `DocText.js` (a doc's description and its
-    examples), and `DocCommentFile.js` (the docs, each as Markdown at its place
-    in its `.flan` file).
+    The model has nothing about the layout. These work from it: `NameOrder.js`
+    (the order of names), `SignatureText.js` (the text of a signature),
+    `MethodName.js` (how a method's name is written), `PageOutline.js` (the
+    sections and the entries of a page, with their anchors), `DocText.js` (a
+    doc's description and its examples), and `DocCommentFile.js` (the docs, each
+    as Markdown at its place in its `.flan` file).
 
   The unit tests of the reading are in the library tree: `ModuleReader.test.js`,
   `SkeletonChecker.test.js`, `ConstChecker.test.js`,
@@ -234,12 +236,13 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `site/`: builds the manual and the reference as a static HTML site, which
   `scripts/dev-build-site` runs (see "Building the manual as a site" in
   `docs/development/building.md`). `build-site.js` (Node) is the command. It
-  works in two steps, with a document tree between them, all of it
-  runtime-neutral but for what runs a program or touches files:
-  * The tree: `SiteDoc.js`, a page, with its place on the site and what it is
-    made from, is of `DocNode.js`s, whose header has the types of node. A block
-    of code is in `CodePart.js`s, which tell what a person types from what a
-    command writes.
+  works in two steps, with a document tree between them. All of it is
+  runtime-neutral, except for what runs a program or touches files:
+  * The tree: a `SiteDoc.js` is a page, with its place on the site and what it
+    is made from, and its content is a tree of `DocNode.js`s. The header of
+    `DocNode.js` lists the types of node. A block of code is made of
+    `CodePart.js`s, which distinguish what a person types from what a command
+    writes.
   * Reading Markdown: `MarkdownReader.js` reads a `MarkdownDoc`, all of a file or
     a part of one, into nodes. It is the only part which has to do with Markdown,
     and the only one which uses the Markdown library.
@@ -258,11 +261,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
       `docs/flan/errors.md`, in place of the paragraph which links to
       them on the site. `ErrorCatalogReader.js` (Node) loads the two from the
       built JS tree. The docs lint checks the entries' links and examples by it.
-  * The style demos: `StyleDemo.js` (Node) runs the built `fvi` on each demo
-    which a page links to as nothing but a link, in each default palette, and
-    `AnsiText.js` makes HTML of the colored text it writes, by `SgrState.js`
-    (the style which SGR sequences set) and `XtermColors.js` (the xterm color
-    table). `docs/render-ansi-png.js` uses `AnsiText.js` too.
+  * The style demos: `StyleDemo.js` (Node) runs the built `fvi`, in each default
+    palette, on each demo which a page has as a paragraph with nothing but a
+    link, and `AnsiText.js` makes HTML of the colored text it writes, with
+    `SgrState.js` (the style which SGR sequences set) and `XtermColors.js` (the
+    xterm color table). `docs/render-ansi-png.js` uses `AnsiText.js` too.
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole
     page. `SitePaths.js` finds where a link leads, on the site or on GitHub,
     over `RelativeLink.js`, and `SiteNav.js` makes the navigation and the order

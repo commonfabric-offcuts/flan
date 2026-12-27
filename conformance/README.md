@@ -11,11 +11,12 @@ Every case is for every implementation. Nothing marks a case or a command as one
 implementation's own, and a run skips a command only where the implementation
 has no `flan` to run (see [the harness](#the-harness)), or, in the [in-process
 run](#the-in-process-run), where the command is not of the shape that run reads.
-So a case pins only what the manual requires of every implementation. What the
-manual leaves to each, such as the figures of `core:implementation` which are an
-implementation's own (see the manual's
-[limits](../docs/limits.md#limits-of-this-implementation)), a case pins
-by its kind at most, and an implementation's own tests pin the rest.
+So a case checks only what the manual requires of every implementation. The
+manual leaves some things to each implementation, such as the figures of
+`core:implementation` which are an implementation's own (see the manual's
+[limits](../docs/limits.md#limits-of-this-implementation)). A case checks at
+most what kind of value such a thing is, and an implementation's own tests check
+the rest.
 
 ## Layout
 
@@ -42,8 +43,8 @@ The top level groups the areas by what their cases are mostly about:
 * `flan/` holds the areas for Flan: the language itself, such as the
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), every value's class and the
-  class tree (`flan/classes/`), how `as` and `instanceof` stand beside each
-  other and other operators (`flan/coercion/coercion-cluster/`), the
+  class tree (`flan/classes/`), how `as` and `instanceof` are combined with each
+  other and with other operators (`flan/coercion/coercion-cluster/`), the
   streams and their
   printing (`flan/streams/`), terminal palettes, `core.tty`
   (`flan/coreTty/`), the system Flan modules' functions
@@ -146,10 +147,10 @@ before running a case, with a message naming the file:
 fval1/types/array/notes.txt: Not where a file of a case may be: expected <area>/<area>-<what>.case.txt or <area>/<area>-<what>/main.case.txt for a case file, or <area>/<area>-<what>/<name> for another file of the case, with <area> a lowerCamel directory holding no other area.
 ```
 
-Two things are passed over, since a person at work leaves them without meaning
-to: a file named `.DS_Store`, in any directory, which the macOS Finder makes;
-and an empty directory, which Git does not record. Anything which is neither a
-directory nor a regular file, such as a symbolic link, is an error.
+Two things are ignored, since people leave them there without meaning to: a file
+named `.DS_Store`, in any directory, which the macOS Finder makes; and an empty
+directory, which Git does not record. Anything which is neither a directory nor
+a regular file, such as a symbolic link, is an error.
 
 ## Case files
 
@@ -170,7 +171,7 @@ header, or a remark introducing a section) is bracketed by a line holding just
 
 The Flan of a case, in its command lines and its `.flan` files, follows the
 manual's [style guide](../docs/flan/style.md), as the
-[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say. A
+[Flan coding guidelines](../docs/development/coding-guidelines/flan.md) state. A
 longer program in a `.flan` file need not follow it in everything, but it is
 spaced and wrapped as real code is: a blank line between its parts, lines of at
 most 80 columns, and a long text which it compares with written as a multi-line
@@ -231,10 +232,10 @@ section or is in the case directory:
 </pre>
 
 A `values` section gives its content as a sequence of values in the value
-syntax, each a `blob` or a `string`, concatenated: the bytes as they are, a
-string as its UTF-8 encoding. This is how a case states input which is not
-text, such as a byte-order mark or an invalid UTF-8 sequence, in FVAL1's
-own syntax. The harness decodes these sections with its own
+syntax, each a `blob` or a `string`. The content is all of them concatenated, a
+`blob` as its bytes, and a `string` as its UTF-8 encoding. This is how a case
+states input which is not text, such as a byte-order mark or an invalid UTF-8
+sequence, in FVAL1's own syntax. The harness decodes these sections with its own
 parser of FVAL1, so a few trivial `values` cases come early in
 the suite, as a preflight of that parser.
 
@@ -254,7 +255,8 @@ as a malformed case file is:
 * Each file's name is one that a file section may have, and ends with one of the
   suffixes above. It may not be the name of a file section of the case file too,
   or differ from one only by case.
-* Each file is valid UTF-8. Bytes which are not are given by a `values` section.
+* Each file is valid UTF-8. Bytes which are not valid UTF-8 are given by a
+  `values` section.
 * Each file's text is one which an editor leaves as it is when it saves the
   file, and which it shows in full. So a text is given by a file section instead
   if it:
@@ -445,18 +447,18 @@ language must implement alike:
   output in FVAL1's own string form (`\e` for an escape
   character).
 * The command line's environment holds only `PATH` (the harness's
-  directory, then the runner's own) and `HOME` (the working directory). So
-  the developer's terminal never leaks into the suite: a case that needs
-  `TERM` or `COLORTERM` sets it on its own command line, as
-  `TERM=xterm-256color fvi ...`. A program's `env` has a few more, which
-  vary from one run or host to another, so that no case depends on them:
-  `bash` gives what it runs `PWD`, `SHLVL`, and `_`, as it always does, and
-  on macOS the process has `__CF_USER_TEXT_ENCODING` too (see [`args`,
-  `argv`, and `env`](../docs/flan/grant.md#from-the-command-line)).
+  directory, then the runner's own) and `HOME` (the working directory). So the
+  developer's terminal never affects the suite: a case that needs `TERM` or
+  `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi ...`.
+  A program's `env` has a few more, which vary from one run or host to another,
+  so that no case depends on them: `bash` gives what it runs `PWD`, `SHLVL`, and
+  `_`, as it always does, and on macOS the process has `__CF_USER_TEXT_ENCODING`
+  too (see [`args`, `argv`, and
+  `env`](../docs/flan/grant.md#from-the-command-line)).
 * The command line runs in a session of its own (`setsid()`), so with no
-  controlling terminal, and with stdin empty: so a program's `terminal` is
-  never present (`terminal.isPresent` is `false`), wherever the suite is
-  run from, but for what `session` runs.
+  controlling terminal, and with stdin empty. So wherever the suite is run from,
+  a program's `terminal` is never present (`terminal.isPresent` is `false`),
+  except in what `session` runs.
 * Stdout and stderr are compared bytewise with the expectations (stdout as
   a string value after `| quote`, as described above), and the status with
   the `exit` line (0 when there is none). A case is identified in a report
@@ -473,8 +475,8 @@ session <i>command</i> [<i>argument</i> ...] -- <i>step</i> ...
 
 It runs the command at a pseudo-terminal of its own, 80 columns by 24 rows, does
 the steps, and waits for the command to end. Then it writes what the terminal
-shows, from the first prompt on, and exits with the command's status, or for one
-which a signal ended, with 128 and the signal's number, as a shell does.
+shows, from the first prompt on, and exits with the command's status, or, if a
+signal ended the command, with 128 plus the signal's number, as a shell does.
 
 <!-- examples: skip: case-file syntax, not a terminal session -->
 ```console
@@ -493,7 +495,7 @@ Each step is one argument:
   `Left`, `Right`, `Up`, `Down`, `Home`, `End`, <code>Ctrl-<i>X</i></code>, or
   <code>Opt-<i>X</i></code>, with _X_ an uppercase ASCII letter.
 * The name of a signal, such as `SIGTERM`, sends it to the command. It must come
-  at a new prompt, or after one of the next two.
+  at a new prompt, or after a step of one of the next two kinds.
 * <code>Line:<i>text</i></code> waits until a line which the entry has written,
   and ended, is exactly the text.
 * <code>At:<i>text</i></code> waits until the cursor is at the end of a line which
@@ -504,26 +506,27 @@ Each step is one argument:
 After `Enter`, `Ctrl-C`, or a signal, the next step waits for a new prompt, `> `
 with nothing after it, unless it is a `Line:`. Nothing else is waited for, and
 nothing ever waits for a length of time, which would fail now and then on a slow
-machine. So a case says itself what else it depends on:
+machine. So a case has to state what else it depends on:
 
 * Before a `Ctrl-C` in an entry which is running, the entry writes a line, and a
   `Line:` waits for it. Otherwise, the `Ctrl-C` could come before the entry
   runs.
-* What is typed is drawn in the session's own time. That matters only to a key
-  which leaves what is drawn behind (`Ctrl-L`, or with `TERM=dumb`, `Ctrl-C`), so
-  an `At:` comes before one, and after a `Ctrl-L`.
+* The session draws what is typed some time after it is typed. That matters only
+  to a key after which what is already drawn stays as it is (`Ctrl-L`, or with
+  `TERM=dumb`, `Ctrl-C`). So an `At:` comes before such a key, and after a
+  `Ctrl-L`.
 * The steps end the session.
 
-What the terminal shows is its text alone, as someone would read it: the rows,
-those which have scrolled off or been cleared included, without color, and
-without the spaces at the end of each. So a case does not depend on how an
-implementation draws. `session` knows the few control sequences which the
+What the terminal shows is only its text, as someone would read it: the rows,
+including those which have scrolled off or been cleared, without color, and
+without the spaces at the end of each row. So a case does not depend on how an
+implementation draws. `session` handles only the few control sequences which the
 sessions here write, and only ASCII characters.
 
-If something else goes wrong, `session` says what on stderr, and exits with
-status 125: a step waits for what does not come within 50 seconds in all, the
-command ends before the steps do or writes what `session` cannot show, or the
-command leaves the terminal in another mode than it found it in.
+In any of these cases, `session` writes what went wrong to stderr, and exits
+with status 125: a step waits for what does not come within 50 seconds in all;
+the command ends before the steps do; the command writes what `session` cannot
+show; or the command leaves the terminal in another mode than it found it in.
 
 `TERM` is `xterm-256color` unless the command line sets it. A case gives `flan`
 the option `--tty=none`, since the session otherwise asks the terminal for its
@@ -700,12 +703,12 @@ top-level tag is a `labs` pickle type, an unknown tag here. Also skipped, and
 listed as `AHEAD-OF-SPEC` with its reason: an entry on the converter's
 ahead-of-spec allowance, a list of `refused` entries, by name, that `fvi`
 deliberately reads without an error, because it implements a rule before the
-`labs` specification does. The list is empty while the two agree, and is pruned
-when the specification lands; an entry on it that the fixture does not have or
-does not mark `refused`, or that `fvi` reports an error for after all, is a
-finding. Any other `refused` entry that `fvi` reads without an error is a
-finding, and the converter exits with status 1. The re-encode step is likewise
-checked at generation time: where the reference implementation writes a
+`labs` specification does. The list is empty while the two agree, and an entry
+is removed once the specification has the rule; an entry on it that the fixture
+does not have or does not mark `refused`, or that `fvi` reports an error for
+after all, is a finding. Any other `refused` entry that `fvi` reads without an
+error is a finding, and the converter exits with status 1. The re-encode step is
+likewise checked at generation time: where the reference implementation writes a
 different text and the top-level tag is a `labs` pickle type (whose state the
 format normalizes, writing `null` for an `Error@1` name the text omits), the
 re-encode command is left out with a note; any other difference is a finding.
@@ -714,10 +717,10 @@ re-encode command is left out with a note; any other difference is a finding.
 
 The cases under `labs/hashFixture/` are generated from the `labs` project's
 hash conformance fixture, a copy of which is kept as `labs/hash-fixture.json`,
-by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
-edit, as for `labs/fvj1Fixture/` (see there for how). The fixture states,
-per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
-the string form); the converter writes one case per entry,
+by `src/tester/conformance/import-hash-fixture.js`. Regenerate them rather than
+editing them, as for `labs/fvj1Fixture/` (that section states how). The fixture
+states, per entry, an FVJ1 text and its `fid1` hash (the byte stream, the
+digest, and the string form); the converter writes one case per entry,
 <code>hashFixture-<i>N</i></code>, numbered in the fixture's order among the
 entries written, with the text as a `value.fvj1` section and a command reading
 it as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
