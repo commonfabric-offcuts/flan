@@ -26,8 +26,8 @@ The facts about the output are `facts`:
   `COLORTERM`, and `NO_COLOR` are read; absent for no variables.
 * `background`: the terminal's background color, as a string `"#rrggbb"`,
   absent when it is not known. The caller asks the terminal for it only when
-  [`needsBackground()`](#needsbackground) says so, since asking takes the user's
-  typing for a moment.
+  [`needsBackground()`](#needsbackground) gives `true`, since asking interferes
+  with the user's typing for a moment.
 ---
 
 import { exact, oneOf, union } from core:guards
@@ -222,9 +222,10 @@ export fn needsBackground(tty :: Record, facts :: Record) :: Boolean => (
 The color mode, which of the default palettes the output is colored by. It is
 `@none` when the output is not colored, which [`depthOf()`](#depthof) decides.
 Otherwise, it is the `colorMode` option when that is `@light` or `@dark`. For
-`@auto`, it is the judgment of the terminal's background color by its luma, as
-`core:tty`'s [`modeOf()`](./core/tty.flan#light-or-dark) makes
-it, when the background is [needed](#needsbackground) and known, else `@light`.
+`@auto`, it is the mode which `core:tty`'s
+[`modeOf()`](./core/tty.flan#light-or-dark) gives for the terminal's background
+color, when that is [needed](#needsbackground) and known, and otherwise
+`@light`.
 
 * args:
   * tty: The tty options, as described at the top.

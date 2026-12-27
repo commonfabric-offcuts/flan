@@ -1,7 +1,7 @@
 ---
-The `--tty` option of `fvi` and `flan`: the check of its record, and the
-palette which it and the facts about an output come to. What the option takes is
-in the manual's page on [terminal
+The `--tty` option of `fvi` and `flan`: the check of its record, and the palette
+which follows from it and the facts about an output. What the option takes is in
+the manual's page on [terminal
 output](../../docs/tools/terminal-output.md#the---tty-option).
 
 `tty`, the options, is the record which [`optionsOf()`](#optionsof) gives, and
@@ -40,8 +40,8 @@ The keys of the option's record.
 const KEYS = [@color, @colorMode, @paletteOverrides, @width]
 
 ---
-What `--tty=none` comes to: every output is treated as not a terminal, with no
-color and no layout.
+The options which `--tty=none` stands for: every output is treated as not a
+terminal, with no color and no layout.
 ---
 export const NOT_TERMINAL = { color: @none, notTerminal: true, width: @none }
 
@@ -336,9 +336,9 @@ fn paletteFor(tty :: Record, mode :: Mode, depth :: Symbol) :: Record {
 }
 
 ---
-The palette which what is printed to an output is styled by. Whether the facts
-need the terminal's background color, for the color mode, is for `ttyPolicy`'s
-[`needsBackground()`](./ttyPolicy.flan) to say.
+The palette which styles what is printed to an output. `ttyPolicy`'s
+[`needsBackground()`](./ttyPolicy.flan) tells whether the facts need the
+terminal's background color, for the color mode.
 
 * args:
   * tty: The options.
@@ -354,8 +354,8 @@ export fn paletteOf(tty :: Record, facts :: Record) :: ?Record {
 }
 
 ---
-How what a program prints to one of its streams is styled and laid out where
-the program does not say.
+How what a program prints to one of its streams is styled and laid out, where
+the program does not specify it.
 
 * args:
   * tty: The options.
@@ -363,9 +363,9 @@ the program does not say.
   * isKnown: Whether the terminal has been asked for its background color. If
     it has, the facts have the `background`, if there was an answer.
 * returns: A record of the `width`, an `int` or `@none`, and, if what is printed
-  is colored, `palettes`: a record from a color mode to its palette. It has the
-  one mode which the output has, or both if that is for the terminal's
-  background to say, and it has not been asked.
+  is colored, `palettes`: a record from a color mode to its palette. It has just
+  the output's mode, or it has both modes, if the mode depends on the terminal's
+  background and the terminal has not been asked for that.
 ---
 export fn streamDefaultsOf(
   tty :: Record,

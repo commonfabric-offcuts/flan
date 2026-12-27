@@ -121,8 +121,8 @@ fn main(grant :: Record) :: Object {
 
   ---
   Writes an error message to `stderr`, and exits with a status. If the user's
-  program has closed `stderr`, which is this program's too, the message has
-  nowhere to go.
+  program has closed `stderr`, which is this program's too, the message is not
+  written.
 
   * args:
     * line: The message's line, or lines, without the last newline.
@@ -413,10 +413,10 @@ fn main(grant :: Record) :: Object {
     }
 
     ---
-    Settles how the results are written, and how what the program prints is, by
-    the options and by where each goes, failing for a palette which cannot be
-    drawn on the results' output, which is a usage error. The terminal is asked
-    for its background color if the results' palette needs it.
+    Settles how the results are written, and how what the program prints is
+    styled, by the options and by where each goes. It fails with a usage error
+    for a palette which cannot be drawn on the results' output. The terminal is
+    asked for its background color if the results' palette needs it.
 
     * args:
       * resultFile: The stream which the results are written to.
@@ -478,10 +478,11 @@ fn main(grant :: Record) :: Object {
     }
 
     ---
-    Reports an error the user's program raised as it ran, which ends the run:
-    the vat's ending by its `exit` as its status, and any other as the line
-    for it, with the status `1`. Whether the vat has ended is asked of the vat,
-    since a program may throw any problem, that of a vat's ending included.
+    Reports an error the user's program raised at run time, and ends the run. If
+    the vat ended by its `exit`, we exit with its status. For any other error,
+    we write the line for it, and exit with the status `1`. We ask the vat
+    whether it has ended, since a program may throw any problem, that of a vat's
+    ending included.
 
     * args:
       * vat: Its vat.
@@ -520,11 +521,11 @@ fn main(grant :: Record) :: Object {
     }
 
     ---
-    Reads a source's values, and runs the user's program against each, as
-    it is read; reporting an error in reading, the line for it after the
-    source's name (or as it is, for one located in the source already), with
-    the status `1`. Stdin, which the user's program shares, is closed once
-    read to its end, as a file is.
+    Reads a source's values, and runs the user's program against each, as it is
+    read. For an error in reading, we write the line for it, and exit with the
+    status `1`. The line has the source's name before the message, unless the
+    error is located in the source already. Stdin, which the user's program
+    shares, is closed once read to its end, as a file is.
 
     * args:
       * vat: The user's program's vat.
