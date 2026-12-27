@@ -3577,9 +3577,7 @@ mod tests {
                 .message()
                 .as_ref()
                 .and_then(FlanStringAtom::as_ascii),
-            Some(
-                "Cannot use the `stack` of a `throw`: it has a hole at index 0."
-            )
+            Some("Cannot use the `stack` of a `throw`: it has a hole at index 0.")
         );
         let throw_kw = RuntimeError::try_new(Problem::ThrowKeywordUnknown {
             keys: vec![FlanStringAtom::from("foo")],
