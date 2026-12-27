@@ -3919,6 +3919,11 @@ export class Box {
             (
                 "export const X = 1",
                 ParseMode::Program,
+                "Cannot use `export` in a program; this text is a module's, to be imported by a program.",
+            ),
+            (
+                "fn f() { export const X = 1 }",
+                ParseMode::Module,
                 "Cannot use `export` except at the top level of a module.",
             ),
             (

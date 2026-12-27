@@ -7,7 +7,7 @@
 $ flan --eval 'export const a = 1'
 --
 stderr:
-(program):1:1: Cannot use `export` except at the top level of a module.
+(program):1:1: Cannot use `export` in a program; this text is a module's, to be imported by a program.
 --
 exit 1
 

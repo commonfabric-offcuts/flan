@@ -40,41 +40,44 @@ const ioOf = (files, currentDirectory = '/home/x') => ({
 
 describe('name', () => {
   test.each`
-    current      | program               | root           | name
-    ${'/a'}      | ${'p.flan'}           | ${'.'}         | ${'p'}
-    ${'/a'}      | ${'tools/gen.flan'}   | ${'..'}        | ${'tools.gen'}
-    ${'/a/tools'} | ${'gen.flan'}        | ${'..'}        | ${'tools.gen'}
-    ${'/a/b'}    | ${'../tools/gen.flan'} | ${'../'}     | ${'tools.gen'}
-    ${'/z'}      | ${'/a/tools/gen.flan'} | ${'.//..'}   | ${'tools.gen'}
-    ${'/a'}      | ${'gen'}              | ${'.'}         | ${'gen'}
-    ${'/a'}      | ${'tools/gen.flan'}   | ${'/a'}        | ${'tools.gen'}
-    ${'/z'}      | ${'/a/tools/gen.flan'} | ${'/a/b/../'} | ${'tools.gen'}
-    ${'/a'}      | ${'gen.flan'}         | ${'/'}         | ${'a.gen'}
-    ${'/a'}      | ${'gen.fval1'}        | ${'./x/..'}    | ${'gen'}
-    ${'/a'}      | ${'gen.fval1'}        | ${'\ud800/..'} | ${'gen'}
-  `('is `$name` for `$program` in `$current` with the root `$root`', ({ current, program, root, name }) => {
+    current       | program                | root           | name           | directory
+    ${'/a'}       | ${'p.flan'}            | ${'.'}         | ${'p'}         | ${''}
+    ${'/a'}       | ${'tools/gen.flan'}    | ${'..'}        | ${'tools.gen'} | ${'tools'}
+    ${'/a/tools'} | ${'gen.flan'}          | ${'..'}        | ${'tools.gen'} | ${'tools'}
+    ${'/a/b'}     | ${'../tools/gen.flan'} | ${'../'}       | ${'tools.gen'} | ${'tools'}
+    ${'/z'}       | ${'/a/tools/gen.flan'} | ${'.//..'}     | ${'tools.gen'} | ${'tools'}
+    ${'/a'}       | ${'gen'}               | ${'.'}         | ${'gen'}       | ${''}
+    ${'/a'}       | ${'tools/gen.flan'}    | ${'/a'}        | ${'tools.gen'} | ${'tools'}
+    ${'/z'}       | ${'/a/tools/gen.flan'} | ${'/a/b/../'}  | ${'tools.gen'} | ${'tools'}
+    ${'/a/b'}     | ${'gen.flan'}          | ${'/'}         | ${'a.b.gen'}   | ${'a.b'}
+    ${'/a'}       | ${'gen.fval1'}         | ${'./x/..'}    | ${'gen'}       | ${''}
+    ${'/a'}       | ${'gen.fval1'}         | ${'\ud800/..'} | ${'gen'}       | ${''}
+    ${'/a'}       | ${'b/my-p.flan'}       | ${'..'}        | ${null}        | ${'b'}
+    ${'/a'}       | ${'a.b.flan'}          | ${'.'}         | ${null}        | ${''}
+    ${'/a'}       | ${'.flan'}             | ${'.'}         | ${null}        | ${''}
+  `('is `$name` for `$program` in `$current` with the root `$root`, and its directory\'s is `$directory`', ({ current, program, root, name, directory }) => {
     const project = new ProjectFiles(ioOf({}, current), program, root);
 
     expect(project.name).toBe(name);
-    expect(project.whyNoName).toBeNull();
+    expect(project.directory).toBe(directory);
+    expect(project.whyNoDirectory).toBeNull();
   });
 
   test.each`
-    program             | root       | why
-    ${'x/y/p.flan'}     | ${'../other'} | ${'its file is not below the `root`'}
-    ${'p.flan'}         | ${'/lib'}  | ${'its file is not below the `root`'}
-    ${'p.flan'}         | ${'lib'}   | ${'its file is not below the `root`'}
-    ${'lib.flan'}       | ${'lib'}   | ${'its file is not below the `root`'}
-    ${'p.flan'}         | ${'p.flan'} | ${'its file is not below the `root`'}
-    ${'my-p.flan'}      | ${'.'}     | ${'its path from the `root`, `my-p.flan`, is not one of identifiers'}
-    ${'a.b.flan'}       | ${'.'}     | ${'its path from the `root`, `a.b.flan`, is not one of identifiers'}
-    ${'.flan'}          | ${'.'}     | ${'its path from the `root`, `.flan`, is not one of identifiers'}
-    ${'1/p.flan'}       | ${'..'}    | ${'its path from the `root`, `1/p.flan`, is not one of identifiers'}
-  `('is `null` for `$program` with the root `$root`', ({ program, root, why }) => {
+    program                | root        | why
+    ${'x/y/p.flan'}        | ${'../other'} | ${'its file is not below the `root`'}
+    ${'p.flan'}            | ${'/lib'}   | ${'its file is not below the `root`'}
+    ${'p.flan'}            | ${'lib'}    | ${'its file is not below the `root`'}
+    ${'lib.flan'}          | ${'lib'}    | ${'its file is not below the `root`'}
+    ${'p.flan'}            | ${'p.flan'} | ${'its file is not below the `root`'}
+    ${'1/p.flan'}          | ${'..'}     | ${'its path from the `root`, `1`, is not one of identifiers'}
+    ${'a/my-tools/p.flan'} | ${'../..'}  | ${'its path from the `root`, `a/my-tools`, is not one of identifiers'}
+  `('is `null` for `$program` with the root `$root`, as its directory\'s is', ({ program, root, why }) => {
     const project = new ProjectFiles(ioOf({}), program, root);
 
     expect(project.name).toBeNull();
-    expect(project.whyNoName).toBe(why);
+    expect(project.directory).toBeNull();
+    expect(project.whyNoDirectory).toBe(why);
   });
 });
 

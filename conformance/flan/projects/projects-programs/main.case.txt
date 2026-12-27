@@ -119,63 +119,63 @@ $ flan --debug-ast declares.fval1
 $ flan --eval 'project { root: "." }; 1'
 --
 stderr:
-(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+(program):1:1: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan --debug-ast --eval 'project { root: "." }; 1'
 --
 stderr:
-(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+(program):1:1: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan --eval "$(cat declares.fval1)"
 --
 stderr:
-(program): At `project`: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+(program): At `project`: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan - < declares.flan
 --
 stderr:
-(stdin):5:1: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+(stdin):5:1: Cannot declare a project in a program read from stdin: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan --debug-ast - < declares.flan
 --
 stderr:
-(stdin):5:1: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+(stdin):5:1: Cannot declare a project in a program read from stdin: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan - < declares.fval1
 --
 stderr:
-(stdin): At `project`: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+(stdin): At `project`: Cannot declare a project in a program read from stdin: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan --debug-ast --eval "$(cat declares.fval1)"
 --
 stderr:
-(program): At `project`: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+(program): At `project`: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ flan --debug-ast - < declares.fval1
 --
 stderr:
-(stdin): At `project`: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+(stdin): At `project`: Cannot declare a project in a program read from stdin: only a program which `flan` runs from a file can declare one.
 --
 exit 1
 
 $ session flan --tty=none -- 'project { root: "." }' Enter 'project = 1' Enter Ctrl-D
 > project { root: "." }
-(entry #1):1:1: Cannot declare a project in an interactive session: a project's
-`root` is relative to the program's file, and there is none.
+(entry #1):1:1: Cannot declare a project in an interactive session: only a progr
+am which `flan` runs from a file can declare one.
 > project = 1
 (entry #2):1:1: Cannot use `project` as a name: it is a reserved word.
 >

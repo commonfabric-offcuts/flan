@@ -443,15 +443,25 @@ describe('FlanParser', () => {
       });
     });
 
-    test('`export` is a syntax error in any other parse', () => {
+    test('`export` is a syntax error in a program', () => {
       for (const parse of [
         (/** @type {string} */ t) => FlanParser.parseProgram(t),
-        (/** @type {string} */ t) => FlanParser.parseBlock(t),
+        (/** @type {string} */ t) => FlanParser.parseExpressionProgram(t),
         (/** @type {string} */ t) => FlanParser.parseTopLevelProgram(t),
         (/** @type {string} */ t) => FlanParser.parseEvalProgram(t)
       ]) {
         expect(() => parse('export const a = 1')).toThrow(
-          'Cannot use `export` except at the top level of a module');
+          'Cannot use `export` in a program; this text is a module\'s, to be imported by a program.');
+      }
+    });
+
+    test('`export` is a syntax error in a part of a program', () => {
+      for (const parse of [
+        (/** @type {string} */ t) => FlanParser.parseBlock(t),
+        (/** @type {string} */ t) => FlanParser.parseReplEntry(t)
+      ]) {
+        expect(() => parse('export const a = 1')).toThrow(
+          'Cannot use `export` except at the top level of a module.');
       }
     });
   });

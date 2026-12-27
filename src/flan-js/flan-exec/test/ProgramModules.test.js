@@ -9,17 +9,19 @@ import { FlanParser } from '@this/flan-parse';
  * Makes a project whose modules' texts are in no file.
  *
  * @param {Record<string, string>} texts The texts, by name.
- * @param {?string} [name] The program's name, or `null` for none.
+ * @param {?string} [directory] The name of the program's directory, or `null`
+ *   for none.
  * @returns {*} The project, and `asked`, the names which it has been asked for.
  */
-function projectOf(texts, name = 'main') {
+function projectOf(texts, directory = 'dir') {
   const asked = [];
 
   return {
     asked,
-    name,
-    whyNoName: (name === null) ? 'the test says so' : null,
-    texts:     {
+    directory,
+    name:           (directory === null) ? null : 'dir.main',
+    whyNoDirectory: (directory === null) ? 'the test says so' : null,
+    texts:          {
       textElseNull: (which) => {
         asked.push(which);
         return texts[which] ?? null;
@@ -62,15 +64,16 @@ function run(text, project) {
 describe('a program with modules', () => {
   test('gets what they export, whatever their texts come from', () => {
     const project = projectOf({
-      'a':        'import { y } from this:b\nexport const x = y + 1',
-      'a.b':      'export const y = 1',
-      'main.sub': 'import n from project:a\nexport fn f() => n.x + 1'
+      'a':       'import { y } from this:b.c\nexport const x = y + 1',
+      'b.c':     'import { z } from this:d\nexport const y = z',
+      'b.d':     'export const z = 1',
+      'dir.sub': 'import n from project:a\nexport fn f() => n.x + 1'
     });
     const text = 'import { x } from project:a\nimport { f } from this:sub\n'
       + '=> [x, f()]';
 
     expect(run(text, project)).toStrictEqual([2n, 3n]);
-    expect(project.asked).toStrictEqual(['a', 'a.b', 'main.sub']);
+    expect(project.asked).toStrictEqual(['a', 'b.c', 'b.d', 'dir.sub']);
   });
 
   test('evaluates nothing as it is loaded', () => {
@@ -115,13 +118,13 @@ describe('the constructor', () => {
   test.each`
     what                           | text                                  | message
     ${'a module not there'}        | ${'import { x } from project:no'}     | ${'p@0+28: Cannot import from `project:no`: there is no `(no)`.'}
-    ${'a submodule not there'}     | ${'import { x } from this:no'}        | ${'p@0+25: Cannot import from `this:no` (`project:main.no`): there is no `(main.no)`.'}
+    ${'one by `this:` not there'}  | ${'import { x } from this:no'}        | ${'p@0+25: Cannot import from `this:no` (`project:dir.no`): there is no `(dir.no)`.'}
     ${'a name not exported'}       | ${'import { y: x } from project:a'}   | ${'Cannot import `y` from `project:a`: it has no `y`.'}
     ${'a namespace\'s, likewise'}  | ${'import n from project:a; const x = n.y'} | ${'Cannot import `n.y`: `project:a` has no `y`.'}
     ${'a cycle'}                   | ${'import { x } from project:c'}      | ${'project:d@0+30: Cannot import from `project:c`: that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
     ${'a cycle after others'}      | ${'import { x } from project:h'}      | ${'project:d@0+30: Cannot import from `project:c`: that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
-    ${'the program itself'}        | ${'import { x } from project:main'}   | ${'p@0+30: Cannot import from `project:main`: that is the program itself, and not a module.'}
-    ${'the program, by a module'}  | ${'import { x } from project:i'}      | ${'project:i@0+33: Cannot import from `project:main`: that is the program itself, and not a module.'}
+    ${'the program itself'}        | ${'import { x } from this:main'}      | ${'p@0+27: Cannot import from `this:main` (`project:dir.main`): that is the program itself, and not a module.'}
+    ${'the program, by a module'}  | ${'import { x } from project:i'}      | ${'project:i@0+37: Cannot import from `project:dir.main`: that is the program itself, and not a module.'}
     ${'a name which is unbound'}   | ${'import { x } from project:e'}      | ${'project:e@17+4: Unbound variable: `nope`.'}
     ${'a guard which is a `let`'}  | ${'import { x } from project:f'}      | ${'Cannot use `G` as a guard: it is a `let` variable.'}
     ${'an import of its own'}      | ${'import { x } from project:g'}      | ${'Cannot import from `sys:options`: no such source.'}
@@ -134,7 +137,7 @@ describe('the constructor', () => {
       f: 'let G = Int; G = Float; export const x :: G = 1',
       g: 'import { parse: x } from sys:options; export const y = x',
       h: 'import { x: y } from project:c\nexport const x = y',
-      i: 'import { x: y } from project:main\nexport const x = y'
+      i: 'import { x: y } from project:dir.main\nexport const x = y'
     });
 
     expect(() => load(`${text}\n=> x`, project)).toThrow(FlanRuntimeError);
@@ -159,9 +162,15 @@ describe('the constructor', () => {
       .toThrow('Cannot import from `project:a`: `(a)`: Cannot read: EIO.');
   });
 
-  test('throws for an import by `this:` in a program with no name', () => {
+  test('takes a name by `this:` from the root, for a program there', () => {
+    const project = projectOf({ a: 'export const x = 7' }, '');
+
+    expect(run('import { x } from this:a\n=> [x]', project)).toStrictEqual([7n]);
+  });
+
+  test('throws for an import by `this:` where the directory has no name', () => {
     expect(() => load('import { x } from this:a\n=> x', projectOf({}, null)))
-      .toThrow('Cannot import from `this:a`: the program has no name in its project, as the test says so.');
+      .toThrow('Cannot import from `this:a`: the program\'s directory has no name in its project, as the test says so.');
   });
 
   test('throws for an import from a module with no project', () => {

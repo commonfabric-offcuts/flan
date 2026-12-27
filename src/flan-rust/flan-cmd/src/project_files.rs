@@ -45,11 +45,11 @@ impl ProjectHost for ProjectFiles {
         } else {
             FlanString::from(&self.program_path[..directory_end]).join(root)
         };
-        // The program's name doesn't depend on which directory is the current one.
+        // The program's names don't depend on which directory is the current one.
         let current = std::env::current_dir()
             .map(|path| path.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let name = program_name(
+        let (name, directory) = program_names(
             &names_in(&current, &FlanString::from(self.program_path.as_str())),
             &names_in(&current, &root_path),
         );
@@ -60,6 +60,7 @@ impl ProjectHost for ProjectFiles {
                 root: root_path.join(&FlanString::from(separator)),
             }),
             name,
+            directory,
         })
     }
 }
@@ -95,32 +96,46 @@ fn names_in(current: &str, path: &FlanString) -> Vec<FlanStringAtom> {
     result
 }
 
-/// Gets the program's name in its project, from the names in the paths of its file
-/// and of the root, or why it has none, as the end of a sentence.
-fn program_name(file: &[FlanStringAtom], root: &[FlanStringAtom]) -> Result<String, String> {
+/// Gets the names in the project of the program, if it has one, and of its
+/// directory, or why that has none, as the end of a sentence; from the names in
+/// the paths of its file and of the root.
+fn program_names(
+    file: &[FlanStringAtom],
+    root: &[FlanStringAtom],
+) -> (Option<String>, Result<String, String>) {
     let below = file.strip_prefix(root).unwrap_or(&[]);
     let Some((last, directories)) = below.split_last() else {
-        return Err("its file is not below the `root`".to_string());
+        return (None, Err("its file is not below the `root`".to_string()));
     };
 
     // An identifier is of ASCII alone.
+    let name_of = |name: &str| is_identifier(name).then(|| name.to_string());
+    let names: Option<Vec<String>> = directories
+        .iter()
+        .map(|name| name.as_ascii().and_then(name_of))
+        .collect();
+    let Some(mut names) = names else {
+        let shown: Vec<String> = directories
+            .iter()
+            .map(|name| visible_of_string(name))
+            .collect();
+        let why = format!(
+            "its path from the `root`, `{}`, is not one of identifiers",
+            shown.join("/")
+        );
+        return (None, Err(why));
+    };
+
+    let directory = names.join(".");
     let stem = last.as_ascii().map(|last| match last.rfind('.') {
         Some(at) if at > 0 => &last[..at],
         _ => last,
     });
-    let names: Option<Vec<&str>> = directories
-        .iter()
-        .map(FlanStringAtom::as_ascii)
-        .chain([stem])
-        .map(|name| name.filter(|name| is_identifier(name)))
-        .collect();
-    names.map(|names| names.join(".")).ok_or_else(|| {
-        let shown: Vec<String> = below.iter().map(|name| visible_of_string(name)).collect();
-        format!(
-            "its path from the `root`, `{}`, is not one of identifiers",
-            shown.join("/")
-        )
-    })
+    let name = stem.and_then(name_of).map(|stem| {
+        names.push(stem);
+        names.join(".")
+    });
+    (name, Ok(directory))
 }
 
 /// The files of the modules below a root.
@@ -180,45 +195,74 @@ impl ModuleTexts for ModuleFiles {
 mod tests {
     use flan::util::FlanString;
 
-    use super::{names_in, program_name};
+    use super::{names_in, program_names};
 
-    fn name_of(current: &str, program: &str, root: &str) -> Result<String, String> {
-        program_name(
+    fn names_of(
+        current: &str,
+        program: &str,
+        root: &str,
+    ) -> (Option<String>, Result<String, String>) {
+        program_names(
             &names_in(current, &FlanString::from(program)),
             &names_in(current, &FlanString::from(root)),
         )
     }
 
     #[test]
-    fn names_a_program_by_its_path_from_the_root() {
-        let gen_name = Ok("tools.gen".to_string());
-        assert_eq!(name_of("/a", "tools/gen.flan", "tools/.."), gen_name);
-        assert_eq!(name_of("/a/tools", "gen.flan", ".."), gen_name);
-        assert_eq!(name_of("/", "/a/./tools//gen", "/a/tools/../"), gen_name);
-        assert_eq!(name_of("/a", "p.fval1", "."), Ok("p".to_string()));
-        assert_eq!(name_of("/a", "tools/gen.flan", "/a/"), gen_name);
-        assert_eq!(name_of("/a", "p.flan", "/"), Ok("a.p".to_string()));
-        assert_eq!(name_of("/", "../p.flan", ".."), Ok("p".to_string()));
-        let name = name_of("/", "/a/é/p.flan", "/a/é/\u{fffd}/..");
-        assert_eq!(name, Ok("p".to_string()));
+    fn names_a_program_and_its_directory_by_the_path_from_the_root() {
+        for (current, program, root, name, directory) in [
+            (
+                "/a",
+                "tools/gen.flan",
+                "tools/..",
+                Some("tools.gen"),
+                "tools",
+            ),
+            ("/a/tools", "gen.flan", "..", Some("tools.gen"), "tools"),
+            (
+                "/",
+                "/a/./tools//gen",
+                "/a/tools/../",
+                Some("tools.gen"),
+                "tools",
+            ),
+            ("/a", "p.fval1", ".", Some("p"), ""),
+            ("/a", "tools/gen.flan", "/a/", Some("tools.gen"), "tools"),
+            ("/a", "p.flan", "/", Some("a.p"), "a"),
+            ("/", "../p.flan", "..", Some("p"), ""),
+            ("/", "/a/é/p.flan", "/a/é/\u{fffd}/..", Some("p"), ""),
+            ("/a", "b/c/my-tool.flan", ".", None, "b.c"),
+            ("/a", "b/a.b.flan", ".", None, "b"),
+            ("/a", ".flan", ".", None, ""),
+            ("/a", "é.flan", ".", None, ""),
+        ] {
+            assert_eq!(
+                names_of(current, program, root),
+                (name.map(str::to_string), Ok(directory.to_string())),
+                "{program}"
+            );
+        }
     }
 
     #[test]
-    fn gives_why_a_program_has_no_name() {
+    fn gives_why_a_program_has_no_directory_in_its_project() {
         for (program, root) in [
             ("p.flan", "lib"),
             ("p.flan", "p.flan"),
             ("p.flan", "p"),
             ("x/y/p.flan", "x/y/../other"),
         ] {
-            let why = name_of("/a", program, root).expect_err(program);
+            let (name, directory) = names_of("/a", program, root);
+            assert_eq!(name, None);
+            let why = directory.expect_err(program);
             assert_eq!(why, "its file is not below the `root`");
         }
-        for program in ["my-tool.flan", "a.b.flan", ".flan", "1/p.flan", "é.flan"] {
-            let why = name_of("/a", program, ".").expect_err(program);
+        for directory in ["1", "a/my-tools", "é/a"] {
+            let (name, why) = names_of("/a", &format!("{directory}/p.flan"), ".");
+            assert_eq!(name, None);
             assert_eq!(
-                why,
-                format!("its path from the `root`, `{program}`, is not one of identifiers")
+                why.expect_err(directory),
+                format!("its path from the `root`, `{directory}`, is not one of identifiers")
             );
         }
     }

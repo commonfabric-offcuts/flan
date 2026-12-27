@@ -93,7 +93,7 @@ There are four schemes:
 * **`sys:`**, the implementation's internal modules, which only its own
   Flan imports: no user program can.
 * **`project:`** and **`this:`**, the modules of a program's own
-  [project](#projects), by a module's whole name, or as a submodule of the
+  [project](#projects), by a module's whole name, or by its name from beside the
   importing one. Like `core:`, they convey no authority.
 
 A vat's **capabilities**, what lets a program act on the world outside it
@@ -312,9 +312,12 @@ of the form `@module`.
 The syntax errors of a module's text, each located at its `export` (or
 `=>`):
 
-* ``Cannot use `export` except at the top level of a module.`` -- An
-  `export` in a program which is not a module, or inside a block or a
-  function.
+* ``Cannot use `export` in a program; this text is a module's, to be imported by
+  a program.`` -- An `export` at the top level of a program which is not a
+  module.
+* ``Cannot use `export` except at the top level of a module.`` -- An `export`
+  inside a block or a function, in a program or a module, or in an entry of an
+  [interactive session](../tools/flan.md#interactive-session).
 * ``Cannot export a `let`: an import binds a `const`.``
 * `Cannot export an optional declaration: an export must have a value.` -- An
   `export` before an [optional
@@ -329,6 +332,9 @@ The syntax errors of a module's text, each located at its `export` (or
 $ flan
 > export const a = 1
 (entry #1):1:1: Cannot use `export` except at the top level of a module.
+
+$ flan --eval 'export const a = 1'
+(program):1:1: Cannot use `export` in a program; this text is a module's, to be imported by a program.
 ```
 
 ## Projects
@@ -362,11 +368,10 @@ one: not in the current directory, nor in a special file.
   absolute path (see [the
   files of a project](../tools/flan.md#the-files-of-a-project)). It may have no
   other key.
-* Only a program which [`flan`](../tools/flan.md#the-program) runs from a file can
-  declare a project, whether the file has its text or its
-  [AST](./ast/ProgramAst.md), since otherwise there is no file for the `root` to
-  be relative to. In any other program, the declaration is an error: one given
-  with `--eval`, or read from stdin; an entry of an [interactive
+* Only a program which [`flan`](../tools/flan.md#the-program) runs from a file
+  can declare a project, whether the file has its text or its
+  [AST](./ast/ProgramAst.md). In any other program, the declaration is an error:
+  one given with `--eval`, or read from stdin; an entry of an [interactive
   session](../tools/flan.md#interactive-session); a [top-level
   program](./programs.md#top-level-programs), as `fvi` runs one, even from a
   file; and one which a [vat](./vats.md) is made of.
@@ -381,7 +386,7 @@ one: not in the current directory, nor in a special file.
 ```console
 $ flan
 > project { root: "." }
-(entry #1):1:1: Cannot declare a project in an interactive session: a project's `root` is relative to the program's file, and there is none.
+(entry #1):1:1: Cannot declare a project in an interactive session: only a program which `flan` runs from a file can declare one.
 > import { parse } from project:parser.tokenizer
 (entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
 ```
@@ -394,11 +399,15 @@ host finds the module's text by it. There are two ways to write it in a source:
 
 * <code>project:<i>name</i></code> is the module of that **whole name**,
   whatever imports it.
-* <code>this:<i>name</i></code> is a submodule of the importing module, whose
-  whole name is that module's, a `.`, and _name_. In the module
-  `project:parser`, `this:tokenizer` is `project:parser.tokenizer`. The program
-  has a name too, for this alone: [that of its
-  file](../tools/flan.md#the-files-of-a-project).
+* <code>this:<i>name</i></code> is a module from beside the importing one, or
+  from below that. Its whole name is the importing module's without the last
+  part, and then _name_. In the module `project:parser.tokenizer`, `this:chars`
+  is `project:parser.chars`, and `this:chars.ascii` is
+  `project:parser.chars.ascii`. In the module `project:parser`, which is at the
+  root, `this:parser.tokenizer` is `project:parser.tokenizer`. A program imports
+  from beside its own file by it, in the same way (see [the files of a
+  project](../tools/flan.md#the-files-of-a-project)). There is no way to write a
+  module further up by `this:`. It is named by `project:`.
 
 A module is known by its whole name, however it is imported. So there is one of
 it in the vat, and a location in it begins with that name
@@ -598,13 +607,12 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   declaration in a program which cannot have one, whether it is the first of the
   program's statements or a later one (`1; project { root: "." }`). Located at
   the `project`. _where_ and _why_ are one of:
-  * ``a program given with `--eval` ``, `a program read from stdin`, or `an
-    interactive session`; and ``a project's `root` is relative to the program's
-    file, and there is none``.
-  * `a top-level program`, ``a program of the form `@expression` `` (as
-    `flanCode.parse()` calls it), or `a program which a vat is made of` (which is
-    no syntax error, but one of an [AST](./errors.md#flan-ast-errors)); and
-    ``only a program which `flan` runs from a file can declare one``.
+  * ``a program given with `--eval` ``, `a program read from stdin`, `an
+    interactive session`, `a top-level program`, ``a program of the form
+    `@expression` `` (as `flanCode.parse()` calls it), or `a program which a vat
+    is made of` (which is no syntax error, but one of an
+    [AST](./errors.md#flan-ast-errors)); and ``only a program which `flan` runs
+    from a file can declare one``.
   * `a module`; and `a module is part of the project which it is loaded in`.
 * `A project's record must be a literal, with nothing in it to evaluate.` --
   Any part of the record is not a literal. This and the rest are located at the
@@ -619,7 +627,7 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
 
 ```console
 $ flan --eval 'project { root: "." }; 1'
-(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+(program):1:1: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
 ```
 
 ### Errors of a project's modules
@@ -635,9 +643,10 @@ after it, in parentheses:
   before its imports, as in `project { root: "." }`.`` -- An import from
   `project:` or `this:` in a program which `flan` runs from a file. (In any
   other, it is an import from no such source.)
-* <code>Cannot import from &#96;<i>source</i>&#96;: the program has no name in
-  its project, as <i>why</i>.</code> -- An import by `this:` in a program which
-  has [no name](../tools/flan.md#the-files-of-a-project).
+* <code>Cannot import from &#96;<i>source</i>&#96;: the program's directory has
+  no name in its project, as <i>why</i>.</code> -- An import by `this:` in a
+  program whose file is [not in such a
+  directory](../tools/flan.md#the-files-of-a-project).
 * ``Cannot import from `<source>`: there is no `<path>`.`` -- The module's file
   is not there.
 * <code>Cannot import from &#96;<i>source</i>&#96;: &#96;<i>path</i>&#96;:

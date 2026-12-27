@@ -1,0 +1,5 @@
+project { root: "." }
+
+import { value } from project:importsThis
+
+value
