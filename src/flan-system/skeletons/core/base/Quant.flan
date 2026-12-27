@@ -206,9 +206,10 @@ tag   ::= (component ".")* component ("@" version)? | string
   method [`.quantFrom()`](./Intrinsics.flan#quantfrom) with its unit and its
   value: `#quant(m: n * 2)` means `intrinsics.quantFrom(@m, n * 2)`, but with
   the intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax).
-  So its unit is evaluated before its value, and a runtime error in either is
-  located as a call's: at the whole `quant`. A unit or a value which is a
-  literal of another class is a [syntax
+  So its unit is evaluated before its value. If either is of the wrong class,
+  that is a runtime error located at the whole `quant`. An error in evaluating
+  either is located where it arises. A unit or a value which is a literal of
+  another class is a [syntax
   error](../../../../../docs/flan/expressions.md#expressions).
 
 ```console

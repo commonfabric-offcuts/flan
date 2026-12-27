@@ -60,8 +60,9 @@ error](../../../../../docs/flan/errors.md#runtime-error-catalog), as it is for
 any value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota` has
-one, the name the import source binds the object under. The name is how the
-object is written in the `debug` form and named in messages.
+one, which for most is the name that the import source or the vat's grant has
+the object under. The name is how the object is written in the `debug` form and
+named in messages.
 
 ```console
 $ flan

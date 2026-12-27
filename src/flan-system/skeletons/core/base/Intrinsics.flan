@@ -33,12 +33,14 @@ the [coercion
 operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) `as`,
 is a call of one of its methods. So is each
 [template](../../../../../docs/flan/templates.md#templates), each
-[message](./Message.flan#flan-syntax), and each
-[pickle](./Pickle.flan#flan-syntax), [`quant`](./Quant.flan#flan-syntax),
-[`hash`](./Hash.flan#flan-syntax), and [`char`](./Char.flan#flan-syntax) literal
-with an expression in it. Each array and record literal with an expression, a
-spread, or a `delete` entry in it begins with a call of its methods that make
-arrays and records.
+[message](./Message.flan#flan-syntax) with a spread, an optional argument, or a
+computed name or keyword, and each [pickle](./Pickle.flan#flan-syntax),
+[`quant`](./Quant.flan#flan-syntax), [`hash`](./Hash.flan#flan-syntax), and
+[`char`](./Char.flan#flan-syntax) literal with an expression in it. An array or
+record literal with an expression, a spread, or a `delete` entry in it is one or
+more calls. Elements, holes, and properties with an expression in them are made
+by calls of this object's `.array()`, `.emptyArray()`, and `.record()`, and a
+spread is converted by a call of its method for `as`.
 [Desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
 states which call each form is. The object is a [built-in
 object](../../../../../docs/flan/grant.md): apart from `iota` and `exit`, it is
@@ -1016,7 +1018,8 @@ export final class Intrinsics extends Object {
 
   ---
   Makes a [`message`](./Message.flan) of its parts. A
-  [message](./Message.flan#flan-syntax) with an expression in it calls this.
+  [message](./Message.flan#flan-syntax) with a spread, an optional argument, or
+  a computed name or keyword calls this.
 
   ```console
   $ flan
