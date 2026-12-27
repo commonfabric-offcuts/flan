@@ -118,7 +118,7 @@ describe('KeyReader', () => {
     expect(keysOf('\x1b]11;rgb\x1b[A')).toEqual([['text', ']11;rgb'], 'up']);
   });
 
-  test('says to flush only what may be all there is', () => {
+  test('is waiting only where what is held may be all there is', () => {
     const reader = new KeyReader();
 
     for (const [text, isWaiting, flushed] of /** @type {Array<*>} */ ([
@@ -142,7 +142,7 @@ describe('KeyReader', () => {
     }
   });
 
-  test('says when what is held is surely the start of a reply', () => {
+  test('is replying only where what is held is surely the start of a reply', () => {
     for (const [text, isReplying] of /** @type {Array<*>} */ ([
       ['a',           false],
       ['\x1b',        false],

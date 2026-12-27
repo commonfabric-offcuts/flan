@@ -285,7 +285,7 @@ describe('PrintFormat', () => {
       false, [], 17)).toThrow(FlanArgError);
   });
 
-  test('with a format given, refuses a `format` option', () => {
+  test('with a format given, throws for a `format` option', () => {
     expect(() => PrintFormat.fromOptions(
       Fval1Parser.parseOne('{ format: @fval1 }'), 'fval1', 'print'))
       .toThrow('Unknown print option: `format`.');

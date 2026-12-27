@@ -11,11 +11,10 @@ import { PrintStyle } from '#x/PrintStyle';
  * layout (and, for the indented one, the number of spaces per level),
  * whether the output has the format's prefix, the width it is laid
  * out to, if any, how it is styled, if it is, and whether its text is written
- * as it is made. This is what the options
- * record of a data format's `write()` comes to, and what the
- * `--write-format` option of `fvi` says in its own way. The formats are
- * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it is
- * neither indented nor prefixed), and neither `json` nor `debug` is
+ * as it is made. Both the options record of a data format's `write()` and the
+ * `--write-format` option of `fvi` are converted to one of these. The formats
+ * are `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it
+ * is neither indented nor prefixed), and neither `json` nor `debug` is
  * prefixed.
  */
 export class PrintFormat {

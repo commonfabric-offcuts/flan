@@ -13,7 +13,7 @@ import { JsonNode } from '#x/JsonNode';
  * tokens. It throws the syntax errors that are purely about the JSON layer: an
  * object may not name one key twice, an array or object may not nest past the
  * reader's depth, and the number errors come from the tokenizer. What the
- * values mean is a decoder's business.
+ * values mean is for a decoder to determine.
  *
  * We read arrays and objects in a loop over a stack of the open ones, so that
  * the depth of what is read is bounded by memory, not by the engine's call

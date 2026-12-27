@@ -197,7 +197,7 @@ export class CharStream {
 
   /**
    * @returns {*} What the source threw, or `null` if it has thrown nothing. So
-   * an error which is this one says nothing of the text before it.
+   * an error which is this one is not about the text before it.
    */
   get sourceError() {
     return this.#sourceError;

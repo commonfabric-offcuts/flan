@@ -18,9 +18,11 @@ export class LineTally {
   #afterCR = false;
 
   /**
-   * @type {boolean} Whether a low surrogate would not be a column more: whether
-   * the text so far ends with a high surrogate, which it would pair with, or
-   * with one and then `U+FFFF`s, of which one would then be a mark.
+   * @type {boolean} Whether a low surrogate, if it came next, would add no
+   * column. That is so if the text so far ends with a high surrogate, which it
+   * would pair with. It is so too if the text ends with a high surrogate and
+   * then `U+FFFF`s: each has been counted as a column, and one of them would
+   * then be a mark, which is none.
    */
   #afterHighSurrogate = false;
 

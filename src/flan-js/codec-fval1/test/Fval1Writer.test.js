@@ -262,7 +262,7 @@ describe('`Fval1Writer`, cutting a value short', () => {
     }
   });
 
-  test('refuses a `blob` too long to write, before it gathers the bytes', () => {
+  test('throws for a `blob` too long to write, before it gathers the bytes', () => {
     const blob  = new FabricBlob(new Uint8Array(100));
     const hash  = new FabricHash(new FabricSymbol('fid1'), blob);
     const saved = FabricBlob.prototype._unsafe_borrowBuffer;

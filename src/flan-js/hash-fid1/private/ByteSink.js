@@ -215,7 +215,8 @@ export class ByteSink {
     if (written < 0) {
       return false;
     } else if ((written !== text.length) && FlanText.hasMark(text)) {
-      // Asked only of text which is not ASCII, since most is.
+      // Checked only for text which is not ASCII, since most text is ASCII and
+      // needs no check.
       return false;
     }
 

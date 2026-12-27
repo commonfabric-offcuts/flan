@@ -45,8 +45,8 @@ export class Base64Url {
 
   /**
    * Checks that bytes can be encoded, by how many there are: that the text
-   * would not be longer than a string can be (`StringUtil.MAX_LENGTH`). What
-   * would have to gather many bytes to encode them asks this first.
+   * would not be longer than a string can be (`StringUtil.MAX_LENGTH`). Code
+   * which would have to gather many bytes to encode them calls this first.
    *
    * @param {number} length The number of bytes.
    * @throws {FlanRuntimeError} Thrown if they cannot, as for a value that
@@ -128,8 +128,8 @@ export class Base64Url {
    * Gets the length of a text as the rules of base64url count it: in code
    * points, as a string's length is. That is its count of UTF-16 code units
    * unless it holds a character outside the Basic Multilingual Plane or a split
-   * surrogate pair (see `FlanText`), which no valid text does; so only what
-   * says why a text is not valid needs this, and a decoder does not.
+   * surrogate pair (see `FlanText`), which no valid text does; so only code
+   * which reports why a text is not valid needs this, and a decoder does not.
    *
    * @param {string} text The text.
    * @returns {number} Its length, in code points.

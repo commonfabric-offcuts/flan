@@ -105,8 +105,8 @@ export class TtyOptions {
    * With the width ({@link #widthFor}), this is what both a tool's own output
    * and the defaults of a program's streams come to. It does not check that a
    * palette naming `border` has a width to draw it at ({@link #checkStyling}):
-   * a tool's own output refuses such a palette, and a stream's defaults leave
-   * the `border` out. This is the `ttyOptions` module's `paletteOf()`.
+   * such a palette is an error for a tool's own output, and a stream's defaults
+   * leave the `border` out. This is the `ttyOptions` module's `paletteOf()`.
    *
    * @param {{ isTTY: boolean, env: object,
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts

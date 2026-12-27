@@ -57,8 +57,7 @@ export class FabricFormatReader extends FabricObject {
 
   /**
    * @type {boolean} Whether a read of this reader was stopped partway by a
-   * vat-ending crash or `Ctrl-C`; subsequent reads refuse with
-   * `StreamReadStopped`.
+   * vat-ending crash or `Ctrl-C`; any later read throws `StreamReadStopped`.
    */
   #aborted = false;
 

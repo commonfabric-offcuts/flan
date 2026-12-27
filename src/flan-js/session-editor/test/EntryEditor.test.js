@@ -145,7 +145,7 @@ describe('EntryEditor: editing', () => {
     expect(bench.type('\r').sent).toEqual(['a\tb\x1b[A\x07']);
   });
 
-  test('says what is not an edit', () => {
+  test('returns the name of a key which is not an edit', () => {
     const { editor } = new Bench();
     const of = (/** @type {string} */ key) => editor.apply({ key, text: '' });
 
