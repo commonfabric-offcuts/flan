@@ -258,7 +258,7 @@ went away.`;
    * @param {string} path The path of its file, as given.
    * @param {object} io The I/O environment.
    * @returns {?ProjectFiles} The project, or `null` if it declares none.
-   * @throws {FlanRuntimeError} Thrown if the `root` is not a relative path.
+   * @throws {FlanRuntimeError} Thrown if the `root` is empty.
    */
   static #projectOf(program, path, io) {
     if (program.project === null) {

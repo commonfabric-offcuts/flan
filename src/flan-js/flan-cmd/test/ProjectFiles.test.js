@@ -47,6 +47,9 @@ describe('name', () => {
     ${'/a/b'}    | ${'../tools/gen.flan'} | ${'../'}     | ${'tools.gen'}
     ${'/z'}      | ${'/a/tools/gen.flan'} | ${'.//..'}   | ${'tools.gen'}
     ${'/a'}      | ${'gen'}              | ${'.'}         | ${'gen'}
+    ${'/a'}      | ${'tools/gen.flan'}   | ${'/a'}        | ${'tools.gen'}
+    ${'/z'}      | ${'/a/tools/gen.flan'} | ${'/a/b/../'} | ${'tools.gen'}
+    ${'/a'}      | ${'gen.flan'}         | ${'/'}         | ${'a.gen'}
     ${'/a'}      | ${'gen.fval1'}        | ${'./x/..'}    | ${'gen'}
     ${'/a'}      | ${'gen.fval1'}        | ${'\ud800/..'} | ${'gen'}
   `('is `$name` for `$program` in `$current` with the root `$root`', ({ current, program, root, name }) => {
@@ -59,6 +62,7 @@ describe('name', () => {
   test.each`
     program             | root       | why
     ${'x/y/p.flan'}     | ${'../other'} | ${'its file is not below the `root`'}
+    ${'p.flan'}         | ${'/lib'}  | ${'its file is not below the `root`'}
     ${'p.flan'}         | ${'lib'}   | ${'its file is not below the `root`'}
     ${'lib.flan'}       | ${'lib'}   | ${'its file is not below the `root`'}
     ${'p.flan'}         | ${'p.flan'} | ${'its file is not below the `root`'}
@@ -87,6 +91,14 @@ describe('textElseNull()', () => {
   test('reads the one file which the name maps to', () => {
     expect(project.placeOf('a.b')).toBe('tools/../a/b.flan');
     expect(project.textElseNull('a.b', 'project:a.b')).toBe('text');
+  });
+
+  test('takes an absolute root as it is', () => {
+    const at = (root) => new ProjectFiles(ioOf({}), 'tools/gen.flan', root);
+
+    expect(at('/a').placeOf('b.c')).toBe('/a/b/c.flan');
+    expect(at('/a/').placeOf('b')).toBe('/a/b.flan');
+    expect(at('/').placeOf('b')).toBe('/b.flan');
   });
 
   test('gives `null` for a file which is not there', () => {
@@ -121,12 +133,12 @@ describe('textElseNull()', () => {
 });
 
 describe('rootProblemOf()', () => {
-  test.each(['.', '..', 'a/b', './', ' '])('finds none with `%s`', (root) => {
+  test.each(['.', '..', 'a/b', './', ' ', '/', '/a'])('finds none with `%s`', (root) => {
     expect(ProjectFiles.rootProblemOf(root)).toBeNull();
   });
 
-  test.each(['', '/', '/a'])('finds one with `%s`', (root) => {
-    expect(ProjectFiles.rootProblemOf(root)).toBe(
-      `A project's \`root\` must be a relative path, such as \`.\`; got \`"${root}"\`.`);
+  test('finds one with an empty one', () => {
+    expect(ProjectFiles.rootProblemOf('')).toBe(
+      'A project\'s `root` must not be empty; write `.` for the directory of the program\'s file.');
   });
 });

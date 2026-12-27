@@ -37,7 +37,7 @@ export class ProjectFiles {
    */
   constructor(io, programPath, root) {
     const directory = programPath.slice(0, programPath.lastIndexOf('/') + 1);
-    const rootPath  = `${directory}${root}`;
+    const rootPath  = root.startsWith('/') ? root : `${directory}${root}`;
 
     this.#io       = io;
     this.#rootPath = rootPath.endsWith('/') ? rootPath : `${rootPath}/`;
@@ -183,15 +183,15 @@ export class ProjectFiles {
   static #ILLEGAL_PATH_CODE = 'EILSEQ';
 
   /**
-   * Gets what is wrong with a `root`, if anything: it must be a relative path.
+   * Gets what is wrong with a `root`, if anything: it must not be empty.
    *
    * @param {string} root The `root`.
    * @returns {?string} The message, or `null` if nothing is.
    */
   static rootProblemOf(root) {
-    return ((root === '') || root.startsWith('/'))
-      ? 'A project\'s `root` must be a relative path, such as `.`; got '
-        + `\`"${MessageText.contentOf(root)}"\`.`
+    return (root === '')
+      ? 'A project\'s `root` must not be empty; write `.` for the directory of '
+        + 'the program\'s file.'
       : null;
   }
 

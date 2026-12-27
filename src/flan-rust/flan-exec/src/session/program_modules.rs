@@ -21,7 +21,7 @@ use crate::builtins::lookup_source_binding;
 use crate::compile::{CompileEnv, compile_core_program};
 use crate::runtime_value::RuntimeValue;
 use crate::source::SourceEntry;
-use crate::system_modules::{OptionalExport, checked_exports_of, with_checked_exports};
+use crate::system_modules::with_exports_record;
 use crate::vat_crossing::end_all_children_of;
 use crate::vats::VatId;
 use crate::vm::Vm;
@@ -89,11 +89,8 @@ pub(super) struct ResolvedImports {
 /// A module which is loaded.
 struct LoadedModule {
     name: String,
-    /// The module's program, which gives its exports (see
-    /// [`with_checked_exports`]).
+    /// The module's program, with the record of its exports as its result.
     program: CoreProgram,
-    /// Those of its exports which may be `void`.
-    optionals: Vec<OptionalExport>,
     top_block_depth: usize,
     source_entry: Rc<SourceEntry>,
     imports: ResolvedImports,
@@ -416,12 +413,11 @@ impl Session {
         }
 
         let exports: HashSet<FlanStringAtom> = program.exports.iter().cloned().collect();
-        let optionals = with_checked_exports(&mut program);
+        with_exports_record(&mut program);
         loaded.exports.insert(name.clone(), exports);
         loaded.modules.push(LoadedModule {
             name,
             program,
-            optionals,
             top_block_depth,
             source_entry,
             imports,
@@ -466,22 +462,9 @@ impl Session {
                 None,
                 self.interrupt_source.as_ref(),
             );
-            let record = result.and_then(|run| {
-                let value = run.value.expect("a record of exports is never void");
-                checked_exports_of(&module.optionals, value).map_err(|export| {
-                    let path = path_of(&module.name);
-                    let program_span = module.program.span.as_ref();
-                    load_error(
-                        attach_path(export.span.as_ref().or(program_span), Some(&path)),
-                        format!(
-                            "Cannot export `{}`: it is `void`, and an export must have a value.",
-                            reference_text_of(&export.name)
-                        ),
-                    )
-                })
-            });
-            match record {
-                Ok(record) => {
+            match result {
+                Ok(run) => {
+                    let record = run.value.expect("a record of exports is never void");
                     self.vats
                         .get_mut(VatId::ROOT)
                         .expect("the root vat is always there")

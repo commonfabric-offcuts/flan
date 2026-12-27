@@ -393,6 +393,34 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'dataFormats.flanCode.parse("export const ?x = 1", form: @module)'
+--
+stderr:
+(text):1:1: Cannot export an optional declaration: an export must have a value.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("export unused const ?x = void", form: @module)'
+--
+stderr:
+(text):1:1: Cannot export an optional declaration: an export must have a value.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("export const x :: ?Int = 1", form: @module)'
+--
+stderr:
+(text):1:1: Cannot export an optional declaration: an export must have a value.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("export let ?x", form: @module)'
+--
+stderr:
+(text):1:1: Cannot export a `let`: an import binds a `const`.
+--
+exit 1
+
 $ flan --eval 'dataFormats.flanCode.parse("export const x = 1; => x", form: @module)'
 --
 stderr:

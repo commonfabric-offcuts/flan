@@ -35,12 +35,12 @@ no result at its top level, and which has `exports`.
   is bound twice among them.
 * `body`: the body, as above.
 * `exports`: a module's: the names of what it exports, in the order its text
-  writes them, each the name of a `const` (a `VarDef` without `mutable`), a
-  function, or a class which the `body` defines at its top level (its own,
-  or in a `Block` nested in it as a declaration after a statement nests one;
-  see [from text to nodes](./from-text.md)), none twice. Not present if
-  there are none; with any, the `body` is a `Block` with no `result` at its
-  top level. If a program with `exports` is run as a program, the `exports` have
-  no effect.
+  writes them, each the name of a `const` (a `VarDef` without `mutable` or
+  `opt`), a function, or a class which the `body` defines at its top level (its
+  own, or in a `Block` nested in it as a declaration after a statement nests
+  one; see [from text to nodes](./from-text.md)), none twice. Not present if
+  there are none; with any, the `body` is a `Block` with no `result` at its top
+  level. If a program with `exports` is run as a program, the `exports` have no
+  effect.
 * `doc`: the text of the file's
   [doc comment](../doc-comments.md#doc-comments).

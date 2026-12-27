@@ -58,7 +58,7 @@ export class ConstChecker {
    */
   problems() {
     const { FabricFunction, FabricRecord } = this.#library;
-    const { name, guard, opt, expr, doc }  = this.#node;
+    const { name, guard, expr, doc } = this.#node;
     const value = this.#value;
 
     if (value instanceof FabricFunction) {
@@ -71,9 +71,9 @@ export class ConstChecker {
         + `\`${SkeletonUtil.VALUE}\``);
     }
 
-    if ((guard === null) || opt) {
+    if (guard === null) {
       this.#problems.push(`The constant \`${name}\` in a skeleton must have a `
-        + 'guard, with no `?`');
+        + 'guard');
     } else {
       const accepts = this.#guardValues.acceptsElseNull(guard.name, value);
 

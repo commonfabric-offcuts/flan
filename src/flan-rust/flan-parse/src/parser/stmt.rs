@@ -113,6 +113,11 @@ impl<'a> Parser<'a> {
                             exp_pos,
                             "Cannot export a `let`: an import binds a `const`.",
                         ));
+                    } else if optional {
+                        return Err(self.syn_msg(
+                            exp_pos,
+                            "Cannot export an optional declaration: an export must have a value.",
+                        ));
                     }
                     self.exports.push(name.clone());
                 }

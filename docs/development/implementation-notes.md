@@ -923,18 +923,15 @@ It works in two steps:
   wrong.
 * **Evaluation**, of each module in the order in which they were finished, and
   then of the program. A module's program has a result added, the record of its
-  exports (`ModulePrograms` in the JS), as a system module's has. If any of them
-  may be `void`, the result also says which are, so that the error can name the
-  export.
+  exports (`ModulePrograms` in the JS), as a system module's has.
 
 A program's own modules differ from the system's in these ways: what they make
 takes the vat's ordinary numbers, their frames in a stack are not built in, and
 what is wrong in one is the user's error, and not an internal one.
 
-The errors found in loading, and that of an export which is `void`, come before
-the program runs, so no program can catch one. They are therefore not in the
-catalog of problems: in the JS, each is a `FlanRuntimeError` with no `problem`,
-and in the Rust, an `EvalError::Load`.
+The errors found in loading come before the program runs, so no program can
+catch one. They are therefore not in the catalog of problems: in the JS, each is
+a `FlanRuntimeError` with no `problem`, and in the Rust, an `EvalError::Load`.
 
 ### The Rust evaluator
 

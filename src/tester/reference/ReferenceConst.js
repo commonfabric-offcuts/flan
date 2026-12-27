@@ -9,9 +9,6 @@ export class ReferenceConst {
    */
   #type;
 
-  /** @type {boolean} Whether it may be `void`. */
-  #isOptional;
-
   /** @type {string} The text of its doc comment. */
   #doc;
 
@@ -24,14 +21,13 @@ export class ReferenceConst {
   /**
    * Constructs an instance.
    *
-   * @param {{ name: string, type: ?string, isOptional: boolean,
-   *   doc: string, isInPrelude?: boolean }} fields What it is made of (see the
-   *   fields); its name is not in the prelude, by default.
+   * @param {{ name: string, type: ?string, doc: string,
+   *   isInPrelude?: boolean }} fields What it is made of (see the fields); its
+   *   name is not in the prelude, by default.
    */
-  constructor({ name, type, isOptional, doc, isInPrelude = false }) {
+  constructor({ name, type, doc, isInPrelude = false }) {
     this.#name        = name;
     this.#type        = type;
-    this.#isOptional  = isOptional;
     this.#doc         = doc;
     this.#isInPrelude = isInPrelude;
     Object.freeze(this);
@@ -45,11 +41,6 @@ export class ReferenceConst {
   /** @returns {boolean} Whether its name is in the universal prelude. */
   get isInPrelude() {
     return this.#isInPrelude;
-  }
-
-  /** @returns {boolean} Whether it may be `void`. */
-  get isOptional() {
-    return this.#isOptional;
   }
 
   /** @returns {string} The name. */

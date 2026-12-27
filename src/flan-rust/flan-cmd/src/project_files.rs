@@ -10,7 +10,7 @@ use std::io;
 use flan::ast::Project;
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
-use flan::util::{FlanString, FlanStringAtom, content_of_string, is_identifier, visible_of_string};
+use flan::util::{FlanString, FlanStringAtom, is_identifier, visible_of_string};
 use flan_host::errno::errno_code_of;
 
 use crate::{ReadError, read_bounded_utf8_limit};
@@ -32,15 +32,19 @@ impl ProjectFiles {
 impl ProjectHost for ProjectFiles {
     fn project_of(&self, declared: &Project) -> Result<ProgramProject, String> {
         let root = &declared.root;
-        if root.is_empty() || root.starts_with("/") {
-            return Err(format!(
-                "A project's `root` must be a relative path, such as `.`; got `\"{}\"`.",
-                content_of_string(root)
-            ));
+        if root.is_empty() {
+            return Err(
+                "A project's `root` must not be empty; write `.` for the directory of the program's file."
+                    .to_string(),
+            );
         }
 
         let directory_end = self.program_path.rfind('/').map_or(0, |at| at + 1);
-        let root_path = FlanString::from(&self.program_path[..directory_end]).join(root);
+        let root_path = if root.starts_with("/") {
+            FlanString::clone(root)
+        } else {
+            FlanString::from(&self.program_path[..directory_end]).join(root)
+        };
         // The program's name doesn't depend on which directory is the current one.
         let current = std::env::current_dir()
             .map(|path| path.to_string_lossy().into_owned())
@@ -192,6 +196,8 @@ mod tests {
         assert_eq!(name_of("/a/tools", "gen.flan", ".."), gen_name);
         assert_eq!(name_of("/", "/a/./tools//gen", "/a/tools/../"), gen_name);
         assert_eq!(name_of("/a", "p.fval1", "."), Ok("p".to_string()));
+        assert_eq!(name_of("/a", "tools/gen.flan", "/a/"), gen_name);
+        assert_eq!(name_of("/a", "p.flan", "/"), Ok("a.p".to_string()));
         assert_eq!(name_of("/", "../p.flan", ".."), Ok("p".to_string()));
         let name = name_of("/", "/a/é/p.flan", "/a/é/\u{fffd}/..");
         assert_eq!(name, Ok("p".to_string()));

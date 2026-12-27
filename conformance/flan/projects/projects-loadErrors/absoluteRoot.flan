@@ -1,4 +1,4 @@
-project { root: "/tmp" }
+project { root: "/no/such/directory" }
 
 import { value } from project:good
 

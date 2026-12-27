@@ -2275,6 +2275,19 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An `export` of an optional declaration, `const ?<name> = ...` or one with a
+   * guard after a `?`, whose name may be `void`.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportOptional(location) {
+    return new FlanSyntaxError(
+      'Cannot export an optional declaration: an export must have a value.',
+      location);
+  }
+
+  /**
    * An `export` of a statement which defines nothing it could export: one
    * which is not a `const` declaration, a function statement, or a class
    * statement.

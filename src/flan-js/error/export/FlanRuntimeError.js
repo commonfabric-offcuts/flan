@@ -234,21 +234,6 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An export of one of a program's own modules which is `void`. Found once the
-   * module is evaluated, before the program is, so, as with
-   * {@link #importNotLoaded}, it is no catalogued problem.
-   *
-   * @param {string} reference The export's name, as a program writes a
-   *   reference to it.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static voidExport(reference) {
-    return new FlanRuntimeError(
-      `Cannot export \`${reference}\`: it is \`void\`, and an export must have`
-        + ' a value.');
-  }
-
-  /**
    * A project's `root` which the host cannot use. Found before anything is
    * evaluated, so it is no catalogued problem.
    *

@@ -134,10 +134,11 @@ describe('`const` guards', () => {
     const mod = FlanModules._testing_loadText('core', 'ok',
       'const missing :: ?Int = void\n'
       + 'export const answer :: Int = missing ?? 42\n'
-      + 'export const present :: ?Int = 7\n');
+      + 'const present :: ?Int = 7\n'
+      + 'export const next :: Int = (present ?? 0) + 1\n');
 
     expect(mod.getElseNull('answer')).toEqual(new FabricInt(42n));
-    expect(mod.getElseNull('present')).toEqual(new FabricInt(7n));
+    expect(mod.getElseNull('next')).toEqual(new FabricInt(8n));
 
     expect(() => FlanModules._testing_loadText('core', 'bad',
       'export const answer :: Int = "nope"\n'))
