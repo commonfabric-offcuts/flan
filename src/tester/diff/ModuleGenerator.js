@@ -70,8 +70,8 @@ export class ModuleGenerator extends BaseGenerator {
 
   /**
    * @type {ReadonlyMap<string, ReadonlyArray<string>>} The roots which a
-   * program may declare, by its path. None is outside the directory of the run,
-   * whose name varies.
+   * program may declare, by its path. None is a directory outside that of the
+   * run which is there, since the name of that one varies.
    */
   static #ROOTS = new Map([
     ['p.flan',          ['.', '.', './', 'lib', './lib/..', '/x', '']],
@@ -87,6 +87,8 @@ export class ModuleGenerator extends BaseGenerator {
   static #BAD_STATEMENTS = Object.freeze([
     'stdout.printStr("hi")', 'nope', 'const x = ', '=> 1', 'export let x = 1',
     'throw #my.Oops@1 { a: 1 }', '[1][@a]', 'export const ?none = void',
+    'export unused const ?none = 1', 'export const none :: ?Int = 1',
+    'const ?none = void; export const none2 = none',
     'let G = Int; G = Float; const g :: G = 1; g', 'intrinsics.exit.break(3)',
     'project { root: "." }', 'import { a } from core:base', 'const x = 1',
     'fn f() => 1; f = 2', 'exit.break()', 'this', 'export { a }',

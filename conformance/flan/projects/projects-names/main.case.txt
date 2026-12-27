@@ -65,6 +65,35 @@ $ bash tree.txt d && mv d/tools/gen.flan d/tools/gen.txt && flan d/tools/gen.txt
 --
 
 #
+# The `root` may be an absolute path. Then it is the directory itself, whatever
+# the program's own path is, and the program's name is as it would be otherwise.
+#
+
+$ bash tree.txt i && sed "s|\.\.|$(pwd -P)/i|" gen.flan > i/tools/gen.flan \
+  && flan i/tools/gen.flan
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
+--
+
+$ bash tree.txt j && sed "s|\.\.|$(pwd -P)/j/|" gen.flan > j/tools/gen.flan \
+  && cd j/parser && flan "$(pwd -P)/../tools/gen.flan"
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
+--
+
+#
 # Nothing else is looked for: not the module `parser` beside the program, nor
 # one below the current directory.
 #

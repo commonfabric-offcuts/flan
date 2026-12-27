@@ -8751,6 +8751,10 @@ class Parser {
 
         if (isExported && node.payload[@mutable]?) {
           stop("Cannot export a `let`: an import binds a `const`.", start)
+        } else if (isExported && node.payload[@opt]?) {
+          stop(
+            "Cannot export an optional declaration: an export must have a value.",
+            start)
         } else if (isExported) {
           exports.add(node.payload[@name])
         }

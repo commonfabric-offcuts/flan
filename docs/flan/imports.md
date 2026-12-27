@@ -283,6 +283,9 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
 * Only a `const`, a function, or a class is exported, never a `let`: an
   import binds a `const`, which a later assignment could not reach. What a
   module does not export (`LIGHT`, above) is its own.
+* An export always has a value, so an [optional
+  declaration](./declarations.md#const-declarations) (`const ?x = y`, or `const
+  x :: ?Int = y`) is not exported, whether or not it has one.
 * A name is exported where it is defined, once: there is no list of
   exports, no renaming, and no exporting of what the module imports.
 * An import of a module, by name or as a namespace, binds what it exports,
@@ -313,6 +316,9 @@ The syntax errors of a module's text, each located at its `export` (or
   `export` in a program which is not a module, or inside a block or a
   function.
 * ``Cannot export a `let`: an import binds a `const`.``
+* `Cannot export an optional declaration: an export must have a value.` -- An
+  `export` before an [optional
+  declaration](./declarations.md#const-declarations) of a `const`.
 * ``Cannot export anything but a `const`, a function statement, or a class
   statement.`` -- An `export` before an expression, or an anonymous
   function.
@@ -352,7 +358,8 @@ one: not in the current directory, nor in a special file.
 * Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
   literal, each part of which is a literal too, so nothing is evaluated to find
   out what the project is. It has one key, `root`, whose value is a `string`:
-  where the project's modules are, relative to the program's file (see [the
+  where the project's modules are, relative to the program's file, or as an
+  absolute path (see [the
   files of a project](../tools/flan.md#the-files-of-a-project)). It may have no
   other key.
 * Only a program which [`flan`](../tools/flan.md#the-program) runs from a file can
@@ -422,10 +429,6 @@ program after them all. They are evaluated in the program's vat, so the objects
 which a module makes are the vat's, numbered as the program's own are. But a
 module is **granted nothing**. It can name only what it imports or defines, so a
 program which has a capability gives it to a module's function as an argument.
-
-A module which imports from another gets what that one exports. An export may
-not be `void`: if an `export const` with a `?` is, that is an
-[error](#errors-of-a-projects-modules), found once the module is evaluated.
 
 The program is no module, though it has a name in the project, so nothing
 imports from it.
@@ -621,11 +624,10 @@ $ flan --eval 'project { root: "." }; 1'
 
 ### Errors of a project's modules
 
-These are found before a program is evaluated, as its modules are
-[loaded](#how-modules-are-loaded), or for the last, as they are evaluated. So no
-program can catch them, and they are not among the problems of the
+These are found as a program's modules are [loaded](#how-modules-are-loaded), so
+no program can catch them, and they are not among the problems of the
 [catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
-the program or the module which has it, but for the last three. _source_ is as
+the program or the module which has it, but for the last two. _source_ is as
 the import writes it, and where that is by `this:`, the module's whole name is
 after it, in parentheses:
 
@@ -653,11 +655,8 @@ after it, in parentheses:
   the name of something which the program is granted. Located at the name. (For
   any other name which nothing binds, the message is the [usual
   one](./errors.md#runtime-errors).)
-* ``A project's `root` must be a relative path, such as `.`; got `"<root>"`.``
-  -- Located at the declaration.
-* ``Cannot export `<name>`: it is `void`, and an export must have a value.`` --
-  Located at the declaration of the export, the first in the module which is
-  `void`.
+* ``A project's `root` must not be empty; write `.` for the directory of the
+  program's file.`` -- Located at the declaration.
 
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed

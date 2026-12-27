@@ -118,11 +118,11 @@ describe('read()', () => {
   });
 
   test('reads a constant', () => {
-    const item = exportOf('---\nAn x.\n---\nexport const x :: ?Int = 1');
+    const item = exportOf('---\nAn x.\n---\nexport const x :: Int = 1');
 
     expect(item).toBeInstanceOf(ReferenceConst);
-    expect([item.name, item.type, item.isOptional, item.doc])
-      .toStrictEqual(['x', 'Int', true, 'An x.']);
+    expect([item.name, item.type, item.doc])
+      .toStrictEqual(['x', 'Int', 'An x.']);
   });
 
   test('names an imported class by its own name', () => {

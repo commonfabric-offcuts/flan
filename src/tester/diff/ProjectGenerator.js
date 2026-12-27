@@ -102,7 +102,9 @@ export class ProjectGenerator extends BaseGenerator {
   static #BODIES = Object.freeze([
     '', '', 'a', 'a; n.x', '=> a', '=> [a, n.y, b]', 'export const x = a',
     'export fn f() => a', 'export unused const x = 1', 'export class C {}',
-    'export let x = 1', 'export a', 'export =>', 'export final class D {}',
+    'export let x = 1', 'export const ?x = 1', 'export unused const ?x = a',
+    'export const x :: ?Int = 1', 'export let ?x', 'export a', 'export =>',
+    'export final class D {}',
     'const y = 1; export const z = y', 'fn main() => a', 'exit.break()',
     '#ident("project")', 'const #ident("project") = 1; #ident("project")',
     '{ project: 1 }.project()', 'f(:project)', 'const project = 1',

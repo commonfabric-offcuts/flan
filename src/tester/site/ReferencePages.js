@@ -129,7 +129,7 @@ export class ReferencePages {
    *   skeleton.
    * @returns {Array<DocNode>} The blocks.
    */
-  #constEntry({ name, type, isOptional, doc: text }, part) {
+  #constEntry({ name, type, doc: text }, part) {
     const doc   = this.#docs.read(part, text);
     const found = this.#classes.get(type ?? '') ?? null;
     const links = doc.blocks
@@ -141,7 +141,7 @@ export class ReferencePages {
         (link.get('page') === found.page) && (link.get('anchor') === null));
 
     return ReferenceEntry.ofValue(doc,
-      (type === null) ? null : SignatureText.typed(name, type, isOptional),
+      (type === null) ? null : SignatureText.typed(name, type, false),
       hasList ? ReferenceClassPage.methodList(found.cls, found.page) : []);
   }
 

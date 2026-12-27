@@ -3927,6 +3927,11 @@ export class Box {
                 "Cannot export a `let`: an import binds a `const`.",
             ),
             (
+                "export const x :: ?Int = 1",
+                ParseMode::Module,
+                "mod.flan:1:1: Cannot export an optional declaration: an export must have a value.",
+            ),
+            (
                 "export 1 + 2",
                 ParseMode::Module,
                 "Cannot export anything but a `const`, a function statement, or a class statement.",

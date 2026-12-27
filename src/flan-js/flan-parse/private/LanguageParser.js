@@ -2176,16 +2176,21 @@ export class LanguageParser extends LanguageValueParser {
    * @param {FlanStatement} statement The statement, written after `export`.
    * @param {Token} exported The word `export`.
    * @returns {string} The name.
-   * @throws {FlanSyntaxError} Thrown if the statement is a `let`, or is not
-   *   a declaration, a function statement, or a class statement.
+   * @throws {FlanSyntaxError} Thrown if the statement is a `let`, is an
+   *   optional declaration, or is not a declaration, a function statement, or a
+   *   class statement.
    */
   #exportedNameOf(statement, exported) {
     if (statement.kind === 'varDef') {
-      if (/** @type {VarDef} */ (statement).mutable) {
+      const { mutable, name, opt } = /** @type {VarDef} */ (statement);
+
+      if (mutable) {
         throw FlanSyntaxError.exportLet(exported.location);
+      } else if (opt) {
+        throw FlanSyntaxError.exportOptional(exported.location);
       }
 
-      return /** @type {VarDef} */ (statement).name;
+      return name;
     } else if (this.isFunctionStatement(statement)) {
       return /** @type {string} */ (/** @type {*} */ (statement).name);
     }

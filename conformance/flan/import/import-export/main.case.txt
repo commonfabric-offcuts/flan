@@ -61,6 +61,13 @@ let.fval1: At `exports[0]`: Cannot export `a`: it is a `let`, which cannot be ex
 --
 exit 1
 
+$ flan optional.fval1
+--
+stderr:
+optional.fval1: At `exports[0]`: Cannot export `a`: it is an optional declaration, which cannot be exported.
+--
+exit 1
+
 $ flan twice.fval1
 --
 stderr:

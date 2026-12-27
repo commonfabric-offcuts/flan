@@ -4536,6 +4536,8 @@ fn export_problem_of_core(
             Some("is not defined at the program's top level")
         } else if matches!(found, Some(TopDef::Var(v)) if v.mutable) {
             Some("is a `let`, which cannot be exported")
+        } else if matches!(found, Some(TopDef::Var(v)) if v.opt) {
+            Some("is an optional declaration, which cannot be exported")
         } else {
             None
         };

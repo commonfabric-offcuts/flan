@@ -42,13 +42,11 @@ import { Vat } from '#x/Vat';
  * whole name, and the name of the module's export.
  */
 /**
- * @typedef {{ program: Program, record: FabricRecord,
- *   prepared: PreparedExpression, bindings: ReadonlyArray<ModuleBinding> }}
- *   LoadedModule
- * A module which is loaded: its AST; a record whose keys are the names which it
- * exports, for the check of what is imported; what gives the values of them
- * (see `ModulePrograms.withCheckedExports()`); and the bindings of its imports
- * from other modules.
+ * @typedef {{ record: FabricRecord, prepared: PreparedExpression,
+ *   bindings: ReadonlyArray<ModuleBinding> }} LoadedModule
+ * A module which is loaded: a record whose keys are the names which it exports,
+ * for the check of what is imported; what gives the record of them, with their
+ * values; and the bindings of its imports from other modules.
  */
 /**
  * @typedef {{ name: ?string, program: Program, isModule: boolean,
@@ -156,8 +154,8 @@ export class ProgramModules {
       }));
 
     for (const [name, module] of this.#modules) {
-      records.set(name, ModulePrograms.checkedExportsOf(module.program,
-        module.prepared.evaluate(bound(module, this.#vat.globalEnvironment))));
+      records.set(name, /** @type {FabricRecord} */ (module.prepared.evaluate(
+        bound(module, this.#vat.globalEnvironment))));
     }
 
     return this.#main.prepared.evaluateElseNull(
@@ -249,11 +247,10 @@ export class ProgramModules {
     const others = program.imports.filter((node) => !taken.has(node));
 
     return Object.freeze({
-      program,
       record:   new FabricRecord(
         program.exports.map((name) => [name, FabricNull.INSTANCE])),
       prepared: this.#vat.prepareProgram(isModule
-        ? ModulePrograms.withCheckedExports(program, others)
+        ? ModulePrograms.withExportsRecord(program, others)
         : Program.of(others, program.body, program.span, program.doc)),
       bindings: Object.freeze(bindings)
     });

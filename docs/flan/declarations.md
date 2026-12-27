@@ -42,7 +42,8 @@ one expression is wanted.
   one which may be `void`, as it does an argument's, and goes before the guard
   of a declaration which has one (see [guards which allow
   `void`](./guards.md#guards-which-allow-void)). Where the expression produces a
-  value, the declaration is like any other.
+  value, the declaration is like any other. A [module](./imports.md#modules)
+  cannot export one.
 * **Scope.** The name is in scope in the statements after the declaration,
   through the end of the sequence, and nowhere else. It is not in scope in the
   statements before it: a variable of that name there refers to whatever

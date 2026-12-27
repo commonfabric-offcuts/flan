@@ -111,25 +111,6 @@ describe('a program with modules', () => {
   });
 });
 
-describe('an export which is `void`', () => {
-  const TEXT = 'import { x } from project:a\n=> [x]';
-
-  test('is an error, for the first there is', () => {
-    const a = 'export const ?x = 1\nexport const ?#ident("a b") = void\n'
-      + 'export const ?z = void';
-
-    expect(() => run(TEXT, projectOf({ a }))).toThrow(
-      'project:a@27+27: Cannot export `#ident("a b")`: it is `void`, and an export must have a value.');
-  });
-
-  test('is none if it has a value, whatever that is', () => {
-    const a = 'export const ?x = 1\nexport const ?exports = null\n'
-      + 'export const voids = true';
-
-    expect(run(TEXT, projectOf({ a }))).toStrictEqual([1n]);
-  });
-});
-
 describe('the constructor', () => {
   test.each`
     what                           | text                                  | message

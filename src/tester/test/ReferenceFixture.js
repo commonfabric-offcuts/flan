@@ -73,7 +73,7 @@ export class ReferenceFixture {
    */
   static constOf(name, fields = {}) {
     return new ReferenceConst({
-      name, type: 'Int', isOptional: false, doc: `A ${name}. And more.`,
+      name, type: 'Int', doc: `A ${name}. And more.`,
       ...fields
     });
   }

@@ -357,6 +357,9 @@ describe('FlanParser', () => {
     test.each`
       text                           | message
       ${'export let a = 1'}          | ${'Cannot export a `let`'}
+      ${'export let ?a'}             | ${'Cannot export a `let`'}
+      ${'export const ?a = 1'}       | ${'Cannot export an optional declaration'}
+      ${'export unused const a :: ?Int = 1'} | ${'Cannot export an optional declaration'}
       ${'export 1 + 2'}              | ${'Cannot export anything but'}
       ${'export fn () => 1'}         | ${'Cannot export anything but'}
       ${'{ export const a = 1 }'}    | ${'Cannot use `export` except at the top level of a module'}

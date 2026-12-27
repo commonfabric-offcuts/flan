@@ -72,8 +72,8 @@ syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
 ### The files of a project
 
 Where a program declares a [project](../flan/imports.md#projects), its `root` is
-the path of a directory, relative to the one which the program's file is in. It
-may not be an absolute path, or empty. The module
+the path of a directory, relative to the one which the program's file is in, or
+an absolute path, which is the directory itself. It may not be empty. The module
 <code>project:<i>name</i></code> is the file whose path is the `root`, then the
 name with a `/` in place of each `.`, then `.flan`. With this program in
 `tools/gen.flan`, the module `project:parser.tokenizer` is
@@ -95,10 +95,11 @@ made of the path of its file from the `root`, without the file's suffix, if it
 has one: the program above is `tools.gen`, and there, `this:x` is
 `project:tools.gen.x`, which is `tools/../tools/gen/x.flan`. This goes by the
 text of the two paths, made absolute by the current directory, so it does not
-depend on which directory that is. A program has no name if its file is not
-below the `root`, or if a part of the path is not an
-[identifier](../flan/values.md) (`my-tool.flan`). Then an import by `this:` is
-an error in it, and it can still import by `project:`. No module has the
+depend on which directory that is. (An absolute `root` which goes by way of a
+symbolic link may not match, then, where the program's path does not.) A program
+has no name if its file is not below the `root`, or if a part of the path is not
+an [identifier](../flan/values.md) (`my-tool.flan`). Then an import by `this:`
+is an error in it, and it can still import by `project:`. No module has the
 program's name: an import of that one is an error, even where the program's file
 has another suffix and there is a file with `.flan`.
 
