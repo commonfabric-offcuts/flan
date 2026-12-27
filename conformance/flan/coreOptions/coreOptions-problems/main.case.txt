@@ -1,10 +1,10 @@
 #
 # `core:options`' `parse()`: the problems of arguments which are not as
 # described, each an error whose message is the one `fvi` and `flan` print
-# for the same mistake (see the manual's `runtime/options.md`). `parse.flan`
-# parses its own arguments against a description of some of `fvi`'s and
-# `flan`'s options (and some short ones, which they have none of), and
-# writes the result, or the error's problem and message.
+# for the same mistake (see the reference's page on `core:options`).
+# `parse.flan` parses its own arguments against a description of some of
+# `fvi`'s and `flan`'s options (and some short ones, which they have none
+# of), and writes the result, or the error's problem and message.
 #
 
 #

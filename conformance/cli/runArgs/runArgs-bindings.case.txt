@@ -1,12 +1,12 @@
 #
-# The run's arguments and environment, which `cap:` holds beside the
-# capabilities: `env` (the environment variables), `argv` (the raw
-# arguments, the program first), and `args` (the arguments after the
-# expression, translated per `--arg-format`). A program given on the command
-# line has them in its prelude, in every mode; a program loaded from a file
-# imports them. `argv[0]` is the program as the host names it, and `env` holds
-# whatever the runner's environment holds, so no case pins either whole; the
-# cases write pieces.
+# The run's arguments and environment, which a program is granted beside the
+# capabilities: `env` (the environment variables), `argv` (the raw arguments,
+# the program first), and `args` (the arguments after the expression,
+# translated per `--arg-format`). A program has them in every mode, whether it
+# is given on the command line or loaded from a file, and with no import.
+# `argv[0]` is the program as the host names it, and `env` holds whatever the
+# runner's environment holds, so no case pins either whole; the cases write
+# pieces.
 #
 
 value.fval:
@@ -22,7 +22,7 @@ args
 --
 
 #
-# In the prelude in every mode.
+# Granted in every mode.
 #
 $ fvi --write-format=compact '[args.class.name, argv.class.name, env.class.name]' < value.fval
 [@Array,@Array,@Record]
@@ -41,8 +41,8 @@ $ fvi --no-read --write-format=compact 'args.class.name'
 --
 
 #
-# A program loaded from a file has no prelude: without the import, the name
-# is not bound.
+# A program loaded from a file has no command-line prelude, and is granted
+# the same names.
 #
 $ fvi --no-read --load-from=unimported.flan
 []

@@ -107,7 +107,7 @@ exit 1
 # and every segment an identifier. Where a text splits the tag, its first token
 # is the whole tag, which here lacks the version every pickle tag has. (A
 # hash tag needs no version, so the same splits there fail at the `.`: see
-# `hash-rejects.txt`.)
+# `hash-rejects`.)
 #
 reject-10.fval:
 #a .b(1)

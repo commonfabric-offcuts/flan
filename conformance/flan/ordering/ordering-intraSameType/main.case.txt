@@ -1,7 +1,7 @@
 #
 # Intra-type order for two values of one type, type by type, for the types
 # whose values have no parts but `float` (which is in
-# `ordering-intraFloats.txt`): the order they have in the total order. Each
+# `ordering-intraFloats`): the order they have in the total order. Each
 # line is one pair, as
 # `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`.
 #

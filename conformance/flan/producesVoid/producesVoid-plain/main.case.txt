@@ -217,7 +217,7 @@ stderr:
 exit 2
 
 #
-# Where a `void` is allowed, it is as it was.
+# Where a `void` is allowed, there is no error.
 #
 
 $ flan legal.flan

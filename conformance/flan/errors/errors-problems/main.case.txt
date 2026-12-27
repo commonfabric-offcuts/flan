@@ -1,13 +1,13 @@
 #
-# The system's errors converted to problems so far (those of values and
-# calls; of arithmetic, comparison, conversion, and templates; of the data
-# formats' writing, hashing, options, streams, and files; and the syntax
-# errors a call raises as the program runs): each is
-# an `Error` a `catch` catches, whose problem is `core.problem.<Name>@1`, its
-# payload the facts its message is made from (see the errors catalog), and
-# whose message, from `core:errors`' `messageOf`, is the text the error
-# reports uncaught. Each row below is caught on its way out of the function
-# it arose in.
+# The system's errors which a program can catch (those of values and
+# calls; of arithmetic, comparison, conversion, and templates; of the
+# data formats' writing, hashing, options, streams, and files; and the
+# syntax errors a call raises at run time): each is an `Error` a `catch`
+# catches, whose problem is `core.problem.<Name>@1`, its payload the
+# facts its message is made from (see the errors catalog), and whose
+# message, from `core:errors`' `messageOf`, is the text the error reports
+# uncaught. Each row below is caught on its way out of the function it
+# arose in.
 #
 
 $ fvi --no-read --write-format=compact --load-from=values.flan
@@ -54,7 +54,7 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 
 #
 # The errors of arithmetic, comparison, conversion and coercion, and
-# templates, converted to problems the same way.
+# templates, which have problems in the same way.
 #
 
 $ fvi --no-read --write-format=compact --load-from=arith.flan
@@ -92,8 +92,8 @@ $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.
 --
 
 #
-# The errors of the data formats' writing, hashing, and options, converted to
-# problems the same way. A format's name is a `symbol`, as is a tag or a
+# The errors of the data formats' writing, hashing, and options, which have
+# problems in the same way. A format's name is a `symbol`, as is a tag or a
 # unit; an option problem's `subject` says what the options are of.
 #
 
@@ -205,10 +205,10 @@ $ fvi --no-read --write-format=compact 'try { => tty.overlayPalette(1, {}) } cat
 --
 
 #
-# A syntax error which a call raises as the program runs, as a data
-# format's `parse` or `read` does: the problem `NotWellFormed`, of the
-# format, the syntax error's message, and where in the text it is; its
-# message is the syntax error's, with that location.
+# A syntax error which a call raises at run time, as a data format's
+# `parse` or `read` does: the problem `NotWellFormed`, of the format,
+# the syntax error's message, and where in the text it is; its message
+# is the syntax error's, with that location.
 #
 
 $ fvi --no-read --write-format=compact --load-from=syntax.flan
@@ -235,8 +235,8 @@ $ fvi --no-read --write-format=compact 'try { => dataFormats.flanCode.parse("if"
 [#core.problem.NotWellFormed@1{column:3,formatName:@flanCode,line:1,message:"Expected `(`.",path:"(text)"},"(program)@9+32"]
 --
 
-# Uncaught, in a function or not, it is reported as it always was: by its
-# own message, which says where in the text it is.
+# Uncaught, in a function or not, it is reported by its own message,
+# which begins with the place in the text where it is.
 
 $ fvi --no-read 'fn f() => dataFormats.fval1.parse("["); f()'
 --

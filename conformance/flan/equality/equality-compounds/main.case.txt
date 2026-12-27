@@ -2,7 +2,7 @@
 # Inter-type equality of compound values: the values inside an array, a
 # record, or a pickle compare as the intrinsic compares them, so two of
 # different types at a position make the values unequal, however far down,
-# and are never an error. (The limit on depth is in `equality-limit.txt`.)
+# and are never an error. (The limit on depth is in `equality-limit`.)
 # Each line is one pair, as
 # `[a :==: b, a :!=: b, b :==: a, b :!=: a]`.
 #

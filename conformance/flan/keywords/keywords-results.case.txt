@@ -73,9 +73,9 @@ $ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = [...log
 --
 
 #
-# A function declaring no keyword arguments, called with no keyword
-# arguments, is as before; a call with every keyword argument left out is
-# one with none.
+# A function declaring no keyword arguments may be called with no keyword
+# arguments; a call with every keyword argument left out is one with
+# none.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a) => a; f(1); f(1, k: ?void)'

@@ -153,8 +153,8 @@ between
 
 #
 # Names: any identifier, `_` included, of any case; `const` and the other
-# reserved words are names after a `.`, as keys, and in symbols, as they
-# were.
+# reserved words are names like any other after a `.`, as keys, and in
+# symbols.
 #
 
 $ fvi --no-read --write-format=compact \

@@ -2,8 +2,8 @@
 # Programs in which a `#` is followed by an identifier, an unquoted tag of a
 # single component with no version, whatever comes after it: Flan has no such
 # form, and such a pickle tag is written quoted, as
-# `pickleTags-refusals.txt` shows. (With a prefix, or with a version, an
-# unquoted tag is a pickle tag, as `pickleTags-conversions.txt` shows.)
+# `pickleTags-refusals` shows. (With a prefix, or with a version, an
+# unquoted tag is a pickle tag, as `pickleTags-conversions` shows.)
 # The error is located at the tag. As FVAL1 input, the same text is the FVAL1
 # error for a pickle tag outside the type tag syntax.
 #

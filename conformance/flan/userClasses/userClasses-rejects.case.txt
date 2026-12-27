@@ -135,7 +135,7 @@ exit 1
 
 #
 # A method's name may be a reserved word, as the name after a `.` may (see
-# `identifiers/identifiers-names.txt`), but `class` is every object's.
+# `identifiers/identifiers-names`), but `class` is every object's.
 #
 
 $ flan --eval 'class A { public class() => 1 }'
@@ -530,7 +530,7 @@ exit 1
 # The constructor reads no instance variable not yet assigned, and uses a
 # helper function (whose code reads them) only once every instance variable
 # is assigned. It may use `this` anywhere; a use of the object before it is
-# ready is a runtime error (see `userClasses-ready.txt`).
+# ready is a runtime error (see `userClasses-ready`).
 #
 
 $ flan --eval 'class A { const x; const y; constructor(a) { y = x; x = a } }'

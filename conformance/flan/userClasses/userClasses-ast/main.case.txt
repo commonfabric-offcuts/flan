@@ -215,7 +215,7 @@ unassigned.fval1: At `body.funcs[0].instanceVars[0]`: Instance variable `x` has 
 --
 exit 1
 
-# An initializer may use `this`, as in text (see `userClasses-ready.txt`).
+# An initializer may use `this`, as in text (see `userClasses-ready`).
 
 $ flan thisInit.fval1
 --

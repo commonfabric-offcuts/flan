@@ -180,7 +180,7 @@ $ fvi --no-read --write-format=compact '[(1), 2].length; { a: (1) }[@a]; #T@1((2
 #
 # Duplicate record keys in a computed value: the later wins, whether either
 # key is literal or computed. (In a record literal with no parts, a duplicate
-# key is a syntax error; see `computedValues-rejects.txt`.)
+# key is a syntax error; see `computedValues-rejects`.)
 #
 $ fvi --no-read --write-format=compact '{ (("a")): 1, a: 2 }; { a: 1, ("a"): 2 }; { ("a"): 1, ("a"): (2) }'
 {a:2}

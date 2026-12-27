@@ -1,6 +1,6 @@
 #
 # Templates: backtick-quoted strings whose text is cooked by a string's
-# backslash escapes (see `templates-escapes.txt`) between holes,
+# backslash escapes (see `templates-escapes`) between holes,
 # `${<expr>}`, each of which is replaced by its value's
 # rendering: a `string` as its content, and anything else as the `debug`
 # format writes it, compact. A template is a value expression, and its value
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact '`a${`b${`c${1}`}`}d`'
 # then `{` (see the directives); `$$` is a literal `$`, and `` $` `` a
 # literal backtick; any other `$` is literal (but before the closing
 # backtick, which it escapes). The backslash escapes are in
-# `templates-escapes.txt`.
+# `templates-escapes`.
 #
 
 $ fvi --no-read --write-format=compact '`$$${1}`; `$${x}`; `$5 $ $abc a$$`; `$$`; `$$$$`; `\\${1}`'

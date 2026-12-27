@@ -188,8 +188,8 @@ stderr:
 exit 1
 
 #
-# The values of the other classes are as they were: their methods are found
-# as before.
+# The values of the built-in classes are not affected: their operators call
+# the methods of their own classes.
 #
 
 $ fvi --no-read --write-format=compact '[1 + 2, -(3), [1, 2][1], "ab"[0], 2 as Float, [1, 2, 3][1..2]]'

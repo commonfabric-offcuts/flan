@@ -172,7 +172,7 @@ exit 1
 
 #
 # `op :==:` is not an identifier, nor a global binding. (The operators which
-# call the methods are in `equality-operators.txt`, and `=` is not one of
+# call the methods are in `equality-operators`, and `=` is not one of
 # them.)
 #
 

@@ -171,7 +171,7 @@ exit 1
 #
 # `op !=` is no value's method: only the intrinsics object's `infix !=` is.
 # (The operators which call the two intrinsics are in
-# `equality-intraOperators.txt`.)
+# `equality-intraOperators`.)
 #
 
 $ fvi --no-read '(1)."op !="(2)'

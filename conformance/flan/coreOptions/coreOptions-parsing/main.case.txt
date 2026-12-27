@@ -1,10 +1,10 @@
 #
 # `core:options`' `parse()`: a command's arguments parsed against a
 # description of its options, in the POSIX utility syntax with GNU long
-# options, values attached only (see the manual's `runtime/options.md`).
+# options, values attached only (see the reference's page on `core:options`).
 # `parse.flan` parses its own arguments (those after its path, which `flan`
-# passes on as they are, options and all) against a description with each
-# kind of option, and writes the result, or the error's problem and message.
+# passes on as they are, options and all) against a description with each kind
+# of option, and writes the result, or the error's problem and message.
 #
 
 #

@@ -2,7 +2,7 @@
 # The system Flan module `fviErrors` (`src/flan-system/fviErrors.flan`):
 # `fvi`'s error messages, the one line it writes for each kind of thing
 # which goes wrong, as pure functions, run directly through `flan`. As
-# with `ttyPolicy` (see `systemFlan-ttyPolicy.txt`, whose header says how),
+# with `ttyPolicy` (see `systemFlan-ttyPolicy`, whose header says how),
 # each command runs, with `flan --eval`, the program `compose.txt` makes of
 # the module, wrapped in a function, `fviErrors()`, whose result is the
 # record of the module's exports, and a driver. These commands run only

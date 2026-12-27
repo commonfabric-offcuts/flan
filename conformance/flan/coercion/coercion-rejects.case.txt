@@ -1,7 +1,7 @@
 #
 # Coercions rejected: a conversion which is not exact, one which neither
-# side makes, a right-hand side which is no class (a `symbol`, the form
-# before classes, included), and `as` mixed with another operator without
+# side makes, a right-hand side which is not a class (such as a `symbol`
+# with the name of one), and `as` mixed with another operator without
 # parentheses or used as a name.
 #
 
