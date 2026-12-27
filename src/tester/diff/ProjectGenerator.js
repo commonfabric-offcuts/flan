@@ -76,6 +76,16 @@ export class ProjectGenerator extends BaseGenerator {
     '{ root: x, version: 1 }', '{ root: ".", b: x, a: { c: 1 } }',
     '{ b: delete, (@a): x, c: ?1 }', '{ a: 1, ...x }', '{ a: 1, ("b"): x }',
     '{ a: 1, (x): 2 }', '{ :a, b: 1, a: 2 }', '{ root: { a: x }, "b c": 1 }',
+    '{ root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }',
+    '{ suffixes: { "..x": @flanAst }, root: "." }', '{ suffixes: 1 }',
+    '{ root: ".", suffixes: 1 }', '{ root: ".", suffixes: {} }',
+    '{ root: 1, suffixes: {} }', '{ root: ".", suffixes: { flan: @flanCode } }',
+    '{ root: ".", suffixes: { ".b": 1, ".": 1, "./a": @x } }',
+    '{ root: ".", suffixes: { ".b": 1, ".a": @nope } }',
+    '{ root: ".", suffixes: { ".a\\"`": @"a b" } }',
+    '{ root: ".", suffixes: { ".a": "flanAst" } }', '{ suffix: 1, root: "." }',
+    '{ root: ".", suffixes: { ".a": @fval1 } }',
+    '{ root: ".", suffixes: { ".a": flanAst } }',
     '{ root: base.Any }', '{ root: this }', '{ root: project }', ''
   ]);
 

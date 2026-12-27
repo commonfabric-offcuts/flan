@@ -256,7 +256,9 @@ fn err_unknown_type(path: Option<&[PathStep]>, tag: &FlanStringAtom) -> AstError
     )
 }
 
-fn err_wrong_kind(path: Option<&[PathStep]>, expected: &str, type_name: &str) -> AstError {
+/// Makes the error for a node of a type which may not stand where it is (JS
+/// `FlanAstErrors.wrongKind`).
+pub fn err_wrong_kind(path: Option<&[PathStep]>, expected: &str, type_name: &str) -> AstError {
     AstError::at_path(
         path,
         format!("Expected {expected}; got {}.", a_type(type_name)),
@@ -295,7 +297,7 @@ fn err_declared_twice(path: Option<&[PathStep]>, name: &FlanStringAtom) -> AstEr
 ///
 /// Use `flan_parse::node_from_value` for the full `FlanAst.fromValue` check.
 pub fn read_node_structure(value: &Value) -> Result<CoreNode, AstError> {
-    read_with_want(value, Want::Any)
+    read_with_want(value, Want::Any, true)
 }
 
 /// Structurally reads a canonical Flan AST expression from `value` without
@@ -304,7 +306,7 @@ pub fn read_node_structure(value: &Value) -> Result<CoreNode, AstError> {
 /// Use `flan_parse::expr_from_value` for the full `FlanAst.expressionFromValue`
 /// check.
 pub fn read_expr_structure(value: &Value) -> Result<CoreExpr, AstError> {
-    match read_with_want(value, Want::Expression)? {
+    match read_with_want(value, Want::Expression, true)? {
         CoreNode::Expr(e) => Ok(e),
         _ => unreachable!("Want::Expression yields CoreNode::Expr"),
     }
@@ -316,17 +318,27 @@ pub fn read_expr_structure(value: &Value) -> Result<CoreExpr, AstError> {
 /// Use `flan_parse::program_from_value` for the full
 /// `FlanAst.programFromValue` check.
 pub fn read_program_structure(value: &Value) -> Result<CoreProgram, AstError> {
-    match read_with_want(value, Want::Program)? {
+    program_with_want(value, true)
+}
+
+/// Reads and validates the structure of a `core.flan.ast.Program@1` AST, as
+/// [`read_program_structure`] does, leaving out the `path` of every span.
+pub fn read_program_structure_without_paths(value: &Value) -> Result<CoreProgram, AstError> {
+    program_with_want(value, false)
+}
+
+fn program_with_want(value: &Value, keeps_span_paths: bool) -> Result<CoreProgram, AstError> {
+    match read_with_want(value, Want::Program, keeps_span_paths)? {
         CoreNode::Program(p) => Ok(*p),
         _ => unreachable!("Want::Program yields CoreNode::Program"),
     }
 }
 
-fn read_with_want(value: &Value, want: Want) -> Result<CoreNode, AstError> {
-    match Reader::new(false).read_root(value, want) {
+fn read_with_want(value: &Value, want: Want, keeps_span_paths: bool) -> Result<CoreNode, AstError> {
+    match Reader::new(false, keeps_span_paths).read_root(value, want) {
         Ok(node) => Ok(node),
         Err(_) => {
-            let err = Reader::new(true)
+            let err = Reader::new(true, keeps_span_paths)
                 .read_root(value, want)
                 .expect_err("second pass reproduces first-pass error");
             Err(err)
@@ -366,6 +378,8 @@ fn parse_ast_tag(tag: &str) -> Option<(&str, &str)> {
 
 struct Reader {
     track_paths: bool,
+    /// Whether to keep the `path` of a span.
+    keeps_span_paths: bool,
     path: Vec<PathStep>,
 }
 
@@ -612,8 +626,9 @@ enum VarDefPhase {
 }
 
 impl Reader {
-    fn new(track_paths: bool) -> Self {
+    fn new(track_paths: bool, keeps_span_paths: bool) -> Self {
         Self {
+            keeps_span_paths,
             track_paths,
             path: Vec::new(),
         }
@@ -861,7 +876,9 @@ impl Reader {
                     self.push_static("path");
                     match v {
                         Value::String(s) => {
-                            span.path = Some(s.to_string_lossy().into_owned());
+                            span.path = self
+                                .keeps_span_paths
+                                .then(|| s.to_string_lossy().into_owned());
                         }
                         _ => {
                             let err = err_field_form(self.cur_path(), "a `string`", &got_value(v));
@@ -1117,7 +1134,7 @@ impl Reader {
         }
         self.pop_steps(1);
 
-        if has_top_result_core(body) {
+        if has_top_result(body) {
             return Err(AstError::at_path(
                 self.cur_path(),
                 "A `Program` with `exports` has no result at its top level.",
@@ -4449,7 +4466,7 @@ impl Reader {
 
 // ---------------------------------------------------------------------------
 // Iterative helpers: `top_names_of_core_expr`, `export_problem_of_core`,
-// `has_top_result_core`, `check_void_function`, `free_vars_of_core_expr`
+// `has_top_result`, `check_void_function`, `free_vars_of_core_expr`
 // ---------------------------------------------------------------------------
 
 fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&FlanStringAtom> {
@@ -4549,7 +4566,9 @@ fn export_problem_of_core(
     None
 }
 
-fn has_top_result_core(body: &CoreExpr) -> bool {
+/// Returns whether a program's body has a result at its top level, or is no block
+/// at all (JS `Program.hasTopResult`).
+pub fn has_top_result(body: &CoreExpr) -> bool {
     let CoreExpr::Block(b) = body else {
         return true;
     };

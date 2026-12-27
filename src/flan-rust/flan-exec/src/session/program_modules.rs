@@ -11,9 +11,11 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use flan_ast::core_ast::{CoreImport, CoreProgram, is_module_scheme};
-use flan_ast::{Project, reference_text_of};
+use flan_ast::{ModuleForm, Project, reference_text_of};
+use flan_fval1::parse_value;
 use flan_parse::{
-    CoreCheckOptions, ParseError, ParseMode, check_core_syntax, lower_repl_program, parse_program,
+    CoreCheckOptions, ParseError, ParseMode, check_core_syntax, lower_repl_program,
+    module_from_value, parse_program,
 };
 use flan_util::{FlanStringAtom, Span};
 
@@ -28,27 +30,32 @@ use crate::vm::Vm;
 
 use super::{EvalError, LoadError, Session, UnboundCheck, attach_path};
 
-/// Why a module's text, which is there, cannot be given.
+/// Why a module's text cannot be given.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ModuleTextError {
-    /// It cannot be read. The message says why, and has no location.
-    Unreadable(String),
-    /// It is not well-formed UTF-8. The message has its location, by the
-    /// module's whole name with the scheme.
+    /// It cannot be had: there is no such module, or more than one, or its text
+    /// cannot be read. This says why, as the end of a sentence, with its period.
+    Unavailable(String),
+    /// It is not well-formed UTF-8. The message has its location.
     Malformed(String),
+}
+
+/// The text of a module, and how it is read.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ModuleText {
+    /// The text.
+    pub text: String,
+    /// How it is read.
+    pub form: ModuleForm,
 }
 
 /// Where the texts of a project's modules come from, which is all that anything
 /// here knows of it: files, say, or a bundle. A module is named by its whole name
 /// without the scheme, such as `parser.tokenizer`.
 pub trait ModuleTexts {
-    /// Gets a module's text, or `None` if there is no such module. An error in the
-    /// text is located in `path`, by which every location in the module names it.
-    fn text(&self, name: &str, path: &str) -> Result<Option<String>, ModuleTextError>;
-
-    /// Gets what an error's message calls the place of a module's text, whether
-    /// or not there is one there: the path of a file, say.
-    fn place_of(&self, name: &str) -> String;
+    /// Finds a module's text. An error in the text is located in `path`, by which
+    /// every location in the module names it.
+    fn find(&self, name: &str, path: &str) -> Result<ModuleText, ModuleTextError>;
 }
 
 /// The project of a program.
@@ -328,21 +335,18 @@ impl Session {
                 ));
             }
 
-            let fail = |why: String| cannot_import(&source, Some(&name), span.as_ref(), why);
-            let place = || project.texts.place_of(&name);
-            let text = match project.texts.text(&name, &path_of(&name)) {
-                Ok(Some(text)) => text,
-                Ok(None) => return Err(fail(format!("there is no `{}`.", place()))),
-                Err(ModuleTextError::Unreadable(why)) => {
-                    return Err(fail(format!("`{}`: {why}", place())));
+            let module_path = path_of(&name);
+            let found = match project.texts.find(&name, &module_path) {
+                Ok(found) => found,
+                Err(ModuleTextError::Unavailable(why)) => {
+                    return Err(cannot_import(&source, Some(&name), span.as_ref(), why));
                 }
                 Err(ModuleTextError::Malformed(message)) => {
                     return Err(load_error(None, message));
                 }
             };
 
-            let module_path = path_of(&name);
-            let module = self.parse_module(&module_path, text)?;
+            let module = self.read_module(&module_path, found)?;
             places.insert(name.clone(), under_way.len());
             under_way.push(Loading {
                 imports: module_imports(&module.program, Some(&module_path)),
@@ -353,36 +357,46 @@ impl Session {
         }
     }
 
-    /// Parses a module, and checks that it names nothing from outside itself but
-    /// what it imports.
-    fn parse_module(&mut self, path: &str, text: String) -> Result<ParsedModule, EvalError> {
-        // The session keeps the text, to locate an error in.
-        let source_entry = self.sources.record(Some(path), Some(&text), true);
+    /// Parses a module, or reads it from its AST, and checks that it names nothing
+    /// from outside itself but what it imports.
+    fn read_module(&mut self, path: &str, module: ModuleText) -> Result<ParsedModule, EvalError> {
+        let ModuleText { text, form } = module;
+        // The session keeps the text, to locate an error in. For an AST, there's
+        // none, so its locations are by position.
+        let text_here = match form {
+            ModuleForm::FlanCode => Some(text.as_str()),
+            ModuleForm::FlanAst => None,
+        };
+        let source_entry = self.sources.record(Some(path), text_here, true);
         self.module_sources.push(Rc::clone(&source_entry));
 
         let empty = HashMap::new();
-        let surface = parse_program(
-            &text,
-            Some(path),
-            ParseMode::Module,
-            &self.universal_prelude_scope,
-            &empty,
-        )?;
-        let lowered = lower_repl_program(&surface, &[]);
-        check_core_syntax(
-            &lowered.program,
-            &text,
-            Some(path),
-            CoreCheckOptions::default(),
-            &[],
-        )?;
-
-        let check = UnboundCheck::of(
-            &lowered.program,
-            &self.universal_prelude_scope,
-            &empty,
-            &empty,
-        );
+        let (program, top_block_depth, check) = match form {
+            ModuleForm::FlanCode => {
+                let scope = &self.universal_prelude_scope;
+                let surface = parse_program(&text, Some(path), ParseMode::Module, scope, &empty)?;
+                let lowered = lower_repl_program(&surface, &[]);
+                check_core_syntax(
+                    &lowered.program,
+                    &text,
+                    Some(path),
+                    CoreCheckOptions::default(),
+                    &[],
+                )?;
+                let check = UnboundCheck::of(&lowered.program, scope, &empty, &empty);
+                (lowered.program, lowered.top_block_depth, check)
+            }
+            ModuleForm::FlanAst => {
+                let value = parse_value(&text, Some(path))
+                    .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
+                let program = module_from_value(&value, path).map_err(|error| EvalError::Ast {
+                    path: Some(path.to_string()),
+                    error,
+                })?;
+                let check = UnboundCheck::of(&program, &empty, &empty, &empty);
+                (program, 0, check)
+            }
+        };
         if let Some(unbound) = check.unbound {
             let span = attach_path(unbound.span.as_ref(), Some(path));
             return Err(if self.grants_scope.contains_key(&unbound.name) {
@@ -399,8 +413,8 @@ impl Session {
         }
 
         Ok(ParsedModule {
-            program: lowered.program,
-            top_block_depth: lowered.top_block_depth,
+            program,
+            top_block_depth,
             source_entry,
             pending_guard: check.mutable_guard,
         })
@@ -519,9 +533,9 @@ mod tests {
     use std::collections::HashMap;
     use std::rc::Rc;
 
-    use flan_ast::Project;
+    use flan_ast::{ModuleForm, Project};
 
-    use super::{ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
+    use super::{ModuleText, ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
     use crate::session::Session;
 
     /// Texts of modules which are in no file, by name.
@@ -529,15 +543,21 @@ mod tests {
     struct Texts(HashMap<String, String>);
 
     impl ModuleTexts for Texts {
-        fn text(&self, name: &str, _: &str) -> Result<Option<String>, ModuleTextError> {
+        fn find(&self, name: &str, _: &str) -> Result<ModuleText, ModuleTextError> {
             if name == "unreadable" {
-                return Err(ModuleTextError::Unreadable("Cannot read: EIO.".to_string()));
+                let why = "`(unreadable)`: Cannot read: EIO.".to_string();
+                return Err(ModuleTextError::Unavailable(why));
             }
-            Ok(self.0.get(name).cloned())
-        }
-
-        fn place_of(&self, name: &str) -> String {
-            format!("({name})")
+            let text = self.0.get(name).cloned();
+            let text = text.ok_or(ModuleTextError::Unavailable(format!(
+                "there is no `({name})`."
+            )))?;
+            let form = if text.starts_with('#') {
+                ModuleForm::FlanAst
+            } else {
+                ModuleForm::FlanCode
+            };
+            Ok(ModuleText { text, form })
         }
     }
 

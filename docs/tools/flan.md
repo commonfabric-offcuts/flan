@@ -75,19 +75,23 @@ Where a program declares a [project](../flan/imports.md#projects), its `root` is
 the path of a directory, relative to the one which the program's file is in, or
 an absolute path, which is the directory itself. It may not be empty. The module
 <code>project:<i>name</i></code> is the file whose path is the `root`, then the
-name with a `/` in place of each `.`, then `.flan`. With this program in
-`tools/gen.flan`, the module `project:parser.tokenizer` is
-`tools/../parser/tokenizer.flan`:
+name with a `/` in place of each `.`, then one of the project's
+[suffixes](../flan/imports.md#declaring-a-project), which is `.flan` if it does
+not give any. With this program in `tools/gen.flan`, the module
+`project:parser.tokenizer` is `tools/../parser/tokenizer.flan`:
 
 ```scala
 project { root: ".." }
 import { Tokenizer } from project:parser.tokenizer
 ```
 
-`flan` opens that one path, and looks for no other. It checks nothing else about
-the file system, such as whether the case of a name is that of the file's, or
-whether there is a symbolic link on the way. The file is read as UTF-8, and has
-the module's text, not an AST.
+`flan` opens that one path, and looks for no other. For a project with several
+suffixes, it looks for a file of each, and there has to be just one. More than
+one is an error, and then none is read. A file which is there counts even if it
+can't be opened. `flan` checks nothing else about the file system, such as
+whether the case of a name is that of the file's, or whether there is a symbolic
+link on the way. The file is read as UTF-8, and has the module's text or its
+AST, as its suffix says.
 
 The program can import a module from beside its own file too, by
 [`this:`](../flan/imports.md#the-names-of-modules). The name of such a module
@@ -104,10 +108,13 @@ the program's file is not below the `root`, or if a part of the path of its
 directory is not an [identifier](../flan/values.md) (`my-tools/gen.flan`). The
 program can still import by `project:`.
 
-The program is not a module, so nothing can import from it. The name which a
-module in its file would have, without the file's suffix, if it has one, is the
-program's own (`tools.gen` above), and an import of that one is an error, even
-where the program's file has another suffix and there is a file with `.flan`.
+The program is not a module, so nothing can import from it. If the name of its
+file ends with one of the project's suffixes, then without that (the longest, if
+there are several), it is the name which a module in the file would have:
+`tools.gen` above. An import of that one is an error. The program's file is the
+one which `flan` is given, so it does not matter if there is another of the same
+name with another of the suffixes. Nor does its suffix say how the program is
+read: that is [as it is for any program](#running-an-ast).
 
 `--debug-ast` parses only the program, and loads none of its modules.
 

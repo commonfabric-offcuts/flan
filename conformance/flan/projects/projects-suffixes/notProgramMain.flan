@@ -1,0 +1,6 @@
+project { root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
+
+import { v } from project:notProgram
+
+stdout.printStr("Never printed.\n")
+v

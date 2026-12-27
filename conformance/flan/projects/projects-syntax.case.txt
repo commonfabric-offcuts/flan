@@ -448,6 +448,119 @@ stderr:
 exit 1
 
 #
+# Its `suffixes`, if it has them, are a record from each suffix to the form of a
+# file with it, which the AST has as it is written.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }'
+{
+  root: ".",
+  suffixes: {
+    ".flan": @flanCode,
+    ".fval1": @flanAst
+  }
+}
+--
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: 1 }'
+--
+stderr:
+(text):1:9: A project's `suffixes` must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: {} }'
+--
+stderr:
+(text):1:9: A project's `suffixes` must not be empty; without it, the one suffix is `.flan`.
+--
+exit 1
+
+#
+# Every key is to be a suffix, which is checked before any value. The first in the
+# order of a record's keys which is wrong is reported.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { flan: @flanCode } }'
+--
+stderr:
+(text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"flan"`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".": @flanCode } }'
+--
+stderr:
+(text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"."`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".a/b": @flanCode } }'
+--
+stderr:
+(text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `".a/b"`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".b/": @flanCode, "./": @flanCode } }'
+--
+stderr:
+(text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"./"`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".a": @nope, x: @flanCode } }'
+--
+stderr:
+(text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"x"`.
+--
+exit 1
+
+#
+# Every value is to be a form. One is reserved.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".b": 1, ".a": @nope } }'
+--
+stderr:
+(text):1:9: The suffix `".a"` of a project must be `@flanCode` or `@flanAst`; got `@nope`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".b": 1, ".c": @"a b" } }'
+--
+stderr:
+(text):1:9: The suffix `".b"` of a project must be `@flanCode` or `@flanAst`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".a": @fval1 } }'
+--
+stderr:
+(text):1:9: The suffix `".a"` of a project must be `@flanCode` or `@flanAst`; `@fval1` is not supported yet.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", suffixes: { ".a\n\"": "flanAst" } }'
+--
+stderr:
+(text):1:9: The suffix `".a\n\""` of a project must be `@flanCode` or `@flanAst`; got a value of class `String`.
+--
+exit 1
+
+#
 # `project` is a reserved word. So it is a key, a keyword, or a member's name,
 # and names a variable only as `#ident("project")`.
 #

@@ -41,7 +41,7 @@ pub use runtime_value::{
     write_runtime_debug,
 };
 pub use session::{
-    EvalError, HostGrants, InterruptSource, LoadError, ModuleTextError, ModuleTexts,
+    EvalError, HostGrants, InterruptSource, LoadError, ModuleText, ModuleTextError, ModuleTexts,
     ProgramProject, ProjectHost, Session, SystemProgramOutcome, is_fval1_ast_source,
 };
 pub use stack::{EVALUATOR_STACK_BYTES, declare_stack, spawn_evaluator};

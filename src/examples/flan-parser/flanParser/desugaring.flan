@@ -1,0 +1,546 @@
+---
+What the forms of the text which have no node of their own are made into: array
+and record literals, the arguments of a call which are not plain, spreads,
+blocks, and the lines of a multi-line template.
+---
+
+import { BLANKS, isAllOf } from this:characters
+import { ListBuilder, Records, Strings } from this:lists
+import {
+  areLiterals, callNode, ifNode, intrinsicNode, isLiteral, literalNode,
+  madeCallNode, orVoid, varRefNode, withSpan
+} from this:nodes
+import { stop } from this:problems
+import { cover } from this:spans
+
+---
+Makes what the operand of a spread is: its value, converted to an array or a
+record, unless it is written as one.
+
+* args:
+  * node: The operand's node.
+  * type: The name of the class to convert to, `@Array` or `@Record`.
+* returns: The node.
+---
+export fn spreadNode(node :: Pickle, type :: Symbol) :: Pickle {
+  if (isLiteral(node) && (node.payload[@value].class.name == type)) {
+    return node
+  }
+
+  return conversionNode(node, type, node.payload[@span])
+}
+
+---
+Makes the node which converts a value to a built-in class, as `as` does. The
+class is that of the intrinsics object, so a variable of the program with the
+same name does not change what the node means.
+
+* args:
+  * node: The value's node.
+  * type: The class's name.
+  * span: The conversion's span.
+* returns: The node.
+---
+export fn conversionNode(
+  node :: Pickle,
+  type :: Symbol,
+  span :: ?Record
+) :: Pickle => intrinsicNode(@"infix as",
+  [node, intrinsicNode(`get ${type.string}` as Symbol, [])], ?span)
+
+---
+Joins the items of a literal, or of a call's arguments, into pieces, each a
+stretch of items of one kind. An item, and a piece, is a record of:
+
+* `kind`: What it is:
+  * `@elements`: elements of an array.
+  * `@holes`: runs of holes which are counted by numbers.
+  * `@holeRuns`: runs of holes which are counted by expressions.
+  * `@spreads`: spreads, and optional elements.
+  * `@pairs`: a record's entries, or an array's indexed ones.
+  * `@removals`: such entries with `delete` or `hole` for a value.
+  * `@optPair`: one such entry with an optional value.
+* `args`: What it gives to the call it is made into: a node for each, but for
+  `@holes`, the counts, and for `@pairs`, a key's node and then a value's. For
+  `@optPair`, the key's node, and a record of the operand's `node` and its
+  `span` with its `?`.
+* `span`: Its span.
+
+An item which is a spread as the program writes it also has the node of its
+operand, `operand`, for `checkItem()`.
+
+* args:
+  * items: The items.
+* returns: The pieces.
+---
+fn piecesOf(items :: Records) :: Records {
+  const pieces = new ListBuilder()
+  let from     = 0
+
+  while (from < items.length) {
+    const kind = items[from][@kind]
+    let to     = from + 1
+
+    while ((to < items.length) && (kind != @optPair)
+        && (items[to][@kind] == kind)) {
+      to += 1
+    }
+
+    pieces.add({
+      args: [].concat(...items[from..!to].map(fn (-, item) => item[@args])),
+      :kind,
+      span: cover(items[from][@span], items[to - 1][@span])
+    })
+    from = to
+  }
+
+  return pieces.build()
+}
+
+---
+Makes a block with one statement, or none, and no result.
+
+* args:
+  * statements: The statements' nodes.
+  * span: The block's span.
+  * breakerName: The name its breaker is bound to, if it has one.
+* returns: The node.
+---
+export fn plainBlockNode(
+  statements   :: Array,
+  span         :: ?Record,
+  :breakerName :: ?Symbol
+) :: Pickle => #core.flan.ast.Block@1 { :?breakerName, :?span, :statements }
+
+---
+Gets the nodes of the statements of one kind.
+
+* args:
+  * statements: The statements, as `Parser`'s `parseStatement()` gives them.
+  * kind: The kind.
+* returns: The nodes, in order.
+---
+fn nodesOf(statements :: Records, kind :: Symbol) :: Array => (
+  statements.filter(fn (-, x) => x[@kind] == kind).map(fn (-, x) => x[@node]))
+
+---
+Makes a block of its statements, or a program's body. A block has its variables
+first, then its functions, and then what it does. So a declaration after what
+may not come before it begins a block of its own, with all of the rest, nested
+in the one before.
+
+* args:
+  * parsed: The statements, as `Parser`'s `parseStatements()` gives them.
+  * span: The block's span, which a body with no statements has none of.
+  * breakerName: The name its breaker is bound to, if it has one.
+* returns: The node.
+---
+export fn blockNode(
+  parsed      :: Record,
+  span        :: ?Record,
+  breakerName :: ?Symbol
+) :: Pickle {
+  const statements = parsed[@statements]
+  const starts     = new ListBuilder()
+  let hasFuncs     = false
+  let hasOthers    = false
+
+  starts.add(0)
+  statements.forEach(fn (i, statement) {
+    const kind = statement[@kind]
+
+    if (((kind == @var) && (hasFuncs || hasOthers))
+        || ((kind == @func) && hasOthers)) {
+      starts.add(i)
+      hasFuncs  = false
+      hasOthers = false
+    }
+
+    hasFuncs  = hasFuncs || (kind == @func)
+    hasOthers = hasOthers || (kind == @other)
+  })
+
+  // The innermost block is made first, as the others hold it: as the result, if
+  // there is a result, and otherwise as the last statement.
+  const nested    = starts.build()
+  const hasResult = parsed[@result]?
+  let ?inner
+  let i           = nested.length - 1
+
+  while (i >= 0) {
+    const own     = statements[nested[i]..!nested[i + 1] ?? statements.length]
+    const ?result = inner? ? (hasResult ? inner : void) : parsed[@result]
+    const others  = nodesOf(own, @other)
+    const vars    = nodesOf(own, @var)
+    const funcs   = nodesOf(own, @func)
+    const isLast  = inner? && !hasResult
+    const isWhole = i == 0
+
+    // A nested one goes from its first declaration to the end of the outer one.
+    const ?ownSpan = (isWhole
+      ? span
+      : cover(own[0][@node].payload[@span], span))
+
+    inner = #core.flan.ast.Block@1 {
+      breakerName: ?(isWhole ? breakerName : void),
+      funcs:       ?orVoid(funcs),
+      result:      ?result,
+      resultOpt:   ?((result? && parsed[@isOpt]) ? true : void),
+      span:        ?ownSpan,
+      statements:  isLast ? [...others, inner] : others,
+      vars:        ?orVoid(vars)
+    }
+    i -= 1
+  }
+
+  return inner
+}
+
+---
+Makes the item which an optional argument or element is: the spread of an array
+of its operand's value, or of an empty one where the operand produces none.
+
+* args:
+  * node: The operand's node.
+  * span: The item's span, from its `?`.
+  * optName: The name to bind the value to.
+* returns: The item, as `piecesOf()` takes it.
+---
+export fn optItem(node :: Pickle, span :: Record, optName :: String) :: Record {
+  const value = varRefNode(optName, span)
+  const made  = #core.flan.ast.Block@1 {
+    result:     ifNode(
+      #core.flan.ast.IsVoid@1 { expr: value, :span },
+      literalNode([], span),
+      intrinsicNode(@array, [value], span),
+      span
+    ),
+    :span,
+    statements: [],
+    vars:       [
+      #core.flan.ast.VarDef@1 {
+        expr: node, name: optName as Symbol, opt: true, :span
+      }
+    ]
+  }
+
+  return { args: [made], kind: @spreads, :span }
+}
+
+---
+Makes the arguments of a message which is made at run time.
+
+* args:
+  * items: The positional arguments, as `piecesOf()` takes them; or, for an
+    optional one, a record of the kind `@optItem` whose `args` is just the
+    operand's node.
+  * entries: The keyword arguments, as `piecesOf()` takes them.
+  * span: The span of the argument list.
+  * optName: The name to bind an optional value to.
+* returns: The nodes of the arrays and records: one of the positional arguments,
+  and, if there are keyword arguments, one of those.
+---
+export fn madeArgs(
+  items   :: Records,
+  entries :: Records,
+  span    :: Record,
+  optName :: String
+) :: Array {
+  const made       = items.map(fn (-, item) => (item[@kind] == @optItem)
+    ? optItem(item[@args][0], item[@span], optName)
+    : item)
+  const isSpread   = (made.length == 1) && (made[0][@kind] == @spreads)
+  const positional = (isSpread
+    ? made[0][@args][0]
+    : arrayNode(made, span, optName))
+
+  if (entries.length == 0) {
+    return [positional]
+  }
+
+  return [positional, recordNode(entries, span, optName)]
+}
+
+---
+Makes the call of `with` which sets an entry with an optional value.
+
+* args:
+  * target: The node of the array or record to set it in.
+  * piece: The entry's piece, an `@optPair`.
+  * span: The call's span.
+  * optName: The name to bind the value to.
+* returns: The node.
+---
+fn optPairNode(
+  target  :: Pickle,
+  piece   :: Record,
+  span    :: Record,
+  optName :: String
+) :: Pickle {
+  const key   = piece[@args][0]
+  const value = piece[@args][1]
+  const items = [
+    { args: [key], kind: @elements, span: key.payload[@span] },
+    { args: [value[@node]], kind: @optItem, span: value[@span] }
+  ]
+
+  return madeCallNode(
+    target, @with, madeArgs(items, [], piece[@span], optName), span)
+}
+
+---
+Makes what the pieces of an array or a record literal are. One which makes an
+array or a record by itself is just that. Any others are a chain of calls on the
+empty one: each stretch of those is one call which joins them, and each other
+piece is a call which sets entries, or removes them.
+
+* args:
+  * pieces: The pieces, at least one.
+  * empty: The empty array or record.
+  * joiner: The name of the method which joins.
+  * madeOf: A function which is given a piece, and gives the nodes of the arrays
+    or records which it makes, or `void` if it makes none.
+  * span: The literal's span.
+  * optName: The name to bind an optional value to.
+* returns: The node.
+---
+fn chainNode(
+  pieces  :: Records,
+  empty,
+  joiner  :: Symbol,
+  madeOf  :: Function,
+  span    :: Record,
+  optName :: String
+) :: Pickle {
+  const first = pieces[0]
+  const made  = pieces.map(fn (-, piece) => ?madeOf(piece))
+
+  if ((pieces.length == 1) && (first[@kind] != @spreads)
+      && ((made[0] ?? []).length == 1)) {
+    return withSpan(made[0][0], span)
+  }
+
+  let chain = literalNode(empty)
+  let at    = 0
+
+  while (at < pieces.length) {
+    const piece  = pieces[at]
+    const kind   = piece[@kind]
+    const from   = at
+    const isMade = made[at]?
+
+    at += 1
+
+    while (isMade && made[at]?) {
+      at += 1
+    }
+
+    const callSpan = ((at == pieces.length)
+      ? span
+      : cover(first[@span], pieces[at - 1][@span]))
+
+    if (isMade) {
+      chain = callNode(chain, joiner, [].concat(...made[from..!at]), callSpan)
+    } else if (kind == @optPair) {
+      chain = optPairNode(chain, piece, callSpan, optName)
+    } else {
+      chain = callNode(
+        chain, (kind == @pairs) ? @with : @without, piece[@args], callSpan)
+    }
+  }
+
+  return chain
+}
+
+---
+Makes what an array literal is, or the positional arguments of a call whose
+message is made at run time.
+
+* args:
+  * items: The items, as `piecesOf()` takes them.
+  * span: The span of all of it.
+  * optName: The name to bind an optional value to.
+* returns: The node.
+---
+export fn arrayNode(
+  items   :: Records,
+  span    :: Record,
+  optName :: String
+) :: Pickle {
+  fn isValue(piece :: Record) :: Boolean => (
+    (piece[@kind] == @holes)
+      || ((piece[@kind] == @elements) && areLiterals(piece[@args])))
+
+  fn valueOf(piece :: Record) :: Array {
+    if (piece[@kind] == @elements) {
+      return piece[@args].map(fn (-, node) => node.payload[@value])
+    }
+
+    return [].concat(...piece[@args].map(fn (-, count) => [hole * count]))
+  }
+
+  const pieces = piecesOf(items)
+
+  if (pieces.filter(fn (-, piece) => !isValue(piece)).length == 0) {
+    return literalNode(
+      [].concat(...pieces.map(fn (-, piece) => valueOf(piece))), span)
+  }
+
+  return chainNode(pieces, [], @concat, fn (piece) :: ?Array {
+    const kind = piece[@kind]
+
+    if (isValue(piece)) {
+      return [literalNode(valueOf(piece), piece[@span])]
+    } else if (kind == @elements) {
+      return [intrinsicNode(@array, piece[@args], piece[@span])]
+    } else if ((kind == @holeRuns) || (kind == @spreads)) {
+      return piece[@args]
+    }
+  }, span, optName)
+}
+
+---
+Makes what a record literal is, or the keyword arguments of a call whose message
+is made at run time.
+
+* args:
+  * items: The entries, as `piecesOf()` takes them.
+  * span: The span of all of it.
+  * optName: The name to bind an optional value to.
+* returns: The node.
+---
+export fn recordNode(
+  items   :: Records,
+  span    :: Record,
+  optName :: String
+) :: Pickle {
+  if (items.length == 0) {
+    return literalNode({}, span)
+  }
+
+  // A key in parentheses may be a literal which is not a symbol.
+  fn isSymbol(node :: Pickle) :: Boolean => (
+    isLiteral(node) && (node.payload[@value] instanceof Symbol))
+
+  fn pairsNode(pairs :: Array, pairsSpan :: Record) :: Pickle {
+    const oddKeys = pairs.keys().filter(
+      fn (-, i) => ((i % 2) == 0) && !isSymbol(pairs[i]))
+
+    if (!areLiterals(pairs) || (oddKeys.length != 0)) {
+      return intrinsicNode(@record, pairs, pairsSpan)
+    }
+
+    return literalNode(
+      intrinsics.record(...pairs.map(fn (-, node) => node.payload[@value])),
+      pairsSpan)
+  }
+
+  return chainNode(piecesOf(items), {}, @overlay, fn (piece) :: ?Array {
+    const kind = piece[@kind]
+
+    if (kind == @pairs) {
+      return [pairsNode(piece[@args], piece[@span])]
+    } else if (kind == @optPair) {
+      return [optPairNode(literalNode({}), piece, piece[@span], optName)]
+    } else if (kind == @spreads) {
+      return piece[@args]
+    }
+  }, span, optName)
+}
+
+---
+Takes the last line's indentation off the text of a multi-line template, and, if
+that line has a `-`, the last newline too.
+
+* args:
+  * texts: The text before each hole, and after the last one.
+  * close: What the last line says, as the value of its token has it.
+  * start: Where the last line starts.
+* returns: The texts, as they stand for their lines.
+---
+export fn settledTexts(
+  texts :: Strings,
+  close :: Record,
+  start :: Int
+) :: Strings {
+  const indentation = close[@indentation]
+  const last        = texts.length - 1
+
+  // A line starts at the start of the first text, and after each newline but
+  // the one before the closing line.
+  let count     = 0
+  const settled = texts.map(fn (which, text) {
+    const lines = text.split("\n")
+
+    return `${lines.map(fn (i, line) {
+      const isWhole = i < (lines.length - 1)
+
+      if (((i == 0) && (which != 0)) || ((which == last) && !isWhole)) {
+        return line
+      }
+
+      count += 1
+
+      if (line.startsWithSeq(indentation)) {
+        return line[indentation.length..]
+      } else if (isWhole && isAllOf(line, BLANKS)) {
+        return ""
+      }
+
+      stop(
+        """
+          Cannot begin a line of a multi-line template without the indentation \
+          of its closing backticks.
+          -""",
+        close[@lines][count - 1])
+    }), array: { sep: "\n" }}`
+  })
+
+  if (!close[@hasDash]) {
+    return settled
+  } else if (count == 0) {
+    stop("Cannot use `-` to end a multi-line template with no lines.",
+      start + indentation.length)
+  }
+
+  const text       = settled[last]
+  const lineEnd    = text.length - 1
+  let backslashAt  = lineEnd - 1
+
+  while ((backslashAt >= 0) && (text[backslashAt] == #char("\\"))) {
+    backslashAt -= 1
+  }
+
+  // An odd run of backslashes ends with one which took the newline off.
+  if (!text.endsWith(#char("\n")) || (((lineEnd - backslashAt) % 2) == 0)) {
+    stop(
+      """
+        Cannot use `-` to end a multi-line template whose last line ends with \
+        `\\`.
+        -""",
+      start + indentation.length)
+  }
+
+  return [...settled[..!last], text[..!lineEnd]]
+}
+
+---
+Gets what a message's node has of arguments which are plain.
+
+* args:
+  * args: The arguments, as `Parser`'s `parseArgs()` gives them.
+* returns: A record of the node's `args`, and, if there are any, its `keywords`.
+---
+export fn plainArgs(args :: Record) :: Record {
+  const entries   = args[@entries]
+  const ?keywords = (entries.length == 0) ? void : [].concat(
+    ...entries.map(fn (-, entry) => [
+      entry[@args][0].payload[@value], entry[@args][1]
+    ])
+  )
+
+  return {
+    args:     args[@items].map(fn (-, item) => item[@args][0]),
+    keywords: ?keywords
+  }
+}

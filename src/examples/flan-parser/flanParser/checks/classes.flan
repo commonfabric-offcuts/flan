@@ -1,0 +1,619 @@
+---
+The checks of the rules of a program's classes, but for those of the names of
+constructors' arguments.
+---
+
+import { guardsOf, madeName } from project:flanParser.nodes
+import { shownMember, shownName, stop } from project:flanParser.problems
+import {
+  CHECK_ORDER, itemsOf, membersOf, partsOf, scopeOfClass, sharedOf, startOf,
+  walk
+} from project:flanParser.scopes
+import { CLASS_NAME } from project:flanParser.specialNames
+import { AssignmentChecker } from this:assignments
+import { Completion } from this:completion
+
+---
+The methods which every class has as an object, but for its operators', as the
+keys of a record. A getter is here both with its `get ` and without it.
+---
+export const CLASS_METHODS = {
+  accepts:          true,
+  assertAccepts:    true,
+  class:            true,
+  "get class":      true,
+  "get iota":       true,
+  "get name":       true,
+  "get superclass": true,
+  hash:             true,
+  iota:             true,
+  name:             true,
+  superclass:       true
+}
+
+---
+The methods which every object has, but for its operators', likewise.
+---
+const OBJECT_METHODS = {
+  class: true, "get class": true, "get iota": true, hash: true, iota: true
+}
+
+---
+The operators' methods which every value has, as the keys of a record.
+---
+const EVERY_OPERATOR = {
+  "op :<=>:": true, "op :==:": true, "op <=>": true, "op ==": true
+}
+
+---
+The operators' methods which every class has as well, likewise.
+---
+const CLASS_OPERATORS = { "op instanceof from": true, "op new": true }
+
+---
+How many arguments the operators which a class may define for its objects pass,
+by the name of the method of each: the fewest and the most, or nothing for one
+which passes any.
+---
+const OPERATOR_COUNTS = {
+  "op !":     [0, 0],
+  "op %":     [1, 1],
+  "op &":     [1, 1],
+  "op ()":    [],
+  "op *":     [1, 1],
+  "op **":    [1, 1],
+  "op +":     [0, 1],
+  "op -":     [0, 1],
+  "op /":     [1, 1],
+  "op <<":    [1, 1],
+  "op >>":    [1, 1],
+  "op [..!]": [],
+  "op [..]":  [],
+  "op []":    [],
+  "op ^":     [1, 1],
+  "op as":    [1, 1],
+  "op |":     [1, 1],
+  "op ~":     [0, 0]
+}
+
+---
+The message for the word `class` where it is no part of anything.
+---
+const CLASS_MISPLACED = """
+  Cannot use `class` except to begin a class or `class.<name>`.
+  -"""
+
+---
+Tells what kind of variable, or member class, a class has.
+
+* args:
+  * node: Its node, a `ClassVar`.
+* returns: The words for it, but for `static`.
+---
+fn variableWord(node :: Pickle) :: String => (
+  node.payload[@memberClass]? ? "member class" : "instance variable")
+
+---
+Checks the rules of one class which are not of its arguments' names: those of
+the names of its methods, of what its code may use of either side, and of what
+its constructors assign.
+---
+class ClassChecker {
+  // The class's payload; where it starts; and what gives where the name is
+  // which a declaration that starts somewhere declares.
+  const own       :: Record
+  const start     :: Int
+  const nameAfter :: Function
+
+  // The analysis of which statements of the program can complete normally.
+  const completion :: Completion
+
+  // What each side has which its code names: for each name, the words for what
+  // it is of.
+  let objectWords = {}
+  let staticWords = {}
+
+  ---
+  * args:
+    * own: The payload of the class's node.
+    * start: Where the class starts.
+    * nameAfter: A function which gives where the name is which is declared by
+      what starts at a position.
+    * completion: The analysis of which statements of the program can complete normally.
+  ---
+  constructor(own, start, nameAfter, completion) {}
+
+  ---
+  Checks the class, but not those in it.
+  ---
+  public check() :: void {
+    nodesAt(@instanceVars).forEach(fn (-, var) {
+      objectWords = {
+        ...objectWords, (var.payload[@name]): variableWord(var)
+      }
+    })
+    nodesAt(@instanceFuncs).forEach(fn (-, node) {
+      objectWords = { ...objectWords, (node.payload[@name]): "helper function" }
+    })
+    nodesAt(@staticVars).forEach(fn (-, var) {
+      staticWords = {
+        ...staticWords,
+        (var.payload[@name]): (var.payload[@memberClass]?
+          ? "static member class"
+          : "static variable")
+      }
+    })
+    nodesAt(@staticFuncs).forEach(fn (-, node) {
+      staticWords = {
+        ...staticWords, (node.payload[@name]): "static helper function"
+      }
+    })
+
+    checkMethods(false)
+    checkMethods(true)
+    checkGuards(@instanceVars, false)
+
+    codeOf(false).forEach(fn (-, item) { checkCode(item, false) })
+    checkGuards(@staticVars, true)
+    codeOf(true).forEach(fn (-, item) { checkCode(item, true) })
+    checkAssignments()
+    checkFunctionGuards()
+
+    new AssignmentChecker(own, start, false, nameAfter, completion).check()
+    new AssignmentChecker(own, start, true, nameAfter, completion).check()
+  }
+
+  ---
+  Gets the nodes which the class has in a field, if any.
+
+  * args:
+    * field: The field's name.
+  * returns: The nodes.
+  ---
+  fn nodesAt(field :: Symbol) :: Array => own[field] ?? []
+
+  ---
+  Gets the functions of one side of the class.
+
+  * args:
+    * isStatic: Whether it is the static side.
+  * returns: An item for each, as `walk()` takes them, the constructor's first.
+  ---
+  fn codeOf(isStatic :: Boolean) :: Array {
+    const methods = nodesAt(isStatic ? @staticMethods : @instanceMethods)
+    const funcs   = nodesAt(isStatic ? @staticFuncs : @instanceFuncs)
+    const first   = own[isStatic ? @staticConstructor : @instanceConstructor]
+
+    return [
+      ...itemsOf([first], {}, { isMaker: true, isMember: true, :start }),
+      ...itemsOf([...methods, ...funcs], {}, { isMember: true, :start })
+    ]
+  }
+
+  ---
+  Checks the names of the methods of one side, and that those which are getters
+  or operators take the arguments which they are to.
+
+  * args:
+    * isStatic: Whether it is the static side.
+  ---
+  fn checkMethods(isStatic :: Boolean) :: void {
+    const words  = isStatic ? staticWords : objectWords
+    const theirs = isStatic ? CLASS_METHODS : OBJECT_METHODS
+    const what   = isStatic ? "static method" : "method"
+    let names    = {}
+
+    nodesAt(isStatic ? @staticMethods : @instanceMethods).forEach(
+      fn (-, method) {
+        const name  = method.payload[@name]
+        const shown = shownMember(name.string)
+        const ?word = words[name]
+
+        fn fail(problem :: String) :: void {
+          stop(problem, ?startOf(method, start))
+        }
+
+        if (names[name]?) {
+          fail(`Cannot define ${what} $`${shown}$` twice.`)
+        } else if (word? && (isStatic || (word != "helper function"))) {
+          const article = word.startsWithSeq("instance") ? "an" : "a"
+
+          fail(`Cannot name ${what} $`${shown}$` like ${article} ${word}.`)
+        } else if (theirs[name]? || EVERY_OPERATOR[name]?
+            || (isStatic && CLASS_OPERATORS[name]?)) {
+          fail(
+            `Cannot define ${what} $`${shown}$`: every ${
+              isStatic ? "class" : "object"} has a method of that name.`)
+        }
+
+        const ?rest = argsProblemOf(name.string, method, isStatic)
+
+        if (rest?) {
+          fail(`Cannot define ${rest}`)
+        }
+
+        names = { ...names, (name): true }
+      })
+  }
+
+  ---
+  Finds what is wrong with a method which is named like a getter or an operator,
+  if anything is.
+
+  * args:
+    * name: The method's name.
+    * method: Its node.
+    * isStatic: Whether it is a static one.
+  * returns: The message but for its first two words, or `void`.
+  ---
+  fn argsProblemOf(
+    name     :: String,
+    method   :: Pickle,
+    isStatic :: Boolean
+  ) :: ?String {
+    const args  = method.payload[@args]
+    const shown = shownMember(name)
+    const what  = isStatic ? "static method" : "method"
+    const key   = name as Symbol
+
+    if (name.startsWithSeq("get ")) {
+      return ?((args.length == 0)
+        ? void
+        : `getter $`${shown}$` with arguments: a getter call passes none.`)
+    } else if (!name.startsWithSeq("op ")) {
+      return
+    } else if (!isStatic
+        && (CLASS_OPERATORS[key]? || (name == "op as from"))) {
+      return ```
+        ${what} `${shown}`: it is a class's own method, not an object's.
+        -```
+    }
+
+    const ?counts = ((isStatic && (name == "op as from"))
+      ? [1, 1]
+      : OPERATOR_COUNTS[key])
+
+    if (!counts?) {
+      return `${what} $`${shown}$`: no operator a class may define for ${
+        isStatic ? "itself" : "its objects"} calls it.`
+    } else if (counts.length == 0) {
+      return
+    }
+
+    const min    = counts[0]
+    const max    = counts[1]
+    const others = args.filter(fn (-, arg) => (
+      !{ opt: true, required: true }[arg.payload[@kind]]?))
+
+    if ((others.length == 0) && (args.length >= min) && (args.length <= max)) {
+      return
+    }
+
+    fn shownCount(count :: Int) :: String => ((count == 0)
+      ? "none"
+      : `${count} argument${(count == 1) ? "" : "s"}`)
+
+    const passes = ((min == max)
+      ? shownCount(min)
+      : `${shownCount(min)} or ${shownCount(max)}`)
+
+    return ```
+      ${what} `${shown}` with these arguments: its operator passes ${passes}${
+        (max == 0) ? "" : ", positionally"}.
+      -```
+  }
+
+  ---
+  Stops at a use of a name of one side in the code of the other.
+
+  * args:
+    * name: The name.
+    * isStatic: Whether the code is static.
+    * at: Where the use is.
+  ---
+  fn failSide(name :: Symbol, isStatic :: Boolean, at :: Int) :: void {
+    const word = (isStatic ? objectWords : staticWords)[name]
+    const side = (isStatic
+      ? "in the class's static code"
+      : "outside the class's static code")
+
+    stop(`Cannot use ${word} $`${shownName(name.string)}$` ${side}.`, at)
+  }
+
+  ---
+  Checks the guards of the variables of one side.
+
+  * args:
+    * field: The field which has the variables.
+    * isStatic: Whether it is the static side.
+  ---
+  fn checkGuards(field :: Symbol, isStatic :: Boolean) :: void {
+    nodesAt(field).forEach(fn (-, var) {
+      const ?guard = var.payload[@guard]
+
+      if (!guard?) {
+        return
+      }
+
+      const name = guard.payload[@name]
+      const at   = startOf(guard)
+
+      if ((isStatic ? objectWords : staticWords)[name]?) {
+        failSide(name, isStatic, at)
+      } else if (name == var.payload[@name]) {
+        stop(
+          ```
+            Cannot use ${isStatic ? "static" : "instance"} variable \
+            `${shownName(name.string)}` before it is assigned.
+            -```,
+          at)
+      } else if (isClassWord(name)) {
+        stop(CLASS_MISPLACED, at)
+      }
+    })
+  }
+
+  ---
+  Checks what one of the class's functions uses of the class.
+
+  * args:
+    * code: The function's item, as `walk()` takes it.
+    * isStatic: Whether it is of the static side.
+  ---
+  fn checkCode(code :: Record, isStatic :: Boolean) :: void {
+    const others   = isStatic ? objectWords : staticWords
+    const isMaker  = code[@isMaker] ?? false
+
+    walk(code, fn (item) {
+      const node    = item[@node]
+      const tag     = node.tag
+      const payload = node.payload
+      const scope   = item[@scope]
+      const at      = startOf(node, ?item[@start])
+
+      if ((tag == @core.flan.ast.Call@1)
+          || (tag == @core.flan.ast.StaticRef@1)) {
+        const target = payload[@target]
+
+        // In a class within this one, `class` is that one's.
+        if ((target.tag != @core.flan.ast.VarRef@1)
+            || !isClassWord(target.payload[@name]) || scope[CLASS_NAME]?) {
+          return partsOf(item)
+        } else if (isStatic) {
+          stop(
+            ```
+              Cannot use `class${shownMemberOf(node)}` in the class's static \
+              code.
+              -```,
+            at)
+        }
+
+        // The reference to the class is right where it is.
+        return partsOf(item)[1..]
+      } else if ((tag == @core.flan.ast.SuperConstruct@1)
+          && !item[@isNested]? && !(isMaker && !isStatic)) {
+        stop("Cannot call `super(...)` outside the constructor.", at)
+      } else if (!{
+          core.flan.ast.VarRef@1: true, core.flan.ast.VarSet@1: true
+        }[tag]? || scope[payload[@name]]?) {
+        return partsOf(item)
+      }
+
+      const name  = payload[@name]
+      const isSet = tag == @core.flan.ast.VarSet@1
+
+      if (!isSet && others[name]?) {
+        failSide(name, isStatic, at)
+      } else if (!isSet && isClassWord(name)) {
+        stop(CLASS_MISPLACED, at)
+      } else if (isSet && staticWords[name]?
+          && !(isMaker && isStatic && !item[@state]?)) {
+        if (!isMutable(name)) {
+          stop(
+            ```
+              Cannot assign to static variable `${shownName(name.string)}` \
+              outside a static block.
+              -```,
+            at)
+        } else if (!isStatic) {
+          failSide(name, false, at)
+        }
+      }
+
+      return partsWithin(item)
+    })
+  }
+
+  ---
+  Gets what is in a node of the class's code, as `partsOf()` does, but that the
+  own code of a member class has a `state`: it does not run as the constructor
+  makes the class, and so is not the constructor's.
+
+  * args:
+    * item: The node's item.
+  * returns: The items.
+  ---
+  fn partsWithin(item :: Record) :: Array {
+    const node    = item[@node]
+    const payload = node.payload
+
+    if ((node.tag != @core.flan.ast.VarSet@1)
+        || (payload[@expr].tag != @core.flan.ast.Class@1)
+        || item[@scope][payload[@name]]?
+        || !(objectWords[payload[@name]] ?? staticWords[payload[@name]]
+          ?? "").endsWithSeq("member class")) {
+      return partsOf(item)
+    }
+
+    const cls    = payload[@expr].payload
+    const scope  = item[@scope]
+    const inner  = scopeOfClass(cls, scope)
+    const shared = { ...sharedOf(item), start: ?startOf(node, ?item[@start]) }
+    const own    = { ...shared, state: @ofMember }
+
+    return [
+      ...itemsOf([cls[@superclass]], scope, shared),
+      ...membersOf(cls, CHECK_ORDER[..4], inner, own),
+      ...membersOf(cls, [@staticConstructor], inner, shared),
+      ...membersOf(cls, CHECK_ORDER[6..], inner, own)
+    ]
+  }
+
+  ---
+  Tells whether a name is what `class` refers to in the class's code. A member
+  of that name hides it.
+
+  * args:
+    * name: The name.
+  * returns: Whether it is.
+  ---
+  fn isClassWord(name :: Symbol) :: Boolean => (
+    (name == CLASS_NAME) && !objectWords[name]? && !staticWords[name]?)
+
+  ---
+  Tells whether a static variable is a `let`.
+
+  * args:
+    * name: Its name.
+  * returns: Whether it is.
+  ---
+  fn isMutable(name :: Symbol) :: Boolean => (nodesAt(@staticVars).filter(
+    fn (-, var) => (var.payload[@name] == name)
+      && (var.payload[@mutable] ?? false)).length != 0)
+
+  ---
+  Shows what a reference to the class has after the `class`.
+
+  * args:
+    * node: The reference's node, a `Call` or a `StaticRef`.
+  * returns: The text to show.
+  ---
+  fn shownMemberOf(node :: Pickle) :: String {
+    const payload = node.payload
+
+    if (node.tag == @core.flan.ast.StaticRef@1) {
+      return `.${shownMember(payload[@name].string)}`
+    }
+
+    const message = payload[@message]
+    const ?name   = ((message.tag == @core.flan.ast.Message@1)
+      ? message.payload[@name]
+      : madeName(message))
+
+    if (!name?) {
+      return "(*...)"
+    }
+
+    const text = name.string
+
+    return `.${shownMember(text.startsWithSeq("get ") ? text[4..] : text)}`
+  }
+
+  ---
+  Checks that only the constructor assigns the variables of the class's objects.
+  The exception is a `let`, which the methods and helper functions, and the own
+  code of the member classes, may assign too.
+  ---
+  fn checkAssignments() :: void {
+    let words = {}
+
+    // Checks that none of some functions assigns what is in `words`. If it
+    // `mayMake`, the constructor's own code may. `before` and `after` are what
+    // a message has on either side of the variable.
+    fn checkAll(
+      items    :: Array,
+      mayMake  :: Boolean,
+      before   :: String,
+      after    :: String
+    ) :: void {
+      items.forEach(fn (-, code) {
+        walk(code, fn (item) {
+          const node  = item[@node]
+          const ?name = ((node.tag == @core.flan.ast.VarSet@1)
+            ? node.payload[@name]
+            : void)
+
+          if (name? && words[name]? && !item[@scope][name]?
+              && !(mayMake && code[@isMaker]? && !item[@state]?)) {
+            stop(
+              ```
+                Cannot ${before} ${words[name]} `${shownName(name.string)}` \
+                ${after}.
+                -```,
+              startOf(node))
+          }
+
+          return partsWithin(item)
+        })
+      })
+    }
+
+    nodesAt(@instanceVars).forEach(fn (-, var) {
+      if (!var.payload[@mutable]?) {
+        words = { ...words, (var.payload[@name]): variableWord(var) }
+      }
+    })
+    checkAll(codeOf(false), true, "assign to", "outside the constructor")
+    nodesAt(@instanceVars).forEach(fn (-, var) {
+      words = { ...words, (var.payload[@name]): variableWord(var) }
+    })
+    checkAll(codeOf(true), false, "use", "in the class's static code")
+  }
+
+  ---
+  Checks that the guards of the class's functions name nothing which there is
+  not yet when they are found: nothing of an object, and no static helper
+  function.
+  ---
+  fn checkFunctionGuards() :: void {
+    fn checkAll(field :: Symbol, whose :: String, words :: Record) :: void {
+      nodesAt(field).forEach(fn (-, node) {
+        guardsOf(node).forEach(fn (-, guard) {
+          const name  = guard.payload[@name]
+          const ?word = words[name]
+
+          if (word?) {
+            stop(
+              `Cannot use ${word} $`${shownName(name.string)}$` in ${
+                whose} guard.`,
+              startOf(guard))
+          }
+        })
+      })
+    }
+
+    const helpers = staticWords.filter(
+      fn (-, word) => word == "static helper function")
+
+    checkAll(@instanceMethods, "a method's", objectWords)
+    checkAll(@instanceFuncs, "a helper function's", objectWords)
+    checkAll(@staticMethods, "a static method's", helpers)
+    checkAll(@staticFuncs, "a static helper function's", helpers)
+  }
+}
+
+---
+Checks the rules of a program's classes which are looked at once the program is
+well-formed otherwise, but for those of the names of constructors' arguments.
+
+* args:
+  * program: The program's node.
+  * nameAfter: A function which gives where the name is which is declared by
+    what starts at a position.
+---
+export fn checkClasses(program :: Pickle, nameAfter :: Function) :: void {
+  const completion = new Completion(program)
+
+  walk({ node: program, scope: {} }, fn (item) {
+    const node = item[@node]
+
+    if (node.tag == @core.flan.ast.Class@1) {
+      const checker = new ClassChecker(
+        node.payload, startOf(node), nameAfter, completion)
+
+      checker.check()
+    }
+
+    return partsOf(item)
+  })
+}

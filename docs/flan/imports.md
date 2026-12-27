@@ -344,7 +344,7 @@ program declares before its imports. Then it can import from the modules by
 their names:
 
 <pre>
-project { root: <i>string</i> }
+project { root: <i>string</i>, suffixes: <i>record</i> }
 </pre>
 
 ```scala
@@ -363,11 +363,16 @@ one: not in the current directory, nor in a special file.
   word](./grammar.md#reserved-words).
 * Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
   literal, each part of which is a literal too, so nothing is evaluated to find
-  out what the project is. It has one key, `root`, whose value is a `string`:
-  where the project's modules are, relative to the program's file, or as an
-  absolute path (see [the
-  files of a project](../tools/flan.md#the-files-of-a-project)). It may have no
-  other key.
+  out what the project is. It has these keys, and no other:
+  * `root`: a `string`, where the project's modules are, relative to the
+    program's file, or as an absolute path (see [the files of a
+    project](../tools/flan.md#the-files-of-a-project)).
+  * `suffixes`: a record, not empty, whose keys are the suffixes which the files
+    of the project's modules may have, each a `.` with something after it, and
+    no `/`. The value of each is how a file with that suffix is read:
+    `@flanCode` for the text of a module, or `@flanAst` for a module's
+    [AST](#modules-as-asts). It is optional. Without it, it is as if it were
+    `{ ".flan": @flanCode }`.
 * Only a program which [`flan`](../tools/flan.md#the-program) runs from a file
   can declare a project, whether the file has its text or its
   [AST](./ast/ProgramAst.md). In any other program, the declaration is an error:
@@ -415,6 +420,38 @@ it in the vat, and a location in it begins with that name
 [span](./ast/spans.md) in it. An `Import` in an [AST](./ast/ImportAst.md) has
 the source as it is written.
 
+### Modules as ASTs
+
+The file of a module may hold its [AST](./ast/README.md), as [FVAL1
+text](../formats/fval1/README.md), if the project's `suffixes` have one for
+that:
+
+```scala
+project {
+  root: "..",
+  suffixes: { ".flan": @flanCode, ".fval1": @flanAst }
+}
+```
+
+The AST is one such as [`flanCode`'s
+`parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan) gives,
+with the form `@module`. It is checked as the text of a module is, and its
+errors are those of [any AST from data](./errors.md#flan-ast-errors). So it is a
+[`Program`](./ast/ProgramAst.md) whose body is a `Block` with no result at its
+top level, and it has no `project`. It need not have `exports`.
+
+A location in it has the module's whole name, whatever `path` its spans have. As
+there is no text to count lines in, the location is by position, as it is in a
+program given as an AST: `project:parser.tokenizer@51+19`.
+
+A long module may have no AST which can be written as a file. FVAL1 text nests
+to [512 levels](../limits.md#nesting-depth) at most, and a `const` after a
+function statement is in a [`Block`](./ast/BlockAst.md) of its own, inside the
+one which has the function. Each such block is a few levels more, so that a
+module with 130 pairs of a `const` and a function has an AST which can be
+written, and one with 170 does not, though the text of either is a module like
+any other.
+
 ### How modules are loaded
 
 Every module which the program imports from, and every one which those do, is
@@ -423,7 +460,8 @@ reported, and then nothing runs. In the program, and in each module, these are
 checked in this order:
 
 1. Its own text: its syntax, and the other [syntax
-   errors](./errors.md#syntax-errors).
+   errors](./errors.md#syntax-errors), or for an AST, the [errors of
+   one](./errors.md#flan-ast-errors).
 2. A name which nothing binds. (For the program, the `root` which it declares is
    next.)
 3. Its imports from modules, in the order of the text. Each module is checked
@@ -618,12 +656,27 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   Any part of the record is not a literal. This and the rest are located at the
   record.
 * ``Unknown key in a project's record: `<key>`.``, or ``Unknown keys in a
-  project's record: `<key>` and `<key>`.`` -- Every key other than `root`. As
-  with [any such record](./functions.md#unknown-keywords-and-keys), this comes
-  before an error in a value, so a value may be no literal; but if a key is no
-  literal, or there is a spread, that is the error.
+  project's record: `<key>` and `<key>`.`` -- Every key other than `root` and
+  `suffixes`. As with [any such
+  record](./functions.md#unknown-keywords-and-keys), this comes before an error
+  in a value, so a value may be no literal; but if a key is no literal, or there
+  is a spread, that is the error.
 * ``A project's record must have a `root`.``
 * ``A project's `root` must be a `String`; got a value of class `<class>`.``
+* ``A project's `suffixes` must be a `Record`; got a value of class
+  `<class>`.``
+* ``A project's `suffixes` must not be empty; without it, the one suffix is
+  `.flan`.``
+* ``Each suffix of a project must be a `.` with something after it, and no `/`;
+  got `"<key>"`.`` -- The first key of the `suffixes` which is no suffix. As
+  with any record, its keys are in [their own
+  order](../../src/flan-system/skeletons/core/base/Record.flan), and not that of
+  the text.
+* ``The suffix `"<suffix>"` of a project must be `@flanCode` or `@flanAst`; got
+  `@<symbol>`.``, or ``got a value of class `<class>`.`` for what is no
+  `symbol`. -- The first which is neither, once every key is a suffix. `@fval1`
+  is reserved, for a file which holds an FVAL1 literal. For it, the message ends
+  with ``; `@fval1` is not supported yet.``
 
 ```console
 $ flan --eval 'project { root: "." }; 1'
@@ -647,11 +700,16 @@ after it, in parentheses:
   no name in its project, as <i>why</i>.</code> -- An import by `this:` in a
   program whose file is [not in such a
   directory](../tools/flan.md#the-files-of-a-project).
-* ``Cannot import from `<source>`: there is no `<path>`.`` -- The module's file
-  is not there.
+* ``Cannot import from `<source>`: there is no `<path>`.``, or for more than one
+  suffix, ``there is no `<path>` or `<path>`.`` -- The module's file is not
+  there.
+* ``Cannot import from `<source>`: there is more than one file for it: `<path>`
+  and `<path>`.`` -- There are files of several of the project's suffixes, any
+  of which would be the module's.
 * <code>Cannot import from &#96;<i>source</i>&#96;: &#96;<i>path</i>&#96;:
   <i>message</i></code> -- The file is there, and cannot be read. _message_ is
-  the one for a program's file, such as `Cannot open file: EACCES.` (The code is
+  the one for a program's file, such as `Cannot open file: EACCES.` That is so
+  too where it can't be told whether a file is there. (The code is
   `EILSEQ` for a `root` with an unpaired surrogate, and `EINVAL` for one with a
   NUL, since no file can have such a path.)
 * ``Cannot import from `<source>`: that is the program itself, and not a
@@ -669,7 +727,15 @@ after it, in parentheses:
 
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed
-has the syntax error, located in the module.
+has the syntax error, located in the module. One whose AST is not has the [error
+of the AST](./errors.md#flan-ast-errors), after the module's name
+(``project:a: At `project`: Cannot declare a project in a module: ...``). Two of
+those are only for a module, or for what has `exports`:
+
+* ``At `body`: Expected a module's `body` to be a `Block`; got a `<type>`.``
+* `At the root: A module has no result at its top level.`, or for an AST with
+  `exports`, which is an error wherever it is read, ``At the root: A `Program`
+  with `exports` has no result at its top level.``
 
 ### Errors of what is imported
 

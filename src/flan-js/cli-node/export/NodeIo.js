@@ -130,6 +130,22 @@ export class NodeIo {
   }
 
   /**
+   * Checks that there is something at a path, opening nothing: it need not be
+   * something which can be opened.
+   *
+   * @param {string} path The path.
+   * @throws {FlanRuntimeError} Thrown if there isn't, or if the host can't
+   *   tell, as {@link #openSource} throws.
+   */
+  checkSource(path) {
+    try {
+      fs.statSync(path);
+    } catch (e) {
+      throw NodeIo.#openFailureOf(e);
+    }
+  }
+
+  /**
    * Gets the path of the current directory.
    *
    * @returns {string} The path, or `/` if the host cannot give it, as where the

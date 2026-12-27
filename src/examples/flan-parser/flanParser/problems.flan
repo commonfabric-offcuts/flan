@@ -1,0 +1,198 @@
+---
+How the parse stops at text which is not well-formed; and how its messages show
+what is in the text.
+---
+
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { isAllOf, WORD_CHARS } from this:characters
+import { joined, ListBuilder } from this:lists
+import { CLASS_NAME, THIS_NAME } from this:specialNames
+import { isIdentifier, isReserved, tagShapeOf } from this:words
+
+---
+The characters which a message shows as they are without asking: those of ASCII
+but for its controls. They are the keys of a record.
+---
+const PLAIN_CHARS = {
+  ...WORD_CHARS,
+  ...intrinsics.record(
+    ...[].concat(
+      ...[..." !\"#$%&'()*+,-./:;<=>?@[\\]^`{|}~"].map(
+        fn (-, c) => [c as Symbol, true])
+    )
+  )
+}
+
+---
+The escapes which a message shows a string's characters with, by the character.
+---
+const SHOWN_ESCAPES = {
+  "\t": "\\t", "\n": "\\n", "\r": "\\r", "\"": "\\\"", "\\": "\\\\",
+  "\e": "\\e"
+}
+
+---
+The reserved words which are references themselves, by the names which they refer
+to.
+---
+const REFERENCE_WORDS = { (CLASS_NAME): "class", (THIS_NAME): "this" }
+
+---
+The message for a name or the like which is longer than a symbol may be.
+---
+export const LONG_SYMBOL = "`symbol` too long: more than 1024 code points."
+
+---
+The messages for a `=>` statement at the top of a function's block, and for a
+`return` with a value, where there may be none. Their keys are the kinds of
+`guard` which a `Parser` has for `returning`.
+---
+export const RESULT_REFUSALS = {
+  constructor: """
+    Cannot use a `=>` statement in a constructor: it gives no value.
+    -""",
+  staticBlock: """
+    Cannot use a `=>` statement in a static block: it gives no value.
+    -""",
+  void:        "Cannot give a result in this function."
+}
+export const RETURN_REFUSALS = {
+  constructor: "Cannot return a value from a constructor.",
+  staticBlock: "Cannot return a value from a static block.",
+  void:        "Cannot return a value from this function."
+}
+
+---
+Stops the parse at text which is not well-formed.
+
+* args:
+  * message: What is wrong, as the manual's catalog of errors says it.
+  * start: Where it is, if it is of one place and not of the whole text.
+---
+export fn stop(message :: String, start :: ?Int) :: void {
+  throw #examples.flanParser.SyntaxError@1 { :message, :?start }
+}
+
+---
+Makes the value of a literal form. If one of its parts is invalid, this stops the
+parse with the message of the error which that causes.
+
+* args:
+  * make: Makes the value.
+  * node: The node of the part which may be invalid.
+* returns: The value.
+---
+export fn madeValue(make :: Function, node :: Pickle) {
+  try {
+    return make()
+  } catch (e) {
+    stop(messageOf(e), node.payload[@span][@start])
+  }
+}
+
+---
+Shows some text as a message quotes what is written in a program: with a
+`\u{...}` for each run of characters which are not graphic.
+
+* args:
+  * text: The text.
+* returns: The text to show.
+---
+export fn visible(text :: String) :: String {
+  if (isAllOf(text, PLAIN_CHARS)) {
+    return text
+  }
+
+  // Unicode's data gives which characters are graphic, and a program has no way
+  // to look that up. But an error's message begins with the text's path, shown
+  // so.
+  try {
+    fval1.parse("", path: text)
+  } catch (e) {
+    const after = messageOf(e).locateLastSeq(":1:1: ")
+
+    return messageOf(e)[..!after]
+  }
+}
+
+---
+Shows a string as a message quotes one which may be any: as `visible()` does,
+but with an escape for each character which has a short one.
+
+* args:
+  * string: The string.
+* returns: The text to show.
+---
+export fn contentOf(string :: String) :: String {
+  const pieces = new ListBuilder()
+  let from     = 0
+
+  string.forEach(fn (i, char) {
+    const ?escape = SHOWN_ESCAPES[char as Symbol]
+
+    if (escape?) {
+      pieces.add(visible(string[from..!i]))
+      pieces.add(escape)
+      from = i + 1
+    }
+  })
+  pieces.add(visible(string[from..]))
+  return joined(pieces.build())
+}
+
+---
+Shows a name as a program writes a reference to a variable of it.
+
+* args:
+  * name: The name.
+* returns: The text to show.
+---
+export fn shownName(name :: String) :: String => (
+  (isIdentifier(name) && !isReserved(name))
+    ? name
+    : (REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`))
+
+---
+Shows a name as a program writes that of a method.
+
+* args:
+  * name: The name.
+* returns: The text to show.
+---
+export fn shownMember(name :: String) :: String => (
+  isIdentifier(name) ? name : `"${contentOf(name)}"`)
+
+---
+Lists some things as a sentence does: `a` for one, `a and b` for two, and `a, b,
+and c` for more.
+
+* args:
+  * items: The text of each, of which there is at least one.
+* returns: The text of the list.
+---
+export fn listOf(items :: Array) :: String => ((items.length <= 2)
+  ? `${items, array: { sep: " and " }}`
+  : `${items[..!items.length - 1], array: { sep: ", " }}, and ${
+    items[items.length - 1]}`)
+
+---
+Says what is wrong with an unquoted tag, or a symbol's name, which is written
+as one is.
+
+* args:
+  * text: The text, for which `tagShapeOf()` finds nothing.
+  * what: What it is, for the message.
+  * shown: The text to show.
+* returns: The message.
+---
+export fn tagProblem(
+  text  :: String,
+  what  :: String,
+  shown :: String
+) :: String {
+  // With a name which is right, it is the version which is not.
+  const isNamed = tagShapeOf(text.split("@")[0])?
+
+  return `Invalid ${what}${isNamed ? " version" : ""}: $`${visible(shown)}$`.`
+}

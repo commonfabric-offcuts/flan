@@ -1,0 +1,333 @@
+---
+The walk of an AST by scope: a visit to each of its nodes, with what is bound
+where the node is. It knows nothing of the text which the AST is of.
+---
+
+import { ListBuilder } from this:lists
+import { isLiteral } from this:nodes
+import { ANONYMOUS_NAME, CLASS_NAME, THIS_NAME } from this:specialNames
+
+---
+The fields of each kind of node which have nodes in them, each a node or a list
+of some, in the order in which the checks of a program look at them. A kind
+which binds names is not here, as `partsOf()` has what is particular to it; nor
+is one with no nodes in it.
+---
+const PART_FIELDS = {
+  core.flan.ast.Arg@1:            [@guard],
+  core.flan.ast.Call@1:           [@target, @message],
+  core.flan.ast.ClassVar@1:       [@guard],
+  core.flan.ast.GuardCheck@1:     [@expr, @guard],
+  core.flan.ast.If@1:             [@test, @then, @else],
+  core.flan.ast.IsVoid@1:         [@expr],
+  core.flan.ast.Loop@1:           [@expr],
+  core.flan.ast.Message@1:        [@args, @keywords],
+  core.flan.ast.OptionalGuard@1:  [@guard],
+  core.flan.ast.StaticRef@1:      [@target],
+  core.flan.ast.SuperConstruct@1: [@args, @keywords],
+  core.flan.ast.Throw@1:          [@problem, @keywords],
+  core.flan.ast.VarDef@1:         [@guard, @expr],
+  core.flan.ast.VarSet@1:         [@expr],
+  core.flan.ast.VoidWrangler@1:   [@operands]
+}
+
+---
+The fields of a class's payload which have its members: in the order in which
+the checks of a program look at them, and in that in which the names which they
+use are looked for.
+---
+export const CHECK_ORDER = [
+  @instanceVars, @instanceConstructor, @instanceMethods, @instanceFuncs,
+  @staticVars, @staticConstructor, @staticMethods, @staticFuncs
+]
+export const USE_ORDER = [
+  @instanceVars, @staticVars, @instanceConstructor, @staticConstructor,
+  @instanceMethods, @instanceFuncs, @staticMethods, @staticFuncs
+]
+
+---
+Finds where a node starts, for a problem with it.
+
+* args:
+  * node: The node.
+  * around: Where what it is in starts, for a node with no span.
+* returns: The position, if there is one.
+---
+export fn startOf(node :: Pickle, around :: ?Int) :: ?Int {
+  const payload = node.payload
+  const ?span   = (payload instanceof Record) ? payload[@span] : void
+
+  return ?(span? ? (span[@start] ?? around) : around)
+}
+
+---
+Adds the names which some nodes bind to those of a scope.
+
+* args:
+  * scope: The scope: a record of what the checks have of each name, by name.
+  * nodes: The nodes. One may have no name.
+* returns: The scope with them, each `true`.
+---
+export fn withNames(scope :: Record, nodes :: Array) :: Record {
+  let result = scope
+
+  nodes.forEach(fn (-, node) {
+    const ?name = node.payload[@name]
+
+    if (name?) {
+      result = { ...result, (name): true }
+    }
+  })
+  return result
+}
+
+---
+Makes the items which `walk()` visits for some nodes. A literal has none, as
+there is nothing in it to check.
+
+* args:
+  * nodes: The nodes.
+  * scope: What is bound where they are.
+  * shared: The other fields which each item has.
+* returns: The items.
+---
+export fn itemsOf(
+  nodes  :: Array,
+  scope  :: Record,
+  shared :: Record
+) :: Array => (
+  nodes.filter(fn (-, node) => !isLiteral(node))
+    .map(fn (-, node) => { ...shared, :node, :scope }))
+
+---
+Gets the fields of an item which those of the nodes in its own have as well.
+
+* args:
+  * item: The item.
+* returns: A record of them: where the node `start`s, the item's `state`, and
+  whether it `isNested`.
+---
+export fn sharedOf(item :: Record) :: Record => {
+  isNested: ?item[@isNested],
+  start:    ?startOf(item[@node], ?item[@start]),
+  state:    ?item[@state]
+}
+
+---
+Gets what the declarations of a block have in them, and what they bind.
+
+* args:
+  * item: The block's item.
+* returns: A record of the `items` of the nodes in the declarations, and the
+  `scope` which its statements and result are in. The block's breaker is
+  `@breaker` in that, and what a declaration binds is `true`.
+---
+export fn declaredIn(item :: Record) :: Record {
+  const payload = item[@node].payload
+  const shared  = sharedOf(item)
+  const ?name   = payload[@breakerName]
+  const funcs   = payload[@funcs] ?? []
+  const items   = new ListBuilder()
+  let scope     = item[@scope]
+
+  if (name?) {
+    scope = { ...scope, (name): @breaker }
+  }
+
+  // Each variable is bound for what comes after it.
+  (payload[@vars] ?? []).forEach(fn (-, var) {
+    const own = var.payload
+
+    items.addAll(itemsOf([?own[@guard], own[@expr]], scope, shared))
+    scope = { ...scope, (own[@name]): true }
+  })
+  scope = withNames(scope, funcs)
+  items.addAll(itemsOf(funcs, scope, shared))
+
+  return { items: items.build(), :scope }
+}
+
+---
+Gets what is in a class but for its superclass.
+
+* args:
+  * payload: The class's node's payload.
+  * fields: The fields which have it, in the order to look at it in.
+  * scope: What is bound in its code.
+  * shared: The other fields which each item has.
+* returns: The items.
+---
+export fn membersOf(
+  payload :: Record,
+  fields  :: Array,
+  scope   :: Record,
+  shared  :: Record
+) :: Array {
+  const nodes = [].concat(...fields.map(fn (-, field) {
+    const members = payload[field] ?? []
+
+    return (members instanceof Array) ? members : [members]
+  }))
+
+  return itemsOf(nodes, scope, { ...shared, isMember: true, isNested: true })
+}
+
+---
+Gets the names which a class binds in its code, with those around it.
+
+* args:
+  * payload: The class's node's payload.
+  * scope: What is bound around it.
+* returns: The scope of its code.
+---
+export fn scopeOfClass(
+  payload :: Record,
+  scope   :: Record
+) :: Record => withNames(
+  {
+    ...scope,
+    (CLASS_NAME):                        true,
+    (THIS_NAME):                         true,
+    (payload[@name] ?? ANONYMOUS_NAME): true
+  },
+  [
+    ...(payload[@instanceVars] ?? []), ...(payload[@instanceFuncs] ?? []),
+    ...(payload[@staticVars] ?? []), ...(payload[@staticFuncs] ?? [])
+  ])
+
+---
+Gets what is in a node, for `walk()` to visit.
+
+* args:
+  * item: The node's item.
+  * classFields: The fields of a class which have its members, in the order to
+    look at them in. By default, it is that in which the checks of a program do.
+* returns: The items of the nodes in it, in the order in which the checks of a
+  program look at them.
+---
+export fn partsOf(item :: Record, :classFields :: ?Array) :: Array {
+  const node    = item[@node]
+  const tag     = node.tag
+  const payload = node.payload
+  const scope   = item[@scope]
+  const shared  = sharedOf(item)
+  const ?fields = PART_FIELDS[tag]
+
+  if (fields?) {
+    return [].concat(...fields.map(fn (-, field) {
+      const ?part = payload[field]
+      const nodes = (part?
+        ? (part instanceof Array)
+          ? part.filter(fn (-, x) => x instanceof Pickle)
+          : [part]
+        : [])
+
+      return itemsOf(nodes, scope, shared)
+    }))
+  } else if (tag == @core.flan.ast.Block@1) {
+    const declared = declaredIn(item)
+
+    return [
+      ...declared[@items],
+      ...itemsOf(
+        [...payload[@statements], ?payload[@result]], declared[@scope], shared)
+    ]
+  } else if (tag == @core.flan.ast.Function@1) {
+    const args  = payload[@args]
+    const inner = withNames(scope, args)
+    const code  = ((item[@isMember] ?? false)
+      ? inner
+      : { ...inner, (payload[@name] ?? ANONYMOUS_NAME): true })
+
+    return [
+      ...itemsOf([...args, ?payload[@resultGuard]], scope, shared),
+      ...itemsOf([payload[@expr]], code, shared)
+    ]
+  } else if (tag == @core.flan.ast.Class@1) {
+    return [
+      ...itemsOf([payload[@superclass]], scope, shared),
+      ...membersOf(
+        payload, classFields ?? CHECK_ORDER, scopeOfClass(payload, scope),
+        shared)
+    ]
+  } else if (tag == @core.flan.ast.Try@1) {
+    return [
+      ...itemsOf([payload[@body]], scope, shared),
+      ...itemsOf(
+        [?payload[@handler]], withNames(scope, [?payload[@catchArg]]), shared),
+      ...itemsOf([?payload[@finally]], scope, shared)
+    ]
+  } else if (tag == @core.flan.ast.Program@1) {
+    let inner = scope;
+
+    (payload[@imports] ?? []).forEach(fn (-, node) {
+      (node.payload[@bindings] ?? []).forEach(fn (-, binding) {
+        inner = { ...inner, (binding[@name]): true }
+      })
+    })
+    return itemsOf([payload[@body]], inner, shared)
+  }
+
+  // It has no nodes in it.
+  return []
+}
+
+---
+Visits a node and what is in it, each before what is in it. This does not
+recurse, since a program can count on only so many calls within calls.
+
+* args:
+  * item: What to visit first: a record of a `node`; its `scope`, a record of
+    what is bound where it is, by name; if known, where what is around it
+    `start`s; for a function which is a member of a class, and so does not bind
+    its own name, that it `isMember`; any `state`, which the items that
+    `partsOf()` makes of it have too; and what else `visit` uses. What is in the
+    code of a class within it `isNested`: `super` is that class's there.
+  * visit: What to call with each item. It gives the items to visit next, which
+    are mostly `partsOf()` the item.
+---
+export fn walk(item :: Record, visit :: Function) :: void {
+  let ?waiting = item
+
+  while (waiting?) {
+    const here = waiting
+
+    waiting = ?here[@after]
+
+    const items = visit(here)
+    let i       = items.length
+
+    while (i != 0) {
+      i      -= 1
+      waiting = { ...items[i], after: ?waiting }
+    }
+  }
+}
+
+---
+Finds which of some names a program's body refers to, and does not bind itself
+where it does.
+
+* args:
+  * body: The body's node.
+  * names: The names, as the keys of a record.
+* returns: Those which it refers to, likewise.
+---
+export fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
+  let found = {}
+
+  walk({ node: body, scope: {} }, fn (item) {
+    const node = item[@node]
+
+    if (node.tag == @core.flan.ast.VarRef@1) {
+      const name = node.payload[@name]
+
+      if (names[name]? && !item[@scope][name]?) {
+        found = { ...found, (name): true }
+      }
+    }
+
+    return partsOf(item)
+  })
+  return found
+}

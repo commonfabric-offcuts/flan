@@ -63,6 +63,30 @@ export class FlanAstErrors {
   }
 
   /**
+   * A module's `Program` whose body is no block.
+   *
+   * @param {string} path Where: the body.
+   * @param {string} type The body's type.
+   * @returns {FlanAstError} The error.
+   */
+  static moduleBody(path, type) {
+    return FlanAstErrors.wrongKind(
+      path, 'a module\'s `body` to be a `Block`', type);
+  }
+
+  /**
+   * A module's `Program` whose body has a result at its top level, with or
+   * without `exports`.
+   *
+   * @param {string} path Where: the program.
+   * @returns {FlanAstError} The error.
+   */
+  static moduleWithResult(path) {
+    return FlanAstErrors.#error(path,
+      'A module has no result at its top level.');
+  }
+
+  /**
    * A `Function` whose `resultGuard` is `VoidGuard` and whose body gives a
    * result expression.
    *

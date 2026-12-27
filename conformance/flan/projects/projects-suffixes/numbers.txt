@@ -1,0 +1,5 @@
+export fn double(x) => x * 2
+
+export fn fail() {
+  throw #my.Oops@1 {}
+}

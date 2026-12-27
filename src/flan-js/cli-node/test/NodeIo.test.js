@@ -60,6 +60,20 @@ describe('openSource()', () => {
   });
 });
 
+describe('checkSource()', () => {
+  test('takes whatever is there, a directory included', () => {
+    expect(() => new NodeIo(16).checkSource('.')).not.toThrow();
+  });
+
+  test('throws for what is not there, as opening it does', () => {
+    const io = new NodeIo(16);
+
+    expect(() => io.checkSource('./no-such-file'))
+      .toThrow('Cannot open file: ENOENT.');
+    expect(() => io.checkSource('a\0b')).toThrow('Cannot open file: EINVAL.');
+  });
+});
+
 describe('a path with a NUL in it', () => {
   test('is one which no file has, with the code of a host', () => {
     const io      = new NodeIo(16);

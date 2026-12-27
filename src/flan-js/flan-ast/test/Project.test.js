@@ -1,3 +1,4 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabricInt, FabricRecord, FabricString } from '@this/data-model';
 import { FlanArgError, FlanAstError } from '@this/error';
 
@@ -46,6 +47,36 @@ describe('Project', () => {
     ${[['c', RECORD], ['b', RECORD], ['root', RECORD], ['a', RECORD]]} | ${'Unknown keys in a project\'s record: `a`, `b`, and `c`.'}
   `('finds the problem: $message', ({ entries, message }) => {
     expect(Project.problemOf(new FabricRecord(entries))).toBe(message);
+  });
+
+  test.each`
+    suffixes                                  | message
+    ${'1'}                                    | ${'A project\'s `suffixes` must be a `Record`; got a value of class `Int`.'}
+    ${'{}'}                                   | ${'A project\'s `suffixes` must not be empty; without it, the one suffix is `.flan`.'}
+    ${'{ ".a": 1, ".": @flanCode }'}          | ${'Each suffix of a project must be a `.` with something after it, and no `/`; got `"."`.'}
+    ${'{ ".a/b": @flanCode }'}                | ${'Each suffix of a project must be a `.` with something after it, and no `/`; got `".a/b"`.'}
+    ${'{ ".a": 1 }'}                          | ${'The suffix `".a"` of a project must be `@flanCode` or `@flanAst`; got a value of class `Int`.'}
+    ${'{ ".a": @flanAst, ".b": @"x y" }'}     | ${'The suffix `".b"` of a project must be `@flanCode` or `@flanAst`; got `@"x y"`.'}
+    ${'{ ".a": @fval1 }'}                     | ${'The suffix `".a"` of a project must be `@flanCode` or `@flanAst`; `@fval1` is not supported yet.'}
+  `('finds the problem of the suffixes $suffixes', ({ suffixes, message }) => {
+    const record = new FabricRecord(
+      [...RECORD.entries(), ['suffixes', Fval1Parser.parseOne(suffixes)]]);
+
+    expect(Project.problemOf(record)).toBe(message);
+  });
+
+  test('has the suffixes as they are written, or else the one', () => {
+    const record  = new FabricRecord([
+      ...RECORD.entries(),
+      ['suffixes', Fval1Parser.parseOne('{ ".x": @flanCode, ".b": @flanAst }')]
+    ]);
+    const project = Project.fromRecord(record);
+
+    expect([...project.suffixes])
+      .toStrictEqual([['.b', 'flanAst'], ['.x', 'flanCode']]);
+    expect(project.toRecord().equals(record)).toBe(true);
+    expect([...Project.fromRecord(RECORD).suffixes])
+      .toStrictEqual([['.flan', 'flanCode']]);
   });
 
   test('finds no problem with a record of a `root`', () => {

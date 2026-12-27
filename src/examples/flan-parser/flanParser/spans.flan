@@ -1,0 +1,43 @@
+---
+The making of spans: of the text between two positions, and of what others
+cover.
+---
+
+---
+Makes the span of the text from one position to another.
+
+* args:
+  * start: The position of its first character.
+  * end: The position after its last.
+* returns: The span.
+---
+export fn spanOf(start :: Int, end :: Int) :: Record => {
+  length: end - start, :start
+}
+
+---
+Makes the span from the start of one span to the end of another.
+
+* args:
+  * first: The one.
+  * last: The other, which is the same or starts later.
+* returns: The span.
+---
+export fn cover(first :: Record, last :: Record) :: Record => {
+  length: (last[@start] + last[@length]) - first[@start],
+  start:  first[@start]
+}
+
+---
+Gets the span of a list of nodes.
+
+* args:
+  * nodes: The nodes, in the order of the text.
+* returns: The span, or `void` if there are none.
+---
+export fn spanOfAll(nodes :: Array) :: ?Record {
+  if (nodes.length != 0) {
+    return cover(
+      nodes[0].payload[@span], nodes[nodes.length - 1].payload[@span])
+  }
+}
