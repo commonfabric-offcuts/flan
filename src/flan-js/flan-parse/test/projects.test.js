@@ -59,9 +59,34 @@ describe('the declaration of a project', () => {
   test.each`
     what               | parse
     ${'a lone block'}  | ${() => FlanParser.parseBlock(TEXT)}
-    ${'an expression'} | ${() => FlanParser.parseExpression('project')}
+    ${'an expression'} | ${() => FlanParser.parseExpression('project {}')}
   `('is out of place in $what', ({ parse }) => {
     expect(parse).toThrow('1:1: Cannot use `project` except at the top');
+  });
+
+  test.each`
+    text
+    ${'project'}
+    ${'project = 1'}
+    ${'project\n{ root: "." }'}
+    ${'project "abc'}
+    ${'project \u{e9}'}
+  `('is not begun by $text', ({ text }) => {
+    expect(() => FlanParser.parseProgram(text)).toThrow(
+      '1:1: Cannot use `project` as a name: it is a reserved word.');
+  });
+
+  test.each`
+    record                                | problem
+    ${'{ root: x, version: 1 }'}          | ${'Unknown key in a project\'s record: `version`.'}
+    ${'{ b: x, a: delete, (@c): ?1 }'}    | ${'Unknown keys in a project\'s record: `a`, `b`, and `c`.'}
+    ${'{ a: 1, a: { d: x } }'}            | ${'Unknown key in a project\'s record: `a`.'}
+    ${'{ root: { a: x } }'}               | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
+    ${'{ a: 1, ...{ b: 1 } }'}            | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
+    ${'{ a: 1, ("b"): 1 }'}               | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
+  `('has a problem with the record $record', ({ record, problem }) => {
+    expect(() => FlanParser.parseProgram(`project ${record}`))
+      .toThrow(`1:9: ${problem}`);
   });
 
   test('is no import, in a prelude', () => {

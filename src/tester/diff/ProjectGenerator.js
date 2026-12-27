@@ -73,6 +73,9 @@ export class ProjectGenerator extends BaseGenerator {
     '{ root }', '{ :root }', '{ ("root"): "a" }', '{ ...{} }',
     '{ root: "a", ...{ root: "b" } }', '{ root: "a", }', '{ root: "a"',
     '{ root "a" }', '{ root: "a"; }', '[ "a" ]', '"a"', '(1)', '{ project: 1 }',
+    '{ root: x, version: 1 }', '{ root: ".", b: x, a: { c: 1 } }',
+    '{ b: delete, (@a): x, c: ?1 }', '{ a: 1, ...x }', '{ a: 1, ("b"): x }',
+    '{ a: 1, (x): 2 }', '{ :a, b: 1, a: 2 }', '{ root: { a: x }, "b c": 1 }',
     '{ root: base.Any }', '{ root: this }', '{ root: project }', ''
   ]);
 
@@ -84,6 +87,8 @@ export class ProjectGenerator extends BaseGenerator {
     'project:a. b', 'project:if.class.project', 'project:a.1', 'project:a.b1',
     'project:a/b', 'project:"a"', 'this:a.#ident("b")', 'project:a.b:c',
     'project:\u00e9', 'project:a.\u00e9', 'this:a.b@1', 'project:a@1.b',
+    'project:a.b/c', 'core:a/b', 'project:a /b', 'project:a//b',
+    'project:/a', 'project:a./b', 'this:a.b$c',
     'project', 'project:a.b.', 'this:this.this', 'project:a\n.b', 'if:a.b'
   ]);
 
@@ -101,7 +106,9 @@ export class ProjectGenerator extends BaseGenerator {
     'const y = 1; export const z = y', 'fn main() => a', 'exit.break()',
     '#ident("project")', 'const #ident("project") = 1; #ident("project")',
     '{ project: 1 }.project()', 'f(:project)', 'const project = 1',
-    'export const x = 1\nexport fn g() => x\n=> 1', 'project { root: "." }'
+    'export const x = 1\nexport fn g() => x\n=> 1', 'project { root: "." }',
+    'project', 'project = 1', '1 + project', '[project]', 'project "a',
+    'f(project { root: "." })', '(project\n{ root: "." })', 'project()'
   ]);
 
   /** @type {ReadonlyArray<string>} What may be between statements. */

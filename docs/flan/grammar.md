@@ -338,11 +338,11 @@ whitespace. An `import` comes only at the top of a program: first in a
 reserved word. A `project` comes only in such a block without braces, at most
 once, before any `import`, and is ended as a `statement` is; its `record` is a
 literal of a certain form (see [declaring a
-project](./imports.md#declaring-a-project)); `project` is a reserved word. A `module` is a [module's](./imports.md#modules)
-text, and the only place an `export` comes, before a statement at its top
-level; `export` is a reserved word. In a
-`binding`, the `name` is the name bound, and the `memberName` before it,
-or with none the `name`'s text, is the key of the source's binding; a
+project](./imports.md#declaring-a-project)); `project` is a reserved word. A
+`module` is a [module's](./imports.md#modules) text, and the only place an
+`export` comes, before a statement at its top level; `export` is a reserved
+word. In a `binding`, the `name` is the name bound, and the `memberName` before
+it, or with none the `name`'s text, is the key of the source's binding; a
 namespace import's `name` is the namespace's name. A `namespaceRef` is a
 `name` which names a namespace import (one no declaration in a scope inside
 the program's hides), and such a `name` is only ever the start of a
@@ -352,19 +352,16 @@ nothing between them, so that a `source` with no path ends at its `:`. A
 `source` names a scheme and a module, not anything in scope, so its
 `identifier`s are plain ones, which may be reserved words, with no `identForm`
 or `string` in their place. One whose scheme is `project` or `this` has a path.
-A
-`block`'s last statement may omit its `;`. Whether a `{`
-begins a `block` or a `record` is as the [blocks](./blocks.md#blocks) section
-states,
-except in the [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a
-`namedBlock`, a `whileExpr`, a `functionExpr`, a `tryExpr`), where each `{`
-begins a `block`, and after `throw`, where a `{` begins the braced form; the
-line breaks which end a statement end those forms too, so their `{`s, a
-`functionExpr`'s `resultGuard` and `=>`, and an `else`, a `catch`, and a
-`finally` are on the line of what comes before them. Each keyword form (those
-five, a
-`classExpr`, a `throwExpr`, a `namedBreak`, and a `loopCall`) is a whole
-`expression`, not an `operand`: in parentheses, it is a `primary`. A
+A `block`'s last statement may omit its `;`. Whether a `{` begins a `block` or a
+`record` is as the [blocks](./blocks.md#blocks) section states, except in the
+[keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a `namedBlock`,
+a `whileExpr`, a `functionExpr`, a `tryExpr`), where each `{` begins a `block`,
+and after `throw`, where a `{` begins the braced form; the line breaks which
+end a statement end those forms too, so their `{`s, a `functionExpr`'s
+`resultGuard` and `=>`, and an `else`, a `catch`, and a `finally` are on the
+line of what comes before them. Each keyword form (those five, a `classExpr`, a
+`throwExpr`, a `namedBreak`, and a `loopCall`) is a whole `expression`, not an
+`operand`: in parentheses, it is a `primary`. A
 `break` followed by a `name` that names a `namedBlock` around it (its
 `block`, or one further out, a `functionExpr`
 in between included) is a `namedBreak`, and otherwise a `loopCall`. No

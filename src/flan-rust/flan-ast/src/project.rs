@@ -1,6 +1,6 @@
 //! A program's declaration of its project (`Project`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use flan_data_model::{FabricRecord, Value};
 use flan_util::{FlanStringAtom, content_of, list_of};
@@ -65,16 +65,8 @@ impl Project {
     /// what is wrong with the record: first the keys which it may not have, then
     /// a missing `root`, and then a `root` of the wrong class.
     pub fn from_record(record: &FabricRecord) -> Result<Self, String> {
-        let unknown: Vec<&FlanStringAtom> = record
-            .keys()
-            .filter(|k| k.as_ascii() != Some(ROOT_KEY))
-            .collect();
-        if !unknown.is_empty() {
-            let noun = if unknown.len() == 1 { "key" } else { "keys" };
-            return Err(format!(
-                "Unknown {noun} in a project's record: {}.",
-                list_of(&unknown, "and")
-            ));
+        if let Some(problem) = Self::key_problem(record.keys()) {
+            return Err(problem);
         }
         match record.get(&FlanStringAtom::from(ROOT_KEY)) {
             None => Err("A project's record must have a `root`.".to_string()),
@@ -86,6 +78,23 @@ impl Project {
                 content_of(other.class_name())
             )),
         }
+    }
+
+    /// Gets the message for the keys of a declaration's record which it may not
+    /// have, whatever their values are, if there are any. The keys may be in any
+    /// order, and any of them there more than once.
+    pub fn key_problem<'a>(keys: impl Iterator<Item = &'a FlanStringAtom>) -> Option<String> {
+        let unknown: BTreeSet<&FlanStringAtom> =
+            keys.filter(|k| k.as_ascii() != Some(ROOT_KEY)).collect();
+        if unknown.is_empty() {
+            return None;
+        }
+        let unknown: Vec<&FlanStringAtom> = unknown.into_iter().collect();
+        let noun = if unknown.len() == 1 { "key" } else { "keys" };
+        Some(format!(
+            "Unknown {noun} in a project's record: {}.",
+            list_of(&unknown, "and")
+        ))
     }
 
     /// Gets the declaration's record, as a program's AST has it.

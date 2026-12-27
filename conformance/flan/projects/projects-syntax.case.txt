@@ -112,7 +112,15 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  '[project]'
+  '[project { root: "." }]'
+--
+stderr:
+(text):1:2: Cannot use `project` except at the top of a program, before its imports.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  $'(project\n{ root: "." })'
 --
 stderr:
 (text):1:2: Cannot use `project` except at the top of a program, before its imports.
@@ -160,14 +168,15 @@ stderr:
 exit 1
 
 #
-# The record must be there, on the same line, and nothing may come after it.
+# With no `{` after it in the same statement, it declares nothing, and is a
+# reserved word where a name is wanted, even if what is there is no token.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   'project'
 --
 stderr:
-(text):1:8: Expected `{`.
+(text):1:1: Cannot use `project` as a name: it is a reserved word.
 --
 exit 1
 
@@ -175,7 +184,7 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   $'project\n{ root: "." }'
 --
 stderr:
-(text):1:8: Expected `{`.
+(text):1:1: Cannot use `project` as a name: it is a reserved word.
 --
 exit 1
 
@@ -183,7 +192,7 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   'project "."'
 --
 stderr:
-(text):1:9: Unexpected token `"."`; expected `{`.
+(text):1:1: Cannot use `project` as a name: it is a reserved word.
 --
 exit 1
 
@@ -191,9 +200,37 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   'project = 1'
 --
 stderr:
-(text):1:9: Unexpected token `=`; expected `{`.
+(text):1:1: Cannot use `project` as a name: it is a reserved word.
 --
 exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  '[project]'
+--
+stderr:
+(text):1:2: Cannot use `project` as a name: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project "abc'
+--
+stderr:
+(text):1:1: Cannot use `project` as a name: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  '{ project = 1 }'
+--
+stderr:
+(text):1:3: Cannot use `project` as a name: it is a reserved word.
+--
+exit 1
+
+#
+# Nothing may come after the record.
+#
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   'project { root: "." } 1'
@@ -310,7 +347,8 @@ exit 1
 
 #
 # Its one key is `root`, whose value is a `string`. Unknown keys are reported
-# first, and all of them, in the order of a record's keys.
+# first, and all of them, in the order of a record's keys, whatever their values
+# are, and that of the `root`.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
@@ -336,6 +374,62 @@ stderr:
 (text):1:9: Unknown keys in a project's record: `a b` and `version`.
 --
 exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: x, version: 1 }'
+--
+stderr:
+(text):1:9: Unknown key in a project's record: `version`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: ".", version: x }'
+--
+stderr:
+(text):1:9: Unknown key in a project's record: `version`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { c: ?1, b: delete, :a, (@d): x, a: 2 }'
+--
+stderr:
+(text):1:9: Unknown keys in a project's record: `a`, `b`, `c`, and `d`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { root: { version: x } }'
+--
+stderr:
+(text):1:9: A project's record must be a literal, with nothing in it to evaluate.
+--
+exit 1
+
+#
+# Where the text does not show what every key is, nothing is said of the others.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { version: 1, ...{ root: "." } }'
+--
+stderr:
+(text):1:9: A project's record must be a literal, with nothing in it to evaluate.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
+  'project { version: 1, ("root"): "." }'
+--
+stderr:
+(text):1:9: A project's record must be a literal, with nothing in it to evaluate.
+--
+exit 1
+
+#
+# The value of `root` is checked last.
+#
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   'project { root: 1 }'
@@ -389,6 +483,6 @@ exit 1
 $ flan --eval '1 + project'
 --
 stderr:
-(program):1:5: Cannot use `project` except at the top of a program, before its imports.
+(program):1:5: Cannot use `project` as a name: it is a reserved word.
 --
 exit 1
