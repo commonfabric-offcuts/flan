@@ -6027,7 +6027,7 @@ class ClassChecker {
 
 ---
 Finds which statements of a program can complete normally: that is, after which
-of them the next one can run. It goes by the form of the code, as Java does.
+of them the next one can run. It goes by the form of the code.
 
 A `throw`, a `return`, a `break`, and a `continue` can't complete normally; nor
 can an `if` neither of whose blocks can; nor a `try` whose `finally` can't, or

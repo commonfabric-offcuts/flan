@@ -19,10 +19,11 @@ import { Loop } from '#x/Loop';
 
 /**
  * The analysis of which statements of a tree can complete normally: that is,
- * after which of them the next statement can run. It follows Java's rules for
- * the same question (The Java Language Specification, "Unreachable
- * Statements"), which look at the form of the code and at no value in it, but
- * for one: the test of a `while`, where it is the literal `true`.
+ * after which of them the next statement can run. The rules are close to Java's
+ * (The Java Language Specification, Java SE 21, section 14.22, "Unreachable
+ * Statements"). They look at the form of the code and at no value in it, but
+ * for one: the test of a `while`, where it is the literal `true`. (Java looks
+ * at any constant expression there.)
  *
  * A statement can't complete normally if it is:
  *

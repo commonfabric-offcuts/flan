@@ -75,7 +75,11 @@ Every `const` instance variable is assigned exactly once when the object is
 made, and every `let` one at least once; neither ever holds `void` unless
 declared with `?`. One with an initializer is assigned by it; any other is
 assigned by the constructor's body, on every path through it. The parser
-checks this, as Java checks a `final` field:
+checks this. Java checks a `final` field which has no initializer in a similar
+way (_The Java Language Specification_, [chapter
+16](https://docs.oracle.com/javase/specs/jls/se21/html/jls-16.html), "Definite
+Assignment"), but Flan allows an assignment in fewer places: Java allows one in
+a `try` and within an expression. The rules are:
 
 * An assignment of an instance variable is a statement of the
   constructor's body, or of a block of an `if` there (and so on); never in
@@ -123,8 +127,10 @@ checks this, as Java checks a `final` field:
 #### Statements which cannot complete normally
 
 A statement **can complete normally** if the statement after it can run next.
-The parser decides that by the form of the code, as Java does. These cannot
-complete normally:
+The parser decides that by the form of the code, by rules which are close to
+Java's (_The Java Language Specification_, [section
+14.22](https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.22),
+"Unreachable Statements"). These cannot complete normally:
 
 * A `return`, a `break`, a `continue`, or a `throw`.
 * An `if` with an `else`, where neither block can.
@@ -134,15 +140,16 @@ complete normally:
 * A block which has a statement that cannot, unless it is a [named
   block](./blocks.md#named-blocks-and-break) which a `break` in it can end.
 
-A `break` in the body of a `try` whose `finally` cannot complete normally does
-not end anything, since the `finally` ends the `try` in some other way first.
-Where a [`breaker`](./blocks.md#named-blocks-and-break) is used as a value, it
-may be called at any time, so it counts as a `break`.
+A `break` in the body or the `catch` of a `try` whose `finally` cannot complete
+normally does not end anything, since the `finally` ends the `try` in some other
+way first. Where a [`breaker`](./blocks.md#named-blocks-and-break) is used as a
+value, it may be called at any time, so it counts as a `break`.
 
 Any other statement can complete normally. The parser looks at no condition but
 the word `true` in `while (true)`, so what follows `if (true) { return }` is
-taken to be reachable. It does not look for a `throw` or a `return` within an
-expression, as in `f(throw p)`.
+taken to be reachable. (Java treats an `if` in the same way. For a `while`, it
+looks at any constant expression, such as `1 == 1`.) It does not look for a
+`throw` or a `return` within an expression, as in `f(throw p)`.
 
 ### Initializers
 
