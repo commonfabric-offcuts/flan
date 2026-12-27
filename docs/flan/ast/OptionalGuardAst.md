@@ -15,6 +15,6 @@ expression. An [`Arg`](./ArgAst.md), a [`VarDef`](./VarDefAst.md), or a
 [`ClassVar`](./ClassVarAst.md) states in a field of its own that it may be
 `void`, its `kind` or its `opt`, and its `guard` is the `VarRef` alone.
 
-* `guard`: the guard, a reference to it by name, as a `VarRef` which is itself
-  the `resultGuard`, or a `GuardCheck`'s `guard`, is. It is never a
+* `guard`: the guard, by name: a `VarRef`, like one which is itself a
+  `resultGuard` or a `GuardCheck`'s `guard`. It is never a
   [`VoidGuard`](./VoidGuardAst.md).

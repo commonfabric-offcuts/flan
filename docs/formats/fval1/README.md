@@ -124,8 +124,8 @@ string is, of course, part of the string, not a separator.)
 
 ### Brackets, braces, and parentheses
 
-What encloses the parts of a value says what kind of parts they are, in FVAL1
-and in Flan alike:
+The delimiters around the parts of a value show what kind of parts they are, in
+FVAL1 and in Flan alike:
 
 * **Brackets**, `[` and `]`, are for a sequence of things of one kind, however
   many: an array's elements, and the bytes of a blob or a hash.

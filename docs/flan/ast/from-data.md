@@ -57,23 +57,23 @@ other means. Before it is evaluated, the value is checked against the
   encloses it in this function.`` where a loop outside the `Function` binds
   it, at the reference. This is checked once the tree has passed the rules
   above.
-* No stated result goes nowhere, as for a program's text (see
-  [blocks](../blocks.md#blocks)): a `Block`'s `result`, or a `Call` of
-  `break` on the `VarRef` of a breaker with an argument (or whose message is
-  made as it runs, and so may have one), which
-  gives the value of a `Block` or an `If` whose value is discarded. A
-  value is discarded where it is an element of a `Block`'s `statements`, or
-  a `Loop`'s `expr`, and so are the values of an `If`'s `then` and `else`
-  where the `If`'s is. A breaker's `VarRef` refers to the innermost `Block`
-  around it whose `breakerName` is that name, through any `Function`s between
-  them, unless a declaration, an argument, or an import of the name is
-  nearer. This is checked after the references to loops' breakers, and the
-  first such result found, depth first, is the error, at the innermost
-  `result` where that `result` is a `Block` with a `result` of its own (as a
-  nested block is). A `Function`'s body ends with its last statement, and so
-  does a `Block` with no `breakerName` which is that statement (as a nested
-  block can be): what the function's error says of a result in an `If`
-  there holds in either.
+* Every stated result is used, as for a program's text (see
+  [blocks](../blocks.md#blocks)): it is an error if a `Block`'s `result`, or a
+  `Call` of `break` on the `VarRef` of a breaker with an argument (or whose
+  message is made at run time, and so may have one), gives the value of a
+  `Block` or an `If` whose value is discarded. A value is discarded where it is
+  an element of a `Block`'s `statements`, or a `Loop`'s `expr`, and so are the
+  values of an `If`'s `then` and `else` where the `If`'s is. A breaker's
+  `VarRef` refers to the innermost `Block` around it whose `breakerName` is that
+  name, through any `Function`s between them, unless a declaration, an argument,
+  or an import of the name is nearer. This is checked after the references to
+  loops' breakers, and the first such result found, depth first, is the error,
+  at the innermost `result` where that `result` is a `Block` with a `result` of
+  its own (as a nested block is). If the result is in an `If` which is the last
+  statement of a `Function`'s body, the message suggests a `return`, as for a
+  program's text. It does so too for an `If` which is the last statement of a
+  `Block` with no `breakerName` which is itself that last statement (as a nested
+  block can be).
 * The rules of [classes](../classes.md) hold of each `Class`: what its
   constructor and its static constructor assign and when (including how
   [`ClassVar`](./ClassVarAst.md) `guard`s pair with the initializer phase and
@@ -85,7 +85,7 @@ other means. Before it is evaluated, the value is checked against the
   with the
   message the parse of a class's text gives (``At `body.funcs[0]`:
   Instance variable `x` is not assigned on every path through the
-  constructor.``). This is checked after the results which go nowhere.
+  constructor.``). This is checked after the stated results.
 * Every binding is read, or marked `unused` and not read, as for a
   program's text (see [unused bindings](../declarations.md#unused-bindings)),
   the first which is not an error at its definition's path (``At
