@@ -91,7 +91,7 @@ exit 1
 $ flan afterWhile.flan
 --
 stderr:
-afterWhile.flan:11:3: Unreachable statement: the statement before it cannot complete normally.
+afterWhile.flan:13:3: Unreachable statement: the statement before it cannot complete normally.
 --
 exit 1
 

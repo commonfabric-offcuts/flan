@@ -6765,6 +6765,9 @@ class AssignmentChecker {
     if (name? && (name == RETURN_BREAKER) && !exits?) {
       // What is so after it is what is so on every way to its end.
       exits = { assigned: {}, isDone: true, maybe: {} }
+
+      // The block binds the name anew, whatever has it around.
+      inner = scope.without(RETURN_BREAKER)
       steps.doNext([fn () {
         meet(exits)
         exits = ?void

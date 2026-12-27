@@ -233,6 +233,10 @@ $ flan returnsVoid.flan
 @none
 --
 
+$ flan returnNames.flan
+[1,2,3,4,5,6,8]
+--
+
 #
 # A function whose body does not use `return` takes no sequence number per
 # call; one whose body takes its breaker as a value takes one per call (for

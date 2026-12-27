@@ -799,6 +799,7 @@ mod tests {
                 r#"block k { a(fn #ident("break k")() { break k }); return }"#,
                 false,
             ),
+            ("block k { if ({ break k }) { 1 }; return }", true),
             (
                 r#"try { return } catch (#ident("break outer")) { break outer }"#,
                 true,
@@ -835,6 +836,7 @@ mod tests {
             ("try { return } finally { 1 }", true),
             ("try { return } finally { throw a }", false),
             ("try { 1 } finally { return }", true),
+            ("while (a) { if ({ return }) { 1 } }", true),
             (r#"fn () { #ident("break return").break() }"#, true),
             (
                 r#"{ fn (unused #ident("break return")) => 1; return }"#,

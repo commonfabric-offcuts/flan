@@ -1841,6 +1841,21 @@ impl<'a> Compiler<'a> {
         }
     }
 
+    /// Unbinds a name of the function being compiled, whether it's one of its arguments' or the
+    /// function's own, since the block which is its body binds the name for something else.
+    fn hide_from_body(&mut self, name: &str) {
+        let name = FlanStringAtom::from(name);
+        let b = self.boundaries.last_mut().expect("active boundary");
+        let is_arg = b
+            .block_stack
+            .last_mut()
+            .is_some_and(|scope| scope.bindings.remove(&name).is_some());
+        let is_own = b.self_name.take_if(|own| *own == name).is_some();
+        for _ in 0..(usize::from(is_arg) + usize::from(is_own)) {
+            self.unnote_bound(&name);
+        }
+    }
+
     fn note_module_func_iota(
         &mut self,
         name: &FlanStringAtom,
@@ -3020,6 +3035,7 @@ impl<'a> Compiler<'a> {
                     };
                     self.push_resolved_span(unwrapped_block_span.clone(), stack);
                     if has_return_breaker {
+                        self.hide_from_body("break return");
                         let b = self.boundaries.last_mut().expect("fn boundary");
                         b.has_return_breaker = true;
                         b.return_breaker_pre_slot = Some(b.alloc_slot());

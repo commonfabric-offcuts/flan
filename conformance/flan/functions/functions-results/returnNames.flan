@@ -1,0 +1,28 @@
+// The name of what `return` calls is bound around a function's body, within the
+// scope of the function's arguments and of its own name. So a `return` works the
+// same in a function which has an argument of that name, or has that name itself.
+
+fn argument(unused #ident("break return")) { return 1 }
+fn rest(unused ...#ident("break return")) { return 2 }
+fn result(unused #ident("break return")) => (return 3)
+const own = fn #ident("break return")() { return 4 }
+
+fn held(unused #ident("break return")) {
+  if (true) { return 5 }
+
+  #ident("break return")
+}
+
+fn inner(unused #ident("break return")) {
+  const stop = fn () { #ident("break return").break(6) }
+
+  stop()
+  if (true) { return 7 }
+}
+
+// With no `return`, the name is the argument's.
+fn none(#ident("break return")) => #ident("break return")
+
+stdout.printStr(`${
+  [argument(0), rest(0), result(0), own(), held(0), inner(0), none(8)]
+}\n`)

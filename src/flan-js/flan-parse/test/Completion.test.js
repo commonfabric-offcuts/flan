@@ -89,6 +89,7 @@ describe('canComplete()', () => {
     ${'while (true) { fn (unused #ident("break break")) => 1; break }'} | ${true}
     ${'block k { a(fn (unused #ident("break k") :: #ident("break k")) => 1); return }'} | ${true}
     ${'block k { a(fn #ident("break k")() { break k }); return }'} | ${false}
+    ${'block k { if ({ break k }) { 1 }; return }'} | ${true}
     ${'try { return } catch (#ident("break outer")) { break outer }'} | ${true}
     ${'try { return } catch (unused #ident("break k")) { break outer }'} | ${false}
     ${'block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }'} | ${true}
@@ -120,6 +121,7 @@ describe('canEscapeTo()', () => {
     ${'try { return } finally { 1 }'}           | ${true}
     ${'try { return } finally { throw a }'}     | ${false}
     ${'try { 1 } finally { return }'}           | ${true}
+    ${'while (a) { if ({ return }) { 1 } }'}    | ${true}
     ${'fn () { #ident("break return").break() }'} | ${true}
     ${'{ fn (unused #ident("break return")) => 1; return }'} | ${true}
     ${'{ const #ident("break return") = 1; return }'} | ${false}
