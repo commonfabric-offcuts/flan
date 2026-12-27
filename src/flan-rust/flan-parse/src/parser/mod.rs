@@ -82,9 +82,6 @@ pub enum ParseError {
     Syntax(Box<SyntaxError>),
     /// A compile-time runtime error such as `UnboundVariable` or `MutableGuard`.
     Runtime(RuntimeError),
-    /// A recognized Flan language feature outside the currently implemented
-    /// subset.
-    Unsupported(String),
 }
 
 impl ParseError {
@@ -93,7 +90,6 @@ impl ParseError {
         match self {
             Self::Syntax(e) => e.to_string(),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
-            Self::Unsupported(msg) => msg.clone(),
         }
     }
 
@@ -102,7 +98,6 @@ impl ParseError {
         match self {
             Self::Syntax(e) => e.ends_run,
             Self::Runtime(e) => e.ends_run(),
-            Self::Unsupported(_) => false,
         }
     }
 }
@@ -112,7 +107,6 @@ impl fmt::Display for ParseError {
         match self {
             Self::Syntax(e) => fmt::Display::fmt(e, f),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
-            Self::Unsupported(msg) => f.write_str(msg),
         }
     }
 }
@@ -138,7 +132,7 @@ pub use flan_ast::reference_text_of;
 /// namespaces). `prior_bindings` supplies previously declared bindings in a
 /// persistent REPL session. Host grants (`stdout`, `stderr`, etc.) and the
 /// automatic REPL `_` binding are NOT included here; they are passed to
-/// [`crate::check_program`].
+/// [`crate::check_core_program`].
 pub fn parse_program(
     source: &str,
     path: Option<&str>,
@@ -782,8 +776,9 @@ enum OpCluster {
     Arithmetic,
     Bitwise,
     Coercion,
-    /// The `::` of a guard check, which is no operator, but which the parser
-    /// takes for one in a cluster by itself, so that it mixes with no other.
+    /// The `::` of a guard check. It is not an operator, but the parser treats
+    /// it as one in a cluster by itself, so that it can't be mixed with any
+    /// other.
     GuardCheck,
 }
 
@@ -1487,8 +1482,8 @@ impl<'a> Parser<'a> {
         Ok(Some(format!("{}:", token.text(self.src()))))
     }
 
-    /// Makes the reference for a name, which goes on with a `.<name>` if it is a
-    /// namespace's, unless it is a shorthand's, which takes a name alone.
+    /// Makes the reference for a name. If the name is a namespace's, a `.<name>` after it is part
+    /// of the reference, except in a shorthand, which is only a name.
     fn reference_of(
         &mut self,
         name: FlanStringAtom,
@@ -2634,8 +2629,9 @@ mod tests {
             "test:1:13: Unexpected token `-1`; expected hex digits or `]`."
         );
 
-        // Text which is no token, met in looking ahead, is reported once it is
-        // read, after anything wrong with what is before it.
+        // Text which is not a token, and is found in looking ahead, is reported
+        // only when it is read. So an error in what is before it is reported
+        // first.
         for (text, expected) in [
             ("f(a, foo@T@1e)", "test:1:6: Not an identifier: `foo@T`."),
             ("f(a, foo @1e)", "test:1:11: Invalid symbol: `@1e`."),
@@ -3125,13 +3121,13 @@ mod tests {
         };
         assert!(matches!(e.as_ref(), Expr::Array { .. }));
 
-        // Slice 2 control-flow forms parse cleanly.
+        // Control-flow forms parse cleanly.
         assert!(parse_eval("while (true) { break 1 }").is_ok());
         assert!(parse_eval("block k { break k 1 }").is_ok());
         assert!(parse_eval("try { => 1 } catch (e) { => e } finally { 2 }").is_ok());
         assert!(parse_eval("throw { #a@1(1), cause: ?c, stack: [] }").is_ok());
 
-        // Slice 3 import forms parse cleanly.
+        // Import forms parse cleanly.
         let imp_prog = parse_eval("import { Breaker: B, Int } from core:base; B")
             .expect("named import with alias");
         assert!(imp_prog.is_single_expr);

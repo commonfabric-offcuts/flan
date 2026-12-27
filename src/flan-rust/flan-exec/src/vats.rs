@@ -3738,7 +3738,8 @@ const go = fn (what, n) => ({
                 ("kidDown", 511),
                 ("downAfter", 507),
                 ("read", 510),
-                // This one ends at the 4096 frames which all vats have.
+                // This one ends at the limit of 4096 frames for all vats
+                // together.
                 ("through", 475),
             ] {
                 for (n, fits) in [(most, true), (most + 1, false)] {
@@ -3811,8 +3812,8 @@ const failed = try { => make() } catch (e) { => e.problem }
         // a chain of vats, each some hundreds of frames deep in a call of the next,
         // the last of which goes past the limit by:
         // 1. A call through a forwarder.
-        // 2. Its own recursion (`invoke_user_function`).
-        // 3. A call of `v.init()` (`start_vat_init`).
+        // 2. Its own recursion (`call_function`).
+        // 3. A call of `v.init()` (`init_vat`).
         let handle = spawn_evaluator(|| {
                 let src = r#"
 import { flanCode } from core:dataFormats

@@ -18,13 +18,13 @@ use num_bigint::{BigInt, Sign};
 
 use super::{ArrayEntry, ParseError, Parser};
 
-/// What an error says the operand of a spread is, where it's `void`.
+/// How an error describes the operand of a spread, where that is `void`.
 const SPREAD_OPERAND: &str = "the operand of a spread";
 
 impl Parser<'_> {
-    /// Checks the arguments of a call or of a message. A call is no literal, but its spreads and
-    /// computed keywords are read as a literal's are, and checked alike; what else its arguments
-    /// are is not.
+    /// Checks the arguments of a call or of a message. A call is not a literal, but its spreads and
+    /// computed keywords are read as a literal's are, and are checked in the same way. Its other
+    /// arguments are not checked.
     pub(super) fn check_args(&self, args: &[CallArg], is_message: bool) -> Result<(), ParseError> {
         for arg in args {
             match arg {
@@ -91,8 +91,8 @@ impl Parser<'_> {
         Ok(())
     }
 
-    /// Checks that an array being read isn't sure to be too long yet, given the least that its
-    /// length may be with the last of its items.
+    /// Checks that an array which is still being read isn't already certain to be too long.
+    /// `length` is the least that its length can be, given the items read so far.
     pub(super) fn check_array_length(
         &self,
         length: usize,

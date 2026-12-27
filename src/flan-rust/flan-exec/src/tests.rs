@@ -1,7 +1,6 @@
-//! Comprehensive unit tests for `flan-exec`: core language semantics, PR A
-//! functions/closures/guards/operators, checkpoint undo by cell identity,
-//! iterative cycle-collecting GC, how much stack is taken, and earlier-entry source
-//! lookup.
+//! Comprehensive unit tests for `flan-exec`: core language semantics,
+//! functions/closures/guards/operators, checkpoint undo by cell identity, iterative
+//! cycle-collecting GC, how much stack is taken, and earlier-entry source lookup.
 
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -71,7 +70,7 @@ fn eval_err_msg(src: &str, mode: ParseMode) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// Preserved baseline tests (PR #191 / #195 / #198)
+// Core language semantics
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -714,7 +713,7 @@ fn enforces_tag_place_and_reserved_reference_words() {
 }
 
 // ---------------------------------------------------------------------------
-// PR A: Functions, captures, guards, operators, messages, GC, rollback, spans
+// Functions, captures, guards, operators, messages, GC, rollback, spans
 // ---------------------------------------------------------------------------
 
 #[test]
@@ -1268,7 +1267,8 @@ fn running_out_of_stack_is_seen_the_same_however_it_comes() {
                 "{what}"
             );
 
-            // In a vat, it ends that one, and is an error of the call into it.
+            // In a vat, it ends only that vat, and the call into the vat is an
+            // error.
             let src = format!(
                 r#"
 import {{ flanCode }} from core:dataFormats
@@ -1299,14 +1299,14 @@ const problems = [1, 2].map(fn (-, -) => try {{ => f() }} catch (e) {{ => e.prob
 
 /// Holds how many bytes of the machine's stack a call of a Flan function takes, for each shape of
 /// recursion in the table under "Recursion depth" of `docs/limits.md`, and some more. How deeply
-/// Flan can nest on a given stack rests on these. On WASM, where the host may give just 2 MiB,
-/// it's all that lets the manual's guarantee be kept.
+/// Flan can nest on a given stack depends on these. On WASM, where the host may give just 2 MiB,
+/// nothing else makes sure that the manual's guarantee holds.
 ///
 /// **When this fails**, look first for a method of the evaluator which the compiler has come to
-/// merge into another, so that each call takes the stack of both. That can come of a small change
-/// somewhere else. `#[inline(never)]` keeps two apart, and what a method needs only now and then
-/// is better off in one of its own. If it's a new compiler, or what's new is worth its bytes in
-/// every call, write what's measured here instead: the test shows it with `--nocapture`.
+/// merge into another, so that each call takes the stack of both. A small change somewhere else can
+/// cause that. `#[inline(never)]` keeps two apart, and what a method needs only now and then is
+/// better off in one of its own. If it's a new compiler, or what's new is worth its bytes in every
+/// call, write what's measured here instead: the test shows it with `--nocapture`.
 #[test]
 fn calls_take_no_more_of_the_stack_than_they_should() {
     /// What each may take beyond what's written here. A method which is merged into another adds
@@ -2958,7 +2958,7 @@ fn templates_enforce_max_string_length_utf16_bound() {
         pairs
     }];
 
-    // Text of ASCII which is as long as may be, but for one code unit or none.
+    // ASCII text which is as long as a text may be, or one code unit shorter.
     let mut long = flan_util::FlanString::from("a".repeat(max / 16));
     for _ in 0..4 {
         long = long.join(&long);
@@ -4117,8 +4117,7 @@ try {
             Some("true")
         );
 
-        // 4. Initial iota sequence numbers are as the manual's page on `iota` has
-        //    them, whatever this implementation does not grant yet.
+        // 4. Initial iota sequence numbers are as the manual's page on `iota` has them.
         assert_eq!(
         eval_debug(
             "[intrinsics.iota.sequence, stdout.iota.sequence, stderr.iota.sequence, intrinsics.exit.iota.sequence, intrinsics.iota().sequence]",
@@ -4133,7 +4132,7 @@ try {
 
 #[test]
 fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
-    // Item 1: `Message@1` keywords decoding to non-record must return catchable
+    // `Message@1` keywords decoding to non-record must return catchable
     // `NotWellFormed` at the keywords column (never panic!).
     let (res1, _) = eval_debug(
         r#"try { => dataFormats.fvj1.parse("fvj1:{\"/Message@1\":{\"args\":[],\"keywords\":{\"/Symbol@1\":\"s\"},\"name\":\"m\"}}") } catch (e) { => [e.problem.tag, e.problem.payload[@column], e.problem.payload[@message]] }"#,
@@ -4157,8 +4156,8 @@ fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
         )
     );
 
-    // Item 4: Standard pickle tags (`KeyPair@1` and `Unavailable@1`) validated
-    // on both parse and write.
+    // Standard pickle tags (`KeyPair@1` and `Unavailable@1`) validated on both
+    // parse and write.
     let (kp_ok, _) = eval_debug(
         r#"dataFormats.fvj1.parse("fvj1:{\"/KeyPair@1\":{\"algorithm\":\"Ed25519\",\"privateKey\":{\"/Bytes@1\":\"Aw\"},\"publicKey\":{\"/Bytes@1\":\"AQI\"}}}")"#,
         ParseMode::Eval,
@@ -4219,8 +4218,8 @@ fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
         "e:1:1-46: Cannot write a pickle tagged `EpochDay@1` as FVJ1: the tag is FVJ1's form of a `quant`, written `#quant(epochDay: <int>)`."
     );
 
-    // Item 6: Message writer uses ordinary record/array frames (`/quote` for
-    // literal `/`-keyed keywords, blames `metaclass Int` for `#.foo(Int)`).
+    // Message writer uses ordinary record/array frames (`/quote` for literal
+    // `/`-keyed keywords; the error for `#.foo(Int)` names `metaclass Int`).
     let (_, out_msg) = eval_debug(
         r#"dataFormats.fvj1.write(stdout, intrinsics.message(@foo, [], {"/a": true}))"#,
         ParseMode::Eval,
@@ -4240,7 +4239,7 @@ fn fvj1_message_keywords_validation_standard_pickles_and_message_writer() {
 
 #[test]
 fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog() {
-    // Item 2: WTF-8 FVAL1 parsing reads in token order (no surrogate prescan).
+    // WTF-8 FVAL1 parsing reads in token order (no surrogate prescan).
     let err_arr = eval_err_msg(
         r#"try { => dataFormats.fval1.parse("[hole * 4294967296] \u{d800}") } catch (e) { => e.problem }"#,
         ParseMode::Eval,
@@ -4259,8 +4258,8 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
         Some(r#"[1,"Unexpected character: `?`."]"#)
     );
 
-    // Item 3: Mixed runtime/data trees carry nesting depth across boundary in
-    // both orders at depths 511, 512, 513.
+    // Mixed runtime/data trees carry nesting depth across boundary in both
+    // orders at depths 511, 512, 513.
     let err_512_first = eval_err_msg(
         "import dataFormats from core:dataFormats; let v = 0; let i = 0; while (i < 512) { v = [v]; i += 1 }; => try { dataFormats.fval1.write(stdout, [v, Int], layout: @compact); => 0 } catch { => 7 }",
         ParseMode::Program,
@@ -4281,8 +4280,8 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     );
     assert_eq!(res_int_first.as_deref(), Some("7"));
 
-    // Item 5: `core:tty`'s `resolvePalette` and `overlayPalette` are numbered
-    // outside the vat's sequence, both via `core:tty` and via naked `core:`.
+    // `core:tty`'s `resolvePalette` and `overlayPalette` are numbered outside
+    // the vat's sequence, both via `core:tty` and via naked `core:`.
     let (tty_direct, _) = eval_debug(
         "import { resolvePalette, overlayPalette } from core:tty; => [resolvePalette.iota :<: intrinsics.iota, overlayPalette.iota :<: intrinsics.iota]",
         ParseMode::Program,
@@ -4295,7 +4294,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
     );
     assert_eq!(tty_naked.as_deref(), Some("[true,true,true]"));
 
-    // Item 7: JSON/JSONC diagnostics match `docs/flan/errors.md`.
+    // JSON/JSONC diagnostics match `docs/flan/errors.md`.
     for (input, exp_col, exp_msg) in [
         ("01", 1, "Invalid number: `01`."),
         ("\"a", 3, "Unterminated string."),
@@ -4331,7 +4330,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
         );
     }
 
-    // Item 8: `core:implementation.build[@version]` matches the release version.
+    // `core:implementation.build[@version]` matches the release version.
     let (ver, _) = eval_debug(
         "import { build } from core:implementation; => build[@version]",
         ParseMode::Program,
@@ -4341,7 +4340,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
         Some(format!("\"{}\"", env!("FLAN_VERSION")).as_str())
     );
 
-    // Item 9: `core:errors.messageOf` uses shared runtime-pickle projection and
+    // `core:errors.messageOf` uses shared runtime-pickle projection and
     // complete catalog (including `ReadFailed`).
     let (msg_div, _) = eval_debug(
         "errors.messageOf(#core.problem.DivisionByZero@1 { extra: Int })",
@@ -4357,12 +4356,12 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
 }
 
 #[test]
-fn codex_review_2_pr212_regressions() {
+fn map_and_record_literal_identity_sparse_template_pieces_and_hole_key_escapes() {
     let wrap_512 = "fn N(v) { let x = v; let i = 0; while (i < 512) { x = [x]; i += 1 }; => x }";
 
-    // Item 1: `map` preserves container identity for every value kind (nested
-    // data containers, `intrinsics`, `OutputStream`, `Message`, `Pickle`,
-    // `Blob`, `Quant`), without ever performing a structural comparison.
+    // `map` preserves container identity for every value kind (nested data
+    // containers, `intrinsics`, `OutputStream`, `Message`, `Pickle`, `Blob`,
+    // `Quant`), without ever performing a structural comparison.
     for expr in [
         "const a = [[1]]; => N(a) :==: N(a.map(fn (-, v) => v))",
         "const a = [intrinsics]; => N(a) :==: N(a.map(fn (-, v) => v))",
@@ -4396,8 +4395,8 @@ fn codex_review_2_pr212_regressions() {
     );
     assert_eq!(deep_mapped.as_deref(), Some("1"));
 
-    // Item 2: a record literal is a call of `.overlay()`, which gives the one
-    // record which has properties, or else a new one.
+    // A record literal is a call of `.overlay()`, which gives the one record
+    // which has properties, or else a new one.
     for expr in [
         "const r = { a: 1 }; const b = { ...r }; => N(r) :==: N(b)",
         "const r = { a: 1 }; const b = { ...r, a: ?void, ...{} }; => N(r) :==: N(b)",
@@ -4420,7 +4419,7 @@ fn codex_review_2_pr212_regressions() {
         );
     }
 
-    // Item 3: `cook_pieces` must not preallocate from sparse logical `len`.
+    // `cook_pieces` must not preallocate from sparse logical `len`.
     let sparse_err = eval_err_msg(
         "intrinsics.interpolate(intrinsics.emptyArray(4294967295), {})",
         ParseMode::Eval,
@@ -4430,8 +4429,7 @@ fn codex_review_2_pr212_regressions() {
         "e:1:1-61: Argument 1 of `.interpolate()` must be an array of `string`s; got a hole at index 0."
     );
 
-    // Item 4 (`js-rulings-4.md` item 3): unknown hole keys use `content_of_string`
-    // so ESC renders as `\e` rather than `\u{1b}`.
+    // Unknown hole keys use `content_of_string` so ESC renders as `\e` rather than `\u{1b}`.
     let esc_key_err = eval_err_msg(
         r#"intrinsics.interpolate(["", ""], { "\u{1b}": 1 })"#,
         ParseMode::Eval,
@@ -4443,13 +4441,12 @@ fn codex_review_2_pr212_regressions() {
 }
 
 #[test]
-fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
+fn spread_holes_message_identity_and_source_pruning() {
     on_evaluator_stack(|| {
-        // Item 1 & review-verify-11 item 2: hole in a spread after other positional
-        // arguments reports whole-list index and argument-list span (`(` through
-        // `)`) on calls, while a single spread on a call locates at the spread
-        // operand; message literals always locate at the whole literal (as a call
-        // of `intrinsics.message(...)`).
+        // A hole in a spread after other positional arguments reports whole-list index and
+        // argument-list span (`(` through `)`) on calls, while a single spread on a call locates at
+        // the spread operand; message literals always locate at the whole literal (as a call of
+        // `intrinsics.message(...)`).
         assert_eq!(
             eval_err_msg("{a:1}.with(@b, ...[hole, ...[]])", ParseMode::Eval),
             "e:1:11-32: Arguments must not have holes; index 1 is a hole."
@@ -4489,9 +4486,8 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
             "e:1:22-62: Arguments must not have holes; index 1 is a hole."
         );
 
-        // Item 2 & review-verify-11 item 3: `#.m(...a).args`, `#.m(...a, ...[]).args`,
-        // `#.m(?void, ...a).args`, and `#.m(...: k).keywords` preserve `a` and `k`
-        // themselves (same value past depth 512).
+        // `#.m(...a).args`, `#.m(...a, ...[]).args`, `#.m(?void, ...a).args`, and
+        // `#.m(...: k).keywords` preserve `a` and `k` themselves (same value past depth 512).
         let wrap_512 = "fn N(v, n) => (n == 0) ? v : N([v], n - 1); fn W(v) => N(N(v, 256), 256)";
         for expr in [
             "const a = [[1]]; => W(a) :==: W(#.m(...a).args)",
@@ -4526,9 +4522,9 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
             "e:1:110-142: Cannot compare the values: nesting too deep: more than 512 levels."
         );
 
-        // review-verify-11 item 4: keyword arguments build as the record literal of
-        // the same entries (`record()`, whole-stretch evaluation order,
-        // 1,025-code-point computed key spans, and `?void` omitting length check).
+        // Keyword arguments build as the record literal of the same entries (`record()`,
+        // whole-stretch evaluation order, 1,025-code-point computed key spans, and `?void` omitting
+        // length check).
         assert_eq!(
             eval_err_msg("#.m((@j): 3, (0 + 1): 3)", ParseMode::Eval),
             "e:1:4-24: Argument 3 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`."
@@ -4623,8 +4619,8 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
             "e:1:1-20: Argument 1 of `.with()` must be a `Symbol` or a `String`; got a value of class `Int`."
         );
 
-        // js-rulings-7 (#218): every unknown keyword is reported, in code-point
-        // key order, joined with `list_of`.
+        // Every unknown keyword is reported, in code-point key order, joined
+        // with `list_of`.
         assert_eq!(
             eval_err_msg("fn f() => 1; f(k: 1, j: 2)", ParseMode::Eval),
             "e:1:14-26: Function `f` does not take the keyword arguments `j` and `k`."
@@ -4692,8 +4688,8 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
             "e:1:1-58: Argument 2 of `.interpolate()` must be a record of a hole's `value`, `name`, and `keywords`; got a record with the keys `aa` and `zz`."
         );
 
-        // review-verify-11 item 1: many keyword arguments build in O(N log N)
-        // without quadratic record rebuilds.
+        // Many keyword arguments build in O(N log N) without quadratic record
+        // rebuilds.
         let many_kws: String = (0..1_000)
             .map(|i| format!("k{i}: {i}"))
             .collect::<Vec<_>>()
@@ -4710,8 +4706,8 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         );
         assert_eq!(got.as_deref(), Some("1000"));
 
-        // Item 6: `SourceStore.entries` drops dead `Weak` keys when error pins are
-        // cleared so repeated erroring REPL entries do not accumulate dead entries.
+        // `SourceStore.entries` drops dead `Weak` keys when error pins are cleared so repeated
+        // erroring REPL entries do not accumulate dead entries.
         let (mut s, _) = new_session();
         for i in 1..=500 {
             let entry = format!("entry{i}");
@@ -4733,9 +4729,8 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
             "source map must drop dead weak entries once error pin is cleared"
         );
 
-        // review-verify-11 item 7: reassigning/replacing functions across thousands
-        // of REPL entries keeps live heap counts and retained sources strictly
-        // bounded.
+        // Reassigning/replacing functions across thousands of REPL entries keeps live heap counts
+        // and retained sources strictly bounded.
         let (mut s2, _) = new_session();
         s2.eval("let f = fn (x) => x", Some("entry0"), ParseMode::Repl)
             .unwrap();
@@ -5517,7 +5512,7 @@ const s = new Sub()
         )
     );
 
-    // Overriding a `static final` method fails with `OverrideFinalMethod`.
+    // Overriding a `static final` method fails with `MethodNotOverridable`.
     let (mut s, _) = new_session();
     let bad = "class A { static final public m() => 1 }; unused class B extends A { static public m() => 2 }";
     let err = s.eval(bad, Some("p"), ParseMode::Eval).unwrap_err();

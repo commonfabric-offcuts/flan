@@ -1,9 +1,9 @@
 //! Span styles, palettes, default light/dark palettes, per-mode overrides, and
-//! `overlay_palette` / `resolve_palette`.
+//! `resolve_palette`.
 //!
 //! Based on `src/flan-js/std-tty/export/Style.js`, `Palette.js`,
-//! `DefaultPalette.js`, `src/flan-js/cli-common/export/PaletteOverride.js`,
-//! and `src/flan-system/core/tty.flan`.
+//! `DefaultPalette.js`, `src/flan-system/ttyOptions.flan`, and
+//! `src/flan-system/core/tty.flan`.
 
 use std::collections::BTreeMap;
 

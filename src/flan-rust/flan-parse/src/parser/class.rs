@@ -1249,8 +1249,8 @@ impl<'a> Parser<'a> {
                 (Some(s), Some(l)) => self.any_var_ref_in_cp_range(&arg_decls, s, s + l),
                 _ => true,
             };
-            // A member class's code may use the instance variables, but for what
-            // runs as it is made, which is checked below.
+            // A member class's code may use the instance variables, except for the code which runs
+            // while the class is made, which is checked below.
             let refused = if is_member {
                 &plain_arg_decls
             } else {
@@ -2701,9 +2701,8 @@ fn push_call_args_children<'a, T>(
 
 /// Pushes the child expressions of `expr` onto `stack` in reverse order, so that
 /// popping visits them left to right. An expression which binds names (a block,
-/// `try`, function, or class) gives none, and nor does the guard of a
-/// `GuardCheck`, which is a name and no [`Expr`]: a walk which has to do with
-/// names sees to all of these first.
+/// `try`, function, or class) gives none. Nor does the guard of a `GuardCheck`, which is a name and
+/// not an [`Expr`]. A walk which handles names has to visit all of these before calling this.
 fn push_expr_children<'a, T>(
     expr: &'a Expr,
     stack: &mut Vec<T>,

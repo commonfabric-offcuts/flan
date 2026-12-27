@@ -3,7 +3,7 @@
 //!
 //! This crate performs no OS I/O and builds cleanly for `wasm32-wasip2`.
 //! Platform-specific terminal queries (`TIOCGWINSZ`, `/dev/tty` raw-mode I/O)
-//! live in `flan-cmd`.
+//! are in `flan-host`.
 
 mod color;
 mod options;

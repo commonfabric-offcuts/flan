@@ -29,8 +29,7 @@ pub trait Leaf: Sized {
     /// Returns the number of items in it.
     fn len(&self) -> usize;
 
-    /// Returns the number of its items which count for [`Tree::size`]. None do, if a
-    /// type doesn't say otherwise.
+    /// Returns the number of its items which count for [`Tree::size`]. By default, none do.
     fn size(&self) -> usize {
         0
     }
@@ -40,9 +39,9 @@ pub trait Leaf: Sized {
         self.len() == 0
     }
 
-    /// Makes one leaf of this and the one after it, or returns `None` if that would
-    /// be too large. Where it is, so is what any longer leaf would make in place of
-    /// either.
+    /// Makes one leaf of this and the one after it, or returns `None` if that would be too large.
+    /// If two leaves are too large to be one, then they must still be so with a longer leaf in
+    /// place of either.
     fn joined(&self, after: &Self) -> Option<Self>;
 
     /// Makes a leaf of part of it, which is a copy, or is a view of it. For a view to
@@ -254,12 +253,11 @@ impl<L: Leaf> Tree<L> {
         })
     }
 
-    /// Finds the first place at or after index `from` where some `count` items are,
-    /// which the caller knows. (If there are none of them, it is `from`.) `in_part`
-    /// finds the first place in a part of a leaf where they are, as an index in that
-    /// part. `is_at` tells whether they are at a place, which it's given as a leaf and an
-    /// index in that, for a look at the first of them, and then as an index in this
-    /// sequence.
+    /// Finds the first place at or after index `from` where a sequence of `count` items is. Only
+    /// the caller has those items. (If `count` is `0`, the place is `from`.) `in_part` finds the
+    /// first place in a part of a leaf where they are, as an index in that part. `is_at` tells
+    /// whether they are at a place. It's given a leaf and an index in that, with which it can check
+    /// the first item quickly, and then the index of the place in this sequence.
     pub fn locate(
         &self,
         count: usize,
@@ -353,8 +351,9 @@ impl<L: Leaf> Tree<L> {
             return self.clone();
         }
 
-        // The leaves which meet may make one. It takes no other leaf in: each of
-        // the two was too large already to be one with the leaf on its other side.
+        // The last leaf of this and the first of `after` may be joined into one. No other leaf can
+        // be joined with that: each of the two was already too large to be joined with the leaf on
+        // its other side.
         let (last, last_start) = self.leaf_at(self.len());
         let (first, _) = after.leaf_at(0);
         let Some(leaf) = last.joined(first) else {
@@ -390,8 +389,8 @@ impl<L: Leaf> Tree<L> {
                     if before.height() == 0 || after.height() == 0 {
                         before.join(&after)
                     } else {
-                        // Each is cut at its other end, if at all, so the leaves which
-                        // meet are as they were, and too large to be one.
+                        // Each is cut only at its other end, if at all. So the two leaves which are
+                        // now side by side are unchanged, and were too large to be joined.
                         link(before, after)
                     }
                 }
@@ -441,9 +440,9 @@ fn pair<L: Leaf>(left: Tree<L>, right: Tree<L>) -> Tree<L> {
     }))
 }
 
-/// Makes a tree of two of any heights, whose leaves which meet are too large to be
-/// one. It goes down the near side of the taller one to a part which is about as low
-/// as the other, joins the two there, and balances each node on the way back up.
+/// Makes a tree of two of any heights. The last leaf of `left` and the first of `right` must be too
+/// large to be joined into one. This goes down the near side of the taller one to a part which is
+/// about as low as the other, joins the two there, and balances each node on the way back up.
 fn link<L: Leaf>(left: Tree<L>, right: Tree<L>) -> Tree<L> {
     if left.height() > right.height() + 1 {
         let (a, b) = left.parts();
@@ -636,7 +635,7 @@ mod tests {
         }
     }
 
-    /// A leaf which can say how many handles there are of its items.
+    /// A leaf whose items' handles can be counted.
     impl Leaf for Vec<Rc<()>> {
         fn len(&self) -> usize {
             self.len()

@@ -264,8 +264,8 @@ pub(crate) enum NotYet {
 pub(crate) struct CellEntry {
     pub(crate) value: Option<RuntimeValue>,
     pub(crate) guard: Option<RuntimeValue>,
-    /// What is yet to happen to the cell. It means nothing once the cell has a value,
-    /// so assigning one leaves it be, and assigning `void` clears it.
+    /// What has not happened to the cell yet. It is not used once the cell has a value, so
+    /// assigning a value doesn't change it, and assigning `void` clears it.
     pub(crate) not_yet: Option<NotYet>,
     pub(crate) created_epoch: u64,
 }
@@ -519,9 +519,9 @@ impl SessionHeap {
     }
 
     /// Whether to collect at each safe point which follows an allocation, and never to use
-    /// a freed slot again. This is for finding what is still to be used and was not marked:
-    /// it is collected at once, and what refers to it finds an empty slot, and panics, where
-    /// it could otherwise find something else which had taken the slot.
+    /// a freed slot again. This is for finding an entry which is still to be used but was not
+    /// marked. Such an entry is collected at once, and code which then refers to it finds an empty
+    /// slot, and panics. Otherwise, that code could find another entry which had taken the slot.
     #[inline]
     fn is_stressed(&self) -> bool {
         #[cfg(test)]

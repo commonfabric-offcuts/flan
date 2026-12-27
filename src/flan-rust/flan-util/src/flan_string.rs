@@ -537,9 +537,9 @@ impl FlanString {
     }
 
     /// Returns a slice spanning `[start..end)` in code-point indices, clamped
-    /// to the text's length (returning an empty text if `start >= end`). It shares
-    /// the storage of this one's pieces, but for any piece of which it is to have a
-    /// [copy](crate::sharing) of a part.
+    /// to the text's length (returning an empty text if `start >= end`). It shares the storage of
+    /// this one's pieces, except where it has only a part of a piece and the rule of
+    /// [`sharing`](crate::sharing) calls for a copy.
     pub fn slice_code_points(&self, start: usize, end: usize) -> Self {
         let end = end.min(self.code_point_len());
         let start = start.min(end);
@@ -631,13 +631,12 @@ impl FlanString {
 /// code points: as ASCII, if it all is. Names are of this type, and so is any text
 /// which isn't made of other texts.
 ///
-/// It is a [`FlanString`], which it dereferences to, with the one thing more which
-/// that can't do: give its text as a `str`, at no cost.
+/// It is a [`FlanString`], which it dereferences to. It can do one thing which that can't: give its
+/// text as a `str`, at no cost.
 ///
-/// An _atom_ here is what isn't made of parts. In some other places, the word is for
-/// a string which is interned, and nothing may count on that of these: two which are
-/// equal may or may not be one in memory. So compare them as text, and never by where
-/// they are.
+/// An _atom_ here is something which isn't made of parts. In some other projects, the word is for a
+/// string which is interned. These are not: two which are equal may or may not be one object in
+/// memory. So compare them as text, and never by address.
 #[derive(Clone, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FlanStringAtom(FlanString);
 
@@ -703,9 +702,9 @@ impl FlanStringAtom {
     /// syntax is ASCII. For any text which UTF-8 can encode, see
     /// [`FlanString::to_utf8`].
     ///
-    /// `None` is of any other text, and not of no text. So where there may be no
-    /// name, say, `name.and_then(|n| n.as_ascii())` takes one which isn't ASCII for
-    /// none.
+    /// `None` means that the text isn't ASCII, and not that there is no text. So where there may be
+    /// no name, say, `name.and_then(|n| n.as_ascii())` can't distinguish a name which isn't ASCII
+    /// from having no name.
     #[inline]
     pub fn as_ascii(&self) -> Option<&str> {
         // Of text in the one form, what is held as wide isn't all ASCII.
@@ -752,8 +751,8 @@ impl PartialEq<&str> for FlanStringAtom {
 }
 
 impl Borrow<FlanString> for FlanStringAtom {
-    /// A map with keys of this type can be asked for any text, since equality,
-    /// order, and hashing are those of [`FlanString`].
+    /// Any text can be looked up in a map with keys of this type, since
+    /// equality, order, and hashing are those of [`FlanString`].
     fn borrow(&self) -> &FlanString {
         self
     }
@@ -809,7 +808,8 @@ impl PartialEq for FlanString {
 impl Eq for FlanString {}
 
 impl Hash for FlanString {
-    /// Hashes the code points alone, and not how they are held.
+    /// Hashes only the code points, so that how they are held makes no
+    /// difference.
     #[inline]
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self.to_atom().run_from(0) {
@@ -1144,8 +1144,8 @@ mod tests {
         }
     }
 
-    /// Checks that a text does all that one made at once of `cps` does, by itself and
-    /// with each of `others`, which come with their code points too.
+    /// Checks that a text behaves just as one made at once of `cps` does, by itself and with each
+    /// of `others`, each given with its code points.
     fn check(two: &FlanString, cps: &[u32], others: &[(&FlanString, &[u32])]) {
         let expected = text(cps);
         let len = cps.len();
@@ -1194,8 +1194,8 @@ mod tests {
             assert_eq!(joined.as_ascii(), other.as_ascii());
         }
 
-        // What it is looked for in: text which has it, and is all ASCII if it is; and
-        // text which has the low byte of each of its code points instead.
+        // The texts to search for it: one which has it, and is all ASCII if it is; and one which
+        // has the low byte of each of its code points instead.
         let around = [&[0x78], cps, &[0x79]].concat();
         let low_bytes: Vec<u32> = cps.iter().map(|&cp| cp & 0xff).collect();
         let hays = [

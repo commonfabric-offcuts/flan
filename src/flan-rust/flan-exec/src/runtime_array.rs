@@ -179,8 +179,8 @@ impl RuntimeArrayObject {
 
     /// Puts on `found` each element which could hold on to something in the heap, for the
     /// collector to look at. Many arrays may share most of their storage, as when a program
-    /// keeps each one of those which it made on the way to a long one. So it goes by the
-    /// parts of the tree, and passes over those which `seen` has.
+    /// keeps each one of those which it made on the way to a long one. So this visits the parts of
+    /// the tree, and skips those which `seen` has.
     pub(crate) fn trace<'a>(
         &'a self,
         seen: &mut HashSet<usize>,
@@ -196,7 +196,8 @@ fn trace_tree<'a>(
     seen: &mut HashSet<usize>,
     found: &mut Vec<&'a RuntimeValue>,
 ) {
-    // One with a single handle is come to just once.
+    // A part with a single handle is reached only once, so it needn't be in
+    // `seen`.
     if tree.is_shared() && !seen.insert(tree.address()) {
         return;
     }
@@ -427,7 +428,7 @@ impl<'a> ArrayView<'a> {
             return Err(RuntimeError::array_too_long());
         }
 
-        // Elements in place of others in one piece leave it as long as it is. If there is
+        // If we only replace elements within one piece, its length doesn't change. If there is
         // still an object in it, then it still can't be one with a piece beside it.
         let (tree, to) = (self.to_tree(), from + slots.len());
         if let (ObjectPiece::Mixed(values), start) = tree.leaf_at(from)
@@ -457,8 +458,8 @@ impl<'a> ArrayView<'a> {
 
 /// Iterator over the elements of an array of either kind, each with its index.
 ///
-/// It is held as a program's function is called with each element, so what it takes is a part
-/// of what each such call takes of the machine's stack.
+/// It is on the machine's stack while a program's function is called with each element, so its size
+/// adds to the stack which each such call takes.
 pub(crate) struct ArrayElements<'a> {
     /// The tree of an array which has an object. Another is as one piece.
     tree: Option<&'a Tree<ObjectPiece>>,
@@ -770,8 +771,8 @@ mod tests {
         }
     }
 
-    /// Checks that an array has the given slots, by each way there is to look at one, and
-    /// that it's held as it is to be.
+    /// Checks that an array has the given slots, by each way there is to look at one, and that its
+    /// storage has the form which it must have.
     fn check(array: &RuntimeValue, slots: &[Slot]) {
         let view = ArrayView::of_array(array);
         let elements: Vec<(usize, Slot)> = slots
@@ -917,8 +918,8 @@ mod tests {
 
     #[test]
     fn makes_every_short_array_out_of_others() {
-        // Each slot stands for a run of them. By the length of a run, what two or three make
-        // is one piece or isn't.
+        // Each slot stands for a run of them. Whether two or three of the slots are put into one
+        // piece depends on the length of the runs.
         let kinds = [Slot::Hole, Slot::Data(1), Slot::Object(1)];
         for run in [1, MAX_PIECE / 2] {
             let mut all = Vec::new();
@@ -1064,8 +1065,8 @@ mod tests {
 
     #[test]
     fn what_two_arrays_share_at_different_places_is_not_passed_over() {
-        // The elements of each are the same, but for where the hole among them is. The arrays
-        // are of data alone in one case.
+        // The arrays of each case differ only in where the hole is. In one case, the arrays are all
+        // data.
         let cases = [
             (Slot::Data(1), Slot::Data(2)),
             (Slot::Data(1), Slot::Object(2)),
@@ -1117,7 +1118,7 @@ mod tests {
             .collect();
         assert_eq!(ids.len(), LEN as usize);
 
-        // One with another handle is passed over when it's come to again.
+        // A part with more than one handle is skipped when it's reached again.
         found.clear();
         let last = versions.last().unwrap().clone();
         for array in [&last, versions.last().unwrap()] {

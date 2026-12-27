@@ -1,6 +1,6 @@
 //! Predicates and limits for identifiers, minimal whole numbers, tags, type
-//! tags, and unquoted record keys, as the manual's data model chapter defines
-//! them.
+//! tags, and unquoted record keys, as `docs/flan/values.md` ("Common
+//! definitions") defines them.
 //!
 //! * **Identifier:** 1 to [`MAX_IDENTIFIER_LENGTH`] (100) ASCII letters,
 //!   digits, and `_`, beginning with a letter or `_`.

@@ -529,7 +529,6 @@ fn eval_flan_code_parse(
                     .expect("static format name fits MAX_SYMBOL_LENGTH"),
                 ),
                 ParseError::Runtime(r) => EvalError::Runtime(r),
-                ParseError::Unsupported(u) => EvalError::Unsupported(u),
             })?
         }
         Some(other) => {
@@ -579,7 +578,6 @@ fn eval_flan_code_parse(
                 .expect("static format name fits MAX_SYMBOL_LENGTH"),
         ),
         ParseError::Runtime(r) => EvalError::Runtime(r),
-        ParseError::Unsupported(u) => EvalError::Unsupported(u),
     };
 
     let source_text = text.to_string_lossy();

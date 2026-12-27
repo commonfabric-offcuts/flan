@@ -299,8 +299,8 @@ impl AssignState {
         }
     }
 
-    /// Sets this to what's so where the paths to it and to `other` meet, either of which may be
-    /// `done`.
+    /// Sets this to the state at the point where the path which has this state and the one which
+    /// has `other` join. Either may be `done`.
     fn merge(&mut self, other: Self) {
         if self.done {
             *self = other;
@@ -425,16 +425,17 @@ struct ActiveClass<'a> {
     ever: VarBits,
     /// The block which the constructor's `return`s end, if it has one.
     return_block: Option<*const CoreBlock>,
-    /// Within that block, what's so at all of the `return`s so far (with `done` if there are none).
+    /// Within that block, the state which holds at all of the `return`s so far (with `done` if
+    /// there are none).
     exits: Option<AssignState>,
     guarded: VarBits,
     making_var_idx: Option<usize>,
     member_of: Option<usize>,
     in_making_static_ctor: bool,
     /// Whether the walk is in a part of a member class of this one to which the
-    /// checks of what this one's constructor has assigned do not apply: its own
-    /// code which does not run as it is made; or a guard of one of its static
-    /// variables or functions, which `check_member_class_guards_for_outer` checks.
+    /// checks of what this one's constructor has assigned do not apply: its own code which does not
+    /// run while it is made; or a guard of one of its static variables or functions, which
+    /// `check_member_class_guards_for_outer` checks.
     is_exempting: bool,
 }
 
@@ -1402,7 +1403,8 @@ impl<'a> Checker<'a> {
             }
         }
 
-        // Phase 2 (`check_no_ivar_assign`):
+        // Phase 2: instance var assigned outside constructor, or in static
+        // code.
         if let MemberKind::InstanceVar { idx } = kind {
             let v = &node.instance_vars[idx];
             let is_ctors = part == ClassPart::InstanceCtor && !is_exempting;
@@ -1441,7 +1443,7 @@ impl<'a> Checker<'a> {
             }
         }
 
-        // Phase 4 / 5 (`check_uses`): assignment to ctor var in non-flow position.
+        // Phase 4 / 5: assignment to ctor var in non-flow position.
         if flow_class_idx != Some(class_idx)
             && !self.active_classes[class_idx].is_exempting
             && part.is_ctor()

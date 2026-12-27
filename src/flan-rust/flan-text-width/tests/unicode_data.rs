@@ -1,7 +1,7 @@
 //! Checks that the crates from which the Rust implementation takes its Unicode
-//! data have that of the release's version of Unicode: that what they give is
-//! what Unicode's own files, in `src/vendor/unicode/`, which the JS is built
-//! from, state. Each property which the workspace uses is checked on every code
+//! data have that of the release's version of Unicode. What they give must
+//! agree with Unicode's own files, in `src/vendor/unicode/`, which the JS is
+//! built from. Each property which the workspace uses is checked on every code
 //! point, so that a change of one of those crates' versions, or of the files,
 //! which leaves the others behind fails here. The versions of the crates are
 //! pinned once for the workspace, so this covers its other crates too.

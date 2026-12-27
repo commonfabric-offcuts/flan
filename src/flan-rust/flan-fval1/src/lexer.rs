@@ -433,8 +433,8 @@ impl<'a> Lexer<'a> {
     }
 
     /// Consumes and returns the next code point at the cursor, which may be a
-    /// surrogate, or returns `None` at the end of the text and nowhere else. So a
-    /// loop which goes on by this always comes to an end.
+    /// surrogate, or returns `None`, only at the end of the text. So a loop which advances with
+    /// this always ends.
     #[inline]
     pub fn advance_code_point(&mut self) -> Option<u32> {
         if !self.ensure_at(self.pos) {

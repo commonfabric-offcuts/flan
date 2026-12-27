@@ -70,11 +70,10 @@ mod unix_tests {
 
     const PROMPT_READY: &str = "\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
 
-    /// An entry whose value is an array of 9 arrays, with a text which is within
-    /// the limits past which a result is cut short, but is still about 900 kB:
-    /// some 900 lines, nearly all of them a string of the most characters which
-    /// is written. So a terminal which is not read from is far from taking it
-    /// all, and a `Ctrl-C` comes while it is being printed.
+    /// An entry whose value is an array of 9 arrays, whose text is within the limits past which a
+    /// result is cut short, but is still about 900 kB: some 900 lines, nearly all of them a string
+    /// as long as one can be without being cut. So if nothing reads from the terminal, it can hold
+    /// only a small part of that, and a `Ctrl-C` comes while it is being printed.
     const LONG_RESULT_ENTRY: &str = concat!(
         "let s = \"x\"; let k = 0; while (k < 10) { s = `${s}${s}`; k += 1 }; ",
         "let r = []; while (r.length < 100) { r = [...r, s] }; ",
@@ -170,7 +169,7 @@ mod unix_tests {
                 .expect("spawn"),
         );
 
-        // The prompt says that the session has set itself up.
+        // Once the prompt is written, the session has set itself up.
         let mut stdout = child.0.stdout.take().expect("stdout");
         let mut seen = Vec::new();
         let mut byte = [0u8; 1];

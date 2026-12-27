@@ -1567,7 +1567,8 @@ mod tests {
 
     #[test]
     fn compares_arrays_which_share_storage() {
-        // Each is as another but for one slot, or for its end.
+        // Each is `whole`, or `whole` cut short, or `whole` with one slot
+        // changed.
         let whole = FabricArray::from_values((0..200).map(Value::int)).unwrap();
         let slot = |n: Option<i32>| FabricArray::from_slots(vec![n.map(Value::int)]).unwrap();
         let mut arrays = vec![whole.clone(), whole.slice(0, 199), whole.slice(0, 64)];

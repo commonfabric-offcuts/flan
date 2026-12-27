@@ -450,7 +450,7 @@ impl SyntaxError {
         Self::new(format!("Code point out of range: `{text}`."), location)
     }
 
-    /// A `char` whose string or symbol, as `type_name` says, isn't one code point.
+    /// A `char` whose string or symbol (`type_name` is which) isn't one code point.
     #[doc(hidden)]
     pub fn char_wrong_length(type_name: &str, length: usize, location: SyntaxLocation) -> Self {
         Self::new(
@@ -704,7 +704,7 @@ mod tests {
         );
 
         // Float with `_` before exponent sign, duplicate keys, keyword args,
-        // and non-graphic paths follow #192 and #194.
+        // and non-graphic paths.
         let e_float = crate::parse_value("1e_-5", None).unwrap_err();
         assert_eq!(e_float.to_string(), "1:1: Invalid number: `1e_`.");
         let e_dup = crate::parse_value(

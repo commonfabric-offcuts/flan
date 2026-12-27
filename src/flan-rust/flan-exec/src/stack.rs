@@ -10,13 +10,13 @@ use std::thread::{Builder, JoinHandle};
 /// it, and memory as it's reached.
 pub const EVALUATOR_STACK_BYTES: usize = 256 << 20;
 
-/// How much stack a thread is taken to have left, in bytes, if nothing has said. That's what
-/// `wasmtime` gives a program if it isn't told, and less than a thread usually has. It's enough
-/// only for a program which doesn't nest deeply.
+/// How much stack a thread is taken to have left, in bytes, if nothing has called
+/// [`declare_stack`]. That's what `wasmtime` gives a program by default, and less than a thread
+/// usually has. It's enough only for a program which doesn't nest deeply.
 const ASSUMED_STACK_BYTES: usize = 512 << 10;
 
 thread_local! {
-    /// The address at which this thread's evaluation is to stop, if [`declare_stack`] was told.
+    /// The address at which this thread's evaluation is to stop, if [`declare_stack`] was called.
     static DECLARED_LIMIT: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
@@ -47,8 +47,8 @@ pub(crate) fn stack_taken(work: impl FnOnce()) -> usize {
 ///
 /// A host makes its [`Session`](crate::Session) in `work`, and uses it there, since a session
 /// can't go from one thread to another. "The Rust evaluator's stack" in
-/// `docs/development/implementation-notes.md` has what else that asks of a host, and what one is
-/// to do which can't use this.
+/// `docs/development/implementation-notes.md` states what else a host has to do for that, and what
+/// a host is to do if it can't use this.
 ///
 /// # Errors
 ///
@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn evaluator_thread_has_room_which_others_have_not() {
-        // This takes over 50 MB, where a thread has 2 MiB if it isn't told.
+        // This takes over 50 MB, and a thread has 2 MiB by default.
         let levels = spawn_evaluator(|| descend(50_000)).unwrap().join();
         assert_eq!(levels.unwrap(), 50_000);
     }

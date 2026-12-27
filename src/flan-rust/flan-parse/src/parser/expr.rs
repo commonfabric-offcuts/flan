@@ -330,10 +330,10 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Parses the rest of a guard check, `<operand> :: <guard>`, from its `::`,
-    /// after which there may be nothing more of the expression. Nor may the
-    /// operand have an operator of its own but in parentheses, or the guard
-    /// check be a part of a conditional (`in_conditional`).
+    /// Parses the rest of a guard check, `<operand> :: <guard>`, from its `::`.
+    /// Nothing more of the expression may follow the guard. The operand may
+    /// have an operator of its own only in parentheses, and the guard check may
+    /// not be a part of a conditional (`in_conditional`).
     fn parse_guard_check_rest(
         &mut self,
         first: ParsedOperand,
@@ -2390,8 +2390,8 @@ fn ends_expression(
         || (comma_ends && next.is_punct(","))
 }
 
-/// Returns whether `word` begins a form which stands bare: one which is an
-/// operand only in parentheses.
+/// Returns whether `word` begins a form which can be an operand only in
+/// parentheses.
 fn is_bare_form_word(word: &str) -> bool {
     matches!(
         word,

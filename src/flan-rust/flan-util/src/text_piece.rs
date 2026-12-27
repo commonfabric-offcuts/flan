@@ -273,8 +273,8 @@ impl<'a> TextRun<'a> {
         )
     }
 
-    /// Finds the last place where `needle` is, which must be as [`Self::locate`]
-    /// says.
+    /// Finds the last place where `needle` is. What [`Self::locate`] requires of `needle`, this
+    /// does too.
     pub(crate) fn locate_last(self, needle: Self) -> Option<usize> {
         self.locate_by(
             needle,

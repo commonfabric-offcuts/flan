@@ -1048,8 +1048,8 @@ pub(super) fn parse_fvj1_one_from_stream(
 }
 
 /// Reads the value after the prefix, which must be the last thing in the text.
-/// What is wrong with the value is before anything after it, and so is the error
-/// if both are wrong.
+/// If the value is wrong and something follows it too, the error is the one about the value, which
+/// is first in the text.
 fn read_only_value(scanner: &mut JsonScanner<'_>) -> Result<Value, SyntaxError> {
     let root = read_json_node(scanner, MAX_FVJ1_JSON_DEPTH)?;
     let value = decode_fvj1_node(root.node, root.loc)?;

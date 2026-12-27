@@ -21,8 +21,8 @@ const BREAKER_PREFIX: &str = "break ";
 /// The breaker name which a `while`'s inner block binds.
 const BREAK_CONTINUE: &str = "break continue";
 
-/// The breakers which something can escape to the ends of the blocks of; and those of them which it
-/// can hold on to and call later.
+/// The breakers which something can call, to escape to the ends of their blocks; and those of them
+/// which it can hold on to and call later.
 #[derive(Default)]
 struct Escapes {
     to: HashSet<FlanStringAtom>,
@@ -275,7 +275,9 @@ impl<'a> Completion<'a> {
                 Work::TryBody(t) => {
                     let last_completes = take(&mut results);
                     if !last_completes {
-                        // No escape gets past the `finally` as it is made.
+                        // An escape made in the rest of the `try` can't get
+                        // past this `finally`. So only those which can be made
+                        // later count.
                         stack.push(Work::EndStoppedTry);
                         found.push(Escapes::default());
                     }

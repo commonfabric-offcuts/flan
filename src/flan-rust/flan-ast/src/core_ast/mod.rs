@@ -247,7 +247,7 @@ pub struct CoreBlock {
     pub statements: Vec<CoreBlockStmt>,
     /// Optional `=>` result expression.
     pub result: Option<Box<CoreExpr>>,
-    /// Whether the result may be `void`, as `=> ?expr` says. (An escape is no result.)
+    /// Whether the result may be `void`, as `=> ?expr` states. (An escape is not a result.)
     pub result_opt: bool,
     /// Optional span.
     pub span: Option<Span>,
@@ -817,7 +817,7 @@ impl CoreFunction {
     }
 
     /// Returns `true` if this function has no parameters and its body is an
-    /// empty void block (matching JS `Class.#isEmptyFn`).
+    /// empty void block.
     pub fn is_empty_fn(&self) -> bool {
         self.args.is_empty()
             && matches!(self.expr.as_ref(), CoreExpr::Block(b) if b.is_empty_void())

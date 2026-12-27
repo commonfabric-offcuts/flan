@@ -47,8 +47,9 @@ pub(super) enum KeywordForm<'k> {
 }
 
 /// The keyword arguments of a braced `throw` which it does not take. The error
-/// for them names every one of them, so the parser reads on from the first, and
-/// reports it at the end, or in place of any other error it meets first.
+/// for them names all of them, so the parser goes on after the first. It
+/// reports that error at the end, or if it finds another error before then, in
+/// place of that one.
 #[derive(Default)]
 pub(super) struct WrongKeywords {
     /// The keys of those which have one.
@@ -204,9 +205,9 @@ impl Parser<'_> {
         }
     }
 
-    /// Gets the error to report, given one which ends the parse: an error in the
-    /// keywords of a braced `throw` which was being read, the outermost with one,
-    /// is an earlier one.
+    /// Gets the error to report, given one which ends the parse. If a braced `throw` which was
+    /// being read has wrong keywords, those are earlier in the text, so the error is the one for
+    /// them (of the outermost such `throw`).
     #[cold]
     pub(super) fn earliest_error(&self, error: ParseError) -> ParseError {
         if !matches!(error, ParseError::Syntax(_)) {

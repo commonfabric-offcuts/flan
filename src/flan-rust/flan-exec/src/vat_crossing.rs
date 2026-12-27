@@ -808,9 +808,9 @@ pub(crate) fn make_vat_ended_error(
     ))
 }
 
-/// What `vats.make()` has as it goes on. The evaluator that's running does each step,
-/// and evaluates the modules in between itself, with no `Vm` of their own. So what's
-/// around stays where the garbage collector sees it.
+/// The state of a `vats.make()` in progress. The evaluator that's running does each step, and
+/// itself evaluates the modules in between, with no other `Vm`. So the evaluation around this stays
+/// where the garbage collector finds it.
 pub(crate) struct PendingVatMake {
     pub(crate) vats_handle: VatsHandle,
     pub(crate) caller_vat: VatId,

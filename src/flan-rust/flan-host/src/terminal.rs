@@ -764,8 +764,8 @@ pub fn wait_prompt_event(
 }
 
 /// Unbuffered reader directly over OS `stdin` (`fd = 0`) so `select(0)` in
-/// [`wait_stdin_readable`] never disagrees with a user-space `BufReader`
-/// (unlike `std::io::Stdin`).
+/// [`wait_prompt_event`] never disagrees with a user-space `BufReader` (unlike
+/// `std::io::Stdin`).
 pub struct RawStdin;
 
 impl std::io::Read for RawStdin {
@@ -1622,8 +1622,8 @@ mod unix {
         }
     }
 
-    /// `SIGINT`, held back for as long as this lives, but for within [`Self::select`]. So
-    /// one which arrives after a check of `SIGINT_RECEIVED` ends the wait which follows.
+    /// `SIGINT`, which is blocked for as long as this lives, except within [`Self::select`]. So one
+    /// which arrives after a check of `SIGINT_RECEIVED` ends the wait which follows.
     struct HeldSigint {
         /// The signal mask from before.
         mask: libc::sigset_t,

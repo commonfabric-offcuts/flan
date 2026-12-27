@@ -229,8 +229,8 @@ struct CallBuiltIns {
     /// user Flan code).
     is_callback: bool,
     /// Whether this call is the program's outermost call made by a vat
-    /// desugaring (`CallSite.isOutermost` in JS): what makes it is none of the
-    /// program's text and ends stack traces.
+    /// desugaring (`CallSite.isOutermost` in JS): the code which makes it is
+    /// not in the program's text, and stack traces end there.
     is_outermost: bool,
     /// Whether this call is an implicit guard check on a `Forwarder` (`const`,
     /// `let`, assignment, member, function result, or argument): errors raised
@@ -515,9 +515,9 @@ impl RecordChainAcc {
 /// What evaluating something gives: its value (`None` is `void`), or why it stopped.
 type Evaluated = Result<Option<RuntimeValue>, Stop>;
 
-/// Why evaluation of something ends without a value of its own. Each function here passes
-/// one on with `?`, but for those which are what it's for: a block, a function, a `try`,
-/// or a call into another vat.
+/// Why evaluation of something ends without a value of its own. Each function here passes one on
+/// with `?`, except the ones for what it ends: a block, a function, a `try`, or a call into another
+/// vat.
 enum Stop {
     /// A `return` of the function being run.
     Return(Option<RuntimeValue>),
@@ -535,14 +535,14 @@ enum Stop {
     Raised(Box<Raised>),
     /// An `Error`, thrown or made of what was raised.
     Error(Arc<ErrorObject>),
-    /// The end of the vat whose code is running, of which nothing more runs. It holds what
-    /// the host is told if there's no live vat to tell.
+    /// The end of the vat whose code is running, of which nothing more runs. It holds the error to
+    /// give the host, if there's no live vat which can take it.
     EndedVat(Box<Option<EvalError>>),
     /// The end of the run.
     Host(Box<EvalError>),
 }
 
-/// An error which has no stack yet, nor, maybe, a place.
+/// An error which has no stack yet, and which may have no span yet either.
 struct Raised {
     err: EvalError,
     /// The frames of the built-ins which it arose in.
@@ -594,9 +594,9 @@ struct VatCall {
 /// Evaluates compiled code by recursion: each kind of expression by a call of
 /// [`Vm::eval`] for each of its parts.
 ///
-/// **Whatever evaluates Flan code may collect garbage, and the collector doesn't see what's in a
-/// Rust variable.** "What the collector sees" in `docs/development/implementation-notes.md` has
-/// the rule for what has to be held meanwhile, and how.
+/// **Whatever evaluates Flan code may collect garbage, and the collector can't find what's in a
+/// Rust variable.** "What the collector sees" in `docs/development/implementation-notes.md` has the
+/// rule for what has to be held meanwhile, and how.
 pub(crate) struct Vm<'a> {
     heap: &'a mut SessionHeap,
     vats: &'a mut VatTable,
@@ -608,15 +608,16 @@ pub(crate) struct Vm<'a> {
     checkpoint: Option<&'a mut CheckpointLog>,
     interrupt: Option<&'a InterruptSource>,
     call_stack: Vec<CallFrame>,
-    /// Values which evaluation in progress needs, and which are nowhere else that the
-    /// collector looks. What catches a [`Stop`] cuts it back to what it was.
+    /// Values which evaluation in progress needs, and which are nowhere else that the collector
+    /// looks. Code which catches a [`Stop`] cuts this back to the length it had.
     held: Vec<RuntimeValue>,
-    /// The frames of the functions whose arguments are being checked. The collector sees what
-    /// they have, as it does what those of `call_stack` have.
+    /// The frames of the functions whose arguments are being checked. The collector visits what
+    /// they hold, as it does for those of `call_stack`.
     entering: Vec<CallFrame>,
     /// The calls into other vats which are running, the innermost last.
     vat_calls: Vec<VatCall>,
-    /// How many `try`s and calls into vats are around, any of which would see an error.
+    /// How many `try`s and calls into vats are around the current code, any of which would make an
+    /// `Error` of what is raised.
     handlers: usize,
     /// How far down the machine's stack evaluation may go.
     stack_limit: StackLimit,
@@ -765,9 +766,9 @@ impl<'a> Vm<'a> {
     // Errors: where they are, and their stacks
     // -----------------------------------------------------------------------
 
-    /// Gives an error which has no place yet the one at `span`, in the current frame's code,
-    /// if that says one. Each expression does so as an error leaves it, so the innermost
-    /// with a span is the one which counts.
+    /// Gives an error which has no span yet the one in `span`, which is of the current frame's
+    /// code, if there is one. Each expression does so as an error leaves it, so the innermost with
+    /// a span is the one which counts.
     #[inline]
     fn locating(&self, mut result: Evaluated, span: &Span) -> Evaluated {
         if let Err(stop) = &mut result {
@@ -849,8 +850,9 @@ impl<'a> Vm<'a> {
             .iter()
             .any(|f| !f.code.is_internal && !f.is_transparent)
         {
-            // Nothing sees the error itself, but as it leaves a function of the program's,
-            // it takes a number, which a session goes on from.
+            // Nothing makes an `Error` of this. But when an error leaves a function of the
+            // program's, it takes an `iota`'s number. So we take one here too, since a session goes
+            // on with the numbers after it.
             let vat = self.vats.get_mut(self.current_vat);
             vat.expect("active vat present").alloc_iota_id();
         }
@@ -862,8 +864,8 @@ impl<'a> Vm<'a> {
         end_vat_tree(self.vats, self.heap, vat_id, ending);
     }
 
-    /// Makes `err` the error of a call at `call_site`, which the callee's own code had no
-    /// part in: its arguments, say.
+    /// Makes `err` the error of a call at `call_site`, for an error which didn't come from the
+    /// callee's own code, such as one about the arguments.
     fn error_of_call(&self, err: RuntimeError, call_site: Site, built_ins: &CallBuiltIns) -> Stop {
         Stop::raised(self.error_at(err, call_site), built_ins.for_call.clone())
     }
@@ -874,14 +876,13 @@ impl<'a> Vm<'a> {
     }
 
     /// Places at `call_site` an error returned by a built-in method or function, and gives it the
-    /// frames of built-ins which its stack is to show:
+    /// frames of the built-ins which its stack must show:
     ///
     /// * An error in a built-in has the frame of that built-in, as one in a function of the
     ///   program's has the function's.
-    /// * One about how the call was made is the caller's, and hasn't: a wrong number of arguments,
-    ///   an unknown keyword, or a method which isn't there.
-    /// * Where it's another built-in that makes the call, the error has the frames which that one
-    ///   brings, and no more.
+    /// * An error about how the call was made is the caller's, and has no such frame: a wrong
+    ///   number of arguments, an unknown keyword, or a method which isn't there.
+    /// * Where another built-in makes the call, the error has only the frames which that one gives.
     fn error_of_builtin_call(
         &self,
         err: EvalError,
@@ -915,8 +916,8 @@ impl<'a> Vm<'a> {
         self.error_of_builtin_call(err, call_site, name, "core:base", false, built_ins)
     }
 
-    /// Places an error returned by a built-in function, or one of the host's. One which says for
-    /// itself where it is keeps to that.
+    /// Places an error returned by a built-in function, or one of the host's. An error which has
+    /// its own location keeps that.
     fn error_of_function(
         &self,
         err: EvalError,
@@ -982,8 +983,8 @@ impl<'a> Vm<'a> {
             .expect("VM always has an active call frame")
     }
 
-    /// Returns how many of the current vat's calls are in progress. They're all of those since
-    /// the call into it, as a vat which waits takes no call, and so is there only once.
+    /// Returns how many of the current vat's calls are in progress. They're all of those since the
+    /// call into it. A vat which is waiting takes no call, so none of its calls are further down.
     fn vat_depth(&self) -> usize {
         self.call_stack.len() - self.active_vat_call_base()
     }
@@ -1192,8 +1193,8 @@ impl<'a> Vm<'a> {
         let current_vat = self.current_vat;
 
         // The vats of `vat_calls` needn't be marked. A vat which hasn't ended is never taken away.
-        // One which has ended as it waited was ended by its controller, and that's what is said
-        // of a vat which is gone, too.
+        // One which ended while it waited was ended by its controller, and the error for a vat
+        // which is gone states the same.
         self.heap.collect_garbage_with_vats(self.vats, |marker| {
             marker.mark_vat_id(current_vat);
             for entry in top_level.values() {
@@ -1295,8 +1296,9 @@ impl<'a> Vm<'a> {
         Ok(self.read_var_loc(loc, name, span)?)
     }
 
-    /// Evaluates an expression which must have a value: `use_desc` and `span` say what it's
-    /// for and where, and `outer_span` where that's part of, if it has no span itself.
+    /// Evaluates an expression which must have a value. `use_desc` describes what the value is for,
+    /// and `span` is where that is. If there is no such span, `outer_span` is that of what it's
+    /// part of.
     #[inline]
     fn eval_value(
         &mut self,
@@ -1461,7 +1463,7 @@ impl<'a> Vm<'a> {
     }
 
     /// Evaluates the arguments of a call at `span`, each held as the next are evaluated.
-    /// `use_desc` says what one's for.
+    /// `use_desc` describes what an argument is for.
     #[inline(never)]
     fn eval_args(
         &mut self,
@@ -1621,8 +1623,8 @@ impl<'a> Vm<'a> {
         Ok(val)
     }
 
-    /// Runs a block through its result. An escape which leaves the block is not its result,
-    /// so one with no value is no error of a result which must be a value.
+    /// Runs a block through its result. An escape which exits the block is not its result. So where
+    /// the result must be a value, an escape with no value is still not an error.
     #[inline(never)]
     fn run_block(&mut self, code: &CodeUnit, e: &CompiledBlock) -> Evaluated {
         for stmt_id in &e.stmts {
@@ -1753,8 +1755,8 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Evaluates an expression with something around it which sees an error, so that one
-    /// raised in it is an `Error` as this returns.
+    /// Evaluates an expression which has something around it that handles an error, so that one
+    /// raised in it has been made an `Error` when this returns.
     #[inline(never)]
     fn eval_handled(&mut self, code: &CodeUnit, expr_id: ExprId, span: &Span) -> Evaluated {
         self.handlers += 1;
@@ -1767,8 +1769,8 @@ impl<'a> Vm<'a> {
         result
     }
 
-    /// Evaluates a `finally`, and then goes on with what the `try` came to: `result`.
-    /// Nothing more runs of a vat which has ended.
+    /// Evaluates a `finally`, and then goes on with the outcome of the `try`, `result`. If the vat
+    /// has ended, nothing more of it runs.
     #[inline(never)]
     fn finish_with(
         &mut self,
@@ -2797,9 +2799,9 @@ impl<'a> Vm<'a> {
         stop
     }
 
-    /// Checks what a function gives, by its result guard, if it has one. If not, its body must
-    /// give a value unless the program marks its result with a `?`, but a `return` may have
-    /// none.
+    /// Checks what a function gives, by its result guard, if it has one. If it has none, the body
+    /// must give a value unless the program marks its result with a `?`. But a `return` may still
+    /// have no value.
     fn check_result(
         &mut self,
         fc: &FuncCode,
@@ -3605,7 +3607,7 @@ impl<'a> Vm<'a> {
     }
 
     // -----------------------------------------------------------------------
-    // Calls whose arguments are made as the program runs
+    // Calls whose arguments are made at run time
     // -----------------------------------------------------------------------
 
     fn eval_apply_target(
@@ -3631,7 +3633,7 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Holds what a call is of, if that's a value which nothing else holds, or else `null`.
+    /// Holds the target of a call, if that's a value which nothing else holds, or else `null`.
     fn hold_target(&mut self, target: &ApplyTarget) {
         self.hold(match target {
             ApplyTarget::Value(val) => val.clone(),
@@ -3990,8 +3992,8 @@ impl<'a> Vm<'a> {
                 (Err(stop), pending) => {
                     abort_vat_make(child_id, self.vats, self.heap);
                     return Err(match (stop, pending) {
-                        // It ran out of stack, say, which the vat that's being made had no
-                        // part in: that's the maker's own failure.
+                        // It ran out of stack, say. That's the maker's own failure, and not that of
+                        // the vat being made.
                         (Stop::EndedVat(err), _) if err.is_some() => {
                             Stop::from(err.expect("checked just above"))
                         }
@@ -3999,8 +4001,9 @@ impl<'a> Vm<'a> {
                             let err = self.value_for_host(stop).expect_err("an error");
                             Stop::Host(Box::new(format_module_eval_error(&pending, err)))
                         }
-                        // This is no `EndedVat`: one with no error is only in a vat which
-                        // something else has ended, and nothing can end one that's being made.
+                        // This is not an `EndedVat`: one with no error arises only in a vat which
+                        // something else has ended, and nothing else can end a vat that's being
+                        // made.
                         (stop, _) => stop,
                     });
                 }
@@ -4151,8 +4154,8 @@ impl<'a> Vm<'a> {
         // forwarder.
         debug_assert!(origin.is_some() || self.vats.is_ended(fwd.origin_vat()));
         // A forwarder for an object of a vat which has ended crosses as an object of the vat
-        // which has it. Yet a call by way of that vat is one into the ended vat, even while
-        // the one between is blocked.
+        // which has it. Yet a call of it is a call into the ended vat, even while the vat which has
+        // the forwarder is blocked.
         let callee_vat = match origin {
             Some(RuntimeValue::Forwarder(ref held)) if self.vats.is_ended(held.origin_vat()) => {
                 held.origin_vat()
@@ -4199,7 +4202,7 @@ impl<'a> Vm<'a> {
         self.vats.set_blocked(caller_vat, true);
         self.current_vat = callee_vat;
         self.handlers += 1;
-        // The call may be of a built-in method, which checks for this nowhere else.
+        // The call may be of a built-in method, and nothing else checks for an interrupt then.
         let result = self.check_interrupt().and_then(|()| call(self));
         let result = result.map_err(|stop| match stop {
             // An error of the call itself, which none of the vat's functions had a part in,
@@ -4713,8 +4716,8 @@ impl<'a> Vm<'a> {
         Ok(())
     }
 
-    /// Returns what a call written in the program, `expr_id`, says of built-ins: just
-    /// whether it's the outermost.
+    /// Returns the built-ins' part of a call written in the program, `expr_id`, which is just
+    /// whether the call is the outermost.
     fn built_ins_of_call(&self, expr_id: ExprId) -> CallBuiltIns {
         if self.frame().code.outermost_call == Some(expr_id) {
             CallBuiltIns::outermost()
@@ -5853,7 +5856,7 @@ impl<'a> Vm<'a> {
     }
 }
 
-/// What a call whose parts are made as the program runs is of.
+/// The target of a call whose parts are made at run time.
 enum ApplyTarget {
     Value(RuntimeValue),
     /// `this`, and the class whose superclass's method it is.
@@ -6251,7 +6254,7 @@ fn args_use_desc(method_name: &FlanStringAtom, keywords: bool) -> &'static str {
     }
 }
 
-/// Returns whether an error has no place yet, and is of a kind which has one. The engine's own
+/// Returns whether an error has no span yet, and is of a kind which can have one. The engine's own
 /// failure isn't.
 fn takes_span(err: &RuntimeError) -> bool {
     err.span().is_none() && !(err.ends_run() && is_engine_failure(err))

@@ -4,12 +4,12 @@ use std::os::fd::RawFd;
 use std::time::{Duration, Instant};
 
 /// Reads into `output` the rest of what was written to a pseudo-terminal, by processes
-/// which have ended or write no more. That one has ended doesn't say that all it wrote has
-/// been read, or that there's no more to read just because none is there yet. So this
-/// writes a mark after it, and reads up to that.
+/// which have ended or write no more. Even once a process has ended, some of what it wrote may not
+/// have been read, and may not even be there to read yet. So this writes a mark after what the
+/// processes wrote, and reads up to that.
 ///
-/// `slave` is to have been open here since before they ended: macOS throws away what
-/// hasn't been read once no process has it open.
+/// `slave` must have been open here since before they ended: macOS throws away what hasn't been
+/// read once no process has it open.
 pub fn read_rest(master: RawFd, slave: RawFd, output: &mut Vec<u8>) {
     const MARK: &[u8] = b"<nothing more>";
     let deadline = Instant::now() + Duration::from_secs(5);
