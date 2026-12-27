@@ -18,10 +18,10 @@ import { FabricStringFormat } from '#x/FabricStringFormat';
 import { FabricValueFormat } from '#x/FabricValueFormat';
 
 /**
- * The `core:` import sources, per the manual's runtime chapter: the system's
- * namespaces, which hold only values that are the same in every vat (so
- * that they can be shared across vats), each a `record` of its bindings by
- * name. `core:base` holds the built-in classes; `core:dataFormats`, the data
+ * The `core:` import sources, per the manual's `flan/imports.md`, "Sources":
+ * the system's namespaces, which hold only values that are the same in every
+ * vat (so that they can be shared across vats), each a `record` of its bindings
+ * by name. `core:base` holds the built-in classes; `core:dataFormats`, the data
  * formats; `core:errors`, the functions on errors' parts; `core:guards`, the
  * built-in guard constructors; `core:implementation`, what the implementation
  * says of itself (its build and its limits); `core:tty`, the terminal palettes

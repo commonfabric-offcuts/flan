@@ -15,7 +15,7 @@ import { PrintFormat } from '#x/PrintFormat';
 /**
  * @typedef {{ format: string, indented: boolean, prefixed: boolean,
  *   indent?: number, showsState?: boolean, limits?: CutLimits }} TypeFormat
- * What says how a value is written: a `PrintFormat`, or anything with its
+ * How a value is to be written: a `PrintFormat`, or anything with its
  * properties; with no `indent`, the indented layout has
  * `PrintFormat.DEFAULT_INDENT` spaces per level, and with no `limits`, the
  * `debug` format has its default ones.

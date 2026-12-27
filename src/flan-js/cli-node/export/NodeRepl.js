@@ -480,11 +480,12 @@ export class NodeRepl {
 
     /**
      * Handles POSIX `SIGINT` arriving outside `vm.Script`'s `breakOnSigint`
-     * boundary, so Ctrl-C never kills the session, but for one which arrives
-     * while we ask for the background color, before the session starts. At the
-     * prompt of a terminal in cooked mode, it is a Ctrl-C, which is input only
-     * in raw mode. Any other we ignore, such as one of a rapid burst of Ctrl-C,
-     * or one which arrives while we switch between raw and cooked mode.
+     * boundary, so that Ctrl-C does not kill the session, except while we ask
+     * for the background color, before the session starts. At the prompt of a
+     * terminal in cooked mode, a `SIGINT` is how a Ctrl-C arrives, since Ctrl-C
+     * is input only in raw mode. We ignore any other, such as one of a rapid
+     * burst of Ctrl-C, or one which arrives while we switch between raw and
+     * cooked mode.
      */
     const onSigint = () => {
       if (isAsking) {
@@ -496,9 +497,10 @@ export class NodeRepl {
     };
 
     /**
-     * Handles what was typed in raw mode, as we asked for the background color,
-     * at a terminal which is in line mode by now: a key for which it sends a
-     * signal in line mode is as one typed at the prompt.
+     * Handles what was typed in raw mode, while we asked for the background
+     * color, at a terminal which is in line mode by now. A key for which the
+     * terminal sends a signal in line mode does what it does when typed at the
+     * prompt.
      *
      * @param {Uint8Array} typed What was typed.
      */

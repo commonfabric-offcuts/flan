@@ -4,8 +4,8 @@ import { Exit } from '#x/Exit';
 
 /**
  * How a command-line tool writes to stdout and stderr in one run, and what a
- * write which fails means, as the manual's page on streams states ("Writes
- * which fail"). An instance is over the host's I/O environment, whose
+ * write which fails means, as the manual's page on `OutputStream` states
+ * ("Writes which fail"). An instance is over the host's I/O environment, whose
  * `write()` and `writeBytes()` throw an `Error` whose message is the host's
  * error code when they fail (`EPIPE` for a pipe whose reader has gone away):
  *
@@ -26,7 +26,7 @@ import { Exit } from '#x/Exit';
  * a stream which is still there is lost.
  *
  * Once the program has closed `stderr` ({@link #closeStderr}), stderr is closed
- * for the tool too: what the tool would write there goes nowhere.
+ * for the tool too: what the tool would write there is dropped.
  *
  * An instance is stateful, holding how to write out the output held back,
  * the write which waits on it, and whether `stderr` is closed.
@@ -401,8 +401,8 @@ export class StandardStreams {
   }
 
   /**
-   * Gets what a write's failure says went wrong: for the host's error, its
-   * message, which is the host's error code alone.
+   * Gets the reason for a write's failure: for the host's error, its message,
+   * which is only the host's error code.
    *
    * @param {*} error What the write threw.
    * @returns {string} What went wrong.

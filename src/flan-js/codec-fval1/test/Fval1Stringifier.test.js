@@ -1045,7 +1045,7 @@ describe('write()', () => {
         .toBe(Fval1Stringifier.stringify(value, 'compact'));
     });
 
-    test.each([0, -1, 1.5, NaN])('refuses %p', (indent) => {
+    test.each([0, -1, 1.5, NaN])('throws for %p', (indent) => {
       expect(() => Fval1Stringifier.stringify(value, 'indented', indent))
         .toThrow(FlanArgError);
     });

@@ -34,8 +34,8 @@ export class EntryView {
   #shown = [];
 
   /**
-   * @type {boolean} Whether the next drawing is over one of a number of rows
-   * which we do not know.
+   * @type {boolean} Whether the next drawing goes over an earlier one, of which
+   * we do not know the number of rows.
    */
   #isOver = false;
 
@@ -267,9 +267,9 @@ export class EntryView {
   }
 
   /**
-   * Gets what draws some rows, over what is there. A line which goes on in the
-   * next row is written with no break where it fills its row, so that the
-   * terminal knows it for one line (to copy it, say).
+   * Gets what draws some rows, over what is there. Where a line fills its row
+   * and goes on in the next one, we write no line break, so that the terminal
+   * treats the two rows as one line (when the user copies it, say).
    *
    * We clear what is left of each row after writing it, and not all of the rows
    * before, since a terminal may take a clear from the top of its screen to
@@ -287,8 +287,9 @@ export class EntryView {
       // character, which would be cleared.
       result += (width < columns) ? `${text}\x1b[K` : text;
 
-      // A row which a line goes on in may be empty, for the cursor alone, and
-      // then nothing written would take the terminal to it.
+      // The row in which a line goes on may be empty, with only the cursor in
+      // it. Then we write a line break, since no text would take the terminal
+      // to that row.
       if ((i < (rows.length - 1))
           && !(goesOn && (width === columns) && (rows[i + 1].width !== 0))) {
         result += '\r\n';

@@ -59,8 +59,8 @@ export class StreamStyles {
    * @param {{ env: object, stdout: StreamFacts, stderr: StreamFacts,
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
    *   The environment variables; the facts about stdout and stderr; and a
-   *   function which asks the terminal for its background color, which
-   *   should answer the same as any other this tool asks with (see
+   *   function which asks the terminal for its background color, which should
+   *   be the one which all of this tool uses (see
    *   {@link StreamStyles.onceOnly}).
    */
   constructor(tty, facts) {

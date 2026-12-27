@@ -729,7 +729,7 @@ describe('CharStream over a token longer than a chunk', () => {
     expect(stream._testing_bufferLength()).toBeLessThan(20);
   });
 
-  test('refuses the text of an ended token, and a rewind to its start', () => {
+  test('throws when asked for the text of an ended token, or to rewind to its start', () => {
     const stream = new CharStream('abc def');
 
     stream.startToken();

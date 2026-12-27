@@ -407,7 +407,7 @@ describe('JsonStringifier.write()', () => {
         .toBe(JsonStringifier.stringify(value, 'indented', 2));
     });
 
-    test.each([0, 2.5])('refuses %p', (indent) => {
+    test.each([0, 2.5])('throws for %p', (indent) => {
       expect(() => JsonStringifier.stringify(value, 'indented', indent))
         .toThrow(FlanArgError);
     });

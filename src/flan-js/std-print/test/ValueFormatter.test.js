@@ -246,7 +246,7 @@ describe('ValuePrinter#textOf()', () => {
       .toBe(ValueFormatter.textOf(data, plain));
   });
 
-  test('refuses a style before it renders anything', () => {
+  test('throws for an invalid style before it renders anything', () => {
     const format = styleOf('{ florp: {} }');
 
     expect(() => printedTextOf(value, format))
@@ -285,7 +285,7 @@ describe('ValuePrinter#textOf()', () => {
     }
   });
 
-  test('refuses a width out of range, with or without a style', () => {
+  test('throws for a width out of range, with or without a style', () => {
     expect(() => printedTextOf(value, plainAt(49))).toThrow(
       'Print option `width` must be an integer from 50 through 10000, or `@none`; got 49.');
     expect(() => printedTextOf(value, plainAt(10001)))
@@ -333,7 +333,7 @@ describe('ValuePrinter', () => {
       .writeTo(VALUES[0], null)).toThrow('`write` must be of type `function`.');
   });
 
-  test('refuses a format\'s style or width when it is made', () => {
+  test('throws for a format\'s invalid style or width when it is made', () => {
     expect(() => new ValuePrinter(styleOf('{ florp: {} }')))
       .toThrow('Unknown span kind: `florp`.');
     expect(() => new ValuePrinter(plainAt(12))).toThrow(FlanRuntimeError);
@@ -519,7 +519,7 @@ describe('a stream printing a string in a style', () => {
     expect(printed('stdout.printStr("hi", style: {})')).toBe('hi');
   });
 
-  test('prints nothing for options it refuses', () => {
+  test('prints nothing where its options are an error', () => {
     const out = [];
     const vat = new Vat(
       StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
@@ -617,7 +617,7 @@ describe('a stream printing by a style', () => {
     expect(none).toBe(wide);
   });
 
-  test('prints nothing for a style it refuses', () => {
+  test('prints nothing where its style is an error', () => {
     const out = [];
     const vat = new Vat(
       StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));

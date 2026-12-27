@@ -8,21 +8,21 @@ import { FormatLimits, StringUtil } from '@this/util';
 import { BUILD_INFO } from '#generated/build';
 
 /**
- * The namespace `core:implementation` (see the manual's runtime chapter):
- * what this implementation says of itself, as values a program can read,
- * the same in every vat.
+ * The namespace `core:implementation` (see the manual's page on it): what this
+ * implementation states of itself, as values a program can read, the same in
+ * every vat.
  *
  * * `build`: a record of this build's `name` (`"flan-js"`) and `version`
  *   (the umbrella package's), both strings.
  * * `limits`: a record of this implementation's limits (the manual's
  *   `limits.md`, "Limits of this implementation"), each but `fvj1` an
- *   `int`, the figure the implementation enforces (past it, the run ends,
- *   as the manual's errors as values says) or, for `sourceNestingDepth` and
- *   `recursionDepth`, the figure it guarantees (past it, the engine may end
- *   the run). Each enforced figure is the very constant the implementation
- *   checks against. `fvj1` is a record of this implementation's FVJ1
- *   guarantees (`Fvj1Guarantees`; the manual's `fvj1.md`, "Implementation
- *   guarantees"), each an `int`.
+ *   `int`, the figure the implementation enforces (past it, the run ends, as
+ *   the manual's errors page states in "Errors which end the run") or, for
+ *   `sourceNestingDepth` and `recursionDepth`, the figure it guarantees (past
+ *   it, the engine may end the run). Each enforced figure is the very constant
+ *   the implementation checks against. `fvj1` is a record of this
+ *   implementation's FVJ1 guarantees (`Fvj1Guarantees`; the manual's `fvj1.md`,
+ *   "Implementation guarantees"), each an `int`.
  */
 export class FabricImplementation {
   // @defaultConstructor

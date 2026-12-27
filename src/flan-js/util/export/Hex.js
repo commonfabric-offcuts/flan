@@ -33,8 +33,8 @@ export class Hex {
 
   /**
    * Checks that bytes can be encoded, by how many there are: that the text
-   * would not be longer than a string can be (`StringUtil.MAX_LENGTH`). What
-   * would have to gather many bytes to encode them asks this first.
+   * would not be longer than a string can be (`StringUtil.MAX_LENGTH`). Code
+   * which would have to gather many bytes to encode them calls this first.
    *
    * @param {number} length The number of bytes.
    * @throws {FlanRuntimeError} Thrown if they cannot, as for a value that

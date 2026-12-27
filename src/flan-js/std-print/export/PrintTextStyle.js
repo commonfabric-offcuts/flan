@@ -2,14 +2,14 @@ import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 /**
- * How printed text is styled, per the manual's page on streams: one style
- * for the whole of the text. This is what the options record of a stream's
- * `printStr()` comes to when it gives a style, as given: each of the style's
- * colors is exactly the color to write, and nothing here is detected from
- * where the output goes. An instance holds the style with its type checked,
- * and no more: whether the style record is well-formed is for what renders
- * by it to say (`ValueFormatter`, which reads it as a `@this/std-tty`
- * `Style`).
+ * How printed text is styled, per the manual's page on `OutputStream` ("The
+ * style of a printed string"): one style for the whole of the text. This is
+ * what the options record of a stream's `printStr()` comes to when it gives a
+ * style, as given: each of the style's colors is exactly the color to write,
+ * and nothing here is detected from where the output goes. An instance holds
+ * the style with its type checked, and no more: whether the style record is
+ * well-formed is for what renders by it to say (`ValueFormatter`, which reads
+ * it as a `@this/std-tty` `Style`).
  */
 export class PrintTextStyle {
   /** @type {BaseFabricValue} The style, a `record` value. */
@@ -48,8 +48,8 @@ export class PrintTextStyle {
   static KEY_STYLE = 'style';
 
   /**
-   * Makes an instance from the options record of a stream's `printStr()`,
-   * as the manual's page on streams defines it, or `null` for plain text:
+   * Makes an instance from the options record of a stream's `printStr()`, as
+   * the manual's page on `OutputStream` defines it, or `null` for plain text:
    * with a `style`, the text is styled by it, and with no key it is plain.
    *
    * @param {BaseFabricValue} options The options, a `record` value.

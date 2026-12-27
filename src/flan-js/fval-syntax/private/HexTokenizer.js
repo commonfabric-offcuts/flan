@@ -47,7 +47,8 @@ export class HexTokenizer extends BaseTokenizer {
     const token = this.next();
 
     if (token.kind !== 'hexRun') {
-      // What follows says nothing of it, and may not have arrived yet.
+      // What follows this token does not affect it, and may not have arrived
+      // yet.
       return token;
     }
 

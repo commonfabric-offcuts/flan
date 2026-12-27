@@ -21,7 +21,7 @@ describe('JsonText', () => {
       .toBe('"\\ud83d\uffff\\ude00"');
   });
 
-  test('stringText() refuses a split surrogate pair, naming the format', () => {
+  test('stringText() throws for a split surrogate pair, naming the format', () => {
     const text = FlanText.join('a\ud83d', '\ude00b');
 
     expect(() => JsonText.stringText(text, 'json')).toThrow(new FlanRuntimeError(

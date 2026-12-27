@@ -35,7 +35,7 @@ describe('DepthColor', () => {
     expect(() => color.atDepth('24')).toThrow(FlanArgError);
   });
 
-  test('knows the sixteen standard colors at their xterm values', () => {
+  test('has the sixteen standard colors at their xterm values', () => {
     expect(at(new DepthColor({ name: 'green' })))
       .toStrictEqual({ name: 'green', index: 2, rgb: '00cd00' });
     expect(at(new DepthColor({ name: 'brightBlack' })))

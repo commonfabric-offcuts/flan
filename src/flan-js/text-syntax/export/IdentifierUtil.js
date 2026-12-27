@@ -1,14 +1,13 @@
 import { MessageText } from '#x/MessageText';
 
 /**
- * Utilities for "identifiers," as the manual's data model chapter defines
- * them: a non-empty sequence of ASCII letters, digits, and `_`, of length up
- * to {@link IdentifierUtil.MAX_LENGTH} (100), which starts with a letter or
- * `_` (so `_`, `_x`, and `a__b_` are identifiers, and `1a` is not). An
- * identifier is exactly a tag (`TagSyntax`) of one component and no version,
- * and the tag syntax builds its components from {@link IdentifierUtil.PATTERN}
- * (and {@link IdentifierUtil.UNBOUNDED_PATTERN}) so that the two cannot drift
- * apart.
+ * Utilities for "identifiers," as the manual's `flan/values.md` defines them: a
+ * non-empty sequence of ASCII letters, digits, and `_`, of length up to
+ * {@link IdentifierUtil.MAX_LENGTH} (100), which starts with a letter or `_`
+ * (so `_`, `_x`, and `a__b_` are identifiers, and `1a` is not). An identifier
+ * is exactly a tag (`TagSyntax`) of one component and no version, and the tag
+ * syntax builds its components from {@link IdentifierUtil.PATTERN} (and
+ * {@link IdentifierUtil.UNBOUNDED_PATTERN}) so that the two cannot drift apart.
  */
 export class IdentifierUtil {
   //

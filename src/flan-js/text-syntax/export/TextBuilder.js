@@ -23,12 +23,12 @@ export class TextBuilder {
   #count = 0;
 
   /**
-   * @type {string} The end of the text so far, pending pieces and all, which
-   * says whether it could have the first part of a split surrogate pair there
-   * (see `FlanText.endsOpen()`). It is the last piece, and what was before it
-   * too where that one is all `U+FFFF`s and so may leave the text open. It is
-   * not looked at until the next piece comes, and then only if the answer may
-   * matter: see {@link #add}.
+   * @type {string} The end of the text so far, pending pieces and all, from
+   * which we find whether it could have the first part of a split surrogate
+   * pair there (see `FlanText.endsOpen()`). It is the last piece, and what was
+   * before it too where that one is all `U+FFFF`s and so may leave the text
+   * open. We do not check it until the next piece comes, and then only if the
+   * result may matter: see {@link #add}.
    */
   #last = '';
 

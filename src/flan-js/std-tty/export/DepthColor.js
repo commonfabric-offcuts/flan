@@ -9,13 +9,13 @@ import { Color } from '#x/Color';
  * known at each of the three depths a terminal may be colored at, of which
  * {@link #atDepth} yields the one color to write. It may be given at any one
  * depth or at several; a depth not given is derived from the most precise
- * one that is, by the rules the manual's `runtime/tty.md` states (the xterm
- * tables upward, the nearest color downward). This is policy for whoever
- * chooses a palette: what prints (a data format's `write()`) takes each
- * color as exactly one, and derives nothing. It judges a color for
+ * one that is, by the rules the manual's page on `core:tty` states in "Colors
+ * per depth" (the xterm tables upward, the nearest color downward). This is
+ * policy for whoever chooses a palette: what prints (a data format's `write()`)
+ * takes each color as exactly one, and derives nothing. It judges a color for
  * `core:tty`'s `modeOf()` (see `ColorLuma`); resolving a palette record's
- * colors is `core:tty`'s `resolvePalette()`, written in Flan, which follows
- * the same rules.
+ * colors is `core:tty`'s `resolvePalette()`, written in Flan, which follows the
+ * same rules.
  */
 export class DepthColor {
   /** @type {string} The standard color's name, at depth `ansi16`. */

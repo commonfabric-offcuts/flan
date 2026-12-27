@@ -6,8 +6,8 @@ import { FlanArgError } from '@this/error';
  * have one), and the position of its first character. The kinds are each
  * tokenizer's to define, with three the base class uses: `punctuation` for a
  * token from a tokenizer's fixed punctuation set, `end` for the end of the
- * text, and `malformed` for text which is no token, met in looking ahead (see
- * `BaseTokenizer`'s `peek()`).
+ * text, and `malformed` for text which is not a token, found in looking ahead
+ * (see `BaseTokenizer`'s `peek()`).
  *
  * A token also records whether its text is an identifier (`@this/util`'s
  * `IdentifierUtil`), where the tokenizer found that out at no cost from how it

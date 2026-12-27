@@ -217,7 +217,7 @@ describe('Fvj1Stringifier.stringify()', () => {
     }
   });
 
-  test('refuses a `blob` too long to write, before it gathers the bytes', () => {
+  test('throws for a `blob` too long to write, before it gathers the bytes', () => {
     const blob  = new FabricBlob(new Uint8Array(100));
     const saved = FabricBlob.prototype._unsafe_borrowBuffer;
 

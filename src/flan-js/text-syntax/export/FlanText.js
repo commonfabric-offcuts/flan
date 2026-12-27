@@ -16,17 +16,17 @@
  * So each text has exactly one form and each JS string is the form of exactly
  * one text: two texts are equal when their forms are `===`, and a form serves
  * as a `Map` key or a property's name. Nearly every text is its own form, and
- * {@link FlanText.hasMark} tells which is not. What counts, orders, measures,
- * encodes, or takes apart text has to ask that.
+ * {@link FlanText.hasMark} tells which is not. Code which counts, orders,
+ * measures, encodes, or takes apart text has to check that.
  *
- * What two texts make side by side is decided here (and in `TextBuilder`, for
- * many texts) and nowhere else, since `+` would make a pair of a lead surrogate
- * and a trail one. So whatever makes text of a program's texts (a literal's
- * runs and escapes, an array's elements, a template's pieces and holes) joins
- * them with one of these classes, and not with `+`, `join('')`, or a JS
- * template literal. Three things need not: text which is only for a person to
- * read, such as a message; a format's output, in which each unpaired surrogate
- * is an escape; and slices of one text, put back in the order they had in it.
+ * Two texts are joined only here (and in `TextBuilder`, for many texts), since
+ * `+` would make a pair of a lead surrogate and a trail one. So whatever makes
+ * text of a program's texts (a literal's runs and escapes, an array's elements,
+ * a template's pieces and holes) joins them with one of these classes, and not
+ * with `+`, `join('')`, or a JS template literal. Three things need not: text
+ * which is only for a person to read, such as a message; a format's output, in
+ * which each unpaired surrogate is an escape; and slices of one text, put back
+ * in the order they had in it.
  */
 export class FlanText {
   //
@@ -257,10 +257,10 @@ export class FlanText {
    * @returns {string} The two, joined.
    */
   static join(first, second) {
-    // The shorter is asked first, and what it answers is nearly always `false`.
-    // The longer may well be a text which is itself just joined, and to look at
-    // that costs a copy of it, in some engines. A text which grows by a little
-    // at a time would be copied at every step.
+    // We check the shorter text first, and the check is nearly always `false`,
+    // so the longer is seldom looked at. It may well be a text which is itself
+    // just joined, and to look at that costs a copy of it, in some engines. A
+    // text which grows by a little at a time would be copied at every step.
     const isSplit = (first.length < second.length)
       ? (FlanText.endsOpen(first) && FlanText.startsClosing(second))
       : (FlanText.startsClosing(second) && FlanText.endsOpen(first));

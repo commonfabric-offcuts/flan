@@ -7,9 +7,9 @@ import { FlanArgError } from '@this/error';
  * `Infinity` for no limit.
  *
  * The last two, `maxText` and `maxLines`, are not of a part of the value but of
- * the text as a whole, and a writer does not know of them: whoever has the text
- * written gives the writer a sink which stops it at the first it reaches
- * (`@this/output`'s `LimitSink`).
+ * the text as a whole, and a writer does not check them. Instead, the caller
+ * gives the writer a sink which stops it at the first of the two which it
+ * reaches (`@this/output`'s `LimitSink`).
  */
 export class CutLimits {
   /** @type {number} The most levels of nesting written. */

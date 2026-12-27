@@ -58,10 +58,10 @@ export class HostGrants {
    * program's `stdin`, and what the tool reads stdin through where it reads
    * stdin itself (its input values, or a program given as `-`), so that
    * their reads take turns at the one stdin. Closing it, as the tool does
-   * once it has read stdin, or as the program may, closes it for both: a
-   * read of it after that is the error of a closed stream, and its `closed`
-   * says so (which makes the program's stream closed too). If stdin cannot
-   * be opened, there is none.
+   * once it has read stdin, or as the program may, closes it for both: a read
+   * of it after that is the error of a closed stream, and its `closed` is
+   * `true` (which makes the program's stream closed too). If stdin cannot be
+   * opened, there is none.
    *
    * @param {object} io The I/O environment, with its fact about stdin
    *   (`stdinIsTTY`), which the stream's `isTerminal` gives.

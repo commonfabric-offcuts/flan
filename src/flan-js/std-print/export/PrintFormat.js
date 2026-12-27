@@ -7,16 +7,15 @@ import { MessageText } from '@this/text-syntax';
 import { PrintStyle } from '#x/PrintStyle';
 
 /**
- * How a value is printed, per the manual's page on streams: a format, a
- * layout (and, for the indented one, the number of spaces per level),
- * whether the output has the format's prefix, the width it is laid
- * out to, if any, how it is styled, if it is, and whether its text is written
- * as it is made. This is what the options
- * record of a data format's `write()` comes to, and what the
- * `--write-format` option of `fvi` says in its own way. The formats are
- * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1` has no layout (it is
- * neither indented nor prefixed), and neither `json` nor `debug` is
- * prefixed.
+ * How a value is printed, per the manual's page on `core:dataFormats` ("The
+ * print keyword arguments"): a format, a layout (and, for the indented one, the
+ * number of spaces per level), whether the output has the format's prefix, the
+ * width it is laid out to, if any, how it is styled, if it is, and whether its
+ * text is written as it is made. Both the options record of a data format's
+ * `write()` and the `--write-format` option of `fvi` are converted to one of
+ * these. The formats are `fval1`, `fvj1`, `json`, `jsonc`, and `debug`; `fvj1`
+ * has no layout (it is neither indented nor prefixed), and neither `json` nor
+ * `debug` is prefixed.
  */
 export class PrintFormat {
   /** @type {string} The format, one of {@link PrintFormat.FORMATS}. */

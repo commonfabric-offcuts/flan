@@ -1,20 +1,20 @@
 /**
  * Runs the `fvi` CLI (`bin/fvi.js`), and for what they share, the `flan` CLI
  * (`bin/flan.js`), as a program with its output attached to a
- * pseudo-terminal, and with it attached to a pipe or a file, to check what it
- * decides by whether the output is a terminal, from the real descriptor rather
- * than a stand-in: that `--incremental-writes=auto` writes a value as it is
- * made to a terminal and whole otherwise (a terminal which `--tty=none` says
- * to treat as not one included), that plain results are laid out at a
- * terminal's width and not with `--tty=none`, and that color follows the
- * output, whether
- * the output is stdout or the file `--write-to` names (`/dev/tty`, with stdout
- * redirected; or a file, with stdout the terminal); and that an error message
- * starts on a line of its own at a terminal. The pseudo-terminal comes
- * from `script(1)`, which runs a command under one on macOS and on Linux (the
- * two take different arguments). Where there is no `script`, the tests are
- * skipped, and one test, named for the reason, stands in for them. This
- * package is Node-only, so these tests never run in a browser.
+ * pseudo-terminal, and with it attached to a pipe or a file, to check
+ * everything which depends on whether the output is a terminal, with the real
+ * descriptor rather than a stand-in: that `--incremental-writes=auto` writes a
+ * value as it is made to a terminal and whole otherwise (a terminal which
+ * `--tty=none` says to treat as not one included), that plain results are laid
+ * out at a terminal's width and not with `--tty=none`, and that color follows
+ * the output, whether the output is stdout or the file `--write-to` names
+ * (`/dev/tty`, with stdout redirected; or a file, with stdout the terminal);
+ * and that an error message starts on a line of its own at a terminal. The
+ * pseudo-terminal comes from `script(1)`, which runs a command under one on
+ * macOS and on Linux (the two take different arguments). Where there is no
+ * `script`, the tests are skipped, and one test, named for the reason, stands
+ * in for them. This package is Node-only, so these tests never run in a
+ * browser.
  */
 
 import * as childProcess from 'node:child_process';

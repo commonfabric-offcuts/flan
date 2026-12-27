@@ -13,7 +13,7 @@ import { FabricRecord } from '@this/data-model';
  * shows the state of objects, the state of each. An instance is what one walk
  * found.
  *
- * The state is read here alone, and the writer is given what was read. So the
+ * The state is read only here, and the writer is given what was read. So the
  * text shows every object as it was at one time, before any object was written,
  * even if a sink which passes its text on leads to a change of an object while
  * the value is being written.
@@ -21,7 +21,8 @@ import { FabricRecord } from '@this/data-model';
  * The walk goes in the order in which the text is written, and within the
  * limits past which the text is cut short, so that what it finds is what is
  * written, and nothing which is cut. The order matters since the state of an
- * object is written with its first writing alone, at the depth it is at there.
+ * object is written only the first time the object is, at the depth it is at
+ * there.
  *
  * What is still to be visited is kept in memory, not on the engine's call
  * stack, so the walk goes to any depth. It opens an object's state once. It

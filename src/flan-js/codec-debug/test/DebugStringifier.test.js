@@ -319,7 +319,7 @@ describe('DebugStringifier limits', () => {
       }
     });
 
-    test('cut a longer one after a whole span, and say so', () => {
+    test('cut a longer one after a whole span, and write the notice', () => {
       expect(cutAt(5, 'compact')).toBe('{a:[1...cut at 5 characters');
       expect(cutAt(6, 'compact')).toBe('{a:[1,...cut at 6 characters');
       expect(cutAt(7, 'compact')).toBe('{a:[1,...cut at 7 characters');
@@ -330,7 +330,7 @@ describe('DebugStringifier limits', () => {
         '{\n  a: [\n    1,\n    23\n  ],\n  b: """\n    x\n... cut at 45 characters');
     });
 
-    test('leave nothing but what says so where the first span is too long', () => {
+    test('leave nothing but the notice where the first span is too long', () => {
       const text = new FabricString('abcdef');
 
       for (const [format, mark] of [
@@ -362,7 +362,7 @@ describe('DebugStringifier limits', () => {
       expect(text[999]).toBe('    1,');
     });
 
-    test('is on lines too, and which it was is said', () => {
+    test('is on lines too, and the notice gives the limit which was reached', () => {
       const cut = (maxText, maxLines) => DebugStringifier.stringify(value,
         'indented', 2, false,
         new CutLimits(Infinity, Infinity, Infinity, maxText, maxLines));

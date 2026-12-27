@@ -278,7 +278,7 @@ describe('TtyOptions', () => {
       expect(asked).toBe(5);
     });
 
-    test('refuses a border with no width to draw it at', () => {
+    test('throws for a border with no width to draw it at', () => {
       const options = fromText(
         '{ color: @ansi16, paletteOverrides: { border: {} } }');
 
@@ -333,7 +333,7 @@ describe('TtyOptions', () => {
       expect(() => fromText(text)).toThrow(new FlanRuntimeError(message));
     });
 
-    test('refuses a `border` override beside `width: @none`, in either mode', () => {
+    test('throws for a `border` override beside `width: @none`, in either mode', () => {
       const message = 'Cannot use a `border` palette entry without a tty '
         + 'option `width` of a number of columns or `@auto`.';
 
