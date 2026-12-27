@@ -82,12 +82,11 @@ false
 which tells whether the operand produces a value: it evaluates `a`, fully,
 and its result is `true` if `a` produced a value, or `false` if it
 produced [none](./evaluation.md#producing-void), the value itself being
-discarded. It is
-a test of presence where a [`void` wrangler](#the-void-wrangler) would not
-do, as for an optional argument whose being given matters, not only its
-value (`if (x?) { ... }`). The `?` asks its question after what it asks
-about; a `?` *before* a name or a guard marks what may be `void`, as an
-[optional argument](./functions.md#functions) (`fn (?x)`, `fn (x :: ?Int)`) is.
+discarded. It is for where a [`void` wrangler](#the-void-wrangler) would not do,
+as when a function needs to know whether an optional argument was given, and not
+only its value (`if (x?) { ... }`). This `?` comes after what it tests. A `?`
+_before_ a name or a guard marks what may be `void`, as an [optional
+argument](./functions.md#functions) (`fn (?x)`, `fn (x :: ?Int)`) is.
 
 * What `a?` is made of is on [desugaring](./desugaring.md#forms-of-void).
 * An error in `a` is an error of the whole expression, as anywhere, and so
@@ -146,8 +145,8 @@ call each is):
   are an error.
 
 So `1 :==: 1.0` is `false`, and `1 == 1.0` is a runtime error. The page on
-[comparing values](./comparing.md) has what each operator says of two values.
-The rest of this section is on how they are written.
+[comparing values](./comparing.md) specifies the result of each operator. The
+rest of this section is on how they are written.
 
 The [instance-test operator](#the-instance-test-operator-instanceof)
 `instanceof` is a comparison operator too, for the syntax: a fifteenth,
@@ -181,9 +180,8 @@ of neither group. What follows holds for all fifteen:
   `const a = b == c` declares `a` as whether `b` and `c` are equal.
 * A comparison is an expression like any other, wherever an expression is,
   as a [`void` wrangler](#the-void-wrangler) is.
-* An operand which [produces `void`](./evaluation.md#producing-void) is a
-  runtime error, the
-  one for an argument of a call, which it is.
+* An operand is an argument of a call, so one which [produces
+  `void`](./evaluation.md#producing-void) is a runtime error.
 
 ```console
 $ flan
@@ -205,9 +203,8 @@ true
 (entry #9):1:8-14: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
-An error from the function, or from the second operand, names the call by
-the operator and the second operand, which follow the first operand as an
-argument list follows a function.
+An error in the comparison is located at the whole comparison. An error in the
+evaluation of an operand is located where it arises, as in any expression.
 
 ## Arithmetic operators
 
@@ -234,18 +231,18 @@ its operands, and each a call of the first operand's method for the operator
 `char` has those of `+` and `-` (see
 [`Char`](../../src/flan-system/skeletons/core/base/Char.flan#operators)), which
 count along the code points: `#char("a") + 1` is `#char("b")`, and
-`#char("c") - #char("a")` is `2`. But for the `int` which is added to a `char`
-or subtracted from one, the two operands must be of one class: an `int` and a
-`float`, or either with a value of another class, are a runtime error (``Cannot
-add a value of class `Int` and one of class `Float`.``), and a first operand
-whose class has no such method is the runtime error of a method call of a method
-its class does not have. On `int`s, a result too large is a runtime error, as a
-literal too large is a syntax error (see [limits](../limits.md)). On `float`s,
-the operators follow IEEE 754, as JS's do, so nothing is an error: dividing by
-zero gives an infinity or `nan` (and a remainder by zero, `nan`), a result too
-large gives an infinity, `-0.0` is kept, and `**` takes any exponent
-(`2.0 ** -1.0` is `0.5`). Each result is exact, the one `float` its rule
-defines, a power's included (see [exact
+`#char("c") - #char("a")` is `2`. Except where an `int` is added to a `char` or
+subtracted from one, the two operands must be of the same class. An `int` with a
+`float`, or either of those with a value of another class, is a runtime error
+(``Cannot add a value of class `Int` and one of class `Float`.``). If the class
+of the first operand does not have the method, that is the runtime error of any
+call of a method which a class does not have. On `int`s, a result too large is a
+runtime error, as a literal too large is a syntax error (see
+[limits](../limits.md)). On `float`s, the operators follow IEEE 754, as JS's do,
+so nothing is an error: dividing by zero gives an infinity or `nan` (and a
+remainder by zero, `nan`), a result too large gives an infinity, `-0.0` is kept,
+and `**` takes any exponent (`2.0 ** -1.0` is `0.5`). Each result is exact, the
+one `float` its rule defines, a power's included (see [exact
 results](../../src/flan-system/skeletons/core/base/Float.flan#exact-results)).
 
 * `**` binds tightest, then `*`, `/`, and `%`, then `+` and `-`. Operators
@@ -279,9 +276,8 @@ results](../../src/flan-system/skeletons/core/base/Float.flan#exact-results)).
   followed by `/` or `*` is no operator: `a // b` is `a` and a comment.
 * An arithmetic expression is an expression like any other, wherever an
   expression is.
-* An operand which [produces `void`](./evaluation.md#producing-void) is a
-  runtime error, the
-  one for an argument of a call, which it is.
+* An operand is an argument of a call, so one which [produces
+  `void`](./evaluation.md#producing-void) is a runtime error.
 
 ```console
 $ flan
@@ -459,34 +455,35 @@ call it is):
 
 1. A value which is already an instance of `C` (of it or a class under it)
    is the result itself: `5 as Int` is `5`.
-2. Otherwise the value's own side converts it: its method `op as`, called
-   with `C`. A result other than `void` is the answer; `void` is no answer.
-3. Otherwise the target's side: the class's method `op as from`, called
-   with the value. Again, `void` is no answer.
-4. With no answer from either side, it is a runtime error naming both
+2. Otherwise the value's own side converts it: we call its method `op as`
+   with `C`. A result other than `void` is the converted value, and `void` means
+   that this side has no conversion.
+3. Otherwise the target's side converts it: we call the class's method
+   `op as from` with the value. Again, `void` means that it has no conversion.
+4. If neither side has a conversion, it is a runtime error naming both
    (``Cannot convert a value of class `String` to class `Int`.``).
 
 Every value has the method `op as` (see [universal
 methods](../../src/flan-system/skeletons/core/base/Any.flan)), and every class
 the method `op as from` (see
-[classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
-answer unless a data type's class, or a [class a program
-defines](./classes.md#getters-and-operators), has its own. So both are always
-called, as any method is, and a side without a conversion leaves it to the
-other.
+[classes](../../src/flan-system/skeletons/core/base/Class.flan)), each of which
+produces `void` unless a data type's class, or a [class a program
+defines](./classes.md#getters-and-operators), has its own. So either side can
+always be called, and one without a conversion leaves it to the other. If the
+value's side makes the conversion, the target's side is not called.
 
-`C` may also be a [forwarder](./vats.md#what-crosses) for a
-class of another vat, which answers for its class by cross-vat calls: its method
-`op instanceof from` for whether a value is an instance (the first step, and the
-check of an answer), and its method `op as from` for the target's side. A
-forwarded value's own side is likewise its object's `op as`, by a cross-vat
-call.
+`C` may also be a [forwarder](./vats.md#what-crosses) for a class of another
+vat. Then both of the methods which we call on `C` are cross-vat calls to its
+class: `op instanceof from`, for whether a value is an instance (in the first
+step, and in the check of a converted value), and `op as from`, for the target's
+side. Likewise, for a forwarded value, `op as` is a cross-vat call to its
+object.
 
-An answer which is not an instance of `C` is a runtime error, as is a `C`
-which is neither a class nor a forwarder (``The target of an `as` must be a
-class; got a value of class `Symbol`.``, for `x as @float`). A
-side which has a conversion but cannot make it for this value says why, in
-its own error. The built-in conversions are:
+A converted value which is not an instance of `C` is a runtime error, as is a
+`C` which is neither a class nor a forwarder (``The target of an `as` must be a
+class; got a value of class `Symbol`.``, for `x as @float`). A side which has a
+conversion, but cannot make it for this value, throws an error of its own, which
+states why. The built-in conversions are:
 
 * Between `int` and `float`, both exact: a `float` converts to an `int` only if
   it is finite and integral (so a lossy conversion is spelled out, as
@@ -619,12 +616,11 @@ is `C` or a class under it, a
 [`boolean`](../../src/flan-system/skeletons/core/base/Boolean.flan). Every value
 has a class, so any value may be tested: `1 instanceof Int`, `1 instanceof
 Value`, and `1 instanceof Any` are `true`, and `1 instanceof Object` is `false`.
-`C` answers the test, by its method `op instanceof from` (see
-[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a
-class by its own, and a [forwarder](./vats.md#what-crosses) for
-a class of another vat by a cross-vat call to it. A `C` which does not answer is
-a runtime error (``Cannot use `instanceof` with a value of class `Int`: it is
-not a class.``).
+The test is a call of `C`'s method `op instanceof from` (see
+[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)). For a
+[forwarder](./vats.md#what-crosses) for a class of another vat, that is a
+cross-vat call to the class. A `C` which is neither is a runtime error
+(``Cannot use `instanceof` with a value of class `Int`: it is not a class.``).
 
 `instanceof` is a [comparison operator](#comparison-operators), for the
 syntax, and is written as one is: it does not chain, so
@@ -683,9 +679,9 @@ operator](#the--operator).)
 
 No other class has any of these methods, so `!1`, `~true`, and `-"a"` are
 runtime errors, of a method call of a method the receiver's class does not have,
-which name the method, `op` and the operator. But for `char`: its `op +` and
-`op -` are the binary operators' alone, and take an argument, so `-#char("a")`
-is the runtime error of a call of one with none. An object's
+which name the method, `op` and the operator. The exception is `char`, whose
+`op +` and `op -` are only for the binary operators, and need an argument. So
+`-#char("a")` is the runtime error of a call with too few arguments. An object's
 [class](./classes.md#getters-and-operators) may define any of the four, as it
 may the binary operators' methods.
 
@@ -705,7 +701,7 @@ may the binary operators' methods.
   `void` wrangler takes it in parentheses: `!(a == b)`, `!(a ?? b)`.
 * A prefix operator's form as the left operand of a comparison (`==`, `<`,
   `:==:`, and the rest), of `as` or `instanceof`, or of `??` is a syntax error,
-  since it reads as what it may well not be: `!a == b` would be
+  since a reader could easily take it for something else: `!a == b` would be
   `(!a) == b`, `-x as Float` `(-x) as Float`, and `!a ?? b` `(!a) ?? b`,
   whose alternative is never used. It is written with parentheses for the
   meaning wanted: `!(a == b)` or `(!a) == b`. Beside an arithmetic, bitwise,
@@ -739,9 +735,8 @@ may the binary operators' methods.
   `x.class.name`, a `symbol`, which has no `op -`.
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
-* An operand which [produces `void`](./evaluation.md#producing-void) is a
-  runtime error, the
-  one for the receiver of a method call, which it is.
+* The operand is the receiver of a method call, so one which [produces
+  `void`](./evaluation.md#producing-void) is a runtime error.
 
 ```console
 $ flan
@@ -856,9 +851,10 @@ Boolean` or as `!(x :: Boolean)`, so it is written as one of those. In
 to have [operators of its own](../future-directions/guards-beyond-bare-names.md).
 It is written `(x :: Int) + 1`.
 
-A getter call, a method call, a bracket form, a call, and a `new` have one
-reading before a `::`, and need none: `a.b(c)[0] :: Int` checks all of
-`a.b(c)[0]`. So does a number's sign, which is part of the number: `-1 :: Int`.
+A getter call, a method call, a bracket form, a call, and a `new` can be read in
+only one way before a `::`, and need no parentheses: `a.b(c)[0] :: Int` checks
+all of `a.b(c)[0]`. So does a number's sign, which is part of the number:
+`-1 :: Int`.
 
 ```console
 $ flan

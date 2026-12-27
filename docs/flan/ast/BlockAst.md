@@ -32,8 +32,8 @@ object](../../../src/flan-system/skeletons/core/base/Breaker.flan)), bound under
 the `breakerName` in the block's scope (its definitions, its statements, and its
 result). If the breaker's method `break` is called while the block is being
 evaluated, the block produces at once what that call gives it, a value or
-`void`; otherwise it produces what it otherwise would. A runtime error in the
-block is not caught. A block with no breaker makes none.
+`void`. Otherwise, the breaker has no effect on what the block produces. A
+runtime error in the block is not caught. A block with no breaker makes none.
 
 * `breakerName`: the name the block's breaker is bound to, any name. Not
   present if the block has no breaker. The syntax binds it under the name
@@ -52,7 +52,8 @@ block is not caught. A block with no breaker makes none.
   written <code>=> ?<i>operand</i></code> may. Only present with a `result`.
   Without it, a result which produces `void` is a runtime error, ``Cannot use
   an expression which produces `void` as the result of this block.``,
-  located at the result: where that is the nested `Block` which a definition
-  after a statement [begins](./from-text.md), at the nested one's result, which
-  is the text's `=>` statement's expression. What the block's breaker is given
-  is not its result, and may be no value either way.
+  located at the result. If the result is a nested `Block`, which a definition
+  after a statement [begins](./from-text.md), the error is located at the nested
+  one's result, which is the expression of the `=>` statement in the text.
+  `resultOpt` is not about what the block's breaker is given, which may always
+  be no value.

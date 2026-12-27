@@ -19,8 +19,8 @@ those of the [grammar](./grammar.md#grammar).
 * A `variable` is an [identifier](./values.md#identifiers) (a
   letter or `_` followed by letters, digits, and `_`, such as `it`, `x_1`,
   or `_`), which names a binding in the environment the expression is
-  evaluated in. Which names are bound is the program's and the evaluating
-  context's business: a program [imports](./imports.md#imports) what it uses,
+  evaluated in. Which names are bound depends on the program and on the context
+  which evaluates it: a program [imports](./imports.md#imports) what it uses,
   and `fvi`
   binds `it` to the value that was read (not with `--no-read`), as its
   [manual](../tools/fvi.md#expressions) describes. The words of Flan's
@@ -46,26 +46,24 @@ those of the [grammar](./grammar.md#grammar).
   A variable is also written <code>#ident("<i>name</i>")</code>: the word
   `ident` directly after a `#`, then one string in parentheses, whose content is
   the name. <code>#ident("<i>name</i>")</code> writes an identifier of any name,
-  and stands wherever a name is declared or referred to by itself (a
+  and is allowed wherever a name is declared or referred to by itself (a
   [`name`](./grammar.md#productions)): as a variable, and as the name of a
   [declaration](./declarations.md#const-declarations), a function, a class,
   an argument, a `catch`, a `block` (and after `break` and `breaker`), and
-  an import's binding. Where a method or a keyword is named (a
-  `memberName`: after a `.`, a public method's name, and a keyword's), a
-  string stands for a name of any text instead, as it does as a record key,
-  and so does a quoted symbol, and a pickle's quoted tag; the form is not
-  written there. This is the general
-  way to write a variable, since a binding's name may be
-  any string, and the identifier by itself is the common way, for a name
-  which is an identifier and not a reserved word. The two mean the same:
-  `#ident("it")` is `it`, and each is the reference to the binding of that
-  name which is in scope where it is written, an environment's or a
-  [declaration](./declarations.md#const-declarations)'s. `#ident("a b")`,
+  an import's binding. The form is not allowed where a method or a keyword is
+  named (a `memberName`: after a `.`, a public method's name, and a keyword's).
+  A name of any text is written there as a string, as it is for a record key, a
+  symbol, or a pickle's tag. The form is the general way to write a variable,
+  since a binding's name may be any string, and the identifier by itself is the
+  common way, for a name which is an identifier and not a reserved word. The two
+  mean the same: `#ident("it")` is `it`, and each is the reference to the
+  binding of that name which is in scope where it is written, an environment's
+  or a [declaration](./declarations.md#const-declarations)'s. `#ident("a b")`,
   `#ident("const")`, and `#ident("")` are references to variables which
   have no other spelling.
 
-  One thing the form is for is a name from elsewhere which is a reserved word
-  here, as in the use of an API whose own reserved words aren't Flan's. So a
+  One use of the form is for a name from elsewhere which is a reserved word in
+  Flan, as in the use of an API whose own reserved words aren't Flan's. A
   reserved word written plainly never refers to a variable of that name: in a class's
   code, `this` is the object (or, in its static code, the class),
   [`class`](./classes.md#class-side-references) the class, and
@@ -79,9 +77,10 @@ those of the [grammar](./grammar.md#grammar).
   name is fixed by the text, as a quoted symbol's is, and is never computed.
   Whitespace and comments may stand before the `(` and on either side of the
   string, as they may within `#quant(...)`; none may stand between the `#` and
-  the word. Anything but one string between the parentheses is a syntax error.
-  `ident` is this form's word only when it is the whole of what follows the `#`:
-  `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags those are.
+  the word. Anything but one string between the parentheses is a syntax error. A
+  `#` begins this form only when the whole word after it is `ident`:
+  `#ident@1(...)` and `#ident.x@1(...)` are pickles, with the tags `ident@1` and
+  `ident.x@1`.
 
   ```console
   $ flan
@@ -110,8 +109,8 @@ those of the [grammar](./grammar.md#grammar).
   [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)
   page describes. In FVAL1 input, such tags are a syntax error.
 * The **value positions** of a compound literal are an array element, the
-  count of a hole run, and a record value, and each holds an expression,
-  written as it stands, which ends at the `,` or the closing bracket after it:
+  count of a hole run, and a record value, and each holds an expression, which
+  needs no parentheses, and ends at the `,` or the closing bracket after it:
   `[it, it.length]`, `[hole * n]`, `{ a: it[@x], n: "abc".length }`.
   A word there is a variable, as anywhere else in an expression, and a literal
   there may be followed by a getter call or any of the other forms, which
@@ -128,35 +127,32 @@ those of the [grammar](./grammar.md#grammar).
   [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax) or
   of the form
   [`#hash[...]`](../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)
-  is an expression, written as it stands, which ends at the `)` or the `]`:
+  is an expression, which needs no parentheses, and ends at the `)` or the `]`:
   `#quant(epochDay: day + 1)`, `#hash[fid1: b[..!32]]`. So it is in the
   parentheses of a
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan#flan-syntax):
   `#char(n + 1)`.
 * The **arguments** of a method call or a call, and the key of a bracket
   form, each hold an expression (or, among arguments, a spread entry, an
-  optional argument, or a keyword argument, below),
-  written as it stands, which ends at the `,` or the `)` after it among
-  arguments, and at the `]` in brackets: `it.hash(it[@algorithm])`,
-  `it[it[@k]]`,
-  `it[@items][it[@n]]`, `it[[0, 1][1]]`. A word there is a
-  variable, as anywhere else in an expression, so `it[a]` looks up the
-  key or index that `a` is bound to, and the key `a` itself is written as
-  a symbol, `it[@a]`. That is the opposite of a record literal's key
-  position, and for a reason: a record entry's key position holds a key,
-  which a word can write, while a bracket form holds a key or index to look
-  up, which may be any value, as any method's argument may. A
-  literal there may be followed by a getter call or any of the other forms,
-  which applies to it, and parentheses there are allowed, not needed:
-  `it[(k)]` is `it[k]`.
+  optional argument, or a keyword argument, below), which needs no parentheses.
+  It ends at the `,` or the `)` after it among arguments, and at the `]` in
+  brackets: `it.hash(it[@algorithm])`, `it[it[@k]]`, `it[@items][it[@n]]`,
+  `it[[0, 1][1]]`. A word there is a variable, as anywhere else in an
+  expression, so `it[a]` looks up the key or index that `a` is bound to, and the
+  key `a` itself is written as a symbol, `it[@a]`. A record literal's key
+  position differs, in that a word there is itself the key. The reason is that a
+  record entry has a key there, which a word can write, while a bracket form
+  holds a key or index to look up, which may be any value, as any method's
+  argument may. A literal there may be followed by a getter call or any of the
+  other forms, which applies to it, and parentheses there are allowed, not
+  needed: `it[(k)]` is `it[k]`.
 * The payload of a pickle, `formPayload` in the [grammar](./grammar.md#grammar),
   in
   parentheses holds an expression: `#Tag@1(it.length)`, `#Tag@1(x)`. An
   array or record payload written directly is a compound literal with value
-  positions of its own, `#Tag@1 [it]` or `#Unavailable@1 { reason: r }`.
-  A computed value takes its payload as it comes, whatever the tag, under a
-  [standard pickle tag](./standard-pickle-tags.md) as under
-  any other.
+  positions of its own, `#Tag@1 [it]` or `#Unavailable@1 { reason: r }`. The
+  payload is not checked against the tag, even if the tag is a [standard pickle
+  tag](./standard-pickle-tags.md).
 * A **spread entry** is `...` and an expression, as an element of an array
   literal or an entry of a record literal, anywhere among them and any number of
   times: `[...it, 1, ...it]`, `{ a: 1, ...it[@b], c: 2 }`. The `...` is one
@@ -176,18 +172,16 @@ those of the [grammar](./grammar.md#grammar).
   expression's result is an `array`, or a value converted to one by
   [`as`](./operators.md#spreads-and-as), whose elements are arguments in its
   place, in
-  order. An argument is a value, and a hole is never made one, so an array
-  with a hole is a runtime error there, as is a value which does not
-  convert.
+  order. A hole is not a value, and so cannot be an argument: an array with a
+  hole is a runtime error there, as is a value which does not convert.
 * Among a method call's or a call's arguments, `?` and one operand is an
-  **optional argument**, anywhere among them and any number of times: the
-  operand's value as an argument where it produces one, and no argument at
-  all where it [produces `void`](./evaluation.md#producing-void), the arguments
-  after it
-  moving up: with `x` producing `void`, `f(?x, 1)` is `f(1)`, and `1` is the
-  first argument. So a function passes on an optional argument it received or
-  not: `fn g(a, ?b) => f(a, ?b)`. The `?` before the operand marks it as one
-  which may produce `void`, as the `?` of a declared [optional
+  **optional argument**, anywhere among them and any number of times. If the
+  operand produces a value, that is an argument. If it [produces
+  `void`](./evaluation.md#producing-void), there is no argument, and the
+  arguments after it move up: with `x` producing `void`, `f(?x, 1)` is `f(1)`,
+  and `1` is the first argument. So a function passes on an optional argument it
+  received or not: `fn g(a, ?b) => f(a, ?b)`. The `?` before the operand marks
+  it as one which may produce `void`, as the `?` of a declared [optional
   argument](./functions.md#functions) marks one which may be omitted; `f(b)`
   with an omitted `b` is the error for a `void` argument. The operand is
   evaluated once, and it is a single operand, with what follows it (a variable,
@@ -212,13 +206,12 @@ those of the [grammar](./grammar.md#grammar).
   record as keyword arguments. See [keyword
   arguments](./functions.md#keyword-arguments).
 * In an array literal, `?` and one operand is an **optional element**,
-  anywhere among the elements, and in a record literal, a key, `:`, `?`, and
-  one operand is an **optional entry**: the element, or the entry, where
-  the operand produces a value, and nothing at all where it produces `void`,
-  as for an optional argument (with the same rules for the operand). So
-  `[a, ?b, c]` has two elements or three, and `{ a: 1, b: ?x }` has the
-  key `b` only where `x` has a value; `{ :?x }`, the shorthand, is
-  `{ x: ?x }` (see
+  anywhere among the elements, and in a record literal, a key, `:`, `?`, and one
+  operand is an **optional entry**. The literal has the element or the entry if
+  the operand produces a value, and does not if it produces `void`, as for an
+  optional argument (with the same rules for the operand). So `[a, ?b, c]` has
+  two elements or three, and `{ a: 1, b: ?x }` has the key `b` only where `x`
+  has a value; `{ :?x }`, the shorthand, is `{ x: ?x }` (see
   [record](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)).
   An omitted element leaves no hole (the elements after it moving up), and an
   omitted entry removes nothing (an earlier entry or spread's property of the
@@ -266,12 +259,12 @@ those of the [grammar](./grammar.md#grammar).
   position: an expression there which is a literal by itself is just that value,
   so `#Tag@1(1)` is a value as it is in FVAL1 (and so is `#Tag@1((1))`,
   parentheses being syntax only), and any other makes the pickle a computed
-  value. A `quant` and a `#hash[...]` are the same: a value if what is after the
-  `:` is by itself a literal of a number, or of a `blob`, and the unit or the
-  tag is no part, and otherwise a computed value. So is a `char`, a value if
-  what is in its parentheses is by itself a literal, which must be of one code
-  point. A computed value is evaluated left to right; the calls it is made of
-  are on [desugaring](./desugaring.md#literals-with-expressions-in-them).
+  value. A `quant` or a `#hash[...]` is a value if its unit or its tag is not a
+  part, and what is after the `:` is by itself a literal of a number, or of a
+  `blob`. Otherwise, it is a computed value. A `char` is a value if what is in
+  its parentheses is by itself a literal, which must be of one code point. A
+  computed value is evaluated left to right; the calls it is made of are on
+  [desugaring](./desugaring.md#literals-with-expressions-in-them).
 * An **impossible literal** is a literal form with an invalid part, where that
   part is itself a literal: `#quant(m: "x")`, `#char("ab")`, `[hole * "x"]`,
   `[(-1): 2]`, `{ (3): 1 }`, `[...3]`. It is a syntax error, whatever the other
@@ -362,9 +355,9 @@ expression operator is what may follow an expression to go on with it.
   applied: a key of the wrong class, such as the `float` in `it[1.5]` or a string
   on an array, is a runtime error, whether the key is a literal or the result of
   an expression. Where the key or index does not exist, the bracket form
-  [produces `void`](./evaluation.md#producing-void), so that `??` gives a
-  default (`it[@name] ?? "anonymous"`), and anywhere a value is required, the
-  `void` is the error it is there.
+  [produces `void`](./evaluation.md#producing-void). So `??` can give a default
+  (`it[@name] ?? "anonymous"`), and the bracket form is an error where a value
+  is required.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
   [array](../../src/flan-system/skeletons/core/base/Array.flan), a
   [string](../../src/flan-system/skeletons/core/base/String.flan), or a
@@ -380,9 +373,7 @@ expression operator is what may follow an expression to go on with it.
   is written in parentheses (`it[0..(!x)]`). The start must be a non-negative
   `int`, and the end an `int` not less than the start; both ends are clamped to
   the length, as the [data model](./shared-methods.md#slices) defines
-  them. A slice form is never in a position which [accepts
-  `void`](./evaluation.md#producing-void) on its own account: it has no form
-  which produces `void`.
+  them. A slice form never [produces `void`](./evaluation.md#producing-void).
 
   A number takes a `.` only where a digit directly follows it, so `0..3` is
   `0`, `..`, and `3`, and a slice form needs no spaces around its
@@ -454,14 +445,14 @@ arguments (see [desugaring](./desugaring.md#access-forms) for the call it is).
 * **The arguments** are required, in parentheses even when there are none
   (`new X()`), and are any call's: expressions, argument spreads, optional
   arguments, and keyword arguments.
-* **What follows** the `)` goes on with the new instance, as after any call:
+* **What follows** the `)` applies to the new instance, as after any call:
   `new Error(p).problem` is `(new Error(p)).problem`.
 * `new` is a [reserved word](./grammar.md#reserved-words).
 
-Which classes make instances, and of what arguments, is a matter of the class
-(see
-[construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)):
-of the built-in classes, today the two are
+Whether `new` can make an instance of a class, and with what arguments, depends
+on the class (see
+[construction](../../src/flan-system/skeletons/core/base/Class.flan#construction)).
+Of the built-in classes, it can for only two today:
 [`Error`](../../src/flan-system/skeletons/core/base/Error.flan) and
 [`RewindableInputStream`](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan);
 and a class a program defines with a [class statement](./classes.md) makes its

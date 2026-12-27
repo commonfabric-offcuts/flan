@@ -256,16 +256,16 @@ These keys edit it:
   `_` (without restoring a checkpoint). This is where stdout is a terminal.
   Where it is not, as in `flan > results.txt`, `Ctrl-C` ends the session, at any
   point, as it ends other programs: by the signal `SIGINT`, which a shell shows
-  as the status `130`. All of this is of an interactive session alone: a program
-  which `flan` runs is ended by `Ctrl-C` in that way wherever its stdout goes,
+  as the status `130`. All of this applies only to an interactive session. A
+  program which `flan` runs is ended by that signal wherever its stdout goes,
   with no `catch` or `finally` run.
 * `Ctrl-D`: on an empty entry, exits the session with status 0. In an entry
   with anything in it, a line break or a space included, it deletes the
   character after the cursor, as Delete does, or does nothing with the cursor
-  at the end of the entry. One typed while an entry runs, which the entry does
-  not read, depends on the system: on macOS, it is one at the next prompt, and
-  on Linux it does nothing, since the terminal, which is in line mode then, does
-  not deliver it to the prompt as `Ctrl-D`.
+  at the end of the entry. What a `Ctrl-D` does which is typed while an entry
+  runs, and which the entry does not read, depends on the system. On macOS, it
+  is a `Ctrl-D` at the next prompt. On Linux, it does nothing, since the
+  terminal, which is in line mode then, does not deliver it to the prompt.
 * `Ctrl-Z`: stops `flan`, as it does other programs, with the terminal as it was
   before the session. Once the shell starts `flan` again (with `fg`, say), the
   session goes on with the entry as it was.
@@ -311,7 +311,7 @@ was typed:
   first.
 * An entry longer than 1 MiB by itself is not kept, and none is dropped for it.
 
-What a session keeps ends with it.
+These entries are lost when the session ends.
 
 Where the environment variable `TERM` is exactly `dumb`, which says that the
 terminal can only print, the session writes no escape sequences for editing, and
@@ -340,22 +340,22 @@ than one value sits on the same line (such as `1 2` read through
 that `RewindableInputStream`; reuse one wrapper and reader across entries if you
 want subsequent reads to consume it.
 
-What is typed ahead of a prompt appears at it, as in a shell, also where the
-terminal is
+What is typed before a prompt is shown appears at that prompt, as in a shell.
+That is so even if the terminal is
 [asked](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)
-for its background color in the meantime, as the session asks as it starts and
-an entry may with `terminal.queryBackground()`. The input which the asking reads
-is kept for stdin, which the session reads at its prompt, so that what an entry
-does not read of it from `stdin` appears at the next prompt.
+for its background color in the meantime, as the session asks when it starts,
+and as an entry may with `terminal.queryBackground()`. The input which the
+asking reads is kept for stdin, which the session reads at its prompt. So any of
+it which an entry does not read from `stdin` appears at the next prompt.
 
 A reply which the terminal sends after the asking has stopped waiting for it is
 left on the terminal's input (see [asking the
 terminal](../../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal)),
-and the session drops it at the prompt: what the prompt reads has each such
-reply taken out of it whole, wherever it falls, so that what is typed before and
-after it reaches the entry as it was typed. A reply is either of the two which
-the asking waits for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it,
-or `ESC [ ?`, digits and `;`, and then `c`. A reply inside a bracketed paste is
+and the session drops it at the prompt. Each such reply is removed whole from
+what the prompt reads, wherever it is, so that what is typed before and after it
+reaches the entry as it was typed. A reply is either of the two which the asking
+waits for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or
+`ESC [ ?`, digits and `;`, and then `c`. A reply inside a bracketed paste is
 pasted text, and is not dropped. These may not be dropped either, and are then
 read as typed:
 
@@ -395,12 +395,12 @@ An entry may leave its output in the middle of a line, as
 `stdout.printStr("partial")` does. The session notes, for each entry, whether
 the last text the entry has written, to `stdout` or to `stderr` (the session's
 own output included), ends with something other than a newline (`U+000A`); a
-write of no text changes nothing. Where it does, the session writes a newline
-to `stderr` before what it writes there itself: an error's message, or a note
-such as `Interrupted.`, which so begins a line. And where it still does once the
-entry is done, the session writes a newline to `stdout` before the next prompt,
-if `stdout` is a terminal. An entry's value is printed where the entry's output
-left off, with no newline before it.
+write of no text changes nothing. If that text does not end with a newline, the
+session writes one to `stderr` before anything which it writes there itself, so
+that an error's message, or a note such as `Interrupted.`, begins a line. If it
+still does not when the entry is done, the session writes a newline to `stdout`
+before the next prompt, if `stdout` is a terminal. An entry's value is printed
+where the entry's output left off, with no newline before it.
 
 ```console
 $ flan
@@ -451,8 +451,8 @@ Exiting: Flan's interactive mode requires all of `stdin`, `stdout`, and `stderr`
   after `stdout.close()`, printing the entry's value is the error ``Cannot write
   to `stdout`: it is closed.``, and after `stderr.close()`, no message is
   written.
-* The end of the input is not a closing. After a `Ctrl-D` which an entry's read
-  of `stdin` met, the session goes on.
+* The end of the input is not a closing. If an entry's read of `stdin` ends at a
+  `Ctrl-D`, the session goes on.
 
 Terminal modes are also restored on `SIGTERM`, `SIGHUP`, and unexpected crashes,
 and on a `SIGINT` which arrives while the session asks the terminal for its
@@ -467,7 +467,7 @@ the shell's next read of the terminal clears it.
 Flan, an error which ends the run ends its vat, because nothing after such an
 error can be relied on: "death before confusion". An interactive session departs
 from that. It restores what it can, and goes on **in the same vat**, whose state
-may then not be what any program could have brought it to. When it matters that
+may then be one which no program could have brought it to. When it matters that
 the state is sound, start a new session.
 
 Restored to what it was before the entry:
@@ -563,7 +563,7 @@ these explicit departures:
 The exit status is `0` when the program runs to its end (or an interactive
 session ends normally); `1` when the program cannot be read or does not parse
 (or, given as an AST, is not one), uses a variable that is not bound, or fails
-as it runs, a write of its output which fails included, or when an interactive
+at run time, a write of its output which fails included, or when an interactive
 session [ends because a standard stream is
 closed](#printing-errors-and-leaving); `2` for a usage error (an unknown or
 malformed option, or no program where one is required), or `1` if its message
@@ -578,12 +578,12 @@ and whatever the program or session gives
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a
 shell script started with `&` runs on after a `Ctrl-C` meant for the script.
-This is so as far as what an implementation runs on lets it be: one which cannot
-learn that a signal was ignored gives it its usual effect. The JavaScript
-implementation, `src/flan-js`, is one, since Node gives a signal, such as
-`SIGINT`, `SIGTERM`, `SIGHUP`, or `SIGQUIT`, its default action as it starts. In
-an [interactive session](#keys-and-editing) whose stdout is a terminal, `Ctrl-C`
-does the same either way.
+This depends on what an implementation runs on: one which cannot find out that a
+signal was ignored gives it its usual effect. The JavaScript implementation,
+`src/flan-js`, cannot, since Node gives a signal, such as `SIGINT`, `SIGTERM`,
+`SIGHUP`, or `SIGQUIT`, its default action as it starts. In an [interactive
+session](#keys-and-editing) whose stdout is a terminal, `Ctrl-C` does the same
+either way.
 
 A usage error is reported before anything is run, writes nothing to stdout,
 and is two lines on stderr:
@@ -608,9 +608,9 @@ flan: Missing program path (use `flan -` to read a program from stdin).
 Try `flan --help`.
 ```
 
-A message with a position to cite begins with it, in the forms the [errors
-page](../flan/errors.md#location) gives, and has no `flan:` before it; only a
-message with nothing to locate (a usage error, or a file that cannot be opened,
+A message which has a location begins with it, in the forms the [errors
+page](../flan/errors.md#location) gives, and has no `flan:` before it. Only a
+message which has none (a usage error, or a file that cannot be opened,
 <code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>) begins with
 `flan:`. A program whose read fails partway, as with an I/O error, is reported
 as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`). In

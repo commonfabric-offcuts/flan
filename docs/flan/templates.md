@@ -93,13 +93,11 @@ const greeting = ```
   A hole without a name renders a `string` as its content, where
   `$debug{...}` renders it quoted. Any other name is an error, and names
   are case-sensitive. The widths apply after the directive renders.
-* **`void`.** A hole whose expression produces `void` is the usual error for
-  an expression which produces `void` as a method argument, unless the hole
-  asks for it, with `?` before its value, as an
-  [optional argument](./expressions.md#expressions) does: `${?x}` renders as
-  nothing
-  where `x` produces `void`, before its widths apply. As for an optional
-  argument, the `?` takes one `operand`.
+* **`void`.** A hole whose expression produces `void` is a runtime error, that
+  of a method argument which does, unless the hole allows it with a `?` before
+  its value, as an [optional argument](./expressions.md#expressions) does:
+  `${?x}` renders as nothing where `x` produces `void`, before its widths apply.
+  As for an optional argument, the `?` takes one `operand`.
 * **Escaping.** `$` escapes a `$` (`$$`) and a backtick (`` $` ``), and
   the standard interpolator cooks a string's backslash escapes; see
   [escaping](#escaping).
@@ -188,9 +186,9 @@ with a `$` ends with `$$`: `` `a$$` `` is `"a$"`. (A template with a
 
 Then the standard interpolator cooks the text between the holes by a
 [string](../../src/flan-system/skeletons/core/base/String.flan#single-line-strings)'s
-backslash escapes, `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with their
-meanings, and, in a multi-line template, a `\` at a line's end (see above). Any
-other character after a `\` is a syntax error, as in a string, a `$` and a
+backslash escapes, `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with the
+same meanings, and, in a multi-line template, a `\` at a line's end (see above).
+Any other character after a `\` is a syntax error, as in a string, a `$` and a
 backtick included (`` `\${x}` `` is one, and so is `` `\` ``): a backslash
 escapes nothing the syntax reads.
 
@@ -289,9 +287,9 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   backticks; the template opens with <i>opening</i>.</code>, ``Cannot use `-` to
   end a multi-line template with no lines.``, and `Cannot begin a line of a
   multi-line template without the indentation of its closing backticks.` -- The
-  multi-line string's errors above, for a multi-line template, located
-  likewise (with ``with `-` and <count> backticks`` where a `-` is directly
-  before the run).
+  errors of a [multi-line string](./errors.md#something-present-but-wrong), for
+  a multi-line template, located likewise (with
+  ``with `-` and <count> backticks`` where a `-` is directly before the run).
 * ``A declared hole marker must be two or more `$`.`` -- A multi-line
   [template](#templates)'s opening backticks followed by a
   single `$`. Located at the `$`.

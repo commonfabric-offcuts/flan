@@ -121,8 +121,8 @@ written.
 
 This holds for every identity-bearing object: an object of a class a program
 defines, a function, a class, a forwarder, an `iota`, or an object which is
-built in. An object and its `iota` are two. No other value is labeled, though it
-may have the same object in it at several places.
+built in. An object and its `iota` count as two. No other value is labeled,
+though it may have the same object in it at several places.
 
 So one function which comes up twice can be told from two with the same name, an
 object which many others hold has its state written once, and the text of
@@ -214,13 +214,13 @@ and those of a
 render a value, and so does a [template](../flan/templates.md)'s `$debug{...}`.
 `fvi` has `--write-format=debug:full`, which turns them all off.
 
-In place of what the first three leave out is <code>... size <i>n</i></code>, or
-in the compact layout, <code>...size <i>n</i></code>. _n_ is the size of the
-whole value, what is written of it included, and is what the value's own `.size`
-gives: the elements of an array, with no hole counted; the entries of a record
-(or of an object's state); the code points of a `string`; or the bytes of a
-`blob`. For a message, which has no `.size`, it is the number of its arguments,
-positional and keyword ones together.
+In place of what the first three leave out, the text has <code>... size
+<i>n</i></code>, or in the compact layout, <code>...size <i>n</i></code>. _n_ is
+the size of the whole value, what is written of it included, and is what the
+value's own `.size` gives: the elements of an array, with no hole counted; the
+entries of a record (or of an object's state); the code points of a `string`; or
+the bytes of a `blob`. For a message, which has no `.size`, it is the number of
+its arguments, positional and keyword ones together.
 
 * In an array, a record, a state, or a message, it is the last member.
 * One which is nested too deep has nothing else between its brackets, unless it
@@ -268,8 +268,8 @@ stack, with the state of any objects shown counted in, which ends the run (see
 
 A value whose parts are each within the other limits can still have an enormous
 text, since each of 100 items may have 100 of its own, and so on. So the text
-stops at `maxText` or `maxLines`, wherever in the value that is, and says so at
-its end: <code>... cut at <i>n</i> characters</code>, or <code>... cut at
+stops at `maxText` or `maxLines`, wherever in the value that is, and ends with a
+notice: <code>... cut at <i>n</i> characters</code>, or <code>... cut at
 <i>n</i> lines</code>, with no space after the `...` in the compact layout. (A
 character here is a code point.) How long the whole would be is not known, since
 that would take writing it.
@@ -287,7 +287,7 @@ that would take writing it.
   so no number, string, or name is cut in the middle, and with `maxLines`, no
   line is. (Of a multi-line string, each line is a span, and counts as a line.)
   Whitespace after that span is left out.
-* What says so is not counted in the limit. In the indented layout, it is on a
+* The notice is not counted in the limit. In the indented layout, it is on a
   line of its own, with no indentation.
 * All of the text counts, its line breaks and its indentation too, but neither
   the escape sequences which [style](./styled-output.md) it nor what laying it
@@ -323,8 +323,9 @@ carry may change whenever that serves its readers better. It is held to the
 [conformance suite](../../conformance) all the same, so that every
 implementation writes the same text, and the suite's expectations change along
 with it. Text it writes need not read back. Today it does, as a Flan program,
-except for an identity-bearing object (in FVAL1 itself, its tags are a
-syntax error).
+except for an identity-bearing object, and for text which is [cut
+short](#cutting-large-values-short) (in FVAL1 itself, its tags are a syntax
+error).
 
 [Styled](./styled-output.md), a value's `debug` form is colored as its FVAL1
 text is.

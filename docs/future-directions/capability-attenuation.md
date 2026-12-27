@@ -17,10 +17,10 @@ change that:
   it is revoked, after which a call through it is an error: the caretaker
   of the object-capability tradition, as in E.
 
-Decided so far: nothing beyond the direction. Both rest on the boundary where
+Decided so far: nothing beyond the direction. Both depend on the boundary where
 values cross between vats (see [what
 crosses](../flan/vats.md#what-crosses)), and are best designed with
 it, as is [replaying a vat](./replaying-a-vat.md).
 
-Open: which capabilities have narrowed forms, and which; and what a revoked
-forwarder gives.
+Open: which capabilities have narrowed forms, and what those forms are; and what
+a call through a revoked forwarder gives.
