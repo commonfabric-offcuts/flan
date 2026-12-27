@@ -63,13 +63,13 @@ import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
  */
 
 /**
- * The built-in grant objects, per the manual's runtime chapter: the output
- * streams `stdout` and `stderr`, the input stream `stdin`, the file system
- * `fileSystem` (`FabricFileSystem`), the terminal object `terminal`
- * (`FabricTerminal`), `vats` (`FabricVats`), and the capability which shows
- * objects' state, `debugger` (`FabricDebugger`, with its `format`). (A vat's
- * `intrinsics` and its exit breaker `exit` are not in its grant: each vat
- * makes them separately, right before these.)
+ * The built-in grant objects, per the manual's `flan/grant.md`, "The built-in
+ * objects": the output streams `stdout` and `stderr`, the input stream `stdin`,
+ * the file system `fileSystem` (`FabricFileSystem`), the terminal object
+ * `terminal` (`FabricTerminal`), `vats` (`FabricVats`), and the capability
+ * which shows objects' state, `debugger` (`FabricDebugger`, with its `format`).
+ * (A vat's `intrinsics` and its exit breaker `exit` are not in its grant: each
+ * vat makes them separately, right before these.)
  *
  * A host describes the facilities it grants via {@link BuiltIns.facilitiesOf},
  * which depends on no vat, and each `Vat` constructs its own built-in objects

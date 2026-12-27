@@ -13,15 +13,15 @@ import { StandardPickleField } from '#x/StandardPickleField';
 
 /**
  * The description of one of the standard pickle tags, per the manual's
- * `data-model/standard-pickle-tags.md`: the two type tags of the `labs`
- * data model (`KeyPair@1`, `Unavailable@1`) whose values this implementation
- * holds as plain `pickle`s, and which FVJ1 treats in a way of its own. Each
- * description states the record payload its tag requires: the fields it
- * lists, with the rules on their values. The FVJ1 codec recognizes both, and
- * takes and writes only a payload the tag requires. Nothing else consults
- * these tags; to the data model, and to the `fid1` hasher, they are tags like
- * any other. The descriptions are fixed, and
- * {@link StandardPickleTag.forFvj1} finds one. Instances are frozen.
+ * `flan/standard-pickle-tags.md`: the two type tags of the `labs` data model
+ * (`KeyPair@1`, `Unavailable@1`) whose values this implementation holds as
+ * plain `pickle`s, and which FVJ1 treats in a way of its own. Each description
+ * states the record payload its tag requires: the fields it lists, with the
+ * rules on their values. The FVJ1 codec recognizes both, and takes and writes
+ * only a payload the tag requires. Nothing else consults these tags; to the
+ * data model, and to the `fid1` hasher, they are tags like any other. The
+ * descriptions are fixed, and {@link StandardPickleTag.forFvj1} finds one.
+ * Instances are frozen.
  */
 export class StandardPickleTag {
   /** @type {string} The tag. */

@@ -26,14 +26,15 @@ import { Utf8 } from '@this/util';
  */
 
 /**
- * A data format, per the manual's runtime chapter: an `object` of a class
- * under `DataFormat`, one of the formats a program reads values from an input
- * stream in, or writes them to an output stream in. A readable format has
- * `readToEnd` (and `reader` for formats that read a series), taking the stream
- * as its argument, and a writable format has `write`, likewise; a format lacks
- * the methods for a direction it does not go. The streams know no format: a
- * format reads through the streams' public methods (with a same-vat shortcut)
- * and writes through an output stream's interface.
+ * A data format, per the manual's pages on `core:dataFormats` and `DataFormat`:
+ * an `object` of a class under `DataFormat`, one of the formats a program reads
+ * values from an input stream in, or writes them to an output stream in. A
+ * readable format has `readToEnd` (and `reader` for formats that read a
+ * series), taking the stream as its argument, and a writable format has
+ * `write`, likewise; a format lacks the methods for a direction it does not go.
+ * The streams know no format: a format reads through the streams' public
+ * methods (with a same-vat shortcut) and writes through an output stream's
+ * interface.
  *
  * This class is abstract, and has what every format does, its name, which is
  * also its `iota`'s. There is a subclass for each set of methods. The formats

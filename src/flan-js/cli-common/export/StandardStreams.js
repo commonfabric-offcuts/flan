@@ -4,8 +4,8 @@ import { Exit } from '#x/Exit';
 
 /**
  * How a command-line tool writes to stdout and stderr in one run, and what a
- * write which fails means, as the manual's page on streams states ("Writes
- * which fail"). An instance is over the host's I/O environment, whose
+ * write which fails means, as the manual's page on `OutputStream` states
+ * ("Writes which fail"). An instance is over the host's I/O environment, whose
  * `write()` and `writeBytes()` throw an `Error` whose message is the host's
  * error code when they fail (`EPIPE` for a pipe whose reader has gone away):
  *
