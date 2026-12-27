@@ -143,6 +143,7 @@ The `expr` of `instanceConstructor` and of `staticConstructor` gives no value:
 * Those `Block`s have no `breakerName`, except that one of them may have `break
   return`. It is the `Block` which the constructor's `return`s end, as in any
   `Function` (see [from text](./from-text.md)).
+* The `resultOpt` of the `Function` itself makes no difference.
 * Each use of `break return` which refers to that `Block` is a call of `break`
   with no arguments, as a `return` with no value is.
 

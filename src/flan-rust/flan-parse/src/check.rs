@@ -300,7 +300,7 @@ fn make_problem(
 // ---------------------------------------------------------------------------
 
 /// Undo-log lexical scope stack with O(1) push, O(1) lookup, and O(decls) pop.
-struct UndoScopeMap<V> {
+pub(crate) struct UndoScopeMap<V> {
     depth: usize,
     stacks: HashMap<FlanStringAtom, Vec<(usize, V)>>,
     undo: Vec<FlanStringAtom>,
@@ -308,7 +308,7 @@ struct UndoScopeMap<V> {
 }
 
 impl<V: Copy> UndoScopeMap<V> {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             depth: 0,
             stacks: HashMap::new(),
@@ -318,12 +318,12 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 
     #[inline]
-    fn push_scope(&mut self) {
+    pub(crate) fn push_scope(&mut self) {
         self.marks.push(self.undo.len());
         self.depth += 1;
     }
 
-    fn pop_scope(&mut self) {
+    pub(crate) fn pop_scope(&mut self) {
         let mark = self.marks.pop().expect("balanced scope stack");
         while self.undo.len() > mark {
             let name = self.undo.pop().expect("undo length > mark");
@@ -338,7 +338,7 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 
     #[inline]
-    fn insert(&mut self, name: FlanStringAtom, val: V) {
+    pub(crate) fn insert(&mut self, name: FlanStringAtom, val: V) {
         let depth = self.depth;
         if let Some(stack) = self.stacks.get_mut(&name)
             && let Some(last) = stack.last_mut()
@@ -355,7 +355,7 @@ impl<V: Copy> UndoScopeMap<V> {
     }
 
     #[inline]
-    fn get(&self, name: &FlanStringAtom) -> Option<V> {
+    pub(crate) fn get(&self, name: &FlanStringAtom) -> Option<V> {
         self.stacks
             .get(name)
             .and_then(|s| s.last())
@@ -924,15 +924,19 @@ fn is_break_call_with_value(message: &CoreExpr) -> bool {
                             && (2..=3).contains(&m.args.len())
                 ) =>
         {
-            if let CoreExpr::Message(m) = c.message.as_ref()
-                && let CoreExpr::Literal(lit) = &m.args[0]
-                && let Value::Symbol(sym) = &lit.value
-                && sym.as_ascii() == Some("break")
-            {
-                !matches!(&m.args[1], CoreExpr::Literal(al) if matches!(&al.value, Value::Array(a) if a.is_empty()))
-            } else {
-                false
-            }
+            // A message made as it runs may have an argument, whatever they're made of.
+            matches!(
+                c.message.as_ref(),
+                CoreExpr::Message(m)
+                    if matches!(
+                        &m.args[0],
+                        CoreExpr::Literal(lit)
+                            if matches!(
+                                &lit.value,
+                                Value::Symbol(sym) if sym.as_ascii() == Some("break")
+                            )
+                    )
+            )
         }
         _ => false,
     }

@@ -1,0 +1,22 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    resultOpt: true,
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceVars: [#core.flan.ast.ClassVar@1 { name: @M, memberClass: true, unused: true }, #core.flan.ast.ClassVar@1 { name: @x, unused: true }],
+        instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { breakerName: @"break return", statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }, #core.flan.ast.VarSet@1 { name: @M, expr: #core.flan.ast.Class@1 { superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [] } }] } } } }, #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }] } },
+        staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }
+      }
+    ],
+    statements: [],
+    result: #core.flan.ast.Call@1 {
+      target: #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @A },
+        message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
+      },
+      message: #core.flan.ast.Message@1 { name: @"get class", args: [] }
+    }
+  }
+}

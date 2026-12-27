@@ -11,7 +11,7 @@ use flan_ast::core_ast::{
 use flan_data_model::Value;
 use flan_util::FlanStringAtom;
 
-use crate::check::push_core_expr_children;
+use crate::check::{UndoScopeMap, push_core_expr_children};
 use crate::class_checks::call_method_name_of;
 
 /// What the name of each breaker begins with.
@@ -90,8 +90,8 @@ pub(crate) struct Completion<'a> {
     root: &'a CoreExpr,
     /// The names which the tree's program imports.
     imported: Vec<&'a FlanStringAtom>,
-    /// The names which are breakers' everywhere in the tree, once they are needed.
-    breakers: OnceCell<HashSet<&'a FlanStringAtom>>,
+    /// The references in the tree which are to a block's breaker, once they are needed.
+    breaker_refs: OnceCell<HashSet<*const CoreVarRef>>,
 }
 
 impl<'a> Completion<'a> {
@@ -101,7 +101,7 @@ impl<'a> Completion<'a> {
         Self {
             root,
             imported,
-            breakers: OnceCell::new(),
+            breaker_refs: OnceCell::new(),
         }
     }
 
@@ -147,7 +147,7 @@ impl<'a> Completion<'a> {
     fn escape_of<'b>(&self, call: &'b CoreCall) -> Option<&'b FlanStringAtom> {
         match call.target.as_ref() {
             CoreExpr::VarRef(v)
-                if self.is_breaker(&v.name)
+                if self.is_breaker(v)
                     && call_method_name_of(&call.message)
                         .is_some_and(|n| n.as_ascii() == Some("break")) =>
             {
@@ -157,13 +157,13 @@ impl<'a> Completion<'a> {
         }
     }
 
-    /// Whether a name is a breaker's everywhere in the tree.
-    fn is_breaker(&self, name: &FlanStringAtom) -> bool {
-        name.starts_with(BREAKER_PREFIX)
+    /// Whether a reference is to a block's breaker.
+    fn is_breaker(&self, var_ref: &CoreVarRef) -> bool {
+        var_ref.name.starts_with(BREAKER_PREFIX)
             && self
-                .breakers
-                .get_or_init(|| breakers_of(self.root, &self.imported))
-                .contains(name)
+                .breaker_refs
+                .get_or_init(|| breaker_refs_of(self.root, &self.imported))
+                .contains(&std::ptr::from_ref(var_ref))
     }
 
     /// How what the given steps visit may end: whether it can complete normally, which the steps
@@ -327,7 +327,7 @@ impl<'a> Completion<'a> {
 
     /// Notes a reference to a breaker as a value, if it's one.
     fn note_ref(&self, var_ref: &CoreVarRef, found: &mut [Escapes]) {
-        if self.is_breaker(&var_ref.name) {
+        if self.is_breaker(var_ref) {
             let inner = found.last_mut().expect("a part being visited");
             inner.to.insert(var_ref.name.clone());
             inner.held.insert(var_ref.name.clone());
@@ -441,64 +441,341 @@ fn endless_block_of(l: &CoreLoop) -> Option<&CoreExpr> {
         .then_some(then_branch.as_ref())
 }
 
-/// The names which are breakers' everywhere in a tree: those which a block binds as its breaker's,
-/// and which nothing declares.
-fn breakers_of<'a>(
-    root: &'a CoreExpr,
-    imported: &[&'a FlanStringAtom],
-) -> HashSet<&'a FlanStringAtom> {
-    enum Part<'a> {
+/// The references in a tree which are to a block's breaker, given the names which are declared around
+/// it. A name refers to the nearest binding around the reference, which is a breaker's if a block binds
+/// it as that, and not if it's declared.
+fn breaker_refs_of(root: &CoreExpr, imported: &[&FlanStringAtom]) -> HashSet<*const CoreVarRef> {
+    enum Step<'a> {
         Expr(&'a CoreExpr),
-        Function(&'a CoreFunction),
+        Ref(&'a CoreVarRef),
+        Function {
+            f: &'a CoreFunction,
+            binds_own_name: bool,
+        },
         Class(&'a CoreClass),
+        /// Binds a name, and whether it's to a breaker.
+        Bind(&'a FlanStringAtom, bool),
+        PushScope,
+        PopScope,
     }
 
-    let mut bound: HashSet<&FlanStringAtom> = HashSet::new();
-    let mut declared: Vec<&FlanStringAtom> = imported.to_vec();
-    let mut stack = vec![Part::Expr(root)];
-    while let Some(part) = stack.pop() {
-        match part {
-            Part::Function(f) => {
-                declared.extend(&f.name);
-                declared.extend(f.args.iter().filter_map(|a: &CoreArg| a.name.as_ref()));
-                stack.push(Part::Expr(&f.expr));
-            }
-            Part::Class(c) => {
-                declared.extend(&c.name);
-                let vars = c.instance_vars.iter().chain(&c.static_vars);
-                declared.extend(vars.map(|v: &CoreClassVar| &v.name));
-                stack.push(Part::Expr(&c.superclass));
-                stack.extend(functions_of(c).map(Part::Function));
-            }
-            Part::Expr(CoreExpr::Block(b)) => {
-                bound.extend(&b.breaker_name);
-                for v in &b.vars {
-                    declared.push(&v.name);
-                    stack.push(Part::Expr(&v.expr));
+    let mut refs = HashSet::new();
+    let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
+    scopes.push_scope();
+    let mut stack = vec![Step::Expr(root)];
+    stack.extend(imported.iter().map(|name| Step::Bind(name, false)));
+    while let Some(step) = stack.pop() {
+        match step {
+            Step::PushScope => scopes.push_scope(),
+            Step::PopScope => scopes.pop_scope(),
+            Step::Bind(name, is_breaker) => {
+                // Only the names which breakers have matter here.
+                if name.starts_with(BREAKER_PREFIX) {
+                    scopes.insert(name.clone(), is_breaker);
                 }
-                stack.extend(b.funcs.iter().map(|def| match def {
-                    CoreBlockDef::Class(c) => Part::Class(c),
-                    CoreBlockDef::Function(f) => Part::Function(f),
+            }
+            Step::Ref(v) => {
+                if v.name.starts_with(BREAKER_PREFIX) && scopes.get(&v.name) == Some(true) {
+                    refs.insert(std::ptr::from_ref(v));
+                }
+            }
+            Step::Function { f, binds_own_name } => {
+                stack.push(Step::PopScope);
+                stack.push(Step::Expr(&f.expr));
+                let names = f.args.iter().filter_map(|a: &CoreArg| a.name.as_ref());
+                stack.extend(names.map(|name| Step::Bind(name, false)));
+                if binds_own_name {
+                    stack.extend(f.name.iter().map(|name| Step::Bind(name, false)));
+                }
+                stack.push(Step::PushScope);
+                // The guards are outside of the function's scope.
+                stack.extend(f.result_guard_ref().map(Step::Ref));
+                stack.extend(
+                    f.args
+                        .iter()
+                        .filter_map(|a| a.guard.as_ref())
+                        .map(Step::Ref),
+                );
+            }
+            Step::Class(c) => {
+                stack.push(Step::PopScope);
+                stack.extend(functions_of(c).map(|f| Step::Function {
+                    f,
+                    binds_own_name: false,
                 }));
+                let vars = || c.instance_vars.iter().chain(&c.static_vars);
+                stack.extend(vars().filter_map(|v| v.guard.as_ref()).map(Step::Ref));
+                stack.extend(vars().map(|v: &CoreClassVar| Step::Bind(&v.name, false)));
+                let funcs = c.instance_funcs.iter().chain(&c.static_funcs);
+                let names = funcs.filter_map(|f| f.name.as_ref()).chain(&c.name);
+                stack.extend(names.map(|name| Step::Bind(name, false)));
+                stack.push(Step::PushScope);
+                stack.push(Step::Expr(&c.superclass));
+            }
+            Step::Expr(CoreExpr::Block(b)) => {
+                stack.push(Step::PopScope);
+                stack.extend(b.result.iter().map(|e| Step::Expr(e)));
                 stack.extend(b.statements.iter().map(|st| match st {
-                    CoreBlockStmt::Expr(e) => Part::Expr(e),
-                    CoreBlockStmt::VarSet(vs) => Part::Expr(&vs.expr),
+                    CoreBlockStmt::Expr(e) => Step::Expr(e),
+                    CoreBlockStmt::VarSet(vs) => Step::Expr(&vs.expr),
                 }));
-                stack.extend(b.result.iter().map(|e| Part::Expr(e)));
+                stack.extend(b.funcs.iter().map(|def| match def {
+                    CoreBlockDef::Class(c) => Step::Class(c),
+                    CoreBlockDef::Function(f) => Step::Function {
+                        f,
+                        binds_own_name: true,
+                    },
+                }));
+                let names = b.funcs.iter().filter_map(CoreBlockDef::name);
+                stack.extend(names.map(|name| Step::Bind(name, false)));
+                // Each variable is in scope after its own declaration.
+                for v in b.vars.iter().rev() {
+                    stack.push(Step::Bind(&v.name, false));
+                    stack.push(Step::Expr(&v.expr));
+                    stack.extend(v.guard.iter().map(Step::Ref));
+                }
+                stack.extend(b.breaker_name.iter().map(|name| Step::Bind(name, true)));
+                stack.push(Step::PushScope);
             }
-            Part::Expr(CoreExpr::Try(t)) => {
-                declared.extend(t.catch_arg.as_ref().and_then(|a| a.name.as_ref()));
-                stack.push(Part::Expr(&t.body));
-                stack.extend(t.handler.iter().map(|e| Part::Expr(e)));
-                stack.extend(t.finally_expr.iter().map(|e| Part::Expr(e)));
+            Step::Expr(CoreExpr::Try(t)) => {
+                stack.push(Step::Expr(&t.body));
+                stack.extend(t.finally_expr.iter().map(|e| Step::Expr(e)));
+                if let Some(ref handler) = t.handler {
+                    stack.push(Step::PopScope);
+                    stack.push(Step::Expr(handler));
+                    let name = t.catch_arg.as_ref().and_then(|a| a.name.as_ref());
+                    stack.extend(name.map(|name| Step::Bind(name, false)));
+                    stack.push(Step::PushScope);
+                }
             }
-            Part::Expr(CoreExpr::Function(f)) => stack.push(Part::Function(f)),
-            Part::Expr(CoreExpr::Class(c)) => stack.push(Part::Class(c)),
-            Part::Expr(other) => push_core_expr_children(other, &mut stack, Part::Expr),
+            Step::Expr(CoreExpr::Function(f)) => stack.push(Step::Function {
+                f,
+                binds_own_name: true,
+            }),
+            Step::Expr(CoreExpr::Class(c)) => stack.push(Step::Class(c)),
+            Step::Expr(CoreExpr::VarRef(v)) => stack.push(Step::Ref(v)),
+            Step::Expr(other) => {
+                if let CoreExpr::GuardCheck(gc) = other {
+                    stack.push(Step::Ref(gc.guard.var_ref()));
+                }
+                push_core_expr_children(other, &mut stack, Step::Expr);
+            }
         }
     }
-    for name in declared {
-        bound.remove(name);
+    refs
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use flan_ast::core_ast::CoreProgram;
+
+    use super::*;
+    use crate::{ParseMode, ParseOptions, lower_program, parse_program_with_options};
+
+    /// Parses a statement, as that of a block named `outer` in a function's body.
+    fn parse(text: &str) -> CoreProgram {
+        let src = format!("=> fn (a) {{ if (a) {{ return }}; block outer {{ {text} }} }}");
+        let empty = HashMap::new();
+        let options = ParseOptions::default();
+        let program =
+            parse_program_with_options(&src, None, ParseMode::Program, &empty, &empty, options)
+                .unwrap_or_else(|e| panic!("for `{text}`: {e}"));
+        lower_program(&program, &[], None)
     }
-    bound
+
+    /// Gets the statement from what [`parse`] gives.
+    fn statement_of(program: &CoreProgram) -> &CoreExpr {
+        let CoreExpr::Block(body) = program.body.as_ref() else {
+            panic!("a program's body");
+        };
+        let Some(CoreExpr::Function(f)) = body.result.as_deref() else {
+            panic!("the function");
+        };
+        let CoreExpr::Block(returns) = f.expr.as_ref() else {
+            panic!("the block which its `return`s end");
+        };
+        let Some(CoreExpr::Block(all)) = returns.result.as_deref() else {
+            panic!("its body");
+        };
+        let CoreBlockStmt::Expr(outer) = &all.statements[1] else {
+            panic!("the block named `outer`");
+        };
+        let CoreExpr::Block(outer) = outer.as_ref() else {
+            panic!("the block named `outer`");
+        };
+        match (outer.statements.as_slice(), outer.result.as_deref()) {
+            ([CoreBlockStmt::Expr(statement)], None) => statement,
+            _ => panic!("one statement"),
+        }
+    }
+
+    // These tables are the same as those in the JS `Completion.test.js`.
+
+    #[test]
+    fn tells_whether_a_statement_can_complete_normally() {
+        for (text, expected) in [
+            ("a", true),
+            ("return", false),
+            ("return 1", false),
+            ("return ?a", false),
+            ("throw a", false),
+            ("break outer", false),
+            ("a(throw a)", true),
+            ("a(return)", true),
+            ("if (a) { return }", true),
+            ("if (true) { return }", true),
+            ("if (a) { return } else { 1 }", true),
+            ("if (a) { return } else { throw a }", false),
+            ("if (a) { return } else if (a) { return }", true),
+            ("if (throw a) { 1 }", true),
+            ("{ 1; return }", false),
+            ("{ 1 }", true),
+            ("block k { return }", false),
+            ("block k { break k }", true),
+            ("block k { if (a) { break k }; return }", true),
+            ("block k { break outer }", false),
+            ("block k { block k2 { break k } }", true),
+            ("block k { block k2 { if (a) { break k } }; return }", true),
+            ("block k { fn () { break k }; return }", true),
+            ("block k { a(breaker k); return }", true),
+            ("block k { a(if (a) { break k }); return }", true),
+            ("while (a) { return }", true),
+            ("while (1 == 1) { return }", true),
+            ("while (false) { 1 }", true),
+            ("while (true) { 1 }", false),
+            ("while (true) { return }", false),
+            ("while (true) { continue }", false),
+            ("while (true) { if (a) { break } }", true),
+            ("while (true) { while (true) { break } }", false),
+            ("while (true) { while (a) { 1 } }", false),
+            ("while (true) { break outer }", false),
+            ("block k { while (true) { break k } }", true),
+            ("try { return } catch { 1 }", true),
+            ("try { 1 } catch { return }", true),
+            ("try { return } catch { throw a }", false),
+            ("try { return } finally { 1 }", false),
+            ("try { 1 } finally { return }", false),
+            ("try { 1 } catch { 1 } finally { throw a }", false),
+            ("block k { try { break k } finally { 1 } }", true),
+            ("block k { try { break k } finally { throw a } }", false),
+            ("block k { try { 1 } finally { break k } }", true),
+            ("while (true) { try { break } finally { continue } }", false),
+            ("block k { try { a(breaker k) } finally { throw a } }", true),
+            (
+                "block k { try { fn () { break k } } finally { throw a } }",
+                true,
+            ),
+            (
+                "block k { try { try { break k } finally { 1 } } finally { throw a } }",
+                false,
+            ),
+            (
+                "block k { try { 1 } catch { break k } finally { throw a } }",
+                false,
+            ),
+            ("fn () { return }", true),
+            (
+                r#"block k { fn (#ident("break k")) { break k }; return }"#,
+                false,
+            ),
+            (r#"{ const #ident("break outer") = a; break outer }"#, true),
+            (
+                r#"{ fn (unused #ident("break outer")) => 1; break outer }"#,
+                false,
+            ),
+            (r#"{ fn #ident("break outer")() => 1; break outer }"#, true),
+            (
+                r#"{ (fn #ident("break outer")() => 1)(); break outer }"#,
+                false,
+            ),
+            (
+                r#"{ a(fn (x :: #ident("break outer")) => x); break outer }"#,
+                false,
+            ),
+            (r#"{ class #ident("break outer") {}; break outer }"#, true),
+            (
+                r#"{ class { unused const #ident("break outer") = 1 }; break outer }"#,
+                false,
+            ),
+            (
+                r#"block k { if (a) { break k }; unused const #ident("break k") = 1; return }"#,
+                true,
+            ),
+            (
+                r#"block k { const #ident("break k") = 1; a(breaker k); return }"#,
+                false,
+            ),
+            (
+                r#"block k { unused const #ident("break k") = 1; block k { break k }; return }"#,
+                false,
+            ),
+            (
+                r#"while (true) { fn (unused #ident("break break")) => 1; break }"#,
+                true,
+            ),
+            (
+                r#"try { return } catch (#ident("break outer")) { break outer }"#,
+                true,
+            ),
+            (
+                r#"try { return } catch (unused #ident("break k")) { break outer }"#,
+                false,
+            ),
+            (
+                r#"block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }"#,
+                true,
+            ),
+        ] {
+            let program = parse(text);
+            let completion = Completion::new(&program.body, Vec::new());
+            assert_eq!(
+                completion.can_complete(statement_of(&program)),
+                expected,
+                "for `{text}`"
+            );
+        }
+    }
+
+    #[test]
+    fn tells_whether_a_statement_can_return() {
+        for (text, expected) in [
+            ("a", false),
+            ("return", true),
+            ("a(return)", true),
+            ("break outer", false),
+            ("if (a) { while (a) { return } }", true),
+            ("fn () { return }", false),
+            ("class { constructor() { return } }", false),
+            ("try { return } finally { 1 }", true),
+            ("try { return } finally { throw a }", false),
+            ("try { 1 } finally { return }", true),
+            (r#"fn () { #ident("break return").break() }"#, true),
+            (
+                r#"{ fn (unused #ident("break return")) => 1; return }"#,
+                true,
+            ),
+            (r#"{ const #ident("break return") = 1; return }"#, false),
+            (
+                r#"fn (#ident("break return")) { #ident("break return").break() }"#,
+                false,
+            ),
+            (
+                r#"fn (x) { a(x, fn () { #ident("break return").break() }) }"#,
+                true,
+            ),
+        ] {
+            let program = parse(text);
+            let completion = Completion::new(&program.body, Vec::new());
+            assert_eq!(
+                completion.can_escape_to(
+                    statement_of(&program),
+                    &FlanStringAtom::from("break return")
+                ),
+                expected,
+                "for `{text}`"
+            );
+        }
+    }
 }
