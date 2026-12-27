@@ -69,13 +69,6 @@ export class Project {
   static #ROOT_KEY = 'root';
 
   /**
-   * @type {string} Why a program with no file cannot declare a project, for the
-   * end of a message.
-   */
-  static #NO_FILE = 'a project\'s `root` is relative to the program\'s file, '
-    + 'and there is none';
-
-  /**
    * @type {string} Which programs can declare a project, for the end of a
    * message.
    */
@@ -89,15 +82,15 @@ export class Project {
    */
   static #NOT_ALLOWED = new Map([
     ['eval',
-      `a program given with \`--eval\`: ${Project.#NO_FILE}`],
+      `a program given with \`--eval\`: ${Project.#ONLY_FILES}`],
     ['expression',
       `a program of the form \`@expression\`: ${Project.#ONLY_FILES}`],
     ['module',
       'a module: a module is part of the project which it is loaded in'],
     ['session',
-      `an interactive session: ${Project.#NO_FILE}`],
+      `an interactive session: ${Project.#ONLY_FILES}`],
     ['stdin',
-      `a program read from stdin: ${Project.#NO_FILE}`],
+      `a program read from stdin: ${Project.#ONLY_FILES}`],
     ['topLevel',
       `a top-level program: ${Project.#ONLY_FILES}`],
     ['vat',

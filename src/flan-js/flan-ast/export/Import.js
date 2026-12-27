@@ -173,7 +173,7 @@ export class Import extends FabricPickle {
   /**
    * @type {ReadonlyArray<string>} The schemes of a program's own modules, a
    * source of which always has a path: `project:`, for a module by its whole
-   * name, and `this:`, for a submodule of the importing one.
+   * name, and `this:`, for one by its name from beside the importing one.
    */
   static #MODULE_SCHEMES = Object.freeze(['project', 'this']);
 

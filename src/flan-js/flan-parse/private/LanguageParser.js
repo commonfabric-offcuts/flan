@@ -209,6 +209,12 @@ export class LanguageParser extends LanguageValueParser {
   #notInProject = null;
 
   /**
+   * @type {boolean} Whether the text is a whole program's, and not a module's,
+   * an entry's of a session, or a part of one.
+   */
+  #isProgram = false;
+
+  /**
    * The project which the program declares, or `null` for none so far.
    *
    * @type {?Project}
@@ -566,7 +572,7 @@ export class LanguageParser extends LanguageValueParser {
     this.#importsOpen = false;
 
     if (LanguageParser.#isExportWord(first)) {
-      throw FlanSyntaxError.exportNotInModule(first.location);
+      throw this.#exportNotAllowed(first, this.#outerScopes.length === 0);
     }
 
     const marked = LanguageParser.#isUnusedWord(first) ? first : null;
@@ -753,6 +759,7 @@ export class LanguageParser extends LanguageValueParser {
   openProject(notInProject) {
     this.#projectOpen  = (notInProject === null);
     this.#notInProject = notInProject;
+    this.#isProgram    = !['module', 'session'].includes(notInProject ?? '');
   }
 
   /**
@@ -1116,7 +1123,7 @@ export class LanguageParser extends LanguageValueParser {
 
         if (exported !== null) {
           if (!(atTop && this.#isModule)) {
-            throw FlanSyntaxError.exportNotInModule(exported.location);
+            throw this.#exportNotAllowed(exported, atTop);
           }
 
           first = this._prot_next();
@@ -2167,6 +2174,19 @@ export class LanguageParser extends LanguageValueParser {
     this.#functionStatements.add(result);
 
     return result;
+  }
+
+  /**
+   * Makes the error for an `export` where nothing may be exported.
+   *
+   * @param {Token} exported The word `export`.
+   * @param {boolean} atTop Whether it begins a statement of a program's top.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #exportNotAllowed(exported, atTop) {
+    return (atTop && this.#isProgram)
+      ? FlanSyntaxError.exportInProgram(exported.location)
+      : FlanSyntaxError.exportNotInModule(exported.location);
   }
 
   /**

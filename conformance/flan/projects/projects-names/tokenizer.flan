@@ -1,9 +1,10 @@
-import { help } from project:tools.gen.helper
+import { help } from project:tools.helper
+import { cut } from this:cutter
 
 export class Tokenizer {
   const text
 
   constructor(text) {}
 
-  public tokens() => [...text.split(" "), help()]
+  public tokens() => [...cut(text), help()]
 }

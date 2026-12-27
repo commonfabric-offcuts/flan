@@ -893,7 +893,10 @@ written <code><i>scheme</i>:<i>path</i></code>, such as `core:base`, which
 names a module, and not a file.
 
 A program's own modules are named from the root of a project, which the program
-declares in its text. No file such as `package.json` is looked for.
+declares in its text. No file such as `package.json` is looked for. In a source,
+`this:` is much as `./` is in JavaScript, from the file of the importing module:
+`this:w` is `./w`, and `this:z.w` is `./z/w`. There is nothing like `../`. A
+module further up is named from the root of the project, as in `project:a.b`.
 
 Why: every import is known before anything runs, written where a reader
 sees it, with no hoisting. A name which is not a path means the same wherever a

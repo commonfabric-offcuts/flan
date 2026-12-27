@@ -2263,6 +2263,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An `export` at the top level of a program, whose text is likely to be a
+   * module's.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportInProgram(location) {
+    return new FlanSyntaxError(
+      'Cannot use `export` in a program; this text is a module\'s, to be '
+        + 'imported by a program.',
+      location);
+  }
+
+  /**
    * An `export` of a `let` declaration, which an import could only take a
    * copy of, as it binds a `const`.
    *

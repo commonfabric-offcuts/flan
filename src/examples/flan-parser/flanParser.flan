@@ -8690,7 +8690,14 @@ class Parser {
 
       if (isPrelude) {
         stop(PRELUDE_MISUSED, start)
-      } else if (isExported && (isNested || !isModule)) {
+      } else if (isExported && !isNested && !isModule) {
+        stop(
+          """
+            Cannot use `export` in a program; this text is a module's, to be \
+            imported by a program.
+            -""",
+          start)
+      } else if (isExported && isNested) {
         stop("Cannot use `export` except at the top level of a module.", start)
       } else if (isExported) {
         at += 1
