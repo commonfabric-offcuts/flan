@@ -83,8 +83,8 @@ pub struct TemplatePiece {
 pub struct DocCommentData {
     /// Stripped content lines, each terminated by `\n`.
     pub text: FlanStringAtom,
-    /// Starting byte offset in source for each line of `text`. A place in a line
-    /// is as many bytes after it as the line has before the place, as WTF-8.
+    /// Starting byte offset in source for each line of `text`. The offset of a position within a
+    /// line is this plus the number of WTF-8 bytes which the line has before that position.
     pub line_starts: Vec<usize>,
     /// Whether two or more line breaks lie between the closing dashes and the
     /// next token.
@@ -443,10 +443,9 @@ impl<'a> StatementLexer<'a> {
         self.skip_leading()
     }
 
-    /// Peeks the next token without consuming it (`BaseTokenizer.peek()`). Where
-    /// the text there is no well-formed token, the result is a `Malformed` one,
-    /// whose error [`Self::next_token`] gives: so a parser which looks ahead
-    /// first reports what is wrong with what it has read, if anything is.
+    /// Peeks the next token without consuming it (`BaseTokenizer.peek()`). Where the text there is
+    /// not a well-formed token, the result is a `Malformed` one, whose error [`Self::next_token`]
+    /// gives. So if a parser looks ahead, an error in what it has already read is reported first.
     pub fn peek_token(&mut self) -> FlanToken {
         let saved_mark = self.inner.mark();
         let saved_last_token_end = self.last_token_end;

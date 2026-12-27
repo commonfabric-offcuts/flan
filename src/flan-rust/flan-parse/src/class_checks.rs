@@ -425,16 +425,17 @@ struct ActiveClass<'a> {
     ever: VarBits,
     /// The block which the constructor's `return`s end, if it has one.
     return_block: Option<*const CoreBlock>,
-    /// Within that block, what's so at all of the `return`s so far (with `done` if there are none).
+    /// Within that block, the state which holds at all of the `return`s so far (with `done` if
+    /// there are none).
     exits: Option<AssignState>,
     guarded: VarBits,
     making_var_idx: Option<usize>,
     member_of: Option<usize>,
     in_making_static_ctor: bool,
     /// Whether the walk is in a part of a member class of this one to which the
-    /// checks of what this one's constructor has assigned do not apply: its own
-    /// code which does not run as it is made; or a guard of one of its static
-    /// variables or functions, which `check_member_class_guards_for_outer` checks.
+    /// checks of what this one's constructor has assigned do not apply: its own code which does not
+    /// run while it is made; or a guard of one of its static variables or functions, which
+    /// `check_member_class_guards_for_outer` checks.
     is_exempting: bool,
 }
 

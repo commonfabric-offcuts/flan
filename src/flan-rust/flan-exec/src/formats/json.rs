@@ -247,7 +247,8 @@ pub(super) fn write_json_value(
                         }
                         let len = arr.len();
                         let has_hole = arr.size() != len;
-                        // What is after the first hole is never come to.
+                        // A hole is an error, so nothing after the first one is
+                        // ever written.
                         let elements = ArrayView::Runtime(arr).dense_elements();
                         let elements: Vec<_> = elements.map_while(Result::ok).collect();
                         sink.emit(SpanKind::Delimiter, "[");

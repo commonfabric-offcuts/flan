@@ -229,8 +229,8 @@ struct CallBuiltIns {
     /// user Flan code).
     is_callback: bool,
     /// Whether this call is the program's outermost call made by a vat
-    /// desugaring (`CallSite.isOutermost` in JS): what makes it is none of the
-    /// program's text and ends stack traces.
+    /// desugaring (`CallSite.isOutermost` in JS): the code which makes it is
+    /// not in the program's text, and stack traces end there.
     is_outermost: bool,
     /// Whether this call is an implicit guard check on a `Forwarder` (`const`,
     /// `let`, assignment, member, function result, or argument): errors raised
@@ -1623,8 +1623,8 @@ impl<'a> Vm<'a> {
         Ok(val)
     }
 
-    /// Runs a block through its result. An escape which leaves the block is not its result,
-    /// so one with no value is no error of a result which must be a value.
+    /// Runs a block through its result. An escape which exits the block is not its result. So where
+    /// the result must be a value, an escape with no value is still not an error.
     #[inline(never)]
     fn run_block(&mut self, code: &CodeUnit, e: &CompiledBlock) -> Evaluated {
         for stmt_id in &e.stmts {
@@ -3607,7 +3607,7 @@ impl<'a> Vm<'a> {
     }
 
     // -----------------------------------------------------------------------
-    // Calls whose arguments are made as the program runs
+    // Calls whose arguments are made at run time
     // -----------------------------------------------------------------------
 
     fn eval_apply_target(
@@ -3633,7 +3633,7 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Holds what a call is of, if that's a value which nothing else holds, or else `null`.
+    /// Holds the target of a call, if that's a value which nothing else holds, or else `null`.
     fn hold_target(&mut self, target: &ApplyTarget) {
         self.hold(match target {
             ApplyTarget::Value(val) => val.clone(),
@@ -4001,8 +4001,9 @@ impl<'a> Vm<'a> {
                             let err = self.value_for_host(stop).expect_err("an error");
                             Stop::Host(Box::new(format_module_eval_error(&pending, err)))
                         }
-                        // This is no `EndedVat`: one with no error is only in a vat which
-                        // something else has ended, and nothing can end one that's being made.
+                        // This is not an `EndedVat`: one with no error arises only in a vat which
+                        // something else has ended, and nothing else can end a vat that's being
+                        // made.
                         (stop, _) => stop,
                     });
                 }
@@ -5855,7 +5856,7 @@ impl<'a> Vm<'a> {
     }
 }
 
-/// What a call whose parts are made as the program runs is of.
+/// The target of a call whose parts are made at run time.
 enum ApplyTarget {
     Value(RuntimeValue),
     /// `this`, and the class whose superclass's method it is.

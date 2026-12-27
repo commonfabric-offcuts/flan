@@ -64,8 +64,8 @@ pub(crate) struct IotaPlan {
     /// Optional desugaring outermost call (`main(...)` or `vatBody(...)`) whose
     /// activation frame ends stack traces (`CallSite.isOutermost`).
     pub(crate) outermost_call: Option<*const CoreCall>,
-    /// Synthetic desugaring functions that are none of the program's text and
-    /// therefore never inherit enclosing program spans (`IotaPlan.isUnlocated`).
+    /// Synthetic desugaring functions that are not in the program's text and therefore never
+    /// inherit enclosing program spans (`IotaPlan.isUnlocated`).
     pub(crate) unlocated_fns: HashSet<*const CoreFunction>,
 }
 

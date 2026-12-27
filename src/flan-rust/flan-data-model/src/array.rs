@@ -312,7 +312,7 @@ impl FabricArray {
             return Err(RuntimeError::array_too_long());
         }
 
-        // Elements in place of others in one piece leave each piece as long as it is.
+        // If we only replace elements within one piece, no piece changes its length.
         let (tree, to) = (self.tree(), from + slots.len());
         if let (ArrayPiece::Elements(values), start) = tree.leaf_at(from)
             && to <= start + values.len()

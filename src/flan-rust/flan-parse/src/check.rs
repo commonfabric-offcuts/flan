@@ -923,7 +923,8 @@ fn is_break_call_with_value(message: &CoreExpr) -> bool {
                             && (2..=3).contains(&m.args.len())
                 ) =>
         {
-            // A message made as it runs may have an argument, whatever they're made of.
+            // A message made at run time may have an argument, whatever its arguments are made
+            // from.
             matches!(
                 c.message.as_ref(),
                 CoreExpr::Message(m)
@@ -1898,7 +1899,8 @@ struct TrackedBinding {
     target: NodePtr,
     marked_unused: bool,
     used: bool,
-    /// Whether the walk is in its own code, where a reference is no use of it.
+    /// Whether the walk is in its own code, where a reference doesn't count as
+    /// a use of it.
     in_own_code: bool,
 }
 
