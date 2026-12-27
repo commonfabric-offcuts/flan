@@ -1,0 +1,265 @@
+---
+The checks of what a program's blocks and loops give, and of what ends them.
+---
+
+import { madeName } from project:flanParser.nodes
+import { shownName, stop } from project:flanParser.problems
+import {
+  declaredIn, itemsOf, partsOf, sharedOf, startOf, walk
+} from project:flanParser.scopes
+import {
+  LOOP_BREAK, LOOP_CONTINUE, RETURN_BREAKER
+} from project:flanParser.specialNames
+import { isIdentifier } from project:flanParser.words
+
+---
+Checks that each `break` and `continue` has a loop around it in its function.
+
+* args:
+  * program: The program's node.
+---
+export fn checkLoopEscapes(program :: Pickle) :: void {
+  // Stops at a reference to what a loop binds, if none around it does.
+  fn check(ref :: Pickle, args :: Array, item :: Record) :: void {
+    const name  = ref.payload[@name]
+    const scope = item[@scope]
+
+    if (((name != LOOP_BREAK) && (name != LOOP_CONTINUE)) || scope[name]?) {
+      return
+    }
+
+    const word  = name.string["break ".length..]
+    const ?start = startOf(ref, ?startOf(item[@node], ?item[@start]))
+
+    if (item[@state]?) {
+      stop(
+        `Cannot use $`${word}$` here: no loop encloses it in this function.`,
+        ?start)
+    }
+
+    // What may be meant is a `block` around it, by a name after the `break`.
+    const ?value = args[0]
+    const ?label = (((name == LOOP_BREAK) && (args.length == 1)
+        && (value.tag == @core.flan.ast.VarRef@1))
+      ? value.payload[@name].string
+      : void)
+    const hint   = ((label? && isIdentifier(label)
+        && scope[`break ${label}` as Symbol]?)
+      ? ```
+        ; to break the block `${label}`, write `break ${label} <value>` or \
+        `break ${label}`
+        -```
+      : "")
+
+    stop(`Cannot use $`${word}$` outside a loop${hint}.`, ?start)
+  }
+
+  // The state is whether there is a loop around the function which this is in.
+  walk({ node: program, scope: {} }, fn (item) {
+    const node    = item[@node]
+    const payload = node.payload
+    const scope   = item[@scope]
+
+    if (node.tag == @core.flan.ast.VarRef@1) {
+      check(node, [], item)
+    } else if ((node.tag == @core.flan.ast.Call@1)
+        && (payload[@target].tag == @core.flan.ast.VarRef@1)) {
+      const message = payload[@message]
+
+      check(
+        payload[@target],
+        ((message.tag == @core.flan.ast.Message@1)
+          ? message.payload[@args]
+          : []),
+        item)
+    } else if ((node.tag == @core.flan.ast.Function@1)
+        && (scope[LOOP_BREAK]? || scope[LOOP_CONTINUE]?)) {
+      return partsOf({
+        ...item, scope: scope.without(LOOP_BREAK, LOOP_CONTINUE), state: true
+      })
+    }
+
+    return partsOf(item)
+  })
+}
+
+---
+Checks that nothing gives a value where no one can use it: a result of a block
+which is a statement, or one which a `break` takes out of one.
+
+* args:
+  * program: The program's node.
+---
+export fn checkResults(program :: Pickle) :: void {
+  // Gets what a block is the block of, by the name of its breaker: a record of
+  // what the text has for it, its `construct`, and a named one's `name`.
+  fn constructOf(breakerName :: ?Symbol) :: Record {
+    const text = breakerName? ? breakerName.string : ""
+
+    if (text == LOOP_BREAK.string) {
+      return { construct: @while }
+    } else if ((text == LOOP_CONTINUE.string) || (text == RETURN_BREAKER.string)
+        || !text.startsWithSeq("break ")) {
+      return { construct: @block }
+    }
+
+    return { construct: @named, name: shownName(text["break ".length..]) }
+  }
+
+  // Stops at the result of a block whose own is not used. The place is that of
+  // the innermost of the blocks which are one another's results.
+  fn failResult(item :: Record, discard :: Record) :: void {
+    const payload = item[@node].payload
+    const own     = (discard[@construct]?
+      ? discard
+      : constructOf(?payload[@breakerName]))
+    const what    = {
+      block:   "a block whose value is not used",
+      finally: "the `finally` of a `try`, whose value is never used",
+      if:      "an `if` whose value is not used",
+      named:   ```
+        `block ${own[@name] ?? ""}`, whose value is not used
+        -```,
+      try:     "a `try` whose value is not used",
+      while:   "the block of a `while`, whose value is never used"
+    }[own[@construct]]
+    const hint    = (discard[@isLast]
+      ? "; to give the function's result, use `return`"
+      : "")
+    let ?start = startOf(payload[@result], ?startOf(item[@node], ?item[@start]))
+    let ?at    = payload[@result]
+
+    while (at?) {
+      start = ?startOf(at, ?start)
+      at    = ?((at.tag == @core.flan.ast.Block@1)
+        ? at.payload[@result]
+        : void)
+    }
+
+    stop(`Cannot use a $`=>$` statement in ${what}${hint}.`, ?start)
+  }
+
+  // Stops at a call which breaks out of a block whose value is not used, with a
+  // value.
+  fn checkBreak(item :: Record) :: void {
+    const payload = item[@node].payload
+    const target  = payload[@target]
+    const message = payload[@message]
+    const isPlain = message.tag == @core.flan.ast.Message@1
+    const ?name   = isPlain ? message.payload[@name] : madeName(message)
+
+    if (!name? || (name != @break)
+        || (isPlain && (message.payload[@args].length == 0))
+        || (target.tag != @core.flan.ast.VarRef@1)
+        || ((item[@scope][target.payload[@name]] ?? true) :!=: @unused)) {
+      return
+    }
+
+    const own   = constructOf(target.payload[@name])
+    const shown = own[@name] ?? ""
+
+    stop(
+      {
+        block: """
+          Cannot break with a value out of a block whose value is not used.
+          -""",
+        named: ```
+          Cannot `break ${shown}` with a value out of `block ${shown}`, whose \
+          value is not used.
+          -```,
+        while: """
+          Cannot `break` with a value out of a `while` whose value is not used.
+          -"""
+      }[own[@construct]],
+      ?startOf(item[@node], ?item[@start]))
+  }
+
+  // Gets the items of what is in a block. A statement has a `discard`, a record
+  // of what `construct` the block is, if it is not to go by its own breaker,
+  // and whether the function's body ends with it, so that it `isLast`.
+  fn partsOfBlock(item :: Record, ?discard) :: Array {
+    const payload    = item[@node].payload
+    const statements = payload[@statements]
+    const ?name      = payload[@breakerName]
+    const shared     = sharedOf(item)
+    const declared   = declaredIn(item)
+    const isTurn     = name? && (name == LOOP_CONTINUE)
+    const last       = (((item[@isBody] ?? false) && !payload[@result]?)
+      ? statements.length - 1
+      : -1)
+    const scope      = ((discard? && name?)
+      ? { ...declared[@scope], (name): @unused }
+      : declared[@scope])
+
+    return [
+      ...declared[@items],
+      ...statements.map(fn (i, node) {
+        const isLast = i == last
+        const isIf   = node.tag == @core.flan.ast.If@1
+
+        return {
+          ...shared,
+          discard: { construct: ?((isTurn && isIf) ? @while : void), :isLast },
+          isBody:  (isLast && (node.tag == @core.flan.ast.Block@1)
+            && !node.payload[@breakerName]?),
+          :node,
+          :scope
+        }
+      }),
+      ...itemsOf([?payload[@result]], scope, shared)
+    ]
+  }
+
+  walk({ node: program, scope: {} }, fn (item) {
+    const node     = item[@node]
+    const tag      = node.tag
+    const payload  = node.payload
+    const ?discard = item[@discard]
+
+    // Gets what a part whose value is the node's own has for its `discard`.
+    fn within(construct :: Symbol) :: Record => (discard?
+      ? { discard: { :construct, ...discard } }
+      : {})
+
+    if (tag == @core.flan.ast.Block@1) {
+      if (discard? && payload[@result]?) {
+        failResult(item, discard)
+      }
+
+      return partsOfBlock(item, ?discard)
+    } else if (tag == @core.flan.ast.Call@1) {
+      checkBreak(item)
+    } else if (tag == @core.flan.ast.Function@1) {
+      // A constructor or a static one, the only member with no name, gives no
+      // value.
+      const isBody = !(item[@isMember] ?? false) || payload[@name]?
+
+      return partsOf(item).map(fn (-, part) => { ...part, :isBody })
+    } else if (tag == @core.flan.ast.If@1) {
+      const scope  = item[@scope]
+      const shared = sharedOf(item)
+
+      return [
+        ...itemsOf([payload[@test]], scope, shared),
+        ...itemsOf(
+          [payload[@then], ?payload[@else]], scope,
+          { ...shared, ...within(@if) })
+      ]
+    } else if (tag == @core.flan.ast.Loop@1) {
+      return partsOf(item).map(
+        fn (-, part) => { ...part, discard: { isLast: false } })
+    } else if (tag == @core.flan.ast.Try@1) {
+      const parts = partsOf(item)
+      const last  = payload[@finally]? ? parts.length - 1 : -1
+
+      return parts.map(fn (i, part) => {
+        ...part,
+        ...((i == last)
+          ? { discard: { construct: @finally, isLast: false } }
+          : within(@try))
+      })
+    }
+
+    return partsOf(item)
+  })
+}

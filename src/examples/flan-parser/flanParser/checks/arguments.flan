@@ -1,0 +1,209 @@
+---
+The check of the names of a constructor's arguments, which is made as each class
+is parsed.
+---
+
+import { markedMessage } from project:flanParser.checks.bindings
+import { initsOf } from project:flanParser.classes
+import { guardsOf, varRefNode } from project:flanParser.nodes
+import { shownName } from project:flanParser.problems
+import {
+  partsOf, startOf, USE_ORDER, walk, withNames
+} from project:flanParser.scopes
+import { ANONYMOUS_NAME } from project:flanParser.specialNames
+
+---
+Finds the first problem with the names of the arguments of a class's
+constructor. In the AST, the initializers of the class's variables are in the
+constructor's body, where such a name would be the argument. So the initializers
+and the guards of the variables may not use one, nor may the member classes as
+they are made. And an argument which is named like a variable must be one which
+may be assigned to it.
+
+* args:
+  * side: The side of the class's objects, as `newSide()` has it.
+* returns: A record of the `message` and of where the problem is, `start`; and
+  whether it `isUse`, one of those of what is marked `unused`. It is `void` if
+  there is none.
+---
+export fn argumentProblemOf(side :: Record) :: ?Record {
+  const ?body = side[@body].build()[0]
+
+  if (!body?) {
+    return
+  }
+
+  const vars  = side[@vars].build()
+  const args  = body[@node].payload[@args].filter(
+    fn (-, arg) => arg.payload[@name]?)
+  const inits = initsOf(side, args)
+  let ?found
+
+  // The variables other than the member classes, by name; the initializers, by
+  // name; and the names of the arguments, without those which have an
+  // initializer.
+  let varsByName = {}
+  let initNames  = {}
+  let argNames   = {}
+
+  fn note(message :: String, start :: Int, isUse :: ?Boolean) :: void {
+    found = found ?? { isUse: isUse ?? false, :message, :start }
+  }
+
+  vars.forEach(fn (-, var) {
+    if (!var.payload[@memberClass]?) {
+      varsByName = { ...varsByName, (var.payload[@name]): var.payload }
+    }
+  })
+  inits.forEach(fn (-, init) {
+    initNames = { ...initNames, (init.payload[@name]): init }
+  })
+  args.forEach(fn (-, arg) {
+    if (!initNames[arg.payload[@name]]?) {
+      argNames = { ...argNames, (arg.payload[@name]): true }
+    }
+  })
+
+  vars.forEach(fn (-, var) {
+    const ?guard = var.payload[@guard]
+
+    if (!guard? || !argNames[guard.payload[@name]]?) {
+      return
+    }
+
+    const name  = guard.payload[@name]
+    const shown = shownName(name.string)
+
+    note(
+      (varsByName[name]?
+        ? ```
+          Cannot use instance variable `${shown}` in a guard: only the \
+          constructor assigns it.
+          -```
+        : ```
+          Cannot use `${shown}` in a guard: the constructor declares an \
+          argument of that name.
+          -```),
+      startOf(guard))
+  })
+
+  // Notes the uses of the arguments' names in some nodes, but for those which
+  // `messageOf` gives no message for.
+  fn noteUses(nodes :: Array, scope :: Record, messageOf :: Function) :: void {
+    nodes.forEach(fn (-, node) {
+      walk({ :node, :scope }, fn (item) {
+        const part    = item[@node]
+        const payload = part.payload
+        const parts   = partsOf(item, classFields: USE_ORDER)
+
+        if (part.tag == @core.flan.ast.VarSet@1) {
+          // The use of its variable comes after those in its expression.
+          const name = payload[@name].string
+
+          return [
+            ...parts, { ...item, node: varRefNode(name, ?payload[@span]) }
+          ]
+        } else if (part.tag == @core.flan.ast.VarRef@1) {
+          const name     = payload[@name]
+          const ?message = ((argNames[name]? && !item[@scope][name]?)
+            ? messageOf(name, shownName(name.string))
+            : void)
+
+          if (message?) {
+            note(message, startOf(part))
+          }
+        }
+
+        return parts
+      })
+    })
+  }
+
+  inits.forEach(fn (-, init) {
+    const expr     = init.payload[@expr]
+    const isMember = expr.tag == @core.flan.ast.Class@1
+    const shownOwn = shownName(init.payload[@name].string)
+    const where    = (isMember
+      ? `member class $`${shownOwn}$``
+      : "an instance variable's initializer")
+
+    noteUses([expr], {}, fn (name, shown) => ?(!varsByName[name]?
+      ? ```
+        Cannot use `${shown}` in ${where}: the constructor declares an \
+        argument of that name.
+        -```
+      : isMember ? void : ```
+        Cannot use instance variable `${shown}` in an initializer: only the \
+        constructor assigns it.
+        -```))
+
+    if (!isMember) {
+      return
+    }
+
+    // What runs as the member class is made, in which its own name and those of
+    // its static members are its own.
+    const own     = expr.payload
+    const ownName = { (own[@name] ?? ANONYMOUS_NAME): true }
+    const statics = [...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])]
+
+    fn messageOf(name, shown) :: ?String => ?(varsByName[name]?
+      ? ```
+        Cannot use instance variable `${shown}` as member class \
+        `${shownOwn}` is made: only the constructor assigns it.
+        -```
+      : void)
+
+    fn guardsOfAll(nodes :: ?Array) :: Array => [].concat(
+      ...(nodes ?? []).map(fn (-, node) => guardsOf(node)))
+
+    noteUses(
+      [
+        ...guardsOf(own[@instanceConstructor]),
+        ...guardsOfAll(?own[@instanceMethods]),
+        ...guardsOfAll(?own[@instanceFuncs])
+      ],
+      ownName, messageOf)
+    noteUses(
+      [
+        own[@superclass], own[@staticConstructor],
+        ...[].concat(...(own[@staticVars] ?? []).map(
+          fn (-, var) => [?var.payload[@guard]])),
+        ...guardsOfAll(?own[@staticMethods]),
+        ...guardsOfAll(?own[@staticFuncs])
+      ],
+      withNames(ownName, statics), messageOf)
+  })
+
+  args.forEach(fn (-, arg) {
+    const name  = arg.payload[@name]
+    const kind  = arg.payload[@kind]
+    const start = startOf(arg)
+    const ?var  = varsByName[name]
+    const shown = shownName(name.string)
+
+    if (!var?) {
+      return
+    } else if (((kind == @opt) || (kind == @optKeyword)) && !var[@opt]?) {
+      const word = var[@mutable]? ? "let" : "const"
+      const form = (var[@guard]?
+        ? `${shown} :: ?${shownName(var[@guard].payload[@name].string)}`
+        : `?${shown}`)
+
+      note(
+        ```
+          Cannot bind instance variable `${shown}` to an optional argument: \
+          declare it `${word} ${form}`.
+          -```,
+        start)
+    } else if (arg.payload[@unused]?) {
+      note(markedMessage(name), start, true)
+    } else if (var[@mutable]? && initNames[name]?) {
+      note(
+        `Cannot assign instance variable $`${shown}$` twice.`,
+        startOf(initNames[name]))
+    }
+  })
+
+  return ?found
+}

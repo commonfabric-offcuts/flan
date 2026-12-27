@@ -1,0 +1,362 @@
+---
+The reading of the parts of a function's doc comment which are about its
+arguments and its result.
+---
+
+import { BLANKS, END_CHAR, isAllOf, SPACE } from project:flanParser.characters
+import { Strings } from project:flanParser.lists
+import { shownName, stop, visible } from project:flanParser.problems
+
+---
+What the last part of a function's doc comment says of its arguments and its
+result: its `* args:` and `* returns:`.
+---
+export class DocParts {
+  // Where each line of the text starts.
+  const lines :: Array
+
+  // The entries of the arguments, if there is a `* args:`, each a record of its
+  // `text`, after its `* `, and the index of its `line`; and the indexes of the
+  // lines which begin the two.
+  let ?entries = void
+  let argsLine = 0
+  let ?returnsLine = void
+
+  ---
+  Reads the parts, and stops at what is wrong with them.
+
+  * args:
+    * lines: Where each line of the text starts.
+    * texts: The lines.
+    * first: The index of the line which begins the first part.
+  ---
+  constructor(lines :: Array, texts :: Strings, first :: Int) {
+    // How far a line goes in to belong to the latest entry or part which has
+    // text, if there is one.
+    let ?indentation
+
+    texts.forEach(fn (index, text) {
+      const spaces = blanksIn(text, SPACE)
+      const at     = lines[index]
+      const word   = partOf(text)
+
+      if ((index < first) || isAllOf(text, BLANKS)) {
+        return
+      } else if (word != "") {
+        const after = text[word.length + 3..]
+        const isArg = word == "args"
+
+        indentation = ?(isArg ? void : 2)
+
+        if ((entries? && isArg) || returnsLine?) {
+          stop(
+            `Unexpected $`* ${word}:$`; a doc comment has at most one${
+              isArg ? ", before any `* returns:`" : ""}.`,
+            at + 2)
+        } else if (isArg && !isAllOf(after, BLANKS)) {
+          stop(
+            """
+              Expected a line break after `* args:`; each argument's entry \
+              goes on a line of its own after it.
+              -""",
+            at + (text.length - after.length) + blanksIn(after, BLANKS))
+        } else if (isArg) {
+          entries  = []
+          argsLine = index
+        } else if (isAllOf(after, BLANKS)) {
+          stop("Expected text after `* returns:`.", at + text.length)
+        } else {
+          returnsLine = index
+        }
+      } else if (entries? && !returnsLine? && (spaces == 2)
+          && text[2..].startsWithSeq("* ")) {
+        entries     = [...entries, { line: index, text: text[4..] }]
+        indentation = 4
+      } else if (indentation? && (spaces >= indentation)) {
+        return
+      } else if ((text[spaces] ?? END_CHAR) == #char("\t")) {
+        stop(
+          """
+            Cannot indent a line of a doc comment's `* args:` or `* returns:` \
+            section with a tab; indent it with spaces.
+            -""",
+          at + spaces)
+      } else if (spaces == 0) {
+        stop(
+          """
+            Unexpected text after a doc comment's `* args:` or `* returns:` \
+            section, which ends the doc comment.
+            -""",
+          at)
+      } else if (returnsLine?) {
+        stop(
+          """
+            A line of the text of `* returns:` must be indented by at least \
+            two spaces.
+            -""",
+          at)
+      } else {
+        const more = (indentation?
+          ? ", or a line of an entry's text, indented by four"
+          : "")
+
+        stop(
+          ```
+            Expected an entry of `* args:`, `* <name>: <text>` indented by two \
+            spaces${more}.
+            -```,
+          at + spaces)
+      }
+    })
+  }
+
+  ---
+  Stops if the entries are not those of a function's arguments, in order.
+
+  * args:
+    * args: The nodes of the arguments, each an `Arg`.
+  ---
+  public checkArgs(args :: Array) :: void {
+    if (!entries?) {
+      return
+    }
+
+    const named = args.filter(fn (-, arg) => arg.payload[@name]?)
+    const names = named.map(
+      fn (-, arg) => shownName(arg.payload[@name].string))
+
+    if (names.length == 0) {
+      stop(
+        """
+          Cannot use `* args:` in the doc comment of a function with no \
+          argument which binds a name.
+          -""",
+        lines[argsLine] + 2)
+    }
+
+    entries.forEach(fn (i, entry) {
+      const ?name = names[i]
+      const text  = entry[@text]
+      const at    = lines[entry[@line]]
+
+      if (!name?) {
+        stop(
+          ```
+            Unexpected entry `${visible(entryName(text))}` in `* args:`; the \
+            function's last argument is `${names[names.length - 1]}`.
+            -```,
+          at + 4)
+      } else if (!text.startsWithSeq(`${name}:`)) {
+        failEntry(named[i], names, i, entry)
+      } else if (isAllOf(text[name.length + 1..], BLANKS)) {
+        stop(`Expected text after $`${name}:$` in $`* args:$`.`,
+          at + 4 + text.length)
+      }
+    })
+
+    if (entries.length < names.length) {
+      stop(
+        ```
+          A doc comment's `* args:` must list every argument; it has no entry \
+          for `${names[entries.length]}`.
+          -```,
+        lines[argsLine] + 2)
+    }
+  }
+
+  ---
+  Stops at an entry which is not that of the argument whose place it is in.
+
+  * args:
+    * arg: The argument's node.
+    * names: The names of all of the arguments, as entries write them.
+    * i: The index of the argument and the entry.
+    * entry: The entry.
+  ---
+  fn failEntry(
+    arg   :: Pickle,
+    names :: Strings,
+    i     :: Int,
+    entry :: Record
+  ) :: void {
+    const name    = names[i]
+    const text    = entry[@text]
+    const at      = lines[entry[@line]]
+    const written = text[blanksIn(text, BLANKS)..]
+    const ?after  = written[name.length]
+
+    if (written.startsWithSeq(name) && (!after?
+        || { "\t": true, " ": true, ":": true }[after as Symbol]?)) {
+      stop(
+        ```
+          The entry of `${name}` in `* args:` must be written \
+          `* ${name}: <text>`, with the name right after the `* ` and the `:` \
+          right after the name.
+          -```,
+        at + 2)
+    }
+
+    const got    = entryName(text)
+    const shown  = visible(got)
+    const ?key   = arg.payload[@key]
+    const ?gotAt = names.locate(got)
+    const how    = (((got != name) && (got[prefixLength(got)..] == name))
+      ? `, by its name alone; got $`${shown}$`.`
+      : (key? && (got == key.string))
+        ? `, by the name it binds, not its keyword; got $`${shown}$`.`
+        : `; got $`${shown}$`${
+          gotAt?
+            ? ((gotAt > i)
+              ? ", which comes after it"
+              : ", which has an entry already")
+            : ""}.`)
+
+    stop(`Expected the argument $`${name}$` in $`* args:$`${how}`, at + 4)
+  }
+
+  ---
+  Stops if there is a `* returns:`, for a function which never has a result.
+
+  * args:
+    * what: What the function is.
+  ---
+  public checkReturns(what :: String) :: void {
+    if (returnsLine?) {
+      stop(
+        `Cannot use $`* returns:$` in the doc comment of ${
+          what}, which always produces $`void$`.`,
+        lines[returnsLine] + 2)
+    }
+  }
+}
+
+---
+Reads the parts of a doc comment which are about a function's arguments and its
+result, and stops at what is wrong with them.
+
+* args:
+  * token: The doc comment's token.
+* returns: The parts, or `void` if it has none.
+---
+export fn docPartsOf(token :: Record) :: ?DocParts {
+  const doc    = token[@value]
+  const texts  = doc[@text].split("\n")
+  let ?fence   = void
+  let ?first   = void
+
+  // What looks like a part in a block of code is not one.
+  texts.forEach(fn (i, text) {
+    const spaces = blanksIn(text, SPACE)
+    const mark   = text[spaces] ?? END_CHAR
+    let end      = spaces
+
+    while ((end < text.length) && (text[end] == mark)) {
+      end += 1
+    }
+
+    const isFence = (((mark == #char("`")) || (mark == #char("~")))
+      && (spaces <= 3) && ((end - spaces) >= 3))
+
+    if (fence? && isFence && (mark == fence[@mark])
+        && ((end - spaces) >= fence[@length])
+        && isAllOf(text[end..], BLANKS)) {
+      fence = ?void
+    } else if (!fence? && isFence) {
+      fence = { length: end - spaces, :mark }
+    } else if (!fence? && !first? && (partOf(text) != "")) {
+      first = i
+    }
+  })
+
+  // The last line's newline has nothing after it.
+  return ?(first?
+    ? new DocParts(doc[@lines], texts[..!texts.length - 1], first)
+    : void)
+}
+
+---
+Counts the characters which some text begins with of those of a set.
+
+* args:
+  * text: The text.
+  * set: The characters, as the keys of a record.
+* returns: How many there are.
+---
+fn blanksIn(text :: String, set :: Record) :: Int {
+  let i = 0
+
+  while ((i < text.length) && set[text[i] as Symbol]?) {
+    i += 1
+  }
+
+  return i
+}
+
+---
+Gets the word which begins a part of a function's doc comment.
+
+* args:
+  * text: A line of the doc comment.
+* returns: The word, `args` or `returns`, or the empty string if the line begins
+  neither part.
+---
+fn partOf(text :: String) :: String => (text.startsWithSeq("* args:")
+  ? "args"
+  : text.startsWithSeq("* returns:") ? "returns" : "")
+
+---
+Counts the characters of the marks which an argument's declaration has before
+its name, where an entry of a doc comment has them.
+
+* args:
+  * text: The entry's text.
+* returns: How many there are, with the blanks after them.
+---
+fn prefixLength(text :: String) :: Int {
+  const mark = (text.startsWithSeq("...:")
+    ? 4
+    : text.startsWithSeq("...")
+      ? 3
+      : text.startsWithSeq(":?")
+        ? 2
+        : (text.startsWith(#char(":")) || text.startsWith(#char("?"))) ? 1 : 0)
+
+  return (mark == 0) ? 0 : mark + blanksIn(text[mark..], BLANKS)
+}
+
+---
+Gets the name which an entry of a doc comment is written with, and what it has
+before the name.
+
+* args:
+  * text: The entry's text.
+* returns: The name.
+---
+fn entryName(text :: String) :: String {
+  const written = text[blanksIn(text, BLANKS)..]
+  const nameAt  = prefixLength(written)
+  const ends    = { "\t": true, " ": true, ":": true }
+  let end       = nameAt
+
+  if (written[nameAt..].startsWithSeq("#ident")) {
+    // It goes on through the `)`, if it is well-formed.
+    const ?quote = written.locate(#char("\""), from: nameAt)
+    let i        = (quote ?? written.length) + 1
+
+    while ((i < written.length) && (written[i] != #char("\""))) {
+      i += (written[i] == #char("\\")) ? 2 : 1
+    }
+
+    i += 1 + blanksIn(written[i + 1..], BLANKS)
+
+    if ((written[i] ?? END_CHAR) == #char(")")) {
+      return written[..i]
+    }
+  }
+
+  while ((end < written.length) && !ends[written[end] as Symbol]?) {
+    end += 1
+  }
+
+  return written[..!end]
+}

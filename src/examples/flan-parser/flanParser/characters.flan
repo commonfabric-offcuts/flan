@@ -1,0 +1,61 @@
+---
+The characters which more than one part of the parser looks for, each set of
+them the keys of a record, and the test of a text against one.
+---
+
+---
+The letters and `_`, which begin an identifier, as the keys of a record.
+---
+export const LETTERS = intrinsics.record(
+  ...[].concat(
+    ...[..."_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(
+      fn (-, c) => [c as Symbol, true])
+  )
+)
+
+---
+The decimal digits, as the keys of a record.
+---
+export const DIGITS = {
+  "0": true, "1": true, "2": true, "3": true, "4": true,
+  "5": true, "6": true, "7": true, "8": true, "9": true
+}
+
+---
+The characters which go on with a word, as the keys of a record.
+---
+export const WORD_CHARS = { ...LETTERS, ...DIGITS }
+
+---
+The characters of which a line's indentation is made, as the keys of a record.
+---
+export const BLANKS = { "\t": true, " ": true }
+
+---
+The space, by itself, likewise.
+---
+export const SPACE = { " ": true }
+
+---
+What stands for the character at the end of a text. A text may have one of its
+own, so where that matters, it is the position which tells.
+---
+export const END_CHAR = #char(0)
+
+---
+Tells whether each character of some text is one of some.
+
+* args:
+  * text: The text.
+  * set: The characters, as the keys of a record.
+* returns: Whether each is.
+---
+export fn isAllOf(text :: String, set :: Record) :: Boolean {
+  let i = 0
+
+  while ((i < text.length) && set[text[i] as Symbol]?) {
+    i += 1
+  }
+
+  return i == text.length
+}

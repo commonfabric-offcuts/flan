@@ -1,6 +1,6 @@
 ---
-A comparison of the parser of `flanParser.flan`, which is beside this program,
-with the built-in one. It parses each file it is given with both, and says
+A comparison of the parser of the module `flanParser`, which is beside this
+program, with the built-in one. It parses each file it is given with both, and says
 whether they give the same AST, and if not, where the two first differ:
 
     flan compareParsers.flan [--form=<form>] [--item-name=<name>]
@@ -31,10 +31,13 @@ It exits with the status `1` if there are any `different`, `accepted`, or
 `refused otherwise`.
 ---
 
+project { root: "." }
+
 import { flanCode, string } from core:dataFormats
 import { messageOf } from core:errors
 import { oneOf } from core:guards
-import { parse } from core:options
+import { parse: parseOptions } from core:options
+import { parse } from project:flanParser
 
 ---
 The description of the command line's options.
@@ -199,17 +202,15 @@ fn firstDifference(a, b) :: ?Record {
 }
 
 ---
-Parses a text with one of the parsers.
+Makes an AST with one of the parsers.
 
 * args:
-  * parser: The parser, which has the method `parse()`.
-  * text: The text.
-  * keywords: The keyword arguments of `parse()`.
+  * make: Makes it.
 * returns: The `ast`, in a record; or, if there is none, the `error`.
 ---
-fn parsed(parser, text :: String, keywords :: Record) :: Record {
+fn parsed(make :: Function) :: Record {
   try {
-    return { ast: parser.parse(text, ...: keywords) }
+    return { ast: make() }
   } catch (error) {
     return { :error }
   }
@@ -246,20 +247,15 @@ fn note(end :: End, name :: String, why :: ?String) :: void {
 Compares what the parsers make of a text.
 
 * args:
-  * parser: The parser here.
   * text: The text.
   * keywords: The keyword arguments of `parse()`.
 * returns: The end it came to, with `why` if there is more to say.
 ---
-fn compare(
-  parser,
-  text     :: String,
-  keywords :: Record
-) :: Record {
-  const ours   = parsed(parser, text, keywords)
+fn compare(text :: String, keywords :: Record) :: Record {
+  const ours   = parsed(fn () => parse(text, ...: keywords))
   const ?error = ours[@error]
   const ?tag   = error? ? error.problem.tag : void
-  const theirs = parsed(flanCode, text, keywords)
+  const theirs = parsed(fn () => flanCode.parse(text, ...: keywords))
 
   if (theirs[@error]?) {
     if (ours[@ast]?) {
@@ -296,18 +292,16 @@ fn compare(
 Compares each expression of a program.
 
 * args:
-  * parser: The parser here.
   * name: What to call the program.
   * text: Its text.
   * keywords: The keyword arguments of `parse()`.
 ---
 fn comparePieces(
-  parser,
   name     :: String,
   text     :: String,
   keywords :: Record
 ) :: void {
-  const whole = parsed(flanCode, text, keywords)
+  const whole = parsed(fn () => flanCode.parse(text, ...: keywords))
 
   if (whole[@error]?) {
     note(@refused, name)
@@ -335,7 +329,7 @@ fn comparePieces(
         const start  = span[@start]
         const piece  = chars[start..!start + span[@length]] as String
         const result = compare(
-          parser, `(${piece})`, { form: @expression, path: name })
+          `(${piece})`, { form: @expression, path: name })
         const end    = result[@end]
 
         // A span which the built-in parser refuses may also be no expression,
@@ -365,7 +359,7 @@ fn comparePieces(
   }
 }
 
-const given    = parse(options, args)
+const given    = parseOptions(options, args)
 const form     = given[@options][@form] ?? "program"
 const keywords = {
   form:     forms[form],
@@ -375,24 +369,16 @@ const keywords = {
   prelude:  ?given[@options][@prelude]
 }
 
-// The parser is a program beside this one, and not a module, so it runs in a vat
-// of its own, and this one has its face.
-const ownPath    = argv[argv.length - args.length - 1]
-const directory  = ownPath[..!(ownPath.locateLast(#char("/")) ?? -1) + 1]
-const parserPath = `${directory}flanParser.flan`
-const parser     = vats.make(
-  flanCode.parse(readFile(parserPath), path: parserPath), grant: {}).init()
-
 given[@args].forEach(fn (-, path) {
   const text = readFile(path)
   const all  = { ...keywords, :path }
 
   if (given[@options][@pieces]?) {
-    comparePieces(parser, path, text, all)
+    comparePieces(path, text, all)
     return
   }
 
-  const result = compare(parser, text, all)
+  const result = compare(text, all)
 
   note(result[@end], path, result[@why])
 })

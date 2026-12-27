@@ -1,0 +1,73 @@
+---
+The lists which the parser gathers things into, the guards for lists of one
+kind of thing, and the joining of strings.
+---
+
+import { arrayOf } from core:guards
+
+---
+How long a stretch a `ListBuilder` gathers before it sets it aside.
+---
+const STRETCH_LENGTH = 32
+
+---
+An array of records, such as tokens.
+---
+export const Records = arrayOf(Record)
+
+---
+An array of strings.
+---
+export const Strings = arrayOf(String)
+
+---
+A list which is added to an item at a time. An array is made anew for each
+change, so adding to a long one takes time in proportion to its length. This one
+gathers short stretches, and joins them at the end.
+---
+export class ListBuilder {
+  let stretches = []
+  let latest = []
+
+  ---
+  Adds an item.
+
+  * args:
+    * item: The item.
+  ---
+  public add(item) :: void {
+    latest = [...latest, item]
+
+    if (latest.length == STRETCH_LENGTH) {
+      stretches = [...stretches, latest]
+      latest    = []
+    }
+  }
+
+  ---
+  Adds the items of a list.
+
+  * args:
+    * items: The items.
+  ---
+  public addAll(items :: Array) :: void {
+    items.forEach(fn (-, item) { this.add(item) })
+  }
+
+  ---
+  Gives the list.
+
+  * returns: The items, in order.
+  ---
+  public build() :: Array => [].concat(...stretches, latest)
+}
+
+---
+Joins strings.
+
+* args:
+  * strings: The strings.
+* returns: The one string.
+---
+export fn joined(strings :: Strings) :: String => (
+  `${strings, array: { sep: "" }}`)

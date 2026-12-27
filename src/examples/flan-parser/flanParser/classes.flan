@@ -1,0 +1,296 @@
+---
+What a class is made into, once its members are read: its `Class` node, with the
+constructors which its text does not write out.
+---
+
+import { plainBlockNode } from project:flanParser.desugaring
+import { ListBuilder } from project:flanParser.lists
+import { literalNode, orVoid, varRefNode } from project:flanParser.nodes
+import { withNames } from project:flanParser.scopes
+import { spanOfAll } from project:flanParser.spans
+import { RETURN_BREAKER } from project:flanParser.specialNames
+
+---
+The base of the name of the argument which stands for a constructor's argument
+named like an instance variable, before that name; and those of the arguments of
+the constructor of a class which has none in the text. Like `OPT_VALUE_NAME`,
+each has a space in it.
+---
+const CONSTRUCTOR_NAMES = {
+  arg: "arg ", args: "new args", keywords: "new keywords"
+}
+
+---
+Makes one side of a class, its objects' or its static one, with nothing in it
+yet. It is a record of lists, each a `ListBuilder`:
+
+* `vars`: The variables, each a `ClassVar`, the member classes among them.
+* `inits`: The assignments of their initializers, each a `VarSet`.
+* `voids`: The names of the variables which start as `void` without the text
+  saying so, unless a constructor's argument has the name.
+* `methods` and `funcs`: The methods and the helper functions.
+* `finals`: The names of the methods which are `final`.
+* `body`: What the text has of the side's constructor, if anything: a record of
+  the `node` of a `constructor`, and whether it `callsSuper`; or of the `block`
+  of a `static`, and its `span`.
+
+* returns: The side.
+---
+export fn newSide() :: Record => {
+  body:    new ListBuilder(),
+  finals:  new ListBuilder(),
+  funcs:   new ListBuilder(),
+  inits:   new ListBuilder(),
+  methods: new ListBuilder(),
+  vars:    new ListBuilder(),
+  voids:   new ListBuilder()
+}
+
+---
+Makes a function which the text does not write as one: a constructor, of a
+class's objects or of its static side.
+
+* args:
+  * expr: Its body's node.
+  * args: The nodes of its arguments.
+  * isOpt: Whether its body may produce no value.
+  * span: Its span, if it has one.
+* returns: The node.
+---
+fn constructorNode(
+  expr  :: Pickle,
+  args  :: Array,
+  isOpt :: Boolean,
+  span  :: ?Record
+) :: Pickle => #core.flan.ast.Function@1 {
+  :args, :expr, resultOpt: ?(isOpt ? true : void), :?span
+}
+
+---
+Makes a call of the constructor of a class's superclass which the text does not
+write.
+
+* args:
+  * args: The node of its arguments, an array's.
+  * keywords: The node of its keyword arguments, if it has any.
+* returns: The node, a `SuperConstruct`.
+---
+fn superNode(args :: Pickle, keywords :: ?Pickle) :: Pickle => (
+  #core.flan.ast.SuperConstruct@1 { :args, :?keywords })
+
+---
+Makes the constructor of the objects of a class which has none in the text. It
+assigns the variables with initializers, and then passes all it is given on to
+the superclass's.
+
+* args:
+  * inits: The initializers' assignments.
+  * span: The class's span.
+  * freshName: A function which gives a name which the text does not write.
+* returns: The node.
+---
+fn passingConstructorNode(
+  inits     :: Array,
+  span      :: Record,
+  freshName :: Function
+) :: Pickle {
+  const args     = freshName(CONSTRUCTOR_NAMES[@args])
+  const keywords = freshName(CONSTRUCTOR_NAMES[@keywords])
+  const passing  = plainBlockNode(
+    [superNode(varRefNode(args), varRefNode(keywords))])
+  const expr     = ((inits.length == 0)
+    ? passing
+    : #core.flan.ast.Block@1 {
+      result:     passing,
+      resultOpt:  true,
+      span:       spanOfAll(inits),
+      statements: inits
+    })
+
+  return constructorNode(
+    expr,
+    [
+      #core.flan.ast.Arg@1 { kind: @rest, name: args as Symbol },
+      #core.flan.ast.Arg@1 { kind: @keywordRest, name: keywords as Symbol }
+    ],
+    true,
+    span)
+}
+
+---
+Gets the assignments of the initializers of a class's variables, but for those
+which are `void` without the text saying so and which an argument of the
+constructor assigns.
+
+* args:
+  * side: The side of the class's objects, as `newSide()` has it.
+  * args: The nodes of the constructor's arguments.
+* returns: The nodes.
+---
+export fn initsOf(side :: Record, args :: Array) :: Array {
+  const voids    = side[@voids].build()
+  const argNames = withNames({}, args)
+
+  return side[@inits].build().filter(fn (-, init) {
+    const name = init.payload[@name]
+
+    return !(argNames[name]? && voids.locate(name)?)
+  })
+}
+
+---
+Makes the constructor of a class's objects. It assigns the variables which the
+constructor's arguments are named like, and then those with initializers, and
+then does what the text's own constructor does.
+
+* args:
+  * side: The class's side, as `newSide()` has it.
+  * span: The class's span.
+  * freshName: A function which gives a name which the text does not write.
+* returns: The node.
+---
+fn instanceConstructorNode(
+  side      :: Record,
+  span      :: Record,
+  freshName :: Function
+) :: Pickle {
+  const ?body = side[@body].build()[0]
+
+  if (!body?) {
+    return passingConstructorNode(side[@inits].build(), span, freshName)
+  }
+
+  const own  = body[@node].payload
+  const sets = new ListBuilder()
+
+  // The names of the variables which an argument may assign, as the keys of a
+  // record.
+  let varNames = {}
+
+  side[@vars].build().forEach(fn (-, var) {
+    if (!var.payload[@memberClass]?) {
+      varNames = { ...varNames, (var.payload[@name]): true }
+    }
+  })
+
+  const args = own[@args].map(fn (-, arg) {
+    const ?name = arg.payload[@name]
+
+    if (!name? || !varNames[name]?) {
+      return arg
+    }
+
+    const newName = freshName(`${CONSTRUCTOR_NAMES[@arg]}${name.string}`)
+    const kind    = arg.payload[@kind]
+    const isOpt   = (kind == @opt) || (kind == @optKeyword)
+
+    sets.add(#core.flan.ast.VarSet@1 {
+      expr: varRefNode(newName), :name, opt: ?(isOpt ? true : void)
+    })
+    return #core.flan.ast.Arg@1 {
+      ...arg.payload.without(@unused), name: newName as Symbol
+    }
+  })
+
+  const statements = [...sets.build(), ...initsOf(side, own[@args])]
+  const ownIsOpt   = own[@resultOpt]?
+  const isOpt      = ownIsOpt || !body[@callsSuper]
+  const inner      = (body[@callsSuper]
+    ? own[@expr]
+    : #core.flan.ast.Block@1 {
+      result:     own[@expr],
+      resultOpt:  ?(ownIsOpt ? true : void),
+      span:       own[@span],
+      statements: [superNode(literalNode([]))]
+    })
+
+  if (statements.length == 0) {
+    return constructorNode(inner, args, isOpt, own[@span])
+  }
+
+  return constructorNode(
+    #core.flan.ast.Block@1 {
+      result:    inner,
+      resultOpt: ?(isOpt ? true : void),
+      span:      own[@span],
+      :statements
+    },
+    args,
+    true,
+    own[@span])
+}
+
+---
+Makes the block which the body of a function, or a static block, is in where it
+has a `return`, which ends that block.
+
+* args:
+  * body: The body's node.
+* returns: The block's node.
+---
+export fn returnBlockNode(body :: Pickle) :: Pickle => #core.flan.ast.Block@1 {
+  breakerName: RETURN_BREAKER,
+  result:      body,
+  resultOpt:   true,
+  span:        body.payload[@span],
+  statements:  []
+}
+
+---
+Makes the constructor of a class's static side. It assigns the variables with
+initializers, and then does what the text's static block does.
+
+* args:
+  * side: The class's side, as `newSide()` has it.
+* returns: The node.
+---
+fn staticConstructorNode(side :: Record) :: Pickle {
+  const ?body = side[@body].build()[0]
+  const inits = side[@inits].build()
+  const ?span = body? ? body[@span] : spanOfAll(inits)
+
+  return constructorNode(
+    #core.flan.ast.Block@1 {
+      result:     ?(body? ? body[@block] : void),
+      resultOpt:  ?(body? ? true : void),
+      :?span,
+      statements: inits
+    },
+    [],
+    true,
+    ?span)
+}
+
+---
+Makes a class.
+
+* args:
+  * identity: The fields which say what class it is: its `name`, `superclass`,
+    and so on, and its `span`.
+  * sides: Its members, as `Parser`'s `parseMembers()` gives them.
+  * freshName: A function which gives a name which the text does not write.
+* returns: The node.
+---
+export fn classNode(
+  identity  :: Record,
+  sides     :: Record,
+  freshName :: Function
+) :: Pickle {
+  const objects = sides[@instance]
+  const own     = sides[@static]
+
+  return #core.flan.ast.Class@1 {
+    ...identity,
+    finalMethodNames:       ?orVoid(objects[@finals].build()),
+    instanceConstructor:    instanceConstructorNode(
+      objects, identity[@span], freshName),
+    instanceFuncs:          ?orVoid(objects[@funcs].build()),
+    instanceMethods:        ?orVoid(objects[@methods].build()),
+    instanceVars:           ?orVoid(objects[@vars].build()),
+    staticConstructor:      staticConstructorNode(own),
+    staticFinalMethodNames: ?orVoid(own[@finals].build()),
+    staticFuncs:            ?orVoid(own[@funcs].build()),
+    staticMethods:          ?orVoid(own[@methods].build()),
+    staticVars:             ?orVoid(own[@vars].build())
+  }
+}

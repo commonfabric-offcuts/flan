@@ -1,0 +1,116 @@
+---
+What an identifier is, a reserved word, and a tag which is written without
+quotes, and how long each may be.
+---
+
+import {
+  DIGITS, isAllOf, LETTERS, WORD_CHARS
+} from project:flanParser.characters
+
+---
+The words which are values, by their text.
+---
+export const VALUE_WORDS = {
+  false:     false,
+  infinity:  infinity,
+  nan:       nan,
+  null:      null,
+  true:      true,
+  undefined: undefined
+}
+
+---
+The reserved words which begin a form which is a whole expression, and an
+operand only in parentheses: the keys of a record.
+---
+export const FORM_WORDS = {
+  block: true, break: true, class: true, continue: true, final: true, fn: true,
+  if: true, return: true, throw: true, try: true, while: true
+}
+
+---
+The other reserved words, as the keys of a record.
+---
+const OTHER_WORDS = {
+  as: true, breaker: true, catch: true, const: true, delete: true, else: true,
+  export: true, extends: true, finally: true, hole: true, import: true,
+  instanceof: true, let: true, new: true, project: true, public: true,
+  static: true, super: true, this: true, unused: true, void: true
+}
+
+---
+The most components which an unquoted tag may have.
+---
+const MAX_TAG_COMPONENTS = 10
+
+---
+The most digits which the version of an unquoted tag may have.
+---
+const MAX_VERSION_DIGITS = 10
+
+---
+The most characters which an identifier may have.
+---
+export const MAX_IDENTIFIER_LENGTH = 100
+
+---
+The most code points which a symbol may have.
+---
+export const MAX_SYMBOL_LENGTH = 1024
+
+---
+Tells whether text is an identifier.
+
+* args:
+  * text: The text.
+* returns: Whether it is one.
+---
+export fn isIdentifier(text :: String) :: Boolean => (
+  (text != "") && (text.length <= MAX_IDENTIFIER_LENGTH)
+    && LETTERS[text[0] as Symbol]? && isAllOf(text, WORD_CHARS))
+
+---
+Tells whether a word is reserved.
+
+* args:
+  * word: The word.
+* returns: Whether it is.
+---
+export fn isReserved(word :: String) :: Boolean => (
+  VALUE_WORDS[word]? || FORM_WORDS[word]? || OTHER_WORDS[word]?
+    || OTHER_WORDS[word]?)
+
+---
+Tells whether text is a whole number with no leading zero.
+
+* args:
+  * text: The text.
+* returns: Whether it is one.
+---
+export fn isMinimalWhole(text :: String) :: Boolean => (
+  (text != "") && isAllOf(text, DIGITS)
+    && ((text == "0") || (text[0] != #char("0"))))
+
+---
+Finds what kind of tag text is, of those which are written without quotes.
+
+* args:
+  * text: The text.
+* returns: A record of whether it has a prefix, `isPrefixed`, and a version,
+  `isVersioned`; or `void` if it is no such tag.
+---
+export fn tagShapeOf(text :: String) :: ?Record {
+  const parts      = text.split("@")
+  const components = parts[0].split(".")
+  const ?version   = parts[1]
+
+  if ((parts.length > 2) || (components.length > MAX_TAG_COMPONENTS)
+      || (components.filter(fn (-, c) => !isIdentifier(c)).length != 0)) {
+    return
+  } else if (version? && !(isMinimalWhole(version) && (version != "0")
+      && (version.length <= MAX_VERSION_DIGITS))) {
+    return
+  }
+
+  return { isPrefixed: components.length > 1, isVersioned: version? }
+}
