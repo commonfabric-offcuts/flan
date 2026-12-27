@@ -2,7 +2,7 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-The least thing which has identity: a sequence number, which is its identity,
+An identity and nothing more. It has a sequence number, which is its identity,
 and possibly a name.
 
 A program makes one with [`intrinsics.iota()`](./Intrinsics.flan#iota), where it
@@ -28,8 +28,8 @@ The `iota` of a [built-in
 object](../../../../../docs/flan/grant.md) has
 a name, which is the object's: the name a vat's grant holds the object under
 (`stdout`, `stdin`, and so on). An `iota` that a program makes has none. A name
-says what an `iota` is the `iota` of, and is no part of its identity: it has no
-bearing on equality or on
+states what an `iota` is the `iota` of. It is not part of the identity, and has
+no effect on equality or on
 [hashing](../../../../../docs/formats/hashing.md#the-flan-algorithm).
 
 ```console
@@ -45,10 +45,10 @@ true
 
 ## Making one
 
-[`intrinsics.iota()`](./Intrinsics.flan#iota) makes an `iota`, with the next
-sequence number of the [vat](../../../../../docs/flan/vats.md)
-it is evaluated in, as making an object there takes one, and is the one method
-which makes an `iota` alone. Each vat has an [intrinsics
+[`intrinsics.iota()`](./Intrinsics.flan#iota) makes an `iota`, which takes the
+next sequence number of the [vat](../../../../../docs/flan/vats.md) it is
+evaluated in, as an object made there does. It is the only method which makes an
+`iota` by itself, and not an object which has one. Each vat has an [intrinsics
 object](./Intrinsics.flan) of its own, which makes the vat's `iota`s, and which
 every program has as `intrinsics` without importing it.
 
@@ -147,13 +147,14 @@ with no grant.
 Each of these takes the vat's next number:
 
 * An `iota` which `intrinsics.iota()` makes.
-* A function, as its expression is evaluated, or, for a function statement, as
-  the run of adjacent function and class statements which it is in is reached,
+* A function, as its expression is evaluated. For a function statement, that is
+  as the program reaches the run of adjacent function and class statements which
+  it is in, whose functions and classes are numbered in the order of the text.
+* A class, and then its metaclass, likewise. Each of its static helper functions
+  takes a number as the class is
+  [initialized](../../../../../docs/flan/initialization.md#class-initialization):
+  those of its topmost superclass's part first, and its own last, each class's
   in the order of the text.
-* A class, and then its metaclass, likewise. As the class is
-  [initialized](../../../../../docs/flan/initialization.md#class-initialization),
-  so does each of its static helper functions: those of its topmost superclass's
-  part first, and its own last, each class's in the order of the text.
 * An object of a class which a program defines, and then each of its helper
   functions, those of its topmost class's part first, each class's in the order
   of the text, before any of its construction runs.
@@ -167,12 +168,13 @@ Each of these takes the vat's next number:
   which is made with it, the cause is next.
 * An object which a built-in makes and gives the program, such as a stream which
   `fileSystem` opens, a guard, or a `Vat`, as it is made.
-* What an object or `iota` of another vat is in this one, as it [crosses into
-  it](../../../../../docs/flan/vats.md#what-crosses): the arguments of
-  the vat's `init` or of a call, the positional ones in order and then the
-  keyword ones in the order of their keywords, or a result, each depth first, as
-  a grant is. An `Error` is before the objects in its problem, its cause, and
-  those in its stack, in that order.
+* What stands in this vat for an object or `iota` of another one, as that
+  [crosses into it](../../../../../docs/flan/vats.md#what-crosses), in the
+  arguments of the vat's `init` or of a call, or in a result. The positional
+  arguments are first, in order, and then the keyword ones, in the order of
+  their keywords. Each argument or result is numbered depth first, as a grant
+  is. An `Error` is before the objects in its problem, its cause, and those in
+  its stack, in that order.
 
 Nothing else takes a number. An object which no program can reach has none to
 observe: the functions which are a class's methods and constructors, a breaker
@@ -194,9 +196,9 @@ $ flan
 
 ### The system's own
 
-What the system has the same in every vat is numbered below `0`, in the order of
-its **unique names** (by code point, as a record's keys are), so that the last
-is `-1`. That is everything which a `core:`
+What every vat has the same from the system is numbered below `0`, in the order
+of its **unique names** (by code point, as a record's keys are), so that the
+last is `-1`. That is everything which a `core:`
 [source](../../../../../docs/flan/imports.md) exports and which has an
 `iota` (a class, a function, a data format, and `core:intrinsics`' standard
 set), and each built-in class's metaclass.
@@ -207,11 +209,11 @@ set), and each built-in class's metaclass.
 * A metaclass's is its class's, and then `.class`: `core:base.Int.class`.
 * A vat made of a [top-level
   program](../../../../../docs/flan/vats.md#top-level-programs), as
-  `fvi`'s is, has four things more, which no source exports, so their names have
-  a space in place of one. They sort last, and so are `-4` through `-1`:
-  `vat emit`, the emit function; and `vat face`, `vat face.class`, and
-  `vat face.class.class`, the vat's face, its class, and its metaclass. Each such
-  vat has its own.
+  `fvi`'s is, has four more, which no source exports. So their unique names
+  begin with `vat` and a space, in place of a source and a `.`. They sort last,
+  and so are `-4` through `-1`: `vat emit`, the emit function; and `vat face`,
+  `vat face.class`, and `vat face.class.class`, the vat's face, its class, and
+  its metaclass. Each such vat has its own.
 
 It makes no difference whether a source is built in or written in Flan, or
 whether, or when, a program imports it: no import changes the number of anything
@@ -257,9 +259,9 @@ $ flan
 ---
 export final class Iota extends Any {
   ---
-  The name, which says what this is the `iota` of, or `void` if it has none. The
-  `iota` of a built-in object has the object's name, and one which a program
-  makes with `intrinsics.iota()` has none. The name is no part of the identity.
+  The name of what this is the `iota` of, or `void` if it has none. The `iota`
+  of a built-in object has the object's name, and one which a program makes with
+  `intrinsics.iota()` has none. The name is not part of the identity.
 
   ```console
   $ flan

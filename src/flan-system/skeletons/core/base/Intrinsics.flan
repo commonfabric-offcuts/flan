@@ -11,8 +11,8 @@ const Records          = arrayOf(Record)
 const Strings          = arrayOf(String)
 
 ---
-The object whose methods the operators call, as do the other forms of Flan which
-are not calls of a value's own methods.
+The object whose methods are called by the operators, and by the other forms of
+Flan which are not calls of a value's own methods.
 
 Every program has it as `intrinsics`, without an import. Most of it is for the
 calls which parsing generates, and a program mostly writes the form instead:
@@ -24,47 +24,49 @@ call:
 
 ## Overview and semantics
 
-The **intrinsics object** is the [object](./Object.flan) whose methods the forms
-of Flan which are not calls of a value's own methods are defined as: each
-[comparison](../../../../../docs/flan/operators.md#comparison-operators),
+Some forms of Flan are not calls of a value's own methods. They are defined as
+calls of the methods of the **intrinsics object**, an [object](./Object.flan).
+Each [comparison](../../../../../docs/flan/operators.md#comparison-operators),
 [arithmetic](../../../../../docs/flan/operators.md#arithmetic-operators), and
 [bitwise operator](../../../../../docs/flan/operators.md#bitwise-operators), and
 the [coercion
 operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) `as`,
-is a call of one of its methods, and so is each
+is a call of one of its methods. So is each
 [template](../../../../../docs/flan/templates.md#templates), each
+[message](./Message.flan#flan-syntax), and each
 [pickle](./Pickle.flan#flan-syntax), [`quant`](./Quant.flan#flan-syntax),
 [`hash`](./Hash.flan#flan-syntax), and [`char`](./Char.flan#flan-syntax) literal
-with an expression in it, each [message](./Message.flan#flan-syntax), and each
-array and record literal with an expression, a spread, or a `delete` entry in it
-begins with a call of its methods that make arrays and records.
+with an expression in it. Each array and record literal with an expression, a
+spread, or a `delete` entry in it begins with a call of its methods that make
+arrays and records.
 [Desugaring](../../../../../docs/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
-has the call which each form is. The object is a [built-in
+states which call each form is. The object is a [built-in
 object](../../../../../docs/flan/grant.md): apart from `iota` and `exit`, it is
 the system's object for the calls that parsing generates, not for general use.
 What is for general use is in the [`core:`
 sources](../../../../../docs/flan/imports.md#core).
 
-The intrinsics are an **option of evaluation**: whatever prepares a program for
-evaluation gives them, and every form above calls the ones it gives, bound when
-the program is prepared, never looked up by name. A vat which `fvi` or `flan`
-makes has the **standard set**, the one this page describes; a program embedding
-the `flan` library may prepare with another, derived from the standard set with
-some methods replaced. Each vat has its own intrinsics object, made with the vat
-from the set it is given: the same methods, with an `iota` that makes the vat's
-own `iota`s, and an `exit` that is the vat's own exit breaker. A program gets
-the ones it is prepared with as the value `intrinsics`, which the [universal
+The intrinsics are an **option of evaluation**, given by whatever prepares a
+program for evaluation. Every form above calls the methods of the intrinsics
+object which was given. That is bound when the program is prepared, and is never
+looked up by name. A vat which `fvi` or `flan` makes has the **standard set**,
+the one this page describes; a program embedding the `flan` library may prepare
+with another, derived from the standard set with some methods replaced. Each vat
+has its own intrinsics object, made with the vat from the set it is given: the
+same methods, with an `iota` that makes the vat's own `iota`s, and an `exit`
+that is the vat's own exit breaker. A program gets the ones it is prepared with
+as the value `intrinsics`, which the [universal
 prelude](../../../../../docs/flan/imports.md#the-universal-prelude)
 binds for every program, directly, with no import. The [import
-source](../../../../../docs/flan/imports.md) `core:intrinsics` holds
-the standard set itself, as `intrinsics`, the same in every vat, which the
-`core:` sources' own code is evaluated with. It is of no vat, so it has no
-`iota` to make, and no `exit`: a call of either is the error for a method or a
-getter which the object lacks. Its [page](../intrinsics.flan)
-has an example.
+source](../../../../../docs/flan/imports.md) `core:intrinsics` holds the
+standard set itself, as `intrinsics`. It is the same in every vat, and the
+`core:` sources' own code is evaluated with it. It is of no vat, so it has
+neither the method `iota` nor the getter `exit`, and a call of either is the
+error for a method or a getter which the object lacks. Its
+[page](../intrinsics.flan) has an example.
 
 Like every object, the intrinsics object has an `iota` (named `intrinsics`,
-minted before anything a program makes), and is
+made before anything a program makes), and is
 [equal](../../../../../docs/flan/comparing.md#equality) only to
 itself. Since each vat has its own, an intrinsics object passed from one vat to
 another [crosses](../../../../../docs/flan/vats.md#what-crosses) as
@@ -86,10 +88,10 @@ true
 
 An operator, a template, a spread, or a compound, `quant`, `hash`, or `char`
 literal with an expression in it, calls the intrinsics object's method without
-looking up any variable, so what a program binds the name `intrinsics` to in an
-inner scope (or any other name) has no bearing on what the operator does. (At a
-program's top, `intrinsics` is the prelude's, and may not be declared again.) In
-a program's [AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of
+looking up any variable. So the operator does the same thing whatever a program
+binds the name `intrinsics`, or any other, to in an inner scope. (At a program's
+top, `intrinsics` is the prelude's, and may not be declared again.) In a
+program's [AST](../../../../../docs/flan/ast/IntrinsicsAst.md), the target of
 such a call is an `Intrinsics` node, which stands for the object itself.
 
 ```console
@@ -897,10 +899,10 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`hash`](./Hash.flan) of an algorithm tag and a payload. It is what
-  the form [`#hash[...]`](./Hash.flan#flan-syntax) calls, but for one which is a
-  literal: `#hash[(t): b]` is `intrinsics.hashFrom(t, b)`. It hashes nothing, and
-  does not check the payload against the algorithm.
+  Makes a [`hash`](./Hash.flan) of an algorithm tag and a payload. The form
+  [`#hash[...]`](./Hash.flan#flan-syntax) calls this, unless it is a literal:
+  `#hash[(t): b]` is `intrinsics.hashFrom(t, b)`. It hashes nothing, and does
+  not check the payload against the algorithm.
 
   It is not named `.hash()`, since every value has a method
   [`.hash()`](./Any.flan#hash), which makes the hash of that value. The
@@ -1128,9 +1130,9 @@ export final class Intrinsics extends Object {
   ```
 
   * args:
-    * pairs: Each key, followed by its value. A key is a symbol, or a string of
-      one. The last value given for a key is the one used. An odd number of
-      arguments is an error.
+    * pairs: Each key, followed by its value. A key is a symbol, or a string
+      which names one. The last value given for a key is the one used. An odd
+      number of arguments is an error.
   * returns: The record.
   ---
   public record(unused ...pairs) :: Record {

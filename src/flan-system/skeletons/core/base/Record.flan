@@ -11,8 +11,8 @@ const Records = arrayOf(Record)
 const Symbols = arrayOf(Symbol)
 
 ---
-What can be called: a value with the method `op ()`. No class or union of them
-is that, so this is a type which is described.
+Anything which can be called: a value with the method `op ()`. No class or union
+of classes states that, so the type is given only by this description.
 ---
 const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 
@@ -52,8 +52,8 @@ another is before it.
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare two records as equality and the order do, values and all: two records of
-different keys are not equal, and are ordered as above.
+compare two records, their values included, just as equality and the order do.
+So two records of different keys are not equal, and are ordered as above.
 
 ## FVAL1 syntax
 
@@ -104,9 +104,9 @@ Examples:
 * An empty record is always written as `{}`, no matter the output form.
 * Keys are always sorted by their names, in Unicode code point order.
 * A key is written as its name: unquoted if the name fits either unquoted
-  syntax (the tag syntax or a minimal whole number), and quoted otherwise. A key that was quoted on
-  input but didn't need to be is unquoted on output, so a key read from
-  [JSON](../../../../../docs/formats/json.md) or
+  syntax (the tag syntax or a minimal whole number), and quoted otherwise. A key
+  that was quoted on input, but didn't need to be, is unquoted on output, so a
+  key read from [JSON](../../../../../docs/formats/json.md) or
   [FVJ1](../../../../../docs/formats/fvj1.md) as `"x@1"` is written
   `x@1`.
 * In compact form, there are no spaces: `{a:[1,2],b:undefined}`.
@@ -159,8 +159,8 @@ spread   ::= "..." expression
   and `{ (n): 1 }` where `n` is `1` is a runtime error (``Argument 1 of
   `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.``,
   as the literal is a call of `record`; see below).
-* A value may be any expression, `{ n: it.length, first: it[0] }`,
-  which takes a value of any type.
+* A value may be any expression, `{ n: it.length, first: it[0] }`, with a value
+  of any type.
 * A value may be the reserved word `delete`, `{ a: delete }`, a **`delete`
   entry**, which removes the property with that key, if there is one, from what
   the entries before it built. Its key may be of any form, a part included:
@@ -168,16 +168,16 @@ spread   ::= "..." expression
   array, and is not an expression: it is a syntax error anywhere else
   (``Unexpected word: `delete`.``), and so is `{ a: delete ?? 1 }`. The
   [expression
-  `void`](../../../../../docs/flan/evaluation.md#producing-void) is an
-  ordinary expression there, so `{ a: void }` is the error for a record value
-  which produces none, and `{ a: ?void }` adds nothing. The `delete` entry
-  is Flan's alone: in FVAL1, a record either has a property or does not, and
-  neither `delete` nor `void` is a value there.
+  `void`](../../../../../docs/flan/evaluation.md#producing-void) is an ordinary
+  expression there. So `{ a: void }` is an error, since an expression there must
+  produce a value, and `{ a: ?void }` adds nothing. Only Flan has the `delete`
+  entry: in FVAL1, a record either has a property or does not, and neither
+  `delete` nor `void` is a value there.
 * A value may be `?` and one operand, `{ a: ?x }`, an
   [**optional
-  entry**](../../../../../docs/flan/expressions.md#expressions): the
-  property where the operand produces a value, and no entry at all where it
-  produces `void`, which removes nothing (unlike a `delete` entry):
+  entry**](../../../../../docs/flan/expressions.md#expressions): if the operand
+  produces a value, that is the property's value. If it produces `void`, there
+  is no entry at all, and so nothing is removed (unlike by a `delete` entry):
   `{ a: 1, a: ?void }` is `{ a: 1 }`.
 * An entry may be a **shorthand entry**, <code>:<i>name</i></code> or
   <code>:?<i>name</i></code>, for <code><i>name</i>: <i>name</i></code> and
@@ -190,14 +190,14 @@ spread   ::= "..." expression
   `{ :#ident("a b") }` is `{ "a b": #ident("a b") }`. A name alone, `{ a }`, is
   not an entry; that form is reserved, and is a syntax error
   (``A record entry needs a `:`; write `:a` for `a: a`.``).
-* An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
-  `record` and stands for its properties, each a property at the spread
-  entry's place. A value of another class is converted to a record by
-  [`as`](../../../../../docs/flan/operators.md#spreads-and-as) first, the
-  spread's own conversion (`intrinsics."infix as"(x, intrinsics.Record)`), so a
-  spread of an array of `{ key, value }` pairs places their properties; one
-  which does not convert (a pickle with a record payload included) is that
-  runtime error: ``Cannot convert a value of class `Int` to class `Record`.``
+* An entry may be a spread entry, `{ ...it, a: 1 }`, whose expression has a
+  `record` as its value. The entry sets each of that record's properties, at the
+  spread entry's place. A value of another class is first converted to a record
+  by [`as`](../../../../../docs/flan/operators.md#spreads-and-as) (the call is
+  `intrinsics."infix as"(x, intrinsics.Record)`), so a spread of an array of
+  `{ key, value }` pairs sets the properties which they give. A value which does
+  not convert (a pickle with a record payload included) is a runtime error:
+  ``Cannot convert a value of class `Int` to class `Record`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
   for a key wins: a property sets it, a `delete` entry removes it, if it is
@@ -214,16 +214,17 @@ spread   ::= "..." expression
 * The result is an ordinary record, the same as one written without the
   `delete` entries: `{ a: delete }` is `{}`. No output form writes a
   `delete` entry.
-* Such a literal means method calls. One of keys and values alone is a call of
-  the [intrinsics object](./Intrinsics.flan)'s method `record`, so that
-  `{ a: 1, (k): v }` is `intrinsics.record(@a, 1, k, v)`. Any other is calls on
-  the empty record, left to right: of `overlay`, with the record which each
-  stretch of keys and values makes, the spreads' operands, and for each optional
-  entry, a call of `with` on the empty record; and of `without`, for `delete`
-  entries. So
+* Such a literal is defined as method calls. If it has only keys and values, it
+  is a call of the [intrinsics object](./Intrinsics.flan)'s method `record`:
+  `{ a: 1, (k): v }` is `intrinsics.record(@a, 1, k, v)`. Otherwise, it is a
+  series of calls which starts with the empty record, in the order of the text.
+  Each stretch of `delete` entries is a call of `without`, and each stretch of
+  other entries is a call of `overlay`. The arguments of `overlay` are a record
+  of each stretch of keys and values, the operand of each spread, and for each
+  optional entry, a call of `with` on the empty record. So
   `{ a: 1, b: (x), ...r, c: delete }` is
   `{}.overlay(intrinsics.record(@a, 1, @b, x), r).without(@c)`.
-  Its errors are those methods' own, each located at the text which its call
+  A runtime error of one of those methods is located at the text which its call
   stands for; see [arrays and
   records](../../../../../docs/flan/ast/from-text.md#records) on the page
   on Flan AST types.
@@ -453,8 +454,8 @@ export final class Record extends Value {
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the properties, in key order, each a
-    record of its `key`, a `symbol`, and its `value`. Otherwise `void`, which is
-    no answer.
+    record of its `key`, a `symbol`, and its `value`. Otherwise `void`, since
+    there is no conversion.
   ---
   public "op as"(unused target :: Class) :: ?Array {
     throw #core.DocSkeleton@1 {}
@@ -479,8 +480,8 @@ export final class Record extends Value {
       but a record is an error. Unlike a
       [spread](../../../../../docs/flan/operators.md#spreads-and-as),
       this converts nothing.
-  * returns: The record. Where just one of the records, this one among them,
-    has properties, it is that record itself, and where none has, this one.
+  * returns: The record. If only one of the records, counting this one, has
+    properties, the result is that record itself. If none has, it is this one.
   ---
   public overlay(unused ...records :: Records) :: Record {
     throw #core.DocSkeleton@1 {}

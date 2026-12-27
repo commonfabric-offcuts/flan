@@ -63,10 +63,9 @@ An `int` literal is a token: no whitespace is allowed inside it.
   or the end. It is allowed directly after a `0x` or `0b` prefix (`0x_ff`), but
   the prefix must still be followed by at least one digit (`0x_` is a syntax
   error). After a sign, `_` is at the start (`-_1` is a syntax error). A text
-  that begins with `_` is no number at all, but an
-  [identifier](../../../../../docs/flan/values.md#identifiers):
-  `_1` and `_1_000` are words, which are a syntax error where a value is
-  required.
+  that begins with `_` is not a number, but an
+  [identifier](../../../../../docs/flan/values.md#identifiers): `_1` and
+  `_1_000` are words, which are a syntax error where a value is required.
 
 Examples:
 
@@ -389,7 +388,7 @@ export final class Int extends Value {
 
   ---
   Converts the value to a `float`, exactly, or to the [`char`](./Char.flan)
-  whose code point has it for a number. The [coercion
+  whose code point has that number. The [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as Float` and `x as Char`.
 
@@ -412,7 +411,7 @@ export final class Int extends Value {
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Float`, the `float`, and where it is `Char`, the
-    `char`. Otherwise `void`, which is no answer.
+    `char`. Otherwise `void`, since there is no conversion.
   ---
   public "op as"(unused target :: Class) :: ?CharOrFloat {
     throw #core.DocSkeleton@1 {}

@@ -53,8 +53,8 @@ by tag, and two of one tag by payload.
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare two pickles as equality and the order do, payloads and all: two pickles
-of different tags are not equal, and are ordered by tag.
+compare two pickles, their payloads included, just as equality and the order do.
+So two pickles of different tags are not equal, and are ordered by tag.
 
 Two tags of the `labs` data model, the [standard pickle
 tags](../../../../../docs/flan/standard-pickle-tags.md) `KeyPair@1`
@@ -80,13 +80,13 @@ payload:
   `core.problem` namespace: see the [runtime error
   catalog](../../../../../docs/flan/errors.md#runtime-error-catalog).
 
-The `core.` convention is only that. Such a pickle is of the class `Pickle`,
-with its methods and no others, and is hashed and compared like any other. One
-which a program writes with the same tag and payload is equal to it, and
-indistinguishable from it. These tags have versions, so they are type tags like
-any other: FVAL1 and FVJ1 carry them, and another implementation may read one as
-a type it does not define. The bare name `core` (with no `.`) has no special
-meaning.
+The `core.` namespace is only a convention. Such a pickle is of the class
+`Pickle`, with its methods and no others, and is hashed and compared like any
+other. One which a program writes with the same tag and payload is equal to it,
+and indistinguishable from it. These tags have versions, so they are type tags
+like any other: FVAL1 and FVJ1 carry them, and another implementation may read
+one as a type it does not define. The bare name `core` (with no `.`) has no
+special meaning.
 
 ## FVAL1 syntax
 
@@ -219,9 +219,9 @@ tag         ::= (component ".")+ component ("@" version)?
   [part](../../../../../docs/flan/expressions.md#expressions), a
   parenthesized expression, followed by the payload in either form: `#(t)(1)` or
   `#(t) [1]`. The parentheses are required, since a word there is the tag
-  itself. It takes a [`symbol`](./Symbol.flan), whose string is the tag, and any
-  symbol will do: whether the tag is a type tag matters only when the value is
-  written in a format that requires one.
+  itself. Its value must be a [`symbol`](./Symbol.flan), whose string is the
+  tag, and any symbol is allowed: whether the tag is a type tag matters only
+  when the value is written in a format that requires one.
 * The parentheses of the payload hold an expression, so `#Tag@1(it.length)`
   is made each time it is evaluated, except that an expression which is a
   literal by itself is just that value: `#Tag@1(1)` is a value, as in FVAL1.

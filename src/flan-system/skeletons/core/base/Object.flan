@@ -12,25 +12,22 @@ class is `Object`, and `new Object()` makes none.
 
 ## Overview and semantics
 
-An `object` is a thing which has an
-[`iota`](./Iota.flan): the `iota` is its
-identity, and the object is whatever else it is besides. Some objects are built
-in, which a program is granted or imports: in its vat's
-[grant](../../../../../docs/flan/grant.md#the-grant), where that has
-them, the streams `stdout`, `stderr`, and `stdin`, the [file
-system](./FileSystem.flan), and the [terminal object](./Terminal.flan); from the
-[`core:` sources](../../../../../docs/flan/imports.md#core), the
-[intrinsics object](./Intrinsics.flan), the
-[classes](./Class.flan), the [data
+An `object` is a value which has an [`iota`](./Iota.flan). The `iota` is the
+object's identity, and is not the object itself. Some objects are built in. A
+program has some of those from its vat's
+[grant](../../../../../docs/flan/grant.md#the-grant), if that has them: the
+streams `stdout`, `stderr`, and `stdin`, the [file system](./FileSystem.flan),
+and the [terminal object](./Terminal.flan). It imports others from the [`core:`
+sources](../../../../../docs/flan/imports.md#core): the [intrinsics
+object](./Intrinsics.flan), the [classes](./Class.flan), the [data
 formats](../dataFormats.flan), and the functions
 of [`core:tty`](../../../core/tty.flan),
 [`core:errors`](../errors.flan), and
-[`core:guards`](../guards.flan). Others a program
-makes as it runs: a [function](./Function.flan)
-for each evaluation of an `fn`, a [breaker](./Breaker.flan) for each `block`
-(and for each `while`, and each call of a function that uses `return`), and a
-[stream](./OutputStream.flan) for each file the file
-system opens.
+[`core:guards`](../guards.flan). Other objects are made by a program at run
+time: a [function](./Function.flan) for each evaluation of an `fn`, a
+[breaker](./Breaker.flan) for each `block` (and for each `while`, and each call
+of a function that uses `return`), and a [stream](./OutputStream.flan) for each
+file the file system opens.
 
 An object is an [identity-bearing
 object](../../../../../docs/flan/values.md#identity-bearing-objects):
@@ -52,14 +49,13 @@ Every object is of a **class**, as every value is: a
 [stream](./OutputStream.flan) are both objects, and
 [`.class`](./Any.flan#class) tells them apart. A class is itself an object (see
 [classes](./Class.flan)). The classes of objects,
-and only they, are under `Object`, so <code><i>x</i> instanceof Object</code>
-holds of every object and of nothing else (not of an `iota`: `Iota` is beside
-`Object`; see [the class
-tree](../base.flan#the-class-tree)).
+and only they, are under `Object`, so <code><i>x</i> instanceof Object</code> is
+`true` for every object and for nothing else (not for an `iota`: `Iota` is
+beside `Object`; see [the class tree](../base.flan#the-class-tree)).
 
-What an object does is a matter of its class, which is to say its methods. Those
-which every object has are on this page, and any others are on the page of its
-class. A method an object does not have is a [runtime
+What an object does depends on its class, which has its methods. Those which
+every object has are on this page, and any others are on the page of its class.
+A call of a method which an object does not have is a [runtime
 error](../../../../../docs/flan/errors.md#runtime-error-catalog), as it is for
 any value.
 

@@ -11,22 +11,22 @@ where the evaluating context has it, or by opening a file with a
 
 ## Overview and semantics
 
-An input stream is an [object](./Object.flan). It reads bytes from where the
-evaluating context says its input is, each read waiting until the bytes are
-there or the input has ended. In `flan` and `fvi`, `stdin` is the standard input
-of the process, which the tool shares with the program where it reads stdin
-itself: see [`flan`](../../../../../docs/tools/flan.md#running) and
+An input stream is an [object](./Object.flan). It reads bytes from the input
+which the evaluating context gives it. Each read waits until the bytes are there
+or the input has ended. In `flan` and `fvi`, `stdin` is the standard input of
+the process, which the tool shares with the program where it reads stdin itself:
+see [`flan`](../../../../../docs/tools/flan.md#running) and
 [`fvi`](../../../../../docs/tools/fvi.md#expressions). A program embedding the
 library gives a vat its `stdin`, if any, as a source of bytes when it makes the
-vat. A stream a [file system](./FileSystem.flan) opens to read reads from its
-file.
+vat. A stream which a [file system](./FileSystem.flan) opens to read has the
+file as its input.
 
-The stream knows no format: a program reads a value from it with a [data
-format](../dataFormats.flan)'s `readToEnd`, which
-takes the stream as an argument, or a series of them with a reader which the
-format's `reader` makes. The reads share one position in the input: each starts
-where the last one stopped, whichever method or format made it, so that a
-program can mix reads of bytes and of values (see [mixing
+The stream has no format of its own: a program reads a value from it with a
+[data format](../dataFormats.flan)'s `readToEnd`, which takes the stream as an
+argument, or a series of them with a reader which the format's `reader` makes.
+The reads share one position in the input: each starts where the last one
+stopped, whichever method or format made it, so that a program can mix reads of
+bytes and of values (see [mixing
 reads](./RewindableInputStream.flan#mixing-reads)).
 
 A program which is to read in one format and then go back wraps the stream in a
@@ -35,20 +35,20 @@ A program which is to read in one format and then go back wraps the stream in a
 ### The name of the source
 
 A stream has a name, its `iota`'s: `stdin`, or for a file, the file's path. An
-error of the stream itself calls it that. What is read from it is text from a
-source, which a syntax error's location and a span name: for a file, by its path
-again, and for the standard input, which has none, by `(stdin)` (see [the names
-of sources](../../../../../docs/flan/errors.md#the-names-of-sources)). A
+error of the stream itself uses that name. The text which is read from the
+stream has a source, and a syntax error's location and a span have the source's
+name. For a file, that is the path again, and for the standard input, which has
+no path, it is `(stdin)` (see [the names of
+sources](../../../../../docs/flan/errors.md#the-names-of-sources)). A
 [`RewindableInputStream`](./RewindableInputStream.flan) has the source of the
 stream which it wraps, and a stream which crosses into another
-[vat](../../../../../docs/flan/vats.md) has the same one there.
+[vat](../../../../../docs/flan/vats.md) has the same source there.
 
 ## What the methods share
 
-* **The end of the input.** At the end of the input, a read produces `void`, but
-  for `.readAll()`, whose result is empty. So
-  [`??`](../../../../../docs/flan/operators.md#the-void-wrangler) gives what to
-  use instead.
+* **The end of the input.** At the end of the input, a read produces `void`,
+  except for `.readAll()`, whose result is empty. So a program can give a
+  default with [`??`](../../../../../docs/flan/operators.md#the-void-wrangler).
 * **A closed stream.** A stream may be closed by the evaluating context as well
   as by the program: a tool which reads stdin itself, as `flan` reads a program
   given as `-` and `fvi` reads its input values, closes it once that reading is
@@ -79,7 +79,7 @@ export class InputStream extends Object {
   Whether the stream's bytes come from a terminal, as the evaluating context
   says. It is `false` where the context does not say, and for a stream which a
   file system opens. In `flan`, `stdin`'s is that of the process's standard
-  input. It may be asked of a closed stream.
+  input. A program can read this on a closed stream too.
 
   ```console
   $ printf 'abc' | flan --eval 'stdin.isTerminal'

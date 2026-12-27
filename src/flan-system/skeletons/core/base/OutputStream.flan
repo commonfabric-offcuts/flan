@@ -11,13 +11,13 @@ and `stderr`, where the evaluating context has them, or by opening a file with a
 
 ## Overview and semantics
 
-An output stream is an [object](./Object.flan). What it prints goes where the
-evaluating context says its stream is. In `fvi`, `stdout` and `stderr` are the
-standard output and standard error of the process, whatever [output
-options](../../../../../docs/tools/fvi.md#printing) are given. A program
-embedding the library gives a vat its streams when it makes the vat; a stream it
-gives none for is not bound. A stream a [file system](./FileSystem.flan) opens
-to write writes to its file.
+An output stream is an [object](./Object.flan). What is printed to it goes to
+the output which the evaluating context gives it. In `fvi`, `stdout` and
+`stderr` are the standard output and standard error of the process, whatever
+[output options](../../../../../docs/tools/fvi.md#printing) are given. A program
+embedding the library gives a vat its streams when it makes the vat, and the
+name of a stream which it does not give is not bound. A stream which a [file
+system](./FileSystem.flan) opens to write has the file as its output.
 
 ```console
 $ flan
@@ -25,12 +25,12 @@ $ flan
 Hello!
 ```
 
-The stream knows no format: a program prints a value to it with a [data
+The stream has no format of its own: a program prints a value to it with a [data
 format](../dataFormats.flan)'s `write`, which
 takes the stream as an argument and prints the value in its format, and then a
 newline, laid out and styled as the [print keyword
 arguments](../dataFormats.flan#the-print-keyword-arguments)
-and the stream's host settings say.
+and the stream's host settings specify.
 
 ```console
 $ flan
@@ -48,8 +48,7 @@ $ flan
 
 ## The style of a printed string
 
-The keyword argument of [`.printStr()`](#printstr), which it may be given or
-not, is:
+[`.printStr()`](#printstr) has one keyword argument, which is optional:
 
 * `style :: ?Record`: the style. Without it, the output is plain.
 
@@ -101,7 +100,7 @@ out what they hold back of it before each read and before anything else is
 written to either standard stream, and otherwise once it reaches a size which is
 not specified (see [`flan`](../../../../../docs/tools/flan.md#running) and
 [`fvi`](../../../../../docs/tools/fvi.md#reading-a-series-of-values-the-default)),
-so a failure of `stdout` can come to light at a later call: a later print to
+so a failure of `stdout` may be found only at a later call: a later print to
 `stdout`, a print to `stderr`, or a read of `stdin` or of a file. What they
 still hold back when the program ends is written out then, and a failure in
 writing it, which no call of the program's found, has no location: the tool
@@ -116,15 +115,16 @@ $ echo $?
 
 A write which finds that the reader of the standard output or the standard error
 has gone away (the host's `EPIPE`), as one of `flan`'s or `fvi`'s does when its
-output is piped to `head` and `head` has read all it wants, is no error: the run
-ends at once, quietly, with exit status `141`, as a Unix tool which `SIGPIPE`
-ends does. Nothing is written about it, to either stream, and no more of the
-program runs: no `catch` catches it, and no `finally` runs. What was written to
-the other stream before then is not lost, nor is the text of a write to it whose
-writing out of what was held back first is what found the reader gone: with
-`stdout` gone, `stdout.printStr("x\n"); stderr.printStr("y\n")` still writes `y`
-to stderr. A stream which a file system opens has no such exception: its
-reader's going away is a failure as any other is.
+output is piped to `head` and `head` has read all it needs, is not an error: the
+run ends at once with exit status `141`, as a Unix tool which `SIGPIPE` ends
+does. Nothing is written about it, to either stream, and no more of the program
+runs: no `catch` catches it, and no `finally` runs. What was written to the
+other stream before then is not lost. A write to the other stream may itself be
+what finds the reader gone, since what was held back is written out first. The
+text of that write is not lost either: with `stdout` gone,
+`stdout.printStr("x\n"); stderr.printStr("y\n")` still writes `y` to stderr. A
+stream which a file system opens has no such exception: if its reader goes away,
+that is a failure like any other.
 
 ```console
 $ flan --eval 'while (true) { stdout.printStr("y\n") }' | head -n 1; echo "status ${PIPESTATUS[0]}"
