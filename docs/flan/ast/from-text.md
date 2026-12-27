@@ -138,70 +138,77 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   which does not use `return` has no such `Block`. A function statement is the
   same `Function`, in a `Block`'s `funcs`.
 * <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
-  a function statement is (or, where an operand is wanted, and for a class
-  with no name, in expression position, as a function expression is, with
-  no `name` for an anonymous class), with `final` for `final class`: its
-  `instanceVars` its `const` and `let` members (the name after each `::` giving
-  `guard`, a `VarRef`, and each `?`, before the name or the guard, giving
-  `opt`), and a slot (with `memberClass`) for each of its `class` members, in
-  order; its `instanceMethods` the `Function`s of its `public` members, each
-  made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
-  of its `fn` members, in order. Its `staticVars`, `staticMethods`, and
-  `staticFuncs` are the same of its `static const` and `static let`, `static
-  public`, and `static fn` members, and its `staticVars` also has a slot (with
-  `memberClass`) for each of its `static class` members. Its `superclass` is the
-  expression after <code>extends</code>, or, with no `extends`, a `VarRef` of
-  `Object` (with no span).
+  a function statement is. Where an operand is expected, and for a class with no
+  name, it is in expression position, as a function expression is (with no
+  `name` for an anonymous class). Its members give its fields, each in order:
+  * `final` is for `final class`.
+  * `superclass` is the expression after `extends`, or, with no `extends`, a
+    `VarRef` of `Object` (with no span).
+  * `instanceVars` has its `const` and `let` members, and a slot (with
+    `memberClass`) for each of its `class` members. The name after a `::` gives
+    `guard`, a `VarRef`, and a `?`, before the name or the guard, gives `opt`.
+  * `instanceMethods` has the `Function`s of its `public` members, each made as
+    <code>fn <i>name</i>(...)</code>'s is, and `instanceFuncs` those of its `fn`
+    members.
+  * `staticVars`, `staticMethods`, and `staticFuncs` have the same for its
+    members with `static`.
 
-  Initializers are sugar for assignments in the constructor of their side,
-  and every class has both constructors. Its `instanceConstructor` is the
-  `Function` of <code>constructor(<i>args</i>) <i>block</i></code>, made
-  as <code>fn(<i>args</i>) <i>block</i></code>'s is (with no `name`), when
-  no instance variable has an initializer, no argument is named like an
-  instance variable, and _block_ calls `super(...)`.
-  When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
-  statement is `super()`, a `SuperConstruct` whose `args` is an empty
-  array `Literal`, and whose `result` is _block_. When some instance variables
-  have initializers, or the class has member classes, the `expr` is a
-  `Block` whose `statements` are a `VarSet` of each of them, <code>=
-  <i>expression</i></code> (for a member class, its slot `=` the `Class`), in
-  the order of the text (with `opt` for a variable which may hold `void`), and
-  whose `result` is the `expr` made as above. An argument named like an instance
-  variable is renamed, and that `Block`'s `statements` begin with a `VarSet` of
-  the variable, from a `VarRef` of the new name (with `opt` for an optional
-  argument), in the order of the argument declarations; a keyword argument keeps
-  its keyword, as `key`, and an argument with a guard keeps its `guard`. With no
-  `constructor`, its `args` are a rest argument and a keyword rest argument, and
-  its `expr` (after the initializers' `VarSet`s, as above) is a `Block` whose
-  one statement is the `SuperConstruct` with references to those as its `args`
-  and `keywords`: it passes all of `new`'s arguments to `super(...)`. If _block_
-  uses `return`, then in all of these its place is taken by the `Block` which
-  the `return`s end, with _block_ as its `result`, as in any function's `expr`.
+  Initializers are sugar for assignments in the constructor of their side, and
+  every class has both constructors.
+
+  Its `instanceConstructor` is a `Function` with no `name`. That of
+  <code>constructor(<i>args</i>) <i>block</i></code> is made as
+  <code>fn(<i>args</i>) <i>block</i></code>'s is, except in these cases:
+  * If _block_ calls no `super(...)`, the `expr` is a `Block` whose one
+    statement is `super()`, a `SuperConstruct` whose `args` is an empty array
+    `Literal`, and whose `result` is _block_.
+  * If some instance variables have initializers, or the class has member
+    classes, the `expr` is a `Block` whose `statements` are a `VarSet` of each
+    of them, in the order of the text (with `opt` for a variable which may hold
+    `void`). For a member class, that assigns the `Class` to its slot. The
+    `result` of this `Block` is the `expr` made as above.
+  * An argument named like an instance variable is renamed, and that `Block`'s
+    `statements` begin with a `VarSet` of the variable, from a `VarRef` of the
+    new name (with `opt` for an optional argument), in the order of the argument
+    declarations. A keyword argument keeps its keyword, as `key`, and an
+    argument with a guard keeps its `guard`.
+  * With no `constructor`, the `args` are a rest argument and a keyword rest
+    argument. The `expr` (after the initializers' `VarSet`s, as above) is a
+    `Block` whose one statement is the `SuperConstruct` with references to those
+    as its `args` and `keywords`. So it passes all of `new`'s arguments to
+    `super(...)`.
+  * If _block_ uses `return`, then in all of these its place is taken by the
+    `Block` which the `return`s end, with _block_ as its `result`, as in any
+    function's `expr`.
+
   The parser makes up the names of these arguments, and of a renamed one:
   `new args`, `new keywords`, and <code>arg <i>name</i></code>. Each has a space
   in it, so only `#ident(...)` can write it; where the text writes one that way,
   the made-up name is the same followed by a space and the first number from 2
   which the text does not write (`new args 2`), so that none hides or is hidden
-  by a name of the text. Its `staticConstructor` is a `Function` with no `name`
-  and no `args` whose `expr` is a `Block` whose `statements` are a `VarSet` of
-  each static variable with an initializer (with `opt` for one which may hold
-  `void`) and each static member class, in the order of the text, and whose
-  `result` is the class's static block,
-  <code>static { <i>statements</i> }</code> (with `resultOpt` set; and if it
-  uses `return`, inside the `Block` which the `return`s end, as a function's
-  body is), when it has one -- even when `statements` is empty, so that static
-  initializers and the static block stay structurally distinct -- or with no
-  `result` when it has no static block (an empty `Block` when it has neither).
-  `this` is a `VarRef` of `class this`, and a class-side reference,
+  by a name of the text.
+
+  Its `staticConstructor` is a `Function` with no `name` and no `args`, whose
+  `expr` is a `Block`. The `statements` of that are a `VarSet` of each static
+  variable with an initializer (with `opt` for one which may hold `void`) and
+  each static member class, in the order of the text. Its `result` is the
+  class's static block, <code>static { <i>statements</i> }</code>, if the class
+  has one, with `resultOpt` set. (If the static block uses `return`, it is
+  inside the `Block` which the `return`s end, as a function's body is.) That is
+  so even when `statements` is empty, so that the static initializers and the
+  static block stay distinct. The `Block` is empty if there are neither.
+
+  `this` is a `VarRef` of `class this`. A class-side reference,
   <code>class.<i>name</i></code> or <code>class.<i>name</i>(<i>args</i>)</code>,
-  the getter call or method call on a `VarRef` of `class class` (spanning the
-  word) that <code><i>x</i>.<i>name</i></code> or
-  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
-  body is complete, one which reaches its static state (by `class`, or by the
-  class's name) is a `StaticRef`, or the `Call` of `op ()` on one, as above.
+  is a getter call or a method call, as <code><i>x</i>.<i>name</i></code> or
+  <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is, with a `VarRef` of
+  `class class` (spanning the word) in place of _x_. Once the class's body is
+  complete, one which reaches its static state (by `class`, or by the class's
+  name) is a `StaticRef`, or the `Call` of `op ()` on one, as above.
+
   <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
-  word), whose `args` and `keywords` are the expressions a call of the same
-  arguments, its message made as it runs, would have (see
+  word), whose `args` and `keywords` are the expressions which a call of the
+  same arguments would have if its message were made at run time (see
   [`Call`](./CallAst.md#calls-whose-message-is-made-as-they-run)), and
   <code>super.<i>name</i></code> and <code>super.<i>name</i>(<i>args</i>)</code>
   the getter call and method call on a `Super` (spanning the word).

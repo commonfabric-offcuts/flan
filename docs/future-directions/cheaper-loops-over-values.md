@@ -7,13 +7,12 @@ does not: binding variables in environments, a `while` and often a `try`
 per step, a call per step, and copying a compound each time it grows or
 shrinks, since `.append` and a slice each make a new value.
 
-The reason is the cost measured when `fvi`'s per-value loop was written
-in Flan, as a state machine run as a vat's top-level program: the
-`fvi-*/stream` benchmarks (many small values, one per line) became about
-five times slower, almost all of it in the state machine's Flan code. The
-cost was accepted, and the choice made then was to make *code like this*
-cheaper, for the benefit of all such code, rather than writing such loops
-natively. That loop has since changed, but the direction stands.
+The reason is a measured cost. When `fvi`'s per-value loop is written in Flan,
+as a state machine run as a vat's top-level program, the `fvi-*/stream`
+benchmarks (many small values, one per line) take about five times as long as
+with a native loop, almost all of it in the state machine's Flan code. The
+direction is to make *code like this* cheaper, for the benefit of all such code,
+rather than to write such loops natively.
 
 Decided so far: nothing beyond the direction. The candidates are:
 

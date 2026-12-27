@@ -1,14 +1,14 @@
 Classes
 =======
 
-A **class statement** defines a class, and a **class expression** makes one
-where an operand is wanted (see [class expressions](#class-expressions)): a
-[class](../../src/flan-system/skeletons/core/base/Class.flan) whose
-objects a program makes with [`new`](./expressions.md#construction-new),
-each with state of its own (its **instance variables**) and methods which
-operate on that state. An object's instance variables are its own: only its
-class's code names them, and other code reaches the object only through its
-methods.
+A **class statement** defines a
+[class](../../src/flan-system/skeletons/core/base/Class.flan), and a **class
+expression** is a class written where an operand is expected (see [class
+expressions](#class-expressions)). A program makes objects of a class with
+[`new`](./expressions.md#construction-new). Each object has state of its own,
+its **instance variables**, and methods which operate on that state. Only the
+class's code can name an object's instance variables. Other code reaches the
+object only through its methods.
 
 <pre>
 class <i>name</i> {
@@ -19,9 +19,9 @@ final class <i>name</i> { ... }
 class <i>name</i> extends <i>superclass</i> { ... }
 </pre>
 
-Each member is on a line of its own, or ended by a `;`, as a statement is,
-a member whose body is a block included (`public a() { ... } public b()
-...` on one line is a syntax error), and is one of:
+Each member is on a line of its own, or ended by a `;`, as a statement is. That
+is so of a member whose body is a block too: `public a() { ... } public b() ...`
+on one line is a syntax error. Each member is one of:
 
 * An **instance variable**, <code>const <i>name</i></code> or <code>const
   ?<i>name</i></code>, with an optional initializer, <code>=
@@ -36,23 +36,23 @@ a member whose body is a block included (`public a() { ... } public b()
   is not one. That is how a class defines a getter (`public "get size"()`)
   or an operator's method (`public "op +"(other)`).
   A method may be declared `final`, <code>final public <i>name</i>(...)
-  ...</code>, so that no subclass defines it (see [`final`
+  ...</code>, so that no subclass can define it (see [`final`
   methods](#final-methods)).
 * A **helper function**, <code>fn <i>name</i>(<i>args</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block.
 * A **member class**, <code>class <i>name</i> { ... }</code>, with an
   optional `extends`, and `final` before it if no class extends it (see
   [member classes](#member-classes)).
-* A **static member**, the class's own rather than its objects': one of the
-  forms above but the constructor, after the word `static`, or a static block. A
-  **static variable** is <code>static const <i>name</i></code> or <code>static
-  let <i>name</i></code>, with an optional initializer, a **static method**
-  <code>static public <i>name</i>(<i>args</i>) <i>block</i></code>, a **static
-  helper function** <code>static fn <i>name</i>(<i>args</i>)
-  <i>block</i></code>, a **static member class** <code>static class
-  <i>name</i> { ... }</code>, and at most one **static block** <code>static {
-  <i>statements</i> }</code> (see [static
-  members](#static-members)).
+* A **static member**, which is the class's own rather than its objects' (see
+  [static members](#static-members)). It is written as one of the forms above,
+  other than the constructor, after the word `static`. So a class may have a
+  **static variable**, <code>static const <i>name</i></code> or <code>static let
+  <i>name</i></code>, with an optional initializer; a **static method**,
+  <code>static public <i>name</i>(<i>args</i>) <i>block</i></code>; a **static
+  helper function**, <code>static fn <i>name</i>(<i>args</i>)
+  <i>block</i></code>; and a **static member class**, <code>static class
+  <i>name</i> { ... }</code>. It may also have one **static block**,
+  <code>static { <i>statements</i> }</code>.
 
 The words before a member come in this order: `static`, then `final`, then
 `public` or `class` (`static final public`, not `final static public`).
@@ -81,19 +81,19 @@ class Point {
 const p = new Point(1, 2).plus(new Point(10, 20))
 ```
 
-The class statement stands wherever a [function
-statement](./functions.md#function-statements) may, and binds the class's name
-as a function statement binds a function's, as a `const` does. Class statements
-and function statements next to one another form one run, whose members may
-refer to each other, as a run of function statements' may. Each evaluation of a
+A class statement may be written wherever a [function
+statement](./functions.md#function-statements) may. It binds the class's name as
+a function statement binds a function's, as a `const` does. Class statements and
+function statements next to one another form one run, whose members may refer to
+each other, as those of a run of function statements may. Each evaluation of a
 class statement makes a new class, with an
-[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) of its own named
-the class's name, whose superclass is the class its `extends` gives (see
+[`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) of its own which
+has the class's name. Its superclass is the class its `extends` gives (see
 [subclasses](#subclasses)). A class statement with no `extends` is the same as
-one with `extends Object`: `Object` there is a name, found as any name is, so it
+one with `extends Object`. `Object` there is a name, found as any name is, so it
 is the class `Object` of the [universal
-prelude](./imports.md#the-universal-prelude) unless the program
-binds the name otherwise. `final` marks a class which no class extends.
+prelude](./imports.md#the-universal-prelude) unless the program binds the name
+otherwise. No class can extend one marked `final`.
 
 The words `class`, `final`, `public`, `static`, `this`, `extends`, and
 `super` are reserved.
@@ -103,7 +103,7 @@ directly followed by a `(`.
 
 ## Class expressions
 
-A class written where an operand is wanted is a **class expression**, as a
+A class written where an operand is expected is a **class expression**, as a
 `fn` written there is a function expression:
 
 <pre>
@@ -113,9 +113,8 @@ final class <i>name</i>? ... { ... }
 
 * Its name is optional. A class with none is named `(anonymous)`: that is
   its `.name`, and its metaclass is `metaclass (anonymous)`.
-* It is evaluated where it stands, each time making a new class, its
-  `extends` expression evaluated then too. It takes no part in a run: it
-  binds no name outside itself.
+* Each evaluation of it makes a new class, and evaluates its `extends`
+  expression too. It is not part of a run, and it binds no name outside itself.
 * Its own code (its constructor, methods, helper functions, and static
   members) binds its name, `(anonymous)` for an anonymous class, as a function
   expression's body binds the function's name. So a class's code reaches the
@@ -127,11 +126,11 @@ final class <i>name</i>? ... { ... }
   does the [keyword forms](./blocks.md#keyword-forms). Inside a delimiter, what
   comes before the `{` may be on several lines.
 * A statement which is a named class expression and nothing else (not in
-  parentheses) is a class statement, as one which is a named `fn` and
-  nothing else is a function statement. So `class C {}.name` and `class C
-  {} + 1` are the error of a bare class used as an operand, wherever they
-  stand. A class with no name standing alone is a class expression, whose
-  value is the statement's.
+  parentheses) is a class statement, as one which is a named `fn` and nothing
+  else is a function statement. So `class C {}.name` and `class C {} + 1` are
+  errors even as statements: each uses a bare class as an operand. A statement
+  which is only a class with no name is an expression statement, and has the
+  class as its value.
 
 ```scala
 fn withName(Super) => class extends Super {
@@ -152,36 +151,44 @@ sequence number (`#Class(3)`), as an anonymous function's does.
 
 ## Instance variables
 
-An instance variable is declared by a `const` or a `let` at the top level
-of the class's body: `const x`, or <code>const x = <i>expression</i></code>
-with an initializer. `const ?x` declares one which may hold `void`, as a
-`const ?` declaration's variable may. Any instance variable (`const` or `let`,
-`unused` or not) may carry a [guard](./guards.md) after its name: <code>const x
-:: <i>Guard</i></code>, or <code>let x :: <i>Guard</i> =
-<i>expression</i></code>, or, for one which may hold `void`, <code>let x ::
-?<i>Guard</i></code> (see [guards which allow
-`void`](./guards.md#guards-which-allow-void)). Following the general [evaluation
-order](./guards.md#when-a-guard-is-evaluated), the guard is evaluated where the
-variable's declaration stands in the initializer phase (before its initializer,
-if it has one), and every non-`void` value is checked by calling
-<code><i>Guard</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
-`void` on a variable which may hold it): right away for an initializer or a
-constructor argument named like the variable, when the constructor's body
-assigns it, and (for `let`) on every later assignment by the class's methods,
-helper functions, or closures inside them (a `const` member holds the evaluated
-guard only for construction; a guarded `let` member keeps the guard in its
-slot). A failed check throws whatever `.assertAccepts()` throws, located at the
-guard for an initializer, at the argument for a constructor argument, or at the
-assignment for any other assignment (leaving a `let` member's previous value
-unchanged). The guard name resolves as an initializer at that declaration would
-(in the class body's scope, under the rules for what an initializer may name,
-never shadowed by constructor locals, and never the variable's own name). `::
-void` is a syntax error. A `let` declares a **mutable** one, which the class's
-methods and helper functions may assign after the object is made (see [mutable
-instance variables](#mutable-instance-variables)); a `const` one never changes
-after the constructor assigns it. The instance variables a class declares are
-its metadata, fixed by its text: each of its objects has the same ones, in the
-order declared.
+An instance variable is declared by a `const` or a `let` at the top level of the
+class's body: `const x`, or <code>const x = <i>expression</i></code> with an
+initializer. A `const` one never changes after the constructor assigns it. A
+`let` one is **mutable**: the class's methods and helper functions may assign it
+after the object is made (see [mutable instance
+variables](#mutable-instance-variables)). `const ?x` declares one which may hold
+`void`, as a `const ?` declaration's variable may. Each object of a class has
+the same instance variables, those which the class's text declares, in the order
+declared.
+
+Any instance variable (an `unused` one too) may have a [guard](./guards.md)
+after its name: <code>const x :: <i>Guard</i></code>, or <code>let x ::
+<i>Guard</i> = <i>expression</i></code>. One which may hold `void` is written
+<code>let x :: ?<i>Guard</i></code> (see [guards which allow
+`void`](./guards.md#guards-which-allow-void)). `:: void` is a syntax error. The
+rules for these guards:
+
+* **When it is evaluated.** The guard is evaluated once for each object, where
+  the variable's declaration stands among the initializers, and before the
+  variable's own initializer if it has one. This follows the general [evaluation
+  order](./guards.md#when-a-guard-is-evaluated).
+* **What is checked.** Each value but `void` which the variable is given is
+  checked, by a call of <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>.
+  The value of an initializer, or of a constructor argument named like the
+  variable, is checked as soon as the guard is evaluated and the value is there.
+  A value which the constructor's body assigns is checked at that assignment. So
+  is each later value of a `let` variable, whether a method, a helper function,
+  or a closure inside one assigns it.
+* **When a check fails.** The assignment throws what `.assertAccepts()` throws.
+  The error is located at the guard for an initializer, at the argument for a
+  constructor argument, and otherwise at the assignment. A `let` variable keeps
+  the value it had.
+* **What it may name.** The guard's name resolves as it would in an initializer
+  at that declaration: in the scope of the class's body, by the rules for what
+  an initializer may name. No name which is local to the constructor hides it.
+  It may not be the variable's own name.
+* **How long it is kept.** A `let` variable's guard is kept with the variable. A
+  `const` one's is kept only until the object is made.
 
 In the class's code (its constructor, its methods, and its helper
 functions, and the functions inside them), an instance variable is named by
@@ -199,18 +206,13 @@ assignments, are on the [initialization](./initialization.md) page.
 
 ### Mutable instance variables
 
-A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>
-(with an optional [guard](#instance-variables), <code>let x ::
-<i>Guard</i></code> or <code>let x :: ?<i>Guard</i></code>), is assigned when
-the object is made, as a `const` one is, and may be assigned again after: `let
-x` is assigned by its initializer or by the constructor, on every path, and
-never holds `void`; `let ?x` (or <code>let x :: ?<i>Guard</i></code>) may hold
-`void`, and without an initializer starts out holding it, as a local `let ?x`
-does. When a `let` instance variable has a guard, the guard is evaluated once at
-its declaration during construction and stored with the object's slot, so every
-write -- initializer, constructor argument, constructor body, method, helper
-function, compound assignment, or closure -- checks any non-`void` value against
-it (leaving the previous value unchanged on failure).
+A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>, is
+assigned when the object is made, as a `const` one is, and may be assigned again
+after that. `let x` is assigned by its initializer or by the constructor, on
+every path, and never holds `void`. `let ?x` (or <code>let x ::
+?<i>Guard</i></code>) may hold `void`, and holds it at first if it has no
+initializer, as a local `let ?x` does. If the variable has a guard, every
+assignment is checked against it, as [above](#instance-variables).
 
 * In the constructor, a `let` instance variable is assigned at least once
   on every path (see [definite
@@ -219,15 +221,14 @@ it (leaving the previous value unchanged on failure).
 * The class's methods and helper functions, its [member
   classes](#member-classes), and the functions inside any of these, assign it as
   a function assigns a local `let`: <code>x = <i>expression</i></code>, a
-  compound assignment such as `x += 1`, and
-  <code>x = ?<i>operand</i></code> for one declared `let ?x`. Where in the
-  class's body the variable is declared does not matter, before that code or
-  after it. A function made in a method sees the variable itself, not a copy: a later assignment
-  changes what it reads.
-* Nothing else assigns it: not code outside the class, not a subclass's
-  code (to which it is private, as every instance variable is), and not the
-  class's static code. A class which lets other code change the state
-  defines a method which does.
+  compound assignment such as `x += 1`, and <code>x = ?<i>operand</i></code> for
+  one declared `let ?x`. Where in the class's body the variable is declared does
+  not matter, before that code or after it. A function made in a method sees the
+  variable itself, not a copy: a later assignment changes what it reads.
+* Nothing else can assign it: not code outside the class, not a subclass's code
+  (the variable is private to its class, as every instance variable is), and not
+  the class's static code. For other code to change the state, the class has to
+  define a method which does.
 
 ```console
 $ flan
@@ -255,41 +256,45 @@ $ flan
 
 ## The constructor
 
-The constructor is what `new` runs on a fresh object, to assign its
-instance variables: the initializers first, then the constructor's own
-body. It is written as a
-function is, with `constructor` in place of `fn` and its name; it has no
-name, and is no method: nothing names it but `new`. It calls the
-superclass's construction, <code>super(<i>args</i>)</code>, exactly once on
-every path (see [subclasses](#subclasses)); one which calls no
-`super(...)` calls `super()`, with no arguments, after the initializers,
-before its body, as Java's constructors do, as best we know. For a class
-with no `extends`, whose superclass is `Object`, that does nothing, so its
-constructor need not say it.
+The constructor is what `new` runs on a fresh object, to assign its instance
+variables: the initializers first, then the constructor's own body. It is
+written as a function is, with `constructor` in place of `fn` and its name. It
+has no name, and is not a method: only `new`, and a subclass's `super(...)`, can
+run it. It calls the superclass's construction, <code>super(<i>args</i>)</code>,
+exactly once on every path (see [subclasses](#subclasses)). If its text has no
+such call, it calls `super()`, with no arguments, after the initializers and
+before its body. (Java's constructors do the same, as best we know.) For a class
+with no `extends`, whose superclass is `Object`, `super()` does nothing, so its
+constructor has no need to call it.
 
-A class with no `constructor` has one which takes any arguments, and passes
-them all to `super(...)` after the initializers. For a class with no
-`extends`, `Object`'s construction takes none, so `new` given arguments is
-an error.
+A class with no `constructor` has one which takes any arguments, and passes them
+all to `super(...)` after the initializers. For a class with no `extends`, that
+is `Object`'s construction, which takes none, so `new` with arguments is an
+error.
 
 An argument of the constructor named like an instance variable **is** that
-instance variable: the value passed in its place binds it, and nothing else
-in the constructor does. `constructor(x, y) {}` makes a `Point` of its
-arguments. (CoffeeScript's class constructors have a similar form,
+instance variable: the value passed for it is the variable's value, and nothing
+else in the constructor assigns it. `constructor(x, y) {}` makes a `Point` of
+its arguments. (CoffeeScript's class constructors have a similar form,
 `constructor: (@x, @y) ->`, which assigns an argument straight to an instance
-variable.) If the instance variable has a `::` guard, its guard is evaluated
-and the bound value is checked when the variable's declaration is reached in
-the initializer phase (located at the constructor argument, and skipping `void`
-when an optional argument is omitted); if the argument also has an [argument
-guard](./functions.md#argument-guards) (`constructor(x :: Base)`), the
-argument's check runs first at the call. An argument named like an instance
-variable with an initializer binds it twice, which is an error; an optional one
-(`?x`, or a keyword argument `:?x`) is that only for an instance variable which
-may hold `void` (`const ?x`, or `let x :: ?Int`). Since the value passed binds
-the variable, the argument is read, and is not marked
-[`unused`](./declarations.md#unused-bindings) (the variable may be: `unused
-const x`). Any other argument is the constructor's own, as a function's is, and
-no other declaration in the constructor has an instance variable's name.
+variable.) The rules for such an argument:
+
+* If the instance variable has a guard, the value passed is checked where the
+  variable's declaration stands among the initializers (see [instance
+  variables](#instance-variables)). An optional argument which a call omits is
+  not checked. If the argument has an [argument
+  guard](./functions.md#argument-guards) too, as in `constructor(x :: Base)`,
+  that one is checked first, at the call.
+* The instance variable may not have an initializer, which would assign it
+  twice.
+* If the argument is optional (`?x`, or a keyword argument `:?x`), the instance
+  variable has to be one which may hold `void` (`const ?x`, or `let x :: ?Int`).
+* The argument counts as used, since it gives the variable its value. So it is
+  not marked [`unused`](./declarations.md#unused-bindings), though the variable
+  may be: `unused const x`.
+
+Any other argument is local to the constructor, as a function's is. No other
+declaration in the constructor may have an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
 initializer, <code><i>name</i> = <i>expression</i></code>, exactly once on
@@ -351,40 +356,42 @@ catchable, are on the [initialization](./initialization.md#readiness) page.
 
 ## Methods
 
-A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code> (or
-with a [result guard](./functions.md#result-guards),
-<code>:: <i>Guard</i></code>, <code>:: ?<i>Guard</i></code>, or `:: void`,
-before the body), is what the class's objects answer to by name: `p.plus(q)`
-calls `p`'s `plus`. Its arguments, result guard, and body are a function's (as
+A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code>, is a
+method which each of the class's objects has, under that name: `p.plus(q)` calls
+`p`'s `plus`. It may have a [result guard](./functions.md#result-guards) before
+the body: <code>:: <i>Guard</i></code>, <code>:: ?<i>Guard</i></code>, or
+`:: void`. Its arguments, result guard, and body are like a function's, and so
 are those of getters, operator methods, `final` methods, static methods, and
-helper functions); in its body, the object's instance variables and helper
-functions are in scope by name, and `this` is the object. A method's or helper
-function's [argument guards](./functions.md#argument-guards) and
-[result guard](./functions.md#result-guards) are evaluated once when the class
-(or its [run](./functions.md#function-statements)) settles, before static
-initialization runs, and shared across all objects of the class (no per-object
-storage); because no object exists yet, instance variables, member classes,
-and helper functions cannot be named in a method's or helper function's guards
-(use an outer binding instead). A method's name is not a variable: inside the
-class, a method is called on `this`, `this.plus(q)`, or on another object.
+helper functions. In its body, the object's instance variables and helper
+functions are in scope by name, and `this` is the object. A method's name is not
+a variable: inside the class, a method is called on `this`, as `this.plus(q)`,
+or on another object.
+
+The [argument guards](./functions.md#argument-guards) and [result
+guard](./functions.md#result-guards) of a method or a helper function are
+evaluated once, for all of the class's objects. That is when the class (or its
+[run](./functions.md#function-statements)) is settled, before static
+initialization. No object exists then, so these guards cannot name instance
+variables, member classes, or helper functions. They can name what is bound
+outside the class.
 
 No two methods have the same name, and no method is named like an instance
 variable, or like a method every object has (`class`, `iota`, `hash`, and
 the rest of the [universal
 methods](../../src/flan-system/skeletons/core/base/Any.flan)). Those are found
-first, so a class cannot replace them. A call of a method no object of the
-class has is the runtime error any such call is.
+first, so a class cannot replace them. A call of a method which the object does
+not have is a runtime error, as it is for any value.
 
-A method's object is the one whose method it is, whatever value the method
-is called on: an object's state is private to it, so code in a class reads
-another object's state through that object's methods (`other.getX()`), not
-its instance variables.
+In a method, a bare instance variable is always that of the object whose method
+it is. An object's state is private to that object, even from other objects of
+its class. So code in a class reads another object's state through that object's
+methods (`other.getX()`), not its instance variables.
 
 ### Getters and operators
 
-A method may be named by a string literal, as a method call may name one
-(`p."a b"()`), for a name which is not an identifier. With it, a class
-defines the methods the other forms call, under the names those forms use:
+A method may be named by a string literal, for a name which is not an
+identifier, as a method call may name one (`p."a b"()`). So a class can define
+the methods which the other forms call, under the names those forms use:
 
 * A **getter**, a method named <code>get <i>name</i></code>: `p.size` calls
   `p`'s method `get size`, as for any value. A getter takes no arguments, since
@@ -401,14 +408,17 @@ defines the methods the other forms call, under the names those forms use:
   `op ~`, and none or one for `op +` and `op -`, which are both prefix and
   binary operators.
 
-The comparisons and the other methods every object has are fixed (they are found
-first), but for `op as`, which every value has with no answer by default (see
-[universal methods](../../src/flan-system/skeletons/core/base/Any.flan)), and
-which an object's own replaces. A class's own methods (`op new`, `op instanceof
-from`, `op as from`) are not an object's, so a class defines none of those for
-its objects (`op as from`, which every class has with no answer by default, it
-may define for itself, with a [static method](#static-methods)); nor an `op`
-name no operator calls.
+A class cannot replace the comparisons and the other methods which every object
+has, since they are found first. The exception is `op as`. Every value has one,
+which by default produces `void`, for no answer (see [universal
+methods](../../src/flan-system/skeletons/core/base/Any.flan)), and a class may
+define another for its objects. A class also cannot define these for its
+objects:
+
+* `op new`, `op instanceof from`, and `op as from`, which are methods of a
+  class, and not of its objects. (A class may define `op as from` for itself,
+  with a [static method](#static-methods). By default, it gives no answer.)
+* A method with an `op` name which no operator calls.
 
 ```console
 $ flan
@@ -438,18 +448,17 @@ member class's.
 ### Final methods
 
 A method declared `final`, <code>final public <i>name</i>(<i>args</i>)
-<i>body</i></code>, is one which no class under its class defines: a
-subclass inherits it, and may not replace it. A static method may be
-declared so too, <code>static final public <i>name</i>(...) ...</code>, and
-then no subclass defines a static method of that name. The rule is checked
-as a class is made, since its superclass is known only then (see
-[subclasses](#subclasses)): a class which defines a method that a class over
-it declares `final` is an error, ``Cannot override final method `<name>` of
-class `<superclass>` in class `<class>`.`` (``final static method`` for a
-static one), whose problem is
-[`MethodNotOverridable`](./errors.md#methodnotoverridable). A method and a
-static method are different objects' methods, so a static method may share a
-`final` method's name.
+<i>body</i></code>, is one which a subclass inherits and may not replace. A
+static method may be declared so too, <code>static final public <i>name</i>(...)
+...</code>, and then no subclass may define a static method of that name. The
+rule is checked as a class is made, since its superclass is known only then (see
+[subclasses](#subclasses)). A class which defines a method that a class over it
+declares `final` is an error, ``Cannot override final method `<name>` of class
+`<superclass>` in class `<class>`.`` (``final static
+method`` for a static one), whose problem is
+[`MethodNotOverridable`](./errors.md#methodnotoverridable).
+A method and a static method are methods of different objects, so a static
+method may have the same name as a `final` method.
 
 ```console
 $ flan
@@ -488,23 +497,22 @@ function's.
 ## Member classes
 
 A member class, <code>class <i>name</i> { ... }</code> in a class's body, is
-to a class what a helper function is: private to the class, named only bare
-in its code, and made for each object. Its code has the object's instance
-variables and helper functions in scope, as a helper function's code does, and
-like that code may assign a `let` variable and not a `const` one. `this` in its
-code is its own object (or, in its static code, itself). It may have any members
-a class has, an `extends` (evaluated as the member class is made), and `final`
-before it.
+like a helper function: it is private to the class, is named only by its bare
+name in the class's code, and is made for each object. Its code has the object's
+instance variables and helper functions in scope, and may assign a `let`
+variable but not a `const` one. In its code, `this` is its own object (or, in
+its static code, itself). It may have any members a class has, an `extends`
+(evaluated as the member class is made), and `final` before it.
 
 Each object has its own member class: two objects' `Inner`s are different
 classes, so an object made by one object's `Inner` is no `instanceof` the
 other's. Its name is the name it is declared with.
 
 The constructor makes each member class where the text has it, among the
-instance variables' initializers, so what runs as it is made follows the
-constructor's rules (see [member
-classes](./initialization.md#member-classes) on the initialization page, which
-has what of its code that is).
+instance variables' initializers. So the code which runs as it is made follows
+the constructor's rules (see [member
+classes](./initialization.md#member-classes) on the initialization page, for
+which of its code that is).
 
 ```console
 $ flan
@@ -546,14 +554,15 @@ false
 ```
 
 A **static member class**, <code>static class <i>name</i> { ... }</code>, is
-to a static helper function what a member class is to a helper function: made
-by the class's static constructor, where the text has it, in each class's
-part of a class (see [class initialization](./initialization.md#class-initialization)),
-so each class has its own, with the static variables and static helper
-functions of that part in scope. The class's static code names it bare; the
+like a static helper function: it is private to the class, and belongs to its
+static side. The class's static constructor makes it, where the text has it,
+once for the class itself and once for each class under it (see [class
+initialization](./initialization.md#class-initialization)). So each of those
+classes has its own, with that class's static variables and static helper
+functions in scope. The class's static code names it by its bare name, and the
 objects' code reaches it as `class.<name>` (see [class-side
-references](#class-side-references)). What runs as it is made is the static
-constructor's code (see [static member
+references](#class-side-references)). The code which runs as it is made is the
+static constructor's (see [static member
 classes](./initialization.md#static-member-classes)).
 
 A member class's name, like a helper function's, is not another member's.
@@ -572,29 +581,31 @@ a syntax error.
 ## Static members
 
 A class is an object too (see [the class as an
-object](#the-class-as-an-object)), and its static members are its own, as
-the other members are each object's: its state, its methods, and its helper
-functions. Each is written as the member it parallels, after the word
-`static`, which always comes first (`static public`, never `public
-static`).
+object](#the-class-as-an-object)). Its static members are its own state,
+methods, and helper functions, as the other members are those of each of its
+objects. Each is written as the member it is like, after the word `static`,
+which always comes first (`static public`, never `public static`).
 
-The class's **static code** is its static methods, its static helper
-functions, its static variables' initializers, and its static block, and
-the functions inside them. In it, `this` is the class, and the static
-variables and static helper functions are named by their bare names. A class's other code (its
-constructor, methods, helper functions, and instance variables'
-initializers) is its objects', in which the instance variables and helper
-functions are named so. Neither names the other's by bare name: the
-class's code names the state of only the object it is the code of, as an
-object's names only its own. An object's code reaches its class's static
-side with a [class-side reference](#class-side-references),
-<code>class.<i>name</i></code> (`class.ORIGIN`, `class.origin()`), and any of
-the class's code reaches it through the class's own name (`Point.ORIGIN`,
-`Point.origin()`), which inside the class's body reaches its static variables
-and static helper functions too; or, for its methods only, as `this.class`.
-Every bare name means the one thing everywhere in the class:
-no two of the instance variables, helper functions, static variables, and
-static helper functions have the same name.
+The class's **static code** is its static methods, its static helper functions,
+its static variables' initializers, and its static block, and the functions
+inside them. In it, `this` is the class, and the static variables and static
+helper functions are named by their bare names. The rest of a class's code (its
+constructor, methods, helper functions, and instance variables' initializers) is
+its **objects' code**, in which the instance variables and helper functions are
+named by their bare names. Neither kind of code can name the other's members by
+their bare names. The objects' code reaches the static side in these ways:
+
+* A [class-side reference](#class-side-references),
+  <code>class.<i>name</i></code>, as `class.ORIGIN` or `class.origin()`.
+* The class's own name, as `Point.ORIGIN` or `Point.origin()`. Inside the
+  class's body, that reaches its static variables and static helper functions,
+  and not only its static methods. The static code may use the class's name so
+  too.
+* `this.class`, which reaches only the methods.
+
+A bare name means the same thing everywhere in the class, since no two of the
+instance variables, helper functions, static variables, and static helper
+functions may have the same name.
 
 ```scala
 class Point {
@@ -624,31 +635,27 @@ const o = Point.origin()
 ### Static variables
 
 A static variable is declared by a `static const` or a `static let` in the
-class's body, `static const x` or `static const ?x` (and likewise with
-`let`), with an optional initializer, <code>= <i>expression</i></code>. Any
-static variable (`static const` or `static let`, including `?x` and `unused`)
-may carry a [guard](./guards.md) after its name,
-<code>static const x :: <i>Guard</i></code> or
-<code>static let x :: <i>Guard</i> = <i>expression</i></code>. Following the
-general [evaluation order](./guards.md#when-a-guard-is-evaluated), the guard is
-evaluated where the declaration stands in static initialization (before its initializer,
-if it has one) and every non-`void` value is checked when it exists: at the
-initializer, when the static block assigns it, and (for `static let`) on every
-later assignment by the class's static code (a `static const` holds the
-evaluated guard only for class initialization; a guarded `static let` keeps the
-guard in its class-part slot, per class and subclass). The guard resolves in
-the class body's static scope (as a static initializer at that declaration
-would, never shadowed by the static block's locals and never naming the
-variable itself), with check errors located at the guard for an initializer or
-at the assignment for any assignment in the static block or static code
-(leaving a `static let`'s previous value unchanged). `:: void` is a syntax
-error. Its
-value is the class's, and only the class's own code reads it: its static code
-by its bare name, and any of its code through a reference to the class (see
-[class-side references](#class-side-references)). A subclass has its own copy
-of each static variable of the classes over it, made by their static
-constructors; this differs, deliberately, from JavaScript and Java (see
-[class initialization](./initialization.md#class-initialization)).
+class's body, `static const x` or `static const ?x` (and likewise with `let`),
+with an optional initializer, <code>= <i>expression</i></code>. Its value is the
+class's, and only the class's own code reads it: its static code by its bare
+name, and any of its code through a reference to the class (see [class-side
+references](#class-side-references)). A subclass has its own copy of each static
+variable of the classes over it, made by their static constructors. This
+differs, deliberately, from JavaScript and Java (see [class
+initialization](./initialization.md#class-initialization)).
+
+Any static variable (`?x` and an `unused` one too) may have a
+[guard](./guards.md) after its name, <code>static const x :: <i>Guard</i></code>
+or <code>static let x :: <i>Guard</i> = <i>expression</i></code>. The guard
+follows the rules for that of an [instance variable](#instance-variables), with
+these differences:
+
+* It is evaluated in static initialization, once for the class and once for each
+  class under it.
+* The assignments which are checked are those of the static constructor, and for
+  a `static let`, every later one, by the class's static code.
+* Its name resolves as it would in a static initializer at that declaration, and
+  no name which is local to the static block hides it.
 
 Every `static const` variable is assigned exactly once, when the class is
 made, by its initializer or by the [static block](#static-block), and
@@ -658,11 +665,10 @@ the class's static code only (its static block, static methods, and
 static helper functions), by the rules for a local `let`. [Static definite
 assignment](./initialization.md#static-definite-assignment) has the rules.
 The objects' code reads a static variable through a reference to the class
-(`class.count`), once the class is
-[ready](./initialization.md#class-readiness), and changes a `static let`
-one by calling a static method which does; it does not assign it, not even
-through `class.count`, which reads (see [class-side
-references](#class-side-references)).
+(`class.count`), once the class is [ready](./initialization.md#class-readiness).
+It cannot assign one: `class.count` only reads (see [class-side
+references](#class-side-references)). To change a `static let` one, it calls a
+static method which does.
 
 ### Static block
 
@@ -674,9 +680,9 @@ one** static block.
 A class's **static constructor** is its static variables' initializers and its
 static member classes, in the order of the class's text, followed by its static
 block if it has one. It runs when the class is made, and again for each class
-under it, on that class's own copies of the static variables -- the same
-initializers-then-body shape as instance construction. When it runs, and what
-it may use, are on the
+under it, on that class's own copies of the static variables. So it has the same
+order as the construction of an object, the initializers and then a body. When
+it runs, and what it may use, are on the
 [initialization](./initialization.md#class-initialization) page.
 
 ```console
@@ -705,41 +711,49 @@ Because every static initializer runs before the static block, a static
 initializer cannot use a static variable that the static block assigns (move
 such an initializer into the static block). As a constructor does, the static
 block gives no value: a `return` in it ends it early and has no value, and it
-does not end with a `=>`. It declares no name which is a static variable's.
-Until the static constructor returns, the class is not
+does not end with a `=>`. No declaration in it may have a static variable's
+name. Until the static constructor returns, the class is not
 [ready](./initialization.md#class-readiness): its static methods may not be
-called. An initializer or a static block which fails ends the evaluation of
+called. If an initializer or a static block fails, that ends the evaluation of
 the run, as any statement's error does, and the class is never ready.
 
-The `static { ... }` syntax follows JavaScript (ECMAScript 2022), while the
-order -- all static initializers first, then the one static block -- follows
-C#'s static constructor model and mirrors Flan's own instance construction.
+The `static { ... }` syntax is that of JavaScript (ECMAScript 2022). The order,
+with all of the static initializers before the one static block, is that of C#'s
+static constructors, and of Flan's own construction of objects.
 
 ### Static methods
 
 A static method, <code>static public <i>name</i>(<i>args</i>)
 <i>body</i></code>, is a method of the class: `Point.origin()` calls `Point`'s
-`origin`. Its name is an identifier or a string literal, as a method's is, so
-that a class defines a getter of its own (`static public "get count"()`, which
-`Point.count` calls), or an operator's method on its own side, under the same
-rules as a method of an object's: those an object may define, and `op as from`,
-the class's side of the [coercion
+`origin`. Its name is an identifier or a string literal, as a method's is. So a
+class can define a getter of its own (`static public "get count"()`, which
+`Point.count` calls), or an operator's method of its own. The operators' methods
+it may define are those which it may define for its objects, by the same rules,
+and `op as from`, the class's side of the [coercion
 operator](./operators.md#the-coercion-operator-as), which takes one argument,
-the value to convert. A class's other methods, those every class has (`name`,
-`superclass`, `op new`, `op instanceof from`, `accepts`, `assertAccepts`, and
-those every object has), are found first, and no static method has one's name. No two static methods have the
-same name, and none is named like a static variable or a static helper function.
-A static method and a method of the class's objects may have the same name: they
-are methods of different objects. On a static method or static helper function,
-argument and result guards naming outer or run bindings are evaluated once when
-the class (or its run) settles, before static initialization; guards naming a
-static `const` variable or static member class of the class are allowed and
-evaluated once per class part (once for the class and once for each subclass)
-at the end of the static declaration phase, just before the static block, or for
-a static helper function called [before
-then](./initialization.md#uses-before-assignment), as it is first called (so a
-static `const` assigned only in the static block cannot be used as a guard, and
-static helper functions cannot be named as guards).
+the value to convert.
+
+A class's other methods, those every class has (`name`, `superclass`, `op new`,
+`op instanceof from`, `accepts`, `assertAccepts`, and those every object has),
+are found first, and no static method may have the name of one. No two static
+methods have the same name, and none is named like a static variable or a static
+helper function. A static method and a method of the class's objects may have
+the same name, since they are methods of different objects.
+
+When an argument or result guard of a static method or a static helper function
+is evaluated depends on what it names:
+
+* A guard which names a binding from outside the class's static members is
+  evaluated once, when the class (or its run) is settled, before static
+  initialization.
+* A guard which names a `static const` variable or a static member class of the
+  class is evaluated once for the class and once for each class under it. That
+  is just before the static block runs; or for a static helper function which is
+  called [before then](./initialization.md#uses-before-assignment), as it is
+  first called. So a `static const` which only the static block assigns cannot
+  be a guard.
+
+A static helper function cannot be named as a guard.
 
 ```console
 $ flan
@@ -756,9 +770,10 @@ $ flan
 ### Static helper functions
 
 A static helper function, <code>static fn <i>name</i>(<i>args</i>)
-<i>body</i></code>, is a function of the class's static code, made once, with
-the class as `this` and the static variables in scope, as a helper function is
-made for each object with the object's. It is a function like any other.
+<i>body</i></code>, is a function of the class's static code. As a helper
+function is made for each object, with the object as `this` and its instance
+variables in scope, a static one is made for the class, with the class as `this`
+and the static variables in scope. It is a function like any other.
 
 ### Class-side references
 
@@ -777,9 +792,9 @@ order:
    the class defines (`static public "get x"()`), or one every class has
    (`class.name`).
 2. Otherwise, the static variable or static helper function `x`.
-3. Otherwise, the getter call as written, of a getter the class may
-   inherit from its superclass, which only evaluation says: one it does not
-   have is an error when the call is made.
+3. Otherwise, the getter call as written. The class may inherit the getter from
+   its superclass, which is known only at run time. If the class does not have
+   it, the call is an error when it is made.
 
 And <code>class.m(<i>args</i>)</code> calls the static method `m` (or one every
 class has), or otherwise the static helper function `m`, or else is the call as
@@ -792,22 +807,21 @@ to the class, as <code>this(&#42;<i>message</i>)</code> does to an object: a
 message written out is the call it writes, so `class(*#.m(1))` is `class.m(1)`,
 and one made as the program runs calls the class object's method it names.
 
-Inside the class's body, the class's own name works the same way,
-wherever it refers to the class (where nothing between the class
-statement and the reference declares the name anew): `Point.ORIGIN`
-reaches `Point`'s static variable `ORIGIN`, and `Point.counted(1)` its
-static helper function `counted`. Unlike `class.`, this works in the
-class's static code too, and in the code of a class inside it, which is how
-an inner class reaches an outer class's state (`Outer.count`); it never
-reaches an object's state. Outside the class's body, or where the name is
-declared anew, `Point.x` is the ordinary getter call it always is. Since a
-getter the class defines is the one reached wherever there is one, the two
-readings agree wherever both could apply. Java is the precedent here, as
-best we know: its
-[access rule](https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html#jls-6.6.1)
-(_The Java Language Specification_, section 6.6.1) lets code anywhere
-within the body of the top-level class around a `private` member's
-declaration reach it, so that a nested class reads `Outer.PRIVATE_STATIC`.
+Inside the class's body, the class's own name works the same way, wherever it
+refers to the class (where nothing between the class statement and the reference
+declares the name anew): `Point.ORIGIN` reaches `Point`'s static variable
+`ORIGIN`, and `Point.counted(1)` its static helper function `counted`. Unlike
+`class.`, this works in the class's static code too, and in the code of a class
+inside it, which is how an inner class reaches an outer class's state
+(`Outer.count`); it never reaches an object's state. Outside the class's body,
+or where the name is declared anew, `Point.x` is the ordinary getter call it
+always is. Since a getter the class defines is the one reached wherever there is
+one, the two readings agree wherever both could apply. Java is the precedent
+here, as best we know: its [access
+rule](https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html#jls-6.6.1)
+(_The Java Language Specification_, section 6.6.1) lets code anywhere within the
+body of the top-level class around a `private` member's declaration reach it, so
+that a nested class reads `Outer.PRIVATE_STATIC`.
 
 The state a class-side reference reaches is the referenced class's part of a
 class (see [class initialization](./initialization.md#class-initialization)):
@@ -861,26 +875,25 @@ evaluated (a class's superclass is whatever its `extends`, or `Object` for
 one with none, evaluates to, so the parser cannot know what the class
 inherits).
 
-The order has two consequences, both accepted. A getter hides the state of
-the same name, so that defining `get x` on a class which has a static
-variable `x` turns its code's reads `class.x` (and `Point.x`) from the
-variable's value into calls of the getter (with no other change to that
-code). And so code which wants to reach both a getter's result and the
-state behind it, from outside the class's static code, gives the state a
-different name from the getter.
+This order has two consequences, which we accept. A getter hides the state of
+the same name: if `get x` is added to a class which has a static variable `x`,
+every read of `class.x` (and `Point.x`) in the class's code becomes a call of
+the getter, though that code has not changed. So if code outside the class's
+static code has to reach both a getter's result and the state behind it, the two
+need different names.
 
-The word `class` is no value: in an expression it is a syntax error but
-before `.` and a name. A class-side reference is used only in an object's
-code. The class's static code names its static variables and static helper
-functions bare, and its static methods through `this` (or the class's
-name), and a class-side reference there is a syntax error, since `class`
-there would mean the class's own class; so is one outside every class's
-body, or an assignment to one. Only its initializer or a static block
-assigns a static variable, by its bare name. A static variable read through
-a reference to the class before it is assigned is the same runtime error as
-one read by its bare name, and one named so in the static initialization,
-by the class's name, before it is assigned, is the same syntax error as one
-named bare.
+The word `class` is not a value. In an expression, but for where it begins a
+class expression, it is a syntax error except in the forms above. A class-side
+reference is used only in an object's code. In the class's static code it is a
+syntax error, since `class` there would mean the class's own class. That code
+names its static variables and static helper functions by their bare names, and
+its static methods through `this` (or the class's name). A class-side reference
+outside every class's body is a syntax error too, and so is an assignment to
+one: only its initializer or the class's static code assigns a static variable,
+by its bare name. A read of a static variable before it is assigned is the same
+error through a reference to the class as by the bare name. That is so of both
+the syntax error, for a read in the static initialization by the class's name,
+and the runtime error.
 
 ## Subclasses
 
@@ -891,24 +904,30 @@ A class statement with `extends` defines a **subclass** of the class its
 class <i>name</i> extends <i>superclass</i> { ... }
 </pre>
 
-The _superclass_ is an operand: a name, a getter or method call, a call, or
-an expression in parentheses. It is evaluated when the class statement is,
-as any expression is, in the scope around the class statement. The function
-and class statements of a run are evaluated in order, so a superclass from
-the same run comes before the subclass in the text: a name of the run whose
-statement is not yet evaluated, the class's own included, is an error to
-use, ``Cannot use `<reference>` before its definition is evaluated.``, whose
-problem is `core.problem.DefinitionNotEvaluated@1 { reference }`, _reference_
-being the name as a reference to it is written. The value is `Object` or a
-class of a class statement which is not `final`: a value which
-is not a class is ``Cannot use `extends` with <value>: it is not a
-class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
-class `<class>`: it is final.`` (`core.problem.NotExtendable@1 {
-className, sealed? }`). Every built-in class but `Object` is final, and so is every
-metaclass, except `Value`, `Any`, `DataFormat`, and `InputStream`, which are
-**sealed**: their subclasses are the built-in classes alone, so no class
-statement extends them either, and the error says ``Cannot extend class `<class>`: it is sealed.``,
-with `sealed` `true` in its problem.
+The _superclass_ is an operand: a name, a getter or method call, a call, or an
+expression in parentheses. It is evaluated when the class statement is, as any
+expression is, in the scope around the class statement. The function and class
+statements of a run are evaluated in order, so a superclass from the same run
+comes before the subclass in the text. A name of the run whose statement is not
+yet evaluated, the class's own included, is an error to use, ``Cannot use
+`<reference>` before its definition is
+evaluated.``, whose problem is `core.problem.DefinitionNotEvaluated@1 {
+reference }`, _reference_ being the name as a reference to it is written.
+
+The value of the _superclass_ must be `Object`, or a class which a program
+defines and which is not `final`. Other values are errors:
+
+* A value which is not a class is
+  ``Cannot use `extends` with <value>: it is not a class.``
+  (`core.problem.NotAClass@1`).
+* A `final` class is ``Cannot extend class `<class>`: it is final.``
+  (`core.problem.NotExtendable@1 { className, sealed? }`). Every metaclass is
+  final, and so is every built-in class but `Object` and the four in the next
+  item.
+* `Value`, `Any`, `DataFormat`, and `InputStream` are **sealed**: only built-in
+  classes are under them, and no program can define one. The error for one of
+  these is ``Cannot extend class `<class>`: it is sealed.``, with `sealed`
+  `true` in its problem.
 
 ```console
 $ flan
@@ -941,19 +960,20 @@ an instance variable or a helper function named like one of its
 superclass's: the two are different, each named only in its own class's
 code, and an object has both.
 
-**Methods.** A subclass's objects have its superclass's public methods
-(getters and operators' methods included), and its own, which replace those
-of the same name. A method is found by the object's class, wherever the call
-is written: in `Shape`'s code above, `this.area()` calls `Square`'s `area`
-for a `Square`, and `Square`'s `describe` calls `Shape`'s with
-`super.describe()`. In a subclass's code, <code>super.<i>name</i></code> and
-<code>super.<i>name</i>(<i>args</i>)</code> (and so on, `super."op +"(x)`
-too, as after any `.`) call the superclass's method of the name, with
-`this` unchanged; one which every object has is `this`'s own. One the
-superclass has none of is a runtime error, ``Cannot call `super.<name>()`:
-class `<class>` has no such method.``, whose problem is
-`core.problem.SuperLacksMethod@1 { className, name }`. Helper functions are no
-methods: a subclass neither has nor replaces its superclass's.
+**Methods.** A subclass's objects have its superclass's public methods (getters
+and operators' methods included), and its own, which replace those of the same
+name. A method is found by the object's class, wherever the call is written: in
+`Shape`'s code above, `this.area()` calls `Square`'s `area` for a `Square`, and
+`Square`'s `describe` calls `Shape`'s with `super.describe()`. In a subclass's
+code, <code>super.<i>name</i></code> and
+<code>super.<i>name</i>(<i>args</i>)</code> (and so on, `super."op +"(x)` too,
+as after any `.`) call the superclass's method of the name, with `this`
+unchanged; one which every object has is `this`'s own. If the superclass has no
+such method, the call is a runtime error, ``Cannot call `super.<name>()`: class
+`<class>` has no such
+method.``, whose problem is `core.problem.SuperLacksMethod@1 { className, name
+}`. Helper functions are not methods: a subclass neither has nor replaces its
+superclass's.
 
 **Construction.** `new` of a subclass makes one object, with the instance
 variables of every class from the topmost one defined by a class statement
@@ -968,15 +988,15 @@ or of a block of an `if` there, as an instance variable is assigned (see
 of its class's instance variables exactly once on every path, before
 `super(...)` or after it, and uses the object only once it is
 [ready](#readiness). A constructor which calls no `super(...)` calls
-`super()` after the initializers, with no arguments, so a superclass whose
-constructor takes arguments needs <code>super(<i>args</i>)</code> written
-(else `new` is an error, of the superclass's constructor's arguments). A
-subclass with no constructor has one which runs its initializers, then
-`super(...)` with all the arguments of `new`. An instance
-variable's value cannot be derived from a method of the object during its
-construction, as the object is not yet ready; a [mutable instance
-variable](#mutable-instance-variables) may be given its value afterward,
-by a method a static method calls once `new` returns.
+`super()` after the initializers, with no arguments. So if the superclass's
+constructor takes arguments, the subclass needs a constructor with
+<code>super(<i>args</i>)</code> in it; otherwise `new` is an error, about the
+arguments of the superclass's constructor. A subclass with no constructor has
+one which runs its initializers, then `super(...)` with all the arguments of
+`new`. An instance variable cannot get its value from a method of the object
+during construction, as the object is not yet ready. A [mutable instance
+variable](#mutable-instance-variables) may be given such a value afterward, by a
+method of the object which a static method calls once `new` returns.
 
 This follows JavaScript's `class ... extends` and `super`, as best we know,
 with one difference. In JavaScript, the object comes from the topmost
@@ -994,22 +1014,21 @@ its superclass's static methods, with `this` the subclass, and its own,
 which replace those of the same name: `Square.unit()` above calls `Shape`'s
 `unit`, with `this` `Square`. In its static code,
 <code>super.<i>name</i>(<i>args</i>)</code> calls the superclass's static
-method, with `this` unchanged. `super(...)` is the constructor's alone. A
-class's static variables and static helper functions are private to it, as
-its other private members are, and the subclass has its own copies of them,
-which the superclass's static code (its static constructor, run when the
-subclass is made, and its static methods, called on the subclass) uses; see
-[class initialization](./initialization.md#class-initialization).
+method, with `this` unchanged. Only a constructor may use `super(...)`. A
+class's static variables and static helper functions are private to it, as its
+other private members are. The subclass has its own copies of them, which the
+superclass's static code uses when it runs for the subclass: its static
+constructor, as the subclass is made, and its static methods, called on the
+subclass. See [class initialization](./initialization.md#class-initialization).
 
-**References.** A [class-side reference](#class-side-references),
-`class.x`, is lexical: it reaches the class whose body it is written in,
-never a subclass, and reads that class's part of the class the code runs
-for (in the objects' code, the object's class). `this.class` is the object's class. Inside a subclass's
+**References.** A [class-side reference](#class-side-references), `class.x`, is
+lexical: it reaches the class whose body it is written in, never a subclass, and
+reads that class's part of the class the code runs for (in the objects' code,
+the object's class). `this.class` is the object's class. Inside a subclass's
 body, its superclass's name is no class-side reference, and
 <code><i>Superclass</i>.<i>x</i></code> is the getter call it is anywhere.
 <code><i>object</i> instanceof <i>class</i></code> is `true` of the object's
-class and every class over it, and a subclass's `.superclass` is its
-superclass.
+class and every class over it, and a subclass's `.superclass` is its superclass.
 
 Every class has a superclass, so `super` may be written in any class's
 code, a class with no `extends` included: there <code>super.<i>name</i></code>
@@ -1082,13 +1101,14 @@ false
 
 ### Output forms
 
-The [`debug` format](../formats/debug.md) a program writes with writes an
-object of a class by its class's name and its sequence number (its `iota`'s
-name being its class's): `#Point(7)`. Its state is the object's own, and no
-program sees it. A host's own rendering of the results it is given, as
-tooling, shows the state too, as a record of the instance variables (those
-holding `void` left out): the value [`flan --eval`](../tools/flan.md)
-prints, and what [`fvi`](../tools/fvi.md) writes in the `debug` format.
+When a program writes an object of a class in the [`debug`
+format](../formats/debug.md), the text has only the class's name (which is the
+name of the object's `iota`) and the object's sequence number: `#Point(7)`. It
+leaves out the object's state, which no program can see. When a host renders a
+program's results itself, as a tool, it shows the state too, as a record of the
+instance variables (those holding `void` left out).
+[`flan --eval`](../tools/flan.md) does so for the value it prints, and
+[`fvi`](../tools/fvi.md) for what it writes in the `debug` format.
 
 ```console
 $ flan
@@ -1100,9 +1120,9 @@ $ flan
 }
 ```
 
-An object of a subclass shows the instance variables of each of its
-classes, from the topmost down. A name which a class declares again under
-another is shown with its class's name before it in the other's part:
+An object of a subclass shows the instance variables of each of its classes,
+from the topmost down. If a class declares one with the same name as one of a
+class over it, the one of the class over it has that class's name before it:
 
 ```console
 $ flan
@@ -1124,7 +1144,7 @@ A host renders a class with static variables the same way, with its static
 variables (those of each of its parts, from the topmost class's down) as
 its state: `#Class(Point) { ORIGIN: ... }`.
 
-FVAL1 and FVJ1 write no object, and so none of a class's.
+FVAL1 and FVJ1 cannot write an object, and so not one of a class's.
 
 ## Doc comments
 
@@ -1167,30 +1187,34 @@ class Point {
 
 A class statement is a [`Class`](./ast/ClassAst.md) node, among its block's
 `funcs` as a function statement is. On each side, initializers are sugar for
-assignments in that side's constructor. The making of an object is one
-function in it, its `instanceConstructor`, whose `expr` runs each instance
-variable's initializer (as an assignment of the variable, in the order of the
-declarations) in an outer initializer-phase `Block` before `constructor`'s own
-body in its `result`: so `const x = 1` puts `x = 1` in the outer block before
-`super()`, whereas `const x` with `constructor() { x = 1 }` puts `x = 1` in
-the constructor's body after `super()`. Every class's node has one: the parser
-writes in the `super()` a `constructor` does not call, and makes the
-constructor of a class whose text has none (see
-[desugaring](./desugaring.md#classes)). Its static initialization is one
-function in it, its `staticConstructor`, whose `expr` is a `Block` whose
-`statements` are each static variable's initializer and each static member
-class's making (in the order of the class's text) and whose `result` is the
-static block if it has one (even when `statements` is empty): so
-`static const K = 1` puts `K = 1` in `statements` with no `result`, whereas
-`static const K` with `static { K = 1 }` puts the static block in `result`
-with empty `statements`, keeping the initializer phase and the static block
-distinct. Every class's node has one too, empty if there is nothing to run.
+assignments in that side's constructor:
+
+* **The objects' side.** The node's `instanceConstructor` is the one function
+  which initializes an object. If the class has initializers, its `expr` is an
+  outer `Block` whose `statements` are those, each as an assignment of its
+  variable, in the order of the declarations, and whose `result` has the body of
+  `constructor`. So `const x = 1` puts `x = 1` in the outer block, before
+  `super()`. And `const x` with `constructor() { x = 1 }` puts `x = 1` in the
+  constructor's body, after `super()`. Every class's node has an
+  `instanceConstructor`: the parser writes in the `super()` which a
+  `constructor` does not call, and makes the constructor of a class whose text
+  has none (see [desugaring](./desugaring.md#classes)).
+* **The static side.** The node's `staticConstructor` is the one function which
+  does its static initialization. Its `expr` is a `Block`. The `statements` of
+  that are each static variable's initializer and each static member class's
+  making, in the order of the class's text. Its `result` is the static block, if
+  the class has one, even when `statements` is empty. So `static const K = 1`
+  puts `K = 1` in `statements`, with no `result`. And `static const K` with
+  `static { K = 1 }` puts the static block in `result`, with empty `statements`.
+  That keeps the initializers and the static block distinct. Every class's node
+  has a `staticConstructor` too, which is empty if there is nothing to run.
+
 An AST read as data (with the `flanCode` format's [AST
-reading](./ast/from-data.md)) is checked for the rules above as a program's
-text is, each broken rule an error at its path, except the rules of the text
-that an initializer or a member's guard uses no constructor argument and no
-instance variable which the constructor assigns: in the AST, the constructor's
-arguments are bound before its body's statements.
+reading](./ast/from-data.md)) is checked for the rules above as a program's text
+is, and each broken rule is an error at its path. Two rules are only for text:
+that an initializer or a member's guard uses no constructor argument, and that
+it uses no instance variable which the constructor assigns. In the AST, the
+constructor's arguments are bound before its body's statements.
 
 ## Errors
 
@@ -1259,13 +1283,13 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot assign to argument `<name>`.`` -- an assignment in the
   constructor to an argument which is an instance variable (which the value
   passed has bound).
-* ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
-  like an instance variable.``, ``Cannot define method `<name>`: every
-  object has a method of that name.``, and ``Cannot name helper function
-  `<name>` like an instance variable.`` (or ``member class``) -- a
-  method's, a helper function's, or a member class's name. Located at the method or function. A name which is not
-  an identifier is written as the string literal that names it
-  (``Cannot define method `"get class"`: …``).
+* ``Cannot define method `<name>` twice.``,
+  ``Cannot name method `<name>` like an instance variable.``, ``Cannot define
+  method `<name>`: every object has a method of that name.``, and ``Cannot name
+  helper function `<name>` like an instance variable.`` (or ``member class``) --
+  a method's, a helper function's, or a member class's name. Located at the
+  method or function. A name which is not an identifier is written as the string
+  literal that names it (``Cannot define method `"get class"`: …``).
 * ``Cannot define getter `<name>` with arguments: a getter call passes
   none.``, ``Cannot define method `<name>`: it is a class's own method, not
   an object's.`` (`op new`, `op instanceof from`, `op as from`), ``Cannot

@@ -210,23 +210,25 @@ vat cannot observe where an implementation's limits fall (see
   more than 512 levels.`, located at the token where the level past the limit
   begins.
 
-  Nesting through what the expression grammar reads, inside a literal or
-  outside one (parentheses, an element or a value which is an expression, a
-  pickle literal's parenthesized payload, a message's arguments, a spread's
-  operand, a method call's or a call's arguments, a bracket form's key, a
-  template's hole, a function, a class, a block, an `if`, a `while`, a `try`,
-  an operator's operands), is not counted: it is guaranteed to **64 levels**,
-  the limit on Flan source nesting, which the conformance suite tests through
-  every form that nests. Each of the two is guaranteed only where there is
-  little nesting of the other kind: a literal of 512 levels at a program's top
-  level, whose elements and values (such as the `x`s of `[x, [x, …]]`) nest a
-  level or two themselves, and 64 levels of the expression grammar's forms, with
-  literals of a level or two among them (as in `[([…])]`). A program which nests
-  deeply in both ways at once, as one with a literal of 512 levels inside 64
-  levels of functions, or inside an expression in another literal of hundreds of
-  levels, is past what is guaranteed. So a value nested deeper than 64 levels
-  through pickles' parenthesized payloads is read from input or built, not
-  written as one literal.
+  Nesting through what the expression grammar reads, inside a literal or outside
+  one, is not counted. It is guaranteed to **64 levels**, the limit on Flan
+  source nesting, which the conformance suite tests through every form that
+  nests: parentheses; an element or a value which is an expression; a pickle
+  literal's parenthesized payload; a message's arguments; a spread's operand; a
+  method call's or a call's arguments; a bracket form's key; a template's hole;
+  a function, a class, a block, an `if`, a `while`, and a `try`; and an
+  operator's operands.
+
+  Each of the two is guaranteed only where there is little nesting of the other
+  kind. A literal of 512 levels at a program's top level may have elements and
+  values (such as the `x`s of `[x, [x, …]]`) which nest a level or two
+  themselves. And 64 levels of the expression grammar's forms may have literals
+  of a level or two among them (as in `[([…])]`). A program which nests deeply
+  in both ways at once is past what is guaranteed, as when a literal of 512
+  levels is inside 64 levels of functions, or inside an expression in another
+  literal of hundreds of levels. So a value nested deeper than 64 levels through
+  pickles' parenthesized payloads has to be read from input, or built, and
+  cannot be written as one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the method
   `op :==:`, the library's `equals()`, and the methods which compare values by
   equality, such as `.locate()` and `.with()`, which are one implementation) and
