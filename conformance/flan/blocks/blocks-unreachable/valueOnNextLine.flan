@@ -1,0 +1,9 @@
+// A value on the line after a `return` is a statement of its own, and is not what
+// is returned. The message says so.
+
+fn f(x) {
+  return
+    [x, x]
+}
+
+=> f(1)

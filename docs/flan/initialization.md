@@ -91,9 +91,9 @@ a `try` and within an expression. The rules are:
 * A `return` ends a path, so every instance variable is assigned by then. A path
   which ends in a `throw` makes no object, and need not assign any.
 * Where a block of an `if` [cannot complete
-  normally](#statements-which-cannot-complete-normally), as when it ends with a
-  `return`, what comes after the `if` is reached only by way of the other
-  block. So these two are the same to the parser, in what they assign and in
+  normally](./blocks.md#statements-which-cannot-complete-normally), as when it
+  ends with a `return`, what comes after the `if` is reached only by way of the
+  other block. So these two are the same to the parser, in what they assign and in
   whether they are errors:
 
   ```scala
@@ -123,33 +123,6 @@ a `try` and within an expression. The rules are:
   own name), under the same availability rules (so it may name an earlier
   instance variable with an initializer, never one assigned later or only by
   the constructor, a helper function, or a member class).
-
-#### Statements which cannot complete normally
-
-A statement **can complete normally** if the statement after it can run next.
-The parser decides that by the form of the code, by rules which are close to
-Java's (_The Java Language Specification_, [section
-14.22](https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.22),
-"Unreachable Statements"). These cannot complete normally:
-
-* A `return`, a `break`, a `continue`, or a `throw`.
-* An `if` with an `else`, where neither block can.
-* A `try` whose `finally` cannot; or whose body cannot, and whose `catch`, if it
-  has one, cannot either.
-* A `while (true)` which no `break` in it can end.
-* A block which has a statement that cannot, unless it is a [named
-  block](./blocks.md#named-blocks-and-break) which a `break` in it can end.
-
-A `break` in the body or the `catch` of a `try` whose `finally` cannot complete
-normally does not end anything, since the `finally` ends the `try` in some other
-way first. Where a [`breaker`](./blocks.md#named-blocks-and-break) is used as a
-value, it may be called at any time, so it counts as a `break`.
-
-Any other statement can complete normally. The parser looks at no condition but
-the word `true` in `while (true)`, so what follows `if (true) { return }` is
-taken to be reachable. (Java treats an `if` in the same way. For a `while`, it
-looks at any constant expression, such as `1 == 1`.) It does not look for a
-`throw` or a `return` within an expression, as in `f(throw p)`.
 
 ### Initializers
 

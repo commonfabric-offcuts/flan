@@ -1,0 +1,8 @@
+// Where a `;` ends the `return`, the message says nothing of its value.
+
+fn f(x) {
+  return;
+  x.class
+}
+
+=> f(1)

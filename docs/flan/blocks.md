@@ -372,6 +372,85 @@ as in `[1, 2, 3].map(fn (-, v) => v * 2)`, and `filter` keeps the entries of a
 record or an array for which the function yields `true`, as in
 `[1, 2, 3].filter(fn (-, v) => v != 2)`.
 
+## Unreachable statements
+
+A statement in a block is **unreachable** if a statement before it in the same
+block can't complete normally, so that it could never run. An unreachable
+statement is a syntax error, even in code which itself never runs. Any kind of
+statement can be unreachable: an expression, an assignment, a declaration, a
+function or class statement, or a `=>`. So can a statement at the top level of a
+program or of a module.
+
+```console
+$ flan
+> fn f(x) { return x; stdout.printStr("done") }
+(entry #1):1:21: Unreachable statement: the statement before it cannot complete normally.
+> fn sign(n) {
+|   if (n < 0) { return @negative } else { return @positive }
+|   return @zero
+| }
+(entry #2):3:3: Unreachable statement: the statement before it cannot complete normally.
+```
+
+This finds a value which was meant for a `return` or a `break`, but which is on
+the next line. A line break after the word ends the `return`, so the value is a
+statement of its own. The message says so:
+
+```console
+$ flan
+> fn pair(x) {
+|   return
+|     [x, x]
+| }
+(entry #1):3:5: Unreachable statement: a value for the `return` before it must begin on the same line as that `return`.
+```
+
+To turn off the rest of a function for a while, as when debugging, use
+`if (true) { return }`. What follows it is not unreachable, since the parser
+does not look at the test of an `if`.
+
+An entry of an interactive session is a program of its own. A `throw` in one
+entry does not make the next entry unreachable.
+
+### Statements which cannot complete normally
+
+A statement **can complete normally** if the statement after it can run next.
+The parser decides that by the form of the code, by rules which are close to
+Java's (_The Java Language Specification_, [section
+14.22](https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html#jls-14.22),
+"Unreachable Statements"). These cannot complete normally:
+
+* A `return`, a `break`, a `continue`, or a `throw`.
+* An `if` with an `else`, where neither block can; or a
+  [conditional](./operators.md#the-conditional-operator), `a ? b : c`, where
+  neither `b` nor `c` can.
+* A `try` whose `finally` cannot; or whose body cannot, and whose `catch`, if it
+  has one, cannot either.
+* A `while (true)` which no `break` in it can end.
+* A block which has a statement that cannot, unless it is a [named
+  block](#named-blocks-and-break) which a `break` in it can end.
+
+A `break` in the body or the `catch` of a `try` whose `finally` cannot complete
+normally does not end anything, since the `finally` ends the `try` in some other
+way first. Where a [`breaker`](#named-blocks-and-break) is used as a value, it
+may be called at any time, so it counts as a `break`.
+
+Any other statement can complete normally:
+
+* The parser looks at no condition but the word `true` in `while (true)`. (Java
+  treats an `if` in the same way. For a `while`, it looks at any constant
+  expression, such as `1 == 1`, and the body of a `while (false)` is unreachable
+  in Java.)
+* It does not look for a `throw` or a `return` within an expression, as in
+  `f(throw p)`.
+* It does not consider what a call does, as when a function always throws.
+
+These rules also decide where a path through a constructor ends (see [definite
+assignment](./initialization.md#definite-assignment)).
+
+An [AST given as data](./ast/from-data.md) may have an unreachable statement. It
+never runs.
+
 ## Errors
 
 The syntax errors of blocks and control flow, each with where it is located. See
@@ -440,6 +519,17 @@ The syntax errors of blocks and control flow, each with where it is located. See
 * ``Cannot give a value to `continue`.`` -- A `continue` followed by
   anything but what ends it (see [`while`](#while)). Located at
   what follows the word.
+* `Unreachable statement: the statement before it cannot complete normally.` --
+  An [unreachable statement](#unreachable-statements). Located at the statement:
+  for a declaration, at its first word, but not at an `unused` or `export`
+  before it; for a `=>`, at the value after it; for an expression in
+  parentheses, inside them, as at the `1` of `return; (1)`. Of several, the first
+  in the text is reported.
+* ``Unreachable statement: a value for the `<form>` before it must begin on the
+  same line as that `<form>`.`` -- The same, where the statement before it is a
+  `return`, a `break`, or a named `break` (_form_ <code>break
+  <i>name</i></code>) which a line break ended, so that it has no value, and the
+  unreachable one is an expression. Located likewise.
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
   `break`, a named `break` (_form_ <code>break <i>name</i></code>), or a
   `return` followed directly by `=>`: its value follows it directly.

@@ -1,0 +1,21 @@
+// Each form of program, as `flanCode.parse()` takes them, and a program with a
+// function in a statement of the top level.
+
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+[@program, @topLevel, @expression].forEach(fn (-, form) {
+  [
+    "throw #a@1(1); 5",
+    "[0].map(fn () { return 1; 5 })"
+  ].forEach(fn (-, text) {
+    const message = try {
+      flanCode.parse(text, :form)
+      => "no error"
+    } catch (e) {
+      => messageOf(e)
+    }
+
+    stdout.printStr(`${form}: ${message}\n`)
+  })
+})

@@ -1,0 +1,10 @@
+// In the code of a class.
+
+class A {
+  public get() {
+    return 1
+    return 2
+  }
+}
+
+=> new A().get()

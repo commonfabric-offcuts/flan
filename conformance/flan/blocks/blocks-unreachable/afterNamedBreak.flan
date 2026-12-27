@@ -1,0 +1,9 @@
+// After a `break` of a named block, or of any around it.
+
+block j {
+  block k {
+    break j
+  }
+
+  stdout.printStr("unreachable\n")
+}

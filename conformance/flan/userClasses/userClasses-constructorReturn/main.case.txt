@@ -96,6 +96,13 @@ valueByName.flan:9:5: Cannot return a value from a constructor.
 --
 exit 1
 
+$ flan valueOfArgument.flan
+--
+stderr:
+valueOfArgument.flan:8:5: Cannot return a value from a constructor.
+--
+exit 1
+
 $ flan breaker.flan
 --
 stderr:
@@ -236,14 +243,7 @@ exit 1
 $ flan never.flan
 --
 stderr:
-never.flan:4:3: Instance variable `x` has no initializer, and no constructor assigns it.
---
-exit 1
-
-$ flan neverSuper.flan
---
-stderr:
-neverSuper.flan:6:3: The constructor does not call `super(...)`.
+never.flan:8:5: Unreachable statement: the statement before it cannot complete normally.
 --
 exit 1
 

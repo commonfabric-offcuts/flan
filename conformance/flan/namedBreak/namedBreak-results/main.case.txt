@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact 'const x = 3; [block k { => while (true) 
 # Breaking with a value, with `void`, and not breaking.
 #
 
-$ fvi --no-read --write-format=compact 'block k { break k 1; => 2 }; block k { break k; => ?2 }; block k { => 3 }; block k {}'
+$ fvi --no-read --write-format=compact 'block k { if (true) { break k 1 }; => 2 }; block k { if (true) { break k }; => ?2 }; block k { => 3 }; block k {}'
 1
 3
 --
@@ -69,7 +69,7 @@ exit 1
 # What comes after the `break` is not evaluated.
 #
 
-$ flan --eval 'block k { stdout.printStr("a\n"); break k; stdout.printStr("b\n") }'
+$ flan --eval 'block k { stdout.printStr("a\n"); if (true) { break k }; stdout.printStr("b\n") }'
 a
 --
 
@@ -107,7 +107,7 @@ $ fvi --no-read --write-format=compact 'block k { => [block k { break k 1 }, 2] 
 # named block, not the loop.
 #
 
-$ fvi --no-read --write-format=compact 'block k { while (true) { break k @block }; => @loop }'
+$ fvi --no-read --write-format=compact 'block k { while (1 == 1) { break k @block }; => @loop }'
 @block
 --
 
@@ -147,7 +147,7 @@ true
 # A braceless `flan --eval` block, and a program file.
 #
 
-$ flan --eval 'block done { break done @early; => @late }'
+$ flan --eval 'block done { if (true) { break done @early }; => @late }'
 @early
 --
 
@@ -196,7 +196,7 @@ $ fvi --no-read --write-format=compact 'block k { break k false ? 1 : 2 }'
 # part of the value.
 #
 
-$ fvi --no-read --write-format=compact '[(block k { break k; => ?1 }) ?? @none, (block k { [(break k), 1] }) ?? @none]'
+$ fvi --no-read --write-format=compact '[(block k { if (true) { break k; }; => ?1 }) ?? @none, (block k { [(break k), 1] }) ?? @none]'
 [@none,@none]
 --
 

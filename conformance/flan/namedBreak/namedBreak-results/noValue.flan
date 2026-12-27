@@ -23,7 +23,9 @@ const functions = {
   "result, function": fn (-) => ?(
     block k { [1].forEach(fn (-, -) => (break k)); => @late }
   ),
-  "breaker":          fn (-) => ?(block k { (breaker k).break(); => @late }),
+  "breaker":          fn (x) => ?(
+    block k { if (x) { (breaker k).break() }; => @late }
+  ),
   "loop":             fn (-) => ?(while (true) { break }),
   "loop, element":    fn (x) => ?(while (true) { [x, (break)] })
 }

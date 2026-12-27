@@ -663,6 +663,25 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A statement which can never run, since one before it in its block cannot
+   * complete normally, as the AST analysis `Completion` finds it.
+   *
+   * @param {?string} form The `return` or `break` before it, as written, if a
+   *   line break ended that, so that the statement may have been meant for its
+   *   value; or `null` if not.
+   * @param {object} location Where the statement is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unreachableStatement(form, location) {
+    const reason = (form === null)
+      ? 'the statement before it cannot complete normally'
+      : `a value for the \`${form}\` before it must begin on the same line as `
+        + `that \`${form}\``;
+
+    return new FlanSyntaxError(`Unreachable statement: ${reason}.`, location);
+  }
+
+  /**
    * The word `void` where a value is required, as the AST analysis
    * `PlainVoids` finds it (which composes the message, by what the value is
    * for; see the manual's errors page).

@@ -111,6 +111,12 @@ import { ThrowArgRules } from '#p/ThrowArgRules';
  */
 export class LanguageParser extends LanguageValueParser {
   /**
+   * @type {WeakSet<object>} The calls made for each `return`, `break`, and
+   * `continue` with no value which a line break (or the end of the text) ended.
+   */
+  #lineEndedEscapes = new WeakSet();
+
+  /**
    * @type {?TemplateTokenizer} Tokenizer for templates' literal text, made
    * for the first template read.
    */
@@ -845,6 +851,46 @@ export class LanguageParser extends LanguageValueParser {
       : this.#parseOperatorChain(operand, inList, closer, commaEnds, isPart);
 
     return this.#parseConditionalRest(test, inList, closer, commaEnds);
+  }
+
+  /**
+   * Gets the `return` or `break` which an unreachable statement may have been
+   * meant as the value of: the one before it, if that has no value because a
+   * line break ended it, and the statement is an expression.
+   *
+   * @param {{ before: *, isExpression: boolean }} unreachable The
+   *   unreachable statement, as `Completion` finds it.
+   * @returns {?string} The `return` or `break`, as written, or `null` if there
+   *   is no such one.
+   */
+  valueFormBefore(unreachable) {
+    const { before, isExpression } = unreachable;
+
+    if (!isExpression || !this.#lineEndedEscapes.has(before)) {
+      return null;
+    }
+
+    const { name } = /** @type {*} */ (before).target;
+
+    switch (name) {
+      case Block.breakerNameOf(FunctionNode.RETURN_KEYWORD): {
+        return FunctionNode.RETURN_KEYWORD;
+      }
+
+      case Block.breakerNameOf(Loop.BREAK_KEYWORD): {
+        return Loop.BREAK_KEYWORD;
+      }
+
+      case Block.breakerNameOf(Loop.CONTINUE_KEYWORD): {
+        return null;
+      }
+
+      default: {
+        const plainName = name.slice(Block.breakerNameOf('').length);
+
+        return `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(plainName)}`;
+      }
+    }
   }
 
   /**
@@ -3342,8 +3388,14 @@ export class LanguageParser extends LanguageValueParser {
         this.#argsNodeOf([value], [value.span], value.span), span);
     }
 
-    return Call.of(target, Block.BREAK_METHOD,
+    const node = Call.of(target, Block.BREAK_METHOD,
       (value === null) ? [] : [value], span);
+
+    if ((value === null) && (this._prot_peek().kind === 'end')) {
+      this.#lineEndedEscapes.add(node);
+    }
+
+    return node;
   }
 
   /**

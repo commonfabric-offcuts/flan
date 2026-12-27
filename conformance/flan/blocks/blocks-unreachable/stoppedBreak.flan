@@ -1,0 +1,15 @@
+// The `finally` stops the `break`, so nothing gets to the end of the block.
+
+fn f(x) {
+  block k {
+    try {
+      if (x) { break k }
+    } finally {
+      return 1
+    }
+  }
+
+  return 3
+}
+
+=> f(true)

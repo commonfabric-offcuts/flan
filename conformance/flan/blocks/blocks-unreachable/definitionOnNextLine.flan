@@ -1,0 +1,9 @@
+// Nor does it where the next line is not an expression.
+
+fn f(x) {
+  return
+  const y = x
+  y.class
+}
+
+=> f(1)

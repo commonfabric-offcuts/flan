@@ -202,7 +202,7 @@ export class ControlProgram {
       () => `unused const ${this.#name('u')} = ${value()}`,
       () => `unused const ${this.#name('u')} = ${this.#try(depth)}`,
       () => (random.chance(0.3)
-        ? `throw ${random.pick(ControlProgram.#THROWN)}`
+        ? this.#throw()
         : 'stdout.printStr("p\\n")'),
       () => (random.chance(0.3)
         ? `intrinsics.exit.break(${random.pick(['', '0', '3', '@x', '300', '-1'])})`
@@ -235,6 +235,18 @@ export class ControlProgram {
     }
 
     return result;
+  }
+
+  /**
+   * Makes a statement which throws. Most of the time it is in an `if`, since a
+   * statement after a plain `throw` is a syntax error.
+   *
+   * @returns {string} The statement.
+   */
+  #throw() {
+    const text = `throw ${this.#random.pick(ControlProgram.#THROWN)}`;
+
+    return this.#random.chance(0.8) ? `if (true) { ${text} }` : text;
   }
 
   /**

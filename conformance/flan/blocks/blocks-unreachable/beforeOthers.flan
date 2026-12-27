@@ -1,0 +1,14 @@
+// It is reported before anything else which is checked of a whole program: here
+// there are a `=>` whose value is not used, a `void`, and unused variables.
+
+fn f(x) {
+  const y = 1
+
+  if (x) { => 5 }
+  g(void)
+  return x
+
+  const z = 1
+}
+
+=> f(true)

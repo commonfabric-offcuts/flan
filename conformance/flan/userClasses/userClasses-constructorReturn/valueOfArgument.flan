@@ -1,0 +1,21 @@
+// Within the constructor's block, the name is of what `return` calls, though an
+// argument has it too.
+
+class A {
+  const x
+
+  constructor(z, ...#ident("break return")) {
+    #ident("break return").concat([1])
+
+    if (z) {
+      x = 1
+      return
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

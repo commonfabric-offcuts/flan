@@ -1,0 +1,8 @@
+// A `=>` is unreachable like any other statement. The error is at its value.
+
+fn f() {
+  throw #a@1(1)
+  => 1
+}
+
+=> f()

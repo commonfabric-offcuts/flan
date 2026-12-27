@@ -9,7 +9,7 @@ fn check(n) {
 block k {
   let i = 0
 
-  while (true) {
+  while (i < 10) {
     debug.write(stdout, check(i))
     i = i + 1
   }

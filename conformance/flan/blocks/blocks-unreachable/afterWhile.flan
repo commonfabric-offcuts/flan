@@ -1,0 +1,16 @@
+// After a `while (true)` with no `break` out of it: the one in it is of another
+// `while`.
+
+fn f(x) {
+  while (true) {
+    while (true) {
+      if (x) { break }
+    }
+
+    if (x) { return 1 }
+  }
+
+  return 3
+}
+
+=> f(true)

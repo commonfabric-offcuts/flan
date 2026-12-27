@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact 'while (true) { break }; while (true) { b
 # What comes after a `break` or `continue` in the block is not evaluated.
 #
 
-$ flan --eval 'while (true) { stdout.printStr("a\n"); break; stdout.printStr("b\n") }'
+$ flan --eval 'while (true) { stdout.printStr("a\n"); if (true) { break }; stdout.printStr("b\n") }'
 a
 --
 

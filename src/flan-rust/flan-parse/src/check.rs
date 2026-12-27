@@ -16,6 +16,7 @@ use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span, is_identifier, position_of};
 
 use crate::class_checks::check_core_classes;
+use crate::completion::{Completion, Unreachable};
 use crate::lexer::{FlanTokenKind, StatementLexer};
 use crate::parser::{ParseError, reference_text_of};
 
@@ -168,6 +169,7 @@ pub fn check_core_syntax(
         Ok(())
     };
     if let Err(problem) = check_core_loop_breaks(program)
+        .and_then(|()| check_core_unreachable(program, source))
         .and_then(|()| check_core_ignored_results(program))
         .and_then(|()| check_core_plain_voids(program))
         .and_then(|()| deferred_problem(&program.deferred_class_problem))
@@ -1239,6 +1241,73 @@ fn check_core_ignored_results_impl(
         }
     }
     Ok(())
+}
+
+/// Checks that no statement is unreachable (see [`Completion`]). This is only for a program which
+/// was parsed from text.
+fn check_core_unreachable(program: &CoreProgram, source: &str) -> Result<(), CoreCheckProblem> {
+    let Some(Unreachable { span, before }) = Completion::of(program).first_unreachable() else {
+        return Ok(());
+    };
+    let reason = match before.and_then(|before| line_ended_escape_of(before, source)) {
+        None => "the statement before it cannot complete normally".to_string(),
+        Some(form) => format!(
+            "a value for the `{form}` before it must begin on the same line as that `{form}`"
+        ),
+    };
+    let message = format!("Unreachable statement: {reason}.");
+    Err(make_problem(message, Some(span), None))
+}
+
+/// Gets the text of a `return` or a `break` which has no value because a line break ended it, if a
+/// statement is one, but for the spelling of a name.
+fn line_ended_escape_of(statement: &CoreExpr, source: &str) -> Option<String> {
+    let CoreExpr::Call(call) = statement else {
+        return None;
+    };
+    let CoreExpr::VarRef(target) = call.target.as_ref() else {
+        return None;
+    };
+    let span = call.span.as_ref()?;
+    // One with a value goes on past the words which say what it leaves, as does a call of `break`
+    // which the program writes out.
+    let words = target.span.as_ref()?;
+    if (words.start, words.length) != (span.start, span.length) {
+        return None;
+    }
+    let name = target.name.strip_prefix("break ")?;
+    let form = match name.as_ascii() {
+        Some("return") => "return".to_string(),
+        Some("break") => "break".to_string(),
+        Some("continue") => return None,
+        _ => format!("break {}", reference_text_of(&name)),
+    };
+    let end = span.start? + span.length?;
+    is_at_line_end(source.chars().skip(end)).then_some(form)
+}
+
+/// Whether nothing but spaces and comments come before the next line break in a text. A line break
+/// within a `/* ... */` comment doesn't count.
+fn is_at_line_end(text: impl Iterator<Item = char>) -> bool {
+    let mut text = text.peekable();
+    while let Some(c) = text.next() {
+        match (c, text.peek()) {
+            ('\n' | '\r', _) | ('/', Some('/')) => return true,
+            (' ' | '\t', _) => {}
+            ('/', Some('*')) => {
+                text.next();
+                let mut last = ' ';
+                for c in text.by_ref() {
+                    if (last, c) == ('*', '/') {
+                        break;
+                    }
+                    last = c;
+                }
+            }
+            _ => return false,
+        }
+    }
+    false
 }
 
 // ---------------------------------------------------------------------------
@@ -3874,6 +3943,11 @@ export class Box {
                 "=> 1",
                 ParseMode::Module,
                 "Cannot use a `=>` statement at a module's top level: a module gives what it exports.",
+            ),
+            (
+                "throw #a@1(1)\nexport const x = 1",
+                ParseMode::Module,
+                "mod.flan:2:8: Unreachable statement: ",
             ),
         ] {
             let err = check_mode(src, mode).unwrap_err().to_string();

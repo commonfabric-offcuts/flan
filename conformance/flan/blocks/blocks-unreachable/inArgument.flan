@@ -1,0 +1,6 @@
+// In a function within an expression.
+
+=> [1, 2].map(fn (-, x) {
+  return x
+  return 3
+})

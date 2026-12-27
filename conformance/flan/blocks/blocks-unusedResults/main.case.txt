@@ -221,7 +221,7 @@ $ flan --eval 'let t = 0; { t = 1; const u = 2; t = t + u }; => t'
 3
 --
 
-$ flan --eval 'let t = 0; block k { t = 1; const u = 2; t = t + u; break k; t = 100 }; => t'
+$ flan --eval 'let t = 0; block k { t = 1; const u = 2; t = t + u; if (true) { break k }; t = 100 }; => t'
 3
 --
 
