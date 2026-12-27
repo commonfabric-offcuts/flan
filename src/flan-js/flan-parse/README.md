@@ -21,7 +21,7 @@ base reads but an unquoted pickle tag that is a single identifier with no
 version, and fills its hooks for what Flan admits beyond FVAL1: it reads the
 expression at each value position (an element, a record value, a hole count)
 where the base reads no literal value, and what is applied to a literal value
-there, the part in a key or tag position, the `void` entry, and the spread
+there, the part in a key or tag position, the `delete` entry, and the spread
 entry. It makes of an array, record, or pickle literal with any of them the
 calls of the intrinsics object's methods (and of arrays' or records' own
 methods) it desugars to. A literal with none is a value, as the base makes it.
@@ -34,14 +34,14 @@ as it ends a statement of a top-level program or a block; the FVAL1 reader's
 tokenizer has none of those. The coercion operator `as` is a word, which the
 parser takes as a binary operator where one may follow an operand.
 
-The nodes are values of the data model, and `BaseValueParser` tells the
-literal values it reads from what a subclass hands it by whether a thing is a
-value; so the hooks hand the base each node in a `NodeBox` (private), and
-take it out of whatever the base hands back. Each node gets its span from
-`SourceText` (private), which keeps the source's text for the parse alone and
+The nodes are values of the data model, and `BaseValueParser` distinguishes the
+literal values it reads from what a subclass hands it by checking whether a
+thing is a value. So the hooks hand the base each node in a `NodeBox` (private),
+and take it out of whatever the base hands back. Each node gets its span from
+`SourceText` (private), which keeps the source's text only during the parse, and
 turns a range of the stream's UTF-16 positions into a span's start and length in
 code points; the base gives the positions of a computed value's items, which
-this grammar asks for. The source's path goes in the root's span alone, and the
+this grammar asks for. The source's path is only in the root's span, and the
 other nodes inherit it.
 
 ## References

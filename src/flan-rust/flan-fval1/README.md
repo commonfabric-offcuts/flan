@@ -2,7 +2,7 @@
 ============
 
 FVAL1 reader, canonical FVAL1 writer, `debug` writer, and span-based output
-abstraction for Flan's 14 interchange data types:
+abstraction for Flan's 15 interchange data types:
 
 * `output`: `SpanKind`, `OutputSpan`, `OutputSink`, `TextSink`, and `SpanSink`.
 * `syntax_error`: `MAX_DEPTH` (512), `SyntaxLocation`, and `SyntaxError`

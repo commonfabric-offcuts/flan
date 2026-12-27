@@ -12,8 +12,8 @@ otherwise. With no limit on depth, the engine's call stack bounds it, since the
 writer is recursive. The private `ObjectWalk` finds, before the first object in
 a value is written, the objects which come up in what is written more than once,
 for the writer to label, and the state of each, where it is to be shown.
-Everything else is FVAL1's layout, unchanged, so the two cannot drift apart and
-FVAL1 pays nothing for this form's existence. There is no prefixed variant.
+Everything else is FVAL1's layout, unchanged, so the two always agree, and this
+form costs FVAL1's reading and writing nothing. There is no prefixed variant.
 
 ## References
 

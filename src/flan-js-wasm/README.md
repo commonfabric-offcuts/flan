@@ -1,16 +1,17 @@
 JavaScript+WASM implementation of `flan` / `fvi`
 ================================================
 
-This includes:
+This directory has no code yet. It is for:
 
 * an implementation of the `flan` library for parsing, stringifying, and
   accessing `FabricValue` values.
-* an implementation of the CLI tool `fvi`, as described in the top-level
-  `README.md` for this project.
+* an implementation of the CLI tool `fvi`, as described in the manual
+  (`docs/tools/fvi.md`).
 
-The implementation in this directory is built as JavaScript bindings to the WASM
-library implemented in the sibling directory `flan-rust`.
+The implementation is to be JavaScript bindings to the WASM library of the
+sibling directory `flan-rust`, which is only a placeholder so far
+(`flan-wasm/`).
 
-As a standalone tool and library, it is built to be run using Node, though other
-standalone JS runtimes may also work. It is also built to be run in a browser
+As a standalone tool and library, it is to run using Node, though other
+standalone JS runtimes may also work. It is also to run in a browser
 environment.

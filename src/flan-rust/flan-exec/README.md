@@ -10,9 +10,9 @@ the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 `*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and `CommandLinePrelude`.
 
 `flan-parse` lowers parsed source to the canonical `flan_ast::core_ast`
-(`CoreProgram` / `CoreExpr`), and `flan-exec` checks and compiles that
-canonical AST directly. Reading serialized AST input files is not yet
-supported.
+(`CoreProgram` / `CoreExpr`), and `flan-exec` checks and compiles that canonical
+AST directly. A program which is given as an AST, in FVAL1, is read into the
+same form (by `ast_from_value`, in `flan-parse`).
 
 * `source`: `SourceEntry` and `SourceStore`, retaining REPL entry sources so
   errors raised inside functions defined in earlier entries format with exact
@@ -38,20 +38,20 @@ supported.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
   and rollback.
 * `runtime_value`: `RuntimeValue` combining all 15 `flan-data-model` types with
-  identity-bearing runtime objects (`Iota`, all 41 built-in `Class` and
-  metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`, `DataFormat`,
-  `Intrinsics`, `OutputStream`), runtime messages, `StreamWriter` error
-  propagation (`ReaderGone` / `StreamWriteFailed`), iterative drop and
+  identity-bearing runtime objects (among them `Iota`, all 42 built-in `Class`
+  and metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`,
+  `DataFormat`, `Intrinsics`, `OutputStream`), runtime messages, `StreamWriter`
+  error propagation (`ReaderGone` / `StreamWriteFailed`), iterative drop and
   `debug`/FVAL1 rendering, and comparison semantics.
 * `runtime_array`: `RuntimeArrayObject`, an array with an object among its
   elements, as a tree of pieces; and `ArrayView`, by which code looks at, and
   works on, an array of either kind.
 * `builtins`: `core:base`, `core:dataFormats`, `core:errors`,
-  `core:implementation`, `core:intrinsics` (shared standard intrinsics without
-  `.iota()` or `.exit`), `core:tty` (with vat-local `overlayPalette` and
-  `resolvePalette`), and naked `core:` namespace records, plus built-in
-  functions (`locationOf`, `messageOf`, `modeOf`, `overlayPalette`,
-  `resolvePalette`).
+  `core:guards`, `core:implementation`, `core:intrinsics` (shared standard
+  intrinsics without `.iota()` or `.exit`), `core:tty` (its built-in members, to
+  which `system_modules` adds those written in Flan), and naked `core:`
+  namespace records, plus built-in functions (`locationOf`, `messageOf`,
+  `modeOf`, and the constructors of `core:guards`).
 * `formats`: host `DataFormat` dispatch (`formats/mod.rs`) over pure iterative
   JSON/JSONC (`formats/json.rs`) and FVJ1 (`formats/fvj1.rs`) codecs
   (including `KeyPair@1` and `Unavailable@1` validation), `PrintFormat`
@@ -75,30 +75,6 @@ supported.
   `debug`, `minWidth`/`maxWidth` with WTF-8 grapheme/control-string-safe
   truncation, `array` formatting specs, and `TextTooLong` enforcement). `vm` calls
   the functions of `array: { map }`.
-
-## Supported subset
-
-This slice supports data and computed literals (arrays with spreads and indexed
-entries, records with spreads and shorthand `:name`/`:?name`, pickles, message
-literals `#.name(...)`, and single-line/multi-line templates),
-arithmetic/bitwise/comparison/boolean/`??`/`?`/ternary/`as`/`instanceof`
-operators, `const`/`let`/assignments (including declaration guards `:: G` /
-`:: ?G`), lexical blocks (`=>` and `=> ?`), named blocks (`block <name>`,
-`breaker <name>`, `break`), `while` loops (`break` / `continue`),
-`try`/`catch`/`finally`, `throw` (unbraced and braced with `cause` and `stack`),
-`Error` and `Breaker` runtime values, `intrinsics.exit`, `intrinsics.interpolate`,
-`if`/`else`, functions (`fn` expressions and mutually recursive `fn` statement
-runs, flat closures, optional/rest/keyword/keyword-rest/placeholder parameters,
-call spreads and keyword arguments, argument and result guards `:: G` / `:: ?G`
-/ `:: void`, and `return`), `target(*message)`, getters, indexing, slices,
-collection search/split/higher-order methods, named and namespace `import`
-declarations (`core:base`, `core:dataFormats`, `core:errors`,
-`core:implementation`, `core:intrinsics`, `core:tty`, and naked `core:`),
-`DataFormat` parsing and writing, and `Program`, `Eval`, and persistent `Repl`
-modes (with `_`, implicit top-level `let`, persistent imports/namespaces,
-earlier-entry source lookup, and cell-identity checkpoint rollback on
-`ends_run` errors). `core:options`, `core:guards`, `flanCode.parse`, user
-classes, doc comments, and serialized AST input are outside this slice.
 
 ## References
 

@@ -5,11 +5,11 @@ The `fid1` hash algorithm: `Fid1`, which feeds a value's tagged byte stream,
 as the manual's hashing page specifies it, to SHA-256 (`Sha256`) as it walks
 the value. Importing this package registers nothing; `Flan.init()` (in
 `@this/flan`) registers `Fid1` with `BaseFabricValue`, which is what makes
-`.hash(@fid1)` works. A program using the packages below the
-umbrella on their own registers it the same way, through
+`.hash(@fid1)` work. A program using the packages below the umbrella on their
+own registers it the same way, through
 `BaseFabricValue.registerHashAlgorithm(Fid1)`.
 
-`Fid1Stream` is the same walk as a part for another algorithm: it feeds a
+`Fid1Stream` is the same walk, for another algorithm to be built on: it feeds a
 prefix before the value's stream, and can feed an identity-bearing object (an
 `iota` as the tag byte `80` and its sequence number as an integer payload, an
 `object` as `81` and then its `iota`) and a string with a split surrogate pair

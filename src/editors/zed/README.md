@@ -68,12 +68,12 @@ output.
 ### Selecting the case files
 
 The case file language is in the extension for this project's convenience, and
-claims no files. The format is the conformance suite's own, of no use to most
-who write Flan, so the extension doesn't lay claim to a suffix for it
-(`.case.txt`) in everyone's projects. What selects the case files is their path
-in this project, through Zed's `file_types` setting, which takes globs. This
-project's [`.zed/settings.json`](../../../.zed/settings.json) maps the
-language's name to them:
+the extension doesn't associate any files with it. The format is the conformance
+suite's own, of no use to most who write Flan, so the extension leaves its
+suffix (`.case.txt`) alone in everyone's projects. What selects the case files
+is their path in this project, through Zed's `file_types` setting, which takes
+globs. This project's [`.zed/settings.json`](../../../.zed/settings.json) maps
+the language's name to them:
 
 ```json
 {

@@ -7,9 +7,9 @@ padding, border, and wrapping. `TextWidth.of(text)` is the width in columns;
 with its width (`0`, `1`, or `2`), the unit a renderer cuts and pads by so
 that no cluster is ever split.
 
-The clusters are those of `@this/unicode`'s `GraphemeCluster`, but for a skin
-tone with nothing to modify, which is one of its own (private `ClusterWalker`).
-The width of each is by private `ClusterWidth`. The
+The clusters are those of `@this/unicode`'s `GraphemeCluster`, except that a
+skin tone with nothing to modify is a cluster of its own (private
+`ClusterWalker`). The private `ClusterWidth` gives the width of each. The
 [reference](../../flan-system/skeletons/core/base/String.flan#the-width-of-a-grapheme-cluster)
 has the rules of both: the judgment calls a terminal makes, over the properties
 which Unicode gives characters. RGI emoji sequences and keycaps are double

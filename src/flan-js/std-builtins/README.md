@@ -44,5 +44,5 @@ readers use the streams' public methods (with a same-vat shortcut over
   `src/flan-system/skeletons/core/base.flan`: the built-in objects, the
   data formats, and `core:base`.
 * The manual's `docs/flan/imports.md`: the import sources.
-* `docs/development/implementation-notes.md`, "Built-in objects' sequence
-  numbers": the numbers `BuiltIns` gives.
+* `docs/development/implementation-notes.md`, "Sequence numbers": the numbers
+  `BuiltIns` gives.

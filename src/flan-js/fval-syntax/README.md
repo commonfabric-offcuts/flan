@@ -8,7 +8,7 @@ FVAL1, a compound literal admits (each such hook unimplemented by default): an
 expression at a value position (`_impl_parseAtValuePosition()`), more of an
 expression after a value there (`_impl_continueValue()`), a part at a key
 position
-(`_impl_parsePart()`), a `void` entry (`_impl_voidEntry()`), and a spread
+(`_impl_parsePart()`), a `delete` entry (`_impl_deleteEntry()`), and a spread
 entry (`_impl_parseSpread()`), with the computed values they make
 (`_impl_construct()`), given the positions of their items if the grammar asks
 for them (`_impl_wantsItemPositions()`; FVAL1 does not, and keeps no
@@ -18,7 +18,7 @@ in `@this/codec-fval1` (`Fval1Parser`), and Flan's literals in
 package, except `ValueTokenizer`, the one for ordinary syntax, which a grammar
 whose tokens differ in some context extends (`BaseParser`'s
 `_impl_newTokenizer()`); they are built on `@this/lexer`. Every character and
-token goes through `CharStream` and the tokenizers, and the productions get for
+token goes through `CharStream` and the tokenizers, and the productions ask for
 a location only to make an error, which is how the `errors` read option
 (`located` or `minimal`; see `@this/lexer`) changes what errors carry without
 changing the grammar.

@@ -59,10 +59,10 @@ may write here is `Cargo.lock`, which is checked in.
 
 Both CLIs pass the whole conformance suite. `conformance-xfail.txt` is the list
 of the `flan` commands of the suite which `out/flan-rust/flan` cannot run, each
-with the first thing it needs that is missing, and is empty while there are none.
-`scripts/dev-conformance --rust --flan-only` checks that every other one passes,
-and that none of these does, and with `--xfail-update` too, writes the list again
-(see "The Rust `flan`" in
+with the first thing it needs that is missing. It is empty while there are none.
+`scripts/dev-conformance --rust --flan-only` checks that every other command
+passes, and that none of these does. With `--xfail-update` too, it writes the
+list again (see "The Rust `flan`" in
 [building](../../docs/development/building.md#the-rust-flan)).
 
 Unit tests live beside the code in `#[cfg(test)]` modules. See

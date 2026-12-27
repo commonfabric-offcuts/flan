@@ -11,7 +11,7 @@ value. Importing this package registers nothing; `Flan.init()` (in
 `@this/flan`) registers `FlanHash` with `BaseFabricValue`, beside `Fid1` and
 `HashSha256`, which is what makes `.hash(@flan)` work. A program using the
 packages below the umbrella on their own registers it the same way, through
-`BaseFabricValue.registerHashAlgorithm(Flan)`.
+`BaseFabricValue.registerHashAlgorithm(FlanHash)`.
 
 ## References
 

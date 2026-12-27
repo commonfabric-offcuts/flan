@@ -19,7 +19,7 @@ piece of text, with its kind, to an `@this/output` `IntfOutputSink`, and the two
 entry points differ only in the sink they hand it (`TextSink` or `SpanSink`), so
 plain output builds no spans. FVAL1 is strict: a value with a pickle or hash
 tag outside the tag syntax (`@this/util`'s `TagSyntax`) is a runtime error,
-never quoted. The layout is `Fval1Writer`'s, one pickle per write, which the
+never quoted. The layout is `Fval1Writer`'s, one instance per write, which the
 package exports so that another form can use it, given its own way of writing
 a tag, limits past which it cuts a value short (`CutLimits`), and a walk
 (`IntfObjectWalk`) which finds what it has to know to write objects: that is how `@this/codec-debug` writes its form

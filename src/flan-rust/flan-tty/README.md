@@ -7,8 +7,9 @@ for `wasm32-wasip2`).
 
 The shared Flan policy (`src/flan-system/ttyPolicy.flan`) and `core:tty`'s
 palette validation and resolution (`src/flan-system/core/tty.flan`) are
-transcribed directly into Rust here until `flan-rust` loads the standard Flan
-system modules at runtime.
+transcribed into Rust here, for the `--tty` option of `flan`. The program of
+`fvi`, and any program which imports `core:tty`, use the modules themselves,
+which `flan-exec` loads.
 
 Provides:
 

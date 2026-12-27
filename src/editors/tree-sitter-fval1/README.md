@@ -7,9 +7,9 @@ files, and `.fval1` files, which hold a Flan AST).
 
 ## Layout
 
-* `grammar.js`: grammar definition for FVAL1 value streams (`topValue*` with
-  optional `fval1:` prefixes, signed number tokens, adjacent structured values,
-  and all FVAL1 literal types).
+* `grammar.js`: grammar definition for FVAL1 value streams (`top_value`s, any
+  number of them, with optional `fval1:` prefixes, signed number tokens,
+  adjacent structured values, and all FVAL1 literal types).
 * `src/scanner.c`: external scanner for multi-line strings (`"""`).
 * `queries/`: `highlights.scm`, `brackets.scm`, `indents.scm`, and
   `overrides.scm` (the single copy of the queries, shared with

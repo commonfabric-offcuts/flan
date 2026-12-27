@@ -27,11 +27,11 @@ and `is_printable_ascii`.
 * `emojis` (0.9.1, `(MIT OR Apache-2.0) AND Unicode-3.0`, Unicode 18.0.0):
   fully qualified `RGI_Emoji` sequences.
 
-`tests/unicode_data.rs` checks what they give against Unicode's own files, in
-[`src/vendor/unicode/`](../../vendor/unicode/README.md), which are of the
-release's version of Unicode and which the JS is built from: each property which
-the workspace uses, on every code point, the emoji, and Unicode's test of
-grapheme clusters. So a change of version of either side alone fails there.
+`tests/unicode_data.rs` checks what these crates give against Unicode's own
+files, in [`src/vendor/unicode/`](../../vendor/unicode/README.md), which are of
+the release's version of Unicode and which the JS is built from: each property
+which the workspace uses, on every code point, the emoji, and Unicode's test of
+grapheme clusters. So if the version of only one side changes, that test fails.
 
 ## References
 

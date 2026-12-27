@@ -58,8 +58,8 @@ scripts/dev-check-editors
 The Flan and FVAL1 checks parse the files of the conformance suite's cases,
 those inline in a case file and those beside one alike, which they write out
 under <code>out/tree-sitter-<i>grammar</i>/conformance/</code>. They skip the
-ones which are syntax errors on purpose, as the suite's own commands
-tell (see [`SyntaxInputs.js`](../tester/conformance/SyntaxInputs.js)): they
-print how many, and list each, with the reason, in `skipped.list` there. A file
-which the commands say nothing of, such as a program which another program
-opens, is not skipped.
+ones which are syntax errors on purpose, as the suite's own commands show (see
+[`SyntaxInputs.js`](../tester/conformance/SyntaxInputs.js)): they print how
+many, and list each, with the reason, in `skipped.list` there. If the commands
+do not show whether a file is a syntax error, as for a program which another
+program opens, it is not skipped.

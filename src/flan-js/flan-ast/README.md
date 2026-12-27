@@ -15,7 +15,9 @@ A parsed program is a `Program`, the root of its tree: its `imports`
 `Block` (a program `flan` runs), or a lone expression (`flan --eval`'s), or, for
 a top-level program (`fvi`'s), a `Function` of the function it emits its results
 with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
-`Program` is not an expression. An expression is one of:
+`Program` is not an expression. An expression is a `Class`, a `StaticRef`, a
+`Super`, a `SuperConstruct`, a `Throw`, a `Try` (each has a page in the manual),
+or one of:
 
 * `Block`: definitions and statements in a scope of their own: its `vars`
   (`VarDef`s, each seeing those before it), then its `funcs` (named
@@ -36,13 +38,13 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
   (`as`) operator is one, whose message is a `Message`; and so are computed
   pickle, array, and record literals, which desugar to calls of the
   intrinsics object's methods and of arrays' `concat`, `with`, and `without`
-  and records' `overlay`, `with`, and `without`, and messages made as they run,
-  calls of the intrinsics object's method `message`. The target of a call of
-  the intrinsics object is an `Intrinsics`. `Call.of()` makes one whose
-  message is a `Message`, `Call.applyOf()` one whose message is made as it
-  runs (every method call or call with an argument spread, an optional
-  argument, an optional or computed keyword argument, or a keyword spread
-  among its arguments is one), and `Call.ofMessage()` one of any message.
+  and records' `overlay`, `with`, and `without`, and messages made at run time,
+  which are calls of the intrinsics object's method `message`. The target of a
+  call of the intrinsics object is an `Intrinsics`. `Call.of()` makes one whose
+  message is a `Message`, `Call.applyOf()` one whose message is made at run time
+  (every method call or call with an argument spread, an optional argument, an
+  optional or computed keyword argument, or a keyword spread among its arguments
+  is one), and `Call.ofMessage()` one of any message.
 * `Message`: a message whose shape is known as written: the method `name`,
   with `args`, and its plain keyword arguments, if any, as `keywords` (pairs
   of a keyword and its expression, in the order written).
@@ -83,16 +85,16 @@ payload does. No node keeps its source text; its span stands in for it.
 tree it inherited its path from.
 
 `FlanAst.fromValue()` reads any value as a tree of these nodes: it checks the
-value against the types (each node's tag and fields, their forms, and the
-rules which span fields) and rebuilds it as typed nodes equal to it, so that
-an AST written in a format and read back runs as the parse it came from.
+value against the types (each node's tag and fields, their forms, and the rules
+which concern more than one field) and rebuilds it as typed nodes equal to it,
+so that an AST written in a format and read back runs as the parse it came from.
 `FlanAst.expressionFromValue()` does the same, requiring an expression at
 the root, and `FlanAst.programFromValue()` requiring a `Program`. The first problem is a `FlanAstError` (from `@this/error`)
-whose message says where in the tree it is; its factories are here, in the
+whose message states where in the tree it is; its factories are here, in the
 private `FlanAstErrors`, beside the code which finds the problems.
 
 `@this/flan-parse` makes these trees, and `@this/flan-exec` evaluates them;
-neither of those depends on the other, and this package depends on neither.
+this package depends on neither of those.
 
 ## References
 

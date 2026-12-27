@@ -13,7 +13,7 @@ dependencies available via `npm`. As a standalone tool and library, it is
 built to be run using Node, though other standalone JS runtimes may also work.
 The library is also built to be run in a browser environment. The CLI tools
 are not: they are front ends for a POSIX terminal, and their features (the
-tty handling, line input, the `terminal` object) are designed for that alone.
+tty handling, line input, the `terminal` object) are designed only for that.
 
 ## Layout
 
@@ -215,20 +215,20 @@ order, each depending only on those before it:
   program imports from resolves to (with the intrinsics, and the host's file
   opener), depending on no vat; `StandardImports.of()` makes the standard
   one from a host's facilities, which `fvi` and `flan` both use, among them
-  a `VatMaker`, the host's facility for making vats. A `Vat` is
-  handed only that, with the host's grant: it makes its own grant by adding
-  what mints identities from its sequence (`fileSystem` around the file
-  opener, and `vats`), its own intrinsics, and its own of the sources
-  written in Flan (the `core:` ones, and, in a vat of system Flan, made of
-  `ImportSources.SYSTEM`, the `sys:` ones), and has the vat's `IotaFactory` and its global environment,
-  which binds no names. A program evaluates in environments made from
-  `vat.globalEnvironment`. `new Vat(StandardImports.of({ stdout, stderr }))`
-  gives the vat's streams their print sinks, where what a program prints
-  goes (`@this/std-print`'s `TextPrintSink` is one over a function that
-  takes text, which styles a printed value when the program's options ask
-  for it); a stream given none is not in its grant. It uses
-  `@this/flan-parse` to parse the system Flan modules and to desugar a
-  program a vat is made of (`VatMains`).
+  a `VatMaker`, the host's facility for making vats. A `Vat` is handed only
+  that, with the host's grant. It makes its own grant, by adding what takes
+  identities from its sequence (`fileSystem` around the file opener, and
+  `vats`). It also makes its own intrinsics, and evaluates for itself the
+  sources written in Flan (the `core:` ones, and, in a vat of system Flan, made
+  of `ImportSources.SYSTEM`, the `sys:` ones). It has the vat's `IotaFactory`
+  and its global environment, which binds no names. A program evaluates in
+  environments made from `vat.globalEnvironment`.
+  `new Vat(StandardImports.of({ stdout, stderr }))` gives the vat's streams
+  their print sinks, where what a program prints goes (`@this/std-print`'s
+  `TextPrintSink` is one over a function that takes text, which styles a printed
+  value when the program's options ask for it); a stream given none is not in
+  its grant. It uses `@this/flan-parse` to parse the system Flan modules and to
+  desugar a program a vat is made of (`VatMains`).
 * `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
   part of the implementation (`src/flan-system/`, beside this tree, the same
   for every implementation). `SystemFlan` reads an internal module, a
@@ -279,11 +279,10 @@ order, each depending only on those before it:
   `TerminalQuery`, which only the tools' `bin/` entries use. The one
   Node-only package; the browser test run leaves out its tests.
 * `fvi/` (`@this/fvi`): the CLI, `Fvi`, run by `bin/fvi.js`, whose Node side is
-  `@this/cli-node`'s `NodeIo`. `fvi` decides how the results are
-  printed and does none of the printing: it resolves its options and what
-  it finds out about the output into a format and the options its data
-  format's `write()` takes, and prints each result with a `ValuePrinter` for
-  them.
+  `@this/cli-node`'s `NodeIo`. The tool itself is written in Flan, as the system
+  program `fviMain`, and this package is its host: the private `FviHost` gives
+  the program what it is granted, and runs it, and `RunOutput` has the rules for
+  what is written to stdout, stderr, and the result file.
 * `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `FlanCmd`, run by
   `bin/flan.js`, which runs a Flan program once with its arguments (or writes
   its AST, `--debug-ast`).

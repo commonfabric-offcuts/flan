@@ -6,11 +6,10 @@ of their own, each described in one place:
 
 * `StandardPickleTag`: each of the two standard pickle tags,
   `KeyPair@1` and `Unavailable@1`, whose values are plain `pickle`s here,
-  as the manual's `data-model/standard-pickle-tags.md` specifies. A
-  description states the record payload its tag requires (the
-  `StandardPickleField`s it lists, with any rules on their values), and
-  checks a payload against it, for FVJ1, which recognizes both
-  (`StandardPickleTag.forFvj1()`).
+  as the manual's `docs/flan/standard-pickle-tags.md` specifies. A description
+  states the record payload its tag requires (the `StandardPickleField`s it
+  lists, with any rules on their values), and checks a payload against it, for
+  FVJ1, which recognizes both (`StandardPickleTag.forFvj1()`).
 * `StandardQuantUnit`: each of the four standard quant units, `epochNsec`,
   `epochDay`, `durationNsec`, and `durationDay`, the units of the `labs`
   temporal values, which are `quant`s here, as the reference's page of `Quant`
@@ -20,8 +19,8 @@ of their own, each described in one place:
   `StandardQuantUnit.forFvj1Tag()`).
 
 The FVJ1 codec (`@this/codec-fvj1`) and the `fid1` hasher (`@this/hash-fid1`)
-are its users, and the only ones: the data model does not depend on this
-package, and to it these tags and units are tags and units like any other.
+are its only users. The data model does not depend on this package, and treats
+these tags and units as it does any others.
 
 ## References
 
