@@ -209,6 +209,13 @@ twice.flan:3:1-30: Cannot import from `project:once`: there is more than one fil
 --
 exit 1
 
+$ flan twoOfThree.flan
+--
+stderr:
+twoOfThree.flan:3:1-32: Cannot import from `project:shared`: there is more than one file for it: `./shared.flan` and `./shared.txt`.
+--
+exit 1
+
 $ flan none.flan
 --
 stderr:
@@ -243,6 +250,31 @@ $ mkdir -p c/numbers.fval1 && cp main.flan shapes.flan c && flan c/main.flan
 --
 stderr:
 project:shapes:1:1-35: Cannot import from `this:numbers` (`project:numbers`): `c/./numbers.fval1`: Cannot read: EISDIR.
+--
+exit 1
+
+#
+# A link which leads to nothing is not there.
+#
+
+$ mkdir e && cp main.flan numbers.fval1 shapes.flan halves.flan e \
+  && ln -s nowhere e/numbers.flan && flan e/main.flan
+[
+  8,
+  8,
+  2
+]
+--
+stderr:
+project:numbers@51+19: #my.Oops@1{}
+--
+exit 1
+
+$ mkdir f && cp main.flan shapes.flan f && ln -s nowhere f/numbers.flan \
+  && flan f/main.flan
+--
+stderr:
+project:shapes:1:1-35: Cannot import from `this:numbers` (`project:numbers`): there is no `f/./numbers.flan` or `f/./numbers.fval1`.
 --
 exit 1
 
@@ -304,10 +336,17 @@ project:withResult: At the root: A module has no result at its top level.
 --
 exit 1
 
+$ flan exportsAndResultMain.flan
+--
+stderr:
+project:exportsAndResult: At the root: A `Program` with `exports` has no result at its top level.
+--
+exit 1
+
 $ flan notBlockMain.flan
 --
 stderr:
-project:notBlock: At the root: A module has no result at its top level.
+project:notBlock: At `body`: Expected a module's `body` to be a `Block`; got a `Literal`.
 --
 exit 1
 
@@ -334,5 +373,12 @@ $ flan withUnboundMain.flan
 --
 stderr:
 project:withUnbound@30+6: Unbound variable: `stdout`; a module is granted nothing.
+--
+exit 1
+
+$ flan unboundMain.flan
+--
+stderr:
+project:unbound@17+7: Unbound variable: `nothing`.
 --
 exit 1

@@ -30,9 +30,9 @@ no result at its top level, and which has `exports`.
 
 * `project`: the record of the [declaration of the program's
   project](../imports.md#declaring-a-project), as it is written, with no
-  `suffixes` if it gives none. Not present if it has none, as a
-  module never does. The span of the program covers the declaration, which has
-  no span of its own.
+  `suffixes` if it gives none. Not present if it has none, as a module never
+  does. The span of the program covers the declaration, which has no span of its
+  own.
 * `imports`: the imports, in order. Not present if there are none. No name
   is bound twice among them.
 * `body`: the body, as above.

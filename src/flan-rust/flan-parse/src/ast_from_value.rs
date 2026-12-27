@@ -9,8 +9,8 @@ use flan_ast::NotInProject;
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
-    CoreVarRef, CoreVarSet, PathStep, has_top_result, read_expr_structure, read_node_structure,
-    read_program_structure, read_program_structure_without_paths,
+    CoreVarRef, CoreVarSet, PathStep, err_wrong_kind, has_top_result, read_expr_structure,
+    read_node_structure, read_program_structure, read_program_structure_without_paths,
 };
 use flan_data_model::Value;
 use flan_util::Span;
@@ -66,6 +66,13 @@ fn checked_program(program: CoreProgram) -> Result<CoreProgram, AstError> {
 pub fn module_from_value(value: &Value, path: &str) -> Result<CoreProgram, AstError> {
     let program = checked_program(read_program_structure_without_paths(value)?)?;
     let mut program = check_no_project(program, NotInProject::Module)?;
+    if !matches!(*program.body, CoreExpr::Block(_)) {
+        return Err(err_wrong_kind(
+            Some(&[PathStep::Static("body")]),
+            "a module's `body` to be a `Block`",
+            program.body.kind().spec().name,
+        ));
+    }
     if has_top_result(&program.body) {
         return Err(AstError::with_path_text(
             "the root",

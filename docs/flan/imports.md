@@ -444,6 +444,14 @@ A location in it has the module's whole name, whatever `path` its spans have. As
 there is no text to count lines in, the location is by position, as it is in a
 program given as an AST: `project:parser.tokenizer@51+19`.
 
+A long module may have no AST which can be written as a file. FVAL1 text nests
+to [512 levels](../limits.md#nesting-depth) at most, and a `const` after a
+function statement is in a [`Block`](./ast/BlockAst.md) of its own, inside the
+one which has the function. Each such block is a few levels more, so that a
+module with 130 pairs of a `const` and a function has an AST which can be
+written, and one with 170 does not, though the text of either is a module like
+any other.
+
 ### How modules are loaded
 
 Every module which the program imports from, and every one which those do, is
@@ -660,7 +668,10 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
 * ``A project's `suffixes` must not be empty; without it, the one suffix is
   `.flan`.``
 * ``Each suffix of a project must be a `.` with something after it, and no `/`;
-  got `"<key>"`.`` -- The first key of the `suffixes` which is no suffix.
+  got `"<key>"`.`` -- The first key of the `suffixes` which is no suffix. As
+  with any record, its keys are in [their own
+  order](../../src/flan-system/skeletons/core/base/Record.flan), and not that of
+  the text.
 * ``The suffix `"<suffix>"` of a project must be `@flanCode` or `@flanAst`; got
   `@<symbol>`.``, or ``got a value of class `<class>`.`` for what is no
   `symbol`. -- The first which is neither, once every key is a suffix. `@fval1`
@@ -718,9 +729,13 @@ An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed
 has the syntax error, located in the module. One whose AST is not has the [error
 of the AST](./errors.md#flan-ast-errors), after the module's name
-(``project:a: At `project`: Cannot declare a project in a module: ...``). Where
-the AST has a result, that is ``At the root: A module has no result at its top
-level.``
+(``project:a: At `project`: Cannot declare a project in a module: ...``). Two of
+those are only for a module, or for what has `exports`:
+
+* ``At `body`: Expected a module's `body` to be a `Block`; got a `<type>`.``
+* `At the root: A module has no result at its top level.`, or for an AST with
+  `exports`, which is an error wherever it is read, ``At the root: A `Program`
+  with `exports` has no result at its top level.``
 
 ### Errors of what is imported
 

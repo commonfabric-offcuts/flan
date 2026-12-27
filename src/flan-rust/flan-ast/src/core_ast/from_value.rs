@@ -256,7 +256,9 @@ fn err_unknown_type(path: Option<&[PathStep]>, tag: &FlanStringAtom) -> AstError
     )
 }
 
-fn err_wrong_kind(path: Option<&[PathStep]>, expected: &str, type_name: &str) -> AstError {
+/// Makes the error for a node of a type which may not stand where it is (JS
+/// `FlanAstErrors.wrongKind`).
+pub fn err_wrong_kind(path: Option<&[PathStep]>, expected: &str, type_name: &str) -> AstError {
     AstError::at_path(
         path,
         format!("Expected {expected}; got {}.", a_type(type_name)),

@@ -13,8 +13,8 @@ use flan_util::{FlanStringAtom, Span};
 use crate::Project;
 
 pub use from_value::{
-    AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, format_ast_path,
-    free_vars_of_core_expr, has_top_result, is_import_source, is_module_scheme,
+    AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, err_wrong_kind,
+    format_ast_path, free_vars_of_core_expr, has_top_result, is_import_source, is_module_scheme,
     is_universal_prelude_name, read_expr_structure, read_node_structure, read_program_structure,
     read_program_structure_without_paths, universal_prelude_imports_of_used,
 };

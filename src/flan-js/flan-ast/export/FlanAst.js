@@ -117,7 +117,14 @@ export class FlanAst {
 
     FlanAst.checkNoProject(program, 'module');
 
-    if (Program.hasTopResult(program.body)) {
+    if (!(program.body instanceof Block)) {
+      const { string: tag } = program.body.tag;
+
+      // The type's name is what the tag has between the namespace and the
+      // version.
+      throw FlanAstErrors.moduleBody(FlanAstErrors.pathText(['body']),
+        tag.slice(tag.lastIndexOf('.') + 1, tag.indexOf('@')));
+    } else if (Program.hasTopResult(program.body)) {
       throw FlanAstErrors.moduleWithResult(FlanAstErrors.pathText([]));
     }
 
