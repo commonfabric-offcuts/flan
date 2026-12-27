@@ -101,6 +101,35 @@ export class FlanAst {
   }
 
   /**
+   * Reads a value as a module's AST: as {@link FlanAst.programFromValue} does,
+   * with the further rules that it declares no project, and that its body is a
+   * block with no result at its top level, whether or not it has `exports`.
+   *
+   * @param {import('@this/data-model').BaseFabricValue} value The value.
+   * @param {string} path The path which every location in the module is to
+   *   have, whatever the spans of the AST have.
+   * @returns {import('#x/Program').Program} The tree, as typed nodes.
+   * @throws {import('@this/error').FlanAstError} Thrown if the value is
+   *   not the AST of a module.
+   */
+  static moduleFromValue(value, path) {
+    const program = FlanAst.programFromValue(value);
+
+    FlanAst.checkNoProject(program, 'module');
+
+    if (Program.hasTopResult(program.body)) {
+      throw FlanAstErrors.moduleWithResult(FlanAstErrors.pathText([]));
+    }
+
+    const hasPathInside = [...FlanAst.nearestSpansOf(program).keys()].some(
+      (/** @type {*} */ node) =>
+        (node !== program) && (node.span?.path !== undefined));
+
+    return FlanAst.withPath(
+      hasPathInside ? FlanAst.#withoutPaths(program) : program, path);
+  }
+
+  /**
    * Reads a value as a Flan AST, per the manual's page on Flan AST types:
    * checks the value tree (pickles tagged in {@link FlanAst.NAMESPACE},
    * whose payloads are records of the types' fields) and rebuilds it as
@@ -534,6 +563,21 @@ export class FlanAst {
    */
   static #withoutSpans(node) {
     return FlanAst.#rebuild(node, FlanAst.#withoutSpans, null);
+  }
+
+  /**
+   * Gets a node with no path in its span, nor in any span of the nodes inside
+   * it.
+   *
+   * @template {FlanNode} T
+   * @param {T} node The node.
+   * @returns {T} The node with no paths.
+   */
+  static #withoutPaths(node) {
+    const { path: path_unused, ...rest } = node.span ?? {};
+
+    return /** @type {T} */ (FlanAst.#rebuild(
+      node, FlanAst.#withoutPaths, (node.span === null) ? null : rest));
   }
 
   static {

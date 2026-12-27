@@ -162,6 +162,14 @@ export class InProcessRun {
           }
           return inputOver(bytes);
         },
+        checkSource: (path) => {
+          const name = PlainPath.of(path);
+
+          checkPath(path);
+          if (!written.has(name) && !file.fileNamed(name)) {
+            throw openFailure('ENOENT');
+          }
+        },
         // The one directory here is the current one, which has the case's files
         // and those written so far.
         openOutput: (path, append) => {

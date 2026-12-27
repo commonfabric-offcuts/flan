@@ -32,6 +32,7 @@ async function main() {
     writeBytes:      io.writeBytes,
     exit:            (exitStatus) => io.exit(exitStatus),
     openSource:      io.openSource,
+    checkSource:     (path) => io.checkSource(path),
     openOutput:      io.openOutput,
     currentDirectory: () => io.currentDirectory()
   };

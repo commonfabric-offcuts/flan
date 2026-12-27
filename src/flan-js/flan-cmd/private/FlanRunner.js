@@ -277,7 +277,7 @@ went away.`;
         (start === undefined) ? null : { path: spanPath, start });
     }
 
-    return new ProjectFiles(io, path, root);
+    return new ProjectFiles(io, path, program.project);
   }
 
   /**

@@ -1,0 +1,6 @@
+project { root: ".", suffixes: { ".fval1": @flanAst } }
+
+import { v } from this:sub
+
+stdout.printStr("Never printed.\n")
+v

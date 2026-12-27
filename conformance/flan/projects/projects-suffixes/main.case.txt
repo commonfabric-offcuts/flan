@@ -1,0 +1,332 @@
+#
+# Which suffixes the files of a project's modules may have, and how each is read:
+# `@flanCode` for a module's text, and `@flanAst` for its AST, as FVAL1. A module
+# is in one file, of any of them. `numbers.fval1` is the AST of `numbers.txt`, and
+# `tree.txt` puts the modules which are below others into their directories.
+#
+
+$ bash tree.txt a && cd a && flan main.flan
+[
+  8,
+  8,
+  2
+]
+--
+stderr:
+project:numbers@51+19: #my.Oops@1{}
+--
+exit 1
+
+$ flan --debug-ast onlyAst.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 29,
+      start: 89
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.VarRef@1 {
+              name: @v,
+              span: {
+                length: 1,
+                start: 108
+              }
+            },
+            #core.flan.ast.VarRef@1 {
+              name: @stdout,
+              span: {
+                length: 6,
+                start: 111
+              }
+            }
+          ],
+          name: @inspectTo
+        },
+        span: {
+          length: 29,
+          start: 89
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @debugger,
+          span: {
+            length: 8,
+            start: 89
+          }
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @v,
+          name: @v
+        }
+      ],
+      source: "project:once",
+      span: {
+        length: 30,
+        start: 57
+      }
+    }
+  ],
+  project: {
+    root: ".",
+    suffixes: {
+      ".fval1": @flanAst
+    }
+  },
+  span: {
+    length: 118,
+    path: "onlyAst.flan",
+    start: 0
+  }
+}
+--
+
+#
+# An AST is the one which `flanCode.parse()` gives. Its text may begin with the
+# format prefix.
+#
+
+$ flan --eval 'dataFormats.fval1.write(stdout, dataFormats.flanCode.parse(dataFormats.string.readToEnd(stdin), form: @module))' \
+  < numbers.txt
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Function@1 {
+        args: [
+          #core.flan.ast.Arg@1 {
+            kind: @required,
+            name: @x,
+            span: {
+              length: 1,
+              start: 17
+            }
+          }
+        ],
+        expr: #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.VarRef@1 {
+                name: @x,
+                span: {
+                  length: 1,
+                  start: 23
+                }
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 1,
+                  start: 27
+                },
+                value: 2
+              }
+            ],
+            name: @"infix *"
+          },
+          span: {
+            length: 5,
+            start: 23
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        },
+        name: @double,
+        span: {
+          length: 21,
+          start: 7
+        }
+      },
+      #core.flan.ast.Function@1 {
+        args: [],
+        expr: #core.flan.ast.Block@1 {
+          span: {
+            length: 25,
+            start: 47
+          },
+          statements: [
+            #core.flan.ast.Throw@1 {
+              problem: #core.flan.ast.Literal@1 {
+                span: {
+                  length: 13,
+                  start: 57
+                },
+                value: #my.Oops@1 {}
+              },
+              span: {
+                length: 19,
+                start: 51
+              }
+            }
+          ]
+        },
+        name: @fail,
+        resultOpt: true,
+        span: {
+          length: 35,
+          start: 37
+        }
+      }
+    ],
+    span: {
+      length: 65,
+      start: 7
+    },
+    statements: []
+  },
+  exports: [
+    @double,
+    @fail
+  ],
+  span: {
+    length: 65,
+    path: "(text)",
+    start: 7
+  }
+}
+--
+
+#
+# With no `suffixes`, it is as if there were the one, `.flan`, and a file of any
+# other suffix is no matter.
+#
+
+$ flan stray.flan
+"from the text"
+--
+
+#
+# Otherwise, a file of each suffix is looked for, and there has to be just one.
+#
+
+$ flan twice.flan
+--
+stderr:
+twice.flan:3:1-30: Cannot import from `project:once`: there is more than one file for it: `./once.flan` and `./once.fval1`.
+--
+exit 1
+
+$ flan none.flan
+--
+stderr:
+none.flan:3:1-33: Cannot import from `project:nowhere`: there is no `./nowhere.flan`, `./nowhere.fval1`, or `./nowhere.x`.
+--
+exit 1
+
+$ flan onlyAst.flan
+"from the AST"
+--
+
+$ flan onlyAstNone.flan
+--
+stderr:
+onlyAstNone.flan:3:1-32: Cannot import from `project:shapes`: there is no `./shapes.fval1`.
+--
+exit 1
+
+#
+# One which is there and cannot be read is there.
+#
+
+$ bash tree.txt b && mkdir b/numbers.flan && cd b && flan main.flan
+--
+stderr:
+main.flan:4:1-44: Cannot import from `project:numbers`: there is more than one file for it: `./numbers.flan` and `./numbers.fval1`.
+--
+exit 1
+
+$ bash tree.txt c && rm c/numbers.fval1 && mkdir c/numbers.fval1 && cd c \
+  && flan main.flan
+--
+stderr:
+main.flan:4:1-44: Cannot import from `project:numbers`: `./numbers.fval1`: Cannot read: EISDIR.
+--
+exit 1
+
+#
+# The program's name in its project is that of its file without one of the
+# suffixes. The program's own file is the one given, so another beside it is no
+# matter.
+#
+
+$ bash tree.txt d && cd d && cp main.flan main.fval1 && flan main.fval1
+[
+  8,
+  8,
+  2
+]
+--
+stderr:
+project:numbers@51+19: #my.Oops@1{}
+--
+exit 1
+
+$ flan noName.txt
+--
+stderr:
+noName.txt:3:1-26: Cannot import from `this:sub`: the program has no name in its project, as the name of its file, `noName.txt`, ends with none of the project's suffixes.
+--
+exit 1
+
+$ flan noNameAst.flan
+--
+stderr:
+noNameAst.flan:3:1-26: Cannot import from `this:sub`: the program has no name in its project, as the name of its file, `noNameAst.flan`, ends with none of the project's suffixes.
+--
+exit 1
+
+#
+# An AST is checked as the text of a module is, with the errors of an AST. It
+# declares no project, and has no result, whether or not it has `exports`.
+#
+
+$ flan withProjectMain.flan
+--
+stderr:
+project:withProject: At `project`: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+--
+exit 1
+
+$ flan withResultMain.flan
+--
+stderr:
+project:withResult: At the root: A module has no result at its top level.
+--
+exit 1
+
+$ flan notBlockMain.flan
+--
+stderr:
+project:notBlock: At the root: A module has no result at its top level.
+--
+exit 1
+
+$ flan notProgramMain.flan
+--
+stderr:
+project:notProgram: At the root: Expected a `Program`; got a `Block`.
+--
+exit 1
+
+$ flan notFval1Main.flan
+--
+stderr:
+project:notFval1:1:1: Unexpected word: `export`.
+--
+exit 1
+
+#
+# Its locations are by position, and have the module's name, whatever path is in
+# its spans.
+#
+
+$ flan withUnboundMain.flan
+--
+stderr:
+project:withUnbound@30+6: Unbound variable: `stdout`; a module is granted nothing.
+--
+exit 1

@@ -9,10 +9,11 @@ use flan_ast::NotInProject;
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
-    CoreVarRef, CoreVarSet, PathStep, read_expr_structure, read_node_structure,
-    read_program_structure,
+    CoreVarRef, CoreVarSet, PathStep, has_top_result, read_expr_structure, read_node_structure,
+    read_program_structure, read_program_structure_without_paths,
 };
 use flan_data_model::Value;
+use flan_util::Span;
 
 use crate::check::{
     CoreCheckOptions, CoreCheckProblem, NodePtr, check_core_ignored_results_node,
@@ -44,13 +45,35 @@ pub fn expr_from_value(value: &Value) -> Result<CoreExpr, AstError> {
 /// Reads a canonical Flan AST [`CoreProgram`] from `value` and runs all five
 /// whole-tree static checks (`FlanAst.programFromValue`).
 pub fn program_from_value(value: &Value) -> Result<CoreProgram, AstError> {
-    let program = read_program_structure(value)?;
+    checked_program(read_program_structure(value)?)
+}
+
+/// Runs the whole-tree checks on a program whose structure is read.
+fn checked_program(program: CoreProgram) -> Result<CoreProgram, AstError> {
     let node = CoreNode::Program(Box::new(program));
     check_core_node_for_ast(&node)?;
     match node {
         CoreNode::Program(p) => Ok(*p),
         _ => unreachable!(),
     }
+}
+
+/// Reads a module's AST from a value (`FlanAst.moduleFromValue`): as
+/// [`program_from_value`] does, with the further rules that it declares no
+/// project, and that its body is a block with no result at its top level, whether
+/// or not it has `exports`. Every location in it has the given path, whatever the
+/// spans of the AST have.
+pub fn module_from_value(value: &Value, path: &str) -> Result<CoreProgram, AstError> {
+    let program = checked_program(read_program_structure_without_paths(value)?)?;
+    let mut program = check_no_project(program, NotInProject::Module)?;
+    if has_top_result(&program.body) {
+        return Err(AstError::with_path_text(
+            "the root",
+            "A module has no result at its top level.",
+        ));
+    }
+    program.span.get_or_insert_with(Span::default).path = Some(path.to_string());
+    Ok(program)
 }
 
 /// Checks that a program of a kind which cannot declare a project has no

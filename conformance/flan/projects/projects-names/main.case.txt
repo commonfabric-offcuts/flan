@@ -27,8 +27,7 @@ $ bash tree.txt a && flan a/tools/gen.flan
 --
 
 #
-# It does not matter from which directory the program is run, or what suffix its
-# file has.
+# It does not matter from which directory the program is run.
 #
 
 $ bash tree.txt b && cd b/tools && flan gen.flan
@@ -53,16 +52,16 @@ $ bash tree.txt c && cd c/parser && flan ../../c/tools/gen.flan
 ]
 --
 
+#
+# But the program has a name only if its file has the suffix of the project's.
+#
+
 $ bash tree.txt d && mv d/tools/gen.flan d/tools/gen.txt && flan d/tools/gen.txt
-[
-  "help 1",
-  [
-    "a",
-    "b",
-    "help 2"
-  ]
-]
 --
+stderr:
+d/tools/gen.txt:3:1-32: Cannot import from `this:helper`: the program has no name in its project, as the name of its file, `gen.txt`, ends with none of the project's suffixes.
+--
+exit 1
 
 #
 # The `root` may be an absolute path. Then it is the directory itself, whatever

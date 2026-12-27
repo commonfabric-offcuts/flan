@@ -1,0 +1,33 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 24,
+      start: 7
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 14,
+            start: 17
+          },
+          value: "from the AST"
+        },
+        name: @v,
+        span: {
+          length: 24,
+          start: 7
+        }
+      }
+    ]
+  },
+  exports: [
+    @v
+  ],
+  span: {
+    length: 24,
+    path: "(text)",
+    start: 7
+  }
+}

@@ -51,7 +51,7 @@ use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
 
 use program_modules::{ModuleBinding, ProgramModules, ResolvedImports};
-pub use program_modules::{ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
+pub use program_modules::{ModuleText, ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
 const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];

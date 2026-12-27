@@ -20,11 +20,14 @@ function projectOf(texts, name = 'main') {
     name,
     whyNoName: (name === null) ? 'the test says so' : null,
     texts:     {
-      textElseNull: (which) => {
+      find: (which) => {
+        const text = texts[which] ?? null;
+
         asked.push(which);
-        return texts[which] ?? null;
-      },
-      placeOf: (which) => `(${which})`
+        return (text === null)
+          ? { why: `there is no \`(${which})\`.` }
+          : { text, form: text.startsWith('#') ? 'flanAst' : 'flanCode' };
+      }
     }
   };
 }
@@ -111,6 +114,62 @@ describe('a program with modules', () => {
   });
 });
 
+describe('a module which is an AST', () => {
+  const TEXT = 'import { x } from project:a\n=> [x]';
+
+  /**
+   * Makes the text of an AST which exports `x`.
+   *
+   * @param {string} expr The expression of `x`, as FVAL1.
+   * @param {string} [rest] More of the fields of the `Program`.
+   * @returns {string} The text.
+   */
+  const astOf = (expr, rest = ', exports: [@x]') =>
+    '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], '
+      + `vars: [#core.flan.ast.VarDef@1 { name: @x, expr: ${expr} }] }${rest} }`;
+
+  test('gives what it exports', () => {
+    expect(run(TEXT, projectOf({ a: astOf('#core.flan.ast.Literal@1 { value: 5 }') })))
+      .toStrictEqual([5n]);
+  });
+
+  test('has its locations by position, whatever path its spans have', () => {
+    const a = astOf('#core.flan.ast.VarRef@1 { name: @nope, span: '
+      + '{ path: "z", start: 3, length: 4 } }',
+    ', exports: [@x], span: { path: "y", start: 1, length: 9 }');
+    const texts = new Map();
+
+    expect(() => new ProgramModules(new Vat(ImportSources.CORE),
+      FlanParser.parseProgram(TEXT), projectOf({ a }), texts))
+      .toThrow('project:a@3+4: Unbound variable: `nope`.');
+    expect(texts.size).toBe(0);
+  });
+
+  test.each`
+    rest                              | message
+    ${', project: { root: "." }'}     | ${'project:a: At `project`: Cannot declare a project in a module: '}
+    ${', nope: 1'}                    | ${'project:a: At the root: Unexpected field `nope` in a `Program`.'}
+    ${', exports: [@y]'}              | ${'project:a: At `exports[0]`: Cannot export `y`: it is not defined at the program\'s top level.'}
+  `('is an error with $rest', ({ rest, message }) => {
+    const a = astOf('#core.flan.ast.Literal@1 { value: 5 }', rest);
+
+    expect(() => load(TEXT, projectOf({ a }))).toThrow(message);
+  });
+
+  test('is an error with a result, with no `exports`', () => {
+    const a = '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { '
+      + 'statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } }';
+
+    expect(() => load(TEXT, projectOf({ a }))).toThrow(
+      'project:a: At the root: A module has no result at its top level.');
+  });
+
+  test('is an error if it is not FVAL1', () => {
+    expect(() => load(TEXT, projectOf({ a: '#x@1' }))).toThrow(FlanSyntaxError);
+    expect(() => load(TEXT, projectOf({ a: '#x@1' }))).toThrow(/^project:a:1:5: /);
+  });
+});
+
 describe('the constructor', () => {
   test.each`
     what                           | text                                  | message
@@ -148,12 +207,10 @@ describe('the constructor', () => {
     expect(() => load(text, projectOf({ a: '=> 1' }))).toThrow(/^project:a:1:1: /);
   });
 
-  test('throws for a module whose text cannot be read, with the reason', () => {
+  test('throws for a module whose text cannot be had, with the reason', () => {
     const project = projectOf({});
 
-    project.texts.textElseNull = () => {
-      throw FlanRuntimeError.cannotRead('EIO');
-    };
+    project.texts.find = () => ({ why: '`(a)`: Cannot read: EIO.' });
 
     expect(() => load('import { x } from project:a\n=> x', project))
       .toThrow('Cannot import from `project:a`: `(a)`: Cannot read: EIO.');

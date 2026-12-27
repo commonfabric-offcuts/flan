@@ -1,0 +1,5 @@
+project { root: ".", suffixes: { ".fval1": @flanAst } }
+
+import { v } from project:once
+
+debugger.inspectTo(v, stdout)

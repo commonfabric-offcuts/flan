@@ -1,0 +1,93 @@
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Function@1 {
+        args: [
+          #core.flan.ast.Arg@1 {
+            kind: @required,
+            name: @x,
+            span: {
+              length: 1,
+              start: 17
+            }
+          }
+        ],
+        expr: #core.flan.ast.Call@1 {
+          message: #core.flan.ast.Message@1 {
+            args: [
+              #core.flan.ast.VarRef@1 {
+                name: @x,
+                span: {
+                  length: 1,
+                  start: 23
+                }
+              },
+              #core.flan.ast.Literal@1 {
+                span: {
+                  length: 1,
+                  start: 27
+                },
+                value: 2
+              }
+            ],
+            name: @"infix *"
+          },
+          span: {
+            length: 5,
+            start: 23
+          },
+          target: #core.flan.ast.Intrinsics@1(null)
+        },
+        name: @double,
+        span: {
+          length: 21,
+          start: 7
+        }
+      },
+      #core.flan.ast.Function@1 {
+        args: [],
+        expr: #core.flan.ast.Block@1 {
+          span: {
+            length: 25,
+            start: 47
+          },
+          statements: [
+            #core.flan.ast.Throw@1 {
+              problem: #core.flan.ast.Literal@1 {
+                span: {
+                  length: 13,
+                  start: 57
+                },
+                value: #my.Oops@1 {}
+              },
+              span: {
+                length: 19,
+                start: 51
+              }
+            }
+          ]
+        },
+        name: @fail,
+        resultOpt: true,
+        span: {
+          length: 35,
+          start: 37
+        }
+      }
+    ],
+    span: {
+      length: 65,
+      start: 7
+    },
+    statements: []
+  },
+  exports: [
+    @double,
+    @fail
+  ],
+  span: {
+    length: 65,
+    path: "(text)",
+    start: 7
+  }
+}

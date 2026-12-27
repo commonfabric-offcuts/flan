@@ -7398,7 +7398,7 @@ are.
 * returns: The message, or `void` if nothing is wrong.
 ---
 fn projectKeyProblemOf(record :: Record) :: ?String {
-  const unknown = record.without(@root).keys().map(
+  const unknown = record.without(@root, @suffixes).keys().map(
     fn (-, key) => `$`${contentOf(key.string)}$``)
 
   if (unknown.length != 0) {
@@ -7428,6 +7428,64 @@ fn projectProblemOf(record :: Record) :: ?String {
       A project's `root` must be a `String`; got a value of class \
       `${root.class.name.string}`.
       -```
+  }
+
+  const ?suffixes = record[@suffixes]
+
+  return ?(suffixes? ? suffixesProblemOf(suffixes) : void)
+}
+
+---
+Finds what is wrong with the suffixes of a project's record.
+
+* args:
+  * suffixes: What the record has for them.
+* returns: The message, or `void` if nothing is wrong.
+---
+fn suffixesProblemOf(suffixes :: Value) :: ?String {
+  const what = "A project's `suffixes` must"
+
+  if (!(suffixes instanceof Record)) {
+    return ```
+      ${what} be a `Record`; got a value of class \
+      `${suffixes.class.name.string}`.
+      -```
+  } else if (suffixes.size == 0) {
+    return ```
+      ${what} not be empty; without it, the one suffix is `.flan`.
+      -```
+  }
+
+  const ?badSuffix = suffixes.keys().filter(fn (-, key) {
+    const text = key.string
+
+    return ((text.length < 2) || (text[0] != #char("."))
+      || text.locate(#char("/"))?)
+  })[0]
+
+  if (badSuffix?) {
+    return ```
+      Each suffix of a project must be a `.` with something after it, and no \
+      `/`; got `"${contentOf(badSuffix.string)}"`.
+      -```
+  }
+
+  const ?badForm = suffixes.keys().filter(fn (-, key) => (
+    !(suffixes[key] instanceof Symbol)
+      || !{ flanAst: true, flanCode: true }[suffixes[key]]?))[0]
+
+  if (badForm?) {
+    const form  = suffixes[badForm]
+    const start = ```
+      The suffix `"${contentOf(badForm.string)}"` of a project must be \
+      `@flanCode` or `@flanAst`
+      -```
+
+    return (!(form instanceof Symbol)
+      ? `${start}; got a value of class $`${form.class.name.string}$`.`
+      : ((form == @fval1)
+        ? `${start}; $`@fval1$` is not supported yet.`
+        : `${start}; got $`@${shownMember(form.string)}$`.`))
   }
 }
 

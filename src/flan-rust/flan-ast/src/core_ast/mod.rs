@@ -14,9 +14,9 @@ use crate::Project;
 
 pub use from_value::{
     AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, format_ast_path,
-    free_vars_of_core_expr, is_import_source, is_module_scheme, is_universal_prelude_name,
-    read_expr_structure, read_node_structure, read_program_structure,
-    universal_prelude_imports_of_used,
+    free_vars_of_core_expr, has_top_result, is_import_source, is_module_scheme,
+    is_universal_prelude_name, read_expr_structure, read_node_structure, read_program_structure,
+    read_program_structure_without_paths, universal_prelude_imports_of_used,
 };
 pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, Want};
 pub use to_value::{

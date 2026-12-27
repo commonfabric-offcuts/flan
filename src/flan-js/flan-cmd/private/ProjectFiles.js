@@ -2,13 +2,17 @@ import { TextInput } from '@this/cli-common';
 import { FlanError, FlanRuntimeError } from '@this/error';
 import { FlanText, IdentifierUtil, MessageText } from '@this/text-syntax';
 
+/** @typedef {import('@this/flan-ast').ModuleForm} ModuleForm */
+/** @typedef {import('@this/flan-ast').Project} Project */
+
 /**
  * The project of a program in a file: how the names of its modules map to the
  * paths of files, per the manual's page on the `flan` command, as
  * `ProgramModules` of `@this/flan-exec` takes one. The module
- * `parser.tokenizer` is the file `<root>/parser/tokenizer.flan`, and no other
- * is looked for. A path is what the `root` and the program's own path as given
- * make of it, for the host to open as it is.
+ * `parser.tokenizer` is the file `<root>/parser/tokenizer<suffix>`, for one of
+ * the project's suffixes, and just one of those files may be there. A path is
+ * what the `root` and the program's own path as given make of it, for the host to
+ * open as it is.
  *
  * The program's own name in the project is worked out from the text of the
  * paths alone, made absolute by the current directory, so that it does not
@@ -21,6 +25,12 @@ export class ProjectFiles {
   /** @type {string} The path of the root, as given, with a `/` after it. */
   #rootPath;
 
+  /**
+   * @type {ReadonlyMap<string, ModuleForm>} How a file of each of the project's
+   * suffixes is read.
+   */
+  #suffixes;
+
   /** @type {?string} The program's name in the project, or `null` for none. */
   #name;
 
@@ -32,38 +42,31 @@ export class ProjectFiles {
    *
    * @param {object} io The I/O environment (see `FlanCmd.run()`).
    * @param {string} programPath The path of the program's file, as given.
-   * @param {string} root The `root` which the program declares, which has no
-   *   problem (see {@link #rootProblemOf}).
+   * @param {Project} project The project which the program declares, whose
+   *   `root` has no problem (see {@link #rootProblemOf}).
    */
-  constructor(io, programPath, root) {
+  constructor(io, programPath, project) {
+    const { root, suffixes } = project;
+
     const directory = programPath.slice(0, programPath.lastIndexOf('/') + 1);
     const rootPath  = root.startsWith('/') ? root : `${directory}${root}`;
 
     this.#io       = io;
     this.#rootPath = rootPath.endsWith('/') ? rootPath : `${rootPath}/`;
+    this.#suffixes = suffixes;
 
     const file  = this.#partsOf(programPath);
     const roots = this.#partsOf(rootPath);
     const parts = file.slice(roots.length);
 
-    if ((parts.length === 0) || roots.some((part, i) => part !== file[i])) {
-      this.#name      = null;
-      this.#whyNoName = 'its file is not below the `root`';
-    } else {
-      const shown = MessageText.visibleOf(parts.join('/'));
-      const last  = /** @type {string} */ (parts.at(-1));
-      const dotAt = last.lastIndexOf('.');
-      const names = [
-        ...parts.slice(0, -1), (dotAt > 0) ? last.slice(0, dotAt) : last
-      ];
-      const isName = names.every((n) => IdentifierUtil.isIdentifier(n));
+    const isBelow = (parts.length !== 0)
+      && roots.every((part, i) => part === file[i]);
+    const { name = null, why = null } = isBelow
+      ? ProjectFiles.#nameOf(parts, suffixes)
+      : { why: 'its file is not below the `root`' };
 
-      this.#name      = isName ? names.join('.') : null;
-      this.#whyNoName = isName
-        ? null
-        : `its path from the \`root\`, \`${shown}\`, is not one of identifiers`;
-    }
-
+    this.#name      = name;
+    this.#whyNoName = why;
     Object.freeze(this);
   }
 
@@ -87,48 +90,69 @@ export class ProjectFiles {
   }
 
   /**
-   * Gets the path of a module's file, as a message shows it.
-   *
-   * @param {string} name The module's whole name, without the scheme.
-   * @returns {string} The path.
-   */
-  placeOf(name) {
-    return MessageText.visibleOf(this.#pathOf(name));
-  }
-
-  /**
-   * Reads the text of a module, if its file is there.
+   * Finds the file of a module, and reads its text.
    *
    * @param {string} name The module's whole name, without the scheme.
    * @param {string} source The name of its text, for the location of an error
    *   in it.
-   * @returns {?string} The text, or `null` if there is no such file.
-   * @throws {FlanError} Thrown if the file cannot be read, or is not UTF-8.
+   * @returns {{ text: string, form: ModuleForm }|{ why: string }} The text, and
+   *   how it is read, or why there is none, as the end of a sentence.
+   * @throws {import('@this/error').FlanSyntaxError} Thrown if the text is not
+   *   UTF-8.
    */
-  textElseNull(name, source) {
-    const path = this.#pathOf(name);
-    let   input;
-
-    if (!FlanText.isWellFormed(path)) {
-      // As for the paths which a program opens (see `FabricFileSystem`).
-      throw FlanRuntimeError.cannotOpenFile(ProjectFiles.#ILLEGAL_PATH_CODE);
-    }
+  find(name, source) {
+    const base  = `${this.#rootPath}${name.replaceAll('.', '/')}`;
+    const files = [...this.#suffixes].map(
+      ([suffix, form]) => ({ path: `${base}${suffix}`, form }));
+    const paths = files.map(({ path }) => path);
+    const none  =
+      { why: `there is no ${ProjectFiles.#listOf(paths, 'or')}.` };
+    let   path  = paths[0];
 
     try {
-      input = this.#io.openSource(path);
-    } catch (e) {
-      const code = ProjectFiles.#codeOf(e);
+      let found = files;
 
-      if (FlanRuntimeError.isEngineError(e)) {
-        throw e;
-      } else if (ProjectFiles.#ABSENT_CODES.includes(code)) {
-        return null;
+      // With one suffix, opening its file is all there is to do.
+      if (files.length > 1) {
+        found = files.filter((file) => {
+          ({ path } = file);
+          return ProjectFiles.#elseNull(path, () => {
+            this.#io.checkSource(path);
+            return true;
+          }) !== null;
+        });
       }
 
-      throw FlanRuntimeError.cannotOpenFile(code);
-    }
+      if (found.length === 0) {
+        return none;
+      } else if (found.length > 1) {
+        const there = found.map((file) => file.path);
 
-    return TextInput.readText(input, source);
+        return {
+          why: 'there is more than one file for it: '
+            + `${ProjectFiles.#listOf(there, 'and')}.`
+        };
+      }
+
+      const [{ form }] = found;
+
+      ({ path } = found[0]);
+
+      const input =
+        ProjectFiles.#elseNull(path, () => this.#io.openSource(path));
+
+      return (input === null)
+        ? none
+        : { text: TextInput.readText(input, source), form };
+    } catch (e) {
+      if (e instanceof FlanRuntimeError) {
+        return {
+          why: `\`${MessageText.visibleOf(path)}\`: ${e.catalogMessage}`
+        };
+      }
+
+      throw e;
+    }
   }
 
   /**
@@ -156,16 +180,6 @@ export class ProjectFiles {
     return result;
   }
 
-  /**
-   * Gets the path of a module's file.
-   *
-   * @param {string} name The module's whole name, without the scheme.
-   * @returns {string} The path.
-   */
-  #pathOf(name) {
-    return `${this.#rootPath}${name.replaceAll('.', '/')}.flan`;
-  }
-
   //
   // Static members
   //
@@ -181,6 +195,89 @@ export class ProjectFiles {
    * no file has.
    */
   static #ILLEGAL_PATH_CODE = 'EILSEQ';
+
+  /**
+   * Gets the program's name in its project, from the names in the path of its
+   * file, from the `root`. One of the project's suffixes is taken off the last,
+   * the longest which it ends with; or nothing, if it has no `.`.
+   *
+   * @param {ReadonlyArray<string>} parts The names in the path, at least one.
+   * @param {ReadonlyMap<string, ModuleForm>} suffixes The suffixes.
+   * @returns {{ name: string }|{ why: string }} The name, or why it has none,
+   *   as the end of a sentence.
+   */
+  static #nameOf(parts, suffixes) {
+    const last   = /** @type {string} */ (parts.at(-1));
+    const suffix = !last.includes('.')
+      ? ''
+      : [...suffixes.keys()].filter((s) => last.endsWith(s))
+        .sort((a, b) => b.length - a.length)[0];
+
+    if (suffix === undefined) {
+      return {
+        why: `the name of its file, \`${MessageText.visibleOf(last)}\`, ends `
+          + 'with none of the project\'s suffixes'
+      };
+    }
+
+    const names = [
+      ...parts.slice(0, -1), last.slice(0, last.length - suffix.length)
+    ];
+
+    return names.every((n) => IdentifierUtil.isIdentifier(n))
+      ? { name: names.join('.') }
+      : {
+        why: 'its path from the `root`, '
+          + `\`${MessageText.visibleOf(parts.join('/'))}\`, is not one of `
+          + 'identifiers'
+      };
+  }
+
+  /**
+   * Lists some paths as a sentence does, each as a message shows it.
+   *
+   * @param {ReadonlyArray<string>} paths The paths, at least one.
+   * @param {string} last The word before the last one.
+   * @returns {string} The list.
+   */
+  static #listOf(paths, last) {
+    const shown = paths.map((path) => `\`${MessageText.visibleOf(path)}\``);
+
+    return (shown.length <= 2)
+      ? shown.join(` ${last} `)
+      : `${shown.slice(0, -1).join(', ')}, ${last} ${shown.at(-1)}`;
+  }
+
+  /**
+   * Does something with a file which may not be there.
+   *
+   * @template T
+   * @param {string} path The file's path.
+   * @param {() => T} act What to do, which throws what the host does.
+   * @returns {?T} What it gives, or `null` if there is no such file.
+   * @throws {FlanRuntimeError} Thrown for any other failure of the host, or for
+   *   a path which no file can have.
+   */
+  static #elseNull(path, act) {
+    if (!FlanText.isWellFormed(path)) {
+      // As for the paths which a program opens (see `FabricFileSystem`).
+      throw FlanRuntimeError.cannotOpenFile(ProjectFiles.#ILLEGAL_PATH_CODE);
+    }
+
+    try {
+      return act();
+    } catch (e) {
+      const code = ProjectFiles.#codeOf(e);
+
+      if (FlanRuntimeError.isEngineError(e)) {
+        throw e;
+      } else if (ProjectFiles.#ABSENT_CODES.includes(code)) {
+        return null;
+      }
+
+      throw FlanRuntimeError.cannotOpenFile(code);
+    }
+  }
 
   /**
    * Gets what is wrong with a `root`, if anything: it must not be empty.

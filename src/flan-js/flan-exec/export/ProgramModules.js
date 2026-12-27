@@ -1,5 +1,6 @@
+import { Fval1Parser } from '@this/codec-fval1';
 import { FabricNull, FabricRecord } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanAstError, FlanRuntimeError } from '@this/error';
 import {
   FlanAst, FreeVariables, Import, Program, VarRef
 } from '@this/flan-ast';
@@ -16,17 +17,21 @@ import { Vat } from '#x/Vat';
  *   PreparedExpression
  */
 /**
- * @typedef {{ textElseNull: (name: string, path: string) => ?string,
- *   placeOf: (name: string) => string }} ModuleTexts
+ * @typedef {{ text: string, form: import('@this/flan-ast').ModuleForm }}
+ *   ModuleText
+ * The text of a module, and how it is read: as the module's own text, or as its
+ * AST, in FVAL1.
+ */
+/**
+ * @typedef {{ find: (name: string, path: string) =>
+ *   (ModuleText|{ why: string }) }} ModuleTexts
  * Where the texts of a project's modules come from, which is all that anything
  * here knows of it: files, say, or a bundle. A module is named by its whole
- * name without the scheme, such as `parser.tokenizer`. `textElseNull()` gives a
- * module's text, or `null` if there is no such module. If there is one, and its
- * text cannot be read, it throws a `FlanRuntimeError`, or for text which is not
- * well-formed UTF-8, a `FlanSyntaxError`, located in the `path` which it is
- * given, by which every location in the module names it. `placeOf()` gives what
- * an error's message calls the place of a module's text, whether or not there
- * is one there: the path of a file, say.
+ * name without the scheme, such as `parser.tokenizer`. `find()` gives a module's
+ * text, or if it can't, why, as the end of a sentence, with its period: that
+ * there is no such module, or more than one, or that its text cannot be read. For
+ * text which is not well-formed UTF-8, it throws a `FlanSyntaxError`, located in
+ * the `path` which it is given, by which every location in the module names it.
  */
 /**
  * @typedef {{ texts: ModuleTexts, name: ?string, whyNoName: ?string }}
@@ -268,27 +273,23 @@ export class ProgramModules {
   #open(importer, node, name) {
     const { texts } = /** @type {ProgramProject} */ (this.#project);
     const path      = ProgramModules.pathOf(name);
-    const fail      = (/** @type {string} */ why) =>
-      ProgramModules.#cannotImport(importer, node, why, path);
-    let   text;
+    const found     = texts.find(name, path);
 
-    try {
-      text = texts.textElseNull(name, path);
-    } catch (e) {
-      if (e instanceof FlanRuntimeError) {
-        throw fail(`\`${texts.placeOf(name)}\`: ${e.catalogMessage}`);
-      }
-
-      throw e;
+    if ('why' in found) {
+      throw ProgramModules.#cannotImport(importer, node, found.why, path);
     }
 
-    if (text === null) {
-      throw fail(`there is no \`${texts.placeOf(name)}\`.`);
+    const { text, form } = found;
+    let   program;
+
+    if (form === 'flanAst') {
+      // Its locations are by position, as there is no text for them.
+      program = ProgramModules.#moduleOfAst(text, path);
+    } else {
+      this.#texts.set(path, text);
+      program = FlanParser.parseModule(text, path);
     }
 
-    this.#texts.set(path, text);
-
-    const program = FlanParser.parseModule(text, path);
     const unbound = FreeVariables.occurrencesOf(program)[0];
 
     if (unbound !== undefined) {
@@ -390,6 +391,28 @@ export class ProgramModules {
         `that makes a cycle of imports, in which ${quoted[0]} imports ${
           quoted.slice(1).join(', which imports ')}.`,
         ProgramModules.pathOf(name));
+    }
+  }
+
+  /**
+   * Reads a module from its AST.
+   *
+   * @param {string} text The AST, in FVAL1.
+   * @param {string} path The path which every location in the module has.
+   * @returns {Program} The module's program.
+   * @throws {import('@this/error').FlanSyntaxError} Thrown if the text is not
+   *   FVAL1.
+   * @throws {FlanAstError} Thrown if it is not a module's AST.
+   */
+  static #moduleOfAst(text, path) {
+    const value = Fval1Parser.parseOne(text, path);
+
+    try {
+      return FlanAst.moduleFromValue(value, path);
+    } catch (e) {
+      throw (e instanceof FlanAstError)
+        ? new FlanAstError(`${path}: ${e.message}`)
+        : e;
     }
   }
 

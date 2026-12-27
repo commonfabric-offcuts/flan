@@ -21,7 +21,8 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   alone, and the nodes inside it inherit it.
 * The [declaration of a program's
   project](../imports.md#declaring-a-project), <code>project { root:
-  <i>string</i> }</code>, is no node: its record, as a value, is the `project`
+  <i>string</i>, suffixes: <i>record</i> }</code>, is no node: its record, as a
+  value and just as it is written, is the `project`
   of the `Program`, whose span covers the declaration too.
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function

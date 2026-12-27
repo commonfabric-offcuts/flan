@@ -63,6 +63,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * A module's `Program` whose body has a result at its top level, or is no
+   * block, with or without `exports`.
+   *
+   * @param {string} path Where: the program.
+   * @returns {FlanAstError} The error.
+   */
+  static moduleWithResult(path) {
+    return FlanAstErrors.#error(path,
+      'A module has no result at its top level.');
+  }
+
+  /**
    * A `Function` whose `resultGuard` is `VoidGuard` and whose body gives a
    * result expression.
    *

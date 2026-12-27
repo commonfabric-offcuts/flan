@@ -100,7 +100,10 @@ export class FlanCmd {
    *   filling the start of a `Uint8Array` and returning how many bytes it
    *   read (`0` at the end), or throws an `Error` whose message says why it
    *   could not be opened (and whose `code`, if it has one, is the host's
-   *   error code, such as `ENOENT`); and `openOutput(path, append)`
+   *   error code, such as `ENOENT`); `checkSource(path)` (needed only for a
+   *   program whose project has more than one suffix), which opens nothing, and
+   *   throws as `openSource` does if there is nothing at the path, or it can't
+   *   be told whether there is; and `openOutput(path, append)`
    *   (optional), which opens a file to write, emptied first or appended
    *   to, as `{ write(text), writeBytes(bytes), close() }` (whose writes
    *   fail as `write` does), or throws as `openSource` does. With

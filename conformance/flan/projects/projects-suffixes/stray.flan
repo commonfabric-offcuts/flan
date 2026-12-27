@@ -1,0 +1,5 @@
+project { root: "." }
+
+import { v } from project:once
+
+debugger.inspectTo(v, stdout)
