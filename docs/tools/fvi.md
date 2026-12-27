@@ -412,16 +412,16 @@ like options.
 
 `--no-read` reads no input at all: stdin is not opened, and the statement
 sequence is evaluated exactly once, with its results written as usual. Since nothing is
-read, the environment does not bind `it`: every expression must stand on a
-literal or on what the program imports (see the
-[Flan](../flan/README.md) page), and an expression argument (or `--load-from`)
-is required. An expression that mentions `it` (the usage error states the
-reason: ``Unbound variable: `it` (there is no input with `--no-read`).``) or
-any other variable, a missing expression, `--read-from`, and `--read-value` are
-each a usage error. `--read-format` is accepted alongside `--no-read`, though it
-has nothing to describe yet: it names the default format for whatever reading
-may later be done from an expression. This is the option for computing something
-from values written on the command line:
+read, the environment does not bind `it`: every expression must start from a
+literal or from what the program imports (see the [Flan](../flan/README.md)
+page), and an expression argument (or `--load-from`) is required. An expression
+that mentions `it` (the usage error states the reason: ``Unbound variable: `it`
+(there is no input with `--no-read`).``) or any other variable, a missing
+expression, `--read-from`, and `--read-value` are each a usage error.
+`--read-format` is accepted alongside `--no-read`, though it has nothing to
+describe yet: it names the default format for whatever reading may later be done
+from an expression. This is the option for computing something from values
+written on the command line:
 
 ```console
 $ fvi --no-read '[1, 2, 3].length'
@@ -522,8 +522,8 @@ nothing. So the results, and what the program writes directly (to
 (`#ident("emit result")`) included. The exit status and the text and
 location of an error are as for a program run directly: an error which
 the program raises and does not catch ends that run, reaching `fvi` from
-its call of `run`, and its `exit.break(...)` ends its vat; either way,
-`fvi` ends as it says.
+its call of `run`, and its `exit.break(...)` ends its vat; either way, `fvi`
+ends with the status which that gives.
 
 Every program has the [universal
 prelude](../flan/imports.md#the-universal-prelude): imports of the
@@ -564,8 +564,8 @@ too, the two share it: `fvi` reads it through the same `stdin`, with the methods
 of [`core:dataFormats`](../../src/flan-system/skeletons/core/dataFormats.flan),
 as a program would, and each read, the program's or `fvi`'s, takes bytes the
 other has not, so a program which reads `stdin` while `fvi` reads values from it
-takes some of the input from under `fvi`. Which bytes each gets is not
-specified. Once `fvi` has read stdin to its end, it
+takes some of the input which `fvi` would have read. Which bytes each gets is
+not specified. Once `fvi` has read stdin to its end, it
 [closes](#reading-from-files) it, for the program too: a read of `stdin` after
 that, as in a run against the one value of a `whole-file` read, is the error
 ``Cannot read from `stdin`: it is closed.``, and so is a read by `fvi` of a
@@ -693,8 +693,8 @@ variants, `indent` with `compact`, an `indent` out of range or not a
 decimal integer, a variant with a value it does not take (or without the one
 it takes), variants on `fvj1`, `prefixed` on `json` or `debug`, or `full` on
 anything but `debug` is a usage error. A comma in place of the colon after a
-format name is one too, and the message gives the form with the colon:
-`--write-format=fvj1,indented` is refused with a suggestion of `fvj1:indented`.
+format name is one too, and the message gives the form with the colon: the
+message for `--write-format=fvj1,indented` suggests `fvj1:indented`.
 
 A result FVAL1 cannot write, a value with a pickle tag outside the [type tag
 syntax](../flan/values.md#tags) (such as `com.example.Draft`, which
@@ -857,10 +857,11 @@ $ fvi --write-format=json <<<'{ a: 1 }'
 stdout, and <code>--append-to=<i>path</i></code> appends them to one. A _path_
 of `-` means stdout, for either option, and stdout is the output when neither is
 given; a file named `-` is given as `./-`. Whichever names it, the file is the
-output: what [incremental writing](#incremental-writing) and [terminal
-output](#terminal-output) (color, the width, the background query) decide by is
-whether the output is a terminal, not whether stdout is. `--help`, `--version`,
-and every message are not results, and go to stdout and stderr as always.
+output. So [incremental writing](#incremental-writing) and [terminal
+output](#terminal-output) (color, the width, the background query) depend on
+whether the output is a terminal, and not on whether stdout is. `--help`,
+`--version`, and every message are not results, and go to stdout and stderr as
+always.
 
 The file is opened once, after every other check of the command line and
 before any input is read, and created if it does not exist: `--write-to`
@@ -902,15 +903,15 @@ is written:
 * `auto`: `on` when the output is treated as a terminal, and `off` otherwise.
   Default.
 
-`auto` goes by [whether the output is treated as a
-terminal](./terminal-output.md#whether-the-output-is-a-terminal), which is one
-determination, the same one that the detection of color and of the width goes
-by: the output (stdout, or the file `--write-to` or `--append-to` names) is
-treated as a terminal when it is one, unless `--tty=none` says to treat it as
-not one. It does not look at stderr, at stdout when it is not the output, or
-at the write format, so `debug` output to a file is written whole, and FVAL1
-output to a terminal incrementally, even with `--write-to=/dev/tty` and
-stdout redirected. Any other _mode_, or none, is a usage error.
+`auto` depends on [whether the output is treated as a
+terminal](./terminal-output.md#whether-the-output-is-a-terminal), as the
+detection of color and of the width does. The output (stdout, or the file
+`--write-to` or `--append-to` names) is treated as a terminal when it is one,
+unless `--tty=none` says to treat it as not one. It does not look at stderr, at
+stdout when it is not the output, or at the write format, so `debug` output to a
+file is written whole, and FVAL1 output to a terminal incrementally, even with
+`--write-to=/dev/tty` and stdout redirected. Any other _mode_, or none, is a
+usage error.
 
 Either way, the results are written one at a time, in order, each followed by
 a newline, and the text written for a result is the same, byte for byte. With
@@ -953,9 +954,10 @@ can be (see [sizes](../limits.md#sizes)) is written, where with `off` it is an
 error. A single piece of the text, such as the quoted text of one string, is
 still bounded as a string is.
 
-Making a result's text whole first concerns errors in making that text, not
-the writing of it: a write that fails partway, as when the reader of a pipe goes away or a
-disk fills up, can leave part of a result written under either setting.
+Making a result's text whole first helps only with errors in making that text,
+and not in writing it: a write that fails partway, as when the reader of a pipe
+goes away or a disk fills up, can leave part of a result written under either
+setting.
 
 ### Printing
 
@@ -1004,8 +1006,8 @@ output](./terminal-output.md) specifies that for `fvi` and `flan` together.
 What is `fvi`'s alone:
 
 * **The output is where the results go:** stdout, or the file which `--write-to`
-  or `--append-to` names. What the results are decided by is whether the output
-  is a terminal, not whether stdout is. So results written with
+  or `--append-to` names. How the results are printed depends on whether that
+  output is a terminal, and not on whether stdout is. So results written with
   `--write-to=/dev/tty` are laid out and colored for the terminal with stdout
   redirected, and those written to an ordinary file are plain, though stdout is
   a terminal.
@@ -1013,14 +1015,14 @@ What is `fvi`'s alone:
   whether the output is treated as a terminal, its width, and its palette, the
   terminal asked for its background where that is needed. That is so however
   many results there turn out to be, none included.
-* **The results are printed as a data format's `write` prints.** `fvi` works its
-  write format, its `--tty` option, its `--incremental-writes` option, and what
-  it detects out into a format, and the keyword arguments which that format's
-  [`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-print-keyword-arguments)
-  takes: a layout, a prefix or none, a width or none, whether the text is
-  written as it is made, and a palette or none. So a program which calls that
-  format's `write` with the same keyword arguments writes exactly what `fvi`
-  writes for a result.
+* **The results are printed as a data format's `write` prints.** From its write
+  format, its `--tty` option, its `--incremental-writes` option, and what it
+  detects, `fvi` determines a format, and the keyword arguments for that
+  format's
+  [`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-print-keyword-arguments):
+  a layout, a prefix or none, a width or none, whether the text is written as it
+  is made, and a palette or none. So a program which calls that format's `write`
+  with the same keyword arguments writes exactly what `fvi` writes for a result.
 
 ## Help and version
 
@@ -1157,10 +1159,10 @@ is reported at the input, as <code><i>source</i>: Cannot read:
 alone, such as `EIO`; a file an option names, as that option's usage error
 (<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
 
-Four of the usage errors above have a position to cite: an argument that does
-not parse, a variable `fvi` does not bind, an import of what is not there, and
-an expression that cannot be parsed. Each is reported as one line on stderr,
-which begins with that position, with no `fvi:` and no pointer to `--help`:
+Four of the usage errors above have a location: an argument that does not parse,
+a variable `fvi` does not bind, an import of what is not there, and an
+expression that cannot be parsed. Each is reported as one line on stderr, which
+begins with that location, with no `fvi:` and no pointer to `--help`:
 
 <pre>
 (argument #<i>N</i>):<i>line</i>:<i>column</i>: <i>message</i>      (an argument that does not
@@ -1177,11 +1179,10 @@ which begins with that position, with no `fvi:` and no pointer to `--help`:
 where an unbound variable is located by its extent at its first appearance, and
 an import by the extent of its statement.
 
-`fvi:` begins only the messages which have nothing to locate. An error with
-a position to cite begins with that position instead. So a language-level
-error (a value in the input that does not parse, an expression that cannot be
-evaluated, or a result that cannot be written) is reported as one line on
-stderr:
+A message begins with `fvi:` only if it has no location. One which has a
+location begins with that instead. So a language-level error (a value in the
+input that does not parse, an expression that cannot be evaluated, or a result
+that cannot be written) is reported as one line on stderr:
 
 <pre>
 <i>source</i>:<i>line</i>:<i>column</i>: <i>message</i>                        (a syntax error in
@@ -1273,8 +1274,8 @@ See the `README.md` in each of those directories, and
 
 `fvi` itself is written in Flan, as a system program which an implementation runs
 in a vat of its own: `src/flan-system/programs/fviMain.flan`, the same for every
-implementation. What each of them has for itself is what that program needs of
-its host, which is specified in `src/flan-system/README.md`.
+implementation. Each implementation provides what that program needs of its
+host, which is specified in `src/flan-system/README.md`.
 
 ## References
 

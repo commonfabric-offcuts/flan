@@ -23,9 +23,9 @@ not answer the question, since it is about the value itself, and not what is in
 it: `[stdout]` is an `Array`, and so a `Value`. A program can look through a
 value on its own, but has to know each type which holds others.
 
-The test would say yes to a value of any type of the data model, if the same is
-so of every value in it: an array's elements, a record's values, a pickle's
-payload, and a message's arguments, at any depth. So it is what the
+The test would accept a value of any type of the data model, if it accepts every
+value in it too: an array's elements, a record's values, a pickle's payload, and
+a message's arguments, at any depth. So it is what the
 [`fid1`](../formats/hashing.md) hash already requires of a value.
 
 A sketch, as a [guard](../flan/guards.md) of
@@ -57,9 +57,9 @@ Open:
 * **What a [forwarder](../../src/flan-system/skeletons/core/base/Forwarder.flan)
   is.** It is an object, so by the rule above, a value with one in it is not
   pure data. What it stands for, in the other vat, never is either, since data
-  crosses between vats as it is. That seems the right answer, but how vats are
-  to be linked and replayed may have a say in it.
-* **How it stands to what a format can write.** Being pure data is needed for a
+  crosses between vats as it is. That seems the right answer, but it may depend
+  on how vats are to be linked and replayed.
+* **How it relates to what a format can write.** Being pure data is needed for a
   value to be written, but is not enough. FVAL1 has no way to write a pickle
   whose tag is not a type tag, and [JSON](../formats/json.md) none to write an
   `int` or a `symbol`. So a program which is about to write a value may want to
