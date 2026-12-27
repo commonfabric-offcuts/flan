@@ -13,8 +13,8 @@ messages](../../docs/flan/errors.md#quoting-in-messages)).
 import { locationOf, messageOf } from core:errors
 
 ---
-The tag of the problem of a syntax error raised as a program runs, whose
-message is located already.
+The tag of the problem of a syntax error raised at run time, whose message is
+located already.
 ---
 const NOT_WELL_FORMED = @"core.problem.NotWellFormed@1"
 
@@ -62,7 +62,7 @@ export fn programLocationOf(span :: Record, program :: Record) :: ?String {
 }
 
 ---
-The line for an error the program raised as it ran. It has, in order:
+The line for an error the program raised at run time. It has, in order:
 
 * the name of the source of the value the program ran against, if there is one;
 * the location of the first frame of the error's stack which is not built in, if

@@ -26,8 +26,8 @@ $ flan
 
 ## The terminal's background and depth
 
-Two things about the terminal itself are for the program to find. Its background
-color, which `modeOf` judges, is what the [terminal
+A program has to find two things about the terminal itself. One is its
+background color, which `modeOf` takes, and which the [terminal
 object](../skeletons/core/base/Terminal.flan)'s `queryBackground()` gives:
 
 ```console
@@ -35,8 +35,8 @@ $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground(
 @light
 ```
 
-Its color depth is for the program to decide, as the tools do from [the
-environment](../../../docs/tools/terminal-output.md#color-and-depth). A program
+The other is its color depth. The program decides that, as the tools do, from
+[the environment](../../../docs/tools/terminal-output.md#color-and-depth). It
 has the environment's variables as
 [`env`](../../../docs/flan/grant.md#args-argv-and-env).
 
@@ -52,7 +52,7 @@ the most:
 Each of the forms of a [color](../../../docs/formats/styled-output.md#colors) is
 that of one depth: a standard color's name, an <code>xterm<i>N</i></code> index,
 and an RGB string. A palette here is as [styled
-output](../../../docs/formats/styled-output.md#palettes) has it, but that a
+output](../../../docs/formats/styled-output.md#palettes) has it, except that a
 color may also be a record which gives it per depth, with any of the keys
 `ansi16` (a name), `xterm256` (an <code>xterm<i>N</i></code> string), and `rgb`
 (an RGB string). A data format's `write` does not take such a color.
@@ -62,9 +62,9 @@ color may also be a record which gives it per depth, with any of the keys
 the form of that depth. Everything else is kept as it is, a `null` in place of a
 color or a style record included.
 
-At a depth the color gives outright, that is the color. A depth it does not give
-is derived from the most precise one it does: `rgb`, else `xterm256`, else
-`ansi16`.
+If the color has a value for the depth itself, that is the result. Otherwise,
+the result is derived from the value for the most precise depth it has: `rgb`,
+or else `xterm256`, or else `ansi16`.
 
 * **Upward,** a name or an <code>xterm<i>N</i></code> is its xterm value. The
   sixteen names are indices `0` through `15`, with the values below. The rest
@@ -178,11 +178,12 @@ So `{ string: { background: "white" } }` laid over a default palette keeps
 strings green and adds the background, and `{ key: { color: null } }` leaves
 keys bold in the terminal's own color.
 
-A color is taken whole, one color or one per depth, so laying over and then
-resolving for a depth gives what resolving each and then laying over would. The
-per-mode records which the tools'
+A color is replaced as a whole, whether it is one color or one per depth. So it
+makes no difference whether one palette is laid over another and the result is
+then resolved for a depth, or each is resolved first. The tools'
 [`paletteOverrides`](../../../docs/tools/terminal-output.md#palette-overrides)
-may be are not taken here: the caller picks the palette for its mode.
+may be a record with a palette for each color mode, but `overlayPalette` does
+not take one: the caller picks the palette for its mode.
 
 ```console
 $ flan
@@ -368,17 +369,18 @@ The decimal digits, a digit's value being its index.
 const DECIMAL = "0123456789"
 
 ---
-An RGB value, as the problem of a color which is not one says it.
+The words for an RGB value, in the problem of a color which must be one.
 ---
 const AN_RGB_VALUE = "an RGB value (`#` and three or six hex digits)"
 
 ---
-An `xterm<N>` index, as the problem of a color which is not one says it.
+The words for an `xterm<N>` index, in the problem of a color which must be one.
 ---
 const AN_XTERM_INDEX = "an `xterm<N>` index, `xterm0` through `xterm255`"
 
 ---
-What a string which is no color is not, as its problem says it.
+The words for the forms of a color, in the problem of a string which has none of
+them.
 ---
 const NOT_A_COLOR = (
   `a standard color name, an $`xterm<N>$` index, or ${AN_RGB_VALUE}`)
@@ -721,11 +723,11 @@ fn rgbText(rgb :: Array) :: String {
 }
 
 ---
-Gives the one color a color is at a depth, as a string: the color given at
-that depth if there is one; else, derived from the most precise one given,
-by the xterm tables upward (a standard color's or an index's RGB value)
-and the nearest color downward (by `nearest()`), a standard color's name
-being its index at the `xterm256` depth.
+Gives the one color a color is at a depth, as a string. That is the color given
+at that depth, if there is one. Otherwise, it is derived from the most precise
+one given. For a more precise depth, it is the RGB value of a standard color or
+an index in the xterm tables. For a less precise one, it is the nearest color
+(by `nearest()`). A standard color's name is its index at the `xterm256` depth.
 
 * args:
   * parts: The color's parts (see `partsOf()`).

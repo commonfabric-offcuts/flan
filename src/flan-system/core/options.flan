@@ -41,13 +41,14 @@ are the **positional arguments**:
   <code>--<i>name</i>=<i>value</i></code> the same with a value, everything
   after the first `=` (which may be empty, or hold `=`s of its own).
 * <code>-<i>x</i></code> is the short option _x_, a single character. Short
-  options which take no value may share one word, `-abc` being `-a -b -c`; one
-  which takes a value takes the rest of the word as it, `-ofile` being `-o` with
-  the value `file`, so it ends the word.
-* `--` ends the options, and is not an argument itself; so does any word which
-  is not an option word, which is the first positional argument: a word not
-  beginning with `-`, or `-` alone (by custom, stdin). Every word after it is
-  positional, even one which looks like an option.
+  options which take no value may share one word: `-abc` is `-a -b -c`. The
+  value of one which takes a value is the rest of the word, so that option ends
+  the word: `-ofile` is `-o` with the value `file`.
+* `--` ends the options, and is not an argument itself. Any word which is not an
+  option word ends them too, and is the first positional argument. That is a
+  word which does not begin with `-`, or is just `-` (by custom, stdin). Every
+  word after the end of the options is positional, even one which looks like an
+  option.
 
 A value is only ever attached to its option, in its word: `--out file` is the
 option `--out` with no value, then the positional argument `file` (or, for an
@@ -193,13 +194,14 @@ Arguments which are not as described are an error of the command's user, thrown
 as an [`Error`](../skeletons/core/base/Error.flan) with one of these problems,
 of the system's (in the [errors
 catalog](../../../docs/flan/errors.md#runtime-error-catalog)), whose messages
-are the ones `fvi` and `flan` print for the same mistakes. The first is thrown
-as the arguments are read, in order; once every argument has been read (unless
-an option [stopped the parsing](#options-which-stop-the-parsing)), the conflicts
-are checked, in the order the description gives them. The error is located at
-the call of `parse()`, as a built-in function's is. An option is named in a
-problem as the argument spells it, `--out` or `-o`, but in a conflict, where it
-is named by its long name if it has one.
+are the ones `fvi` and `flan` print for the same mistakes. The arguments are
+read in order, and the first problem found is thrown. Once every argument has
+been read (unless an option [stopped the
+parsing](#options-which-stop-the-parsing)), the conflicts are checked, in the
+order the description gives them. The error is located at the call of `parse()`,
+as a built-in function's is. An option is named in a problem as the argument
+writes it, `--out` or `-o`. In a conflict, it is named by its long name, if it
+has one.
 
 | Problem | Message | When |
 |:----|:----|:----|
@@ -213,8 +215,9 @@ is named by its long name if it has one.
 
 A program reports the message as it likes; `fvi` and `flan` begin it with their
 names, and end with a line pointing to `--help`. `parse()` checks only what the
-description says: a value's form (a number, say), and anything which depends on
-more than one option's value, are the program's to check after it.
+description states. The program itself has to check, after that, a value's form
+(that it is a number, say), and anything which depends on more than one option's
+value.
 
 ```console
 $ flan
@@ -602,7 +605,7 @@ export fn parse(description, args) :: Record {
   }
 
   ---
-  Throws the problem of an option which takes a value given none.
+  Throws the problem of an option which needs a value and is given none.
 
   * args:
     * option: The option's description.

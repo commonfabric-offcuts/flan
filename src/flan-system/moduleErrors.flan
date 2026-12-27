@@ -6,7 +6,7 @@ unknown keys of a record of options, for the modules in `core/` and `sys:`.
 import { locationOf } from core:errors
 
 ---
-The escapes of their own of the characters which have them, by the character.
+The characters which have an escape of their own, each with that escape.
 ---
 const ESCAPES = {
   "\t": "\\t",
@@ -72,9 +72,9 @@ export fn listOf(contents :: Array) :: String {
 }
 
 ---
-Gets the keys of a record which are none of those it may have. What reads a
-record of options calls this before it checks any of the values, so that these
-keys, every one, are what it reports whatever is wrong with a value.
+Gets the keys of a record which are not among those it may have. Code which
+reads a record of options calls this before it checks any of the values, so that
+it reports all of these keys, and not an error in a value.
 
 * args:
   * record: The record.
