@@ -1,0 +1,6 @@
+project { root: "." }
+
+import { value } from project:leadsIntoCycle
+
+stdout.printStr("Never printed.\n")
+value

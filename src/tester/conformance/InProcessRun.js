@@ -43,6 +43,18 @@ function openFailure(code) {
 }
 
 /**
+ * Checks that a path is one which a host can be asked for: it has no NUL.
+ *
+ * @param {string} path The path.
+ * @throws {Error} Thrown if it has one.
+ */
+function checkPath(path) {
+  if (path.includes('\0')) {
+    throw openFailure('EINVAL');
+  }
+}
+
+/**
  * Makes an input over bytes, as `Fvi.run()` opens one.
  *
  * @param {Uint8Array} bytes The bytes.
@@ -142,6 +154,7 @@ export class InProcessRun {
           if (path === '-') {
             return inputOver(stdin);
           }
+          checkPath(path);
           const name  = PlainPath.of(path);
           const bytes = written.get(name) ?? file.fileNamed(name)?.bytes;
           if (!bytes) {
@@ -152,6 +165,7 @@ export class InProcessRun {
         // The one directory here is the current one, which has the case's files
         // and those written so far.
         openOutput: (path, append) => {
+          checkPath(path);
           if (path === '.') {
             throw openFailure('EISDIR');
           } else if ((path === '') || path.includes('/')) {

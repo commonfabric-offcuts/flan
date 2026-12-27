@@ -1,0 +1,3 @@
+import { value } from project:itselfByModule
+
+export const other = value

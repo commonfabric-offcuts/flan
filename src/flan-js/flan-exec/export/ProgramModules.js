@@ -16,16 +16,17 @@ import { Vat } from '#x/Vat';
  *   PreparedExpression
  */
 /**
- * @typedef {{ textElseNull: (name: string) => ?string,
+ * @typedef {{ textElseNull: (name: string, path: string) => ?string,
  *   placeOf: (name: string) => string }} ModuleTexts
  * Where the texts of a project's modules come from, which is all that anything
  * here knows of it: files, say, or a bundle. A module is named by its whole
  * name without the scheme, such as `parser.tokenizer`. `textElseNull()` gives a
  * module's text, or `null` if there is no such module. If there is one, and its
  * text cannot be read, it throws a `FlanRuntimeError`, or for text which is not
- * well-formed UTF-8, a `FlanSyntaxError`. `placeOf()` gives what an error's
- * message calls the place of a module's text, whether or not there is one
- * there: the path of a file, say.
+ * well-formed UTF-8, a `FlanSyntaxError`, located in the `path` which it is
+ * given, by which every location in the module names it. `placeOf()` gives what
+ * an error's message calls the place of a module's text, whether or not there
+ * is one there: the path of a file, say.
  */
 /**
  * @typedef {{ texts: ModuleTexts, name: ?string, whyNoName: ?string }}
@@ -41,12 +42,13 @@ import { Vat } from '#x/Vat';
  * whole name, and the name of the module's export.
  */
 /**
- * @typedef {{ program: Program, exports: ReadonlyArray<string>,
+ * @typedef {{ program: Program, record: FabricRecord,
  *   prepared: PreparedExpression, bindings: ReadonlyArray<ModuleBinding> }}
  *   LoadedModule
- * A module which is loaded: its AST, the names which it exports, what gives the
- * values of them (see `ModulePrograms.withCheckedExports()`), and the bindings
- * of its imports from other modules.
+ * A module which is loaded: its AST; a record whose keys are the names which it
+ * exports, for the check of what is imported; what gives the values of them
+ * (see `ModulePrograms.withCheckedExports()`); and the bindings of its imports
+ * from other modules.
  */
 /**
  * @typedef {{ name: ?string, program: Program, isModule: boolean,
@@ -146,17 +148,12 @@ export class ProgramModules {
     /** @type {Map<string, FabricRecord>} */
     const records = new Map();
     const bound   = (/** @type {LoadedModule} */ { bindings },
-        /** @type {Environment} */ outer) => {
-      let env = outer;
-
-      for (const { name, module, key } of bindings) {
+        /** @type {Environment} */ outer) =>
+      outer.withAll(bindings.map(({ name, module, key }) => {
         const record = /** @type {FabricRecord} */ (records.get(module));
 
-        env = env.with(name, /** @type {*} */ (record.getElseNull(key)));
-      }
-
-      return env;
-    };
+        return [name, /** @type {*} */ (record.getElseNull(key))];
+      }));
 
     for (const [name, module] of this.#modules) {
       records.set(name, ModulePrograms.checkedExportsOf(module.program,
@@ -208,7 +205,11 @@ export class ProgramModules {
 
       const name = this.#wholeNameOf(loading, node);
 
-      if (!this.#modules.has(name)) {
+      if (name === this.#project?.name) {
+        throw ProgramModules.#cannotImport(loading, node,
+          'that is the program itself, and not a module.',
+          ProgramModules.pathOf(name));
+      } else if (!this.#modules.has(name)) {
         ProgramModules.#checkNoCycle(underWay, places, node, name);
         places.set(name, underWay.length);
         underWay.push(this.#open(loading, node, name));
@@ -227,28 +228,30 @@ export class ProgramModules {
     const { program, isModule, imports } = loading;
     /** @type {Array<ModuleBinding>} */
     const bindings = [];
-    let   sources  = this.#vat.importSources;
+    /** @type {Array<[string, FabricRecord]>} */
+    const added    = [];
 
     for (const node of imports) {
-      const module      = this.#wholeNameOf(loading, node);
-      const { exports } = /** @type {LoadedModule} */ (
+      const module     = this.#wholeNameOf(loading, node);
+      const { record } = /** @type {LoadedModule} */ (
         this.#modules.get(module));
 
-      // A record of what the source is to bind, for the check alone.
-      sources = sources.with(node.source, new FabricRecord(
-        exports.map((name) => [name, FabricNull.INSTANCE])));
+      added.push([node.source, record]);
       bindings.push(
         ...node.bindings.map(({ key, name }) => ({ name, module, key })));
     }
 
     // Every import is checked here, in order, the others among them.
-    new Translator(sources).importBindingsOf(program);
+    new Translator(this.#vat.importSources.withAll(added))
+      .importBindingsOf(program);
 
-    const others = program.imports.filter((node) => !imports.includes(node));
+    const taken  = new Set(imports);
+    const others = program.imports.filter((node) => !taken.has(node));
 
     return Object.freeze({
       program,
-      exports:  program.exports,
+      record:   new FabricRecord(
+        program.exports.map((name) => [name, FabricNull.INSTANCE])),
       prepared: this.#vat.prepareProgram(isModule
         ? ModulePrograms.withCheckedExports(program, others)
         : Program.of(others, program.body, program.span, program.doc)),
@@ -273,7 +276,7 @@ export class ProgramModules {
     let   text;
 
     try {
-      text = texts.textElseNull(name);
+      text = texts.textElseNull(name, path);
     } catch (e) {
       if (e instanceof FlanRuntimeError) {
         throw fail(`\`${texts.placeOf(name)}\`: ${e.catalogMessage}`);

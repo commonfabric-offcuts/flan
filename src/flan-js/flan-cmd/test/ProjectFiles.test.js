@@ -6,9 +6,9 @@ import { ProjectFiles } from '#p/ProjectFiles';
 /**
  * Makes an I/O environment with some files.
  *
- * @param {Record<string, Uint8Array|string>} files The files' contents, by
- * path,
- *   or for one which cannot be opened, the host's error code.
+ * @param {Record<string, Uint8Array|string|Error>} files The files' contents,
+ *   by path, or for one which cannot be opened, the host's error code, or what
+ *   opening it throws.
  * @param {string} [currentDirectory] The path of the current directory.
  * @returns {object} The environment.
  */
@@ -19,6 +19,8 @@ const ioOf = (files, currentDirectory = '/home/x') => ({
 
     if (typeof content === 'string') {
       throw Object.assign(new Error('no'), { code: content });
+    } else if (content instanceof Error) {
+      throw content;
     }
 
     let isRead = false;
@@ -46,6 +48,7 @@ describe('name', () => {
     ${'/z'}      | ${'/a/tools/gen.flan'} | ${'.//..'}   | ${'tools.gen'}
     ${'/a'}      | ${'gen'}              | ${'.'}         | ${'gen'}
     ${'/a'}      | ${'gen.fval1'}        | ${'./x/..'}    | ${'gen'}
+    ${'/a'}      | ${'gen.fval1'}        | ${'\ud800/..'} | ${'gen'}
   `('is `$name` for `$program` in `$current` with the root `$root`', ({ current, program, root, name }) => {
     const project = new ProjectFiles(ioOf({}, current), program, root);
 
@@ -55,6 +58,7 @@ describe('name', () => {
 
   test.each`
     program             | root       | why
+    ${'x/y/p.flan'}     | ${'../other'} | ${'its file is not below the `root`'}
     ${'p.flan'}         | ${'lib'}   | ${'its file is not below the `root`'}
     ${'lib.flan'}       | ${'lib'}   | ${'its file is not below the `root`'}
     ${'p.flan'}         | ${'p.flan'} | ${'its file is not below the `root`'}
@@ -75,29 +79,44 @@ describe('textElseNull()', () => {
     'tools/../a/b.flan': Utf8.encode('text'),
     'tools/../bad.flan': new Uint8Array([0x0a, 0xff]),
     'tools/../f/a.flan': 'ENOTDIR',
-    'tools/../no.flan':  'EACCES'
+    'tools/../no.flan':  'EACCES',
+    'tools/../deep.flan': new RangeError('Maximum call stack size exceeded')
   };
   const project = new ProjectFiles(ioOf(files), 'tools/gen.flan', '..');
 
   test('reads the one file which the name maps to', () => {
     expect(project.placeOf('a.b')).toBe('tools/../a/b.flan');
-    expect(project.textElseNull('a.b')).toBe('text');
+    expect(project.textElseNull('a.b', 'project:a.b')).toBe('text');
   });
 
   test('gives `null` for a file which is not there', () => {
-    expect(project.textElseNull('b')).toBeNull();
-    expect(project.textElseNull('f.a')).toBeNull();
+    expect(project.textElseNull('b', 'project:b')).toBeNull();
+    expect(project.textElseNull('f.a', 'project:f.a')).toBeNull();
   });
 
   test('throws for one which cannot be opened', () => {
-    expect(() => project.textElseNull('no')).toThrow(FlanRuntimeError);
-    expect(() => project.textElseNull('no'))
+    expect(() => project.textElseNull('no', 'project:no')).toThrow(FlanRuntimeError);
+    expect(() => project.textElseNull('no', 'project:no'))
       .toThrow('Cannot open file: EACCES.');
   });
 
+  test('throws a failure of the engine as it is, and not for no file', () => {
+    expect(() => project.textElseNull('deep', 'project:deep'))
+      .toThrow(files['tools/../deep.flan']);
+  });
+
+  test('throws for a path which no file can have, opening none', () => {
+    const io     = ioOf({ '\ufffd/a.flan': Utf8.encode('text') });
+    const broken = new ProjectFiles(io, 'p.flan', '\ud800');
+
+    expect(broken.placeOf('a')).toBe('\\u{d800}/a.flan');
+    expect(() => broken.textElseNull('a', 'project:a'))
+      .toThrow('Cannot open file: EILSEQ.');
+  });
+
   test('throws for one which is not UTF-8, located in the module', () => {
-    expect(() => project.textElseNull('bad')).toThrow(FlanSyntaxError);
-    expect(() => project.textElseNull('bad')).toThrow(/^project:bad:2:1: /);
+    expect(() => project.textElseNull('bad', 'project:bad')).toThrow(FlanSyntaxError);
+    expect(() => project.textElseNull('bad', 'project:bad')).toThrow(/^project:bad:2:1: /);
   });
 });
 

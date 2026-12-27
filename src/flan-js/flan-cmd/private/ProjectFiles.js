@@ -1,6 +1,6 @@
 import { TextInput } from '@this/cli-common';
 import { FlanError, FlanRuntimeError } from '@this/error';
-import { IdentifierUtil, MessageText } from '@this/text-syntax';
+import { FlanText, IdentifierUtil, MessageText } from '@this/text-syntax';
 
 /**
  * The project of a program in a file: how the names of its modules map to the
@@ -100,14 +100,22 @@ export class ProjectFiles {
    * Reads the text of a module, if its file is there.
    *
    * @param {string} name The module's whole name, without the scheme.
+   * @param {string} source The name of its text, for the location of an error
+   *   in it.
    * @returns {?string} The text, or `null` if there is no such file.
    * @throws {FlanError} Thrown if the file cannot be read, or is not UTF-8.
    */
-  textElseNull(name) {
-    let input;
+  textElseNull(name, source) {
+    const path = this.#pathOf(name);
+    let   input;
+
+    if (!FlanText.isWellFormed(path)) {
+      // As for the paths which a program opens (see `FabricFileSystem`).
+      throw FlanRuntimeError.cannotOpenFile(ProjectFiles.#ILLEGAL_PATH_CODE);
+    }
 
     try {
-      input = this.#io.openSource(this.#pathOf(name));
+      input = this.#io.openSource(path);
     } catch (e) {
       const code = ProjectFiles.#codeOf(e);
 
@@ -120,7 +128,7 @@ export class ProjectFiles {
       throw FlanRuntimeError.cannotOpenFile(code);
     }
 
-    return TextInput.readText(input, `project:${name}`);
+    return TextInput.readText(input, source);
   }
 
   /**
@@ -167,6 +175,12 @@ export class ProjectFiles {
    * not there: there is none of the name, or one of the directories is a file.
    */
   static #ABSENT_CODES = Object.freeze(['ENOENT', 'ENOTDIR']);
+
+  /**
+   * @type {string} The error code for a path with an unpaired surrogate, which
+   * no file has.
+   */
+  static #ILLEGAL_PATH_CODE = 'EILSEQ';
 
   /**
    * Gets what is wrong with a `root`, if anything: it must be a relative path.

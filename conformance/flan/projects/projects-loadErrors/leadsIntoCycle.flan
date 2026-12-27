@@ -1,0 +1,3 @@
+import { a } from project:cycleA
+
+export const value = a

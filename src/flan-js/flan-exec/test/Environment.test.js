@@ -113,6 +113,20 @@ describe('Environment', () => {
       .toThrow('Unbound variable: `b`.');
   });
 
+  test('`withAll()` binds each name, the last of one winning', () => {
+    const one = new FabricInt(1n);
+    const two = new FabricInt(2n);
+    const a   = Environment.EMPTY.with('a', one);
+    const all = a.withAll([['b', one], ['a', two], ['b', two]]);
+
+    expect(all.names).toStrictEqual(['a', 'b']);
+    expect(all.lookup('a')).toBe(two);
+    expect(all.lookup('b')).toBe(two);
+    expect(a.names).toStrictEqual(['a']);
+    // @ts-expect-error: a number for a value, on purpose
+    expect(() => a.withAll([['a', 1]])).toThrow(FlanArgError);
+  });
+
   test('`with()` of a bound name replaces the binding', () => {
     const env = Environment.EMPTY
       .with('a', new FabricInt(1n))

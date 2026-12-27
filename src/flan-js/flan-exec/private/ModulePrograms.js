@@ -8,7 +8,7 @@ import {
 } from '@this/flan-ast';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan-ast').FlanExpression} FlanExpression */
+/** @typedef {*} FlanExpression An expression node. */
 /** @typedef {import('@this/flan-ast').Import} Import */
 
 /**

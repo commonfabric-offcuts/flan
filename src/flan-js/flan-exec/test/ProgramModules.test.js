@@ -111,6 +111,25 @@ describe('a program with modules', () => {
   });
 });
 
+describe('an export which is `void`', () => {
+  const TEXT = 'import { x } from project:a\n=> [x]';
+
+  test('is an error, for the first there is', () => {
+    const a = 'export const ?x = 1\nexport const ?#ident("a b") = void\n'
+      + 'export const ?z = void';
+
+    expect(() => run(TEXT, projectOf({ a }))).toThrow(
+      'project:a@27+27: Cannot export `#ident("a b")`: it is `void`, and an export must have a value.');
+  });
+
+  test('is none if it has a value, whatever that is', () => {
+    const a = 'export const ?x = 1\nexport const ?exports = null\n'
+      + 'export const voids = true';
+
+    expect(run(TEXT, projectOf({ a }))).toStrictEqual([1n]);
+  });
+});
+
 describe('the constructor', () => {
   test.each`
     what                           | text                                  | message
@@ -119,6 +138,9 @@ describe('the constructor', () => {
     ${'a name not exported'}       | ${'import { y: x } from project:a'}   | ${'Cannot import `y` from `project:a`: it has no `y`.'}
     ${'a namespace\'s, likewise'}  | ${'import n from project:a; const x = n.y'} | ${'Cannot import `n.y`: `project:a` has no `y`.'}
     ${'a cycle'}                   | ${'import { x } from project:c'}      | ${'project:d@0+30: Cannot import from `project:c`: that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
+    ${'a cycle after others'}      | ${'import { x } from project:h'}      | ${'project:d@0+30: Cannot import from `project:c`: that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
+    ${'the program itself'}        | ${'import { x } from project:main'}   | ${'p@0+30: Cannot import from `project:main`: that is the program itself, and not a module.'}
+    ${'the program, by a module'}  | ${'import { x } from project:i'}      | ${'project:i@0+33: Cannot import from `project:main`: that is the program itself, and not a module.'}
     ${'a name which is unbound'}   | ${'import { x } from project:e'}      | ${'project:e@17+4: Unbound variable: `nope`.'}
     ${'a guard which is a `let`'}  | ${'import { x } from project:f'}      | ${'Cannot use `G` as a guard: it is a `let` variable.'}
     ${'an import of its own'}      | ${'import { x } from project:g'}      | ${'Cannot import from `sys:options`: no such source.'}
@@ -129,7 +151,9 @@ describe('the constructor', () => {
       d: 'import { x: y } from project:c\nexport const x = y',
       e: 'export const x = nope',
       f: 'let G = Int; G = Float; export const x :: G = 1',
-      g: 'import { parse: x } from sys:options; export const y = x'
+      g: 'import { parse: x } from sys:options; export const y = x',
+      h: 'import { x: y } from project:c\nexport const x = y',
+      i: 'import { x: y } from project:main\nexport const x = y'
     });
 
     expect(() => load(`${text}\n=> x`, project)).toThrow(FlanRuntimeError);

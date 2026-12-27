@@ -244,7 +244,8 @@ export class FlanRuntimeError extends FlanError {
    */
   static voidExport(reference) {
     return new FlanRuntimeError(
-      `Cannot export \`${reference}\`: its value is \`void\`.`);
+      `Cannot export \`${reference}\`: it is \`void\`, and an export must have`
+        + ' a value.');
   }
 
   /**

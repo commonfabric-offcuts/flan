@@ -42,8 +42,9 @@ pub enum ModuleTextError {
 /// here knows of it: files, say, or a bundle. A module is named by its whole name
 /// without the scheme, such as `parser.tokenizer`.
 pub trait ModuleTexts {
-    /// Gets a module's text, or `None` if there is no such module.
-    fn text(&self, name: &str) -> Result<Option<String>, ModuleTextError>;
+    /// Gets a module's text, or `None` if there is no such module. An error in the
+    /// text is located in `path`, by which every location in the module names it.
+    fn text(&self, name: &str, path: &str) -> Result<Option<String>, ModuleTextError>;
 
     /// Gets what an error's message calls the place of a module's text, whether
     /// or not there is one there: the path of a file, say.
@@ -286,6 +287,14 @@ impl Session {
                 ));
             };
 
+            if loaded.main_name.as_ref() == Some(&name) {
+                return Err(cannot_import(
+                    &source,
+                    Some(&name),
+                    span.as_ref(),
+                    "that is the program itself, and not a module.",
+                ));
+            }
             if loaded.exports.contains_key(&name) {
                 continue;
             }
@@ -310,7 +319,7 @@ impl Session {
 
             let fail = |why: String| cannot_import(&source, Some(&name), span.as_ref(), why);
             let place = || project.texts.place_of(&name);
-            let text = match project.texts.text(&name) {
+            let text = match project.texts.text(&name, &path_of(&name)) {
                 Ok(Some(text)) => text,
                 Ok(None) => return Err(fail(format!("there is no `{}`.", place()))),
                 Err(ModuleTextError::Unreadable(why)) => {
@@ -465,7 +474,7 @@ impl Session {
                     load_error(
                         attach_path(export.span.as_ref().or(program_span), Some(&path)),
                         format!(
-                            "Cannot export `{}`: its value is `void`.",
+                            "Cannot export `{}`: it is `void`, and an export must have a value.",
                             reference_text_of(&export.name)
                         ),
                     )
@@ -523,7 +532,7 @@ mod tests {
     struct Texts(HashMap<String, String>);
 
     impl ModuleTexts for Texts {
-        fn text(&self, name: &str) -> Result<Option<String>, ModuleTextError> {
+        fn text(&self, name: &str, _: &str) -> Result<Option<String>, ModuleTextError> {
             if name == "unreadable" {
                 return Err(ModuleTextError::Unreadable("Cannot read: EIO.".to_string()));
             }

@@ -98,7 +98,9 @@ text of the two paths, made absolute by the current directory, so it does not
 depend on which directory that is. A program has no name if its file is not
 below the `root`, or if a part of the path is not an
 [identifier](../flan/values.md) (`my-tool.flan`). Then an import by `this:` is
-an error in it, and it can still import by `project:`.
+an error in it, and it can still import by `project:`. No module has the
+program's name: an import of that one is an error, even where the program's file
+has another suffix and there is a file with `.flan`.
 
 `--debug-ast` parses only the program, and loads none of its modules.
 

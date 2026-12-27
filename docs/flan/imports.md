@@ -290,12 +290,12 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
   (above).
 * A module imports as a program does, and may import from another module:
   the vat makes the other first, if it has not yet, and makes each once,
-  however many import it. A module importing its own source gets the
-  source's built-in members alone, not what it exports itself. Modules may
-  not import from each other in a cycle (`core:a` importing from `core:b`,
-  which imports from `core:a`): such a module fails to load. For a program's
-  own, that is an [error](#errors-of-a-projects-modules) at the import which
-  makes the cycle.
+  however many import it. Modules may not import from each other in a cycle
+  (`core:a` importing from `core:b`, which imports from `core:a`): such a
+  module fails to load. For a program's own, that is an
+  [error](#errors-of-a-projects-modules) at the import which makes the cycle. A
+  module which imports from itself is a cycle too, but for one of the system's:
+  that gets its source's built-in members alone, not what it exports itself.
 
 A module is one of the system's ([system
 Flan](../../src/flan-system/README.md)), the text of a `core:` or `sys:` source,
@@ -403,10 +403,19 @@ the source as it is written.
 
 Every module which the program imports from, and every one which those do, is
 found, parsed, and checked before anything is evaluated. The first problem is
-reported, and then nothing runs. They are taken in the order of the text, depth
-first: for each of a program's imports from a module, that module, and what it
-imports, before the next import. After those come the names which the program
-imports, each of which its source has to have.
+reported, and then nothing runs. In the program, and in each module, these are
+checked in this order:
+
+1. Its own text: its syntax, and the other [syntax
+   errors](./errors.md#syntax-errors).
+2. A name which nothing binds. (For the program, the `root` which it declares is
+   next.)
+3. Its imports from modules, in the order of the text. Each module is checked
+   whole, with what it imports, before the next import.
+4. The names which it imports, from every source. Each source has to be there,
+   and to have the name.
+5. Its [guards](./guards.md#where-a-guard-is-written), none of which may be a
+   `let`.
 
 Then each module is evaluated once, after those which it imports from, and the
 program after them all. They are evaluated in the program's vat, so the objects
@@ -415,8 +424,11 @@ module is **granted nothing**. It can name only what it imports or defines, so a
 program which has a capability gives it to a module's function as an argument.
 
 A module which imports from another gets what that one exports. An export may
-not be `void`: if an `export const` with a `?` is, that is a runtime error,
-located at the declaration.
+not be `void`: if an `export const` with a `?` is, that is an
+[error](#errors-of-a-projects-modules), found once the module is evaluated.
+
+The program is no module, though it has a name in the project, so nothing
+imports from it.
 
 <!-- examples: skip: reads files the page does not provide -->
 ```console
@@ -609,12 +621,13 @@ $ flan --eval 'project { root: "." }; 1'
 
 ### Errors of a project's modules
 
-These are found as a program's modules are [loaded](#how-modules-are-loaded), so
-no program can catch them, and they are not among the problems of the
-[catalog](./errors.md#runtime-error-catalog). Each
-is located at the import, in the program or the module which has it, but for the
-last two. _source_ is as the import writes it, and where that is by `this:`, the
-module's whole name is after it, in parentheses:
+These are found before a program is evaluated, as its modules are
+[loaded](#how-modules-are-loaded), or for the last, as they are evaluated. So no
+program can catch them, and they are not among the problems of the
+[catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
+the program or the module which has it, but for the last three. _source_ is as
+the import writes it, and where that is by `this:`, the module's whole name is
+after it, in parentheses:
 
 * ``Cannot import from `<source>`: the program declares no project; declare one
   before its imports, as in `project { root: "." }`.`` -- An import from
@@ -627,7 +640,11 @@ module's whole name is after it, in parentheses:
   is not there.
 * <code>Cannot import from &#96;<i>source</i>&#96;: &#96;<i>path</i>&#96;:
   <i>message</i></code> -- The file is there, and cannot be read. _message_ is
-  the one for a program's file, such as `Cannot open file: EACCES.`
+  the one for a program's file, such as `Cannot open file: EACCES.` (The code is
+  `EILSEQ` for a `root` with an unpaired surrogate, and `EINVAL` for one with a
+  NUL, since no file can have such a path.)
+* ``Cannot import from `<source>`: that is the program itself, and not a
+  module.`` -- The import is of the program's own name in the project.
 * ``Cannot import from `<source>`: that makes a cycle of imports, in which
   `<module>` imports `<module>`, which imports `<module>`.`` -- The import is of
   a module which imports, by way of others or not, from the one which has it.
@@ -638,6 +655,9 @@ module's whole name is after it, in parentheses:
   one](./errors.md#runtime-errors).)
 * ``A project's `root` must be a relative path, such as `.`; got `"<root>"`.``
   -- Located at the declaration.
+* ``Cannot export `<name>`: it is `void`, and an export must have a value.`` --
+  Located at the declaration of the export, the first in the module which is
+  `void`.
 
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed

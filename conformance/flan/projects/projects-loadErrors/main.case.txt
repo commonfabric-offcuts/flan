@@ -97,6 +97,36 @@ project:cycleOfOne:1:1-43: Cannot import from `project:cycleOfOne`: that makes a
 exit 1
 
 #
+# A module may lead into a cycle which it is not in, and which the message has
+# alone.
+#
+
+$ flan intoCycle.flan
+--
+stderr:
+project:cycleB:1:1-32: Cannot import from `project:cycleA`: that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
+--
+exit 1
+
+#
+# The program is no module, so neither it nor a module may import from it.
+#
+
+$ flan itself.flan
+--
+stderr:
+itself.flan:3:1-36: Cannot import from `project:itself`: that is the program itself, and not a module.
+--
+exit 1
+
+$ flan itselfByModule.flan
+--
+stderr:
+project:importsItself:1:1-44: Cannot import from `project:itselfByModule`: that is the program itself, and not a module.
+--
+exit 1
+
+#
 # The text is parsed as a module's is, so that a program is none.
 #
 
@@ -141,13 +171,24 @@ project:importsSys:1:1-33: Cannot import from `sys:options`: no such source.
 exit 1
 
 #
+# A guard may not be a `let`. That is checked last, as it is for a program.
+#
+
+$ flan letGuard.flan
+--
+stderr:
+project:guardedByLet:4:23-27: Cannot use `Guard` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
 # What a module exports may not be `void`, which is found as the module runs.
 #
 
 $ flan voidExport.flan
 --
 stderr:
-project:exportsVoid:2:8-28: Cannot use an expression which produces `void` as a method argument.
+project:exportsVoid:2:8-28: Cannot export `nothing`: it is `void`, and an export must have a value.
 --
 exit 1
 
@@ -166,6 +207,33 @@ $ flan emptyRoot.flan
 --
 stderr:
 emptyRoot.flan:1:1: A project's `root` must be a relative path, such as `.`; got `""`.
+--
+exit 1
+
+#
+# Any other `root` is one to look in, whatever is in it. A path is shown with
+# what is not graphic in it escaped. One with an unpaired surrogate, or a NUL,
+# can name no file.
+#
+
+$ flan escapedRoot.flan
+--
+stderr:
+escapedRoot.flan:3:1-34: Cannot import from `project:good`: there is no `a\u{a,200b}b/good.flan`.
+--
+exit 1
+
+$ flan surrogateRoot.flan
+--
+stderr:
+surrogateRoot.flan:3:1-34: Cannot import from `project:good`: `\u{d800}/good.flan`: Cannot open file: EILSEQ.
+--
+exit 1
+
+$ flan nulRoot.flan
+--
+stderr:
+nulRoot.flan:3:1-34: Cannot import from `project:good`: `a\u{0}b/good.flan`: Cannot open file: EINVAL.
 --
 exit 1
 
