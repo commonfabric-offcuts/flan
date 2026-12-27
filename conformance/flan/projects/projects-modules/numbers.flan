@@ -1,0 +1,9 @@
+project { root: "." }
+
+import { things } from project:things
+
+const own = intrinsics.iota()
+
+// Each is made just before the next.
+debugger.inspectTo(
+  [things[0] < things[1], things[1] < own], stdout)

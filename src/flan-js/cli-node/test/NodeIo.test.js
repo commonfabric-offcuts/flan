@@ -60,6 +60,16 @@ describe('openSource()', () => {
   });
 });
 
+describe('a path with a NUL in it', () => {
+  test('is one which no file has, with the code of a host', () => {
+    const io      = new NodeIo(16);
+    const message = 'Cannot open file: EINVAL.';
+
+    expect(() => io.openSource('a\0b')).toThrow(message);
+    expect(() => io.openOutput('a\0b', false)).toThrow(message);
+  });
+});
+
 describe('openOutput()', () => {
   test('reports a file which cannot be opened with the host error code', () => {
     const dir = fileURLToPath(new URL('.', import.meta.url));

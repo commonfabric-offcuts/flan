@@ -242,18 +242,33 @@ export class ImportSources {
    * @returns {ImportSources} The new resolution.
    */
   with(source, record) {
-    if (!Import.isSource(source)
-        || source.startsWith(`${CoreSources.SCHEME}:`)
-        || source.startsWith(`${ImportSources.SYS_SCHEME}:`)) {
-      throw FlanArgError.mustBe('source',
-        'a source, `<scheme>:<path>`, not of the `core:` or `sys:` scheme');
-    } else if (!(record instanceof FabricRecord)) {
-      throw FlanArgError.mustBe('record', 'FabricRecord');
-    }
+    return this.withAll([[source, record]]);
+  }
 
+  /**
+   * Makes a resolution like this one, with each of the given sources added, as
+   * {@link #with} adds one.
+   *
+   * @param {Iterable<[string, FabricRecord]>} added Each source, and what it
+   *   binds, by name; a later one of a source replaces an earlier one.
+   * @returns {ImportSources} The new resolution.
+   */
+  withAll(added) {
     const records = new Map(this.#records);
 
-    records.set(source, record);
+    for (const [source, record] of added) {
+      if (!Import.isSource(source)
+          || source.startsWith(`${CoreSources.SCHEME}:`)
+          || source.startsWith(`${ImportSources.SYS_SCHEME}:`)) {
+        throw FlanArgError.mustBe('source',
+          'a source, `<scheme>:<path>`, not of the `core:` or `sys:` scheme');
+      } else if (!(record instanceof FabricRecord)) {
+        throw FlanArgError.mustBe('record', 'FabricRecord');
+      }
+
+      records.set(source, record);
+    }
+
     return this.#with({ records });
   }
 

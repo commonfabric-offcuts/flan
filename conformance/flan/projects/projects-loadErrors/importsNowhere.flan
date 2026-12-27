@@ -1,0 +1,3 @@
+import { value: inner } from project:nowhere
+
+export const value = inner

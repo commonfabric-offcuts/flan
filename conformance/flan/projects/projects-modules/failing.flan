@@ -1,0 +1,5 @@
+fn helper(value) {
+  throw #my.Problem@1 { :value }
+}
+
+export fn fail(value) => helper(value)

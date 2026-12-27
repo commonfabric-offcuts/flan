@@ -1,0 +1,6 @@
+project { root: "a\n\u{200b}b" }
+
+import { value } from project:good
+
+stdout.printStr("Never printed.\n")
+value

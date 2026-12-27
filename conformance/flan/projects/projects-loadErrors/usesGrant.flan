@@ -1,0 +1,1 @@
+export fn print(text) { stdout.printStr(text) }

@@ -852,7 +852,8 @@ Defined in: [Final methods](./classes.md#final-methods),
 A JavaScript program has globals (`console`, `fetch`, `process`) and can
 import any module, the file system's included. A Flan program's global
 environment binds no names: it imports what it uses from the `core:`
-sources, which convey no authority, and it has its vat's capabilities (`stdout`,
+sources and from [modules of its own](./imports.md#projects), which convey no
+authority, and it has its vat's capabilities (`stdout`,
 `stdin`, `fileSystem`, `vats`, and the like) only if its vat is granted them,
 through the names it uses free. No import reaches a capability. Every program
 has a small universal prelude (the classes of the data types, `Error`,
@@ -891,8 +892,12 @@ before anything is evaluated. A binding is renamed as destructuring writes it,
 written <code><i>scheme</i>:<i>path</i></code>, such as `core:base`, which
 names a module, and not a file.
 
+A program's own modules are named from the root of a project, which the program
+declares in its text. No file such as `package.json` is looked for.
+
 Why: every import is known before anything runs, written where a reader
-sees it, with no hoisting. `as` is Flan's [coercion
+sees it, with no hoisting. A name which is not a path means the same wherever a
+module's text comes from. `as` is Flan's [coercion
 operator](#as-converts), which has no meaning in an import.
 
 Defined in: [Imports](./imports.md).

@@ -1,0 +1,6 @@
+project { root: "." }
+
+import { a } from project:cycleA
+
+stdout.printStr("Never printed.\n")
+a

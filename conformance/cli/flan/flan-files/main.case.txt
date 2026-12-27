@@ -143,6 +143,24 @@ stderr:
 --
 exit 1
 
+#
+# Nor can a path with a NUL in it name one.
+#
+
+$ flan --eval 'fileSystem.openRead("a\u{0}b")'
+--
+stderr:
+(program):1:1-30: Cannot open file: EINVAL.
+--
+exit 1
+
+$ flan --eval 'fileSystem.openWrite("a\u{0}b")'
+--
+stderr:
+(program):1:1-31: Cannot open file: EINVAL.
+--
+exit 1
+
 $ flan --eval 'fileSystem.openWrite("\u{d83d}x")'
 --
 stderr:

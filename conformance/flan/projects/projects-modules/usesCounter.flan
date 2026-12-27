@@ -1,0 +1,5 @@
+import { next } from project:counter
+
+export const first = next()
+
+export fn another() => next()

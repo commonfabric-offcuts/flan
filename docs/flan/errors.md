@@ -1106,10 +1106,12 @@ unbound variable:
   finds in the program it is given is an error of that call, which the making
   program can catch, with the variable's span in the given program as `span`.
 
-Four runtime errors are found when a program is prepared, before any of it
-is evaluated: an [import](./imports.md#imports) of what is not there, or a
-[guard](./guards.md#names-in-a-guard) naming a `let` variable. Each is located at
-the import (or at the reference, for a namespace import's binding or a guard
+Four runtime errors are found when a program is prepared, before any of it is
+evaluated (and so are those of [a project's
+modules](./imports.md#errors-of-a-projects-modules)): an
+[import](./imports.md#imports) of what is not there, or a
+[guard](./guards.md#names-in-a-guard) naming a `let` variable. Each is located
+at the import (or at the reference, for a namespace import's binding or a guard
 name), and `fvi` and `flan` report them as they report an unbound variable,
 before reading any input:
 

@@ -1,0 +1,4 @@
+let Guard = Int
+Guard = Float
+
+export const value :: Guard = 1.0

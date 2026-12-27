@@ -1,0 +1,14 @@
+---
+A program with two modules, one of which imports from the other.
+---
+
+project { root: "." }
+
+import { Square, area: areaOf } from project:shapes
+import units from project:units
+
+import { debug } from core:dataFormats
+
+debug.write(stdout, areaOf(new Square(3)))
+debug.write(stdout, units.label(2))
+debug.write(stdout, units.UNIT)

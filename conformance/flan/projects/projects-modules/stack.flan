@@ -1,0 +1,11 @@
+project { root: "." }
+
+import { fail } from project:failing
+
+try {
+  fail(6)
+} catch (e) {
+  e.stack.forEach(fn (-, frame) {
+    debugger.inspectTo([?frame[@name], ?frame[@span][@path]], stdout)
+  })
+}

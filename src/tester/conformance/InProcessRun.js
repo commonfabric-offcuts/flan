@@ -1,3 +1,5 @@
+import { PlainPath } from './PlainPath.js';
+
 /**
  * Collects what a run writes, as the CLI would send it on.
  */
@@ -38,6 +40,18 @@ class Output {
  */
 function openFailure(code) {
   return Object.assign(new Error(`Cannot open file: ${code}.`), { code });
+}
+
+/**
+ * Checks that a path is one which a host can be asked for: it has no NUL.
+ *
+ * @param {string} path The path.
+ * @throws {Error} Thrown if it has one.
+ */
+function checkPath(path) {
+  if (path.includes('\0')) {
+    throw openFailure('EINVAL');
+  }
 }
 
 /**
@@ -140,7 +154,9 @@ export class InProcessRun {
           if (path === '-') {
             return inputOver(stdin);
           }
-          const bytes = written.get(path) ?? file.fileNamed(path)?.bytes;
+          checkPath(path);
+          const name  = PlainPath.of(path);
+          const bytes = written.get(name) ?? file.fileNamed(name)?.bytes;
           if (!bytes) {
             throw openFailure('ENOENT');
           }
@@ -149,6 +165,7 @@ export class InProcessRun {
         // The one directory here is the current one, which has the case's files
         // and those written so far.
         openOutput: (path, append) => {
+          checkPath(path);
           if (path === '.') {
             throw openFailure('EISDIR');
           } else if ((path === '') || path.includes('/')) {

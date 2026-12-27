@@ -1,0 +1,8 @@
+import { nope } from core:base
+
+let guard = Int
+guard = Float
+
+const value :: guard = nope
+
+value

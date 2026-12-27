@@ -1,4 +1,0 @@
-project { root: "." }
-import { a } from this:b
-
-stdout.printStr(a)

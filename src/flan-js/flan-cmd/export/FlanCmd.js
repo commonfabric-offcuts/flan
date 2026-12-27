@@ -93,7 +93,9 @@ export class FlanCmd {
    *   `exit(status)` (optional: ends the process at once with the status,
    *   which a write that finds the reader of stdout or stderr gone calls;
    *   without it, such a write fails as any other does, see
-   *   `StandardStreams`); `openSource(path)`, which
+   *   `StandardStreams`); `currentDirectory()` (optional: gives the path of
+   *   the current directory, `/` without it, for the name of a program in its
+   *   project); `openSource(path)`, which
    *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
    *   filling the start of a `Uint8Array` and returning how many bytes it
    *   read (`0` at the end), or throws an `Error` whose message says why it

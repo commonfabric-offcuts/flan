@@ -98,6 +98,12 @@ export class BaseBuild {
   // Static members
   //
 
+  /**
+   * @type {string} The name of the directory which each run is in, which a run
+   * can show: a program's name in its project may have it.
+   */
+  static DIRECTORY_NAME = 'run';
+
   static {
     Object.freeze(this);
   }

@@ -130,6 +130,20 @@ export class NodeIo {
   }
 
   /**
+   * Gets the path of the current directory.
+   *
+   * @returns {string} The path, or `/` if the host cannot give it, as where the
+   *   directory is gone.
+   */
+  currentDirectory() {
+    try {
+      return process.cwd();
+    } catch {
+      return '/';
+    }
+  }
+
+  /**
    * Exits the process.
    *
    * @param {number} status The exit status.
@@ -357,6 +371,12 @@ export class NodeIo {
   //
 
   /**
+   * @type {string} Node's own code for a path which has a NUL in it, which it
+   * finds without asking the host.
+   */
+  static #INVALID_ARG_CODE = 'ERR_INVALID_ARG_VALUE';
+
+  /**
    * Gets the error a failed read or write is reported as: for a host error
    * with a code (Node's system errors have one, a POSIX name such as `EIO`,
    * or `UNKNOWN`), an `Error` whose message is that code alone, rather than
@@ -376,6 +396,8 @@ export class NodeIo {
    * Gives the error to report for a file which could not be opened: the
    * tools' message with the host's error code (such as `ENOENT`), if it gave
    * one, and without it otherwise. A failure of the engine is given as it is.
+   * A path with a NUL in it is one which Node gives no host, so its own code
+   * for that becomes the one which a host gives for an argument it cannot use.
    *
    * @param {*} error The error opening threw.
    * @returns {*} The error to throw.
@@ -385,7 +407,9 @@ export class NodeIo {
       return error;
     }
 
-    const code = error?.code;
+    const code = (error?.code === NodeIo.#INVALID_ARG_CODE)
+      ? 'EINVAL'
+      : error?.code;
 
     return FlanRuntimeError.cannotOpenFile(
       (typeof code === 'string') ? code : null);

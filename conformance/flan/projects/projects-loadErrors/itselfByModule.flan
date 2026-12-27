@@ -1,0 +1,6 @@
+project { root: "." }
+
+import { other } from project:importsItself
+
+stdout.printStr("Never printed.\n")
+other

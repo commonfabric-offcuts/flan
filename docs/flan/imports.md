@@ -83,7 +83,7 @@ A source is a `record` of its bindings, by name, and an import is <code>const
 <i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each name it
 imports, bound around the program's body.
 
-There are two schemes:
+There are four schemes:
 
 * **`core:`**, the system's namespaces, which convey no authority. A source's
   members are built in, or written in Flan, or some of each. Those which are
@@ -92,6 +92,9 @@ There are two schemes:
   vat makes its own of them.
 * **`sys:`**, the implementation's internal modules, which only its own
   Flan imports: no user program can.
+* **`project:`** and **`this:`**, the modules of a program's own
+  [project](#projects), by a module's whole name, or as a submodule of the
+  importing one. Like `core:`, they convey no authority.
 
 A vat's **capabilities**, what lets a program act on the world outside it
 (print, read, open files), and anything else of the vat's own (its arguments),
@@ -213,12 +216,15 @@ $ flan
   nothing: its functions are pure functions of their arguments, and need no
   capabilities. A **system program** (one the implementation runs in a vat
   of its own) may import from every `core:` and `sys:` source.
+* A program which `flan` runs from a file may import from the modules of its
+  [project](#projects) too, if it declares one, and so may those modules, which
+  import from `core:` as it does. No other program has these: one given with
+  `--eval` or from stdin, one in a session, one which `fvi` runs, or one which
+  a vat is made of with `vats.make()`.
 * A program which a program embedding the library runs, in a vat, has the
   `core:` sources and whatever sources the embedder gives. (The resolution
   the embedder makes, to hand the vat, has the built-in `core:` members
   alone: the vat adds those written in Flan.)
-
-A context may offer more later: sources of more schemes (files, packages).
 
 ## Namespace imports
 
@@ -284,16 +290,19 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
   (above).
 * A module imports as a program does, and may import from another module:
   the vat makes the other first, if it has not yet, and makes each once,
-  however many import it. A module importing its own source gets the
-  source's built-in members alone, not what it exports itself. Modules may
-  not import from each other in a cycle (`core:a` importing from `core:b`,
-  which imports from `core:a`): such a module fails to load.
+  however many import it. Modules may not import from each other in a cycle
+  (`core:a` importing from `core:b`, which imports from `core:a`): such a
+  module fails to load. For a program's own, that is an
+  [error](#errors-of-a-projects-modules) at the import which makes the cycle. A
+  module which imports from itself is a cycle too, but for one of the system's:
+  that gets its source's built-in members alone, not what it exports itself.
 
-The modules so far are the system's ([system
-Flan](../../src/flan-system/README.md)), each the text of a `core:` or
-`sys:` source. (A program's own are [to come](#declaring-a-project).) A program's
-text is not a module: `export` in it, anywhere, is a syntax error. `export` is a
-reserved word. A tool which works on modules can parse the text of one with
+A module is one of the system's ([system
+Flan](../../src/flan-system/README.md)), the text of a `core:` or `sys:` source,
+or one of a program's own [project](#projects). Nothing in a text states that it
+is a module: it is parsed as one when it is imported. A program's text is not a
+module: `export` in it, anywhere, is a syntax error. `export` is a reserved
+word. A tool which works on modules can parse the text of one with
 [`flanCode.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse),
 of the form `@module`.
 
@@ -316,10 +325,11 @@ $ flan
 (entry #1):1:1: Cannot use `export` except at the top level of a module.
 ```
 
-### Declaring a project
+## Projects
 
-A program and its own modules make a **project**. The program is to declare it,
-before its imports, and then import from its modules by their names:
+A program and [modules](#modules) of its own make a **project**, which the
+program declares before its imports. Then it can import from the modules by
+their names:
 
 <pre>
 project { root: <i>string</i> }
@@ -330,9 +340,10 @@ project { root: ".." }
 import { Tokenizer } from project:parser.tokenizer
 ```
 
-Such modules are to come. So far, a program can declare a project, which has no
-other effect, and no context offers a source of the scheme `project:`, for a
-module by its whole name, or `this:`, for a submodule of the importing module.
+A program which declares no project has no modules of its own. Nothing looks for
+one: not in the current directory, nor in a special file.
+
+### Declaring a project
 
 * The declaration is the first statement of the program, after the [doc
   comment](./doc-comments.md#doc-comments) of the file, if it has one. There is
@@ -340,9 +351,10 @@ module by its whole name, or `this:`, for a submodule of the importing module.
   word](./grammar.md#reserved-words).
 * Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
   literal, each part of which is a literal too, so nothing is evaluated to find
-  out what the project is. It has one key, `root`, whose value is a `string`: the
-  directory of the project's modules, relative to the program's file. It may
-  have no other key.
+  out what the project is. It has one key, `root`, whose value is a `string`:
+  where the project's modules are, relative to the program's file (see [the
+  files of a project](../tools/flan.md#the-files-of-a-project)). It may have no
+  other key.
 * Only a program which [`flan`](../tools/flan.md#the-program) runs from a file can
   declare a project, whether the file has its text or its
   [AST](./ast/ProgramAst.md), since otherwise there is no file for the `root` to
@@ -365,6 +377,75 @@ $ flan
 (entry #1):1:1: Cannot declare a project in an interactive session: a project's `root` is relative to the program's file, and there is none.
 > import { parse } from project:parser.tokenizer
 (entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
+```
+
+### The names of modules
+
+A module's name is identifiers joined by `.`, from the root of the project. It
+names a module, and not a file: it has no suffix, no `/`, and no `..`, and the
+host finds the module's text by it. There are two ways to write it in a source:
+
+* <code>project:<i>name</i></code> is the module of that **whole name**,
+  whatever imports it.
+* <code>this:<i>name</i></code> is a submodule of the importing module, whose
+  whole name is that module's, a `.`, and _name_. In the module
+  `project:parser`, `this:tokenizer` is `project:parser.tokenizer`. The program
+  has a name too, for this alone: [that of its
+  file](../tools/flan.md#the-files-of-a-project).
+
+A module is known by its whole name, however it is imported. So there is one of
+it in the vat, and a location in it begins with that name
+(`project:parser.tokenizer:3:5`) in a report, as does the `path` of a
+[span](./ast/spans.md) in it. An `Import` in an [AST](./ast/ImportAst.md) has
+the source as it is written.
+
+### How modules are loaded
+
+Every module which the program imports from, and every one which those do, is
+found, parsed, and checked before anything is evaluated. The first problem is
+reported, and then nothing runs. In the program, and in each module, these are
+checked in this order:
+
+1. Its own text: its syntax, and the other [syntax
+   errors](./errors.md#syntax-errors).
+2. A name which nothing binds. (For the program, the `root` which it declares is
+   next.)
+3. Its imports from modules, in the order of the text. Each module is checked
+   whole, with what it imports, before the next import.
+4. The names which it imports, from every source. Each source has to be there,
+   and to have the name.
+5. Its [guards](./guards.md#where-a-guard-is-written), none of which may be a
+   `let`.
+
+Then each module is evaluated once, after those which it imports from, and the
+program after them all. They are evaluated in the program's vat, so the objects
+which a module makes are the vat's, numbered as the program's own are. But a
+module is **granted nothing**. It can name only what it imports or defines, so a
+program which has a capability gives it to a module's function as an argument.
+
+A module which imports from another gets what that one exports. An export may
+not be `void`: if an `export const` with a `?` is, that is an
+[error](#errors-of-a-projects-modules), found once the module is evaluated.
+
+The program is no module, though it has a name in the project, so nothing
+imports from it.
+
+<!-- examples: skip: reads files the page does not provide -->
+```console
+$ cat greet.flan
+project { root: "." }
+import { Greeter } from project:greeting
+new Greeter(stdout).greet("world")
+
+$ cat greeting.flan
+export class Greeter {
+  const out
+  constructor(out) {}
+  public greet(name) { out.printStr(`Hello, ${name}!\n`) }
+}
+
+$ flan greet.flan
+Hello, world!
 ```
 
 ## The universal prelude
@@ -537,6 +618,50 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
 $ flan --eval 'project { root: "." }; 1'
 (program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
 ```
+
+### Errors of a project's modules
+
+These are found before a program is evaluated, as its modules are
+[loaded](#how-modules-are-loaded), or for the last, as they are evaluated. So no
+program can catch them, and they are not among the problems of the
+[catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
+the program or the module which has it, but for the last three. _source_ is as
+the import writes it, and where that is by `this:`, the module's whole name is
+after it, in parentheses:
+
+* ``Cannot import from `<source>`: the program declares no project; declare one
+  before its imports, as in `project { root: "." }`.`` -- An import from
+  `project:` or `this:` in a program which `flan` runs from a file. (In any
+  other, it is an import from no such source.)
+* <code>Cannot import from &#96;<i>source</i>&#96;: the program has no name in
+  its project, as <i>why</i>.</code> -- An import by `this:` in a program which
+  has [no name](../tools/flan.md#the-files-of-a-project).
+* ``Cannot import from `<source>`: there is no `<path>`.`` -- The module's file
+  is not there.
+* <code>Cannot import from &#96;<i>source</i>&#96;: &#96;<i>path</i>&#96;:
+  <i>message</i></code> -- The file is there, and cannot be read. _message_ is
+  the one for a program's file, such as `Cannot open file: EACCES.` (The code is
+  `EILSEQ` for a `root` with an unpaired surrogate, and `EINVAL` for one with a
+  NUL, since no file can have such a path.)
+* ``Cannot import from `<source>`: that is the program itself, and not a
+  module.`` -- The import is of the program's own name in the project.
+* ``Cannot import from `<source>`: that makes a cycle of imports, in which
+  `<module>` imports `<module>`, which imports `<module>`.`` -- The import is of
+  a module which imports, by way of others or not, from the one which has it.
+  Each module is by its whole name, and the first and the last are the same.
+* ``Unbound variable: `<name>`; a module is granted nothing.`` -- A module uses
+  the name of something which the program is granted. Located at the name. (For
+  any other name which nothing binds, the message is the [usual
+  one](./errors.md#runtime-errors).)
+* ``A project's `root` must be a relative path, such as `.`; got `"<root>"`.``
+  -- Located at the declaration.
+* ``Cannot export `<name>`: it is `void`, and an export must have a value.`` --
+  Located at the declaration of the export, the first in the module which is
+  `void`.
+
+An import of a name which a module does not export has the error for any source,
+[below](#errors-of-what-is-imported), and a module whose text is not well-formed
+has the syntax error, located in the module.
 
 ### Errors of what is imported
 

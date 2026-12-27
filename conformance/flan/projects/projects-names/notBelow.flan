@@ -1,0 +1,5 @@
+project { root: "lib" }
+
+import { help } from this:helper
+
+help()

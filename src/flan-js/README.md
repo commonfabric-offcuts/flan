@@ -200,36 +200,36 @@ order, each depending only on those before it:
   of a subclass of `FabricDataFormat`; `FabricDebugger`, `debugger`, and
   `FabricDebuggerFormat`, its `format`; and
   `FabricImplementation`, `core:implementation`.
-* `flan-exec/` (`@this/flan-exec`): Flan's evaluation, whose only way in
-  is a vat. A `Vat` prepares an AST for evaluation in it (with the private
-  `FlanRuntime`), translating it once into private internal objects which
-  carry the behavior: `prepareTopLevelProgram()` makes a
-  `PreparedTopLevelProgram` of a `Program` whose body is a top-level
-  program's function, whose `run(env, onResult, item)` evaluates the
-  statements in order and emits each expression's result to `onResult`;
-  `prepareProgram()` (of a `Program` whose body is an expression) and
-  `prepareExpression()` (of an expression) make a
-  `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if
-  the expression produces none, and whose `evaluateElseNull(env)` returns
-  `null` then, for a caller which accepts that. An `Environment` (private)
-  holds the bindings. An `ImportSources` is an import resolution, what each source a
+* `flan-exec/` (`@this/flan-exec`): Flan's evaluation, whose only way in is a
+  vat. A `Vat` prepares an AST for evaluation in it (with the private
+  `FlanRuntime`), translating it once into private internal objects which carry
+  the behavior: `prepareTopLevelProgram()` makes a `PreparedTopLevelProgram` of
+  a `Program` whose body is a top-level program's function, whose `run(env,
+  onResult, item)` evaluates the statements in order and emits each expression's
+  result to `onResult`; `prepareProgram()` (of a `Program` whose body is an
+  expression) and `prepareExpression()` (of an expression) make a
+  `PreparedExpression`, whose `evaluate(env)` returns a value, and throws if the
+  expression produces none, and whose `evaluateElseNull(env)` returns `null`
+  then, for a caller which accepts that. An `Environment` (private) holds the
+  bindings. An `ImportSources` is an import resolution, what each source a
   program imports from resolves to (with the intrinsics, and the host's file
-  opener), depending on no vat; `StandardImports.of()` makes the standard
-  one from a host's facilities, which `fvi` and `flan` both use, among them
-  a `VatMaker`, the host's facility for making vats. A `Vat` is handed only
-  that, with the host's grant. It makes its own grant, by adding what takes
-  identities from its sequence (`fileSystem` around the file opener, and
-  `vats`). It also makes its own intrinsics, and evaluates for itself the
-  sources written in Flan (the `core:` ones, and, in a vat of system Flan, made
-  of `ImportSources.SYSTEM`, the `sys:` ones). It has the vat's `IotaFactory`
-  and its global environment, which binds no names. A program evaluates in
-  environments made from `vat.globalEnvironment`.
-  `new Vat(StandardImports.of({ stdout, stderr }))` gives the vat's streams
-  their print sinks, where what a program prints goes (`@this/std-print`'s
-  `TextPrintSink` is one over a function that takes text, which styles a printed
-  value when the program's options ask for it); a stream given none is not in
-  its grant. It uses `@this/flan-parse` to parse the system Flan modules and to
-  desugar a program a vat is made of (`VatMains`).
+  opener), depending on no vat; `StandardImports.of()` makes the standard one
+  from a host's facilities, which `fvi` and `flan` both use, among them a
+  `VatMaker`, the host's facility for making vats. A `Vat` is handed only that,
+  with the host's grant. It makes its own grant, by adding what takes identities
+  from its sequence (`fileSystem` around the file opener, and `vats`). It also
+  makes its own intrinsics, and evaluates for itself the sources written in Flan
+  (the `core:` ones, and, in a vat of system Flan, made of
+  `ImportSources.SYSTEM`, the `sys:` ones). It has the vat's `IotaFactory` and
+  its global environment, which binds no names. A program evaluates in
+  environments made from `vat.globalEnvironment`. `new Vat(StandardImports.of({
+  stdout, stderr }))` gives the vat's streams their print sinks, where what a
+  program prints goes (`@this/std-print`'s `TextPrintSink` is one over a
+  function that takes text, which styles a printed value when the program's
+  options ask for it); a stream given none is not in its grant. `ProgramModules`
+  runs a program in a vat with modules of its own. It uses `@this/flan-parse` to
+  parse the system Flan modules and a program's own, and to desugar a program a
+  vat is made of (`VatMains`).
 * `flan-system/` (`@this/flan-system`): system Flan, the Flan source which is
   part of the implementation (`src/flan-system/`, beside this tree, the same
   for every implementation). `SystemFlan` reads an internal module, a

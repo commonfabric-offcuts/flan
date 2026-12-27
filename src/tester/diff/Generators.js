@@ -17,6 +17,7 @@ import { HashingGenerator } from './HashingGenerator.js';
 import { IntGenerator } from './IntGenerator.js';
 import { MalformedGenerator } from './MalformedGenerator.js';
 import { MalformedProgramGenerator } from './MalformedProgramGenerator.js';
+import { ModuleGenerator } from './ModuleGenerator.js';
 import { NestingGenerator } from './NestingGenerator.js';
 import { PickleGenerator } from './PickleGenerator.js';
 import { ProjectGenerator } from './ProjectGenerator.js';
@@ -70,6 +71,7 @@ export class Generators {
     new GrantOutputGenerator(),
     new HashingGenerator(),
     new ProjectGenerator(),
+    new ModuleGenerator(),
     new MalformedProgramGenerator()
   ]);
 

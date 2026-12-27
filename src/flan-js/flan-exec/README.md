@@ -50,12 +50,14 @@ throws at the program's top: `Vat#exitStatusOf()` gives
 the status it carries, and `Vat#finish()` finishes the exit breaker when the
 program ends. `Vat.problemOf()` gives the problem of an error which a host
 encountered outside any program's evaluation (in its own reading of input, say),
-as a program would be given it.
+as a program would be given it. `ProgramModules` runs a program in a vat with
+modules of its own, whose texts it gets from the host by their names. It loads
+them all, and then evaluates them and the program.
 
 What this package evaluates is an AST, however it was made. It uses
-`@this/flan-parse` to parse the system Flan modules and the entries of an
-interactive session (`ReplSession`), and to desugar a program which a vat is
-made of (`VatMains`).
+`@this/flan-parse` to parse the system Flan modules, a program's own, and the
+entries of an interactive session (`ReplSession`), and to desugar a program
+which a vat is made of (`VatMains`).
 
 ## References
 

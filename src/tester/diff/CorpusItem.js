@@ -1,8 +1,8 @@
 /**
  * One item of the diff tool's corpus, with where it came from: a text in one of
- * the formats `fvi` reads values from, or a Flan program. Its bytes are the
- * whole of what a run reads, which may be any number of values (a series) or
- * not well-formed at all.
+ * the formats `fvi` reads values from, a Flan program, or a whole project of
+ * one (see `ProjectText`). Its bytes are the whole of what a run reads, which
+ * may be any number of values (a series) or not well-formed at all.
  */
 export class CorpusItem {
   /** @type {string} Where it came from, for the report. */
@@ -10,7 +10,7 @@ export class CorpusItem {
 
   /**
    * @type {string} The format it is read in: `fval1`, `fvj1`, `json`, or
-   * `jsonc`; or `flan` for a program.
+   * `jsonc`; or `flan` for a program, or `project` for a project.
    */
   #format;
 
@@ -72,6 +72,11 @@ export class CorpusItem {
     return this.#format;
   }
 
+  /** @returns {boolean} Whether it is a value's text. */
+  get isValue() {
+    return CorpusItem.FORMATS.includes(this.#format);
+  }
+
   /** @returns {boolean} Whether it is a Flan program. */
   get isProgram() {
     return this.#format === CorpusItem.PROGRAM_FORMAT;
@@ -108,12 +113,16 @@ export class CorpusItem {
   /** @type {string} The format of an item which is a Flan program. */
   static PROGRAM_FORMAT = 'flan';
 
+  /** @type {string} The format of an item which is a project. */
+  static PROJECT_FORMAT = 'project';
+
   /** @type {ReadonlyArray<string>} The formats of values. */
   static FORMATS = Object.freeze(['fval1', 'fvj1', 'json', 'jsonc']);
 
   /** @type {Readonly<Record<string, string>>} Each format's extension. */
   static #EXTENSIONS = Object.freeze({
-    fval1: 'fval', fvj1: 'fvj1', json: 'json', jsonc: 'jsonc', flan: 'flan'
+    fval1: 'fval', fvj1: 'fvj1', json: 'json', jsonc: 'jsonc', flan: 'flan',
+    project: 'project'
   });
 
   /**
@@ -125,7 +134,7 @@ export class CorpusItem {
    */
   static formatOfExtension(extension) {
     for (const [format, ext] of Object.entries(CorpusItem.#EXTENSIONS)) {
-      if ((ext === extension) && (format !== CorpusItem.PROGRAM_FORMAT)) {
+      if ((ext === extension) && CorpusItem.FORMATS.includes(format)) {
         return format;
       }
     }

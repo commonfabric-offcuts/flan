@@ -168,12 +168,27 @@ export class Environment {
    * @returns {Environment} The new environment.
    */
   with(name, value) {
-    Environment.#checkName(name);
-    BaseFabricValue.mustBeValue(value);
+    return this.withAll([[name, value]]);
+  }
 
+  /**
+   * Makes an environment like this one, with each of the given names bound to
+   * its value (replacing any existing binding of that name).
+   *
+   * @param {Iterable<[string, BaseFabricValue]>} added The bindings, each a
+   *   name (any string) and its value; a later one of a name replaces an
+   *   earlier one.
+   * @returns {Environment} The new environment.
+   */
+  withAll(added) {
     const bindings = new Map(this.#bindings);
 
-    bindings.set(name, value);
+    for (const [name, value] of added) {
+      Environment.#checkName(name);
+      BaseFabricValue.mustBeValue(value);
+      bindings.set(name, value);
+    }
+
     return new Environment(bindings, this.#iotaFactory, this.#hasCells);
   }
 

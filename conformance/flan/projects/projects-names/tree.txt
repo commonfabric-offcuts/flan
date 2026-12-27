@@ -1,0 +1,6 @@
+# Puts the case's files into the directory "$1", for `bash`.
+mkdir -p "$1/parser" "$1/tools/gen"
+cp parser.flan "$1/parser.flan"
+cp tokenizer.flan "$1/parser/tokenizer.flan"
+cp gen.flan "$1/tools/gen.flan"
+cp helper.flan "$1/tools/gen/helper.flan"

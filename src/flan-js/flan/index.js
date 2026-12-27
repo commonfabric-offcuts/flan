@@ -20,8 +20,8 @@ export {
   SuperConstruct, Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
 } from '@this/flan-ast';
 export {
-  ImportSources, PreparedExpression, PreparedTopLevelProgram, StandardImports,
-  Vat, VatMaker
+  ImportSources, PreparedExpression, PreparedTopLevelProgram, ProgramModules,
+  StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
 export { FlanParser } from '@this/flan-parse';
 export { Fid1, Fid1Stream } from '@this/hash-fid1';

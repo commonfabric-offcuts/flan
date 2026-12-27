@@ -9,13 +9,17 @@ import {
   FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError, SourceName
 } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
-import { StandardImports, Vat, VatMaker } from '@this/flan-exec';
+import {
+  ProgramModules, StandardImports, Vat, VatMaker
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
   FabricFileSystem, FabricOutputStream, FabricVats
 } from '@this/std-core';
 import { PrintFormat, TextPrintSink, ValuePrinter } from '@this/std-print';
 import { MessageText } from '@this/text-syntax';
+
+import { ProjectFiles } from '#p/ProjectFiles';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
@@ -224,10 +228,12 @@ went away.`;
    * @param {?string} sourceText The program's text, or `null` if this run does
    *   not have it.
    * @param {string} sourcePath The program's path, as its spans name it.
+   * @param {ReadonlyMap<string, string>} [moduleTexts] The texts of the
+   *   program's modules, by the path which their spans have; none by default.
    * @returns {never} Never returns.
    * @throws {Exit} Always.
    */
-  static #failWith(io, error, sourceText, sourcePath) {
+  static #failWith(io, error, sourceText, sourcePath, moduleTexts = new Map()) {
     if (error instanceof Exit) {
       throw error;
     }
@@ -236,8 +242,42 @@ went away.`;
       ? error
       : FlanRuntimeError.engineFailure(error);
 
-    FlanRunner.#fail(io,
-      SpanLocations.messageOf(flanError, sourceText, sourcePath));
+    // An error in a module is located in the module's text.
+    const path       = /** @type {*} */ (flanError).span?.path ?? null;
+    const moduleText = moduleTexts.get(path) ?? null;
+
+    FlanRunner.#fail(io, (moduleText === null)
+      ? SpanLocations.messageOf(flanError, sourceText, sourcePath)
+      : SpanLocations.messageOf(flanError, moduleText, path));
+  }
+
+  /**
+   * Gets the project which a program in a file declares.
+   *
+   * @param {Program} program The program.
+   * @param {string} path The path of its file, as given.
+   * @param {object} io The I/O environment.
+   * @returns {?ProjectFiles} The project, or `null` if it declares none.
+   * @throws {FlanRuntimeError} Thrown if the `root` is not a relative path.
+   */
+  static #projectOf(program, path, io) {
+    if (program.project === null) {
+      return null;
+    }
+
+    const { root } = program.project;
+    const problem  = ProjectFiles.rootProblemOf(root);
+
+    if (problem !== null) {
+      // The declaration is what the program's span starts with.
+      const { path: spanPath = path, start } = program.span ?? {};
+
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.badProjectRoot(problem),
+        (start === undefined) ? null : { path: spanPath, start });
+    }
+
+    return new ProjectFiles(io, path, root);
   }
 
   /**
@@ -503,6 +543,8 @@ went away.`;
     const vat        = new Vat(imports);
     const fileSystem = vat.capabilityElseNull('fileSystem');
     const vats       = vat.capabilityElseNull('vats');
+    /** @type {Map<string, string>} */
+    const moduleTexts = new Map();
 
     try {
       // The program takes the vat's grant through the names it uses free:
@@ -521,9 +563,15 @@ went away.`;
 
       // The program is translated with the vat's intrinsics and import
       // sources; an import of a source or a name which is not there is
-      // located in the program, as an unbound variable is.
-      const prepared = vat.prepareProgram(program);
-      const value    = prepared.evaluateElseNull(vat.environmentFor(program));
+      // located in the program, as an unbound variable is. A program from a
+      // file may have modules of its own, each of which is loaded before
+      // anything is evaluated.
+      const value = (evaluate || isStdin)
+        ? vat.prepareProgram(program)
+          .evaluateElseNull(vat.environmentFor(program))
+        : new ProgramModules(vat, program,
+          FlanRunner.#projectOf(program, name, io), moduleTexts)
+          .evaluateElseNull();
 
       // With `--eval`, the program's value, if it produces one, is printed to
       // `stdout` as the program's own `core.dataFormats.debug.write(stdout,
@@ -551,7 +599,7 @@ went away.`;
         partialLine.end();
       }
 
-      return FlanRunner.#failWith(io, e, sourceText, sourcePath);
+      return FlanRunner.#failWith(io, e, sourceText, sourcePath, moduleTexts);
     } finally {
       vat.finish();
 
