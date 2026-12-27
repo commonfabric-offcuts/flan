@@ -2,24 +2,25 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-The way to the **controlling terminal**, which is the terminal that the process
-runs under, whether or not its standard streams go to it.
+The object which gives access to the **controlling terminal**, which is the
+terminal that the process runs under, whether or not its standard streams go to
+it.
 
 The [grant](../../../../../docs/flan/grant.md#the-grant) of a vat
 which an evaluating context such as `flan` or `fvi` makes always has one, as
-`terminal`. Where there is no terminal to reach, the object is there all the
-same, and its methods say so. A vat which [`vats.make()`](./Vats.flan#make)
-makes has one only if its maker grants it one.
+`terminal`. If there is no terminal, the object is there all the same, and its
+methods report that. A vat which [`vats.make()`](./Vats.flan#make) makes has one
+only if its maker grants it one.
 
 ## Overview and semantics
 
 The terminal object is an
 [object](./Object.flan), and a capability, as the
 [streams](./OutputStream.flan) and the [file
-system](./FileSystem.flan) are. Unlike those, a context grants it always: where
-it gives the program no terminal to reach, or there is none to give, the
-terminal object is there and answers as "no terminal," so the program has one
-case to handle (no terminal) and not two (no terminal, or no terminal object).
+system](./FileSystem.flan) are. Unlike those, a context always grants it. If
+there is no terminal, or the context does not give the program access to one,
+the terminal object reports that there is none. So the program has one case to
+handle (no terminal) and not two (no terminal, or no terminal object).
 
 `fvi` and `flan` give the program the process's controlling terminal, which a
 user typically started it from. A program embedding the library gives a vat one,
@@ -40,21 +41,21 @@ $ flan --eval 'import { modeOf } from core:tty
 
 ## Asking the terminal
 
-[`.queryBackground()`](#querybackground) asks by the exchange which `fvi` and
-`flan` use for their own palettes, where their [color
-mode](../../../../../docs/tools/terminal-output.md#the-color-mode) is detected.
-It puts the terminal in raw mode, and restores it after, whatever comes of it,
-but for a signal which ends the process during the exchange, which the exchange
-cannot act on: `SIGINT` or `SIGTERM` leaves the terminal in line mode, but on
-macOS with its `PENDIN` flag set (its input marked as still to be processed as
-lines, until something reads it), and `SIGHUP` leaves it in raw mode. An
-interactive `flan` session, where stdout is a terminal, handles these signals
-itself, and [restores the
-terminal](../../../../../docs/tools/flan.md#printing-errors-and-leaving): one
-which arrives as it asks for its own palette, as it starts, at once, and one
-which arrives during a later exchange once the exchange is over. Nothing is
-printed, and nothing is reported: a terminal which does not answer, or whose
-answer is not understood, has given no color.
+[`.queryBackground()`](#querybackground) asks by the same exchange which `fvi`
+and `flan` use to detect the [color
+mode](../../../../../docs/tools/terminal-output.md#the-color-mode) for their own
+palettes. It puts the terminal in raw mode, and restores it after, whatever the
+result. The exception is a signal which ends the process during the exchange,
+since the exchange cannot act on that: `SIGINT` or `SIGTERM` leaves the terminal
+in line mode, but on macOS with its `PENDIN` flag set (its input marked as still
+to be processed as lines, until something reads it), and `SIGHUP` leaves it in
+raw mode. An interactive `flan` session, where stdout is a terminal, handles
+these signals itself, and [restores the
+terminal](../../../../../docs/tools/flan.md#printing-errors-and-leaving). It
+does so at once for a signal which arrives while it asks for its own palette, as
+it starts, and for one which arrives during a later exchange, it does so once
+the exchange is over. The exchange prints nothing, and reports nothing: if the
+terminal does not answer, or its answer is not understood, there is no color.
 
 * **What is sent.** The xterm query for the background color, OSC 11
   (`ESC ] 11 ; ? BEL`), and right after it a request for the terminal's
@@ -68,9 +69,10 @@ answer is not understood, has given no color.
   means that the terminal has sent all of its replies, and the waiting stops. A
   terminal that answers both, as most do, takes one round trip. One that answers
   neither is waited for up to one second. A reply which arrives after the
-  waiting has stopped is left on the terminal's input, for whatever reads it
-  next to read as typed, but for an interactive `flan` session's prompt, which
-  [drops it](../../../../../docs/tools/flan.md#printing-errors-and-leaving).
+  waiting has stopped is left on the terminal's input, and whatever reads that
+  next reads the reply as if it had been typed. The exception is an interactive
+  `flan` session's prompt, which [drops
+  it](../../../../../docs/tools/flan.md#printing-errors-and-leaving).
 
 The replies come back mixed with whatever the user has typed at the terminal and
 no program has read yet, and reading them reads that too. Input that arrives
@@ -85,11 +87,11 @@ interrupts the entry which asked in an interactive session; `Ctrl-\` ends it by
 typed as a session asks for its own palette, as it starts, is as if it were
 typed at the first prompt.
 
-The input which the exchange reads is kept for whatever reads the terminal next,
-which delivers it before anything else: the standard input, when it is a
-terminal, which is taken to be the same one; or a file opened as `/dev/tty`,
-which is the terminal itself. Where nothing reads the terminal, it is lost, as
-input typed ahead for whatever runs next is.
+The typed input which the exchange reads is kept, and is the first input which
+the next read of the terminal gets. That is a read of the standard input, if it
+is a terminal, which is assumed to be the same one, or of a file opened as
+`/dev/tty`, which is the terminal itself. If nothing reads the terminal, the
+input is lost, even if it was typed ahead for whatever runs next.
 
 ## References
 

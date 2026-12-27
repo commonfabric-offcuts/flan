@@ -16,8 +16,9 @@ value directly.
 
 ## Naming
 
-Built-in guards are named by where they are made or by a name the program gives,
-never synthesized from values or member guards. Every constructor takes:
+The name of a guard made here is where it is made, or a name which the program
+gives, and is never composed from its values or its member guards. Every
+constructor takes:
 
 * `name: name :: ?Symbol | String` -- an explicit name for the guard.
 * `span: span :: ?Span` -- a [`Span`](../../../../docs/flan/ast/spans.md) record
@@ -122,8 +123,8 @@ import {
 } from core:guards
 
 ---
-What can be called: a value with the method `op ()`. No class or union of them
-is that, so this is a type which is described.
+Anything which can be called: a value with the method `op ()`. No class or union
+of classes states that, so the type is given only by this description.
 ---
 const Callable = makeFrom(fn (-) { throw #core.DocSkeleton@1 {} })
 
@@ -234,9 +235,9 @@ export fn from(
 
 ---
 Makes a guard which accepts any of the values given. It is a union of a guard
-for each, made as [`exact()`](#exact) makes one, but that of any which are equal,
-only the first has one. For
-just one value, it is the exact guard itself.
+for each, made as [`exact()`](#exact) makes one. Of values which are equal, only
+the first has a guard. If there is just one guard, the result is that guard
+itself.
 
 ```console
 $ flan

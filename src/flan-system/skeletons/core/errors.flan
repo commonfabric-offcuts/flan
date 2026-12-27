@@ -20,17 +20,17 @@ $ flan
 
 ## The errors catalog
 
-The errors catalog, the one place each system problem's message is worded, is
-the [errors page](../../../../docs/flan/errors.md#runtime-errors): each
-converted entry there names its problem,
-<code>core.problem.<i>Name</i>@1</code>, and its payload's fields. Those are the
-errors of values and calls; those of arithmetic, comparison, conversion and
-coercion, and templates; those of options, streams and files, the data formats'
-writing, and hashing; a syntax error a call raises as the program runs,
-`NotWellFormed`, whose message is the syntax error's own, location and all (see
-[syntax errors](../../../../docs/flan/errors.md#syntax-errors)); and the errors
-past the implementation's limits, which no `catch` catches, but whose problems
-`messageOf()` renders all the same (see [errors past the
+The errors catalog, the one place which has the wording of each system problem's
+message, is on the [errors
+page](../../../../docs/flan/errors.md#runtime-errors). Each entry there names
+its problem, <code>core.problem.<i>Name</i>@1</code>, and its payload's fields.
+The errors are those of values and calls; those of arithmetic, comparison,
+conversion and coercion, and templates; those of options, streams and files, the
+data formats' writing, and hashing; a syntax error which a call raises at run
+time, `NotWellFormed`, whose message is the syntax error's own, location and all
+(see [syntax errors](../../../../docs/flan/errors.md#syntax-errors)); and the
+errors past the implementation's limits, which no `catch` catches, but whose
+problems `messageOf()` renders all the same (see [errors past the
 limits](../../../../docs/flan/errors.md#errors-which-end-the-run)).
 
 ## A problem's facts
@@ -46,13 +46,13 @@ entry gives it. It gives the problem's compact `debug` form instead when:
   phrase, or is an empty `string` or `symbol` which the message shows as it is,
   outside backticks (a phrase, such as what an argument must be, or a word the
   message reads as it is), so that the message would have a gap there; or
-* the payload lacks a field which may be absent but which the form of the
-  message that the other fields choose shows: a method's `name`, which only a
-  function may lack, and a syntax error's `column`, given its `line`.
+* the payload lacks a field which may be absent, but which the message has to
+  show, given the other fields. That is a method's `name`, which only a function
+  may lack, or the `column` of a syntax error which has a `line`.
 
 An empty `string` or `symbol` which the message quotes in backticks is shown as
 ``` `` ```, as a message quotes the empty string. A field which the entry does
-not name is passed over. A span, the type of such a field as `UnboundVariable`'s
+not name is ignored. A span, the type of such a field as `UnboundVariable`'s
 `span`, is a `record` read as a [`Span`](../../../../docs/flan/ast/spans.md) is,
 field by field: a `path` which is not a `string`, and a `start` or a `length`
 which is not an `int` in its range, is left out (where a check of a span gives
@@ -112,8 +112,8 @@ Gives the location of a span, or of an `Error`, as an error report writes it.
 * Without the text, it is by code points,
   <code><i>path</i>@<i>start</i>+<i>length</i></code>.
 
-The path is left out where the span has none, and is as it is but for the
-characters which are not graphic (see [quoting in
+The path is left out if the span has none. Otherwise, it is written as it is,
+except for the characters which are not graphic (see [quoting in
 messages](../../../../docs/flan/errors.md#quoting-in-messages)). Where
 the span has no `start`, the location is the path alone.
 
