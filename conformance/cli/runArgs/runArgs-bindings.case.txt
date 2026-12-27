@@ -13,11 +13,7 @@ value.fval:
 { a: 1 }
 --
 
-unimported.flan:
-args
---
-
-imported.flan:
+args.flan:
 args
 --
 
@@ -44,11 +40,7 @@ $ fvi --no-read --write-format=compact 'args.class.name'
 # A program loaded from a file has no command-line prelude, and is granted
 # the same names.
 #
-$ fvi --no-read --load-from=unimported.flan
-[]
---
-
-$ fvi --no-read --load-from=imported.flan
+$ fvi --no-read --load-from=args.flan
 []
 --
 
