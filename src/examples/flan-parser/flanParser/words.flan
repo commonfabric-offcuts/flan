@@ -3,9 +3,7 @@ What an identifier is, a reserved word, and a tag which is written without
 quotes, and how long each may be.
 ---
 
-import {
-  DIGITS, isAllOf, LETTERS, WORD_CHARS
-} from project:flanParser.characters
+import { DIGITS, isAllOf, LETTERS, WORD_CHARS } from this:characters
 
 ---
 The words which are values, by their text.

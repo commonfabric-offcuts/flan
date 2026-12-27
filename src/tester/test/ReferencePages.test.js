@@ -265,7 +265,7 @@ describe('a constant\'s entry', () => {
   });
 
   test('has a signature only where it has a guard', () => {
-    expect(entryOf({ isOptional: true })).toContain('X :: ?Int\n');
+    expect(entryOf({})).toContain('X :: Int\n');
     expect(entryOf({ type: null })).toBe('<p>A X. And more.</p>\n');
   });
 });

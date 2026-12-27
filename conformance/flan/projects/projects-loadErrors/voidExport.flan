@@ -1,6 +1,0 @@
-project { root: "." }
-
-import { value } from project:exportsVoid
-
-stdout.printStr("Never printed.\n")
-value

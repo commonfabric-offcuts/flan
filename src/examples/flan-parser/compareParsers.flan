@@ -1,7 +1,7 @@
 ---
 A comparison of the parser of the module `flanParser`, which is beside this
-program, with the built-in one. It parses each file it is given with both, and says
-whether they give the same AST, and if not, where the two first differ:
+program, with the built-in one. It parses each file it is given with both, and
+says whether they give the same AST, and if not, where the two first differ:
 
     flan compareParsers.flan [--form=<form>] [--item-name=<name>]
       [--prelude=<imports>] [--pieces] <path> ...
@@ -37,7 +37,7 @@ import { flanCode, string } from core:dataFormats
 import { messageOf } from core:errors
 import { oneOf } from core:guards
 import { parse: parseOptions } from core:options
-import { parse } from project:flanParser
+import { parse } from this:flanParser
 
 ---
 The description of the command line's options.

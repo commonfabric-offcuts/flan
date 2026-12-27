@@ -93,7 +93,7 @@ There are four schemes:
 * **`sys:`**, the implementation's internal modules, which only its own
   Flan imports: no user program can.
 * **`project:`** and **`this:`**, the modules of a program's own
-  [project](#projects), by a module's whole name, or as a submodule of the
+  [project](#projects), by a module's whole name, or by its name from beside the
   importing one. Like `core:`, they convey no authority.
 
 A vat's **capabilities**, what lets a program act on the world outside it
@@ -283,6 +283,9 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
 * Only a `const`, a function, or a class is exported, never a `let`: an
   import binds a `const`, which a later assignment could not reach. What a
   module does not export (`LIGHT`, above) is its own.
+* An export always has a value, so an [optional
+  declaration](./declarations.md#const-declarations) (`const ?x = y`, or `const
+  x :: ?Int = y`) is not exported, whether or not it has one.
 * A name is exported where it is defined, once: there is no list of
   exports, no renaming, and no exporting of what the module imports.
 * An import of a module, by name or as a namespace, binds what it exports,
@@ -309,10 +312,16 @@ of the form `@module`.
 The syntax errors of a module's text, each located at its `export` (or
 `=>`):
 
-* ``Cannot use `export` except at the top level of a module.`` -- An
-  `export` in a program which is not a module, or inside a block or a
-  function.
+* ``Cannot use `export` in a program; this text is a module's, to be imported by
+  a program.`` -- An `export` at the top level of a program which is not a
+  module.
+* ``Cannot use `export` except at the top level of a module.`` -- An `export`
+  inside a block or a function, in a program or a module, or in an entry of an
+  [interactive session](../tools/flan.md#interactive-session).
 * ``Cannot export a `let`: an import binds a `const`.``
+* `Cannot export an optional declaration: an export must have a value.` -- An
+  `export` before an [optional
+  declaration](./declarations.md#const-declarations) of a `const`.
 * ``Cannot export anything but a `const`, a function statement, or a class
   statement.`` -- An `export` before an expression, or an anonymous
   function.
@@ -323,6 +332,9 @@ The syntax errors of a module's text, each located at its `export` (or
 $ flan
 > export const a = 1
 (entry #1):1:1: Cannot use `export` except at the top level of a module.
+
+$ flan --eval 'export const a = 1'
+(program):1:1: Cannot use `export` in a program; this text is a module's, to be imported by a program.
 ```
 
 ## Projects
@@ -352,14 +364,14 @@ one: not in the current directory, nor in a special file.
 * Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
   literal, each part of which is a literal too, so nothing is evaluated to find
   out what the project is. It has one key, `root`, whose value is a `string`:
-  where the project's modules are, relative to the program's file (see [the
+  where the project's modules are, relative to the program's file, or as an
+  absolute path (see [the
   files of a project](../tools/flan.md#the-files-of-a-project)). It may have no
   other key.
-* Only a program which [`flan`](../tools/flan.md#the-program) runs from a file can
-  declare a project, whether the file has its text or its
-  [AST](./ast/ProgramAst.md), since otherwise there is no file for the `root` to
-  be relative to. In any other program, the declaration is an error: one given
-  with `--eval`, or read from stdin; an entry of an [interactive
+* Only a program which [`flan`](../tools/flan.md#the-program) runs from a file
+  can declare a project, whether the file has its text or its
+  [AST](./ast/ProgramAst.md). In any other program, the declaration is an error:
+  one given with `--eval`, or read from stdin; an entry of an [interactive
   session](../tools/flan.md#interactive-session); a [top-level
   program](./programs.md#top-level-programs), as `fvi` runs one, even from a
   file; and one which a [vat](./vats.md) is made of.
@@ -374,7 +386,7 @@ one: not in the current directory, nor in a special file.
 ```console
 $ flan
 > project { root: "." }
-(entry #1):1:1: Cannot declare a project in an interactive session: a project's `root` is relative to the program's file, and there is none.
+(entry #1):1:1: Cannot declare a project in an interactive session: only a program which `flan` runs from a file can declare one.
 > import { parse } from project:parser.tokenizer
 (entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
 ```
@@ -387,11 +399,15 @@ host finds the module's text by it. There are two ways to write it in a source:
 
 * <code>project:<i>name</i></code> is the module of that **whole name**,
   whatever imports it.
-* <code>this:<i>name</i></code> is a submodule of the importing module, whose
-  whole name is that module's, a `.`, and _name_. In the module
-  `project:parser`, `this:tokenizer` is `project:parser.tokenizer`. The program
-  has a name too, for this alone: [that of its
-  file](../tools/flan.md#the-files-of-a-project).
+* <code>this:<i>name</i></code> is a module from beside the importing one, or
+  from below that. Its whole name is the importing module's without the last
+  part, and then _name_. In the module `project:parser.tokenizer`, `this:chars`
+  is `project:parser.chars`, and `this:chars.ascii` is
+  `project:parser.chars.ascii`. In the module `project:parser`, which is at the
+  root, `this:parser.tokenizer` is `project:parser.tokenizer`. A program imports
+  from beside its own file by it, in the same way (see [the files of a
+  project](../tools/flan.md#the-files-of-a-project)). There is no way to write a
+  module further up by `this:`. It is named by `project:`.
 
 A module is known by its whole name, however it is imported. So there is one of
 it in the vat, and a location in it begins with that name
@@ -422,10 +438,6 @@ program after them all. They are evaluated in the program's vat, so the objects
 which a module makes are the vat's, numbered as the program's own are. But a
 module is **granted nothing**. It can name only what it imports or defines, so a
 program which has a capability gives it to a module's function as an argument.
-
-A module which imports from another gets what that one exports. An export may
-not be `void`: if an `export const` with a `?` is, that is an
-[error](#errors-of-a-projects-modules), found once the module is evaluated.
 
 The program is no module, though it has a name in the project, so nothing
 imports from it.
@@ -595,13 +607,12 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   declaration in a program which cannot have one, whether it is the first of the
   program's statements or a later one (`1; project { root: "." }`). Located at
   the `project`. _where_ and _why_ are one of:
-  * ``a program given with `--eval` ``, `a program read from stdin`, or `an
-    interactive session`; and ``a project's `root` is relative to the program's
-    file, and there is none``.
-  * `a top-level program`, ``a program of the form `@expression` `` (as
-    `flanCode.parse()` calls it), or `a program which a vat is made of` (which is
-    no syntax error, but one of an [AST](./errors.md#flan-ast-errors)); and
-    ``only a program which `flan` runs from a file can declare one``.
+  * ``a program given with `--eval` ``, `a program read from stdin`, `an
+    interactive session`, `a top-level program`, ``a program of the form
+    `@expression` `` (as `flanCode.parse()` calls it), or `a program which a vat
+    is made of` (which is no syntax error, but one of an
+    [AST](./errors.md#flan-ast-errors)); and ``only a program which `flan` runs
+    from a file can declare one``.
   * `a module`; and `a module is part of the project which it is loaded in`.
 * `A project's record must be a literal, with nothing in it to evaluate.` --
   Any part of the record is not a literal. This and the rest are located at the
@@ -616,16 +627,15 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
 
 ```console
 $ flan --eval 'project { root: "." }; 1'
-(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+(program):1:1: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
 ```
 
 ### Errors of a project's modules
 
-These are found before a program is evaluated, as its modules are
-[loaded](#how-modules-are-loaded), or for the last, as they are evaluated. So no
-program can catch them, and they are not among the problems of the
+These are found as a program's modules are [loaded](#how-modules-are-loaded), so
+no program can catch them, and they are not among the problems of the
 [catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
-the program or the module which has it, but for the last three. _source_ is as
+the program or the module which has it, but for the last two. _source_ is as
 the import writes it, and where that is by `this:`, the module's whole name is
 after it, in parentheses:
 
@@ -633,9 +643,10 @@ after it, in parentheses:
   before its imports, as in `project { root: "." }`.`` -- An import from
   `project:` or `this:` in a program which `flan` runs from a file. (In any
   other, it is an import from no such source.)
-* <code>Cannot import from &#96;<i>source</i>&#96;: the program has no name in
-  its project, as <i>why</i>.</code> -- An import by `this:` in a program which
-  has [no name](../tools/flan.md#the-files-of-a-project).
+* <code>Cannot import from &#96;<i>source</i>&#96;: the program's directory has
+  no name in its project, as <i>why</i>.</code> -- An import by `this:` in a
+  program whose file is [not in such a
+  directory](../tools/flan.md#the-files-of-a-project).
 * ``Cannot import from `<source>`: there is no `<path>`.`` -- The module's file
   is not there.
 * <code>Cannot import from &#96;<i>source</i>&#96;: &#96;<i>path</i>&#96;:
@@ -653,11 +664,8 @@ after it, in parentheses:
   the name of something which the program is granted. Located at the name. (For
   any other name which nothing binds, the message is the [usual
   one](./errors.md#runtime-errors).)
-* ``A project's `root` must be a relative path, such as `.`; got `"<root>"`.``
-  -- Located at the declaration.
-* ``Cannot export `<name>`: it is `void`, and an export must have a value.`` --
-  Located at the declaration of the export, the first in the module which is
-  `void`.
+* ``A project's `root` must not be empty; write `.` for the directory of the
+  program's file.`` -- Located at the declaration.
 
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed

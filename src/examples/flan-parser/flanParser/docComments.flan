@@ -3,9 +3,9 @@ The reading of the parts of a function's doc comment which are about its
 arguments and its result.
 ---
 
-import { BLANKS, END_CHAR, isAllOf, SPACE } from project:flanParser.characters
-import { Strings } from project:flanParser.lists
-import { shownName, stop, visible } from project:flanParser.problems
+import { BLANKS, END_CHAR, isAllOf, SPACE } from this:characters
+import { Strings } from this:lists
+import { shownName, stop, visible } from this:problems
 
 ---
 What the last part of a function's doc comment says of its arguments and its

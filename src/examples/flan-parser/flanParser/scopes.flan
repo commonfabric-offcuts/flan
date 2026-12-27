@@ -3,11 +3,9 @@ The walk of an AST by scope: a visit to each of its nodes, with what is bound
 where the node is. It knows nothing of the text which the AST is of.
 ---
 
-import { ListBuilder } from project:flanParser.lists
-import { isLiteral } from project:flanParser.nodes
-import {
-  ANONYMOUS_NAME, CLASS_NAME, THIS_NAME
-} from project:flanParser.specialNames
+import { ListBuilder } from this:lists
+import { isLiteral } from this:nodes
+import { ANONYMOUS_NAME, CLASS_NAME, THIS_NAME } from this:specialNames
 
 ---
 The fields of each kind of node which have nodes in them, each a node or a list

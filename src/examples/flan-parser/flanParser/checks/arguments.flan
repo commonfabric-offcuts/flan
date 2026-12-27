@@ -3,7 +3,6 @@ The check of the names of a constructor's arguments, which is made as each class
 is parsed.
 ---
 
-import { markedMessage } from project:flanParser.checks.bindings
 import { initsOf } from project:flanParser.classes
 import { guardsOf, varRefNode } from project:flanParser.nodes
 import { shownName } from project:flanParser.problems
@@ -11,6 +10,7 @@ import {
   partsOf, startOf, USE_ORDER, walk, withNames
 } from project:flanParser.scopes
 import { ANONYMOUS_NAME } from project:flanParser.specialNames
+import { markedMessage } from this:bindings
 
 ---
 Finds the first problem with the names of the arguments of a class's

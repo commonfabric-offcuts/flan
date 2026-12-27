@@ -113,6 +113,11 @@ impl<'a> Parser<'a> {
                             exp_pos,
                             "Cannot export a `let`: an import binds a `const`.",
                         ));
+                    } else if optional {
+                        return Err(self.syn_msg(
+                            exp_pos,
+                            "Cannot export an optional declaration: an export must have a value.",
+                        ));
                     }
                     self.exports.push(name.clone());
                 }
@@ -553,7 +558,13 @@ impl<'a> Parser<'a> {
                 if !(at_top && self.mode == ParseMode::Module) {
                     return Err(self.syn_msg(
                         first.pos,
-                        "Cannot use `export` except at the top level of a module.",
+                        // An entry of a session is no program, whose text could be a
+                        // module's.
+                        if at_top && !matches!(self.mode, ParseMode::Module | ParseMode::Repl) {
+                            "Cannot use `export` in a program; this text is a module's, to be imported by a program."
+                        } else {
+                            "Cannot use `export` except at the top level of a module."
+                        },
                     ));
                 }
                 let exp_pos = first.pos;

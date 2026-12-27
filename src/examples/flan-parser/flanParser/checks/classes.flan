@@ -3,8 +3,6 @@ The checks of the rules of a program's classes, but for those of the names of
 constructors' arguments.
 ---
 
-import { AssignmentChecker } from project:flanParser.checks.assignments
-import { Completion } from project:flanParser.checks.completion
 import { guardsOf, madeName } from project:flanParser.nodes
 import { shownMember, shownName, stop } from project:flanParser.problems
 import {
@@ -12,6 +10,8 @@ import {
   walk
 } from project:flanParser.scopes
 import { CLASS_NAME } from project:flanParser.specialNames
+import { AssignmentChecker } from this:assignments
+import { Completion } from this:completion
 
 ---
 The methods which every class has as an object, but for its operators', as the

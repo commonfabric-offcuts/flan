@@ -5,52 +5,50 @@ grammar: the operators, and the messages for what is out of place.
 
 import { fval1 } from core:dataFormats
 import { oneOf } from core:guards
-import { DIGITS, END_CHAR, WORD_CHARS } from project:flanParser.characters
-import { argumentProblemOf } from project:flanParser.checks.arguments
-import { checkBindings, checkOwnUses } from project:flanParser.checks.bindings
-import { checkClasses, CLASS_METHODS } from project:flanParser.checks.classes
-import {
-  alwaysExits, checkUnreachable
-} from project:flanParser.checks.completion
+import { DIGITS, END_CHAR, WORD_CHARS } from this:characters
+import { argumentProblemOf } from this:checks.arguments
+import { checkBindings, checkOwnUses } from this:checks.bindings
+import { checkClasses, CLASS_METHODS } from this:checks.classes
+import { alwaysExits, checkUnreachable } from this:checks.completion
 import {
   BAD_HOLE_COUNT, charOf, checkIndex, checkItem, checkKey, checkNotVoid,
   checkPart, checkSpread, checkSpreadArgs, negativeIndex
-} from project:flanParser.checks.literals
-import { checkLoopEscapes, checkResults } from project:flanParser.checks.results
-import { checkVoids } from project:flanParser.checks.voids
-import { classNode, newSide, returnBlockNode } from project:flanParser.classes
+} from this:checks.literals
+import { checkLoopEscapes, checkResults } from this:checks.results
+import { checkVoids } from this:checks.voids
+import { classNode, newSide, returnBlockNode } from this:classes
 import {
   arrayNode, blockNode, conversionNode, madeArgs, optItem, plainArgs,
   plainBlockNode, recordNode, settledTexts, spreadNode
-} from project:flanParser.desugaring
-import { DocParts, docPartsOf } from project:flanParser.docComments
-import { joined, ListBuilder, Records } from project:flanParser.lists
+} from this:desugaring
+import { DocParts, docPartsOf } from this:docComments
+import { joined, ListBuilder, Records } from this:lists
 import {
   callNode, ifNode, intrinsicNode, isLiteral, isVoidNode, literalNode,
   madeCallNode, madeName, operatorNode, orVoid, unspanned, varRefNode
-} from project:flanParser.nodes
+} from this:nodes
 import {
   BLOCK_STATEMENT, IN_ARGS, IN_ARRAY, IN_BLOCK, IN_BRACKETS,
   IN_ENCLOSED_SUPERCLASS, IN_HOLE, IN_PARENTHESES, IN_PROGRAM, IN_RECORD,
   IN_SUPERCLASS, placeOf, PROGRAM_STATEMENT
-} from project:flanParser.places
+} from this:places
 import {
   contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownMember,
   shownName, stop, tagProblem, visible
-} from project:flanParser.problems
+} from this:problems
 import {
   projectKeyProblemOf, projectProblemOf, topLevelNode, UNIVERSAL_PRELUDE,
   withBindings, withExit, writtenKeysOf
-} from project:flanParser.programs
-import { freeNamesOf } from project:flanParser.scopes
-import { cover, spanOf, spanOfAll } from project:flanParser.spans
+} from this:programs
+import { freeNamesOf } from this:scopes
+import { cover, spanOf, spanOfAll } from this:spans
 import {
   ANONYMOUS_NAME, CLASS_NAME, OPT_VALUE_NAME, THIS_NAME
-} from project:flanParser.specialNames
+} from this:specialNames
 import {
   FORM_WORDS, isMinimalWhole, isReserved, MAX_SYMBOL_LENGTH, tagShapeOf,
   VALUE_WORDS
-} from project:flanParser.words
+} from this:words
 
 ---
 The message for a doc comment where none may be.
@@ -1547,7 +1545,14 @@ export class Parser {
 
       if (isPrelude) {
         stop(PRELUDE_MISUSED, start)
-      } else if (isExported && (isNested || !isModule)) {
+      } else if (isExported && !isNested && !isModule) {
+        stop(
+          """
+            Cannot use `export` in a program; this text is a module's, to be \
+            imported by a program.
+            -""",
+          start)
+      } else if (isExported && isNested) {
         stop("Cannot use `export` except at the top level of a module.", start)
       } else if (isExported) {
         at += 1
@@ -1608,6 +1613,13 @@ export class Parser {
 
         if (isExported && node.payload[@mutable]?) {
           stop("Cannot export a `let`: an import binds a `const`.", start)
+        } else if (isExported && node.payload[@opt]?) {
+          stop(
+            """
+              Cannot export an optional declaration: an export must have a \
+              value.
+              -""",
+            start)
         } else if (isExported) {
           exports.add(node.payload[@name])
         }

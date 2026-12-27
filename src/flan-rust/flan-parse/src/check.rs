@@ -3919,12 +3919,22 @@ export class Box {
             (
                 "export const X = 1",
                 ParseMode::Program,
+                "Cannot use `export` in a program; this text is a module's, to be imported by a program.",
+            ),
+            (
+                "fn f() { export const X = 1 }",
+                ParseMode::Module,
                 "Cannot use `export` except at the top level of a module.",
             ),
             (
                 "export let x = 1",
                 ParseMode::Module,
                 "Cannot export a `let`: an import binds a `const`.",
+            ),
+            (
+                "export const x :: ?Int = 1",
+                ParseMode::Module,
+                "mod.flan:1:1: Cannot export an optional declaration: an export must have a value.",
             ),
             (
                 "export 1 + 2",

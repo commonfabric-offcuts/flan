@@ -5,10 +5,10 @@ what is in the text.
 
 import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
-import { isAllOf, WORD_CHARS } from project:flanParser.characters
-import { joined, ListBuilder } from project:flanParser.lists
-import { CLASS_NAME, THIS_NAME } from project:flanParser.specialNames
-import { isIdentifier, isReserved, tagShapeOf } from project:flanParser.words
+import { isAllOf, WORD_CHARS } from this:characters
+import { joined, ListBuilder } from this:lists
+import { CLASS_NAME, THIS_NAME } from this:specialNames
+import { isIdentifier, isReserved, tagShapeOf } from this:words
 
 ---
 The characters which a message shows as they are without asking: those of ASCII

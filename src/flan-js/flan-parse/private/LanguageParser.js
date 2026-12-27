@@ -209,6 +209,12 @@ export class LanguageParser extends LanguageValueParser {
   #notInProject = null;
 
   /**
+   * @type {boolean} Whether the text is a whole program's, and not a module's,
+   * an entry's of a session, or a part of one.
+   */
+  #isProgram = false;
+
+  /**
    * The project which the program declares, or `null` for none so far.
    *
    * @type {?Project}
@@ -566,7 +572,7 @@ export class LanguageParser extends LanguageValueParser {
     this.#importsOpen = false;
 
     if (LanguageParser.#isExportWord(first)) {
-      throw FlanSyntaxError.exportNotInModule(first.location);
+      throw this.#exportNotAllowed(first, this.#outerScopes.length === 0);
     }
 
     const marked = LanguageParser.#isUnusedWord(first) ? first : null;
@@ -753,6 +759,7 @@ export class LanguageParser extends LanguageValueParser {
   openProject(notInProject) {
     this.#projectOpen  = (notInProject === null);
     this.#notInProject = notInProject;
+    this.#isProgram    = !['module', 'session'].includes(notInProject ?? '');
   }
 
   /**
@@ -1116,7 +1123,7 @@ export class LanguageParser extends LanguageValueParser {
 
         if (exported !== null) {
           if (!(atTop && this.#isModule)) {
-            throw FlanSyntaxError.exportNotInModule(exported.location);
+            throw this.#exportNotAllowed(exported, atTop);
           }
 
           first = this._prot_next();
@@ -2170,22 +2177,40 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Makes the error for an `export` where nothing may be exported.
+   *
+   * @param {Token} exported The word `export`.
+   * @param {boolean} atTop Whether it begins a statement of a program's top.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #exportNotAllowed(exported, atTop) {
+    return (atTop && this.#isProgram)
+      ? FlanSyntaxError.exportInProgram(exported.location)
+      : FlanSyntaxError.exportNotInModule(exported.location);
+  }
+
+  /**
    * Gets the name an exported statement exports: a `const` declaration's,
    * or a function or class statement's.
    *
    * @param {FlanStatement} statement The statement, written after `export`.
    * @param {Token} exported The word `export`.
    * @returns {string} The name.
-   * @throws {FlanSyntaxError} Thrown if the statement is a `let`, or is not
-   *   a declaration, a function statement, or a class statement.
+   * @throws {FlanSyntaxError} Thrown if the statement is a `let`, is an
+   *   optional declaration, or is not a declaration, a function statement, or a
+   *   class statement.
    */
   #exportedNameOf(statement, exported) {
     if (statement.kind === 'varDef') {
-      if (/** @type {VarDef} */ (statement).mutable) {
+      const { mutable, name, opt } = /** @type {VarDef} */ (statement);
+
+      if (mutable) {
         throw FlanSyntaxError.exportLet(exported.location);
+      } else if (opt) {
+        throw FlanSyntaxError.exportOptional(exported.location);
       }
 
-      return /** @type {VarDef} */ (statement).name;
+      return name;
     } else if (this.isFunctionStatement(statement)) {
       return /** @type {string} */ (/** @type {*} */ (statement).name);
     }

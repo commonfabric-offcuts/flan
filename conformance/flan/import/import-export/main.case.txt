@@ -7,7 +7,7 @@
 $ flan --eval 'export const a = 1'
 --
 stderr:
-(program):1:1: Cannot use `export` except at the top level of a module.
+(program):1:1: Cannot use `export` in a program; this text is a module's, to be imported by a program.
 --
 exit 1
 
@@ -58,6 +58,13 @@ $ flan let.fval1
 --
 stderr:
 let.fval1: At `exports[0]`: Cannot export `a`: it is a `let`, which cannot be exported.
+--
+exit 1
+
+$ flan optional.fval1
+--
+stderr:
+optional.fval1: At `exports[0]`: Cannot export `a`: it is an optional declaration, which cannot be exported.
 --
 exit 1
 

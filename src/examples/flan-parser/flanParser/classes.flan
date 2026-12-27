@@ -3,12 +3,12 @@ What a class is made into, once its members are read: its `Class` node, with the
 constructors which its text does not write out.
 ---
 
-import { plainBlockNode } from project:flanParser.desugaring
-import { ListBuilder } from project:flanParser.lists
-import { literalNode, orVoid, varRefNode } from project:flanParser.nodes
-import { withNames } from project:flanParser.scopes
-import { spanOfAll } from project:flanParser.spans
-import { RETURN_BREAKER } from project:flanParser.specialNames
+import { plainBlockNode } from this:desugaring
+import { ListBuilder } from this:lists
+import { literalNode, orVoid, varRefNode } from this:nodes
+import { withNames } from this:scopes
+import { spanOfAll } from this:spans
+import { RETURN_BREAKER } from this:specialNames
 
 ---
 The base of the name of the argument which stands for a constructor's argument

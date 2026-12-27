@@ -44,7 +44,8 @@ other means. Before it is evaluated, the value is checked against the
   `exports` each a `const`, function, or class its `body` defines at its top
   level, none twice (``At `exports[0]`: Cannot export `<name>`: it is not
   defined at the program's top level.``, or ``it is a `let`, which cannot be
-  exported``, or ``it is exported twice``), and then no `result` at the
+  exported``, or `it is an optional declaration, which cannot be exported`, or
+  `it is exported twice`), and then no `result` at the
   `body`'s top level (``At the root: A `Program` with `exports` has no
   result at its top level.``); a `VoidWrangler`'s two or more operands; and no `object` or `iota` in a `Literal`'s value, at any depth,
   since those have identity and are never data written as itself. A literal's

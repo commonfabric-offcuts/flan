@@ -8,10 +8,6 @@ use flan_util::{FlanStringAtom, content_of, list_of};
 /// The key of a declaration's record which gives the root.
 const ROOT_KEY: &str = "root";
 
-/// Why a program with no file cannot declare a project, for the end of a
-/// message.
-const NO_FILE: &str = "a project's `root` is relative to the program's file, and there is none";
-
 /// Which programs can declare a project, for the end of a message.
 const ONLY_FILES: &str = "only a program which `flan` runs from a file can declare one";
 
@@ -38,14 +34,14 @@ impl NotInProject {
     /// Gets the message for a declaration in a program of this kind.
     pub fn message(self) -> String {
         let (what, why) = match self {
-            Self::Eval => ("a program given with `--eval`", NO_FILE),
+            Self::Eval => ("a program given with `--eval`", ONLY_FILES),
             Self::Expression => ("a program of the form `@expression`", ONLY_FILES),
             Self::Module => (
                 "a module",
                 "a module is part of the project which it is loaded in",
             ),
-            Self::Session => ("an interactive session", NO_FILE),
-            Self::Stdin => ("a program read from stdin", NO_FILE),
+            Self::Session => ("an interactive session", ONLY_FILES),
+            Self::Stdin => ("a program read from stdin", ONLY_FILES),
             Self::TopLevel => ("a top-level program", ONLY_FILES),
             Self::Vat => ("a program which a vat is made of", ONLY_FILES),
         };

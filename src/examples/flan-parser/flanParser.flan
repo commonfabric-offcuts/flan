@@ -10,8 +10,9 @@ included, and text which is not well-formed is the same problem as the built-in
 parser has for it, `core.problem.NotWellFormed@1`.
 
 This module exports `parse()`, which takes what `flanCode.parse()` does. The
-parts of the parser are submodules of it. None of them imports this one, and
-each is here after those which it imports:
+parts of the parser are modules below it, from `flanParser.lists` to
+`flanParser.parser`. None of them imports this one, and each is here after those
+which it imports:
 
 * What the rest use:
   * `lists`: Lists which are gathered an item at a time, and joined strings.
@@ -30,7 +31,7 @@ each is here after those which it imports:
   * `scopes`: The walk of an AST by scope.
   * `classes`: What classes are made into.
   * `programs`: What is of a whole program.
-* What is checked of it, the submodules of `checks`:
+* What is checked of it, the modules below `checks`:
   * `literals`: The parts of a literal form, as it is parsed.
   * `results`: What blocks and loops give, and what ends them.
   * `voids`: The word `void` where a value is required.
@@ -48,11 +49,11 @@ given to the data format `fval1`, whose syntax they are, since a program has no
 other way to make a `float` of its digits, or a string of a code point's number.
 ---
 
-import { END_CHAR } from this:characters
-import { Records } from this:lists
-import { Form, Parser } from this:parser
-import { UNIVERSAL_PRELUDE } from this:programs
-import { Tokenizer } from this:tokenizer
+import { END_CHAR } from this:flanParser.characters
+import { Records } from this:flanParser.lists
+import { Form, Parser } from this:flanParser.parser
+import { UNIVERSAL_PRELUDE } from this:flanParser.programs
+import { Tokenizer } from this:flanParser.tokenizer
 
 ---
 Finds the line and column of a position in a text.

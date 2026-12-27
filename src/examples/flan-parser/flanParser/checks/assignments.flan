@@ -2,7 +2,6 @@
 The check of what a class's constructor assigns.
 ---
 
-import { Completion } from project:flanParser.checks.completion
 import { ListBuilder } from project:flanParser.lists
 import { guardsOf } from project:flanParser.nodes
 import { RETURN_REFUSALS, shownName, stop } from project:flanParser.problems
@@ -11,6 +10,7 @@ import {
   ANONYMOUS_NAME, CLASS_NAME, RETURN_BREAKER, THIS_NAME
 } from project:flanParser.specialNames
 import { Steps } from project:flanParser.steps
+import { Completion } from this:completion
 
 ---
 Checks what the constructor of one side of a class assigns: each of the side's

@@ -901,13 +901,14 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
 from a file, with the [modules of its project](../flan/imports.md#projects). The
 Rust has the same in `session/program_modules.rs` of `flan-exec`. Neither knows
-of paths. The host gives them the program's name in the project, and an object
-(`ModuleTexts` in both) which gives the text for a module's whole name, or gives
-none, and which says what a message calls the place of the text. An error in the
-text itself, such as one of its UTF-8, is located by the name which the loader
-gives for it. So a host which has the texts in something other than files, such
-as a bundle, needs only another such object. The one for files is
-`ProjectFiles`, in `@this/flan-cmd` and in the crate `flan-cmd`.
+of paths. The host gives them the names in the project of the program and of its
+directory, and an object (`ModuleTexts` in both) which gives the text for a
+module's whole name, or gives none, and which says what a message calls the
+place of the text. An error in the text itself, such as one of its UTF-8, is
+located by the name which the loader gives for it. So a host which has the texts
+in something other than files, such as a bundle, needs only another such object.
+The one for files is `ProjectFiles`, in `@this/flan-cmd` and in the crate
+`flan-cmd`.
 
 It works in two steps:
 
@@ -922,18 +923,15 @@ It works in two steps:
   wrong.
 * **Evaluation**, of each module in the order in which they were finished, and
   then of the program. A module's program has a result added, the record of its
-  exports (`ModulePrograms` in the JS), as a system module's has. If any of them
-  may be `void`, the result also says which are, so that the error can name the
-  export.
+  exports (`ModulePrograms` in the JS), as a system module's has.
 
 A program's own modules differ from the system's in these ways: what they make
 takes the vat's ordinary numbers, their frames in a stack are not built in, and
 what is wrong in one is the user's error, and not an internal one.
 
-The errors found in loading, and that of an export which is `void`, come before
-the program runs, so no program can catch one. They are therefore not in the
-catalog of problems: in the JS, each is a `FlanRuntimeError` with no `problem`,
-and in the Rust, an `EvalError::Load`.
+The errors found in loading come before the program runs, so no program can
+catch one. They are therefore not in the catalog of problems: in the JS, each is
+a `FlanRuntimeError` with no `problem`, and in the Rust, an `EvalError::Load`.
 
 ### The Rust evaluator
 

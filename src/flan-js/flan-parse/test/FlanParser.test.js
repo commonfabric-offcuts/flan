@@ -357,6 +357,9 @@ describe('FlanParser', () => {
     test.each`
       text                           | message
       ${'export let a = 1'}          | ${'Cannot export a `let`'}
+      ${'export let ?a'}             | ${'Cannot export a `let`'}
+      ${'export const ?a = 1'}       | ${'Cannot export an optional declaration'}
+      ${'export unused const a :: ?Int = 1'} | ${'Cannot export an optional declaration'}
       ${'export 1 + 2'}              | ${'Cannot export anything but'}
       ${'export fn () => 1'}         | ${'Cannot export anything but'}
       ${'{ export const a = 1 }'}    | ${'Cannot use `export` except at the top level of a module'}
@@ -440,15 +443,25 @@ describe('FlanParser', () => {
       });
     });
 
-    test('`export` is a syntax error in any other parse', () => {
+    test('`export` is a syntax error in a program', () => {
       for (const parse of [
         (/** @type {string} */ t) => FlanParser.parseProgram(t),
-        (/** @type {string} */ t) => FlanParser.parseBlock(t),
+        (/** @type {string} */ t) => FlanParser.parseExpressionProgram(t),
         (/** @type {string} */ t) => FlanParser.parseTopLevelProgram(t),
         (/** @type {string} */ t) => FlanParser.parseEvalProgram(t)
       ]) {
         expect(() => parse('export const a = 1')).toThrow(
-          'Cannot use `export` except at the top level of a module');
+          'Cannot use `export` in a program; this text is a module\'s, to be imported by a program.');
+      }
+    });
+
+    test('`export` is a syntax error in a part of a program', () => {
+      for (const parse of [
+        (/** @type {string} */ t) => FlanParser.parseBlock(t),
+        (/** @type {string} */ t) => FlanParser.parseReplEntry(t)
+      ]) {
+        expect(() => parse('export const a = 1')).toThrow(
+          'Cannot use `export` except at the top level of a module.');
       }
     });
   });

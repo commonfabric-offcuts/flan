@@ -2263,6 +2263,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An `export` at the top level of a program, whose text is likely to be a
+   * module's.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportInProgram(location) {
+    return new FlanSyntaxError(
+      'Cannot use `export` in a program; this text is a module\'s, to be '
+        + 'imported by a program.',
+      location);
+  }
+
+  /**
    * An `export` of a `let` declaration, which an import could only take a
    * copy of, as it binds a `const`.
    *
@@ -2272,6 +2286,19 @@ export class FlanSyntaxError extends FlanError {
   static exportLet(location) {
     return new FlanSyntaxError(
       'Cannot export a `let`: an import binds a `const`.', location);
+  }
+
+  /**
+   * An `export` of an optional declaration, `const ?<name> = ...` or one with a
+   * guard after a `?`, whose name may be `void`.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static exportOptional(location) {
+    return new FlanSyntaxError(
+      'Cannot export an optional declaration: an export must have a value.',
+      location);
   }
 
   /**

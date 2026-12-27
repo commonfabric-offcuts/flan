@@ -103,12 +103,9 @@ describe('the guard', () => {
     expect(problemsOf(declared(':: String'), '1')).toHaveLength(1);
   });
 
-  test('is a problem where there is none, or it has a `?`', () => {
-    const problems =
-      ['The constant `x` in a skeleton must have a guard, with no `?`.'];
-
-    expect(problemsOf(declared(''), '1')).toStrictEqual(problems);
-    expect(problemsOf(declared(':: ?Int'), '1')).toStrictEqual(problems);
+  test('is a problem where there is none', () => {
+    expect(problemsOf(declared(''), '1')).toStrictEqual(
+      ['The constant `x` in a skeleton must have a guard.']);
   });
 
   test('is a problem where it just describes a type', () => {

@@ -6,14 +6,10 @@ punctuation.
 import { fval1 } from core:dataFormats
 import {
   BLANKS, DIGITS, END_CHAR, isAllOf, LETTERS, WORD_CHARS
-} from project:flanParser.characters
-import { joined, ListBuilder, Records } from project:flanParser.lists
-import {
-  LONG_SYMBOL, stop, tagProblem, visible
-} from project:flanParser.problems
-import {
-  MAX_IDENTIFIER_LENGTH, MAX_SYMBOL_LENGTH, tagShapeOf
-} from project:flanParser.words
+} from this:characters
+import { joined, ListBuilder, Records } from this:lists
+import { LONG_SYMBOL, stop, tagProblem, visible } from this:problems
+import { MAX_IDENTIFIER_LENGTH, MAX_SYMBOL_LENGTH, tagShapeOf } from this:words
 
 ---
 The hex digits, as the keys of a record.

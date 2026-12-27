@@ -3,13 +3,11 @@ What is of a whole program: the prelude which every program has, the body of a
 top-level program, and the declaration of a project.
 ---
 
-import { blockNode, optItem } from project:flanParser.desugaring
-import { Records } from project:flanParser.lists
-import {
-  callNode, isLiteral, madeCallNode, orVoid, varRefNode
-} from project:flanParser.nodes
-import { contentOf, listOf } from project:flanParser.problems
-import { EMIT_NAME } from project:flanParser.specialNames
+import { blockNode, optItem } from this:desugaring
+import { Records } from this:lists
+import { callNode, isLiteral, madeCallNode, orVoid, varRefNode } from this:nodes
+import { contentOf, listOf } from this:problems
+import { EMIT_NAME } from this:specialNames
 
 ---
 The import which every program has without writing it, of the classes which it

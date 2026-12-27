@@ -331,10 +331,9 @@ export class ModuleReader {
         const owner = `\`${node.name}\``;
 
         return new ReferenceConst({
-          name:       node.name,
-          type:       this.#typeOf(node.guard, owner),
-          isOptional: node.opt,
-          doc:        this.#valueDocOf(node.doc, owner),
+          name: node.name,
+          type: this.#typeOf(node.guard, owner),
+          doc:  this.#valueDocOf(node.doc, owner),
 
           isInPrelude: this.#library.UniversalPrelude?.has(node.name) ?? false
         });

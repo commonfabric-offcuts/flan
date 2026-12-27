@@ -10,9 +10,9 @@ import { FlanText, IdentifierUtil, MessageText } from '@this/text-syntax';
  * is looked for. A path is what the `root` and the program's own path as given
  * make of it, for the host to open as it is.
  *
- * The program's own name in the project is worked out from the text of the
- * paths alone, made absolute by the current directory, so that it does not
- * depend on which directory that is.
+ * The names in the project of the program and of its directory are worked out
+ * from the text of the paths alone, made absolute by the current directory, so
+ * that they do not depend on which directory that is.
  */
 export class ProjectFiles {
   /** @type {object} The I/O environment (see `FlanCmd.run()`). */
@@ -24,8 +24,14 @@ export class ProjectFiles {
   /** @type {?string} The program's name in the project, or `null` for none. */
   #name;
 
-  /** @type {?string} Why it has none, or `null` if it has one. */
-  #whyNoName;
+  /**
+   * @type {?string} The name in the project of the program's directory, `''`
+   * for the root, or `null` for none.
+   */
+  #directory;
+
+  /** @type {?string} Why its directory has none, or `null` if it has one. */
+  #whyNoDirectory;
 
   /**
    * Constructs an instance.
@@ -37,7 +43,7 @@ export class ProjectFiles {
    */
   constructor(io, programPath, root) {
     const directory = programPath.slice(0, programPath.lastIndexOf('/') + 1);
-    const rootPath  = `${directory}${root}`;
+    const rootPath  = root.startsWith('/') ? root : `${directory}${root}`;
 
     this.#io       = io;
     this.#rootPath = rootPath.endsWith('/') ? rootPath : `${rootPath}/`;
@@ -46,22 +52,26 @@ export class ProjectFiles {
     const roots = this.#partsOf(rootPath);
     const parts = file.slice(roots.length);
 
-    if ((parts.length === 0) || roots.some((part, i) => part !== file[i])) {
-      this.#name      = null;
-      this.#whyNoName = 'its file is not below the `root`';
-    } else {
-      const shown = MessageText.visibleOf(parts.join('/'));
-      const last  = /** @type {string} */ (parts.at(-1));
-      const dotAt = last.lastIndexOf('.');
-      const names = [
-        ...parts.slice(0, -1), (dotAt > 0) ? last.slice(0, dotAt) : last
-      ];
-      const isName = names.every((n) => IdentifierUtil.isIdentifier(n));
+    const last  = parts.pop();
 
-      this.#name      = isName ? names.join('.') : null;
-      this.#whyNoName = isName
-        ? null
-        : `its path from the \`root\`, \`${shown}\`, is not one of identifiers`;
+    this.#name           = null;
+    this.#directory      = null;
+    this.#whyNoDirectory = null;
+
+    if ((last === undefined) || roots.some((part, i) => part !== file[i])) {
+      this.#whyNoDirectory = 'its file is not below the `root`';
+    } else if (!parts.every((n) => IdentifierUtil.isIdentifier(n))) {
+      this.#whyNoDirectory = 'its path from the `root`, '
+        + `\`${MessageText.visibleOf(parts.join('/'))}\`, is not one of `
+        + 'identifiers';
+    } else {
+      const dotAt = last.lastIndexOf('.');
+      const stem  = (dotAt > 0) ? last.slice(0, dotAt) : last;
+
+      this.#directory = parts.join('.');
+      this.#name      = IdentifierUtil.isIdentifier(stem)
+        ? [...parts, stem].join('.')
+        : null;
     }
 
     Object.freeze(this);
@@ -70,6 +80,14 @@ export class ProjectFiles {
   //
   // Instance members
   //
+
+  /**
+   * @returns {?string} The name in the project of the program's directory, `''`
+   * for the root, or `null` for none.
+   */
+  get directory() {
+    return this.#directory;
+  }
 
   /** @returns {?string} The program's name in the project, or `null`. */
   get name() {
@@ -81,9 +99,12 @@ export class ProjectFiles {
     return this;
   }
 
-  /** @returns {?string} Why the program has no name, or `null` if it has. */
-  get whyNoName() {
-    return this.#whyNoName;
+  /**
+   * @returns {?string} Why the program's directory has no name in the project,
+   * or `null` if it has.
+   */
+  get whyNoDirectory() {
+    return this.#whyNoDirectory;
   }
 
   /**
@@ -183,15 +204,15 @@ export class ProjectFiles {
   static #ILLEGAL_PATH_CODE = 'EILSEQ';
 
   /**
-   * Gets what is wrong with a `root`, if anything: it must be a relative path.
+   * Gets what is wrong with a `root`, if anything: it must not be empty.
    *
    * @param {string} root The `root`.
    * @returns {?string} The message, or `null` if nothing is.
    */
   static rootProblemOf(root) {
-    return ((root === '') || root.startsWith('/'))
-      ? 'A project\'s `root` must be a relative path, such as `.`; got '
-        + `\`"${MessageText.contentOf(root)}"\`.`
+    return (root === '')
+      ? 'A project\'s `root` must not be empty; write `.` for the directory of '
+        + 'the program\'s file.'
       : null;
   }
 

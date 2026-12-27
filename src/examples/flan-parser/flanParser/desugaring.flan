@@ -4,14 +4,14 @@ and record literals, the arguments of a call which are not plain, spreads,
 blocks, and the lines of a multi-line template.
 ---
 
-import { BLANKS, isAllOf } from project:flanParser.characters
-import { ListBuilder, Records, Strings } from project:flanParser.lists
+import { BLANKS, isAllOf } from this:characters
+import { ListBuilder, Records, Strings } from this:lists
 import {
   areLiterals, callNode, ifNode, intrinsicNode, isLiteral, literalNode,
   madeCallNode, orVoid, varRefNode, withSpan
-} from project:flanParser.nodes
-import { stop } from project:flanParser.problems
-import { cover } from project:flanParser.spans
+} from this:nodes
+import { stop } from this:problems
+import { cover } from this:spans
 
 ---
 Makes what the operand of a spread is: its value, converted to an array or a

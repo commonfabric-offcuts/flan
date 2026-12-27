@@ -21,7 +21,7 @@ use crate::builtins::lookup_source_binding;
 use crate::compile::{CompileEnv, compile_core_program};
 use crate::runtime_value::RuntimeValue;
 use crate::source::SourceEntry;
-use crate::system_modules::{OptionalExport, checked_exports_of, with_checked_exports};
+use crate::system_modules::with_exports_record;
 use crate::vat_crossing::end_all_children_of;
 use crate::vats::VatId;
 use crate::vm::Vm;
@@ -55,10 +55,13 @@ pub trait ModuleTexts {
 pub struct ProgramProject {
     /// Where the texts of its modules come from.
     pub texts: Box<dyn ModuleTexts>,
-    /// The program's own name in the project, without the scheme, of which the
-    /// modules that it imports by `this:` are submodules; or if it has none, why,
-    /// as the end of a sentence.
-    pub name: Result<String, String>,
+    /// The program's own name in the project, without the scheme, if it has one.
+    /// Nothing may import it.
+    pub name: Option<String>,
+    /// The name in the project of the program's directory, which begins that of
+    /// each module which it imports by `this:`: empty for the root of the project;
+    /// or if it has none, why, as the end of a sentence.
+    pub directory: Result<String, String>,
 }
 
 /// A host which runs a program that may declare a project.
@@ -89,11 +92,8 @@ pub(super) struct ResolvedImports {
 /// A module which is loaded.
 struct LoadedModule {
     name: String,
-    /// The module's program, which gives its exports (see
-    /// [`with_checked_exports`]).
+    /// The module's program, with the record of its exports as its result.
     program: CoreProgram,
-    /// Those of its exports which may be `void`.
-    optionals: Vec<OptionalExport>,
     top_block_depth: usize,
     source_entry: Rc<SourceEntry>,
     imports: ResolvedImports,
@@ -106,6 +106,8 @@ pub(super) struct ProgramModules {
     exports: HashMap<String, HashSet<FlanStringAtom>>,
     /// The program's own name in its project, if it has one.
     main_name: Option<String>,
+    /// The name in the project of the program's directory, if it has one.
+    main_directory: Option<String>,
     /// Whether the program may have modules, so that the sources of the schemes
     /// `project:` and `this:` are modules here.
     is_active: bool,
@@ -123,8 +125,16 @@ impl ProgramModules {
         if scheme == "project" {
             Some(path.to_string())
         } else {
-            let own = importer.or(self.main_name.as_deref())?;
-            Some(format!("{own}.{path}"))
+            // It's beside the importer.
+            let directory = match importer {
+                Some(module) => module.rsplit_once('.').map_or("", |(before, _)| before),
+                None => self.main_directory.as_deref()?,
+            };
+            Some(if directory.is_empty() {
+                path.to_string()
+            } else {
+                format!("{directory}.{path}")
+            })
         }
     }
 
@@ -236,7 +246,8 @@ impl Session {
         };
 
         let mut loaded = ProgramModules {
-            main_name: project.as_ref().and_then(|p| p.name.clone().ok()),
+            main_name: project.as_ref().and_then(|p| p.name.clone()),
+            main_directory: project.as_ref().and_then(|p| p.directory.clone().ok()),
             is_active: true,
             ..ProgramModules::default()
         };
@@ -276,14 +287,14 @@ impl Session {
             let importer = loading.name.clone();
             let Some(name) = loaded.module_of(&source, importer.as_deref()) else {
                 let why = project
-                    .name
+                    .directory
                     .as_ref()
-                    .expect_err("a program with a name has submodules");
+                    .expect_err("a directory with a name has modules");
                 return Err(cannot_import(
                     &source,
                     None,
                     span.as_ref(),
-                    format!("the program has no name in its project, as {why}."),
+                    format!("the program's directory has no name in its project, as {why}."),
                 ));
             };
 
@@ -416,12 +427,11 @@ impl Session {
         }
 
         let exports: HashSet<FlanStringAtom> = program.exports.iter().cloned().collect();
-        let optionals = with_checked_exports(&mut program);
+        with_exports_record(&mut program);
         loaded.exports.insert(name.clone(), exports);
         loaded.modules.push(LoadedModule {
             name,
             program,
-            optionals,
             top_block_depth,
             source_entry,
             imports,
@@ -466,22 +476,9 @@ impl Session {
                 None,
                 self.interrupt_source.as_ref(),
             );
-            let record = result.and_then(|run| {
-                let value = run.value.expect("a record of exports is never void");
-                checked_exports_of(&module.optionals, value).map_err(|export| {
-                    let path = path_of(&module.name);
-                    let program_span = module.program.span.as_ref();
-                    load_error(
-                        attach_path(export.span.as_ref().or(program_span), Some(&path)),
-                        format!(
-                            "Cannot export `{}`: it is `void`, and an export must have a value.",
-                            reference_text_of(&export.name)
-                        ),
-                    )
-                })
-            });
-            match record {
-                Ok(record) => {
+            match result {
+                Ok(run) => {
+                    let record = run.value.expect("a record of exports is never void");
                     self.vats
                         .get_mut(VatId::ROOT)
                         .expect("the root vat is always there")
@@ -548,7 +545,8 @@ mod tests {
         fn project_of(&self, _: &Project) -> Result<ProgramProject, String> {
             Ok(ProgramProject {
                 texts: Box::new(self.clone()),
-                name: Ok("main".to_string()),
+                name: Some("dir.main".to_string()),
+                directory: Ok("dir".to_string()),
             })
         }
     }
@@ -579,10 +577,11 @@ mod tests {
     #[test]
     fn gives_a_program_what_modules_export() {
         let texts = [
-            ("a", "import { y } from this:b\nexport const x = y + 1"),
-            ("a.b", "export const y = 1"),
+            ("a", "import { y } from this:b.c\nexport const x = y + 1"),
+            ("b.c", "import { z } from this:d\nexport const y = z"),
+            ("b.d", "export const z = 1"),
             (
-                "main.sub",
+                "dir.sub",
                 "import n from project:a\nexport fn f() => n.x + 1",
             ),
         ];

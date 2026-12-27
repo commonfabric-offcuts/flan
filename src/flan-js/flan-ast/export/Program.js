@@ -233,9 +233,9 @@ export class Program extends FabricPickle {
   /**
    * Gets what is wrong with a program's exports, if anything: each must be
    * the name of a `const`, function, or class which the body, a block,
-   * defines at its top level (see {@link TopLevelBlocks}), and none may be
-   * given twice. (A program with exports, a module's, has no result either:
-   * see {@link Program.hasTopResult}.)
+   * defines at its top level (see {@link TopLevelBlocks}), and which must have
+   * a value, and none may be given twice. (A program with exports, a
+   * module's, has no result either: see {@link Program.hasTopResult}.)
    *
    * @param {FlanExpression} body The body.
    * @param {ReadonlyArray<string>} exports The names exported.
@@ -263,6 +263,8 @@ export class Program extends FabricPickle {
         problem = 'is not defined at the program\'s top level';
       } else if ((found.kind === 'varDef') && found.mutable) {
         problem = 'is a `let`, which cannot be exported';
+      } else if ((found.kind === 'varDef') && found.opt) {
+        problem = 'is an optional declaration, which cannot be exported';
       }
 
       if (problem !== null) {
