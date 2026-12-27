@@ -905,10 +905,9 @@ of paths. The host gives them the program's name in the project, and an object
 (`ModuleTexts` in both) which gives the text for a module's whole name, or gives
 none, and which says what a message calls the place of the text. An error in the
 text itself, such as one of its UTF-8, is located by the name which the loader
-gives for it. So a host which
-has the texts in something other than files, such as a bundle, needs only
-another such object. The one for files is `ProjectFiles`, in `@this/flan-cmd`
-and in the crate `flan-cmd`.
+gives for it. So a host which has the texts in something other than files, such
+as a bundle, needs only another such object. The one for files is
+`ProjectFiles`, in `@this/flan-cmd` and in the crate `flan-cmd`.
 
 It works in two steps:
 
