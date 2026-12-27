@@ -668,7 +668,7 @@ describe('evaluation', () => {
       .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment))
       .toThrow(/Cannot use keyword `nope` in a `throw`/);
     expect(() => run('new Error(#a@1(1), cause: 1, z: 1, b: 1)'))
-      .toThrow(/takes no keyword arguments `b` and `z`/);
+      .toThrow(/does not take the keyword arguments `b` and `z`/);
   });
 
   test('a wrong `cause` is reported before a wrong `stack`', () => {

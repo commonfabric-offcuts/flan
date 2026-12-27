@@ -108,10 +108,10 @@ describe('keyword arguments', () => {
     ['fn f(k: x) => x; f()',
       'Function `f` requires the keyword argument `k`.'],
     ['fn f(k: x) => x; f(k: 1, j: 2)',
-      'Function `f` takes no keyword argument `j`.'],
-    ['fn f() => 1; f(k: 1)', 'Function `f` takes no keyword argument `k`.'],
-    ['(fn (k: x) => x)(j: 1)', 'Function takes no keyword argument `j`.'],
-    ['[1].concat(k: 1)', 'Method `.concat()` takes no keyword argument `k`.'],
+      'Function `f` does not take the keyword argument `j`.'],
+    ['fn f() => 1; f(k: 1)', 'Function `f` does not take the keyword argument `k`.'],
+    ['(fn (k: x) => x)(j: 1)', 'Function does not take the keyword argument `j`.'],
+    ['[1].concat(k: 1)', 'Method `.concat()` does not take the keyword argument `k`.'],
     ['fn f(k: x) => x; f(k: ?void)',
       'Function `f` requires the keyword argument `k`.']
   ])('`%s` is the runtime error %j', (text, message) => {
@@ -257,7 +257,7 @@ describe('`FabricFunction` keyword arguments', () => {
 
     expect(f.keywords).toStrictEqual([]);
     expect(messageOf(() => f.call([], new Map([['k', new FabricInt(1n)]])),
-      FlanRuntimeError)).toBe('Function `f` takes no keyword argument `k`.');
+      FlanRuntimeError)).toBe('Function `f` does not take the keyword argument `k`.');
     expect(f.call([], new Map())).toStrictEqual(new FabricInt(0n));
   });
 
@@ -370,6 +370,6 @@ describe('keyword rest arguments and keyword spreads', () => {
     () => {
       expect(messageOf(() => run('fn f(k: x) => x; => f(...: { k: 1, z: 2 })'),
         FlanRuntimeError))
-        .toMatch('Function `f` takes no keyword argument `z`.');
+        .toMatch('Function `f` does not take the keyword argument `z`.');
     });
 });

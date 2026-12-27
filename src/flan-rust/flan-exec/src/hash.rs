@@ -613,7 +613,7 @@ mod tests {
             concat!(
                 "[",
                 "[@core.problem.ArgCount@1,\"Method `.hash()` takes 1 argument; got 0.\"],",
-                "[@core.problem.KeywordUnknown@1,\"Method `.hash()` takes no keyword argument `extra`.\"],",
+                "[@core.problem.KeywordUnknown@1,\"Method `.hash()` does not take the keyword argument `extra`.\"],",
                 "[@core.problem.ArgWrongClass@1,\"Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.\"],",
                 "[@core.problem.HashAlgorithmUnknown@1,\"Unknown hash algorithm: `md5`.\"],",
                 "[@core.problem.NotHashable@1,\"Cannot hash a value of class `OutputStream` with `fid1`.\"],",

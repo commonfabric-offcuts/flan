@@ -142,12 +142,10 @@ export class FabricGuards {
     if (unknown !== null) {
       const list = MessageText.listOf(unknown, 'and');
 
-      throw FlanRuntimeError.optionNotWellFormed(
-        'span', 'a span record',
+      throw FlanRuntimeError.keywordNotWellFormed('span',
         (unknown.length === 1)
-          ? `It has an unknown key, ${list}.`
-          : `It has unknown keys, ${list}.`,
-        'keyword');
+          ? `it has an unknown key, ${list}.`
+          : `it has unknown keys, ${list}.`);
     }
 
     /** @type {ErrorSpan} */
@@ -156,22 +154,20 @@ export class FabricGuards {
     for (const [key, fieldValue] of value.entries()) {
       if (key === 'path') {
         if (!(fieldValue instanceof FabricString)) {
-          throw FlanRuntimeError.optionNotWellFormed(
-            'span', 'a span record', '`path` must be a `string`.', 'keyword');
+          throw FlanRuntimeError.keywordNotWellFormed(
+            'span', 'its `path` must be a `string`.');
         }
 
         result.path = fieldValue.text;
       } else {
         // `start` or `length`, the only others.
         if (!(fieldValue instanceof FabricInt) || (fieldValue.value < 0n)) {
-          throw FlanRuntimeError.optionNotWellFormed(
-            'span', 'a span record',
-            `\`${key}\` must be an \`int\`, not negative.`, 'keyword');
+          throw FlanRuntimeError.keywordNotWellFormed(
+            'span', `its \`${key}\` must be an \`int\`, not negative.`);
         } else if (fieldValue.value > BigInt(Number.MAX_SAFE_INTEGER)) {
-          throw FlanRuntimeError.optionNotWellFormed(
-            'span', 'a span record',
-            `\`${key}\` too large: more than ${Number.MAX_SAFE_INTEGER}.`,
-            'keyword');
+          throw FlanRuntimeError.keywordNotWellFormed(
+            'span',
+            `its \`${key}\` is more than ${Number.MAX_SAFE_INTEGER}.`);
         }
 
         result[/** @type {'length'|'start'} */ (key)] =

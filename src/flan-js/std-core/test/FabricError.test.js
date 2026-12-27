@@ -437,29 +437,29 @@ describe('stacks as values', () => {
 
   test.each([
     [[new FabricInt(1n)],
-      'Its element at index 0 must be a `Record`; got a value of class `Int`.'],
+      'its element at index 0 must be a `Record`; got a value of class `Int`.'],
     [[frame([['span', SPAN]]), frame([['name', new FabricSymbol('f')]])],
-      'Its element at index 1 has no `span`.'],
+      'its element at index 1 has no `span`.'],
     [[frame([['span', SPAN], ['name', FabricString.from('f')]])],
-      'The `name` of its element at index 0 must be a `Symbol`; got a value of'
+      'the `name` of its element at index 0 must be a `Symbol`; got a value of'
         + ' class `String`.'],
     [[frame([['span', SPAN], ['builtIn', FabricBoolean.FALSE]])],
-      'The `builtIn` of its element at index 0 must be `true`; got `false`.'],
+      'the `builtIn` of its element at index 0 must be `true`; got `false`.'],
     [[frame([['span', SPAN], ['builtIn', new FabricInt(1n)]])],
-      'The `builtIn` of its element at index 0 must be `true`; got a value of'
+      'the `builtIn` of its element at index 0 must be `true`; got a value of'
         + ' class `Int`.'],
     [[frame([['span', new FabricInt(1n)]])],
-      'The `span` of its element at index 0 must be a `Record`; got a value of'
+      'the `span` of its element at index 0 must be a `Record`; got a value of'
         + ' class `Int`.'],
     [[frame([['span', SPAN], ['thing', iotas.makeIota()]])],
-      'Its element at index 0 has an unknown key, `thing`.'],
+      'its element at index 0 has an unknown key, `thing`.'],
     [[frame([['span', new FabricRecord([['at', iotas.makeIota()]])]])],
-      'The `span` of its element at index 0 has an unknown key, `at`.'],
+      'the `span` of its element at index 0 has an unknown key, `at`.'],
     [[frame([['span', new FabricRecord([['start', iotas.makeIota()]])]])],
-      'The `start` of the `span` of its element at index 0 must be an `Int`;'
+      'the `start` of the `span` of its element at index 0 must be an `Int`;'
         + ' got a value of class `Iota`.'],
     [[frame([['span', new FabricRecord([['path', new FabricInt(1n)]])]])],
-      'The `path` of the `span` of its element at index 0 must be a'
+      'the `path` of the `span` of its element at index 0 must be a'
         + ' `String`; got a value of class `Int`.']
   ])('refuses any other stack (%#), saying why', (elements, why) => {
     expect(FabricError.stackProblemElseNull(new FabricArray(elements)))
@@ -475,7 +475,7 @@ describe('stacks as values', () => {
     const stack = builder.build();
 
     expect(FabricError.stackProblemElseNull(stack))
-      .toBe('It has a hole at index 1.');
+      .toBe('it has a hole at index 1.');
   });
 });
 

@@ -527,9 +527,9 @@ describe('a stream printing a string in a style', () => {
       prepare(text).evaluateElseNull(envOf(vat));
 
     expect(() => run('stdout.printStr("x", color: @rgb)'))
-      .toThrow('Method `.printStr()` takes no keyword argument `color`.');
+      .toThrow('Method `.printStr()` does not take the keyword argument `color`.');
     expect(() => run('stdout.printStr("x", color: @none, style: {})'))
-      .toThrow('Method `.printStr()` takes no keyword argument `color`.');
+      .toThrow('Method `.printStr()` does not take the keyword argument `color`.');
     expect(() => run(
       'stdout.printStr("x", style: { color: { rgb: "#c00" } })'))
       .toThrow('Invalid color: must be one color, as a string');
@@ -627,9 +627,9 @@ describe('a stream printing by a style', () => {
           FabricDataFormats.forNameElseNull('debug'))));
 
     expect(() => run('debug.write(stdout, 1, color: @rgb, palette: {})'))
-      .toThrow('Method `.write()` takes no keyword argument `color`.');
+      .toThrow('Method `.write()` does not take the keyword argument `color`.');
     expect(() => run('debug.write(stdout, 1, color: @none)'))
-      .toThrow('Method `.write()` takes no keyword argument `color`.');
+      .toThrow('Method `.write()` does not take the keyword argument `color`.');
     expect(() => run(
       'debug.write(stdout, 1, palette: { int: { color: { rgb: "#c00" } } })'))
       .toThrow('Invalid color: must be one color, as a string');

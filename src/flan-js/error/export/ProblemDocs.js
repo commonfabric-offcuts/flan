@@ -672,7 +672,7 @@ export class ProblemDocs {
           + '[function](../../src/flan-system/skeletons/core/base/Function.flan) '
           + 'a program makes, which does not declare them and has no keyword '
           + 'rest argument, or a built-in function or method (`op new` among '
-          + 'them) which does not take them (`Function takes ...` for a '
+          + 'them) which does not take them (`Function does not take ...` for a '
           + 'function with no name). _keys_ are every keyword of the call '
           + 'which the callee does not take, not only the first, in the order '
           + 'of a '
@@ -682,8 +682,8 @@ export class ProblemDocs {
           + 'it '
           + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run): '
           + 'of a function `f` which takes none, `f(k: 1, j: 2)` and '
-          + '`f(...[], k: 1, j: 2)` are each ``Function `f` takes no keyword '
-          + 'arguments `j` and `k`.``, and three keywords are listed as `` '
+          + '`f(...[], k: 1, j: 2)` are each ``Function `f` does not take the '
+          + 'keyword arguments `j` and `k`.``, and three keywords are listed as `` '
           + '`a`, `j`, and `k` ``. Located at the call.',
         forms: [{}, { callee: 'function' }, { keys: ['j', 'k'] }]
       }],
@@ -970,8 +970,10 @@ export class ProblemDocs {
       ['OptionNotWellFormed', {
         doc:
           'An option of the right class which is not well-formed as what it '
-          + 'takes. _why_ is what is wrong, a sentence of its own.',
-        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+          + 'takes. _why_ is what is wrong: a sentence of its own, or, for a '
+          + 'keyword argument, which has no _expected_, a clause such as ``it '
+          + 'has no `sep`.``',
+        forms: [{ subject: 'print' }, { subject: 'keyword', expected: null }]
       }],
 
       ['OptionUnknown', {
@@ -1321,7 +1323,7 @@ export class ProblemDocs {
           + 'which is not one of stack frames, as an `Error`\'s '
           + '[`stack`](../../src/flan-system/skeletons/core/base/Error.flan#stack) '
           + 'is. _why_ is what is wrong, a '
-          + 'sentence of its own. Located at the `throw`.'
+          + 'clause. Located at the `throw`.'
       }],
 
       ['ThrowWrongValue', {

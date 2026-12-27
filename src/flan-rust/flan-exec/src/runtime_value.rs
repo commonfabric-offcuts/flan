@@ -1545,7 +1545,7 @@ impl ErrorObject {
 
 /// Validates a user-supplied `stack` array (`FabricError.stackProblemElseNull`),
 /// returning the pure [`FabricArray`] if well-formed or the exact error
-/// sentence describing the first defect.
+/// clause describing the first defect.
 pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
     let check_frame = |frame: &RuntimeValue, index: usize| -> Result<(), String> {
         let entries: Vec<(&FlanStringAtom, Cow<'_, RuntimeValue>)> = match frame {
@@ -1558,7 +1558,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
             }
             _ => {
                 return Err(format!(
-                    "Its element at index {index} must be a `Record`; got a value of class `{}`.",
+                    "its element at index {index} must be a `Record`; got a value of class `{}`.",
                     content_of_string(&FlanStringAtom::from(frame.class_name().as_ref()))
                 ));
             }
@@ -1572,9 +1572,9 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         if !unknown.is_empty() {
             let list = flan_util::list_of(&unknown, "and");
             return Err(if unknown.len() == 1 {
-                format!("Its element at index {index} has an unknown key, {list}.")
+                format!("its element at index {index} has an unknown key, {list}.")
             } else {
-                format!("Its element at index {index} has unknown keys, {list}.")
+                format!("its element at index {index} has unknown keys, {list}.")
             });
         }
 
@@ -1593,14 +1593,14 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             ),
                         };
                         return Err(format!(
-                            "The `builtIn` of its element at index {index} must be `true`; got {got}."
+                            "the `builtIn` of its element at index {index} must be `true`; got {got}."
                         ));
                     }
                 }
                 Some("name") => {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
                         return Err(format!(
-                            "The `name` of its element at index {index} must be a `Symbol`; got a value of class `{}`.",
+                            "the `name` of its element at index {index} must be a `Symbol`; got a value of class `{}`.",
                             content_of_string(&FlanStringAtom::from(value.class_name().as_ref()))
                         ));
                     }
@@ -1618,7 +1618,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         }
                         _ => {
                             return Err(format!(
-                                "The `span` of its element at index {index} must be a `Record`; got a value of class `{}`.",
+                                "the `span` of its element at index {index} must be a `Record`; got a value of class `{}`.",
                                 content_of_string(&FlanStringAtom::from(
                                     value.class_name().as_ref()
                                 ))
@@ -1634,11 +1634,11 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         let list = flan_util::list_of(&unknown_span, "and");
                         return Err(if unknown_span.len() == 1 {
                             format!(
-                                "The `span` of its element at index {index} has an unknown key, {list}."
+                                "the `span` of its element at index {index} has an unknown key, {list}."
                             )
                         } else {
                             format!(
-                                "The `span` of its element at index {index} has unknown keys, {list}."
+                                "the `span` of its element at index {index} has unknown keys, {list}."
                             )
                         });
                     }
@@ -1652,7 +1652,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         if actual_cls.as_ref() != expected_cls {
                             let article = if expected_cls == "Int" { "an" } else { "a" };
                             return Err(format!(
-                                "The `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
+                                "the `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
                                 field.as_ascii().expect("known ASCII span field"),
                                 content_of_string(&FlanStringAtom::from(actual_cls.as_ref()))
                             ));
@@ -1665,13 +1665,13 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
         }
 
         if !has_span {
-            return Err(format!("Its element at index {index} has no `span`."));
+            return Err(format!("its element at index {index} has no `span`."));
         }
         Ok(())
     };
 
     for (index, slot) in ArrayView::of_array(val).dense_elements().enumerate() {
-        let frame = slot.map_err(|hole| format!("It has a hole at index {hole}."))?;
+        let frame = slot.map_err(|hole| format!("it has a hole at index {hole}."))?;
         check_frame(&frame.to_value(), index)?;
     }
     match val {

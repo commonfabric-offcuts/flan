@@ -213,7 +213,7 @@ exit 1
 $ flan uncaught.flan keyword
 --
 stderr:
-uncaught.flan:10:5-22: Function `keyed` takes no keyword argument `j`.
+uncaught.flan:10:5-22: Function `keyed` does not take the keyword argument `j`.
 --
 exit 1
 

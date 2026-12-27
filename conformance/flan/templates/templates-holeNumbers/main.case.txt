@@ -13,7 +13,7 @@ exit 1
 $ flan --eval '`${1} ${2, foo: 3}`'
 --
 stderr:
-(program):1:1-19: Template hole 2: a hole without a directive takes no keyword argument `foo`.
+(program):1:1-19: Template hole 2: a hole without a directive does not take the keyword argument `foo`.
 --
 exit 1
 

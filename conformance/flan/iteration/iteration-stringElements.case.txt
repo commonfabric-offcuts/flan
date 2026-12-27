@@ -231,6 +231,6 @@ $ flan --eval '`${"abc" as Array, array: { sep: "-" }}`'
 $ flan --eval '`${"abc" as Array, array: { sep: #char("-") }}`'
 --
 stderr:
-(program):1:1-47: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `String`; got a value of class `Char`.
+(program):1:1-47: Cannot use keyword argument `array`: its `sep` must be a `String`; got a value of class `Char`.
 --
 exit 1

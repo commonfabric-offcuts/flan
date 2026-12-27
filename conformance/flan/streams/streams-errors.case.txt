@@ -84,14 +84,14 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, florp: true)'
 --
 stderr:
-(program):1:41-75: Method `.write()` takes no keyword argument `florp`.
+(program):1:41-75: Method `.write()` does not take the keyword argument `florp`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, format: "json")'
 --
 stderr:
-(program):1:41-78: Method `.write()` takes no keyword argument `format`.
+(program):1:41-78: Method `.write()` does not take the keyword argument `format`.
 --
 exit 1
 

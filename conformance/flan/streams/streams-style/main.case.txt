@@ -387,28 +387,28 @@ $ fvi --write-format=compact 'import { debug } from core:dataFormats; debug.writ
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, color: @ansi16, palette: {})'
 --
 stderr:
-(program):1:41-91: Method `.write()` takes no keyword argument `color`.
+(program):1:41-91: Method `.write()` does not take the keyword argument `color`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, color: @none)'
 --
 stderr:
-(program):1:41-76: Method `.write()` takes no keyword argument `color`.
+(program):1:41-76: Method `.write()` does not take the keyword argument `color`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, colorMode: @dark)'
 --
 stderr:
-(program):1:41-93: Method `.write()` takes no keyword argument `colorMode`.
+(program):1:41-93: Method `.write()` does not take the keyword argument `colorMode`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, colorPalette: {})'
 --
 stderr:
-(program):1:41-80: Method `.write()` takes no keyword argument `colorPalette`.
+(program):1:41-80: Method `.write()` does not take the keyword argument `colorPalette`.
 --
 exit 1
 

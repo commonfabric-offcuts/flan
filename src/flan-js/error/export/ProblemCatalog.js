@@ -686,7 +686,8 @@ export class ProblemCatalog {
       ['KeywordUnknown', 'callee:symbol name?:symbol keys:symbols+',
         (f) => (subject(f) === null)
           ? null
-          : `${subject(f)} takes no ${plural('keyword argument', f.keys)}`
+          : `${subject(f)} does not take the`
+            + ` ${plural('keyword argument', f.keys)}`
             + ` ${wordList(f.keys, 'and')}.`],
 
       ['MarkLimitExceeded', 'limit:int',
@@ -846,9 +847,11 @@ export class ProblemCatalog {
           + ` format \`${text(f.formatName)}\`.`],
 
       ['OptionNotWellFormed',
-        'subject:symbol+ key:symbol expected:string+ why:string+',
-        (f) => `${optStart(f)} \`${text(f.key)}\` must be`
-          + ` ${shown(f.expected)}: ${shown(f.why)}`],
+        'subject:symbol+ key:symbol expected?:string+ why:string+',
+        (f) => (f.expected === null)
+          ? `Cannot use ${optNoun(f)} \`${text(f.key)}\`: ${shown(f.why)}`
+          : `${optStart(f)} \`${text(f.key)}\` must be`
+            + ` ${shown(f.expected)}: ${shown(f.why)}`],
 
       ['OptionUnknown', 'subject:symbol+ keys:symbols+',
         (f) => `Unknown ${plural(optNoun(f), f.keys)}:`
@@ -999,7 +1002,8 @@ export class ProblemCatalog {
             ? 'a hole without a directive'
             : `directive \`${text(f.directive)}\``;
 
-          return `${hole(f)} ${what} takes no ${plural('keyword argument', f.keys)}`
+          return `${hole(f)} ${what} does not take the`
+            + ` ${plural('keyword argument', f.keys)}`
             + ` ${wordList(f.keys, 'and')}.`;
         }],
 
@@ -1031,8 +1035,7 @@ export class ProblemCatalog {
           + ` ${value(f)}.`],
 
       ['ThrowStackNotWellFormed', 'why:string+',
-        (f) => 'The `stack` of a `throw` must be an `array` of stack frames:'
-          + ` ${shown(f.why)}`],
+        (f) => `Cannot use the \`stack\` of a \`throw\`: ${shown(f.why)}`],
 
       ['ThrowWrongValue', 'className:symbol braced:boolean',
         (f) => `Cannot throw ${value(f)}: ` + (f.braced

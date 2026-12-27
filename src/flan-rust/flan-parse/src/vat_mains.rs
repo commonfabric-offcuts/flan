@@ -1405,7 +1405,7 @@ mod tests {
             .message()
             .unwrap()
             .as_ascii(),
-            Some("Method `.init()` takes no keyword arguments `a` and `b`.")
+            Some("Method `.init()` does not take the keyword arguments `a` and `b`.")
         );
 
         let top = parse_core("1", ParseMode::TopLevel, None);

@@ -57,12 +57,6 @@ export class TemplateRenderer {
   static #ARRAY = 'array';
 
   /**
-   * @type {string} What the `array` keyword's value must be, as its
-   * problems word it.
-   */
-  static #ARRAY_EXPECTED = 'a record of how to render an array';
-
-  /**
    * @type {ReadonlyArray<string>} The keys of the `array` keyword's record
    * whose values are `string`s.
    */
@@ -280,8 +274,7 @@ export class TemplateRenderer {
   static #arraySpecOf(value) {
     const key = TemplateRenderer.#ARRAY;
     const bad = (/** @type {string} */ why) =>
-      FlanRuntimeError.optionNotWellFormed(key,
-        TemplateRenderer.#ARRAY_EXPECTED, why, 'keyword');
+      FlanRuntimeError.keywordNotWellFormed(key, why);
 
     if (!(value instanceof FabricRecord)) {
       throw FlanRuntimeError.optionClass(key, ['Record'], value.className,
@@ -295,8 +288,8 @@ export class TemplateRenderer {
       const list = MessageText.listOf(unknown, 'and');
 
       throw bad((unknown.length === 1)
-        ? `It has an unknown key, ${list}.`
-        : `It has unknown keys, ${list}.`);
+        ? `it has an unknown key, ${list}.`
+        : `it has unknown keys, ${list}.`);
     }
 
     /** @type {Map<string, string>} */
@@ -307,7 +300,7 @@ export class TemplateRenderer {
       if (TemplateRenderer.#ARRAY_TEXT_KEYS.includes(k)) {
         if (!(v instanceof FabricString)) {
           throw bad(
-            `Its \`${k}\` must be a \`String\`; got a value of class`
+            `its \`${k}\` must be a \`String\`; got a value of class`
             + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
 
@@ -317,7 +310,7 @@ export class TemplateRenderer {
         map = (v instanceof FabricObject) ? v.callerElseNull() : null;
 
         if (map === null) {
-          throw bad('Its `map` must be callable; got a value of class'
+          throw bad('its `map` must be callable; got a value of class'
             + ` \`${MessageText.contentOf(v.className)}\`.`);
         }
       }
@@ -326,7 +319,7 @@ export class TemplateRenderer {
     const sep = texts.get('sep');
 
     if (sep === undefined) {
-      throw bad('It has no `sep`.');
+      throw bad('it has no `sep`.');
     }
 
     const lastSep = texts.get('lastSep') ?? sep;

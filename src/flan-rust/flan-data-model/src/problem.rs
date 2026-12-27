@@ -1318,9 +1318,9 @@ define_problems! {
                 return false;
             }
             out.push_str(if f.keys.len() == 1 {
-                " takes no keyword argument "
+                " does not take the keyword argument "
             } else {
-                " takes no keyword arguments "
+                " does not take the keyword arguments "
             });
             out.push_str(&flan_util::list_of(&f.keys, "and"));
             out.push_char('.');
@@ -1729,19 +1729,28 @@ define_problems! {
             /// Option key name.
             key: Symbol = "key",
             /// Expected shape description.
-            expected: NonEmptyString = "expected",
-            /// Defect sentence.
+            expected: Opt(NonEmptyString) = "expected",
+            /// Defect: a sentence, or a clause if there is no `expected`.
             why: NonEmptyString = "why",
         },
         render: |f, out| {
             if f.subject.is_empty() {
                 return false;
             }
+            let Some(expected) = f.expected else {
+                out.push_str("Cannot use ");
+                push_opt_noun(out, f.subject);
+                out.push_str(" `");
+                out.push_str(&content_of_string(f.key));
+                out.push_str("`: ");
+                out.push_str(&visible_of_string(f.why));
+                return true;
+            };
             push_opt_start(out, f.subject);
             out.push_str(" `");
             out.push_str(&content_of_string(f.key));
             out.push_str("` must be ");
-            out.push_str(&visible_of_string(f.expected));
+            out.push_str(&visible_of_string(expected));
             out.push_str(": ");
             out.push_str(&visible_of_string(f.why));
         },
@@ -2060,11 +2069,11 @@ define_problems! {
     ThrowStackNotWellFormed {
         ends_run: true,
         fields: {
-            /// Non-empty explanation sentence.
+            /// Non-empty explanation, a clause.
             why: NonEmptyString = "why",
         },
         render: |f, out| {
-            out.push_str("The `stack` of a `throw` must be an `array` of stack frames: ");
+            out.push_str("Cannot use the `stack` of a `throw`: ");
             out.push_str(&visible_of_string(f.why));
         },
     },
@@ -2957,9 +2966,9 @@ define_problems! {
                 }
             }
             out.push_str(if f.keys.len() == 1 {
-                " takes no keyword argument "
+                " does not take the keyword argument "
             } else {
-                " takes no keyword arguments "
+                " does not take the keyword arguments "
             });
             out.push_str(&flan_util::list_of(&f.keys, "and"));
             out.push_char('.');
@@ -3559,7 +3568,7 @@ mod tests {
             Some("The `stack` of a `throw` must be an `Array`; got a value of class `Int`.")
         );
         let throw_wf = RuntimeError::try_new(Problem::ThrowStackNotWellFormed {
-            why: FlanStringAtom::from("It has a hole at index 0."),
+            why: FlanStringAtom::from("it has a hole at index 0."),
         })
         .unwrap();
         assert!(throw_wf.ends_run());
@@ -3569,7 +3578,7 @@ mod tests {
                 .as_ref()
                 .and_then(FlanStringAtom::as_ascii),
             Some(
-                "The `stack` of a `throw` must be an `array` of stack frames: It has a hole at index 0."
+                "Cannot use the `stack` of a `throw`: it has a hole at index 0."
             )
         );
         let throw_kw = RuntimeError::try_new(Problem::ThrowKeywordUnknown {

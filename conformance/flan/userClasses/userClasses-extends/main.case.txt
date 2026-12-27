@@ -250,7 +250,7 @@ exit 1
 $ flan --eval 'class A {}; => new A(1, k: 2)'
 --
 stderr:
-(program):1:16-29: Method `."op new"()` takes no keyword argument `k`.
+(program):1:16-29: Method `."op new"()` does not take the keyword argument `k`.
 --
 exit 1
 
@@ -259,28 +259,28 @@ exit 1
 $ flan --eval 'class A {}; class B extends A {}; => new B(k: 1, j: 2)'
 --
 stderr:
-(program):1:38-54: Method `."op new"()` takes no keyword arguments `j` and `k`.
+(program):1:38-54: Method `."op new"()` does not take the keyword arguments `j` and `k`.
 --
 exit 1
 
 $ flan --eval 'class B extends Object {}; => new B(k: 1, j: 2)'
 --
 stderr:
-(program):1:31-47: Method `."op new"()` takes no keyword arguments `j` and `k`.
+(program):1:31-47: Method `."op new"()` does not take the keyword arguments `j` and `k`.
 --
 exit 1
 
 $ flan --eval 'class A {}; class B extends A { constructor() { super(k: 1, j: 2) } }; => new B()'
 --
 stderr:
-(program):1:49-65: Method `."op new"()` takes no keyword arguments `j` and `k`.
+(program):1:49-65: Method `."op new"()` does not take the keyword arguments `j` and `k`.
 --
 exit 1
 
 $ flan --eval 'class A { constructor(k: -) {} }; => new A(z: 1, k: 2, a: 3)'
 --
 stderr:
-(program):1:38-60: Function takes no keyword arguments `a` and `z`.
+(program):1:38-60: Function does not take the keyword arguments `a` and `z`.
 --
 exit 1
 

@@ -38,14 +38,14 @@ $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: true, name: @map, span: 
 $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: false, span: {} }])'
 --
 stderr:
-(program):1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`.
+(program):1:1-60: Cannot use keyword argument `stack`: the `builtIn` of its element at index 0 must be `true`; got `false`.
 --
 exit 1
 
 $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: 1, span: {} }])'
 --
 stderr:
-(program):1:1-56: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`.
+(program):1:1-56: Cannot use keyword argument `stack`: the `builtIn` of its element at index 0 must be `true`; got a value of class `Int`.
 --
 exit 1
 
@@ -126,77 +126,77 @@ exit 1
 $ fvi --no-read 'new Error(#p@1(1), stack: [1])'
 --
 stderr:
-(program):1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `Record`; got a value of class `Int`.
+(program):1:1-30: Cannot use keyword argument `stack`: its element at index 0 must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ name: @f }])'
 --
 stderr:
-(program):1:1-41: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has no `span`.
+(program):1:1-41: Cannot use keyword argument `stack`: its element at index 0 has no `span`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, name: "f" }])'
 --
 stderr:
-(program):1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `String`.
+(program):1:1-52: Cannot use keyword argument `stack`: the `name` of its element at index 0 must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout }])'
 --
 stderr:
-(program):1:1-54: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has an unknown key, `out`.
+(program):1:1-54: Cannot use keyword argument `stack`: its element at index 0 has an unknown key, `out`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout, aa: 1 }])'
 --
 stderr:
-(program):1:1-61: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `aa` and `out`.
+(program):1:1-61: Cannot use keyword argument `stack`: its element at index 0 has unknown keys, `aa` and `out`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { at: stdout } }])'
 --
 stderr:
-(program):1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has an unknown key, `at`.
+(program):1:1-53: Cannot use keyword argument `stack`: the `span` of its element at index 0 has an unknown key, `at`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { zz: 1, at: stdout } }])'
 --
 stderr:
-(program):1:1-60: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `at` and `zz`.
+(program):1:1-60: Cannot use keyword argument `stack`: the `span` of its element at index 0 has unknown keys, `at` and `zz`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { start: "3" } }])'
 --
 stderr:
-(program):1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `Int`; got a value of class `String`.
+(program):1:1-53: Cannot use keyword argument `stack`: the `start` of the `span` of its element at index 0 must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: 3 }])'
 --
 stderr:
-(program):1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `Record`; got a value of class `Int`.
+(program):1:1-40: Cannot use keyword argument `stack`: the `span` of its element at index 0 must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), what: 3)'
 --
 stderr:
-(program):1:1-27: Method `."op new"()` takes no keyword argument `what`.
+(program):1:1-27: Method `."op new"()` does not take the keyword argument `what`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), what: 3, stack: [], aa: 4)'
 --
 stderr:
-(program):1:1-45: Method `."op new"()` takes no keyword arguments `aa` and `what`.
+(program):1:1-45: Method `."op new"()` does not take the keyword arguments `aa` and `what`.
 --
 exit 1
 
@@ -206,14 +206,14 @@ exit 1
 $ flan --eval 'new Error(#p@1(1), cause: 3, bogus: 1)'
 --
 stderr:
-(program):1:1-38: Method `."op new"()` takes no keyword argument `bogus`.
+(program):1:1-38: Method `."op new"()` does not take the keyword argument `bogus`.
 --
 exit 1
 
 $ flan --eval 'new Error(#p@1(1), zork: 1, cause: 3)'
 --
 stderr:
-(program):1:1-37: Method `."op new"()` takes no keyword argument `zork`.
+(program):1:1-37: Method `."op new"()` does not take the keyword argument `zork`.
 --
 exit 1
 

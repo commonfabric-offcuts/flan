@@ -4824,7 +4824,7 @@ impl<'a> Vm<'a> {
                                 Problem::OptionNotWellFormed {
                                     subject: FlanStringAtom::from("keyword"),
                                     key: key.clone(),
-                                    expected: FlanStringAtom::from("an `array` of stack frames"),
+                                    expected: None,
                                     why: FlanStringAtom::from(why),
                                 },
                             )));

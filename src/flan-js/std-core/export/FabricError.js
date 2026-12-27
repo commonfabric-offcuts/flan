@@ -279,7 +279,7 @@ export class FabricError extends FabricObject {
    * a stack is data, with nothing identity-bearing in it.
    *
    * @param {FabricArray} stack The stack.
-   * @returns {?string} What is wrong with it, as a sentence of its own, or
+   * @returns {?string} What is wrong with it, as a clause (`it has ...`), or
    *   `null` if nothing is.
    */
   static stackProblemElseNull(stack) {
@@ -290,7 +290,7 @@ export class FabricError extends FabricObject {
       const frame = items.element;
 
       if (frame === null) {
-        return `It has a hole at index ${index}.`;
+        return `it has a hole at index ${index}.`;
       }
 
       const problem = FabricError.#frameProblemElseNull(frame, index);
@@ -451,15 +451,14 @@ export class FabricError extends FabricObject {
    *
    * @param {BaseFabricValue} frame The frame.
    * @param {number} index Its index in the stack.
-   * @returns {?string} What is wrong with it, as a sentence of its own, or
+   * @returns {?string} What is wrong with it, as a clause (`it has ...`), or
    *   `null` if nothing is.
    */
   static #frameProblemElseNull(frame, index) {
     const where = `its element at index ${index}`;
-    const Where = `Its element at index ${index}`;
 
     if (!(frame instanceof FabricRecord)) {
-      return `${Where} must be a \`Record\`; got a value of class`
+      return `${where} must be a \`Record\`; got a value of class`
         + ` \`${MessageText.contentOf(frame.className)}\`.`;
     }
 
@@ -467,7 +466,7 @@ export class FabricError extends FabricObject {
       (k) => ((k === 'builtIn') || (k === 'name') || (k === 'span')));
 
     if (unknown !== null) {
-      return `${Where} has ${unknown}.`;
+      return `${where} has ${unknown}.`;
     }
 
     let hasSpan = false;
@@ -479,17 +478,17 @@ export class FabricError extends FabricObject {
             ? '`false`'
             : `a value of class \`${MessageText.contentOf(value.className)}\``;
 
-          return `The \`builtIn\` of ${where} must be \`true\`; got ${got}.`;
+          return `the \`builtIn\` of ${where} must be \`true\`; got ${got}.`;
         }
       } else if (key === 'name') {
         if (!(value instanceof FabricSymbol)) {
-          return `The \`name\` of ${where} must be a \`Symbol\`; got a`
+          return `the \`name\` of ${where} must be a \`Symbol\`; got a`
             + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
         }
       } else {
         // `span`, the only other.
         if (!(value instanceof FabricRecord)) {
-          return `The \`span\` of ${where} must be a \`Record\`; got a`
+          return `the \`span\` of ${where} must be a \`Record\`; got a`
             + ` value of class \`${MessageText.contentOf(value.className)}\`.`;
         }
 
@@ -497,7 +496,7 @@ export class FabricError extends FabricObject {
           (k) => FabricError.#SPAN_FIELD_CLASSES.has(k));
 
         if (unknownFields !== null) {
-          return `The \`span\` of ${where} has ${unknownFields}.`;
+          return `the \`span\` of ${where} has ${unknownFields}.`;
         }
 
         for (const [field, fieldValue] of value.entries()) {
@@ -506,7 +505,7 @@ export class FabricError extends FabricObject {
           if (fieldValue.className !== cls) {
             const article = (cls === 'Int') ? 'an' : 'a';
 
-            return `The \`${field}\` of the \`span\` of ${where} must be`
+            return `the \`${field}\` of the \`span\` of ${where} must be`
               + ` ${article} \`${cls}\`; got a value of class`
               + ` \`${MessageText.contentOf(fieldValue.className)}\`.`;
           }
@@ -516,7 +515,7 @@ export class FabricError extends FabricObject {
       }
     }
 
-    return hasSpan ? null : `${Where} has no \`span\`.`;
+    return hasSpan ? null : `${where} has no \`span\`.`;
   }
 
   /**

@@ -16,14 +16,14 @@
 $ flan --eval 'stdout.printStr("x", zz: 1, style: 5, yy: 2)'
 --
 stderr:
-(program):1:1-44: Method `.printStr()` takes no keyword arguments `yy` and `zz`.
+(program):1:1-44: Method `.printStr()` does not take the keyword arguments `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'import { exact } from core:guards; exact(1, zz: 1, name: 5, yy: 2)'
 --
 stderr:
-(program):1:36-66: Function `exact` takes no keyword arguments `yy` and `zz`.
+(program):1:36-66: Function `exact` does not take the keyword arguments `yy` and `zz`.
 --
 exit 1
 
@@ -33,21 +33,21 @@ exit 1
 $ flan --eval '`${1, zz: 1, minWidth: "x", yy: 2}`'
 --
 stderr:
-(program):1:1-35: Template hole 1: a hole without a directive takes no keyword arguments `yy` and `zz`.
+(program):1:1-35: Template hole 1: a hole without a directive does not take the keyword arguments `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval '`${1, array: 5, zz: 1}`'
 --
 stderr:
-(program):1:1-23: Template hole 1: a hole without a directive takes no keyword argument `zz`.
+(program):1:1-23: Template hole 1: a hole without a directive does not take the keyword argument `zz`.
 --
 exit 1
 
 $ flan --eval '`$fval1{1, layout: 5, minWidth: "x", zz: 1}`'
 --
 stderr:
-(program):1:1-44: Template hole 1: directive `fval1` takes no keyword argument `zz`.
+(program):1:1-44: Template hole 1: directive `fval1` does not take the keyword argument `zz`.
 --
 exit 1
 
@@ -213,7 +213,7 @@ exit 2
 $ flan --eval '`${[1], array: { zz: 1, sep: 5, close: 5, yy: 2 }}`'
 --
 stderr:
-(program):1:1-51: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `yy` and `zz`.
+(program):1:1-51: Cannot use keyword argument `array`: it has unknown keys, `yy` and `zz`.
 --
 exit 1
 
@@ -223,7 +223,7 @@ exit 1
 $ flan --eval 'import { exact } from core:guards; exact(1, span: { zz: 1, length: "x", yy: 2 })'
 --
 stderr:
-(program):1:36-80: Keyword argument `span` must be a span record: It has unknown keys, `yy` and `zz`.
+(program):1:36-80: Cannot use keyword argument `span`: it has unknown keys, `yy` and `zz`.
 --
 exit 1
 
@@ -234,28 +234,28 @@ exit 1
 $ flan --eval 'new Error(#my.Oops@1 {}, stack: [{ zz: 1, builtIn: 5, span: { xx: 1 }, yy: 2 }])'
 --
 stderr:
-(program):1:1-80: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has unknown keys, `yy` and `zz`.
+(program):1:1-80: Cannot use keyword argument `stack`: its element at index 0 has unknown keys, `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'new Error(#my.Oops@1 {}, stack: [{ span: { zz: 1, length: "x", yy: 2 } }])'
 --
 stderr:
-(program):1:1-74: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has unknown keys, `yy` and `zz`.
+(program):1:1-74: Cannot use keyword argument `stack`: the `span` of its element at index 0 has unknown keys, `yy` and `zz`.
 --
 exit 1
 
 $ flan --eval 'new Error(#my.Oops@1 {}, stack: [{ name: 5, span: {} }, { span: {}, zz: 1 }])'
 --
 stderr:
-(program):1:1-77: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `Int`.
+(program):1:1-77: Cannot use keyword argument `stack`: the `name` of its element at index 0 must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'throw { #my.Oops@1 {}, stack: [{ zz: 1, builtIn: 5 }] }'
 --
 stderr:
-(program):1:1-55: The `stack` of a `throw` must be an `array` of stack frames: Its element at index 0 has an unknown key, `zz`.
+(program):1:1-55: Cannot use the `stack` of a `throw`: its element at index 0 has an unknown key, `zz`.
 --
 exit 1
 

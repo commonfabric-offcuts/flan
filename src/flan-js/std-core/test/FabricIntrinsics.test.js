@@ -1097,7 +1097,7 @@ describe('FabricIntrinsics', () => {
       const vat = newVat();
 
       expect(() => evaluate(vat, '`${1, foo: 1}`')).toThrow(
-        'Template hole 1: a hole without a directive takes no keyword argument'
+        'Template hole 1: a hole without a directive does not take the keyword argument'
           + ' `foo`.');
       expect(() => evaluate(vat, '`${1, minWidth: -1}`')).toThrow(
         'Keyword argument `minWidth` must not be negative; got `-1`.');
@@ -1126,10 +1126,10 @@ describe('FabricIntrinsics', () => {
         'Template hole 1: directive `quote` needs a `String` or a `Char`; got a value of'
           + ' class `Int`.');
       expect(() => evaluate(vat, '`$quote{"x", layout: @compact}`')).toThrow(
-        'Template hole 1: directive `quote` takes no keyword argument'
+        'Template hole 1: directive `quote` does not take the keyword argument'
           + ' `layout`.');
       expect(() => evaluate(vat, '`$fval1{1, incrementalWrites: true}`'))
-        .toThrow('Template hole 1: directive `fval1` takes no keyword argument'
+        .toThrow('Template hole 1: directive `fval1` does not take the keyword argument'
           + ' `incrementalWrites`.');
       expect(() => evaluate(vat, '`$json{1}`')).toThrow(
         'Cannot write a value of class `Int` as JSON.');
@@ -1166,8 +1166,7 @@ describe('FabricIntrinsics', () => {
 
     test('rejects an `array` which is not as it must be', () => {
       const vat  = newVat();
-      const must = 'Keyword argument `array` must be a record of how to'
-        + ' render an array: ';
+      const cannot = 'Cannot use keyword argument `array`: ';
 
       expect(() => evaluate(vat, '`${1, array: { sep: "," }}`')).toThrow(
         'Template hole 1: keyword `array` needs an `Array`; got a value of'
@@ -1183,15 +1182,15 @@ describe('FabricIntrinsics', () => {
         'Keyword argument `array` must be a `Record`; got a value of class'
           + ' `Int`.');
       expect(() => evaluate(vat, '`${[1], array: {}}`'))
-        .toThrow(`${must}It has no \`sep\`.`);
+        .toThrow(`${cannot}it has no \`sep\`.`);
       expect(() => evaluate(vat, '`${[1], array: { open: 1, sep: "," }}`'))
-        .toThrow(`${must}Its \`open\` must be a \`String\`; got a value of`
+        .toThrow(`${cannot}its \`open\` must be a \`String\`; got a value of`
           + ' class `Int`.');
       expect(() => evaluate(vat, '`${[1], array: { map: 1, sep: "," }}`'))
-        .toThrow(`${must}Its \`map\` must be callable; got a value of class`
+        .toThrow(`${cannot}its \`map\` must be callable; got a value of class`
           + ' `Int`.');
       expect(() => evaluate(vat, '`${[1], array: { x: 1, sep: "," }}`'))
-        .toThrow(`${must}It has an unknown key, \`x\`.`);
+        .toThrow(`${cannot}it has an unknown key, \`x\`.`);
     });
 
     test('rejects text longer than a string may be, before making it', () => {

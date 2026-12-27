@@ -232,14 +232,14 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.parse("1", toEnd: true)'
 --
 stderr:
-(program):1:41-69: Method `.parse()` takes no keyword argument `toEnd`.
+(program):1:41-69: Method `.parse()` does not take the keyword argument `toEnd`.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.parse("1", split: @nullTerminated)'
 --
 stderr:
-(program):1:42-82: Method `.parse()` takes no keyword argument `split`.
+(program):1:42-82: Method `.parse()` does not take the keyword argument `split`.
 --
 exit 1
 
@@ -259,7 +259,7 @@ exit 1
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse(5, zz: 1, form: 5, aa: 2)'
 --
 stderr:
-(program):1:44-83: Method `.parse()` takes no keyword arguments `aa` and `zz`.
+(program):1:44-83: Method `.parse()` does not take the keyword arguments `aa` and `zz`.
 --
 exit 1
 

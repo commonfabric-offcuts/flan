@@ -75,21 +75,21 @@ aaaaaaaaaaaa"|
 $ flan --eval 'debugger.inspect(1, palette: {})'
 --
 stderr:
-(program):1:1-32: Method `.inspect()` takes no keyword argument `palette`.
+(program):1:1-32: Method `.inspect()` does not take the keyword argument `palette`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspect(1, incrementalWrites: true)'
 --
 stderr:
-(program):1:1-44: Method `.inspect()` takes no keyword argument `incrementalWrites`.
+(program):1:1-44: Method `.inspect()` does not take the keyword argument `incrementalWrites`.
 --
 exit 1
 
 $ flan --eval 'debugger.inspect(1, prefixed: false)'
 --
 stderr:
-(program):1:1-36: Method `.inspect()` takes no keyword argument `prefixed`.
+(program):1:1-36: Method `.inspect()` does not take the keyword argument `prefixed`.
 --
 exit 1
 
@@ -103,7 +103,7 @@ exit 1
 $ flan --eval 'debugger.inspectTo(1, stdout, separator: ",")'
 --
 stderr:
-(program):1:1-45: Method `.inspectTo()` takes no keyword argument `separator`.
+(program):1:1-45: Method `.inspectTo()` does not take the keyword argument `separator`.
 --
 exit 1
 
@@ -176,7 +176,7 @@ true
 $ flan --eval 'debugger.format.write(stdout, 1, separator: ",")'
 --
 stderr:
-(program):1:1-48: Method `.write()` takes no keyword argument `separator`.
+(program):1:1-48: Method `.write()` does not take the keyword argument `separator`.
 --
 exit 1
 

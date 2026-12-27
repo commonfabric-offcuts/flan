@@ -165,6 +165,6 @@ exit 1
 $ flan --eval 'class A { constructor() { } }; new A(k: 1)'
 --
 stderr:
-(program):1:32-42: Method `."op new"()` takes no keyword argument `k`.
+(program):1:32-42: Method `."op new"()` does not take the keyword argument `k`.
 --
 exit 1

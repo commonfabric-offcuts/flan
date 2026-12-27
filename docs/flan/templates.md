@@ -260,7 +260,7 @@ $ flan
 > `${[1, hole, 3], array: { sep: "," }}`
 (entry #9):1:1-38: Template hole 1: keyword `array` needs an `array` with no holes; index 1 is a hole.
 > `${[1], array: { lastSep: "," }}`
-(entry #10):1:1-33: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+(entry #10):1:1-33: Cannot use keyword argument `array`: it has no `sep`.
 ```
 
 ## Errors

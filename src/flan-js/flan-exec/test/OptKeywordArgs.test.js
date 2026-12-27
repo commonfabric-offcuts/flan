@@ -128,7 +128,7 @@ describe('calls with optional keyword arguments', () => {
     ${'g(j: ?1, k: v())'}                    | ${'@47+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'g(k: ?{}[@a].class)'}                 | ${'@48+12: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'g(k: ?(1 + "a"))'}                    | ${'@49+7: Cannot add a value of class `Int` and one of class `String`.'}
-    ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@63+19: Function `h` takes no keyword arguments `aa` and `zz`.'}
+    ${'fn h(x) => x; h(1, zz: ?2, aa: 3)'}   | ${'@63+19: Function `h` does not take the keyword arguments `aa` and `zz`.'}
     ${'[1].locate(1, from: ?"x")'}           | ${'@49+25: Keyword argument `from` must be an `Int`; got a value of class `String`.'}
   `('reports errors as before: $text', ({ text, message }) => {
     expect(messageOf(`${errorPreludeFor(text)}${text}`))
