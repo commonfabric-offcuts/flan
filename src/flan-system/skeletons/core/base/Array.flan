@@ -10,8 +10,8 @@ const Converted = union(String, Blob, Record)
 const Ints      = arrayOf(Int)
 
 ---
-What can be called: a value with the method `op ()`. No class or union of them
-is that, so this is a type which is described.
+Anything which can be called: a value with the method `op ()`. No class or union
+of classes states that, so the type is given only by this description.
 ---
 const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 
@@ -44,9 +44,9 @@ is before it.
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare two arrays as equality and the order do, elements and all: two arrays of
-different lengths are not equal, and the shorter of two of which one is the
-beginning of the other is before it.
+compare two arrays, their elements included, just as equality and the order do.
+So two arrays of different lengths are not equal, and an array which is the
+beginning of another is before it.
 
 An array corresponds to the plain array of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model
@@ -131,29 +131,28 @@ spread  ::= "..." expression
 indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
 ```
 
-* An element may be any expression, `[1, it, it.length]`, which takes
-  a value of any type.
-* The count of a hole run may be any expression, `[hole * n]`, which takes an
-  `int` of at least 0 (a number written with no parentheses must be at least 1),
-  up to the most an array holds. Any other result is a runtime error, that of
-  the intrinsics object's `emptyArray()` (see below):
-  `` Argument 1 of `.emptyArray()` must be an `Int`; got a value of class
-  `String`. ``
-* An element may be a spread entry, `[...it, 1]`, which takes an
-  `array` and stands for its elements and its holes, in order, as they are:
-  a hole stays a hole, and is neither dropped nor made a value. So
-  `[...[1, hole, 2], 3]` is `[1, hole, 2, 3]`, `[...[hole * 3]]` is
-  `[hole * 3]`, and holes that come together from either side of a spread
-  entry are one run, as adjacent holes always are: `[hole, ...[hole], hole]`
-  is `[hole * 3]`. A value of another class is converted to an array by
-  [`as`](../../../../../docs/flan/operators.md#spreads-and-as) first, the
-  spread's own conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so
-  `[..."ab"]` is `[#char("a"), #char("b")]`; one which does not convert is that
-  runtime error, located at the spread's expression:
+* An element may be any expression, `[1, it, it.length]`, with a value of any
+  type.
+* The count of a hole run may be any expression, `[hole * n]`, whose value is an
+  `int` from 0 through the most elements an array may have. (A number written
+  with no parentheses must be at least 1.) Any other result is a runtime error,
+  that of the intrinsics object's `emptyArray()` (see below): `` Argument 1 of
+  `.emptyArray()` must be an `Int`; got a value of class `String`. ``
+* An element may be a spread entry, `[...it, 1]`, whose expression has an
+  `array` as its value. The entry adds that array's elements and holes, in
+  order, and a hole stays a hole. So `[...[1, hole, 2], 3]` is
+  `[1, hole, 2, 3]`, and `[...[hole * 3]]` is `[hole * 3]`. Holes that come
+  together from either side of a spread entry are one run, as adjacent holes
+  always are: `[hole, ...[hole], hole]` is `[hole * 3]`. A value of another
+  class is first converted to an array by
+  [`as`](../../../../../docs/flan/operators.md#spreads-and-as) (the call is
+  `intrinsics."infix as"(x, intrinsics.Array)`), so `[..."ab"]` is
+  `[#char("a"), #char("b")]`. A value which does not convert is a runtime error,
+  located at the spread's expression:
   ``Cannot convert a value of class `Int` to class `Array`.``
-* An element may be an optional element, `[1, ?x]`, which is the element
-  where its operand produces a value, and no element at all, not a hole,
-  where it produces `void`: `[1, ?void, 2]` is `[1, 2]`.
+* An element may be an optional element, `[1, ?x]`. If its operand produces a
+  value, that is the element. If it produces `void`, the array has no element
+  for it, and no hole either: `[1, ?void, 2]` is `[1, 2]`.
 * The literal may end with indexed entries, each an index (an `int`
   literal, not negative, or an expression in parentheses) and the value to
   set there, after everything else: `[...xs, 0: @first, (n): @last]`. An
@@ -161,36 +160,35 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   two entries of the same index wins; <code><i>index</i>: hole</code> puts a
   hole at the index; and an entry with an optional value `(i): ?x` whose
   operand produces `void` is omitted, as an optional entry of a record is.
-  They are calls of
-  [`.with()`](#with) and [`.without()`](#without), so a computed index of the
-  wrong class, or a negative one, is their runtime error.
-* A count, an index, or a spread's operand which is a literal, and is nothing
-  which its place takes, is a [syntax
-  error](../../../../../docs/flan/expressions.md#expressions): `[hole * "a"]`,
-  `[("a"): 1]`, `[...3]`.
+  Indexed entries are calls of [`.with()`](#with) and [`.without()`](#without),
+  so a computed index which is of the wrong class, or is negative, is a runtime
+  error of those methods.
+* A count, an index, or a spread's operand is a [syntax
+  error](../../../../../docs/flan/expressions.md#expressions) if it is a literal
+  which is not valid there: `[hole * "a"]`, `[("a"): 1]`, `[...3]`.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
-* In an array, `void` is no hole: it is an expression, which produces no
-  value, so as an element it is an error.
+* The word `void` does not make a hole. It is an expression which produces no
+  value, so it is an error as an element.
 * An array can also be made by a method call: the intrinsics object's
   [`array()`](./Intrinsics.flan#array-1) makes a dense array of its arguments,
   `intrinsics.array(1, it)`, and its
   [`emptyArray()`](./Intrinsics.flan#emptyarray) an array of holes of a computed
   length, `intrinsics.emptyArray(n)`.
-* An array literal with an expression in it means exactly such calls. One of
-  elements alone is a call of `intrinsics.array()`: `[1, it]` is
-  `intrinsics.array(1, it)`. Any other is a call of `.concat()` on the empty
-  array, with the array which each stretch of elements makes, the hole runs
-  (those counted by an expression being calls of `intrinsics.emptyArray()`),
-  and the spreads' operands; and then the indexed entries are set by
-  `.with()` (a stretch of them with values) and `.without()` (a stretch of
-  them with `hole`), an optional value being a call of `.with()` of its own.
-  So `[1, it, ...xs, hole * n]` is
-  `[].concat(intrinsics.array(1, it), xs, intrinsics.emptyArray(n))`, and its
-  runtime errors are those methods', each located at the text which its call
-  stands for. [Flan AST
-  types](../../../../../docs/flan/ast/from-text.md#arrays) gives the
-  details.
+* An array literal with an expression in it is defined as such calls. If it has
+  only elements, it is a call of `intrinsics.array()`: `[1, it]` is
+  `intrinsics.array(1, it)`. Otherwise, it is a call of `.concat()` on the empty
+  array. The arguments are an array of each stretch of elements, each run of
+  holes (a call of `intrinsics.emptyArray()`, if an expression counts it), and
+  the operand of each spread, in the order of the text. Then the indexed entries
+  are set, by a call of `.with()` for each stretch of them with values, and one
+  of `.without()` for each stretch of them with `hole`. An entry with an
+  optional value has a call of `.with()` of its own. So
+  `[1, it, ...xs, hole * n]` is
+  `[].concat(intrinsics.array(1, it), xs, intrinsics.emptyArray(n))`. A runtime
+  error of one of those methods is located at the text which its call stands
+  for. [Flan AST types](../../../../../docs/flan/ast/from-text.md#arrays) gives
+  the details.
 
 ```console
 $ flan
@@ -270,15 +268,16 @@ copies](../../../../../docs/flan/shared-methods.md#changed-copies) (`with`,
 `without`, and `overlay`), the [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest), and the
-[slices](../../../../../docs/flan/shared-methods.md#slices), whose rules
-are in the overview of the data model. A search compares elements by the data
-model's equality, so a value of another type is simply unequal (the `int` `1` is
-not found looking for the string `"1"`); a hole matches nothing, and a sequence
-to look for may not have holes.
+[slices](../../../../../docs/flan/shared-methods.md#slices). Those sections of
+the manual have their rules. A search compares elements by the data model's
+equality, so a value of another type is simply unequal (the `int` `1` is not
+found looking for the string `"1"`); a hole matches nothing, and a sequence to
+look for may not have holes.
 
-A method which makes an array of this one keeps its holes as holes, but for
-`.filter()`, whose result has none. A result longer than an array may be (see
-[limits](../../../../../docs/limits.md#arrays-blobs-and-integers)) is an error.
+A method which makes a new array from this one keeps its holes, except for
+`.filter()`, whose result has none. A result which is longer than an array may
+be (see [limits](../../../../../docs/limits.md#arrays-blobs-and-integers)) is an
+error.
 
 ## References
 
@@ -338,8 +337,8 @@ export final class Array extends Value {
       this converts nothing.
   * returns: This array's elements and holes, followed by those of each other
     one, in order. A hole stays a hole. An element which is itself an array is
-    not flattened. Where just one of the arrays, this one among them, is not
-    empty, it is that array itself, and where none is, this one.
+    not flattened. If only one of the arrays, counting this one, is not empty,
+    the result is that array itself. If all of them are empty, it is this one.
   ---
   public concat(unused ...arrays :: Arrays) :: Array {
     throw #core.DocSkeleton@1 {}
@@ -378,7 +377,7 @@ export final class Array extends Value {
 
   * args:
     * array: The other array, which may not have holes.
-  * returns: Whether it does, which is always so of `[]`.
+  * returns: Whether it does, which is always `true` for `[]`.
   ---
   public endsWithSeq(unused array :: Array) :: Boolean {
     throw #core.DocSkeleton@1 {}
@@ -480,8 +479,8 @@ export final class Array extends Value {
   * args:
     * item: The value. One of another type than an element is simply not equal
       to it.
-    * from: The index to start from, not negative; by default, `0`. One past the
-      length is the length.
+    * from: The index to start from, not negative; by default, `0`. One which is
+      greater than the length is taken as the length.
   * returns: The index of the first such element at or after `from`, or `void`
     if there is none.
   ---
@@ -504,7 +503,7 @@ export final class Array extends Value {
     * item: The value. One of another type than an element is simply not equal
       to it.
     * from: The index to search backward from, not negative; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The index of the last such element at or before `from`, or `void`
     if there is none.
   ---
@@ -528,7 +527,7 @@ export final class Array extends Value {
     * array: The array to find, which may not have holes. An empty one is found
       at `from`.
     * from: The index to search backward from, not negative; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The index at which the last occurrence starts, of those which start
     at or before `from`, or `void` if there is none.
   ---
@@ -551,8 +550,8 @@ export final class Array extends Value {
   * args:
     * array: The array to find, which may not have holes. An empty one is found
       at `from`.
-    * from: The index to start from, not negative; by default, `0`. One past the
-      length is the length.
+    * from: The index to start from, not negative; by default, `0`. One which is
+      greater than the length is taken as the length.
   * returns: The index at which the first occurrence starts, of those which
     start at or after `from`, or `void` if there is none.
   ---
@@ -632,7 +631,8 @@ export final class Array extends Value {
     * start: The index to start at, not negative. At or past the length, the
       slice is empty.
     * end: The index after the slice's last one, not less than `start`; by
-      default, the length. One past the length is the length.
+      default, the length. One which is greater than the length is taken as the
+      length.
   * returns: The array of the elements and holes from `start` up to, but not
     including, `end`, indexed from `0`. A slice of the whole array is the array
     itself.
@@ -664,7 +664,7 @@ export final class Array extends Value {
     * start: The index to start at, not negative. At or past the length, the
       slice is empty.
     * end: The index of the slice's last element or hole, not less than `start`;
-      by default, the last of the array. One past that is the same.
+      by default, the last of the array. One which is greater is taken as that.
   * returns: The array of the elements and holes from `start` through `end`,
     indexed from `0`. A slice of the whole array is the array itself.
   ---
@@ -709,8 +709,8 @@ export final class Array extends Value {
     * target: The class to convert to.
   * returns: Where `target` is `String`, the elements, joined. Where it is
     `Blob`, the elements as bytes. Where it is `Record`, a record of the
-    properties which the elements describe. Otherwise `void`, which is no
-    answer.
+    properties which the elements describe. Otherwise `void`, since there is no
+    conversion.
   ---
   public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}
@@ -718,7 +718,7 @@ export final class Array extends Value {
 
   ---
   Makes an array with the elements of others laid over this one's, each at its
-  own index. A hole lays nothing.
+  own index. A hole in one of the others replaces nothing.
 
   ```console
   $ flan
@@ -735,9 +735,9 @@ export final class Array extends Value {
     * arrays: The arrays to lay over this one, any number of them, in order.
       Where two have an element at one index, the later one's is in the result.
   * returns: The array, which is as long as the longest of this one and the
-    others. Where it is equal to this one, it is this array itself, and where
-    just one of the arrays, this one among them, has elements and the result is
-    equal to it, it is that array itself. The manual's section on [changed
+    others. If it is equal to this one, it is this array itself. If only one of
+    the arrays, counting this one, has elements, and the result is equal to that
+    one, it is that array itself. The manual's section on [changed
     copies](../../../../../docs/flan/shared-methods.md#changed-copies) has
     how it compares the elements.
   ---
@@ -788,7 +788,7 @@ export final class Array extends Value {
 
   * args:
     * array: The other array, which may not have holes.
-  * returns: Whether it does, which is always so of `[]`.
+  * returns: Whether it does, which is always `true` for `[]`.
   ---
   public startsWithSeq(unused array :: Array) :: Boolean {
     throw #core.DocSkeleton@1 {}

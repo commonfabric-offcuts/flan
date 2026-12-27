@@ -2,7 +2,7 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-What ends the evaluation of a block early.
+An object which ends the evaluation of a block early.
 
 Each evaluation of a
 [`block`](../../../../../docs/flan/blocks.md#named-blocks-and-break) makes a new
@@ -15,15 +15,13 @@ function that uses `return` are made of have breakers too, which a plain
 ## Overview and semantics
 
 A breaker is an [object](./Object.flan), and has
-what every object has. The one which each evaluation of a `block` makes takes
-the next `iota` sequence number of its
-[vat](../../../../../docs/flan/vats.md), as any object a
-program makes does, if the program can reach it: if it refers to the breaker
-somewhere in the `block` other than to call its `break`, as `breaker k` does
-(and `break k`, `return`, `break`, and `continue` do not). A breaker which
-nothing can observe takes no
-[number](./Iota.flan#as-a-program-runs), and an
-implementation need not make it.
+what every object has. The breaker of a `block`'s evaluation takes the next
+`iota` sequence number of its [vat](../../../../../docs/flan/vats.md), as any
+object a program makes does, if the program refers to it somewhere in the
+`block` other than to call its `break`. `breaker k` does so, and `break k`,
+`return`, `break`, and `continue` do not. Without such a reference, nothing can
+observe the breaker. It then takes no [number](./Iota.flan#as-a-program-runs),
+and an implementation need not make it.
 
 A breaker is live while the `block` which made it is being evaluated, and
 finished once that `block` has produced its result, whether by a `break` or not.
@@ -49,15 +47,15 @@ program runs, but its `break` does more than leave a `block`: it ends the whole
 program at once, from wherever it is called, and the context ends with an exit
 status.
 
-"At once" is as for an [error which ends the
+"At once" means the same as for an [error which ends the
 run](../../../../../docs/flan/errors.md#errors-which-end-the-run): no `catch`
-catches it, and no `finally` runs, so that nothing can call it off. The context
-then does what it does when the program ends otherwise: what was written stays
-written, and the files the program left open are closed. In a vat another vat
-made, the vat ends, and what called it gets `VatEnded` (see
-[vats](../../../../../docs/flan/vats.md#errors)). It is not in a vat's
-[grant](../../../../../docs/flan/grant.md#the-grant), and no context
-grants it: a vat's exit is its own.
+catches it, and no `finally` runs, so nothing can stop it. The context then does
+what it does when the program ends otherwise: what was written stays written,
+and the files the program left open are closed. In a vat another vat made, the
+vat ends, and what called it gets `VatEnded` (see
+[vats](../../../../../docs/flan/vats.md#errors)). The exit breaker is not in a
+vat's [grant](../../../../../docs/flan/grant.md#the-grant), and no context
+grants it: each vat has only its own.
 
 A program which wants each `finally` on the way out to run leaves its blocks
 first, with a breaker of its own, and then exits:

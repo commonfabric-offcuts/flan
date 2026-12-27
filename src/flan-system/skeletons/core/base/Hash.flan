@@ -36,8 +36,8 @@ when their algorithm tags are equal and their payloads are equal.
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare any two hashes, as they are equal and ordered. So two hashes of
-different algorithm tags are not equal, and comparing them is no error.
+compare any two hashes just as equality and the order do. So two hashes of
+different algorithm tags are not equal, and comparing them is not an error.
 
 Two hashes are [ordered](../../../../../docs/flan/comparing.md#order)
 by algorithm tag, and two of one tag by payload.
@@ -149,17 +149,19 @@ tag  ::= (component ".")* component ("@" version)? | string
   digits may be a
   [part](../../../../../docs/flan/expressions.md#expressions), and a `(`
   in either place is a syntax error.
-* The form <code>#hash[<i>tag</i>: <i>blob</i>]</code> takes an expression for
-  its payload, with no need of parentheses, which must give a
+* The form <code>#hash[<i>tag</i>: <i>blob</i>]</code> has an expression for its
+  payload, which needs no parentheses, and whose value must be a
   [`blob`](./Blob.flan): `#hash[fid1: b]`, `#hash[fid1: b[..!32]]`. Its tag is
   one as above, or a part, an expression in parentheses, as a pickle's tag may
-  be: `#hash[(h.tag): b]`. The part takes a [`symbol`](./Symbol.flan), whose
-  string is the tag, and any symbol will do. Whitespace and comments may come
-  between the word and the `[`, and between any two tokens in the brackets.
-* A payload which is a `blob` literal by itself, in parentheses or not, is just
-  that `blob`, and the hash then a value like one written with digits, if its
-  tag is no part: `#hash[fid1: #0x[0102]]` is the value `#0x[fid1: 0102]`.
-* Any other is a call of the [intrinsics object](./Intrinsics.flan)'s method
+  be: `#hash[(h.tag): b]`. The value of the part must be a
+  [`symbol`](./Symbol.flan), whose string is the tag, and any symbol is allowed.
+  Whitespace and comments may come between the word and the `[`, and between any
+  two tokens in the brackets.
+* If the payload is a `blob` literal by itself, in parentheses or not, and the
+  tag is not a part, the hash is a value like one written with digits:
+  `#hash[fid1: #0x[0102]]` is the value `#0x[fid1: 0102]`.
+* Any other `#hash[...]` is a call of the [intrinsics
+  object](./Intrinsics.flan)'s method
   [`.hashFrom()`](./Intrinsics.flan#hashfrom) with its tag and its payload:
   `#hash[fid1: b]` means `intrinsics.hashFrom(@fid1, b)`, but with the
   intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax). So
@@ -167,9 +169,9 @@ tag  ::= (component ".")* component ("@" version)? | string
   located as a call's: at the whole form. A tag or a payload which is a literal
   of another class is a [syntax
   error](../../../../../docs/flan/expressions.md#expressions).
-* FVAL1 does not take this form, and nothing writes a hash in it. The word
-  `hash` begins it only where it is the whole of what follows the `#`:
-  `#hash@1(1)` and `#"hash"(1)` are pickles.
+* FVAL1 does not take this form, and nothing writes a hash in it. A `#` begins
+  this form only when the whole word after it is `hash`: `#hash@1(1)` and
+  `#"hash"(1)` are pickles.
 
 ```console
 $ flan

@@ -21,9 +21,9 @@ one with `as Char`. The elements of a `string` are `char`s: `"abc"[0]` is
 
 A `char` is one Unicode code point, from `0` through `0x10ffff`. Any of them is
 allowed, _including half of a surrogate pair_ (`0xd800` through `0xdfff`), as in
-a [`string`](./String.flan). What a reader takes for one character may be
-several code points, such as a letter and the combining accent after it, and
-that is no `char`.
+a [`string`](./String.flan). What a person sees as one character may be several
+code points, such as a letter and the combining accent after it, and those are
+not one `char`.
 
 A `char` is neither the `string` of just that code point nor the `int` which is
 its number: `#char("a")`, `"a"`, and `97` are different values, of three types.
@@ -40,9 +40,9 @@ The data model of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project has no such type. So
 [FVJ1](../../../../../docs/formats/fvj1.md#writing), whose values are those of
 that model, has no form for a `char`, and writing one is an error, as it is in
-[JSON](../../../../../docs/formats/json.md#writing). The hash of one by
-[`fid1`](../../../../../docs/formats/hashing.md#chars) is of a form which is
-this project's own.
+[JSON](../../../../../docs/formats/json.md#writing). The
+[`fid1`](../../../../../docs/formats/hashing.md#chars) hash of one uses a form
+which this project defines, and `labs` does not.
 
 ```console
 $ flan
@@ -200,9 +200,10 @@ ones on this page, which are what the operators
 [`+` and `-`](../../../../../docs/flan/operators.md#arithmetic-operators) and
 the [coercion
 operator](../../../../../docs/flan/operators.md#the-coercion-operator-as) call.
-The first two count along the code points: the `char` is what is moved, and an
-`int` is by how far, so an `int` is never first. There is no other arithmetic on
-a `char`, and it has no `.length` or bracket form.
+The first two count along the code points. With a `char` and an `int`, the
+`char` is what is moved, and the `int` is how far to move it, so the `char` must
+be the first operand. There is no other arithmetic on a `char`, and it has no
+`.length` or bracket form.
 
 ## References
 
@@ -287,7 +288,7 @@ export final class Char extends Value {
     * target: The class to convert to.
   * returns: Where `target` is `Int`, the number; where it is `String` or
     `Symbol`, the `string` or the `symbol` of just that code point. Otherwise
-    `void`, which is no answer.
+    `void`, since there is no conversion.
   ---
   public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}

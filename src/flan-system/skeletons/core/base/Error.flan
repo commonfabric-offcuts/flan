@@ -51,33 +51,32 @@ made by the vat which it is made in, when it is made.
 
 * By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
   <i>s</i>)</code>](../../../../../docs/flan/expressions.md#construction-new), a
-  call of the [constructor](#constructor). It captures the stack at the `new`
-  unless given one, its first frame the `new` itself. A wrong argument is a
-  catchable error, as any method's is.
+  call of the [constructor](#constructor). Unless it is given a stack, it
+  captures one at the `new`, whose first frame is the `new` itself. A wrong
+  argument is a catchable error, as any method's is.
 * By a `throw` of a pickle, or the braced <code>throw { <i>problem</i>, cause:
   <i>c</i>, stack: <i>s</i> }</code>, which is the same construction:
-  <code>throw <i>pickle</i></code> makes what <code>throw new
-  Error(<i>pickle</i>)</code> would, made at the `throw`, and the braced form
-  what <code>throw new Error(<i>problem</i>, cause: <i>c</i>, stack:
-  <i>s</i>)</code> would, so its stack is captured at the `throw` unless given
-  one. An error made with `new` and thrown later keeps the stack of its `new`.
+  <code>throw <i>pickle</i></code> makes the same error as
+  <code>throw new Error(<i>pickle</i>)</code> does, and the braced form the same
+  as <code>throw new Error(<i>problem</i>, cause: <i>c</i>, stack:
+  <i>s</i>)</code> does. The stack is captured at the `throw`, unless one is
+  given. An error made with `new` and thrown later keeps the stack of its `new`.
 * By the system, for its own errors which a program can catch: the errors of
   values and calls (an index of the wrong class, a wrong argument, and so on),
   and those of arithmetic, comparison, conversion and coercion, and templates
   (division by zero, operands of different classes, an `as` that cannot convert,
   and so on); and those of options, streams and files, the data formats'
   writing, and hashing (a value JSON cannot write, a closed stream, a file which
-  cannot be opened, and so on); and a syntax error which a call raises as the
-  program runs, as a data format's `parse` or `read` does
+  cannot be opened, and so on); and a syntax error which a call raises at run
+  time, as a data format's `parse` or `read` does
   (`core.problem.NotWellFormed@1`; the [errors
   catalog](../../../../../docs/flan/errors.md#runtime-errors) names each one's
   problem). Its stack is captured as it leaves the function it arose in, or at
   the `try` it reaches first, so its first frame is where it arose, which may be
   in the built-in method which found it.
-* By its crossing into another
-  [vat](../../../../../docs/flan/vats.md#what-crosses): an error of
-  one vat is made again in each vat it crosses into, once, of the same problem
-  and stack.
+* By crossing into another [vat](../../../../../docs/flan/vats.md#what-crosses):
+  an error of one vat is made again, once, in each vat it crosses into, with the
+  same problem and stack.
 * Never for an error past one of the implementation's limits: that ends the run,
   and no `Error` is made of it (see [errors past the
   limits](../../../../../docs/flan/errors.md#errors-which-end-the-run)).
@@ -110,8 +109,8 @@ export final class Error extends Object {
   Makes an error, without throwing it. Its stack is captured here, unless one is
   given, and its first frame is the `new` itself. Capturing one takes time in
   proportion to how deep the calls are. Where more than one thing is wrong with
-  the keyword arguments, or with a frame of the `stack`, what is reported is as
-  for [any other
+  the keyword arguments, or with a frame of the `stack`, the error which is
+  reported is chosen as for [any other
   method](../../../../../docs/flan/functions.md#unknown-keywords-and-keys).
 
   ```console
@@ -175,12 +174,13 @@ export final class Error extends Object {
     and absent for any other. The `span` of such a frame may be only the import
     source which declares the method or function, as its `path`.
 
-  What has a frame is stated with [`try` and
-  `throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw).
+  The manual's section on [`try` and
+  `throw`](../../../../../docs/flan/try-and-throw.md#errors-as-values-try-and-throw)
+  states what has a frame.
 
-  An error made with a stack, given to `new` or in a braced `throw`, has that
-  array, so an empty one if it was made with `stack: []`. Each read of it gives
-  the [same value](../../../../../docs/flan/comparing.md#the-same-value).
+  If the error was made with a stack, given to `new` or in a braced `throw`,
+  this is that array, which is empty for `stack: []`. Each read of it gives the
+  [same value](../../../../../docs/flan/comparing.md#the-same-value).
 
   ```console
   $ flan

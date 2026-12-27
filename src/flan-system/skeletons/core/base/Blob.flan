@@ -8,8 +8,8 @@ const Blobs = arrayOf(Blob)
 const Ints  = arrayOf(Int)
 
 ---
-What can be called: a value with the method `op ()`. No class or union of them
-is that, so this is a type which is described.
+Anything which can be called: a value with the method `op ()`. No class or union
+of classes states that, so the type is given only by this description.
 ---
 const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 
@@ -42,7 +42,7 @@ another is before it.
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare any two `blob`s, as they are equal and ordered.
+compare any two `blob`s just as equality and the order do.
 
 ## FVAL1 syntax
 
@@ -57,22 +57,21 @@ base64Digit ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9" | "-" | "_"
 A `blob` is written as a `#`, a **base**, and the digits of the bytes in that
 base, in brackets: `#0x[01ab]` in hex, and `#base64[AQID]` in base64. A
 [`hash`](./Hash.flan) is written in the same form, with its tag and a `:` before
-the digits, and these rules for the base and the digits are a hash's too.
+the digits, and these rules for the base and the digits apply to a hash too.
 
 * The base is `0x` for hex or `base64` for base64, in lowercase, right after
   the `#` with no whitespace or comment between, as a pickle's tag follows
   its `#`. The hex base is the prefix of a hex
   [`int`](./Int.flan#fval1-syntax) literal; base64, for which number literals
   have no prefix, has a word instead.
-* A tag begins with a letter or `_`, so a `#` followed by a digit begins no
-  tag, and anything there other than the base `0x` is a syntax error,
-  reported as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and
+* A tag begins with a letter or `_`. So a digit after a `#` can only begin the
+  base `0x`, and anything else which begins with a digit there is a syntax
+  error, reported as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and
   `#0b[01]` and `#0o[01]` are errors too.
-* The word `base64` begins a base only as itself: any other word after a `#`
-  (`#Base64`, `#base64s`, `#base64_x`, and `#base64@1` too) is a pickle's
-  tag. `#base64` followed by anything other than a `[` (after any whitespace
-  and comments) is a syntax error: `#base64(AQ)` is
-  ``Unexpected token `(`; expected `[`.``.
+* Only the exact word `base64` is a base: any other word after a `#` (`#Base64`,
+  `#base64s`, `#base64_x`, and `#base64@1` too) is a pickle's tag. `#base64`
+  followed by anything other than a `[` (after any whitespace and comments) is a
+  syntax error: `#base64(AQ)` is ``Unexpected token `(`; expected `[`.``.
 * Whitespace and comments between the base and the `[` are optional, as
   between a pickle's tag and its bracket: `#0x[01]` and `#0x [01]` are
   the same.
@@ -176,11 +175,11 @@ methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest), the [joining
 methods](../../../../../docs/flan/shared-methods.md#the-joining-methods)
 (`append` and `concat`), and the
-[slices](../../../../../docs/flan/shared-methods.md#slices) are those of
-the array-like types, whose overview gives the rules for a function's calls,
-`from:`, the clamping of a slice's ends, and the edge cases. An item to look for
-or to add that is not an `int` from 0 to 255, and a sequence that is not a
-`blob`, are errors.
+[slices](../../../../../docs/flan/shared-methods.md#slices) are those of the
+array-like types. Those sections of the manual have the rules for a function's
+calls, for `from:`, for the clamping of a slice's ends, and for the edge cases.
+An item to look for or to add that is not an `int` from 0 to 255, and a sequence
+that is not a `blob`, are errors.
 
 ## References
 
@@ -257,7 +256,7 @@ export final class Blob extends Value {
 
   * args:
     * blob: The other blob.
-  * returns: Whether it does, which is always so of `#0x[]`.
+  * returns: Whether it does, which is always `true` for `#0x[]`.
   ---
   public endsWithSeq(unused blob :: Blob) :: Boolean {
     throw #core.DocSkeleton@1 {}
@@ -334,8 +333,8 @@ export final class Blob extends Value {
 
   * args:
     * item: The byte, from `0` through `255`. Any other `int` is an error.
-    * from: The index to start from, not negative; by default, `0`. One past the
-      length is the length.
+    * from: The index to start from, not negative; by default, `0`. One which is
+      greater than the length is taken as the length.
   * returns: The index of the first occurrence at or after `from`, or `void` if
     there is none.
   ---
@@ -357,7 +356,7 @@ export final class Blob extends Value {
   * args:
     * item: The byte, from `0` through `255`. Any other `int` is an error.
     * from: The index to search backward from, not negative; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The index of the last occurrence at or before `from`, or `void` if
     there is none.
   ---
@@ -379,7 +378,7 @@ export final class Blob extends Value {
   * args:
     * blob: The blob to find. An empty one is found at `from`.
     * from: The index to search backward from, not negative; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The index at which the last occurrence starts, of those which start
     at or before `from`, or `void` if there is none.
   ---
@@ -400,8 +399,8 @@ export final class Blob extends Value {
 
   * args:
     * blob: The blob to find. An empty one is found at `from`.
-    * from: The index to start from, not negative; by default, `0`. One past the
-      length is the length.
+    * from: The index to start from, not negative; by default, `0`. One which is
+      greater than the length is taken as the length.
   * returns: The index at which the first occurrence starts, of those which
     start at or after `from`, or `void` if there is none.
   ---
@@ -466,7 +465,7 @@ export final class Blob extends Value {
     * start: The index of the slice's first byte, not negative. At or past the
       length, the slice is empty.
     * end: The index after its last one, not less than `start`; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The blob of the bytes from `start` up to, but not including, `end`.
     A slice of the whole blob is the blob itself.
   ---
@@ -491,7 +490,7 @@ export final class Blob extends Value {
     * start: The index of the slice's first byte, not negative. At or past the
       length, the slice is empty.
     * end: The index of its last one, not less than `start`; by default, the
-      last of the blob. One past that is the same.
+      last of the blob. One which is greater is taken as that.
   * returns: The blob of the bytes from `start` through `end`. A slice of the
     whole blob is the blob itself.
   ---
@@ -519,7 +518,7 @@ export final class Blob extends Value {
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the bytes, in order, each an `int`.
-    Otherwise `void`, which is no answer.
+    Otherwise `void`, since there is no conversion.
   ---
   public "op as"(unused target :: Class) :: ?Array {
     throw #core.DocSkeleton@1 {}
@@ -566,7 +565,7 @@ export final class Blob extends Value {
 
   * args:
     * blob: The other blob.
-  * returns: Whether it does, which is always so of `#0x[]`.
+  * returns: Whether it does, which is always `true` for `#0x[]`.
   ---
   public startsWithSeq(unused blob :: Blob) :: Boolean {
     throw #core.DocSkeleton@1 {}

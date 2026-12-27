@@ -22,10 +22,10 @@ form](../../../../../docs/formats/debug.md) **showing object state**: an object
 of a [class a program defines](../../../../../docs/flan/classes.md) with its
 state after it, a record of its instance variables, `#Point(2) { x: 3, y: 4 }`.
 The [`debug` data format](../dataFormats.flan#debug) of `core:dataFormats` never
-shows it: an object's state is its own, and a value which reveals it is a
-**capability**, one a vat is granted, not one which any program can import. So
-`debugger` is in a vat's grant only where its host grants it, and is meant only
-for code the vat trusts.
+shows it. An object's state is private, so a value which reveals it is a
+**capability**, which a vat has only if it is granted, and which no program can
+import. So `debugger` is in a vat's grant only where its host grants it, and is
+meant only for code the vat trusts.
 
 `fvi` and `flan` grant it to the program they run: that program is the user's
 own. A program embedding the library grants it to a vat by asking for it when it
@@ -45,8 +45,9 @@ Each method renders the value as [`debug`'s
 arguments](../dataFormats.flan#the-print-keyword-arguments)
 and [style keyword
 arguments](../dataFormats.flan#the-style-keyword-arguments)
-of that `.write()` which it takes, but showing the state of each object of a
-class a program defines. There is no method to read or parse that form.
+of that `.write()` which it takes. The difference is that it shows the state of
+each object of a class a program defines. There is no method to read or parse
+that form.
 
 ## References
 
@@ -129,9 +130,8 @@ export final class Debugger extends Object {
 
   ---
   Writes a value to a stream in the `debug` form, showing the state of objects,
-  and then a newline. Where the keyword arguments do not say how it is styled
-  and laid out, the stream's host does, as it does for a data format's
-  `.write()`.
+  and then a newline. Where the keyword arguments do not specify its style or
+  its layout, the stream's host does, as it does for a data format's `.write()`.
 
   ```console
   $ flan
