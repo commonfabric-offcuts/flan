@@ -345,7 +345,7 @@ impl<'a> Parser<'a> {
                 self.return_uses.pop();
                 self.decl_scopes.pop_scope();
                 let msg = if is_constructor {
-                    "Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`."
+                    "Cannot use a `=>` in place of a constructor's block: write `{ ... }`."
                 } else {
                     "Cannot give a result in this function."
                 };

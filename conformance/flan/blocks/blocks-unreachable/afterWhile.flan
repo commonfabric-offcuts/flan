@@ -6,6 +6,8 @@ fn f(x) {
     while (true) {
       if (x) { break }
     }
+
+    if (x) { return 1 }
   }
 
   return 3

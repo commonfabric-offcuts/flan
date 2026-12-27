@@ -9,8 +9,9 @@ is then, whoever has it written:
 
 * a Flan program, by the `palette` and the `width` of a data format's
   [`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments);
-* `flan` and `fvi`, where the program or the command line does not say, by what
-  they work out for [a terminal](../tools/terminal-output.md);
+* `flan` and `fvi`, by the settings which they determine for [a
+  terminal](../tools/terminal-output.md), where neither the program nor the
+  command line gives them;
 * a program which embeds the library, by the classes under "Printing" in [its
   README](../../src/flan-js/flan/README.md#the-public-api).
 
@@ -24,8 +25,8 @@ There are two settings, and either may be given without the other:
 With no palette, and an unlimited width, the text is the format's own, as the
 format's page has it. Both settings are used just as they are given: nothing
 here looks at where the text goes, and no color is changed to suit a terminal.
-Choosing a palette which suits one is for whoever gives it, and
-[`core:tty`](../../src/flan-system/core/tty.flan) has what that takes.
+Whoever gives a palette has to choose one which suits the terminal, and
+[`core:tty`](../../src/flan-system/core/tty.flan) has what is needed for that.
 
 ## Palettes
 
@@ -46,7 +47,7 @@ if it were not there.
 The style of a kind is worked out property by property: each property comes from
 the kind's own entry when that gives it, else from the `default` entry, else it
 is unset. A span with no property set is written bare. So `default` supplies
-whatever the kinds do not say for themselves, and `{ default: { background:
+whatever the kinds do not give themselves, and `{ default: { background:
 "white" }, string: { color: "green" } }` writes strings green on white. An empty
 style record, `{}`, gives nothing of its own, so a kind with one takes
 everything from `default`. Where `default` is itself empty, or is not there, a
@@ -73,8 +74,8 @@ A `color` or a `background` is exactly one color. Its form decides how it is
 Colors of different forms may be in one palette, and in one style. A palette for
 a terminal, as `core:tty` has them, may give a color [per
 depth](../../src/flan-system/core/tty.flan#colors-per-depth), as a record. That
-is not a color here: `resolvePalette()` makes of such a palette one which this
-page is about.
+is not a color here: `resolvePalette()` converts such a palette to one which has
+the form described on this page.
 
 ## The kinds of span
 
@@ -126,7 +127,7 @@ Three more are of the layout, and no value has them:
   where there is [a right margin](#the-right-margin).
 * `border`: The spaces of [the border](#the-border) around the whole text.
 * `continuation`: The `\` which ends a piece of a [wrapped](#wrapping) line that
-  goes on on the next.
+  continues on the next line.
 
 The `debug` form is laid out as FVAL is, so its spans are FVAL's: a tag FVAL1
 cannot carry, quoted or not, is a `type` span like any other tag. In its form

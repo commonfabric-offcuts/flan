@@ -139,7 +139,7 @@ site naming that source (and its license, where known). Each package's
 `README.md` lists its references: the specifications the code adheres to and the
 projects it draws on, including the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project and `lactoserv`. So does
-each manual page that rests on outside specifications.
+each manual page that relies on outside specifications.
 
 A package's References may also have a `### Possibly recalled` subsection. Each
 bullet there, tagged `POSSIBLY-RECALLED:`, names a passage of the package that
@@ -154,9 +154,9 @@ Code, comments, error messages, tests, and documentation describe and serve
 the project as it is. They do not argue with, guard against, explain, or
 commemorate what it used to be: a reader has the current system in front of
 them, and a check or a sentence that makes sense only against a superseded
-design costs them effort and tells them nothing about what is there. History
-has homes of its own: commit messages, pull request descriptions, and the
-historical records described below.
+design costs them effort and tells them nothing about what is there. The
+project's history is recorded elsewhere: in commit messages, pull request
+descriptions, and the historical records described below.
 
 Instances of the rule:
 
@@ -180,29 +180,28 @@ Instances of the rule:
 * Documentation is forward-looking: see "Live documentation" in the
   [documentation guidelines](../documentation-guidelines.md#live-documentation).
 
-Two things are not litigation. A historical record (the changelog's entry for
-a past release, a dated log) is left as it was written; see "Historical
-records" in the
-[documentation guidelines](../documentation-guidelines.md#historical-records).
-And a compatibility path the project deliberately supports is current
-behavior, documented as such.
+The rule does not apply to two things. A historical record (the changelog's
+entry for a past release, a dated log) is left as it was written; see
+"Historical records" in the [documentation
+guidelines](../documentation-guidelines.md#historical-records). And a
+compatibility path the project deliberately supports is current behavior,
+documented as such.
 
 For comments, the `labs` project's `docs/development/code-comment-style.md`
-("Not the code's own past") goes through the shapes this takes in more detail.
-Its check applies here too: search the added lines of a change for
-`before|used to|previously|no longer|formerly|the alternative|rather than the
-old`, and ask of each hit whether it describes the system in the file or one
-that is gone.
+("Not the code's own past") describes in more detail the forms this takes. Its
+check applies here too: search the added lines of a change for `before|used
+to|previously|no longer|formerly|the alternative|rather than the old`, and ask
+of each hit whether it describes the system in the file or one that is gone.
 
 ## `TODO` comments
 
-A `TODO` comment names the person on the hook for it,
-<code>TODO(<i>person</i>):</code>, and then states the fix and what it waits on,
-as a condition on the world: `TODO(danfuzz): Remove the portable decoder once
-every supported host decodes in fatal mode.` A `TODO` not written that way is a
-lint error: ESLint's `local/tagged-todo` rule checks the JavaScript, and
-`scripts/dev-lint` checks the Rust and the shell scripts the same way. The form
-and the advice on the text are those of the `labs` project's
+A `TODO` comment names the person responsible for it,
+<code>TODO(<i>person</i>):</code>, and then states the fix, and what has to
+become true before the fix can be made: `TODO(danfuzz): Remove the portable
+decoder once every supported host decodes in fatal mode.` A `TODO` not written
+that way is a lint error: ESLint's `local/tagged-todo` rule checks the
+JavaScript, and `scripts/dev-lint` checks the Rust and the shell scripts the
+same way. The form and the advice on the text are those of the `labs` project's
 `docs/development/code-comment-style.md` ("Not a rollout plan").
 
 ## Self-contained text
@@ -246,10 +245,10 @@ finds nothing.
   pickle's `tag`, a record's or a keyword argument's `key`, a `quant`'s
   `unit`, a command-line `option`, an import's `namespace`.
 * A function or method that makes a data value is named for the value, with
-  the bare type noun: `pickle(tag, payload)`, not `newPickle()`, since two
-  calls with the same arguments make equal values, nothing fresh. `new…` is
-  for operations that create identity (as `intrinsics.iota()` does). `…Of`
-  is for accessors, "the X of this" (`typeOf`), never for makers. `…From…`
+  the bare type noun: `pickle(tag, payload)`, not `newPickle()`, since two calls
+  with the same arguments make equal values. `new…` is for operations whose
+  every result has an identity of its own (as that of `intrinsics.iota()` does).
+  `…Of` is for accessors, "the X of this" (`typeOf`), never for makers. `…From…`
   names conversions (`fooFromBar()`), as in each language's own guidelines.
 * Whitespace is called "whitespace" in names, never "space"
   (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data
@@ -276,9 +275,10 @@ JavaScript's behavior is the starting default; see the priority
   defined by a transformation into it (see
   [desugaring](../../flan/desugaring.md)).
   New syntax is added the same way: as a stated rewrite into the core syntax,
-  documented as that rewrite, not as a new primitive. A form is core syntax
-  only where no rewrite can say what it means, as the `void` wrangler `??`
-  cannot be a call of a method of an operand which produces `void`.
+  documented as that rewrite, not as a new primitive. A form is core syntax only
+  where no rewrite can express its meaning. The `void` wrangler `??` is an
+  example: it cannot be rewritten as a call of a method of its operand, since an
+  operand which produces `void` has no methods.
 * **Evaluation order.** The parts of a form are evaluated in the order of the
   text, unless there is a compelling reason for another order, which the manual
   then states. A guard after a `::` is an example (see [when a guard is
@@ -308,41 +308,40 @@ JavaScript's behavior is the starting default; see the priority
   literal](../../flan/expressions.md#expressions), and the word `void` [where a
   value is required](../../flan/evaluation.md#producing-void). New syntax follows
   this rule.
-* **Binary operators.** An expression's operands are read with no binary
-  operator in them, and joined by one kind of operator (see
-  `#parseOperatorChain()` in `@this/flan-parse`'s `LanguageParser`), so that no
-  operator has a precedence with another by how the parser is written: a new
-  binary operator is added to the parser's list of them, and an expression
-  which mixes it with another is the syntax error it should be until a rule
-  for the pair is decided and stated in the manual. Operators come in
-  clusters: within a cluster they have precedence relationships, as
-  operators with a long-settled order among themselves do (the additive,
-  multiplicative, and exponentiation operators; boolean "and" and "or"),
-  and operators of different clusters are not mixed without parentheses.
-  The `void` wrangler `??` is a cluster by itself, and the comparison
-  operators are another, whose operators do not chain; `instanceof` is one
-  of them. `as` is a cluster by itself, and chains. A comparison may be an
-  operand of `&&` and `||` as it stands. The parser's table of binary operators gives each
-  its cluster, and for one defined as a call of a function, the function's
-  name.
-* **Prefix operators.** A prefix operator is part of an operand, not a
-  binary operator: where the parser would read an operand's `primary`, it
-  reads the operator and then a whole operand (see `#parsePrefixRest()` in
-  `@this/flan-parse`'s `LanguageParser`), so that the operator binds tighter
-  than every binary operator by the shape of the grammar, with no
-  precedence to state, and belongs to no cluster. The one rule beside a
-  binary operator: a prefix operator's form directly before a `??` is a
-  syntax error (`!a ?? b`, whose alternative could never be used), so that
-  the writer says which is meant with parentheses. A new prefix operator is
-  added to the parser's table of them, with the name of the method it calls
-  on its operand.
+* **Binary operators.** The parser reads an expression's operands with no binary
+  operator in them, joined by one kind of operator (see `#parseOperatorChain()`
+  in `@this/flan-parse`'s `LanguageParser`). So no operator gets a precedence
+  over another merely from how the parser is written. When a new binary operator
+  is added to the parser's list of them, an expression which mixes it with
+  another is a syntax error, as it should be until a rule for the pair is
+  decided and stated in the manual. Operators come in clusters: within a cluster
+  they have precedence relationships, as operators with a long-settled order
+  among themselves do (the additive, multiplicative, and exponentiation
+  operators; boolean "and" and "or"), and operators of different clusters are
+  not mixed without parentheses. The `void` wrangler `??` is a cluster by
+  itself, and the comparison operators are another, whose operators do not
+  chain; `instanceof` is one of them. `as` is a cluster by itself, and chains. A
+  comparison may be an operand of `&&` and `||` without parentheses. The
+  parser's table of binary operators gives each its cluster, and for one defined
+  as a call of a function, the function's name.
+* **Prefix operators.** A prefix operator is part of an operand, not a binary
+  operator. Where the parser would read an operand's `primary`, it reads the
+  operator and then a whole operand (see `#parsePrefixRest()` in
+  `@this/flan-parse`'s `LanguageParser`). So the grammar itself makes the
+  operator bind tighter than every binary operator: there is no precedence to
+  state, and the operator belongs to no cluster. There is one rule about a
+  prefix operator beside a binary one: a prefix operator's form directly before
+  a `??` is a syntax error (`!a ?? b`, whose alternative could never be used),
+  so that the writer has to show with parentheses which is meant. A new prefix
+  operator is added to the parser's table of them, with the name of the method
+  it calls on its operand.
 * **Lexical scoping.** Flan's variable scoping is lexical: a name refers to
-  the binding in scope where the name is written. A new binding form, and
-  the evaluator, are written to that: which binding a name has is decided by
-  the text (as the check of a program's unbound variables is, before anything
-  is evaluated), and an implementation which looks a name up in the
-  environment current at evaluation does so only where that environment
-  holds exactly the bindings in scope at that place in the text.
+  the binding in scope where the name is written. A new binding form, and the
+  evaluator, follow that rule: the text decides which binding a name has. (The
+  check for a program's unbound variables, for one, is made from the text,
+  before anything is evaluated.) An implementation may look a name up in the
+  environment which is current at evaluation only where that environment holds
+  exactly the bindings in scope at that place in the text.
 * **Line breaks.** The manual's rule for a
   [line break](../../formats/fval1/README.md#tokens-whitespace-and-comments)
   (`\n`, `\r`, or `\r\n`, each counting as one) applies wherever the project
@@ -352,14 +351,15 @@ JavaScript's behavior is the starting default; see the priority
   string](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings).
   This is one rule, not a choice made per feature: a new feature that reads line
   breaks follows it. Only the escape `\r` stands for a carriage return.
-* **Options.** A check on a combination of options looks at what was said,
-  not at what it would mean: an option given at its default value is still a
-  statement of intent. So `--read-value` with `--read-format=fval1:multi` is a
-  usage error, though `multi` is the default variant, since a variant
-  describes input and `--read-value` reads none.
-* **Unknown options.** What reads a record of options checks its keys before any
-  of its values, and names every key it does not take, as the manual states (see
-  [unknown keywords and keys](../../flan/functions.md#unknown-keywords-and-keys)).
+* **Options.** A check on a combination of options looks at which options were
+  given, not at what effect they would have: an option given with its default
+  value still counts as given. So `--read-value` with
+  `--read-format=fval1:multi` is a usage error, though `multi` is the default
+  variant, since a variant describes input and `--read-value` reads none.
+* **Unknown options.** Code which reads a record of options checks the record's
+  keys before any of its values, and reports every key which it does not take,
+  as the manual states (see [unknown keywords and
+  keys](../../flan/functions.md#unknown-keywords-and-keys)).
 * **Boolean options.** A boolean option is named so that `false` is its
   default, and the option left out means `false`. An option whose natural
   name would have `true` as its default is named for the opposite sense
@@ -403,10 +403,10 @@ kind of problem it reports:
   <code>... takes <i>n</i> arguments; got <i>m</i>.</code>
 * **Something other than what the reader was looking for,** at a point in
   the text: "Expected ...", "Unexpected ...", "Unterminated ...", or
-  "Unmatched ...", naming what was required or what was met. An expectation
-  is stated where one thing is required (``Expected `=`.``, `Expected an
-  expression.`) or where the ways to go on are a short closed choice which a
-  writer would know as such (after an array element, `` `,` or `]` ``). A
+  "Unmatched ...", naming what was required or what was found. An expectation is
+  stated where one thing is required (``Expected `=`.``, `Expected an
+  expression.`) or where there are only a few ways to go on, and a writer would
+  know them as the only ones (after an array element, `` `,` or `]` ``). A
   message does not list the tokens the grammar would take next: where what
   could follow is of a few kinds, it names each kind by what it is (`an
   expression operator or end of statement`); where nothing in particular is
@@ -421,16 +421,16 @@ kind of problem it reports:
 * **A size or a number past a limit or outside a range:** <code><i>thing</i>
   too long</code> or "too large" with the limit, or "out of range".
 
-Adding a form to a language adds its own messages and edits no other: if a
-new form would have to be added to the wording of existing messages, those
-messages are lists of the grammar, and are reworded first.
+Adding a form to a language adds the form's own messages, and changes no others.
+If a new form would have to be added to the wording of existing messages, those
+messages are listing what the grammar allows, and are reworded first.
 
-A new message takes the form of its kind. Many a problem can be said as
-either of the first two (a thing done wrongly is also the right thing not
-done): either serves, and the one which reads more naturally is the one to
-write. Where a problem is none of the last four kinds, it is one of the first
-two. The manual's [errors page](../../flan/errors.md) holds the texts
-themselves and the conventions of their writing.
+A new message takes the form of its kind. Many problems can be stated as either
+of the first two kinds, since to do the wrong thing is also not to do the right
+one. Either form is correct then: write the one which reads more naturally. A
+problem which is none of the last four kinds is one of the first two. The
+manual's [errors page](../../flan/errors.md) holds the texts themselves and the
+conventions of their writing.
 
 ## Work and data that exist for the sake of an error
 
@@ -445,9 +445,9 @@ walk a second time, saying where, only once it has found something). Keep only
 what the no-error path needs anyway.
 
 Stored data is a particular red flag, even when cheap to make, because it adds
-up: every node, value, or token which carries a field for a maybe-error pays
-for it whether or not the error ever happens. The narrow, accepted exception is
-the position information attached to ASTs (spans): it is limited and narrowly
+up: every node, value, or token which has a field for a possible error pays for
+it whether or not the error ever happens. The narrow, accepted exception is the
+position information attached to ASTs (spans): it is limited and narrowly
 defined, and it is what better error reports are derived from when one is
 needed. Other data is not kept for an error's sake.
 
@@ -456,8 +456,8 @@ against a size the code already has, a test on a path that is already slow or
 rare, a count the code keeps anyway. Anything that costs something measurable
 on ordinary input, and exists only so that a failure reads better, does not
 belong: make it free, or remove it and let the underlying error show through.
-Beyond measurability, prefer the lazy form anyway where it is no less clear:
-precomputed error wording is a red flag even when it is cheap.
+Even where the cost is not measurable, prefer the lazy form if it is no less
+clear: precomputed error wording is a red flag even when it is cheap.
 
 "Measurable" means that it shows in the benchmarks on ordinary input
 (<code>scripts/dev-bench --baseline=<i>tree</i></code> compares two builds; see
@@ -475,12 +475,13 @@ depth is known before the work is done (see the section above), but nothing is
 added whose purpose is to shape, catch, relabel, or make uniform the failure
 beyond the limit: no `try`/`catch` around an engine operation to translate its
 error, no recognizer of engine errors (taking every regular expression error for
-a stack overflow, say), no translation layer. There the implementation shows
-through, and an implementation-specific error is an acceptable outcome. The one
-place where an engine's failure is given a form is the host which runs a program
-(see [recursion depth](#recursion-depth)). Tests and documentation likewise
-neither pin nor promise the exact failure beyond a limit; the manual's
-[limits](../../limits.md) page states what is promised.
+a stack overflow, say), no translation layer. There the failure is whatever the
+implementation happens to produce, and an implementation-specific error is an
+acceptable outcome. The one place which gives an engine's failure a form of the
+project's own is the host which runs a program (see [recursion
+depth](#recursion-depth)). Tests and documentation likewise neither pin nor
+promise the exact failure beyond a limit; the manual's [limits](../../limits.md)
+page states what is promised.
 
 Within the stated limits the reverse holds: an engine error, heap exhaustion,
 or a wrong or unhelpful message on input the guarantee covers is a defect, and
@@ -520,13 +521,13 @@ iterative, parsing first. Catching and translating the overflow is not one.
   parsing the program, its arguments, or its input, in evaluating the program,
   or in writing its value or its AST, as the problem `EngineFailure`, whose
   [entry](../../flan/errors.md#enginefailure) in the manual states what
-  is promised of it. Nothing below the host makes an error which a program can
-  catch of one. Code which catches every error to put its own state in order (to
-  release a stream's mark, say) throws it again as it is, and code which reports
-  a failure of the host's as a problem, such as `FileOpenFailed`, first lets the
-  engine's own through (`FlanRuntimeError.isEngineError()`). An engine's failure
-  in loading or calling the implementation's own Flan modules becomes an
-  internal error, which no program can catch either.
+  is promised of it. Nothing below the host turns such a failure into an error
+  which a program can catch. Code which catches every error to put its own state
+  in order (to release a stream's mark, say) throws it again as it is, and code
+  which reports a failure of the host's as a problem, such as `FileOpenFailed`,
+  first lets an engine's failure through (`FlanRuntimeError.isEngineError()`).
+  An engine's failure in loading or calling the implementation's own Flan
+  modules becomes an internal error, which no program can catch either.
 
 ## Engine-neutral code
 
@@ -549,7 +550,7 @@ comment naming the engine and the version it was observed on, what was measured,
 and what the plain form would be, so that the claim is not taken later for a
 current fact and can be measured again. `TextSink`'s `#fold()`, which reads the
 first character of what was written, so that it is held as one string and not as
-a tree of small pieces, is the instance.
+a tree of small pieces, is an example.
 
 ## Caching
 

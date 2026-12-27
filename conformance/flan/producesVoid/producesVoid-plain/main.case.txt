@@ -38,9 +38,9 @@ fn () :: Int { return void }
 [try { => 1 } catch { => void }]
   (text):1:26: Cannot use an expression which produces `void` as the result of this block; to give none, write `=> ?void`.
 class { constructor() => void }
-  (text):1:23: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+  (text):1:23: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
 class { let a = 1; constructor() => void; public g() => a }
-  (text):1:34: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+  (text):1:34: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
 class { constructor() { => void } }
   (text):1:25: Cannot use a `=>` statement in a constructor: it gives no value.
 class extends A { constructor() { super(); => void } }

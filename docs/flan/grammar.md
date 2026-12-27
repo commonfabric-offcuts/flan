@@ -40,13 +40,13 @@ and
 
 ## Reserved words
 
-A reserved word names nothing a program names with an identifier: no
-variable, argument, function, class, block, or import's binding, each of
-which is a `name` (below). Written where a `name` is wanted, one is a
-syntax error (``Cannot declare `<word>`: it is a reserved word.`` where the
-name would be declared, ``Cannot use `<word>` as a name: it is a reserved
-word.`` where it would refer to something, and the like); a name of any text
-at all, a reserved word included, can still be written
+A program cannot use a reserved word as the identifier which names a variable,
+an argument, a function, a class, a block, or an import's binding, each of which
+is a `name` (below). A reserved word where a `name` is required is a syntax
+error (``Cannot declare `<word>`: it is a reserved word.`` where the name would
+be declared, ``Cannot use `<word>` as a name: it is a reserved word.`` where it
+would refer to something, and the like); a name of any text at all, a reserved
+word included, can still be written
 [<code>#ident("<i>name</i>")</code>](./expressions.md#expressions). A
 `memberName`, which names a method or a keyword and not a variable, may be
 a reserved word (`x.class`, `public if()`, `f(if: 1)`). This table is the
@@ -221,8 +221,8 @@ calls, is on [desugaring](./desugaring.md).
 An `expression` with a `?` is a
 [conditional](./operators.md#the-conditional-operator), defined as an `if`,
 whose test is an `operatorExpr` and whose other two parts are `expression`s,
-neither of them a `guardCheck` but in parentheses, which makes it bind loosest
-and join from the right. A `guardCheck` is a whole
+which makes it bind loosest and join from the right. Neither of those two parts
+can be a `guardCheck` without parentheses. A `guardCheck` is a whole
 [`expression`](./operators.md#guard-checks-and-operators), and no `operand`. An
 `operatorExpr` with a `??` is a [`void`
 wrangler](./operators.md#the-void-wrangler), which is core syntax and has no
@@ -274,9 +274,9 @@ message is never a value, but a computed value, whatever its arguments. Which
 `literal`s are values and which are computed values is as the
 [expressions](./expressions.md#expressions) section states.
 
-A `guard` gives what it follows, a name, a function's result, or an expression,
-its [guard](./guards.md), a `name`, never `void`. Its `?`, which applies to the
-whole of the guard after it, [allows
+A `guard` follows a name, a function's result, or an expression, and gives it a
+[guard](./guards.md), which is a `name`, and never `void`. Its `?`, which
+applies to the whole of the guard after it, [allows
 `void`](./guards.md#guards-which-allow-void); so does the `?` of a `boundName`
 or a `boundNothing` which has no `guard`. A `boundName` is what an
 [argument](./functions.md#argument-guards), a

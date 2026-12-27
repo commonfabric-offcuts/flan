@@ -1,0 +1,16 @@
+// It is assigned twice where only the second block of an `if` assigned it.
+
+fn use(value) => value
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) { use(1) } else { x = 1 }
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

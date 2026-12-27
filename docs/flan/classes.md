@@ -1235,8 +1235,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   class](#member-classes) with no name. Located at its first word.
 * ``Cannot define a class's constructor twice.`` -- a second
   `constructor`. Located at it.
-* ``Cannot use a `=>` in place of a constructor's block: write `{ <expression>
-  }`.`` -- `constructor() => <expression>`. Located at the `=>`.
+* ``Cannot use a `=>` in place of a constructor's block: write `{ ... }`.`` --
+  `constructor() => <expression>`. Located at the `=>`.
 * ``Cannot use a `=>` statement in a constructor: it gives no value.`` -- a `=>`
   statement at the top of a constructor's block (`=> ?<expression>` included).
   Located at the `=>`.

@@ -30,7 +30,7 @@ named for each step.
 * **Land through a pull request**: with those checks passing, push the branch
   and open a pull request into `main`. CI ("Continuous integration") runs the
   everyday set on the pull request merged with `main`, again on each push, and
-  the full set but for the JS build's conformance runs once it is merged. A
+  the full set, except the JS build's conformance runs, once it is merged. A
   person merges it; an agent does not.
 
 ## For comparison

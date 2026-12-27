@@ -76,6 +76,6 @@ hi
 $ fvi --no-read 'class P { constructor(s) => ?stdout.printStr(s) }; new P("hi\n").class.name'
 --
 stderr:
-(program):1:26: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+(program):1:26: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
 --
 exit 2

@@ -77,6 +77,21 @@ describe('canComplete()', () => {
     ${'fn () { return }'}                                 | ${true}
     ${'block k { fn (#ident("break k")) { break k }; return }'} | ${false}
     ${'{ const #ident("break outer") = a; break outer }'} | ${true}
+    ${'{ fn (unused #ident("break outer")) => 1; break outer }'} | ${false}
+    ${'{ fn #ident("break outer")() => 1; break outer }'} | ${true}
+    ${'{ (fn #ident("break outer")() => 1)(); break outer }'} | ${false}
+    ${'{ a(fn (x :: #ident("break outer")) => x); break outer }'} | ${false}
+    ${'{ class #ident("break outer") {}; break outer }'} | ${true}
+    ${'{ class { unused const #ident("break outer") = 1 }; break outer }'} | ${false}
+    ${'block k { if (a) { break k }; unused const #ident("break k") = 1; return }'} | ${true}
+    ${'block k { const #ident("break k") = 1; a(breaker k); return }'} | ${false}
+    ${'block k { unused const #ident("break k") = 1; block k { break k }; return }'} | ${false}
+    ${'while (true) { fn (unused #ident("break break")) => 1; break }'} | ${true}
+    ${'block k { a(fn (unused #ident("break k") :: #ident("break k")) => 1); return }'} | ${true}
+    ${'block k { a(fn #ident("break k")() { break k }); return }'} | ${false}
+    ${'try { return } catch (#ident("break outer")) { break outer }'} | ${true}
+    ${'try { return } catch (unused #ident("break k")) { break outer }'} | ${false}
+    ${'block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }'} | ${true}
   `('returns $expected for: $text', ({ text, expected }) => {
     const { completion, statements } = parse(text);
 
@@ -106,6 +121,10 @@ describe('canEscapeTo()', () => {
     ${'try { return } finally { throw a }'}     | ${false}
     ${'try { 1 } finally { return }'}           | ${true}
     ${'fn () { #ident("break return").break() }'} | ${true}
+    ${'{ fn (unused #ident("break return")) => 1; return }'} | ${true}
+    ${'{ const #ident("break return") = 1; return }'} | ${false}
+    ${'fn (#ident("break return")) { #ident("break return").break() }'} | ${false}
+    ${'fn (x) { a(x, fn () { #ident("break return").break() }) }'} | ${true}
   `('returns $expected of the breaker of `return` for: $text',
     ({ text, expected }) => {
       const { completion, statements } = parse(text);

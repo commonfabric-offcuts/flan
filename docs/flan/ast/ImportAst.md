@@ -26,12 +26,12 @@ evaluated.
   is at least one, except in a namespace import, which has the field only if it
   has some.
 
-A namespace import's bindings are its references': for each name of the
-source a program refers to as <code><i>namespace</i>.<i>name</i></code>, one
-binding, of the name, under the name <code><i>namespace</i>.<i>name</i></code>,
-which is what each such reference parses to (a [`VarRef`](./VarRefAst.md) of that
-name), however many references there are to it. Nothing binds the namespace's
-name itself, which is no value: a `Program` whose body refers to it is an error
-(see [ASTs from data](./from-data.md)). An import of a name the source does not
-have is an error when the program is prepared, located, for a namespace
-import's binding, at the first reference to it.
+A namespace import has one binding for each name of the source which the program
+refers to as <code><i>namespace</i>.<i>name</i></code>, however many references
+there are to it. The binding's `key` is that name, and its `name` is
+<code><i>namespace</i>.<i>name</i></code>. Each of the references parses to a
+[`VarRef`](./VarRefAst.md) of the binding's `name`. Nothing binds the
+namespace's name itself, which is no value: a `Program` whose body refers to it
+is an error (see [ASTs from data](./from-data.md)). An import of a name the
+source does not have is an error when the program is prepared, located, for a
+namespace import's binding, at the first reference to it.

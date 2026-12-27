@@ -1,27 +1,27 @@
 Terminal output of `fvi` and `flan`
 ===================================
 
-[`fvi`](./fvi.md) and [`flan`](./flan.md) each find out where
-their output goes, and print values there to suit: colored, where a terminal
-takes color, and laid out to the terminal's width. This page specifies that,
-which is the same for both: the one option about it, `--tty`, and what is
-detected where the option does not say.
+[`fvi`](./fvi.md) and [`flan`](./flan.md) each find out where their output goes,
+and print values there in a form which suits that: colored, where a terminal
+takes color, and laid out to the terminal's width. This page specifies how,
+which is the same for both. It covers the one option for it, `--tty`, and what
+is detected where the option does not give a setting.
 
-What a tool works out for an output is two things, a palette and a width, and it
-does none of the printing itself. Each value is printed there as a data format's
+A tool determines two things for each output, a palette and a width. It does
+none of the printing itself. Each value is printed there as a data format's
 [`write`](../../src/flan-system/skeletons/core/dataFormats.flan#the-style-keyword-arguments)
-prints it with that `palette` and that `width`, which a program can give itself.
-What they make of the value's text is in [styled
-output](../formats/styled-output.md), and [terminal
-palettes](../../src/flan-system/core/tty.flan) has how a palette is chosen.
+prints it with that `palette` and that `width`, which a program can also give.
+The page on [styled output](../formats/styled-output.md) specifies what the two
+do to the value's text, and the one on [terminal
+palettes](../../src/flan-system/core/tty.flan) how a palette is chosen.
 
 ## What it applies to
 
 These are the outputs which a tool works out settings for:
 
 * **The program's `stdout` and `stderr`,** in both tools, for a value which the
-  program prints there without saying how. A program says how with the keyword
-  arguments of `write`, or of the
+  program prints there without specifying how. A program specifies it with the
+  keyword arguments of `write`, or of the
   [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan)'s
   `inspectTo`: a `palette` or a `width` which it gives is used as it is given,
   and the one which it leaves out is the stream's. In `flan`, the value which
@@ -40,9 +40,8 @@ A value printed to a file which the program opens is plain, unless the program
 says otherwise. And the tools' own messages, the errors on stderr among them,
 are always plain.
 
-What is detected is detected for each output by itself, so stdout may be a
-terminal and stderr not, while an option which is given a value has that value
-for all of them.
+Detection is separate for each output, since stdout may be a terminal where
+stderr is not. An option which is given a value has that value for all of them.
 
 ```console
 $ flan --tty='{ color: @ansi16 }' \
@@ -72,13 +71,13 @@ output.
 <code>--tty=@<i>path</i></code> reads the record from the file at _path_, as
 text in UTF-8. `-` is not accepted: stdin is for the program's input.
 
-`--tty=none` says to treat every output as not a terminal, whatever it is.
+With `--tty=none`, every output is treated as not a terminal, whatever it is.
 Nothing is detected, and nothing is asked of a terminal. There is no color and
-no layout, and everything else which goes by [whether the output is a
-terminal](#whether-the-output-is-a-terminal) goes as it does for one which is
-not. `--tty='{ color: @none, width: @none }'` gives no color and no layout too,
-and differs in that alone: with a record, an output which is a terminal is still
-treated as one.
+no layout, and everything else which depends on [whether the output is a
+terminal](#whether-the-output-is-a-terminal) is as it is for one which is not.
+`--tty='{ color: @none, width: @none }'` gives no color and no layout too, with
+one difference: with a record, an output which is a terminal is still treated as
+one.
 
 ```console
 $ fvi --tty=none --write-format=compact <<<'{ a: [1, "x", true] }'
@@ -141,12 +140,12 @@ An output is treated as a terminal when it is one, unless the option is
 it: not the keys of a `--tty` record, and not the environment. An option given a
 value other than `@auto` is not detected, and the output is a terminal or not
 all the same. Below, "the output is a terminal" means that it is treated as one.
-So does what `@auto` stands for in each option, and, in `fvi`, what
-[`--incremental-writes=auto`](./fvi.md#incremental-writing) comes to. So does
-[an error message's line](#an-error-messages-line).
+What `@auto` stands for in each option depends on that. So does what
+[`--incremental-writes=auto`](./fvi.md#incremental-writing) stands for in `fvi`,
+and so does [an error message's line](#an-error-messages-line).
 
-What a program finds for itself is of the stream as it is: a stream's
-`.isTerminal` and `.columns` are the same whatever `--tty` says.
+A program is not affected by this when it looks at a stream: a stream's
+`.isTerminal` and `.columns` are the same whatever `--tty` is.
 
 ### The output width
 
@@ -202,9 +201,9 @@ for its background color, which is
 the terminal does not answer with a color, or the output is not a terminal, the
 mode is `@light`.
 
-The asking is as the terminal object's `queryBackground()` asks, and so a
-terminal which answers nothing takes a second. The tools ask for themselves as
-follows:
+The tool asks as the terminal object's `queryBackground()` does, and so waits up
+to a second for a terminal which does not answer. The tools ask for themselves
+as follows:
 
 * **Which terminal.** The controlling terminal, `/dev/tty`, stands for the
   output's, which it is for a program run from a shell writing to stdout or to

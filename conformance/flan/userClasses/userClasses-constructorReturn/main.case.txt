@@ -29,21 +29,21 @@ log: [10,20,20,20,"x","Base 1","x","Base 2","finally 1","finally 2","finally 2",
 $ flan arrow.flan
 --
 stderr:
-arrow.flan:4:17: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+arrow.flan:4:17: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
 --
 exit 1
 
 $ flan arrowSuper.flan
 --
 stderr:
-arrowSuper.flan:4:17: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+arrowSuper.flan:4:17: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
 --
 exit 1
 
 $ flan arrowMarked.flan
 --
 stderr:
-arrowMarked.flan:4:18: Cannot use a `=>` in place of a constructor's block: write `{ <expression> }`.
+arrowMarked.flan:4:18: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
 --
 exit 1
 
@@ -191,6 +191,34 @@ missingInFunction.flan:7:3: Instance variable `x` is not assigned on every path 
 --
 exit 1
 
+$ flan missingInBlock.flan
+--
+stderr:
+missingInBlock.flan:8:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan missingInBreak.flan
+--
+stderr:
+missingInBreak.flan:8:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan declaredReturn.flan
+--
+stderr:
+declaredReturn.flan:9:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+$ flan declaredInside.flan
+--
+stderr:
+declaredInside.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
 $ flan missingSuper.flan
 --
 stderr:
@@ -216,6 +244,34 @@ $ flan twice.flan
 --
 stderr:
 twice.flan:16:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceInElse.flan
+--
+stderr:
+twiceInElse.flan:10:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceInnerIf.flan
+--
+stderr:
+twiceInnerIf.flan:14:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan twiceAfterCatch.flan
+--
+stderr:
+twiceAfterCatch.flan:14:5: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan declaredBreak.flan
+--
+stderr:
+declaredBreak.flan:14:5: Cannot assign instance variable `x` twice.
 --
 exit 1
 
@@ -287,6 +343,9 @@ $ flan returns.fval1
 $ flan returnsInResult.fval1
 --
 
+$ flan noResultOpt.fval1
+--
+
 $ flan exprResult.fval1
 --
 stderr:
@@ -340,6 +399,13 @@ $ flan returnsEarly.fval1
 --
 stderr:
 returnsEarly.fval1: At `body.funcs[0].instanceConstructor`: The constructor does not call `super(...)`.
+--
+exit 1
+
+$ flan returnsInMember.fval1
+--
+stderr:
+returnsInMember.fval1: At `body.funcs[0].instanceConstructor`: Member class `M` is not made on every path through the constructor.
 --
 exit 1
 

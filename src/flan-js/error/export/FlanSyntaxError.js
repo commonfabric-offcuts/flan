@@ -762,8 +762,8 @@ export class FlanSyntaxError extends FlanError {
    */
   static constructorArrow(location) {
     return new FlanSyntaxError(
-      'Cannot use a `=>` in place of a constructor\'s block: write '
-      + '`{ <expression> }`.', location);
+      'Cannot use a `=>` in place of a constructor\'s block: write `{ ... }`.',
+      location);
   }
 
   /**

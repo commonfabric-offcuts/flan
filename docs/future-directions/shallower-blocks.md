@@ -23,20 +23,20 @@ most [512](../limits.md#nesting-depth). So with about 160 of them in one block,
 a program's AST can't be written in any format, or be given to a tool as data.
 The program itself runs.
 
-What would show that it is worth doing is a real program which meets the limit.
-When this was looked into, the most in any of this project's Flan files was 8.
-Generated code is the likeliest to change that.
+What would show that it is worth doing is a real program which reaches the
+limit. When this was looked into, the most in any of this project's Flan files
+was 8. Generated code is the likeliest to change that.
 
 Decided so far:
 
 * Not to do it until a real program needs it.
-* Not by going back to one flat list of statements and definitions in a block,
-  each in its place. A `Block` was such a list at first. That its definitions
-  come first, with all that follows them in their scope, makes an implementation
-  much more straightforward: what is bound where is said by the shape of the
-  AST, and evaluating a block has no cases for a name which isn't bound yet.
+* Not with one flat list of statements and definitions in a block, each in its
+  place. In a `Block`, the definitions come first, and all that follows them is
+  in their scope. That makes an implementation much more straightforward: the
+  shape of the AST shows what is bound where, and evaluating a block has no
+  cases for a name which isn't bound yet.
 
 Open: a form which is neither nested nor such a list.
 
-[Flat ASTs for long chains](./flat-chains.md) is about the same limit, met by
-long expressions.
+[Flat ASTs for long chains](./flat-chains.md) is about the same limit, which
+long expressions reach.

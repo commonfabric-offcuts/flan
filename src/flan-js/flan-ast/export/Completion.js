@@ -7,7 +7,18 @@ import { Call } from '#x/Call';
 import { Function as FunctionNode } from '#x/Function';
 import { Loop } from '#x/Loop';
 
+/** @typedef {import('#x/ClassVar').ClassVar} ClassVar */
+
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
+
+/**
+ * @typedef {{ name: string, isBreaker: boolean, parent: ?Scope }} Scope
+ * A link of the chain of the bindings in scope, the innermost first, of names
+ * such as breakers have: the name, and whether it is bound to a block's breaker
+ * or by a declaration.
+ */
 
 /**
  * @typedef {{ completes: boolean, escapes: Set<string>, held: Set<string> }}
@@ -49,10 +60,10 @@ import { Loop } from '#x/Loop';
  * where it goes. A reference to a breaker as a value counts as an escape to it
  * wherever it is, since what has the value may call it later.
  *
- * What an escape refers to is found by its name alone. A program may declare a
- * variable with a breaker's name (by `#ident(...)`), and a call of `break` on
- * that may do anything, so a name which any declaration in the tree has, or
- * which no block in it binds, is not taken as a breaker's.
+ * An escape refers to a breaker by name, as a reference to a variable does: the
+ * name is that of its nearest binding. A program may declare a variable with a
+ * breaker's name (by `#ident(...)`). Where a name is that variable's, a call of
+ * `break` on it is no escape, and may do anything.
  *
  * In the tree of a top-level program, each statement which is an expression is
  * the argument of a call which emits its value. This treats such a call as the
@@ -63,10 +74,10 @@ export class Completion {
   #root;
 
   /**
-   * @type {?Set<string>} The names which are breakers' everywhere in the tree,
-   * or `null` before they are needed.
+   * @type {?WeakSet<VarRef>} The references in the tree which are to a block's
+   * breaker, or `null` before they are needed.
    */
-  #breakers = null;
+  #breakerRefs = null;
 
   /**
    * @type {?FlanNode} The first in the text of the unreachable statements found
@@ -292,7 +303,7 @@ export class Completion {
       }
 
       case 'varRef': {
-        if (this.#isBreaker(node.name)) {
+        if (this.#isBreaker(node)) {
           escapes.add(node.name);
           held.add(node.name);
         }
@@ -373,7 +384,7 @@ export class Completion {
   #isEscape(call) {
     return (call.target.kind === 'varRef')
       && (call.name === Block.BREAK_METHOD)
-      && this.#isBreaker(call.target.name);
+      && this.#isBreaker(call.target);
   }
 
   /**
@@ -391,19 +402,22 @@ export class Completion {
   }
 
   /**
-   * Indicates whether a name is a breaker's everywhere in the tree.
+   * Indicates whether a reference is to a block's breaker.
    *
-   * @param {string} name The name.
+   * @param {VarRef} ref The reference.
    * @returns {boolean} Whether it is.
    */
-  #isBreaker(name) {
-    if (!name.startsWith(Completion.#BREAKER_PREFIX)) {
+  #isBreaker(ref) {
+    if (!ref.name.startsWith(Completion.#BREAKER_PREFIX)) {
       return false;
     }
 
-    this.#breakers ??= Completion.#breakersOf(this.#root);
+    if (this.#breakerRefs === null) {
+      this.#breakerRefs = new WeakSet();
+      Completion.#addBreakerRefs(this.#root, null, this.#breakerRefs);
+    }
 
-    return this.#breakers.has(name);
+    return this.#breakerRefs.has(ref);
   }
 
   //
@@ -438,72 +452,193 @@ export class Completion {
   }
 
   /**
-   * Gets the names which are breakers' everywhere in a tree: those which a
-   * block binds as its breaker's, and which nothing declares.
+   * Adds the references in a node which are to a block's breaker to a set of
+   * them.
    *
-   * @param {FlanNode} root The tree's root.
-   * @returns {Set<string>} The names.
+   * This keeps only the names which breakers have, so that it makes a scope of
+   * few of the nodes which bind something.
+   *
+   * @param {FlanNode} node The node.
+   * @param {?Scope} scope What binds such names around it.
+   * @param {WeakSet<VarRef>} refs The set, added to.
    */
-  static #breakersOf(root) {
-    /** @type {Set<string>} */
-    const bound    = new Set();
-    /** @type {Set<string>} */
-    const declared = new Set();
-    const declare  = (/** @type {ReadonlyArray<?string>} */ names) => {
+  static #addBreakerRefs(node, scope, refs) {
+    AstWalk.firstOf(node, null, null, null, (n) => {
+      if (n.kind === 'varRef') {
+        if (Completion.#isBreakerIn(n.name, scope)) {
+          refs.add(n);
+        }
+
+        return null;
+      } else if (!Completion.#bindsSuchName(n)) {
+        return null;
+      }
+
+      Completion.#addBreakerRefsWithin(n, scope, refs);
+      return AstWalk.SKIP;
+    });
+  }
+
+  /**
+   * Does what {@link #addBreakerRefs} does, for the parts of a node which binds
+   * a name such as breakers have. Each part is in the scope which it is
+   * evaluated in.
+   *
+   * @param {*} node The node.
+   * @param {?Scope} scope What binds such names around it.
+   * @param {WeakSet<VarRef>} refs The set, added to.
+   */
+  static #addBreakerRefsWithin(node, scope, refs) {
+    let   inner   = scope;
+    const declare = (/** @type {ReadonlyArray<?string>} */ names) => {
       for (const name of names) {
         if (name?.startsWith(Completion.#BREAKER_PREFIX)) {
-          declared.add(name);
+          inner = { name, isBreaker: false, parent: inner };
         }
       }
     };
-    const nameOf   = (/** @type {{ name: ?string }} */ d) => d.name;
-
-    AstWalk.firstOf(root, null, null, null, (n) => {
-      switch (n.kind) {
-        case 'block': {
-          if (n.breakerName !== null) {
-            bound.add(n.breakerName);
-          }
-
-          declare(n.vars.map(nameOf));
-          declare(n.funcs.map(nameOf));
-          break;
-        }
-
-        case 'class': {
-          declare([n.name]);
-          declare(n.instanceVars.map(nameOf));
-          declare(n.instanceFuncs.map(nameOf));
-          declare(n.staticVars.map(nameOf));
-          declare(n.staticFuncs.map(nameOf));
-          break;
-        }
-
-        case 'function': {
-          declare([n.name]);
-          declare(n.args.map(nameOf));
-          break;
-        }
-
-        case 'program': {
-          declare(n.importedNames);
-          break;
-        }
-
-        case 'try': {
-          declare([n.catchName]);
-          break;
+    const add     = (/** @type {ReadonlyArray<?FlanNode>} */ parts,
+        /** @type {?Scope} */ around) => {
+      for (const part of parts) {
+        if (part !== null) {
+          Completion.#addBreakerRefs(part, around, refs);
         }
       }
+    };
 
-      return null;
-    });
+    switch (node.kind) {
+      case 'block': {
+        if (node.breakerName !== null) {
+          inner = { name: node.breakerName, isBreaker: true, parent: inner };
+        }
 
-    for (const name of declared) {
-      bound.delete(name);
+        // Each variable is in scope after its own declaration.
+        for (const v of node.vars) {
+          add([v.guard, v.expr], inner);
+          declare([v.name]);
+        }
+
+        declare(node.funcs.map(Completion.#nameOf));
+        add([...node.funcs, ...node.statements, node.result], inner);
+        break;
+      }
+
+      case 'class': {
+        const vars = [...node.instanceVars, ...node.staticVars];
+
+        add([node.superclass], scope);
+        declare(Completion.#namesOf(node));
+        add([
+          ...vars.map((/** @type {ClassVar} */ v) => v.guard),
+          node.instanceConstructor, ...node.instanceMethods,
+          ...node.instanceFuncs, node.staticConstructor, ...node.staticMethods,
+          ...node.staticFuncs
+        ], inner);
+        break;
+      }
+
+      case 'function': {
+        // The guards are outside of the function's scope.
+        add([...node.args.map((/** @type {*} */ a) => a.guard),
+          node.resultGuardRef], scope);
+        declare(Completion.#namesOf(node));
+        add([node.expr], inner);
+        break;
+      }
+
+      case 'program': {
+        declare(node.importedNames);
+        add([node.body], inner);
+        break;
+      }
+
+      case 'try': {
+        add([node.body, node.finally], scope);
+        declare([node.catchName]);
+        add([node.handler], inner);
+        break;
+      }
+    }
+  }
+
+  /**
+   * Indicates whether a node binds a name such as breakers have.
+   *
+   * @param {*} node The node.
+   * @returns {boolean} Whether it does.
+   */
+  static #bindsSuchName(node) {
+    return Completion.#namesOf(node)
+      .some((name) => name?.startsWith(Completion.#BREAKER_PREFIX));
+  }
+
+  /**
+   * Indicates whether a name refers to a breaker.
+   *
+   * @param {string} name The name.
+   * @param {?Scope} scope What binds such names around the reference.
+   * @returns {boolean} Whether it does.
+   */
+  static #isBreakerIn(name, scope) {
+    for (let at = scope; at !== null; at = at.parent) {
+      if (at.name === name) {
+        return at.isBreaker;
+      }
     }
 
-    return bound;
+    return false;
+  }
+
+  /**
+   * Gets the name which a node declares.
+   *
+   * @param {{ name: ?string }} node The node.
+   * @returns {?string} The name, or `null` if it declares none.
+   */
+  static #nameOf(node) {
+    return node.name;
+  }
+
+  /**
+   * Gets the names which a node binds for what is in it.
+   *
+   * @param {*} node The node.
+   * @returns {ReadonlyArray<?string>} The names, with `null` for each
+   *   declaration of none.
+   */
+  static #namesOf(node) {
+    const nameOf = Completion.#nameOf;
+
+    switch (node.kind) {
+      case 'block': {
+        return [node.breakerName, ...node.vars.map(nameOf),
+          ...node.funcs.map(nameOf)];
+      }
+
+      case 'class': {
+        return [node.name, ...node.instanceVars.map(nameOf),
+          ...node.instanceFuncs.map(nameOf), ...node.staticVars.map(nameOf),
+          ...node.staticFuncs.map(nameOf)];
+      }
+
+      case 'function': {
+        return node.bindsOwnName
+          ? [node.name, ...node.args.map(nameOf)]
+          : node.args.map(nameOf);
+      }
+
+      case 'program': {
+        return node.importedNames;
+      }
+
+      case 'try': {
+        return [node.catchName];
+      }
+
+      default: {
+        return [];
+      }
+    }
   }
 
   /**

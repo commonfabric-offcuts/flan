@@ -29,7 +29,8 @@ This project's ground truth comes from `labs`:
 * The manual (`docs/`, but for `docs/development/`), together with its
   reference, which is the doc comments of `src/flan-system/`, is the authority
   on syntax and behavior. "What goes where" in
-  `docs/development/documentation-guidelines.md` has which of them states what.
+  `docs/development/documentation-guidelines.md` states which of them covers
+  what.
 * How code is written: the `writing-code` skill.
 * How a change is built, checked, and landed: the `development-process` skill.
 

@@ -4175,7 +4175,8 @@ Gets what the declarations of a block have in them, and what they bind.
 * args:
   * item: The block's item.
 * returns: A record of the `items` of the nodes in the declarations, and the
-  `scope` which its statements and result are in.
+  `scope` which its statements and result are in. The block's breaker is
+  `@breaker` in that, and what a declaration binds is `true`.
 ---
 fn declaredIn(item :: Record) :: Record {
   const payload = item[@node].payload
@@ -4186,7 +4187,7 @@ fn declaredIn(item :: Record) :: Record {
   let scope     = item[@scope]
 
   if (name?) {
-    scope = { ...scope, (name): true }
+    scope = { ...scope, (name): @breaker }
   }
 
   // Each variable is bound for what comes after it.
@@ -6039,9 +6040,9 @@ class Completion {
   // The program's node.
   const program :: Pickle
 
-  // The names of the breakers which its blocks bind and which nothing in it
-  // declares, as the keys of a record, once they are needed.
-  let ?breakers
+  // The references which are to blocks' breakers, as the keys of a record, once
+  // they are needed.
+  let ?breakerRefs
 
   // Whether what was visited last can complete normally.
   let completes = true
@@ -6177,7 +6178,7 @@ class Completion {
       steps.doNext([
         fn () { visit(payload[@message]) }, fn () { completes = false }
       ])
-    } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(payload[@name])) {
+    } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(node)) {
       escapes = { ...escapes, (payload[@name]): true }
       held    = { ...held, (payload[@name]): true }
     } else if ((tag == @core.flan.ast.Class@1)
@@ -6387,73 +6388,68 @@ class Completion {
       : madeName(message))
 
     return (name? && (name == @break) && (target.tag == @core.flan.ast.VarRef@1)
-      && isBreaker(target.payload[@name]))
+      && isBreaker(target))
   }
 
   ---
-  Tells whether a name is a breaker's everywhere in the program.
+  Tells whether a reference is to a block's breaker.
 
   * args:
-    * name: The name.
+    * ref: The reference's node.
   * returns: Whether it is.
   ---
-  fn isBreaker(name :: Symbol) :: Boolean {
+  fn isBreaker(ref :: Pickle) :: Boolean {
+    const name   = ref.payload[@name]
+    const ?start = startOf(ref)
+
     if (!name.string.startsWithSeq("break ")) {
       return false
-    } else if (!breakers?) {
-      breakers = findBreakers()
+    } else if (!start?) {
+      // It is the one which the parser makes to end a `while` by its test.
+      return true
+    } else if (!breakerRefs?) {
+      breakerRefs = findBreakerRefs()
     }
 
-    return breakers[name]?
+    return breakerRefs[refKey(name, start)]?
   }
 
   ---
-  Finds the names which are breakers' everywhere in the program.
+  Finds the references which are to blocks' breakers.
 
-  * returns: The names, as the keys of a record.
+  * returns: A record with a key for each, as `refKey()` makes it.
   ---
-  fn findBreakers() :: Record {
-    let bound    = {}
-    let declared = {}
+  fn findBreakerRefs() :: Record {
+    let found = {}
 
     walk({ node: program, scope: {} }, fn (item) {
-      const payload = item[@node].payload
-      const tag     = item[@node].tag
+      const node = item[@node]
 
-      if (tag == @core.flan.ast.Block@1) {
-        const ?name = payload[@breakerName]
+      if (node.tag == @core.flan.ast.VarRef@1) {
+        const name   = node.payload[@name]
+        const ?start = startOf(node)
 
-        if (name?) {
-          bound = { ...bound, (name): true }
+        if (start? && ((item[@scope][name] ?? true) :==: @breaker)) {
+          found = { ...found, (refKey(name, start)): true }
         }
-
-        declared = withNames(
-          declared, [...(payload[@vars] ?? []), ...(payload[@funcs] ?? [])])
-      } else if (tag == @core.flan.ast.Class@1) {
-        declared = withNames(
-          declared,
-          [
-            item[@node], ...(payload[@instanceVars] ?? []),
-            ...(payload[@instanceFuncs] ?? []), ...(payload[@staticVars] ?? []),
-            ...(payload[@staticFuncs] ?? [])
-          ])
-      } else if (tag == @core.flan.ast.Function@1) {
-        declared = withNames(declared, [item[@node], ...payload[@args]])
-      } else if (tag == @core.flan.ast.Program@1) {
-        (payload[@imports] ?? []).forEach(fn (-, node) {
-          (node.payload[@bindings] ?? []).forEach(fn (-, binding) {
-            declared = { ...declared, (binding[@name]): true }
-          })
-        })
-      } else if (tag == @core.flan.ast.Try@1) {
-        declared = withNames(declared, [?payload[@catchArg]])
       }
 
       return partsOf(item)
     })
 
-    return bound.filter(fn (name, -) => !declared[name]?)
+    return found
   }
+
+  ---
+  Makes the key which stands for a reference in a record.
+
+  * args:
+    * name: The name it has.
+    * start: Where it starts.
+  * returns: The key.
+  ---
+  fn refKey(name :: Symbol, start :: Int) :: Symbol => (
+    `${start} ${name.string}` as Symbol)
 }
 
 ---
@@ -9670,8 +9666,7 @@ class Parser {
     } else if (makesObject) {
       stop(
         """
-          Cannot use a `=>` in place of a constructor's block: write \
-          `{ <expression> }`.
+          Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
           -""",
         token[@start])
     } else {

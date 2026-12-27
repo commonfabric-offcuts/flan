@@ -701,10 +701,13 @@ export class Translator {
    * @param {boolean} [isMember] Whether it is a class's constructor, method,
    *   static method, or static constructor, which no program can reach as a
    *   function (`false` by default).
+   * @param {boolean} [isConstructor] Whether it is a class's constructor or
+   *   static constructor (`false` by default). As these give no value, their
+   *   `resultOpt` makes no difference.
    * @returns {FunctionExec} The translation.
    */
   #translateFunction(node, path, outerScope, bindSelf, memberInit = null,
-      guardEnv = null, isMember = false) {
+      guardEnv = null, isMember = false, isConstructor = false) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
@@ -829,7 +832,8 @@ export class Translator {
 
     // Where the result must be a value, that's asked of what the body gives,
     // and not of a `return`, which leaves the block around the body.
-    const isLeft = !node.resultOpt && (resultGuard === null)
+    const resultOpt = node.resultOpt || isConstructor;
+    const isLeft    = !resultOpt && (resultGuard === null)
       && Translator.#isReturnBlock(node.expr);
     let   expr;
 
@@ -863,7 +867,7 @@ export class Translator {
       expr,
       span ?? this.#nearestSpanOf(node),
       fnScope.selfCaptureSlot,
-      node.resultOpt || isLeft,
+      resultOpt || isLeft,
       (argChecks.length === 0) ? null : argChecks,
       resultGuard,
       resultDeferStatic,
@@ -1385,7 +1389,7 @@ export class Translator {
 
       this.#constructorSpan = ctorSpan;
       construct = this.#translateFunction(ctor, path, instanceScope, false,
-        memberInit, instanceGuardEnv, true);
+        memberInit, instanceGuardEnv, true, true);
       this.#constructorSpan = outerSpan;
     }
 
@@ -1481,7 +1485,7 @@ export class Translator {
       const staticConstruct = emptyStaticCtor
         ? null
         : this.#translateFunction(node.staticConstructor, path, staticScope,
-          false, staticInit, null, true);
+          false, staticInit, null, true, true);
 
       statics = {
         frameSize:  staticScope.frameSize,

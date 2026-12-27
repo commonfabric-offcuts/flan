@@ -3,12 +3,12 @@ Determinism Shortfalls
 
 The manual's [determinism](../flan/vats.md#determinism) is the
 goal: code in a vat never observes a divergence from the specified behavior, so
-that implementations can evaluate a vat in step, and replay one, on any of
-them. This page lists what the implementations here do which falls short of
-that: each thing which code in a vat can observe, and which differs, or could
-differ, from one implementation or host to another; why; and what closing it
-takes. An entry goes when its shortfall is closed, and one is added when a new
-one is found.
+that several implementations can evaluate a vat in step, and any of them can
+replay one. This page lists where the implementations here fall short of that.
+Each entry is something which code in a vat can observe, and which differs, or
+could differ, from one implementation or host to another. The entry states why,
+and what it would take to close the shortfall. It is removed when the shortfall
+is closed, and an entry is added when a new shortfall is found.
 
 The entries are of the JS implementation, `src/flan-js`, unless they say
 otherwise. A statement about another implementation is about any which takes
@@ -18,11 +18,11 @@ the same approach.
 
 The JS's vats, which `vats.make()` makes, run in their maker's thread, on the
 one native stack which its calls are on: a call into a vat runs to its end
-before it returns, and a vat ends when its maker does. A child's stack
-overflow comes where that shared stack runs out, which is the engine's, not
-something which the specification fixes. Yet the JS reports it as the child's
-failure, ending the child alone, and the maker catches it: the call raises
-`VatEnded`, whose cause, like the vat's `.endReason`, is
+before it returns, and a vat ends when its maker does. A child's stack overflows
+where that shared stack runs out. The engine determines that point, and the
+specification does not fix it. Even so, the JS reports the overflow as the
+child's failure, which ends only the child and which the maker can catch: the
+call throws `VatEnded`, whose cause, like the vat's `.endReason`, is
 `EngineFailure { kind: @stackOverflow }`, and the maker goes on. The same goes
 for an error past one of the implementation's own limits in a child, such as
 `TextTooLong`, past its bound on strings. (An error past a limit of the
@@ -36,20 +36,20 @@ which does not overflow, reaches 1,250 calls the first time from the maker's
 top level, about 2,000 from there once the engine has compiled the code, 1,693
 from 300 calls deep in the maker, and 1,393 from 600.
 
-The Rust counts calls, so there the depth of those which a child reaches is
-fixed: 512 in the child, and 4,096 in all the vats. But how deep an expression
-can nest, or how long a chain of operators can be, turns on how much of the
-stack is left, which its maker's calls have taken from. Measured with `flan`,
-with the maker finding the longest chain of `+` which a child gets through, that
-is about 251,000 operands from the maker's top level, and 240,000 from 500 calls
-deep in it.
+The Rust counts calls, so there the depth of calls which a child can reach is
+fixed: 512 in the child, and 4,096 in all the vats together. But how deep an
+expression can nest, or how long a chain of operators can be, depends on how
+much of the stack is left, and the maker's calls have used some of it. Measured
+with `flan`, with the maker finding the longest chain of `+` which a child gets
+through, that is about 251,000 operands from the maker's top level, and 240,000
+from 500 calls deep in it.
 
 By the cases of [what a vat observes of another's
 failure](../flan/vats.md#determinism), a child which the system ran
 for its maker would not have this shortfall: its failure would be input to the
-maker. A child run entirely inside its maker would have to fail where the
-specification fixes, as at a depth of calls which the implementation counts, or
-else make the maker itself fail, which the maker cannot catch.
+maker. A child run entirely inside its maker would have to fail at a point which
+the specification fixes, such as a depth of calls which the implementation
+counts, or else make the maker itself fail, which the maker cannot catch.
 
 ## `core:implementation`
 
@@ -60,11 +60,12 @@ design. It is input, not a divergence: it describes the implementation, as
 turns on it. A replay on another implementation gives the vat the record of the
 run it replays.
 
-What falls short is the record's way in: a vat imports it, rather than being
-granted it, so a log of what crosses a vat's boundary does not hold it (an
-open question of [replaying a
-vat](../future-directions/replaying-a-vat.md)). Closing that takes a
-replay to give the vat the logged record in place of its own.
+What falls short is how a vat gets the record: it imports the record, rather
+than being granted it, so a log of what crosses the vat's boundary does not hold
+the record (an open question of [replaying a
+vat](../future-directions/replaying-a-vat.md)). To close that, a replay would
+have to give the vat the logged record, in place of the one of the
+implementation which runs the replay.
 
 ## Reads after a failed read
 
@@ -76,8 +77,8 @@ read of the stream gives (see [mixing
 reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
 Code observes it by catching the error and reading again. Nor is it specified
 which error a read gives where the input has a syntax error and the stream's
-source then fails. Closing it takes the manual to state what a failed read
-takes, and which error comes first.
+source then fails. To close it, the manual has to state how much of the input a
+failed read takes, and which error comes first.
 
 ## Which of several errors in a program
 
@@ -90,9 +91,9 @@ manual leaves open which is reported. Code observes it by catching what
 `flanCode.parse()` throws, whose message and location are of that one.
 
 The JS and the Rust make the checks in the same order, and generated programs
-which break several of the rules have had the same one reported by both. Closing
-it takes the manual to state that order, or a rule which doesn't depend on one,
-such as that the error located first is reported.
+which break several of the rules have had the same one reported by both. To
+close it, the manual has to state that order, or a rule which doesn't depend on
+an order, such as that the error located first is reported.
 
 ## When a reader releases its marks
 
@@ -102,10 +103,10 @@ it. The manual does not state when that is, and an object of a class which has
 the methods of a `RewindableInputStream` observes it, by the order of the calls
 of its `readSome()` and `mark()` and of its marks' `release()`. The JS and the
 Rust differ after the `#` of some forms, where the stream gives a few bytes at a
-time. Of `#.a()`, a byte at a time, the JS releases its first mark after the
-third read, and the Rust after the second. The reads themselves are the same.
-Closing it takes the manual to state when a reader marks a stream, and when it
-releases each mark.
+time. When they read `#.a()` a byte at a time, the JS releases its first mark
+after the third read, and the Rust after the second. The reads themselves are
+the same. To close it, the manual has to state when a reader marks a stream, and
+when it releases each mark.
 
 ## Writes in batches
 
@@ -130,10 +131,10 @@ A write which finds the reader gone (the host's `EPIPE`) is no shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call
 found it.
 
-Closing it takes the manual to fix when held-back output is written out, as at
-each call or at a size which it states; or else a failure in writing it out to
-be found where no code can observe which call found it, as by ending the run,
-as a reader's going away does.
+There are two ways to close it. The manual could fix when held-back output is
+written out, such as at each call, or at a size which it states. Or a failure in
+writing it out could be found where no code can observe which call found it: it
+could end the run, for example, as it does when the reader is gone.
 
 ## The same value
 
@@ -166,8 +167,8 @@ end the run with `ComparedTooDeep`; and the same goes for
 `[nest(511, intrinsics.record())] :==: [nest(511, intrinsics.record())]`, with
 `nest(n, v)` putting `v` in `n` arrays, one inside another, and for
 `[x] :==: [echo(x)]`, with `x` 512 levels deep and `echo` a child vat's
-function which returns its argument. Closing it takes the manual to state, of
-each, whether the values are the same.
+function which returns its argument. To close it, the manual has to state, for
+each of these, whether the values are the same.
 
 ## Past the implementation's limits
 
@@ -189,27 +190,28 @@ The Rust implementation (`src/flan-rust`) parses with a stack in memory, and
 evaluates on one of 256 MiB, so it evaluates inputs such as 10,000 nested
 parentheses and 100,000-term operator chains where the JS's engine fails.
 
-Closing it takes the FVJ1 page to state that past a guarantee a value is
-handled or the run ends.
+To close it, the FVJ1 page has to state that past a guarantee, either the value
+is handled or the run ends.
 
 ## The interactive session
 
 After an entry which a failure of the engine, an error which ends the run, or
 `Ctrl-C` stopped, a session restores a checkpoint and goes on in the same vat,
 which keeps the count of `iota`s, the positions of streams, and the state of
-child vats as the entry left them, but for a child which was in the middle of a
-call, which ends (see [checkpoints](../tools/flan.md#checkpoints)). So a later
-entry can see how far the failed one got: after an entry whose recursion, making an
-`iota` a call, ran out of stack at about 680 calls, the next `iota` is
-`#Iota(690)`. This is the session's departure, by design, and not to be closed
-but by starting a new session.
+child vats as the entry left them. The exception is a child which was in the
+middle of a call: it ends (see [checkpoints](../tools/flan.md#checkpoints)). So
+a later entry can see how far the failed one got: after an entry whose
+recursion, making an `iota` a call, ran out of stack at about 680 calls, the
+next `iota` is `#Iota(690)`. The session departs from the manual's determinism
+here by design, and this is not to be closed. Starting a new session avoids it.
 
 The JS and the Rust also differ in one thing there: a `let` which the failed
 entry itself declared, and which lives on in a function that a child vat kept.
 The JS puts it back to its first value, and the Rust leaves it as the entry left
-it, which later calls of the function show. The manual says what becomes of the
-variables which were there before the entry, and not of these. Closing it takes
-the manual to say so, and the JS, say, to leave them.
+it. Later calls of the function show the difference. The manual states what
+happens to the variables which were there before the entry, but not to these. To
+close it, the manual has to state that too, and one implementation has to
+change: the JS, for example, could leave them as they are.
 
 ## Checked, and not a shortfall
 
@@ -222,15 +224,15 @@ the manual to say so, and the JS, say, to leave them.
   `float_pow`) computes `**` with the same correct rounding and uses no other
   host math.
 * **Time.** Nothing a program calls reads a clock. The one deadline is the
-  terminal query's, whose answer, or none, is input.
-* **Case and locale.** The changes of case are of ASCII letters alone, a
-  message's among them (see [quoting in
+  terminal query's, whose answer, or the lack of one, is input.
+* **Case and locale.** Only ASCII letters ever have their case changed, in a
+  message or elsewhere (see [quoting in
   messages](../flan/errors.md#quoting-in-messages)), and nothing
   compares or formats by locale.
 * **Unicode data.** Which characters a message shows as escapes, and a string's
-  display width, go by the release's [version of
+  display width, depend on the release's [version of
   Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version),
-  and by nothing of the host's. The JS has the data in `@this/unicode`, made
+  and on nothing of the host's. The JS has the data in `@this/unicode`, made
   from Unicode's files in `src/vendor/unicode/`. The Rust takes it from crates,
   which a test checks against the same files. The escapes of FVAL1 and JSON are
   of the general categories `Cc` and `Cs`, which no version of Unicode changes.

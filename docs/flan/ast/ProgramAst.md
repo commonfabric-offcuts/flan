@@ -16,16 +16,16 @@ around its `body` (each, as a `const` would, to what its source binds; see
 evaluation, before anything is evaluated; the body is a scope inside
 theirs, so a name the body binds hides an import of the same name.
 
-What the body is depends on how the program is run: the [`Block`](./BlockAst.md)
-a program `flan` runs is, without its braces (or, for `flan --eval`, a lone
-expression); or the [`Function`](./FunctionAst.md) a [top-level
-program](../programs.md#top-level-programs), as `fvi` runs one, is, which is
-called with each value the program runs against (so its imports are around the
-function, found once for all of the values). That function binds its arguments
-(each a `required` `Arg` with no `guard`), has no `resultGuard`, and binds no
-name of its own. A [module](../imports.md#modules) is a
-program too, whose body is a `Block` with no result at its top level, and which
-has `exports`.
+What the body is depends on how the program is run. For a program which `flan`
+runs, it is a [`Block`](./BlockAst.md), which has no braces in the text (or, for
+`flan --eval`, it can be a lone expression). For a [top-level
+program](../programs.md#top-level-programs), as `fvi` runs one, it is a
+[`Function`](./FunctionAst.md), which is called with each value that the program
+runs against. So the program's imports are around the function, and are found
+once for all of the values. That function binds its arguments (each a `required`
+`Arg` with no `guard`), has no `resultGuard`, and binds no name of its own. A
+[module](../imports.md#modules) is a program too, whose body is a `Block` with
+no result at its top level, and which has `exports`.
 
 * `imports`: the imports, in order. Not present if there are none. No name
   is bound twice among them.
@@ -36,7 +36,7 @@ has `exports`.
   or in a `Block` nested in it as a declaration after a statement nests one;
   see [from text to nodes](./from-text.md)), none twice. Not present if
   there are none; with any, the `body` is a `Block` with no `result` at its
-  top level. A program with `exports` run as a program exports nothing to
-  anything.
+  top level. If a program with `exports` is run as a program, the `exports` have
+  no effect.
 * `doc`: the text of the file's
   [doc comment](../doc-comments.md#doc-comments).
