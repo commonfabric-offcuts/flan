@@ -27,8 +27,8 @@ from where the read starts. The `path` of the program's own span is [the name of
 the stream's source](./InputStream.flan#the-name-of-the-source), and the nodes
 inside it inherit that. `flanCode` has no `.reader()` method, since a program is
 never one of a series. Text which is not a well-formed program is a [syntax
-error](../../../../../docs/flan/errors.md#syntax-errors), located in the input
-as a whole, as a value format's is.
+error](../../../../../docs/flan/errors.md#syntax-errors), whose location is
+counted as it is for [every format](../dataFormats.flan#reading-to-the-end).
 
 The input is [read whole](../dataFormats.flan#reading-the-input-whole) before any
 of it is parsed. So any error of reading it, an invalid UTF-8 byte sequence

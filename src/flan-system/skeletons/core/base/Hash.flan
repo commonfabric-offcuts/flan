@@ -165,9 +165,10 @@ tag  ::= (component ".")* component ("@" version)? | string
   [`.hashFrom()`](./Intrinsics.flan#hashfrom) with its tag and its payload:
   `#hash[fid1: b]` means `intrinsics.hashFrom(@fid1, b)`, but with the
   intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax). So
-  its tag is evaluated before its payload, and a runtime error in either is
-  located as a call's: at the whole form. A tag or a payload which is a literal
-  of another class is a [syntax
+  its tag is evaluated before its payload. If the value of either is of the
+  wrong class, that is a runtime error located at the whole form. An error in
+  evaluating either is located where it arises. A tag or a payload which is a
+  literal of another class is a [syntax
   error](../../../../../docs/flan/expressions.md#expressions).
 * FVAL1 does not take this form, and nothing writes a hash in it. A `#` begins
   this form only when the whole word after it is `hash`: `#hash@1(1)` and

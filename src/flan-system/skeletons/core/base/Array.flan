@@ -30,8 +30,9 @@ a value of any type. Elements are addressed by zero-based index.
 
 An array can also contain **holes**: positions that have an index but no value,
 like the holes in a sparse JavaScript array. A hole is not a value (there is no
-"hole" type), and reading one is an error. Holes count toward an array's
-`.length` but not toward its `.size`.
+"hole" type), and a lookup of one [produces
+`void`](../../../../../docs/flan/evaluation.md#producing-void). Holes count
+toward an array's `.length` but not toward its `.size`.
 
 Two arrays are [equal](../../../../../docs/flan/comparing.md#equality)
 when they have the same length, with holes at the same indices and equal
@@ -582,8 +583,9 @@ export final class Array extends Value {
     * function: The function, or any other
       [callable](./Function.flan#callables). It
       is called as [`.forEach()`](#foreach) calls it. A result of `void` makes a
-      hole, and a function gives `void` only by an explicit `?`, as in `=>
-      ?names[k]` (see [producing
+      hole. A function whose body is an expression gives `void` only if that is
+      marked with a `?`, as in `=> ?names[k]`, and one whose body is a block
+      gives it if the block has no result (see [producing
       `void`](../../../../../docs/flan/evaluation.md#producing-void)).
   * returns: The array, with each result at its element's index. Where every
     result is the element it was called with, it is this array itself.

@@ -196,8 +196,8 @@ export class Any {
   neither.
 
   By default, there is no conversion, and the result is always `void`. The
-  classes `Array`, `Blob`, `Float`, `Int`, `Record`, `String`, and `Symbol` each
-  have a method of their own, and a [class which a program
+  classes `Array`, `Blob`, `Char`, `Float`, `Int`, `Record`, `String`, and
+  `Symbol` each have a method of their own, and a [class which a program
   defines](../../../../../docs/flan/classes.md#getters-and-operators) may
   have one.
 
