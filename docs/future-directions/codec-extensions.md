@@ -17,13 +17,12 @@ Decided so far:
   while a program holds the pickle.
 * For any syntactically valid encoded form, decoding and then re-encoding
   gives the same encoded form. The decoded value is a pickle only when no
-  better interpretation is defined. The encoder refuses a pickle whose tag
-  has a better interpretation, so that no two unequal values share an
-  encoded form: FVJ1's writer refuses `#Message@1 {}` and
-  `#EpochDay@1(7)`, for instance (see [FVJ1 encoding
-  errors](../flan/errors.md#fvj1-encoding-errors)). This may be revisited:
-  such a pickle could be written when its payload is a valid state for the
-  tag, so that it reads back as that interpretation.
+  better interpretation is defined. It is an error to encode a pickle whose tag
+  has a better interpretation, so that no two unequal values share an encoded
+  form: neither `#Message@1 {}` nor `#EpochDay@1(7)` can be written as FVJ1, for
+  instance (see [FVJ1 encoding errors](../flan/errors.md#fvj1-encoding-errors)).
+  This may be revisited: such a pickle could be written when its payload is a
+  valid state for the tag, so that it reads back as that interpretation.
 
 Open: how a codec learns of a better interpretation (registration, and by
 whom); whether and how a user-defined class takes part, an object giving
