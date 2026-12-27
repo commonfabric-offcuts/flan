@@ -14,12 +14,12 @@ import { FabricStreamMark } from '#x/FabricStreamMark';
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
 
 /**
- * A rewindable wrapper around an input stream, per the manual's runtime
- * chapter: a final built-in subclass of `InputStream`, constructed in Flan
- * with `new RewindableInputStream(stream)`. Within its own vat it works
- * wherever an `InputStream` does (all data formats' `.read()`, `instanceof
- * InputStream`, and `:: InputStream` guards) and adds `.mark(maxBytes: ?n)`
- * and `.location`.
+ * A rewindable wrapper around an input stream, per the manual's page on
+ * `RewindableInputStream`: a final built-in subclass of `InputStream`,
+ * constructed in Flan with `new RewindableInputStream(stream)`. Within its own
+ * vat it works wherever an `InputStream` does (all data formats' `.read()`,
+ * `instanceof InputStream`, and `:: InputStream` guards) and adds
+ * `.mark(maxBytes: ?n)` and `.location`.
  *
  * A wrapper counts bytes, lines, and columns from its own start (`byte: 0`,
  * `line: 1`, `column: 1`), whatever was read from the wrapped stream before
@@ -123,7 +123,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * bytes come from a terminal. Readable whether or not closed.
    *
    * @override
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_get isTerminal']() {
     return this.#rewindState.isTerminal

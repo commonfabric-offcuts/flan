@@ -644,7 +644,7 @@ describe('variables', () => {
     expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
 
-  test('`#ident` with more of a tag after it is a pickle, as before', () => {
+  test('`#ident` with more of a tag after it is a pickle', () => {
     const value = prepare('#ident@1("x")').evaluate(coreVat.globalEnvironment);
 
     expect(value.typeName).toBe('pickle');

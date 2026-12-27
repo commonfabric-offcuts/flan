@@ -343,7 +343,7 @@ describe('the prefix operators', () => {
     ${'!t instanceof t'} | ${'Cannot mix `!` with `instanceof` without parentheses.'}
     ${'-n as t'}        | ${'Cannot mix `-` with `as` without parentheses.'}
     ${'t && !t != t'}   | ${'Cannot mix `!` with `!=` without parentheses.'}
-  `('refuses a prefix form as a comparison\'s or `as`\'s left operand: $source',
+  `('throws for a prefix form as a comparison\'s or `as`\'s left operand: $source',
     ({ source, message }) => {
       expect(() => FlanParser.parseExpression(source)).toThrow(message);
     });

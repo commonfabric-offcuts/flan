@@ -179,11 +179,11 @@ export class CallExec {
   }
 
   /**
-   * Gets what an argument of this call is for, as the error for one which
-   * produces `void` says: as {@link MethodCaller#argUseOf} has it, except
-   * that a call of a breaker's `break` through the breaker's name (as an
-   * escape is written, `return <value>` and the like) is an escape's value.
-   * For an error being made only.
+   * Gets what an argument of this call is for, in the words of the error for
+   * one which produces `void`: as {@link MethodCaller#argUseOf} has it, except
+   * that a call of a breaker's `break` through the breaker's name (as an escape
+   * is written, `return <value>` and the like) is an escape's value. For an
+   * error being made only.
    *
    * @returns {string} What the argument is for.
    */

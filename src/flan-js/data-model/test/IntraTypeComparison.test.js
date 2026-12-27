@@ -16,8 +16,8 @@ const METHODS = ['==', '<=>'];
  *
  * @param {BaseFabricValue} a The receiver.
  * @param {BaseFabricValue} b The argument.
- * @returns {Array<*>} What `op ==` answers, as a JS boolean, and what
- *   `op <=>` answers, as the string of its symbol or `null` for `void`.
+ * @returns {Array<*>} What `op ==` returns, as a JS boolean, and what `op <=>`
+ *   returns, as the string of its symbol or `null` for `void`.
  */
 const answers = (a, b) => {
   const equal = /** @type {*} */ (a)['_model_op =='](b);
@@ -33,10 +33,10 @@ const answers = (a, b) => {
 };
 
 /**
- * What the two methods answer for a four-way answer.
+ * What the two methods return for a four-way result.
  *
- * @param {number} way The answer of `compareIntraType()`.
- * @returns {Array<*>} The two answers, as `answers()` gives them.
+ * @param {number} way The result of `compareIntraType()`.
+ * @returns {Array<*>} The two results, as `answers()` gives them.
  */
 const answersFor = (way) =>
   [way === 0, Number.isNaN(way) ? null : ['<', '==', '>'][way + 1]];
@@ -133,7 +133,7 @@ describe('compareIntraType()', () => {
     ${'[nan]'}              | ${'[nan]'}              | ${0}
     ${'[-0.0]'}              | ${'[0.0]'}               | ${-1}
     ${'{ a: [nan, "x"] }'}  | ${'{ a: [nan, 5] }'}    | ${1}
-  `('of the array, record, or pickle $one and $two is the inter-type answer, $expected', ({ one, two, expected }) => {
+  `('of the array, record, or pickle $one and $two is the inter-type result, $expected', ({ one, two, expected }) => {
     const a = parse(one);
     const b = parse(two);
 
@@ -220,7 +220,7 @@ describe('compareIntraType()', () => {
     }
   });
 
-  test('the ordering answers are not methods', () => {
+  test('there are no methods for the other ordering operators', () => {
     const one = /** @type {*} */ (parse('1'));
 
     for (const name of ['<', '<=', '>', '>=', '!=']) {
@@ -272,7 +272,8 @@ describe('compareIntraType()', () => {
       expect(calls).toStrictEqual(
         [[':==:', left1, right1], [':==:', left2, right2]]);
 
-      // The receiver's parts are the ones asked, not the argument's.
+      // The methods called are those of the receiver's parts, not the
+      // argument's.
       calls.length = 0;
       expect(right.compareIntraType(left)).toBe(1);
       expect(right.equalsIntraType(left)).toBe(false);
@@ -307,11 +308,11 @@ describe('compareIntraType()', () => {
     const values = texts.map(parse);
 
     /**
-     * The answer for a pair, or `null` if the pair is an error.
+     * The result for a pair, or `null` if the pair is an error.
      *
      * @param {BaseFabricValue} a The first value.
      * @param {BaseFabricValue} b The second value.
-     * @returns {?number} The answer.
+     * @returns {?number} The result.
      */
     const way = (a, b) => {
       try {
@@ -343,7 +344,7 @@ describe('compareIntraType()', () => {
       }
     });
 
-    test('`op ==` is `true` exactly when `op <=>` answers `@"=="`, and both throw where either does', () => {
+    test('`op ==` is `true` exactly when `op <=>` returns `@"=="`, and both throw where either does', () => {
       for (const a of values) {
         for (const b of values) {
           const result = way(a, b);

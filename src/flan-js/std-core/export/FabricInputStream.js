@@ -10,15 +10,15 @@ import { InputStreamState } from '#p/InputStreamState';
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
 
 /**
- * An input stream, per the manual's runtime chapter: an object which is a
+ * An input stream, per the manual's page on `InputStream`: an object which is a
  * place to read bytes from, such as the standard input. It is a value of type
  * `object`, of the class which has the methods `readByte`, `readBytes`,
  * `readSome`, `readAll`, and `close`, and the getter `isTerminal`, the host's
  * fact of whether its bytes come from a terminal. Where the bytes come from is
  * its source, which whatever made the stream supplied. Every read waits until
  * its bytes are there or the input has ended, and the end of the input is
- * `void`. The stream knows no format, does not rewind, and does not count
- * lines or columns: rewinding and locations live in
+ * `void`. The stream has no format of its own, does not rewind, and does not
+ * count lines or columns: rewinding and locations live in
  * `FabricRewindableInputStream`, and format reading lives in
  * `@this/std-builtins`.
  *
@@ -51,8 +51,8 @@ export class FabricInputStream extends FabricObject {
 
   /**
    * @returns {boolean} Whether the stream is closed: by the program (or the
-   * host, at the end of a program), or by whatever made its source, which
-   * says so through the source's `closed`.
+   * host, at the end of a program), or by whatever made its source, for which
+   * the source's `closed` is `true`.
    */
   get closed() {
     return this.state.closed;
@@ -110,10 +110,10 @@ export class FabricInputStream extends FabricObject {
 
   /**
    * Applies the model method `get isTerminal`: whether the stream's bytes
-   * come from a terminal, as the host gives it (`false` if the host says
-   * nothing). Reading it is fine on a closed stream.
+   * come from a terminal, as the host gives it (`false` if the host does not
+   * give it). Reading it is fine on a closed stream.
    *
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_get isTerminal']() {
     return this.state.isTerminal

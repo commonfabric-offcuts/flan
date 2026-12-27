@@ -37,7 +37,7 @@ describe('Flan AST nodes as values', () => {
       + `target:${target}}`;
 
     /**
-     * Writes a `Call` whose message is made as it runs: the call of the
+     * Writes a `Call` whose message is made at run time: the call of the
      * intrinsic `message` with the name and the arguments' expression.
      *
      * @param {string} target The target's text.
@@ -71,14 +71,14 @@ describe('Flan AST nodes as values', () => {
       ['a getter call', 'x.a', call(x, '"get a"', '')],
       ['a bracket form', 'x[0]', call(x, '"op []"', lit('0'))],
       ['a call', 'x(1)', call(x, '"op ()"', one)],
-      ['a method call with a spread: its message made as it runs',
+      ['a method call with a spread: its message made at run time',
         'x.f(1, ...x)',
         applied(x, 'f', call(lit('[]'), 'concat', `${lit('[1]')},${xa}`))],
       ['a call of just a spread: its message made of its operand', 'x(...x)',
         applied(x, '"op ()"', xa)],
       ['an application of a message: the call of its form', 'x(*#.f(1))',
         call(x, 'f', one)],
-      ['an application of a message made as it runs', 'x(*x)',
+      ['an application of a message made at run time', 'x(*x)',
         `#${T}.Call@1{message:${x},target:${x}}`],
       ['a message of a shape known as written: a `Message`', '#.f(1, k: x)',
         `#${T}.Message@1{args:[${one}],keywords:[@k,${x}],name:@f}`],
@@ -360,7 +360,7 @@ describe('Flan AST nodes as values', () => {
       ['it.f(1, (it), ...it[2])', [
         'block: it.f(1, (it), ...it[2])', 'call: it.f(1, (it), ...it[2])',
         'varRef: it',
-        // Its message, made as it runs by the intrinsic `message`, with no
+        // Its message, made at run time by the intrinsic `message`, with no
         // text of its own.
         'call', 'intrinsics', 'literal',
         'call: (1, (it), ...it[2])', 'literal', 'call: 1, (it)',

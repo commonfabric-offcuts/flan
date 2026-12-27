@@ -14,12 +14,12 @@ import { FabricForwarder } from '#x/FabricForwarder';
 /** @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan */
 
 /**
- * A built-in guard, per the manual's runtime chapter: an object of class
+ * A built-in guard, per the manual's page on `Guard`: an object of class
  * `Guard` (in `core:base`, final, under `Object`, not constructable with
- * `new`), made by the constructors of `core:guards` (`exact`, `union`,
- * `oneOf`, `arrayOf`, and `from`). Implements the guard protocol (`.accepts()`
- * and `.assertAccepts()`, throwing `NotAccepted` on failure, as `Class` does)
- * and `.name`, a `symbol` used in `NotAccepted` messages (or, when named by a
+ * `new`), made by the constructors of `core:guards` (`exact`, `union`, `oneOf`,
+ * `arrayOf`, and `from`). Implements the guard protocol (`.accepts()` and
+ * `.assertAccepts()`, throwing `NotAccepted` on failure, as `Class` does) and
+ * `.name`, a `symbol` used in `NotAccepted` messages (or, when named by a
  * `span:`, the span's location form, with `NotAccepted` carrying that span).
  */
 export class FabricGuard extends FabricObject {
@@ -164,7 +164,7 @@ export class FabricGuard extends FabricObject {
    * accepts the item.
    *
    * @param {BaseFabricValue} item The item.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   _model_accepts(item) {
     return FabricBoolean.from(this.accepts(item));

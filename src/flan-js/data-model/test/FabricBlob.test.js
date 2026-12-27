@@ -319,7 +319,7 @@ describe('the model methods `keys` and `forEach`', () => {
       bytes.map((b, i) => [BigInt(i), BigInt(b)]));
   });
 
-  test('`forEach` rejects an argument that cannot be called', () => {
+  test('`forEach` throws for an argument that cannot be called', () => {
     const blob = new FabricBlob(new Uint8Array([1]));
 
     expect(() => blob._model_forEach(new FabricSymbol('f'))).toThrow(
@@ -377,7 +377,7 @@ describe('the model method `map`', () => {
     ${'a string'}   | ${new FabricString('x')}   | ${'a value of class `String`'}
     ${'256'}        | ${FabricInt.from(256)}     | ${'`256`'}
     ${'-1'}         | ${FabricInt.from(-1)}      | ${'`-1`'}
-  `('rejects a result of $label', ({ result, got }) => {
+  `('throws for a result of $label', ({ result, got }) => {
     expect(() => new FabricBlob(new Uint8Array([1]))._model_map(
       fn(() => result))).toThrow(
       new FlanRuntimeError('The result of the function given to `.map()`'
@@ -437,7 +437,7 @@ describe('FabricBlob `append` and `concat`', () => {
         + 'got a value of class `Int`.'));
   });
 
-  test('refuse a blob longer than one may be, before making it', () => {
+  test('throw for a blob longer than one may be, before making it', () => {
     let half = new FabricBlob(new Uint8Array(2 ** 16));
 
     while (half.length < (2 ** 31)) {

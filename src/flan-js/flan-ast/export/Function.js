@@ -31,16 +31,15 @@ import { Arg } from '#x/Arg';
  * binds its own name to itself, in that scope, so that it can call itself.
  * The syntax is `fn <name>?(<args>) (:: (<guard>|?<guard>|void))? <block>`, or
  * with `=> <expression>` in place of the block (for a function without
- * `:: void`).
- * A call's expression must produce a value, unless the function may produce
- * `void` (`resultOpt`), as one written `=> ?<expression>`, or with a block
- * (whose own result says), may; but a `return`, which leaves it, may give none.
- * A function with a `VarRef` `resultGuard` checks every
- * result against that guard and rejects `void`, one with an `OptionalGuard`
- * checks every result which is a value against the guard inside it and may
- * produce `void`, and one with a `VoidGuard` always produces `void` (enforced
- * at parse and AST read time, with no runtime check). Make one with
- * {@link Function.of}.
+ * `:: void`). A call's expression must produce a value, unless the function may
+ * produce `void` (`resultOpt`). One written `=> ?<expression>` may, and so may
+ * one written with a block, whose own result determines whether it does. But a
+ * `return`, which leaves the expression, may give no value. A function with a
+ * `VarRef` `resultGuard` checks every result against that guard and throws for
+ * `void`, one with an `OptionalGuard` checks every result which is a value
+ * against the guard inside it and may produce `void`, and one with a
+ * `VoidGuard` always produces `void` (enforced at parse and AST read time, with
+ * no runtime check). Make one with {@link Function.of}.
  *
  * A function statement (or a class's member) may carry its doc comment's
  * text, its `doc`, and the text of the doc comment's `* returns:`, its
@@ -103,10 +102,10 @@ export class Function extends FabricPickle {
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
    *   for none.
-   * @param {boolean} [resultOpt] Whether a call may produce `void`, as a
+   * @param {boolean} [resultOpt] Whether a call may produce `void`, as one of a
    *   function written `=> ?<operand>`, or with a block (whose own result
-   *   says), may; `false` (the default) for one whose calls must produce a
-   *   value.
+   *   determines whether it does), may; `false` (the default) for one whose
+   *   calls must produce a value.
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
    * @param {?ResultGuard} [resultGuard] The result guard, or `null` (the

@@ -9,22 +9,22 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
- * A declaration, `const` or `let`, per the manual's Flan page: a statement
- * which binds a name to the value of an expression, for the statements after
- * it. It holds the name and the expression. The expression must produce a
- * value, unless the declaration is optional, which binds the name to `void`
- * where the expression produces `void` (as an omitted optional argument is
- * bound), which is what a call's `?`-marked argument desugars to; the binding
- * is for the statements which follow this one and not for this one. A
- * mutable declaration (`let`) binds the name to a variable, which an
- * assignment (`VarSet`) may later give another value (or, if the declaration
- * is optional, `void`); any other declaration's binding never changes. Make
- * one with {@link VarDef.of}.
+ * A declaration, `const` or `let`, per the manual's page on declarations: a
+ * statement which binds a name to the value of an expression, for the
+ * statements after it. It holds the name and the expression. The expression
+ * must produce a value, unless the declaration is optional, which binds the
+ * name to `void` where the expression produces `void` (as an omitted optional
+ * argument is bound), which is what a call's `?`-marked argument desugars to;
+ * the binding is for the statements which follow this one and not for this one.
+ * A mutable declaration (`let`) binds the name to a variable, which an
+ * assignment (`VarSet`) may later give another value (or, if the declaration is
+ * optional, `void`); any other declaration's binding never changes. Make one
+ * with {@link VarDef.of}.
  *
- * A declaration may carry its doc comment's text, its `doc` (see the
- * manual's Flan page), which the parser keeps only when asked to; and may be
- * marked `unused`, which says that its name is bound and never used, on
- * purpose (see `UnusedBindings`).
+ * A declaration may carry its doc comment's text, its `doc` (see the manual's
+ * page on doc comments), which the parser keeps only when asked to; and may be
+ * marked `unused`, which says that its name is bound and never used, on purpose
+ * (see `UnusedBindings`).
  *
  * As a value, it is the pickle `core.flan.ast.VarDef@1 { name, guard?, expr,
  * opt?, mutable?, unused?, doc? }` (see the manual's page on Flan AST types),

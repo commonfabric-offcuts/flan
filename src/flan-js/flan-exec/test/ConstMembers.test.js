@@ -568,7 +568,7 @@ describe('`const` class member guards', () => {
     }
   });
 
-  test('rejects `:: void`, reserved words, and line breaks', () => {
+  test('throws for `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'class C { const x :: void = 1 }\n=> C',
       'class C { static const x :: void = 1 }\n=> C'

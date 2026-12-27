@@ -509,7 +509,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
         + ' static helper function `#ident("z\\u{2028}")`.');
     });
 
-    test('finds a `StaticRef` its class\'s getter answers to', () => {
+    test('finds a `StaticRef` of a name for which its class has a getter', () => {
       const withGetter = withVars([['g', lit(1)]], {
         staticMethods: [named('get g', lit(2))] });
 
@@ -668,7 +668,7 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
       () => sub([], ctor([], block([ref(Class.THIS_NAME),
         Call.of(Super.of(), 'm', []), superCall(), ref(Class.THIS_NAME),
         Call.of(Super.of(), 'm', [])])))]
-  ])('passes %s (refused as it runs, if the object is used)',
+  ])('passes %s (an error at run time, if the object is used)',
     (label_unused, make) => {
       expect(messageOf(make())).toBeNull();
     });

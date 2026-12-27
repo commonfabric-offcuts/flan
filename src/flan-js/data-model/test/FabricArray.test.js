@@ -244,7 +244,7 @@ describe('arrays made of others', () => {
     build(...slots.map((n) => (n === null) ? { holes: 1 } : int(n)));
 
   /**
-   * Says what an array has, by a walk of its items from an index.
+   * Gives what an array has, by a walk of its items from an index.
    *
    * @param {FabricArray} array The array.
    * @param {number} from The index.
@@ -1333,7 +1333,7 @@ describe('the model method `map`', () => {
     expect(array._model_map(fn(() => null))).toBe(array);
   });
 
-  test('rejects an argument that cannot be called', () => {
+  test('throws for an argument that cannot be called', () => {
     expect(() => ints([1])._model_map(FabricInt.from(1))).toThrow(
       'Argument 1 of `.map()` must be a value which can be called; got a'
         + ' value of class `Int`.');
@@ -1398,7 +1398,7 @@ describe('the model method `filter`', () => {
    * Whether an element is an even `int`.
    *
    * @param {BaseFabricValue} element The element.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   const isEven = (element) =>
     FabricBoolean.from((/** @type {FabricInt} */ (element).value % 2n) === 0n);
@@ -1433,13 +1433,13 @@ describe('the model method `filter`', () => {
     ${null}                   | ${'`void`'}
     ${FabricInt.from(1)}      | ${'a value of class `Int`'}
     ${new FabricString('x')}  | ${'a value of class `String`'}
-  `('rejects a result of $got', ({ result, got }) => {
+  `('throws for a result of $got', ({ result, got }) => {
     expect(() => ints([1])._model_filter(fn(() => result))).toThrow(
       new FlanRuntimeError('The result of the function given to'
         + ` \`.filter()\` must be a \`Boolean\`; got ${got}.`));
   });
 
-  test('rejects an argument that cannot be called', () => {
+  test('throws for an argument that cannot be called', () => {
     expect(() => ints([1])._model_filter(FabricInt.from(1))).toThrow(
       'Argument 1 of `.filter()` must be a value which can be called; got a'
         + ' value of class `Int`.');

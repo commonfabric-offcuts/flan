@@ -270,7 +270,7 @@ describe('getters and operators\' methods, named by strings', () => {
     ['an unknown operator', 'public "op foo"() => 1', /no operator/],
     ['a wrong count', 'public "op *"() => 1', /these arguments/],
     ['a quoted helper', 'fn "h"() => 1', /expected an identifier/]
-  ])('rejects %s', (label_unused, member, message) => {
+  ])('throws for %s', (label_unused, member, message) => {
     expect(() => FlanParser.parseBlock(`class C { ${member} }`))
       .toThrow(message);
   });
@@ -348,7 +348,7 @@ describe('class statements, parsed', () => {
       /`n` in an instance variable's initializer/],
     ['const c = class 5 {}', /expected a class's name, `extends`, or `\{`/],
     ['=> class {}.name', /a `class` as an operand without parentheses/]
-  ])('reject `%s`', (text, message) => {
+  ])('throw for `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
@@ -726,7 +726,7 @@ describe('static members', () => {
     ['class A { public f() => class }',
       /expected a class's name, `extends`, or `\{`/],
     ['const a = class.y', /outside a class's body/]
-  ])('reject `%s`', (text, message) => {
+  ])('throw for `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
@@ -799,7 +799,7 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
     ['final class A {}; unused class B extends A {}', 'NotExtendable'],
     ['class A {}; unused class B extends A.class {}', 'NotExtendable'],
     ['unused class A extends B {}; class B {}', 'DefinitionNotEvaluated']
-  ])('reject at run time `%s`', (text, problem) => {
+  ])('throw at run time for `%s`', (text, problem) => {
     expect(() => run(text)).toThrow(FlanRuntimeError);
 
     try {
@@ -891,7 +891,7 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
       'it is sealed'],
     ['unused class V extends (1).class {}', 'it is final'],
     ['final class A {}; unused class B extends A {}', 'it is final']
-  ])('`%s` is refused: %s', (text, words) => {
+  ])('`%s` throws: %s', (text, words) => {
     expect(() => run(text)).toThrow(words);
   });
 
@@ -913,7 +913,7 @@ class B extends A { const x = 2; public g2() => [this.g(), x] }
     ['super.x', /outside a class's body/],
     ['const super = 1', /reserved word/],
     ['const extends = 1', /reserved word/]
-  ])('reject `%s`', (text, message) => {
+  ])('throw for `%s`', (text, message) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
@@ -1147,7 +1147,7 @@ describe('mutable (`let`) instance and static variables', () => {
       .toStrictEqual([5n, 1n]);
   });
 
-  test('are seen live by functions made in methods', () => {
+  test('are shared with functions made in methods, which get later values', () => {
     expect(runJs(
       'class C { let n = 0; public reader() => fn () => n; '
       + 'public set(v) { n = v } }; '
@@ -1200,7 +1200,7 @@ describe('mutable (`let`) instance and static variables', () => {
     ['class A { let n = 0; public m() { class.n = 1 } }',
       /Cannot assign to `class.n`/],
     ['class A { let static x = 1 }', /`static` after `let`/]
-  ])('reject `%s`', (text, message) => {
+  ])('throw for `%s`', (text, message) => {
     expect(() => run(text)).toThrow(message);
   });
 
@@ -1243,7 +1243,7 @@ describe('`final` methods', () => {
     ['class A { static final public s() => 1 }; '
       + 'unused class B extends A { static public s() => 2 }',
     /Cannot override final static method `s` of class `A` in class `B`/]
-  ])('reject overriding, as the class is made: `%s`', (text, message) => {
+  ])('throw for an override, as the class is made: `%s`', (text, message) => {
     expect(() => run(text)).toThrow(FlanRuntimeError);
     expect(() => run(text)).toThrow(message);
   });
@@ -1260,7 +1260,7 @@ describe('`final` methods', () => {
     ['class A { public final m() => 1 }', /`final` after `public`/],
     ['class A { final static public m() => 1 }', /`static` after `final`/],
     ['class A { final fn m() => 1 }', /expected `public` or `class` after/]
-  ])('reject the modifiers out of order: `%s`', (text, message) => {
+  ])('throw for the modifiers out of order: `%s`', (text, message) => {
     expect(() => run(text)).toThrow(FlanSyntaxError);
     expect(() => run(text)).toThrow(message);
   });
@@ -1407,7 +1407,7 @@ describe('member classes', () => {
       /Cannot use `y` in member class `I`: the constructor declares an argument/],
     ['class O { class I {}; constructor(I) {} }',
       /Cannot declare `I` in the constructor: it is a member class's name/]
-  ])('reject `%s`', (text, message) => {
+  ])('throw for `%s`', (text, message) => {
     expect(() => run(text)).toThrow(message);
   });
 });

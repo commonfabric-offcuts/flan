@@ -28,8 +28,8 @@ import { Block } from '#x/Block';
  * `break`, with at most one argument and no keyword arguments, on a
  * reference to the breaker's name which no declaration inside the block
  * hides. Each node on the path from just inside the block to such a call, the
- * call included, is noted as one whose value may be a breaking value, so
- * that what evaluates it checks for one there; nothing else need.
+ * call included, is noted as one whose value may be a breaking value, so that
+ * its evaluation checks for one; the evaluation of any other node need not.
  */
 export class BreakPaths {
   /**
@@ -270,7 +270,7 @@ export class BreakPaths {
   /**
    * Gets the name of the method which a call names. A call with an optional
    * argument, as `break k ?v` is, or with a spread, has no message in the tree,
-   * but one made as it runs, by a call of the intrinsic `message`, whose first
+   * but one made at run time, by a call of the intrinsic `message`, whose first
    * argument is the name.
    *
    * @param {Call} node The call.

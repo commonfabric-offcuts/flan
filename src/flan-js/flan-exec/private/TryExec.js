@@ -11,9 +11,9 @@ import { ErrorValues } from '#p/ErrorValues';
  * The executable form of a `Try`: what evaluating one does, which is to
  * evaluate its body, and if the body throws an `Error` (or a problem which
  * becomes one here) and there is a handler, to evaluate the handler with the
- * error stored in the catch slot, if any; and on every way out, to evaluate
- * the `finally` expression, if any, its value going nowhere. Anything else
- * thrown (a breaker's signal, an error which is no `Error`) passes through.
+ * error stored in the catch slot, if any; and on every way out, to evaluate the
+ * `finally` expression, if any, and discard its value. Anything else thrown (a
+ * breaker's signal, an error which is no `Error`) passes through.
  *
  * A breaking value (see `BreakSignal`) which the body or the handler gives
  * is what the `try` produces, the `finally` expression evaluated first. One

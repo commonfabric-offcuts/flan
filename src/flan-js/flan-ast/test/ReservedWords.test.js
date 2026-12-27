@@ -43,7 +43,7 @@ describe('ReservedWords', () => {
     expect(new Set(ReservedWords.WORDS).size).toBe(ReservedWords.WORDS.length);
   });
 
-  test('`has()` answers for each word, and not for others', () => {
+  test('`has()` is `true` for each word, and not for others', () => {
     for (const word of ReservedWords.WORDS) {
       expect(ReservedWords.has(word)).toBe(true);
     }

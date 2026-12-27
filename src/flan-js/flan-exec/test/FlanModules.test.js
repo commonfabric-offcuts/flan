@@ -204,7 +204,7 @@ describe('ImportSources and `sys:`', () => {
       .toThrow(FlanArgError);
   });
 
-  test('rejects a `sys:` or `core:` source given', () => {
+  test('throws for a `sys:` or `core:` source given', () => {
     expect(() => ImportSources.CORE.with('sys:mine', new FabricRecord([])))
       .toThrow(FlanArgError);
     expect(() => ImportSources.CORE.with('core:mine', new FabricRecord([])))

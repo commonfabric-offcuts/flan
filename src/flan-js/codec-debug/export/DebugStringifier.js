@@ -44,7 +44,7 @@ class TextLimitSignal {
  * the caller's sink. With no limit on depth, a value nested deep enough to
  * exhaust the engine's call stack ends the write with the engine's own error.
  *
- * Each `iota` and object which the text comes to more than once is labeled:
+ * Each `iota` and object which the text would have more than once is labeled:
  * written once, with a label, and by that label alone after that. So where the
  * text shows the state of objects, that of objects which lead to one another
  * ends, and one which many others hold is written out once. `ObjectWalk` finds

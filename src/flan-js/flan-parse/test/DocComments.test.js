@@ -73,7 +73,7 @@ describe('where a doc comment is kept', () => {
       .toEqual(['First.\n', 'Second.\n', 'Key.\n', 'Rest.\n']);
   });
 
-  test('without it, nowhere, and the AST is as with no doc comments', () => {
+  test('without `docs: true`, in no node, and the AST is as with no doc comments', () => {
     const plain = 'const one = 1\nunused let ?v\n'
       + 'fn add(a, unused ?b, unused k: kk, unused ...: rest) => a\n'
       + '=> add(one)';
@@ -142,7 +142,7 @@ describe('a doc comment\'s text', () => {
     expect(docsIn(func).sort()).toEqual(['C.\n', 'G.\n', 'J.\n', 'K.\n']);
   });
 
-  test('in a block, without `docs: true`, nowhere', () => {
+  test('in a block, without `docs: true`, in no node', () => {
     const text = 'fn f() {\n  ---\n  K.\n  ---\n  const k = 1\n  return k\n}\n'
       + '=> f()';
     const plain = 'fn f() {\n  const k = 1\n  return k\n}\n=> f()';

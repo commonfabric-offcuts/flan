@@ -289,7 +289,7 @@ export class FabricBlob extends BaseFabricValue {
    * The method `endsWith`: whether this blob's last byte is the given one.
    *
    * @param {BaseFabricValue} item The byte, an `int` from 0 to 255.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `item` is not such an `int`.
    */
   _model_endsWith(item) {
@@ -305,7 +305,7 @@ export class FabricBlob extends BaseFabricValue {
    * given one. Every blob ends with the empty blob.
    *
    * @param {BaseFabricValue} seq The blob to look for.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not a `blob`.
    */
   _model_endsWithSeq(seq) {
@@ -442,7 +442,7 @@ export class FabricBlob extends BaseFabricValue {
    * one.
    *
    * @param {BaseFabricValue} item The byte, an `int` from 0 to 255.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `item` is not such an `int`.
    */
   _model_startsWith(item) {
@@ -457,7 +457,7 @@ export class FabricBlob extends BaseFabricValue {
    * the given one. Every blob starts with the empty blob.
    *
    * @param {BaseFabricValue} seq The blob to look for.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not a `blob`.
    */
   _model_startsWithSeq(seq) {
@@ -573,11 +573,11 @@ export class FabricBlob extends BaseFabricValue {
 
   /**
    * Lends out the arrays which hold this instance's bytes, themselves, not
-   * copies. **Unsafe**, just as {@link #_unsafe_borrowBuffer} is, which says
-   * what a caller may do with them.
+   * copies. **Unsafe**, just as {@link #_unsafe_borrowBuffer} is, whose comment
+   * states what a caller may do with them.
    *
-   * @returns {Array<Uint8Array>} The arrays, in order: one of none, if there
-   *   are no bytes. Each is to be read during the caller's call only.
+   * @returns {Array<Uint8Array>} The arrays, in order: just an empty one, if
+   *   there are no bytes. Each is to be read during the caller's call only.
    */
   _unsafe_borrowPieces() {
     return this.#pieces();
@@ -664,8 +664,8 @@ export class FabricBlob extends BaseFabricValue {
   /**
    * Gets the pieces which hold the bytes.
    *
-   * @returns {Array<Uint8Array>} The pieces, in order, only to be read: one of
-   *   none, if there are no bytes.
+   * @returns {Array<Uint8Array>} The pieces, in order, only to be read: just an
+   *   empty one, if there are no bytes.
    */
   #pieces() {
     const tree = this.#tree;
@@ -996,9 +996,9 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * Makes a piece of a part of one, for {@link FabricBlob.#TREES}. It is a view
-   * of it, which shares its `ArrayBuffer`, where {@link SliceSharing} says so,
-   * unless it is short, and is otherwise a copy.
+   * Makes a piece of a part of another, for {@link FabricBlob.#TREES}. A short
+   * part is a copy. Any other is a view, which shares the piece's
+   * `ArrayBuffer`, if {@link SliceSharing} determines so, and a copy if not.
    *
    * @param {Uint8Array} piece The piece.
    * @param {number} from The index in it to start at.

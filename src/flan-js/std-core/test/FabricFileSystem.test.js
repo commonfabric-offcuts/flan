@@ -11,9 +11,9 @@ import { Utf8 } from '@this/util';
 
 /**
  * Makes a file opener over an in-memory set of files, by path, each a
- * string of its contents, which records the opens and closes asked of it.
- * A path not there cannot be opened to read (`ENOENT`), and `.` cannot be
- * opened to write (`EISDIR`).
+ * string of its contents, which records its opens and closes. A path not there
+ * cannot be opened to read (`ENOENT`), and `.` cannot be opened to write
+ * (`EISDIR`).
  *
  * @param {object} [files] The files, by path.
  * @returns {{ opener: object, files: Map<string, string>,
@@ -198,7 +198,7 @@ describe('FabricFileSystem', () => {
       .toThrow(new FlanRuntimeError('Cannot open file: EISDIR.'));
   });
 
-  test('a path with an unpaired surrogate is refused without asking the opener', () => {
+  test('a path with an unpaired surrogate throws, without a call of the opener', () => {
     const fs = new FabricFileSystem(
       new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
         openSource: (path) => { throw new Error(`Asked to open: ${path}`); },

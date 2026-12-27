@@ -64,9 +64,9 @@ export class LexicalScope {
 
   /**
    * @type {boolean} Whether this scope's runtime `ExecFrame#captures` is the
-   * enclosing scope's capture array directly (a class's instance or static
-   * level sharing its class's `classCaptures`), so unresolved names delegate
-   * straight to {@link #parent} without copying.
+   * enclosing scope's capture array directly (as a class's instance or static
+   * level shares its class's array), so unresolved names delegate straight to
+   * {@link #parent} without copying.
    */
   #sharesParentCaptures;
 

@@ -66,7 +66,7 @@ describe('parsing `new`', () => {
     expect(node.args.length).toBe(2);
   });
 
-  test('a `new` with a spread or optional argument has a message made as it runs', () => {
+  test('a `new` with a spread or optional argument has a message made at run time', () => {
     for (const text of ['new C(...xs)', 'new C(a, k: ?b)']) {
       const node = /** @type {Call} */ (FlanParser.parseExpression(text));
 
@@ -95,7 +95,7 @@ describe('parsing `new`', () => {
     ${'new a.b(1)'}     | ${/class must be a name or be in parentheses/}
     ${'new a[1](1)'}    | ${/class must be a name or be in parentheses/}
     ${'const new = 1'}  | ${/`new`: it is a reserved word/}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     const error = thrown(() => FlanParser.parseEvalProgram(text, 'program'));
 
     expect(error).toBeInstanceOf(FlanSyntaxError);
@@ -154,7 +154,7 @@ describe('`new Error(...)`', () => {
     ${'new Error(#a@1(1), cause: 1)'}      | ${/`cause` must be an `Error`; got a value of class `Int`/}
     ${'new Error(#a@1(1), stack: 1)'}      | ${/`stack` must be an `Array`; got a value of class `Int`/}
     ${'new Error(#a@1(1), nope: 1)'}       | ${/does not take the keyword argument `nope`/}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     const error = thrown(() => run(text));
 
     expect(error).toBeInstanceOf(FlanRuntimeError);

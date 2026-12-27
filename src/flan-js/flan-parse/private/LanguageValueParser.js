@@ -51,27 +51,27 @@ import { WithoutItem } from '#p/WithoutItem';
 
 /**
  * Parser for Flan's value grammar, the literals of an expression, per the
- * manual's Flan page: FVAL1's value grammar ({@link BaseValueParser}'s
- * productions) with three extensions. The broad tag forms, which are syntax
- * errors in FVAL1, are admitted: a pickle or hash tag may be any string literal
- * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an optional
- * version of at least 1, including those the tag syntax leaves out
- * (`com.example.Draft`, `a.b`), except that an unquoted pickle tag that is a
- * single identifier with no version (`#widget`) is a syntax error
- * (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an expression is
- * admitted at each value position of a compound literal: written as it stands
- * at an array element, a record value, or a hole count, wherever it is anything
- * other than a literal value by itself; and in parentheses at a record key, a
- * pickle tag, or a `quant`'s unit, where a word is a literal key or tag. After
- * the `:` of a `quant`, and in the parentheses of a `char`, is an expression
- * too; and there is a form `#hash[<tag>: <expression>]`, a `hash` of a tag, or
- * an expression in parentheses, and of a `blob`. The parentheses of the payload
- * of a pickle, `#<tag>(...)`, hold an expression rather than a value: one which
- * is a plain literal is that value, and any other is the expression.
- * Parentheses are syntax only: an expression in them is the expression's own
- * node, with its own span. And a record entry's value may be `delete`,
- * `{ <key>: delete }`, meaning the record is without that key. And an array
- * element or a record entry may be a spread, `...` and an expression. A
+ * manual's page on how Flan extends FVAL1: FVAL1's value grammar
+ * ({@link BaseValueParser}'s productions) with three extensions. The broad tag
+ * forms, which are syntax errors in FVAL1, are admitted: a pickle or hash tag
+ * may be any string literal (`"Odd Tag"`), or an unquoted `.`-joined run of
+ * identifiers with an optional version of at least 1, including those the tag
+ * syntax leaves out (`com.example.Draft`, `a.b`), except that an unquoted
+ * pickle tag that is a single identifier with no version (`#widget`) is a
+ * syntax error (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an
+ * expression is admitted at each value position of a compound literal: without
+ * parentheses at an array element, a record value, or a hole count, wherever it
+ * is anything other than a literal value by itself; and in parentheses at a
+ * record key, a pickle tag, or a `quant`'s unit, where a word is a literal key
+ * or tag. After the `:` of a `quant`, and in the parentheses of a `char`, is an
+ * expression too; and there is a form `#hash[<tag>: <expression>]`, a `hash` of
+ * a tag, or an expression in parentheses, and of a `blob`. The parentheses of
+ * the payload of a pickle, `#<tag>(...)`, hold an expression rather than a
+ * value: one which is a plain literal is that value, and any other is the
+ * expression. Parentheses are syntax only: an expression in them is the
+ * expression's own node, with its own span. And a record entry's value may be
+ * `delete`, `{ <key>: delete }`, meaning the record is without that key. And an
+ * array element or a record entry may be a spread, `...` and an expression. A
  * compound literal with any of these is the calls it desugars to (see
  * {@link #_impl_construct}). There is no document level here: an expression
  * reads its literals one value at a time, and never takes a format prefix.
@@ -556,7 +556,7 @@ export class LanguageValueParser extends BaseValueParser {
    * `#.<name>(<arguments>)`, at a value position, with what follows it, as
    * the expression it begins: the `#` begins one of those, and not a value,
    * when the form's word or the message's `.` is right after it. A message is
-   * never a value as it stands, but the call it is, whose arguments are
+   * never a literal value: it is parsed as an expression, whose arguments are
    * expressions.
    *
    * @override
@@ -932,21 +932,21 @@ export class LanguageValueParser extends BaseValueParser {
    * Gets the node an array literal with an expression, a spread, or a run of
    * holes counted by an expression in it desugars to, from its items (as the
    * base class hands them over); and likewise the arguments' expression of a
-   * call with a spread among its arguments (whose message is made as it
-   * runs), from those arguments, each in a {@link NodeBox}. Items which are
-   * all literal (literal elements, and runs of holes counted by a number) are
-   * a {@link Literal}. Otherwise, they fall into pieces, each a stretch of
-   * items of one kind, as long as it can be (see {@link LiteralPiece}). A
-   * stretch of elements makes an array, by a call of the intrinsics object's
-   * method `array` with them, or a `Literal` if they are all literal, and so
-   * does a stretch of holes counted by a number, a `Literal`, and a run of
-   * holes counted by an expression, a call of `emptyArray`. If that is the
-   * one piece there is, it is the node. Otherwise, the node is a chain of
-   * calls on the empty array (see {@link #chainOf}): of `concat`, with the
-   * arrays those pieces make and the spreads' operands; and at the end, for
-   * the indexed entries, of `with` for each stretch of them with values, of
-   * `without` for each stretch of `hole`s, and of `with` for each one with an
-   * optional value (see {@link #_impl_optCallOf}).
+   * call with a spread among its arguments (whose message is made at run time),
+   * from those arguments, each in a {@link NodeBox}. Items which are all
+   * literal (literal elements, and runs of holes counted by a number) are a
+   * {@link Literal}. Otherwise, they fall into pieces, each a stretch of items
+   * of one kind, as long as it can be (see {@link LiteralPiece}). A stretch of
+   * elements makes an array, by a call of the intrinsics object's method
+   * `array` with them, or a `Literal` if they are all literal, and so does a
+   * stretch of holes counted by a number, a `Literal`, and a run of holes
+   * counted by an expression, a call of `emptyArray`. If that is the one piece
+   * there is, it is the node. Otherwise, the node is a chain of calls on the
+   * empty array (see {@link #chainOf}): of `concat`, with the arrays those
+   * pieces make and the spreads' operands; and at the end, for the indexed
+   * entries, of `with` for each stretch of them with values, of `without` for
+   * each stretch of `hole`s, and of `with` for each one with an optional value
+   * (see {@link #_impl_optCallOf}).
    *
    * @param {Array<*>} parts The items.
    * @param {Array<?TextSpan>} spans The items' spans, one per item (`null`
@@ -1395,12 +1395,12 @@ export class LanguageValueParser extends BaseValueParser {
    * reserved ones (the one other kind of token the base class asks about
    * there), a `(`, the `#` of `#ident("<name>")` or of a message (see
    * {@link #_impl_parseHashFormAt}), or a prefix operator; and, at a
-   * hole count, which this grammar takes as an expression written as it
-   * stands, as an element is, any token that can begin an expression other
-   * than a number (which the base class reads as a literal count): a word, a
-   * string, a symbol, a template's opening backticks, a `(`, `[`, `{`, or
-   * `#`, or a prefix operator. To take only a part there, this would admit
-   * only a `(` at a hole count.
+   * hole count, which this grammar takes as an expression without parentheses,
+   * as an element is, any token that can begin an expression other than a
+   * number (which the base class reads as a literal count): a word, a string, a
+   * symbol, a template's opening backticks, a `(`, `[`, `{`, or `#`, or a
+   * prefix operator. To take only a part there, this would admit only a `(` at
+   * a hole count.
    *
    * @param {Token} token The token.
    * @param {string} position The position: `element`, `recordValue`, or

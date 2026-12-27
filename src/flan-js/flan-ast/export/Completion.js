@@ -97,8 +97,8 @@ export class Completion {
   /**
    * Constructs an instance.
    *
-   * @param {FlanNode} root The root of the tree which the nodes asked about are
-   *   in.
+   * @param {FlanNode} root The root of the tree which has the nodes to be
+   *   checked.
    */
   constructor(root) {
     if (typeof root?.kind !== 'string') {

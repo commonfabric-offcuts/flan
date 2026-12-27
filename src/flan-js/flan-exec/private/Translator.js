@@ -405,9 +405,9 @@ export class Translator {
   /**
    * Finds the bindings of a program's imports: each name each binds, with
    * the value its source binds its key to, found here, once; and, first, if
-   * the program's body uses it, the universal prelude's `intrinsics`, which
-   * is no import, bound to the intrinsics of this translation (a vat's own,
-   * in a vat; see `UniversalPrelude`).
+   * the program's body uses it, the universal prelude's `intrinsics`, which is
+   * not an import, bound to the intrinsics of this translation (a vat's own, in
+   * a vat; see `UniversalPrelude`).
    *
    * @param {Program} program The program.
    * @returns {Array<[string, BaseFabricValue]>} The bindings, in order.
@@ -830,8 +830,8 @@ export class Translator {
       resultDeferStatic = resolved.deferStatic;
     }
 
-    // Where the result must be a value, that's asked of what the body gives,
-    // and not of a `return`, which leaves the block around the body.
+    // Where the result must be a value, that applies to what the body gives,
+    // and not to a `return`, which leaves the block around the body.
     const resultOpt = node.resultOpt || isConstructor;
     const isLeft    = !resultOpt && (resultGuard === null)
       && Translator.#isReturnBlock(node.expr);
@@ -878,8 +878,8 @@ export class Translator {
   }
 
   /**
-   * Gets the arguments of a call given as one array (a message made as it
-   * runs) as a list to evaluate directly (see {@link ArgListExec}).
+   * Gets the arguments of a call given as one array (a message made at run
+   * time) as a list to evaluate directly (see {@link ArgListExec}).
    *
    * @param {FlanExpression} node The arguments' expression.
    * @param {?string} path The path its span inherits, or `null` for none.
@@ -1013,8 +1013,8 @@ export class Translator {
   }
 
   /**
-   * Gets the keyword arguments of a call given as one record (a message made
-   * as it runs) as a list to evaluate directly (see {@link KeywordListExec}).
+   * Gets the keyword arguments of a call given as one record (a message made at
+   * run time) as a list to evaluate directly (see {@link KeywordListExec}).
    *
    * @param {FlanExpression} node The keywords' expression.
    * @param {?string} path The path its span inherits, or `null` for none.
@@ -1136,9 +1136,9 @@ export class Translator {
   }
 
   /**
-   * Gets the parts of a message made as it runs by the call of the intrinsics
-   * object's method `message` with a literal name, if that is what the node
-   * is, and the intrinsics are the standard set.
+   * Gets the parts of a message made at run time by the call of the intrinsics
+   * object's method `message` with a literal name, if that is what the node is,
+   * and the intrinsics are the standard set.
    *
    * @param {FlanExpression} node The message's node.
    * @returns {?{ name: string, args: FlanExpression,
@@ -1228,8 +1228,8 @@ export class Translator {
    * @param {?string} outerPath The path its span inherits, or `null`.
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} isExpression Whether this is a class expression (which
-   *   lazily binds its own name in `classCaptures`) rather than a statement
-   *   in a `FuncsExec` run.
+   *   lazily binds its own name in its array of captures) rather than a
+   *   statement in a `FuncsExec` run.
    * @returns {ClassExec} The translation.
    */
   #translateClass(node, outerPath, outerScope, isExpression) {
@@ -1303,7 +1303,7 @@ export class Translator {
     const classScope = new LexicalScope(outerScope,
       isExpression ? node.ownName : null);
 
-    // Instance level scope shares `classCaptures` with `classScope`.
+    // Instance level scope shares the array of captures of `classScope`.
     const instanceScope     = new LexicalScope(classScope, null, true);
     const instanceThisSlot  = instanceScope.declareSelf(Class.THIS_NAME);
     const instanceClassSlot = usesClass
@@ -2418,7 +2418,8 @@ export class Translator {
    *
    * @param {FlanNode} node The node.
    * @returns {?FlanSpan} The span, or `null` for none: no part around it has
-   *   one, or it is none of the program's (see `IotaPlan.isUnlocated()`).
+   *   one, or it is not a part of the program's text (see
+   *   `IotaPlan.isUnlocated()`).
    */
   #nearestSpanOf(node) {
     if (this.#iotaPlan.isUnlocated(node)) {

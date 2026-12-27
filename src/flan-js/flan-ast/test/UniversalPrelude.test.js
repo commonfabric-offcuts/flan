@@ -79,7 +79,7 @@ describe('UniversalPrelude', () => {
       const [classes, ...rest] = UniversalPrelude.importsOfUsed(
         ['x', 'intrinsics', 'String', 'Int', 'OutputStream'], new Set());
 
-      // Not `intrinsics`, which is no import.
+      // Not `intrinsics`, which is not an import.
       expect(rest).toStrictEqual([]);
       expect(classes.source).toBe('core:base');
       expect(classes.bindings).toStrictEqual([

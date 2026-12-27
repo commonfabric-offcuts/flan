@@ -40,24 +40,23 @@ import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
 
 /**
  * An import resolution: the sources a program prepared for evaluation may
- * import from (per the manual's Flan page on `import`), and what each binds,
- * a `record` per source, by the source as an import writes it
+ * import from (per the manual's page on imports), and what each binds, a
+ * `record` per source, by the source as an import writes it
  * (`<scheme>:<path>`). Every resolution has the built-in `core:` sources
- * (`@this/std-builtins`' `CoreSources`), which hold only values that are
- * the same in every vat, `core:intrinsics` (and the naked `core:`'s
- * `intrinsics`) holding the standard set of intrinsics,
- * `FabricIntrinsics.STANDARD`, whatever the resolution's intrinsics are
- * (`FabricIntrinsics.STANDARD` unless {@link #withIntrinsics} says
- * otherwise; a vat's own copy, in a vat), which are what a program's
- * `Intrinsics` nodes, and its universal prelude's `intrinsics`, are bound
- * to. The `core:` sources written in Flan, a source's members which its
- * system Flan module exports, are a vat's (see {@link #withCoreModules}):
- * each module is evaluated in the vat which imports its source, so a
- * resolution which depends on no vat has none of them. The other sources
- * are what whatever makes the resolution gives; but the `sys:` sources, the
- * implementation's internal modules, which only a vat of system Flan has
- * ({@link ImportSources.SYSTEM}, and see {@link #withSysModules}), so that
- * no user program imports them.
+ * (`@this/std-builtins`' `CoreSources`), which hold only values that are the
+ * same in every vat, `core:intrinsics` (and the naked `core:`'s `intrinsics`)
+ * holding the standard set of intrinsics, `FabricIntrinsics.STANDARD`, whatever
+ * the resolution's intrinsics are (`FabricIntrinsics.STANDARD` unless
+ * {@link #withIntrinsics} gives others; a vat's own copy, in a vat), which are
+ * what a program's `Intrinsics` nodes, and its universal prelude's
+ * `intrinsics`, are bound to. The `core:` sources written in Flan, a source's
+ * members which its system Flan module exports, are a vat's (see
+ * {@link #withCoreModules}): each module is evaluated in the vat which imports
+ * its source, so a resolution which depends on no vat has none of them.
+ * Whatever makes the resolution gives the other sources, except for the `sys:`
+ * sources, the implementation's internal modules. Only a vat of system Flan has
+ * those ({@link ImportSources.SYSTEM}, and see {@link #withSysModules}), so
+ * that no user program imports them.
  *
  * A resolution depends on no vat: it is what a host hands a vat (see
  * `Vat`), carrying the host's facilities ({@link #facilities}, such as the
@@ -142,7 +141,7 @@ export class ImportSources {
    * @returns {FabricRecord} The host's grant: what a vat made from this
    * resolution is granted (its standard streams, its terminal, and the
    * run's inputs, say), by name, which the vat adds what it makes itself
-   * to (see `Vat#grant`). It is no import source: a program gets it only as
+   * to (see `Vat#grant`). It is not an import source: a program gets it only as
    * its vat hands it over (see the manual's page on `vats`).
    */
   get grant() {

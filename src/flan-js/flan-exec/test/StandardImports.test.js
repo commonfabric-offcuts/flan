@@ -206,7 +206,7 @@ describe('StandardImports.of()', () => {
     ${'args not of values'}      | ${{ args: [1] }}
     ${'env not an object'}       | ${{ env: 'x' }}
     ${'env null'}                | ${{ env: null }}
-  `('rejects $what', ({ options }) => {
+  `('throws for $what', ({ options }) => {
     expect(() => StandardImports.of(options)).toThrow(FlanArgError);
   });
 

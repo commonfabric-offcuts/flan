@@ -4,12 +4,12 @@
  * A breaking value: what a call of a block's breaker evaluates to where it
  * can end the block without an escape (see `BreakPaths` in
  * `@this/flan-ast`), handed back up through the expressions between the call
- * and the block (each of which, where it may meet one, checks for one and
- * hands it on at once) to the block's `BreakerExec`, which takes the value
- * as what the block produces. It names its block by a target, an object
- * made for the block's translation, so that an inner block hands on a
- * breaking value meant for an outer one. A breaking value never leaves the
- * evaluation of its block, and is never a Flan value.
+ * and the block (each of which, where it may be given one, checks for one and
+ * hands it on at once) to the block's `BreakerExec`, which takes the value as
+ * what the block produces. It names its block by a target, an object made for
+ * the block's translation, so that an inner block hands on a breaking value
+ * meant for an outer one. A breaking value never leaves the evaluation of its
+ * block, and is never a Flan value.
  */
 export class BreakSignal {
   /** @type {object} The target: which block the value ends. */

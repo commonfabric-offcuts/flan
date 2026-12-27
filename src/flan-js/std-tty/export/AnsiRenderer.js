@@ -188,8 +188,8 @@ export class AnsiRenderer {
   static MIN_WIDTH = 50;
 
   /**
-   * @type {number} The output width which is no limit: `Infinity`, so that
-   * every line is within it.
+   * @type {number} The output width which means that there is no limit:
+   * `Infinity`, so that every line is within it.
    */
   static UNLIMITED_WIDTH = Infinity;
 

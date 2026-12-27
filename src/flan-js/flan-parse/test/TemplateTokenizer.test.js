@@ -91,7 +91,7 @@ describe('TemplateTokenizer', () => {
         .toStrictEqual({ count: 3, marker: 3, multiLine: true, empty: false });
     });
 
-    test('rejects anything else on a multi-line opener\'s line', () => {
+    test('throws for anything else on a multi-line opener\'s line', () => {
       for (const text of ['``` x\n', '```$\n', '```$$ \n', '```']) {
         expect(() => new TemplateTokenizer(new CharStream(text)).readOpener())
           .toThrow(FlanSyntaxError);
@@ -130,7 +130,7 @@ describe('TemplateTokenizer', () => {
       ${'`\\u{110000}`'} | ${'1:2: Code point out of range: `\\u{110000}`.'}
       ${'`a\\'}         | ${'Unterminated template.'}
       ${'`a\\\nb`'}     | ${'Unterminated template.'}
-    `('rejects $text, at its backslash', ({ text, message }) => {
+    `('throws for $text, at its backslash', ({ text, message }) => {
       expect(() => readWhole(text)).toThrow(message);
     });
 
@@ -159,13 +159,13 @@ describe('TemplateTokenizer', () => {
         .toBe('$` ` $`');
     });
 
-    test('rejects a single-line template which ends before its close', () => {
+    test('throws for a single-line template which ends before its close', () => {
       for (const text of ['`abc', '`a\nb`', '`a\rb`']) {
         expect(() => readWhole(text)).toThrow('Unterminated template.');
       }
     });
 
-    test('rejects a control character', () => {
+    test('throws for a control character', () => {
       expect(() => readWhole('`a\u0001`')).toThrow(/Control character/);
       expect(() => readWhole('```\n\u007f\n```')).toThrow(/Control character/);
       expect(readWhole('`\t`').text).toBe('\t');
@@ -197,17 +197,17 @@ describe('TemplateTokenizer', () => {
         .toBe('```\n-``x\n');
     });
 
-    test('rejects a line indented less than the closing line', () => {
+    test('throws for a line indented less than the closing line', () => {
       expect(() => readWhole('```\n  a\n b\n  ```'))
         .toThrow(/3:1: Cannot begin a line of a multi-line template without/);
     });
 
-    test('rejects more backticks than the opener\'s', () => {
+    test('throws for more backticks than the opener\'s', () => {
       expect(() => readWhole('```\n  ````\n```'))
         .toThrow(/with 4 backticks; the template opens with 3/);
     });
 
-    test('rejects a `-` with no lines', () => {
+    test('throws for a `-` with no lines', () => {
       expect(() => readWhole('```\n  -```'))
         .toThrow(/Cannot use `-` to end a multi-line template with no lines/);
     });
@@ -221,12 +221,12 @@ describe('TemplateTokenizer', () => {
       expect(readWhole('```\n  $```x\n  ```').text).toBe('```x\n');
     });
 
-    test('rejects a `-` after a last line which ends with a backslash', () => {
+    test('throws for a `-` after a last line which ends with a backslash', () => {
       expect(() => readWhole('```\n  a\\\n  -```')).toThrow(
         /3:3: Cannot use `-` to end a multi-line template whose last line ends/);
     });
 
-    test('rejects text which ends before the closing line', () => {
+    test('throws for text which ends before the closing line', () => {
       expect(() => readWhole('```\n  a\n')).toThrow('Unterminated template.');
     });
   });

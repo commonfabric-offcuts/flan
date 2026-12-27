@@ -110,7 +110,7 @@ describe('conditional operator', () => {
     ${'c ? a :<: b'}               | ${'Expected `:`.'}
     ${'c ? if (c) { => 1 } : 2'}   | ${'Cannot use an `if` as an operand'}
     ${'(c ? a : b'}                | ${'`)`'}
-    `('rejects $text', ({ text, message }) => {
+    `('throws for $text', ({ text, message }) => {
       expect(messageOf(
         () => FlanParser.parseExpression(text), FlanSyntaxError))
         .toContain(message);
@@ -143,7 +143,7 @@ describe('conditional operator', () => {
       expect(printed).toEqual([]);
     });
 
-    test('rejects a non-boolean test', () => {
+    test('throws for a non-boolean test', () => {
       expect(messageOf(() => run('x ? 1 : 2'), FlanRuntimeError))
         .toContain('A test must be a `Boolean`; got a value of class `Int`.');
     });

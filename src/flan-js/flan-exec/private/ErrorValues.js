@@ -22,13 +22,13 @@ import { Frames } from '#p/Frames';
  * manual's errors as values): a runtime error which is a catalogued problem
  * becomes an `Error`, its problem the pickle of the problem's facts and its
  * stack captured where it is made, which is in the function the problem
- * arose in (on the way out of it) or at the `try` it reaches first. So does
- * a syntax error raised as the program runs (a data format's `parse` or
- * `read`), as the problem `NotWellFormed`, its first frame the call which
- * raised it. An error which ends the run (see {@link #endsRun}) becomes
- * no `Error`: it passes through every `try`. Its stack is captured all the
- * same, where an `Error`'s would be, for the vat's controller to see in
- * the `VatEnded` error's cause (see {@link #endingStackOf}).
+ * arose in (on the way out of it) or at the `try` it reaches first. So does a
+ * syntax error raised at run time (a data format's `parse` or `read`), as the
+ * problem `NotWellFormed`, its first frame the call which raised it. An error
+ * which ends the run (see {@link #endsRun}) becomes no `Error`: it passes
+ * through every `try`. Its stack is captured all the same, where an `Error`'s
+ * would be, for the vat's controller to see in the `VatEnded` error's cause
+ * (see {@link #endingStackOf}).
  *
  * It is also where an `Error` is made on purpose ({@link #makeError}): by
  * `new Error(...)` (the class's `op new`, registered with `FabricClass`
@@ -153,10 +153,10 @@ export class ErrorValues {
 
   /**
    * Indicates whether an error ends the run: a runtime error whose problem
-   * the catalog says does (see `ProblemCatalog.endsRun()`), or a syntax
-   * error about text past one of the implementation's limits. Such an error
-   * is past a stated limit, outside the contract, so no `try` in the vat
-   * catches it, and no `Error` is made of it.
+   * does, by the catalog (see `ProblemCatalog.endsRun()`), or a syntax error
+   * about text past one of the implementation's limits. Such an error is past a
+   * stated limit, outside the contract, so no `try` in the vat catches it, and
+   * no `Error` is made of it.
    *
    * @param {*} error The error.
    * @returns {boolean} `true` if it ends the run.
@@ -218,11 +218,11 @@ export class ErrorValues {
 
   /**
    * Makes a system problem's pickle: `core.problem.<name>@1`, its payload a
-   * record of its facts, each field made the Flan value its kind says (see
-   * the catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a
-   * `string` a `string`, `symbols` an array of symbols, a `boolean` a
-   * `boolean`, and a `span` a record as a stack frame's `span` is. A fact
-   * which is absent (`null` or left out) is left out of the payload.
+   * record of its facts, each field made a Flan value by its kind (see the
+   * catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a `string`
+   * a `string`, `symbols` an array of symbols, a `boolean` a `boolean`, and a
+   * `span` a record as a stack frame's `span` is. A fact which is absent
+   * (`null` or left out) is left out of the payload.
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.
@@ -275,11 +275,11 @@ export class ErrorValues {
   }
 
   /**
-   * Gets the carrier of a new `Error` for a syntax error raised as the
-   * program runs: its problem `NotWellFormed`, of the syntax error's facts,
-   * and its stack's first frame the call which raised it, which the error
-   * carries (see `FlanSyntaxError#callSpan`): what the program has called
-   * since, as in a `finally` on the error's way, is no part of the stack.
+   * Gets the carrier of a new `Error` for a syntax error raised at run time:
+   * its problem `NotWellFormed`, of the syntax error's facts, and its stack's
+   * first frame the call which raised it, which the error carries (see
+   * `FlanSyntaxError#callSpan`): what the program has called since, as in a
+   * `finally` on the error's way, is no part of the stack.
    *
    * @param {FlanSyntaxError} error The syntax error.
    * @param {IotaFactory} iotaFactory The factory of the vat's identities.
@@ -419,8 +419,8 @@ export class ErrorValues {
   }
 
   /**
-   * Describes a value as a message says what it got: its type, or the class
-   * of an object.
+   * Describes a value as it reads after "got" in a message: its type, or the
+   * class of an object.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {string} The description.

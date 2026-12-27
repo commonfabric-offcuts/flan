@@ -58,7 +58,7 @@ export class InputStreamState {
   /** @type {number} Where the bytes read so far end. */
   #end = 0;
 
-  /** @type {boolean} Whether the source has said its input has ended. */
+  /** @type {boolean} Whether the source has reported the end of its input. */
   #ended = false;
 
   /** @type {boolean} Whether the program has closed the stream. */
@@ -89,8 +89,8 @@ export class InputStreamState {
 
   /**
    * @returns {boolean} Whether the stream is closed: by the program (or the
-   * host, at the end of a program), or by whatever made its source, which
-   * says so through the source's `closed`.
+   * host, at the end of a program), or by whatever made its source, for which
+   * the source's `closed` is `true`.
    */
   get closed() {
     return this.#closed || (this.#source.closed === true);
@@ -98,7 +98,7 @@ export class InputStreamState {
 
   /**
    * @returns {boolean} Whether the stream's bytes come from a terminal, as
-   * the host gives it (`false` if the host says nothing).
+   * the host gives it (`false` if the host does not give it).
    */
   get isTerminal() {
     return this.#source.isTerminal === true;

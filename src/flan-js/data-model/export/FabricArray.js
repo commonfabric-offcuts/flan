@@ -308,7 +308,7 @@ export class FabricArray extends BaseFabricValue {
    * `BaseFabricValue.equals()`). A hole there, or an empty array, is `false`.
    *
    * @param {BaseFabricValue} item The value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   _model_endsWith(item) {
     const length = this.length;
@@ -323,7 +323,7 @@ export class FabricArray extends BaseFabricValue {
    * with the empty array.
    *
    * @param {BaseFabricValue} seq The array to look for, which has no holes.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not an array without
    *   holes.
    */
@@ -417,7 +417,8 @@ export class FabricArray extends BaseFabricValue {
     let   result = null;
 
     while (items.next() && (items.index <= last)) {
-      // The first is asked by itself, so as not to go to the index each time.
+      // The first element is compared by itself, which needs no lookup by
+      // index.
       if (items.element?.equals(first)
           && this.#matchesAt(search, items.index)) {
         result = items.index;
@@ -579,10 +580,10 @@ export class FabricArray extends BaseFabricValue {
    * the given ones set at their indices. The arguments are pairs, an index
    * (an `int`, at least `0`) and its element; a later pair wins over an
    * earlier one of the same index. An index at or past the end lengthens the
-   * result, with holes before it. Exactly one argument, an index alone, is
-   * that index with no element, which sets nothing: the result is this
-   * array, as a record's `with` of a key alone is that record. Where the
-   * result is equal to this array, it is this array, not a copy.
+   * result, with holes before it. Exactly one argument, an index with no
+   * element, sets nothing: the result is this array. (A record's `with` treats
+   * a key with no value in the same way.) Where the result is equal to this
+   * array, it is this array, not a copy.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The arguments: index and
    *   element alternating, or one index.
@@ -652,7 +653,7 @@ export class FabricArray extends BaseFabricValue {
    * there, or an empty array, is `false`.
    *
    * @param {BaseFabricValue} item The value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   _model_startsWith(item) {
     const first = (this.length === 0) ? null : this.#at(0);
@@ -666,7 +667,7 @@ export class FabricArray extends BaseFabricValue {
    * starts with the empty array.
    *
    * @param {BaseFabricValue} seq The array to look for, which has no holes.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not an array without
    *   holes.
    */
@@ -1424,8 +1425,8 @@ export class FabricArray extends BaseFabricValue {
     const to     = from + run.length;
 
     if (Array.isArray(run)) {
-      // Elements in place of others in one piece leave each piece as long as it
-      // is.
+      // Where the elements replaced are all in one piece, no piece changes its
+      // length.
       const { piece, start } = Trees.pieceAt(tree, from);
 
       if (Array.isArray(piece) && (to <= (start + piece.length))) {

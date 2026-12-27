@@ -127,7 +127,7 @@ describe('Vat', () => {
       .toThrow(FlanArgError);
   });
 
-  test.each([...BuiltIns.NAMES])('refuses a host grant with `%s` when the vat makes it from its facilities', (name) => {
+  test.each([...BuiltIns.NAMES])('throws for a host grant with `%s` when the vat makes it from its facilities', (name) => {
     const opener  = Object.freeze({
       openSource: () => { throw new Error('nope'); },
       openOutput: () => { throw new Error('nope'); }
@@ -477,7 +477,7 @@ describe('a method with an optional argument', () => {
     text                         | count
     ${'(5)."op -"(1, 2)'}        | ${2}
     ${'(5)."op -"(...[1, 2, 3])'} | ${3}
-  `('refuses $count arguments', ({ text, count }) => {
+  `('throws for $count arguments', ({ text, count }) => {
     expect(() => run(text)).toThrow(
       `Method \`."op -"()\` takes 0 or 1 arguments; got ${count}.`);
   });

@@ -101,14 +101,14 @@ describe('OwnDeclarationUses.firstOf()', () => {
       .toBe('Cannot use `#ident("a b")` in its own declaration.');
   });
 
-  test('refuses a non-node', () => {
+  test('throws for a non-node', () => {
     expect(() => OwnDeclarationUses.firstOf(/** @type {*} */ ('x')))
       .toThrow(FlanArgError);
   });
 });
 
 describe('reading an AST from data', () => {
-  test('refuses a `VarDef` whose `expr` uses its `name`', () => {
+  test('throws for a `VarDef` whose `expr` uses its `name`', () => {
     const read = () => FlanAst.programFromValue(Fval1Parser.parseOne(
       '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { '
       + 'statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, '

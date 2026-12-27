@@ -8,7 +8,7 @@
  * part which is at least half of a storage shares it, and has a start and a
  * length of its own; any other is a copy, and so is any small one, which costs
  * less to copy than to share. ("Slices" in
- * `docs/development/implementation-notes.md` says which types go by this, and
+ * `docs/development/implementation-notes.md` states which types use this, and
  * when.) Then:
  *
  * * A slice keeps at most twice as many items in memory as it shows, however

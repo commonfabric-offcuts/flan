@@ -419,7 +419,7 @@ describe('a top-level program', () => {
     ${'1 = 2'}                        | ${'1:3: Cannot assign to an expression; only to a variable.'}
     ${'1 =< 2'}                       | ${'1:3: Cannot assign to an expression; only to a variable.'}
     ${';'}                            | ${'1:1: Unexpected token `;`; expected an expression.'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     expect(() => FlanParser.parseTopLevelProgram(text)).toThrow(message);
     expect(() => FlanParser.parseTopLevelProgram(text))
       .toThrow(FlanSyntaxError);
@@ -434,7 +434,7 @@ describe('a top-level program', () => {
     expect(run(text)).toStrictEqual([]);
   });
 
-  test('rejects a name which is a word but not an identifier', () => {
+  test('throws for a name which is a word but not an identifier', () => {
     const long = 'a'.repeat(101);
 
     expect(() => FlanParser.parseTopLevelProgram(`const ${long} = 1`))

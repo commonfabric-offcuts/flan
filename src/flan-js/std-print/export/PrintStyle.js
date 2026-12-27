@@ -3,9 +3,9 @@ import { FlanArgError } from '@this/error';
 
 /**
  * How a printed value is styled, per the manual's page on `core:dataFormats`
- * ("The style keyword arguments"): the palette. This is what the `palette`
- * option of a data format's `write()` comes to, as given: a program gives the
- * whole palette to style by, each of its colors exactly the color to write, and
+ * ("The style keyword arguments"): the palette. The `palette` option of a data
+ * format's `write()` is converted to this, as given: a program gives the whole
+ * palette to style by, each of its colors exactly the color to write, and
  * nothing here is detected from where the output goes or supplied as a default.
  * An instance holds the palette with its type checked, and no more: whether the
  * palette record is well-formed is for what renders by it to say

@@ -12,17 +12,16 @@ import { FabricIota } from '#x/FabricIota';
  */
 
 /**
- * A value of type `object`, per the manual's runtime chapter: a thing
- * associated with an `iota`, which is its identity (an object is equal only
- * to itself). Every object has the getters `iota` and `class`; what else one
- * responds to is a matter of its class (in the manual's sense), and each
- * such class is a subclass of this one, which defines the class's methods as
- * the members of its model protocol, names it as its static `CLASS_NAME`, and
- * holds the class itself, a `FabricClass`, as its static `CLASS`, which `get
- * class` yields. All of them have the one type, `object`, and are ordered
- * among themselves by class first (see {@link #_impl_compare}). An object's
- * name, for the `debug` form and for messages, is its `iota`'s, if that has
- * one.
+ * A value of type `object`, per the manual's page on `Object`: a thing
+ * associated with an `iota`, which is its identity (an object is equal only to
+ * itself). Every object has the getters `iota` and `class`; its class (in the
+ * manual's sense) determines what else one responds to, and each such class is
+ * a subclass of this one, which defines the class's methods as the members of
+ * its model protocol, names it as its static `CLASS_NAME`, and holds the class
+ * itself, a `FabricClass`, as its static `CLASS`, which `get class` yields. All
+ * of them have the one type, `object`, and are ordered among themselves by
+ * class first (see {@link #_impl_compare}). An object's name, for the `debug`
+ * form and for messages, is its `iota`'s, if that has one.
  *
  * This class is abstract: an object is always of some class which is a
  * subclass of it.
@@ -91,12 +90,11 @@ export class FabricObject extends BaseFabricValue {
   /**
    * Gets what calls this object as a call `f(...)` of it does, by its method
    * `op ()`, or `null` if it has no such method. This class's objects have
-   * none; a subclass whose objects may have one overrides this, so that it
-   * says what the runtime's call does: a function has one, an object or a
-   * class a program defines has one if its class defines it, and a forwarder
-   * has every method but those every object has. A built-in method which
-   * calls a value it is given (as `map` does) calls it through this (see
-   * {@link #callerForArg}).
+   * none; a subclass whose objects may have one overrides this, to match what
+   * the runtime does for a call: a function has one, an object or a class a
+   * program defines has one if its class defines it, and a forwarder has every
+   * method but those every object has. A built-in method which calls a value it
+   * is given (as `map` does) calls it through this (see {@link #callerForArg}).
    *
    * @returns {?Caller} What calls this object, or `null` if it cannot be
    *   called.

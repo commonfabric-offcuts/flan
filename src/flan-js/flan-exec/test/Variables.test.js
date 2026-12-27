@@ -100,7 +100,7 @@ describe('Cell', () => {
     expect(textOf(cell.value)).toBe('3');
   });
 
-  test('rejects what is no value', () => {
+  test('throws for what is no value', () => {
     // @ts-expect-error: a number for a value, on purpose
     expect(() => new Cell(1)).toThrow(FlanArgError);
   });
@@ -133,7 +133,7 @@ describe('Environment and cells', () => {
     expect(env.cellElseNull('c')).toBeNull();
   });
 
-  test('`withCell()` rejects what is no cell', () => {
+  test('`withCell()` throws for what is no cell', () => {
     // @ts-expect-error: a value for a cell, on purpose
     expect(() => coreVat.globalEnvironment.withCell('x', new FabricInt(1n)))
       .toThrow(FlanArgError);
@@ -368,7 +368,7 @@ describe('syntax errors', () => {
     ${'let ?x = 1; x += ?2'}                    | ${'1:18: Unexpected token `?`; expected an expression.'}
     ${'const let = 1'}                          | ${'1:7: Cannot declare `let`: it is a reserved word.'}
     ${'[let x = 1]'}                            | ${'1:2: Cannot use `let` except to begin a statement.'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     const e = errorOf(() => FlanParser.parseBlock(text), FlanSyntaxError);
 
     expect(e.message).toBe(message);

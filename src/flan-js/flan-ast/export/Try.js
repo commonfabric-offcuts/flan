@@ -9,14 +9,14 @@ import { Arg } from '#x/Arg';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
- * A `try`, per the manual's Flan page: an expression which evaluates its
- * body and produces what the body produces, value or `void`. If the body
- * throws an error a `catch` catches, the handler is evaluated instead, with
- * the error bound to the catch name if there is one, and the `try` produces
- * what the handler produces. The `finally` expression, if there is one, is
- * evaluated on every way out, its value going nowhere. Breakers pass
- * through a `try` uncaught. There is a handler or a `finally`, or both.
- * Make one with {@link Try.of}.
+ * A `try`, per the manual's page on `try` and `throw`: an expression which
+ * evaluates its body and produces what the body produces, value or `void`. If
+ * the body throws an error a `catch` catches, the handler is evaluated instead,
+ * with the error bound to the catch name if there is one, and the `try`
+ * produces what the handler produces. The `finally` expression, if there is
+ * one, is evaluated on every way out, and its value is discarded. Breakers pass
+ * through a `try` uncaught. There is a handler or a `finally`, or both. Make
+ * one with {@link Try.of}.
  *
  * Its catch name is an argument declaration of the handler, its `catchArg`,
  * an `Arg`

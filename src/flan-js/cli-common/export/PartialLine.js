@@ -2,9 +2,9 @@
  * Whether what a run has written to a terminal leaves off partway through a
  * line, so that a tool's error message can start on a line of its own there,
  * as the manual's page on terminal output states ("An error message's line").
- * What is written to an output which is no terminal has no part in it. (Where
- * the `--tty` options say to treat every output as not one, a tool does not
- * end a line at all, which is for it to see to.)
+ * What is written to an output which is not a terminal does not count. (Where
+ * the `--tty` options say to treat every output as not one, a tool does not end
+ * a line at all. The tool itself checks for that.)
  *
  * An instance is stateful, holding how to end the line of the last text
  * written to a terminal. All the terminals a run writes to are taken for one,

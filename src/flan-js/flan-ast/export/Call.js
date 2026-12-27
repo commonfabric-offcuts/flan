@@ -55,7 +55,7 @@ import { Message } from '#x/Message';
  * comparison operator, or a pickle literal with an expression in it, of the
  * intrinsics object's method it is defined as calling, with an
  * {@link Intrinsics} node as the target. A call whose arguments' shape is
- * decided only as it runs (a spread, an optional argument `?<operand>`, an
+ * decided only at run time (a spread, an optional argument `?<operand>`, an
  * optional keyword argument `<name>: ?<operand>`, a computed keyword, or a
  * keyword spread) has as its message a call of the intrinsics object's method
  * `message` instead (see {@link Call.applyOf}), and an application of a
@@ -158,7 +158,7 @@ export class Call extends FabricPickle {
    * @returns {?string} The name of the method, if the text fixes it: the
    * name of a {@link Message} node, or the literal name of a call of the
    * intrinsics object's method `message` (as {@link Call.applyOf} makes);
-   * or `null` if the name is decided only as the call runs.
+   * or `null` if the name is decided only at run time.
    */
   get name() {
     if (this.#staticMessage !== null) {
@@ -221,7 +221,8 @@ export class Call extends FabricPickle {
 
   /**
    * @type {string} The name of the intrinsics object's method which makes a
-   * message, which a message whose shape is decided only as it runs calls.
+   * message, which is called for a message whose shape is decided only at run
+   * time.
    */
   static MESSAGE_METHOD = 'message';
 
@@ -247,10 +248,10 @@ export class Call extends FabricPickle {
   static #EXPRESSION_TYPES = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * Makes a pickle whose message's shape is decided only as it runs: the
-   * call of the intrinsics object's method `message` with the name (a
-   * literal `symbol`), the positional arguments, and the keyword arguments,
-   * if any, as expressions (an `array` and a `record`, as they evaluate).
+   * Makes a pickle whose message's shape is decided only at run time: the call
+   * of the intrinsics object's method `message` with the name (a literal
+   * `symbol`), the positional arguments, and the keyword arguments, if any, as
+   * expressions (an `array` and a `record`, as they evaluate).
    *
    * @param {FlanExpression} target The target.
    * @param {string} name The name of the method.

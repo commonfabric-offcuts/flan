@@ -33,9 +33,9 @@ const envOf = (vat) => {
 /**
  * Makes a terminal facility which records how often it is asked each thing.
  *
- * @param {boolean} present What `isPresent()` answers.
- * @param {?{ r: number, g: number, b: number }} color What
- *   `queryBackground()` answers.
+ * @param {boolean} present What `isPresent()` returns.
+ * @param {?{ r: number, g: number, b: number }} color What `queryBackground()`
+ *   returns.
  * @returns {{ facility: object, counts: { present: number, query: number } }}
  *   The facility, and the counts.
  */
@@ -69,7 +69,7 @@ const terminalWith = (facility) =>
  * `null` for `void`.
  *
  * @param {FabricTerminal} terminal The terminal object.
- * @returns {?string} The answer.
+ * @returns {?string} The result.
  */
 const backgroundOf = (terminal) => {
   const got = terminal._model_queryBackground();
@@ -108,7 +108,7 @@ describe('FabricTerminal', () => {
     expect(terminal._model_queryBackground()).toBeNull();
   });
 
-  test('with a facility that says none, does not ask for the background', () => {
+  test('with a facility which has no terminal, does not ask for the background', () => {
     const { facility, counts } = facilityOf(false, { r: 1, g: 2, b: 3 });
     const terminal             = terminalWith(facility);
 

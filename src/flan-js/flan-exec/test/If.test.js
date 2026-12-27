@@ -122,7 +122,7 @@ describe('If', () => {
       expect(keysOf(If.of(t, v))).toEqual(['test', 'then']);
     });
 
-    test('rejects a non-expression in any position', () => {
+    test('throws for a non-expression in any position', () => {
       // @ts-expect-error: Deliberately not an expression.
       expect(() => If.of(null, v)).toThrow(FlanArgError);
       // @ts-expect-error: Deliberately not an expression.
@@ -175,7 +175,7 @@ describe('If', () => {
       expect(/** @type {Block} */ (node.then).statements).toEqual([]);
     });
 
-    test('rejects a line-start `else`, and a stray one', () => {
+    test('throws for a line-start `else`, and a stray one', () => {
       const prog = 'if (true) {\n  => 1\n}\nelse {\n  => 2\n}';
 
       expect(messageOf(() => FlanParser.parseTopLevelProgram(prog),
@@ -194,7 +194,7 @@ describe('If', () => {
       ${'a ?? if (a) {}'}
       ${'!if (a) {}'}
       ${'if (a) {}(1)'}
-    `('rejects an `if` as an operand: $text', ({ text }) => {
+    `('throws for an `if` as an operand: $text', ({ text }) => {
       expect(messageOf(() => FlanParser.parseExpression(text),
         FlanSyntaxError))
         .toContain('Cannot use an `if` as an operand without parentheses.');
@@ -213,7 +213,7 @@ describe('If', () => {
       ${'if (a) {} else 1'}
       ${'const if = 1'}
       ${'const else = 1'}
-    `('rejects $text', ({ text }) => {
+    `('throws for $text', ({ text }) => {
       expect(() => FlanParser.parseTopLevelProgram(text))
         .toThrow(FlanSyntaxError);
     });
@@ -248,7 +248,7 @@ describe('If', () => {
       expect(run('if (false) { [1][5] } else { => 1 }')).toBe(1n);
     });
 
-    test('rejects a test which is not a `boolean`, at the test', () => {
+    test('throws for a test which is not a `boolean`, at the test', () => {
       const message = messageOf(() => run('if (1) { => 2 }'),
         FlanRuntimeError);
 
@@ -256,7 +256,7 @@ describe('If', () => {
         'A test must be a `Boolean`; got a value of class `Int`.');
     });
 
-    test('rejects a test which produces `void`', () => {
+    test('throws for a test which produces `void`', () => {
       const message = messageOf(() => run('if ([][0]) { => 2 }'),
         FlanRuntimeError);
 

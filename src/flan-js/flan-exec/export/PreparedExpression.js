@@ -31,10 +31,10 @@ import { Frames } from '#p/Frames';
 /**
  * A parsed expression, or a program whose body is one, made ready for
  * evaluation, in any number of environments: what `Vat#prepareExpression()`
- * and `Vat#prepareProgram()` return. Evaluating it does what the manual's
- * Flan page says of the expression (a program's body, with its imports
- * bound); an expression may produce `void`, which {@link #evaluateElseNull}
- * accepts and {@link #evaluate} does not.
+ * and `Vat#prepareProgram()` return. Evaluating it does what the manual
+ * specifies for the expression (a program's body, with its imports bound); an
+ * expression may produce `void`, which {@link #evaluateElseNull} accepts and
+ * {@link #evaluate} does not.
  */
 export class PreparedExpression {
   /** @type {ExpressionExec} The expression, translated. */

@@ -10,13 +10,13 @@ import { SystemIotas } from '#x/SystemIotas';
 /** @typedef {import('#x/BaseFabricValue').BaseFabricValue} BaseFabricValue */
 
 /**
- * A class, per the manual's runtime chapter: an object which is the class of
- * values, which `.class` yields; every value has one. Its own class is
- * `Class`, the class of classes, which is its own class. Every class but
- * `Any`, the root, has a superclass. Under `Any` are the two abstract
- * classes `Value` (the classes of the data types, whose values are compared
- * by their contents) and `Object` (the classes of identity-bearing values:
- * `Iota` and the object classes).
+ * A class, per the manual's page on `Class`: an object which is the class of
+ * values, which `.class` yields; every value has one. Its own class is `Class`,
+ * the class of classes, which is its own class. Every class but `Any`, the
+ * root, has a superclass. Under `Any` are the two abstract classes `Value` (the
+ * classes of the data types, whose values are compared by their contents) and
+ * `Object` (the classes of identity-bearing values: `Iota` and the object
+ * classes).
  *
  * The built-in classes are made once and shared by every vat: each, and its
  * metaclass, has a shared `iota`, numbered by its name (see `SystemIotas`). A
@@ -43,8 +43,8 @@ export class FabricClass extends FabricObject {
   #superclass;
 
   /**
-   * @type {boolean} Whether this built-in class is sealed (its subclasses are
-   * built-in classes alone, not user-defined classes).
+   * @type {boolean} Whether this built-in class is sealed (it may have built-in
+   * subclasses, but no user-defined ones).
    */
   #sealed = false;
 
@@ -166,7 +166,7 @@ export class FabricClass extends FabricObject {
    * class is this one or a class under it.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {boolean} The answer.
+   * @returns {boolean} The result.
    */
   isInstance(value) {
     /** @type {?FabricClass} */
@@ -255,7 +255,7 @@ export class FabricClass extends FabricObject {
    * this one or a class under it.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_op instanceof from'](value) {
     return FabricBoolean.from(this.isInstance(value));
@@ -263,12 +263,12 @@ export class FabricClass extends FabricObject {
 
   /**
    * The model method `accepts`, of the guard protocol: whether this class, as
-   * a guard, accepts the item. A class accepts its instances: the answer is
+   * a guard, accepts the item. A class accepts its instances: the result is
    * that of its method `op instanceof from`, so that `C.accepts(x)` and
    * `x instanceof C` always agree.
    *
    * @param {BaseFabricValue} item The item.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   _model_accepts(item) {
     return this['_model_op instanceof from'](item);
@@ -276,8 +276,8 @@ export class FabricClass extends FabricObject {
 
   /**
    * The model method `assertAccepts`, of the guard protocol: throws an error
-   * if this class, as a guard, does not accept the item, as its method
-   * `accepts` says.
+   * if this class, as a guard, does not accept the item, by its method
+   * `accepts`.
    *
    * @param {BaseFabricValue} item The item.
    * @returns {null} `null`, which is to say `void`.

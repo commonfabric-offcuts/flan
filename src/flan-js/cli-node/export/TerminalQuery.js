@@ -15,8 +15,8 @@ import { TerminalReply } from '@this/cli-common';
  */
 
 /**
- * @typedef {object} ExchangeResult What an exchange of
- *   {@link TerminalQuery.queryBackground} comes to.
+ * @typedef {object} ExchangeResult The result of an exchange of
+ *   {@link TerminalQuery.queryBackground}.
  * @property {boolean} complete Whether the terminal has answered all of it.
  * @property {?{ r: number, g: number, b: number }} color The background color,
  *   as in {@link QueryResult}.

@@ -29,12 +29,11 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  * `void`; it throws what the initialization raises, as an error of the
  * calling vat, whose `iota`s `callerIotas` makes (by default, the making
  * vat's). `children()` gives the vats this vat made, in the order made,
- * ended ones included, until `reap()` drops one. `ended` says whether the
- * vat has ended;
- * `endReasonElseNull()` gives the problem which ended it, a pickle, or
- * `null` while it has not; `end()` ends it, if it has not ended, releasing
- * what it holds; and `whenEnded()` registers a function to call once it
- * ends (at once, if it has).
+ * ended ones included, until `reap()` drops one. `ended` is whether the vat has
+ * ended; `endReasonElseNull()` gives the problem which ended it, a pickle, or
+ * `null` while it has not; `end()` ends it, if it has not ended, releasing what
+ * it holds; and `whenEnded()` registers a function to call once it ends (at
+ * once, if it has).
  */
 
 /**
@@ -148,7 +147,7 @@ export class FabricVat extends FabricObject {
   /**
    * Applies the model method `reap`: drops one of the vats this vat made,
    * which has ended, from its `children`, and with it everything beneath it.
-   * The `Vat` given still answers as an ended vat.
+   * The `Vat` given still works, as that of an ended vat.
    *
    * @param {BaseFabricValue} child The child, a `Vat`.
    * @returns {null} `void`.
@@ -180,8 +179,8 @@ export class FabricVat extends FabricObject {
    * Applies the model method `init`: runs the vat's initialization, once, with
    * the arguments given, and gives the vat's face. It takes any number of
    * arguments (see `BaseFabricValue._prot_variadic()`) and any keyword
-   * arguments (see `BaseFabricValue._prot_keywordArgs()`), since which it
-   * takes is a matter of the vat's program.
+   * arguments (see `BaseFabricValue._prot_keywordArgs()`), since which it takes
+   * depends on the vat's program.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword

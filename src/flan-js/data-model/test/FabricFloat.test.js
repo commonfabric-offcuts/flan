@@ -92,7 +92,7 @@ describe('FabricFloat', () => {
     ${'op /'}  | ${'divide'}
     ${'op %'}  | ${'take the remainder of'}
     ${'op **'} | ${'exponentiate'}
-    `('rejects another type: $method', ({ method, verb }) => {
+    `('throws for another type: $method', ({ method, verb }) => {
       const call = () =>
         new FabricFloat(1)[`_model_${method}`](new FabricInt(1n));
 
@@ -158,7 +158,7 @@ describe('FabricFloat', () => {
     ${NaN}       | ${'`nan` is not finite'}
     ${Infinity}  | ${'`infinity` is not finite'}
     ${-Infinity} | ${'`-infinity` is not finite'}
-    `('refuses `$value`', ({ value, why }) => {
+    `('throws for `$value`', ({ value, why }) => {
       expect(() => /** @type {*} */ (new FabricFloat(value))['_model_op as'](INT))
         .toThrow(`Cannot convert a value of class \`Float\` to class \`Int\`: ${why}.`);
     });

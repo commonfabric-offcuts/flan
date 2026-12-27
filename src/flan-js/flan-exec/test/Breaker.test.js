@@ -95,7 +95,7 @@ describe('a block with a breaker', () => {
         .toBeNull();
     });
 
-    test('rejects a non-string breaker name', () => {
+    test('throws for a non-string breaker name', () => {
       expect(() => Block.of([], null, null, /** @type {*} */ (1)))
         .toThrow(FlanArgError);
     });

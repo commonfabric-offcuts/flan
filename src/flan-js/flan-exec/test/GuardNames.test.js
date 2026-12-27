@@ -81,7 +81,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
     ['`#ident(...)` `let` variable',
       'let #ident("my G") = Int\nconst x :: #ident("my G") = 1\n=> x',
       '#ident("my G")']
-  ])('rejects %s at translation time', (label_unused, src, refText) => {
+  ])('throws for %s at translation time', (label_unused, src, refText) => {
     const err = prepareErrorOf(src);
 
     expect(err.problem?.name).toBe('MutableGuard');
@@ -90,7 +90,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
     expect(err.span).not.toBeNull();
   });
 
-  test('rejects top-level `let` in `fvi` top-level programs at prepare time', () => {
+  test('throws for a top-level `let` in `fvi` top-level programs as they are prepared', () => {
     const vat = new Vat(ImportSources.CORE);
     const top = FlanParser.parseTopLevelProgram(
       'let G = Int\nfn f(x :: G) => x\nf(1)', 'p');

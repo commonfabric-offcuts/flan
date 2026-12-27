@@ -463,8 +463,8 @@ export class FabricRecord extends BaseFabricValue {
   /**
    * The method `with`: makes a record of this one's properties with the
    * given ones laid over them, the arguments being pairs of a key and its
-   * value (see {@link #withPairs}). Exactly one argument, a key alone, is
-   * that key with no value, which lays nothing: the result is this record.
+   * value (see {@link #withPairs}). Exactly one argument, a key with no value,
+   * sets nothing: the result is this record.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The arguments, key and value
    *   alternating, or one key.

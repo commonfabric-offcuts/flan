@@ -124,14 +124,14 @@ describe('FlanParser.parseReplEntry()', () => {
     expect(block.statements[0]).toBeInstanceOf(VarSet);
   });
 
-  test('rejects implicit assignment inside nested blocks and functions', () => {
+  test('throws for implicit assignment inside nested blocks and functions', () => {
     expect(() => FlanParser.parseReplEntry('{ x = 1 }'))
       .toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseReplEntry('fn f() { x = 1 }'))
       .toThrow(FlanSyntaxError);
   });
 
-  test('rejects compound assignment and `= ?` on an undeclared name', () => {
+  test('throws for compound assignment and `= ?` on an undeclared name', () => {
     expect(() => FlanParser.parseReplEntry('x += 1'))
       .toThrow(/Cannot assign to undeclared variable `x`\./);
     expect(() => FlanParser.parseReplEntry('x = ?1'))
@@ -205,7 +205,7 @@ describe('FlanParser.parseReplEntry()', () => {
       .toThrow(/Cannot assign to import `String`\./);
   });
 
-  test('still rejects duplicate declarations within one entry', () => {
+  test('still throws for duplicate declarations within one entry', () => {
     expect(() => FlanParser.parseReplEntry('const x = 1; const x = 2'))
       .toThrow(/Cannot declare `x` twice\./);
     expect(() => FlanParser.parseReplEntry('fn f() => 1; fn f() => 2'))

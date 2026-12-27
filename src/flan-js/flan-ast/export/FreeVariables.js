@@ -120,16 +120,15 @@ export class FreeVariables {
 
       case 'class': {
         // In a class's code, `this`, `class` (the target of the calls
-        // `class.<name>`, which `ClassChecks` says what of the class's code
-        // may make and what they may reach), the instance variables, the
+        // `class.<name>`; see `ClassChecks` for which of the class's code may
+        // make those, and what they may reach), the instance variables, the
         // helper functions, the static variables, and the static helper
         // functions are bound; and so is the class's own name (`(anonymous)`
         // for an anonymous class), as a function's is in its expression,
-        // besides where a class statement binds it (among a block's
-        // `funcs`).
+        // besides where a class statement binds it (among a block's `funcs`).
         // Its superclass expression is outside its code, in the scope around
-        // the class statement; in its code, `super` reaches its superclass
-        // (`ClassChecks` says what of the class's code may use it, and how).
+        // the class statement; in its code, `super` reaches its superclass (see
+        // `ClassChecks` for which of the class's code may use it, and how).
         this.#add(node.superclass);
 
         const inner = new FreeVariables();
@@ -269,7 +268,7 @@ export class FreeVariables {
 
       case 'program': {
         // The names the imports bind are bound in the body, and so is the
-        // universal prelude's `intrinsics`, which is no import.
+        // universal prelude's `intrinsics`, which is not an import.
         const inner = new FreeVariables();
         /** @type {Set<string|symbol>} */
         const bound = new Set(

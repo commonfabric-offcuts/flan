@@ -8,14 +8,13 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
- * An assignment, per the manual's Flan page: a statement which gives a
- * variable (the binding a mutable declaration, `let`, makes) the value of an
- * expression. It holds the variable's name and the expression. The
- * expression must produce a value, unless the assignment is optional
- * (`<name> = ?<expr>`), which gives the variable `void` where the expression
- * produces `void`, as only a variable declared optional (`let ?<name>`) may
- * hold. It is a statement, not an expression: it has no value. Make one with
- * {@link VarSet.of}.
+ * An assignment, per the manual's page on declarations: a statement which gives
+ * a variable (the binding a mutable declaration, `let`, makes) the value of an
+ * expression. It holds the variable's name and the expression. The expression
+ * must produce a value, unless the assignment is optional (`<name> = ?<expr>`),
+ * which gives the variable `void` where the expression produces `void`, as only
+ * a variable declared optional (`let ?<name>`) may hold. It is a statement, not
+ * an expression: it has no value. Make one with {@link VarSet.of}.
  *
  * As a value, it is the pickle
  * `core.flan.ast.VarSet@1 { name, expr, opt? }` (see the manual's page on

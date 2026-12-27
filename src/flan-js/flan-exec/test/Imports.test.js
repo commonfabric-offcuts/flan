@@ -104,7 +104,7 @@ describe('preparing imports', () => {
     ${'intrinsics, no more'}   | ${{ intrinsics: FabricIntrinsics.STANDARD }}
     ${'sources not so'}        | ${{ sources: new Map() }}
     ${'options not an object'} | ${null}
-  `('rejects $what', ({ options }) => {
+  `('throws for $what', ({ options }) => {
     expect(() => FlanRuntime.prepareProgram(parse('=> 1'), options))
       .toThrow(FlanArgError);
   });
@@ -162,20 +162,20 @@ describe('imports of a top-level program', () => {
     what                  | node
     ${'a bare function'}  | ${FlanParser.parseTopLevelProgram('1', null, 'it').body}
     ${'a block program'}  | ${FlanParser.parseProgram('=> 1')}
-  `('rejects $what', ({ node }) => {
+  `('throws for $what', ({ node }) => {
     expect(() => coreVat.prepareTopLevelProgram(node))
       .toThrow(FlanArgError);
   });
 });
 
 describe('preparing a program or an expression', () => {
-  test('`prepareExpression()` rejects a `Program`', () => {
+  test('`prepareExpression()` throws for a `Program`', () => {
     expect(() => coreVat.prepareExpression(
       /** @type {*} */ (FlanParser.parseProgram('=> 1'))))
       .toThrow(FlanArgError);
   });
 
-  test('`prepareProgram()` rejects an expression', () => {
+  test('`prepareProgram()` throws for an expression', () => {
     expect(() => coreVat.prepareProgram(
       /** @type {*} */ (FlanParser.parseExpression('1'))))
       .toThrow(FlanArgError);
@@ -225,7 +225,7 @@ describe('ImportSources', () => {
       .toThrow(FlanArgError);
   });
 
-  test('rejects a `core:` source given', () => {
+  test('throws for a `core:` source given', () => {
     expect(() => ImportSources.CORE.with('core:mine', new FabricRecord([])))
       .toThrow(FlanArgError);
   });
@@ -234,7 +234,7 @@ describe('ImportSources', () => {
     what               | source        | record
     ${'a bad source'}  | ${'nope'}     | ${new FabricRecord([])}
     ${'not a record'}  | ${'my:'}      | ${new Map()}
-  `('rejects $what', ({ source, record }) => {
+  `('throws for $what', ({ source, record }) => {
     expect(() => ImportSources.CORE.with(source, record))
       .toThrow(FlanArgError);
   });
@@ -313,7 +313,7 @@ describe('a vat\'s grant', () => {
     ${'env not an object'}   | ${{ env: 'x' }}
     ${'a bad file opener'}   | ${{ fileSystem: {} }}
     ${'intrinsics not so'}   | ${{ intrinsics: 1 }}
-  `('`StandardImports.of()` rejects $what', ({ options }) => {
+  `('`StandardImports.of()` throws for $what', ({ options }) => {
     expect(() => StandardImports.of(options)).toThrow(FlanArgError);
   });
 
@@ -386,7 +386,7 @@ describe('the intrinsics, as an evaluation option', () => {
       .evaluate(coreVat.globalEnvironment)).getElseNull(1))
       .toBe(coreVat.intrinsics);
 
-    // The universal prelude's `intrinsics` is no import of the program's.
+    // The universal prelude's `intrinsics` is not an import of the program's.
     expect(block.imports.some((n) => n.bindings.some(
       (b) => (b.name === 'intrinsics')))).toBe(false);
   });
@@ -419,7 +419,7 @@ describe('the intrinsics, as an evaluation option', () => {
     ${'a method it has not'}   | ${{ nope: () => null }}
     ${'a replacement not fn'}  | ${{ 'infix +': 1 }}
     ${'not a map or object'}   | ${'x'}
-  `('`withOverrides()` rejects $what', ({ overrides }) => {
+  `('`withOverrides()` throws for $what', ({ overrides }) => {
     expect(() => FabricIntrinsics.STANDARD.withOverrides(overrides))
       .toThrow(FlanArgError);
   });

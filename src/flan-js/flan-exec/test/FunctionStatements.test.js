@@ -124,7 +124,7 @@ describe('function statements', () => {
       ['not all functions', [fnNode('f'), VarRef.of('g')]],
       ['an anonymous function', [fnNode(null)]],
       ['two functions of one name', [fnNode('f'), fnNode('f')]]
-    ])('are rejected when %s', (label_unused, funcs) => {
+    ])('throw when %s', (label_unused, funcs) => {
       expect(() => Block.of([], null, null, null, [], /** @type {*} */ (funcs)))
         .toThrow(FlanArgError);
     });
@@ -193,7 +193,7 @@ describe('function statements', () => {
       ['const f = 1; fn f() => 2', 17],
       ['fn f() => 1; const f = 2', 20],
       ['{ fn f() => 1; f(); fn f() => 2 }', 24]
-    ])('rejects `%s`, at the second name', (text, column) => {
+    ])('throws for `%s`, at the second name', (text, column) => {
       const error = errorOf(() => FlanParser.parseBlock(text),
         FlanSyntaxError);
 

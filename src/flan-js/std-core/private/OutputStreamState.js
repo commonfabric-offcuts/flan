@@ -12,20 +12,19 @@ import { FlanArgError } from '@this/error';
  * PrintSink Where a stream's output goes, which whatever makes the stream
  * supplies: `printStr()` writes text as it is, and `printValue()` writes a
  * value in a format, followed by a newline. A `printStr()` style which is
- * not `null`, and a format's `style` and `width`, are the program's request
- * for styled or laid-out text, which the print sink honors or refuses:
- * `@this/std-print`'s `ValueFormatter.printedStringOf()` and
- * `ValuePrinter` make the text either way, and report what they cannot
- * render by. (A print sink which takes only the text prints it plain.)
- * Optionally, `writeBytes()` writes bytes as they are (a sink without it
- * takes bytes which are UTF-8 as text, through `printStr()`), `close()`
- * closes where the output goes, when the program closes the stream, and
- * `closed` says whether whatever made the sink has closed it, which may
- * become `true` (and then stays so) as the program runs: from then on, the
- * stream is closed, and a write to it is an error (absent meaning never).
- * And optionally, the host's facts about where the output goes: `isTerminal`,
- * whether it is a terminal (absent meaning not), and `columns`, the
- * terminal's width, if it is one and the host knows it (absent or `null`
+ * not `null`, and a format's `style` and `width`, are the program's request for
+ * styled or laid-out text. `@this/std-print`'s
+ * `ValueFormatter.printedStringOf()` and `ValuePrinter` make that text for a
+ * print sink, and report what they cannot render by. (A print sink which takes
+ * only the text prints it plain.) Optionally, `writeBytes()` writes bytes as
+ * they are (a sink without it takes bytes which are UTF-8 as text, through
+ * `printStr()`), `close()` closes where the output goes, when the program
+ * closes the stream, and `closed` is whether whatever made the sink has closed
+ * it, which may become `true` (and then stays so) as the program runs: from
+ * then on, the stream is closed, and a write to it is an error (absent meaning
+ * never). And optionally, the host's facts about where the output goes:
+ * `isTerminal`, whether it is a terminal (absent meaning not), and `columns`,
+ * the terminal's width, if it is one and the host knows it (absent or `null`
  * meaning none).
  */
 
@@ -57,8 +56,8 @@ export class OutputStreamState {
 
   /**
    * @returns {boolean} Whether the stream is closed: by the program (or the
-   * host, at the end of a program), or by whatever made its sink, which
-   * says so through the sink's `closed`.
+   * host, at the end of a program), or by whatever made its sink, for which the
+   * sink's `closed` is `true`.
    */
   get closed() {
     return this.#closed || (this.#sink.closed === true);

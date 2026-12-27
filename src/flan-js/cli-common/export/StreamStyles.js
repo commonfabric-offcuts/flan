@@ -16,14 +16,13 @@ import { TtyOptions } from '#x/TtyOptions';
  * with, where the program does not give them itself: for each stream, the
  * width and the palette which the tool's `--tty` options and the facts about
  * that stream resolve to ({@link TtyOptions#widthFor},
- * {@link TtyOptions#paletteFor}), as for the tool's own output. Detection
- * goes by each stream's own facts, so one may be a terminal and the other
- * not; an option which decides without detecting decides for both. Each of
- * a stream's two settings is worked out the first time a value printed there
- * leaves it to the stream, so the terminal is asked for its background color
- * only where a palette is to be filled in for styled output, and at most
- * once in all (it is the controlling terminal that is asked, whichever
- * stream it is for).
+ * {@link TtyOptions#paletteFor}), as for the tool's own output. Detection uses
+ * each stream's own facts, so one may be a terminal and the other not; an
+ * option which decides without detecting decides for both. Each of a stream's
+ * two settings is worked out the first time a value printed there leaves it to
+ * the stream, so the terminal is asked for its background color only where a
+ * palette is to be filled in for styled output, and at most once in all (it is
+ * the controlling terminal that is asked, whichever stream it is for).
  */
 export class StreamStyles {
   /** @type {TtyOptions} The `--tty` options. */
@@ -173,10 +172,10 @@ export class StreamStyles {
    * Fills in a format where the program gave no palette or no width
    * ({@link PrintFormat#withDefaults}), each of them gotten only then. A
    * palette which names `border` needs a width of a number of columns; where
-   * the width comes to no limit (the stream is not a terminal and `--tty`
-   * gives no width, or the program gives `width: @none`), the stream's palette
-   * is used without its `border` entry, so that nothing about the stream
-   * itself is an error.
+   * the width has no limit (the stream is not a terminal and `--tty` gives no
+   * width, or the program gives `width: @none`), the stream's palette is used
+   * without its `border` entry, so that nothing about the stream itself is an
+   * error.
    *
    * @param {PrintFormat} format The program's format.
    * @param {() => number} getWidth Gets the stream's width, possibly

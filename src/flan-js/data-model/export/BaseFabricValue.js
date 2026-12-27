@@ -10,10 +10,9 @@ import { FlanText } from '@this/text-syntax';
 /**
  * Abstract base class for all `FabricValue`s. Every one of the types of the
  * manual's data model is a concrete subclass, and so is each type of
- * identity-bearing object of the manual's runtime chapter (`iota` and
- * `object`), which is a value and is not data; nothing else is a
- * `FabricValue`. (A hole in an array is not a value; it is an index with
- * none.)
+ * identity-bearing object (`iota` and `object`; see the manual's
+ * `flan/values.md`), which is a value and is not data; nothing else is a
+ * `FabricValue`. (A hole in an array is not a value; it is an index with none.)
  *
  * Each value has members in two namespaces:
  *
@@ -33,22 +32,20 @@ import { FlanText } from '@this/text-syntax';
  *   method whose member a value lacks is a runtime error. A member declares
  *   exactly the arguments Flan's method takes (no rest argument), since
  *   the runtime takes the method's arity from the function's own `length`; a
- *   method with optional arguments declares each with a default of `null`
- *   and says how many there are with `_prot_optArgs()`. A method
- *   which takes any number of arguments (a **variadic** method) takes them
- *   as one array, checks their count itself if it cares, and says so
- *   with `_prot_variadic()`: `append` and `concat`, say, and the method `op ()`
- *   (the member `['_model_op ()'](args)`, which a call calls), since how many a
- *   call takes is a matter of the value called. As a rest argument, they would
- *   each go on the engine's stack, which would bound how many a program can
- *   give. This
+ *   method with optional arguments declares each with a default of `null` and
+ *   states how many there are with `_prot_optArgs()`. A method which takes any
+ *   number of arguments (a **variadic** method) takes them as one array, checks
+ *   their count itself if it needs to, and is declared so with
+ *   `_prot_variadic()`: `append` and `concat`, say, and the method `op ()` (the
+ *   member `['_model_op ()'](args)`, which a call calls), since how many a call
+ *   takes depends on the value called. As a rest argument, they would each go
+ *   on the engine's stack, which would bound how many a program can give. This
  *   base class defines only `['_model_get class']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   `['_model_op <=>']()`, and `['_model_op as']()`, the methods every value
- *   has; the last is a default, which gives no answer, and which a type
- *   (or a class a program defines) may override. The runtime is
- *   the one reader of these members on a value other than `this`, which the
- *   linter checks.
+ *   has; the last is a default, which gives no answer, and which a type (or a
+ *   class a program defines) may override. The runtime is the one reader of
+ *   these members on a value other than `this`, which the linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
  *   each class's plain-named getters and methods, which are free to return
  *   host-language values (a JS `number` for an array's `length`, a JS
@@ -101,9 +98,8 @@ export class BaseFabricValue {
    * whose order involves other values (an array's elements, a record's
    * values, a pickle's tag and payload, a `quant`'s unit and number, a
    * `hash`'s tag and payload) compares each pair of them with
-   * {@link #compare}, and so by that pair's own method. The answer is `0`
-   * exactly when {@link #_impl_equals} answers `true` for the same two
-   * values.
+   * {@link #compare}, and so by that pair's own method. The result is `0`
+   * exactly when {@link #_impl_equals} returns `true` for the same two values.
    *
    * @abstract
    * @param {BaseFabricValue} other_unused The other value.
@@ -134,12 +130,12 @@ export class BaseFabricValue {
   /**
    * Subclass-specific intra-type comparison for order, called only when
    * `other` is already known to be of the same type as this value: what this
-   * type's method `op <=>` runs. See {@link #compareIntraType} for the rule
-   * and for what the answer means. This default is the type's inter-type
-   * order ({@link #_impl_compare}), which is the intra-type order of every
-   * type but `float` and `quant`, which override it as they do
-   * {@link #_impl_equalsIntraType}. The answer is `0` exactly when
-   * {@link #_impl_equalsIntraType} answers `true` for the same two values.
+   * type's method `op <=>` runs. See {@link #compareIntraType} for the rule and
+   * for what the result means. This default is the type's inter-type order
+   * ({@link #_impl_compare}), which is the intra-type order of every type but
+   * `float` and `quant`, which override it as they do
+   * {@link #_impl_equalsIntraType}. The result is `0` exactly when
+   * {@link #_impl_equalsIntraType} returns `true` for the same two values.
    *
    * @param {BaseFabricValue} other The value to compare with, of this type.
    * @returns {number} Negative, `0`, or positive if this value is before
@@ -207,21 +203,21 @@ export class BaseFabricValue {
    * implementation of "are these two values equal," which the intrinsics
    * object's methods `infix :==:` and `infix :!=:` call, and which every type
    * whose equality involves other values calls for each pair of them: values
-   * of different types are not equal, and for two of one type, the answer is
+   * of different types are not equal, and for two of one type, the result is
    * that of this value's method `op :==:`, given the other.
    *
-   * So the equality of a value with parts is its method's doing, which is
-   * each part's method's doing in turn: a recursion, one set of calls per
-   * level of nesting. That is sound because a value cannot hold itself, at any
-   * depth, so the recursion ends. The method counts the levels it is within
-   * and throws past {@link BaseFabricValue.MAX_EQUALS_DEPTH}, so the depth is
-   * bounded by that count and not by the engine's call stack. Were circular
-   * references to become possible, this arrangement would no longer do: a
-   * method would have to be told which pairs of values are already being
-   * compared (so as to take such a pair as equal, instead of comparing it
-   * again), which means either another argument to the method `op :==:` or
-   * state kept for the whole of one comparison, and the count of levels would
-   * no longer be what ends a comparison.
+   * So the method of a value with parts determines its equality, by the methods
+   * of its parts in turn: a recursion, with one set of calls per level of
+   * nesting. That is sound because a value cannot hold itself, at any depth, so
+   * the recursion ends. The method counts the levels it is within and throws
+   * past {@link BaseFabricValue.MAX_EQUALS_DEPTH}, so the depth is bounded by
+   * that count and not by the engine's call stack. Were circular references to
+   * become possible, this arrangement would no longer do: a method would have
+   * to be told which pairs of values are already being compared (so as to take
+   * such a pair as equal, instead of comparing it again), which means either
+   * another argument to the method `op :==:` or state kept for the whole of one
+   * comparison, and the count of levels would no longer be what ends a
+   * comparison.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {boolean} `true` iff the two are equal.
@@ -249,17 +245,17 @@ export class BaseFabricValue {
    * call, and which every type whose order involves other values calls for
    * each pair of them. Of two values of different types, an object is after
    * the other, and two values neither of which is an object are in the order
-   * of their classes' names. For two of one type, the answer is that of this
-   * value's method `op :<=>:`, given the other (which, for two objects, is
-   * by class first: see `FabricObject`).
+   * of their classes' names. For two of one type, the result is that of this
+   * value's method `op :<=>:`, given the other (which, for two objects, is by
+   * class first: see `FabricObject`).
    *
-   * So, like equality, the order of a value with parts is its method's
-   * doing, which is each part's method's doing in turn: a recursion, one
-   * call of a method per part and one set of calls per level of nesting,
-   * which ends because a value cannot hold itself. The method counts the
-   * levels it is within, in the one count equality keeps, and throws past
-   * {@link BaseFabricValue.MAX_EQUALS_DEPTH}. What {@link #equals} says of
-   * circular references holds here too.
+   * So, as with equality, the method of a value with parts determines its
+   * order, by the methods of its parts in turn: a recursion, with one call of a
+   * method per part and one set of calls per level of nesting, which ends
+   * because a value cannot hold itself. The method counts the levels it is
+   * within, in the one count equality keeps, and throws past
+   * {@link BaseFabricValue.MAX_EQUALS_DEPTH}. What the comment on
+   * {@link #equals} states about circular references is true here too.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {number} `-1` if this value is before the other, `1` if it is
@@ -293,10 +289,10 @@ export class BaseFabricValue {
 
   /**
    * Indicates whether this value is equal to another by the intra-type rule:
-   * the answer of this value's method `op ==`, given the other. The
-   * intrinsics object's methods `infix ==` and `infix !=` call this, the
-   * second for the opposite of its answer, and every type whose equality by
-   * the rule involves other values calls it for each pair of them.
+   * the result of this value's method `op ==`, given the other. The intrinsics
+   * object's methods `infix ==` and `infix !=` call this, the second for the
+   * opposite of its result, and every type whose equality by the rule involves
+   * other values calls it for each pair of them.
    *
    * The rule: two values of different types are an error. Two values of one
    * type are equal as the inter-type rule ({@link #equals}) has it, parts
@@ -326,7 +322,7 @@ export class BaseFabricValue {
 
   /**
    * Compares this value with another for order by the intra-type rule: the
-   * answer of this value's method `op <=>`, the quaternary compare, given the
+   * result of this value's method `op <=>`, the quaternary compare, given the
    * other. The intrinsics object's methods `infix <`, `infix <=`, `infix >`,
    * and `infix >=` call this, and every type whose order by the rule involves
    * other values calls it for each pair of them.
@@ -337,8 +333,8 @@ export class BaseFabricValue {
    * unordered with every `float`, itself included, and so is a `quant` whose
    * number is `nan` with every `quant` of its unit. Those are the only
    * unordered pairs. The method `op <=>` produces `void` for an unordered
-   * pair, which this method gives as `NaN`: each of the tests a caller makes
-   * of the answer (`=== 0`, `< 0`, `<= 0`, `> 0`, `>= 0`) is `false` for it.
+   * pair, which this method gives as `NaN`: each of the tests a caller makes of
+   * the result (`=== 0`, `< 0`, `<= 0`, `> 0`, `>= 0`) is `false` for it.
    *
    * @param {BaseFabricValue} other The value to compare with.
    * @returns {number} `-1`, `0`, or `1` if this value is before the other,
@@ -417,9 +413,9 @@ export class BaseFabricValue {
   /**
    * Applies the model method `op :==:`: whether this value and the argument
    * are equal. A value of another type is not equal to this one, a value is
-   * equal to itself, and otherwise the answer is the type's own
-   * ({@link #_impl_equals}). {@link #equals} calls this once it has found
-   * the two to be of one type.
+   * equal to itself, and otherwise the result is that of the type's own
+   * {@link #_impl_equals}. {@link #equals} calls this once it has found the two
+   * to be of one type.
    *
    * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
    * level of nesting: the method counts the containers whose comparisons are
@@ -468,10 +464,10 @@ export class BaseFabricValue {
    * and the argument, which must be of this value's type, stand in the total
    * order, as the symbol `@"<"` (this value is before the argument), `@"=="`
    * (the two are equal), or `@">"` (this value is after it). A value is
-   * equal to itself, and otherwise the answer is the type's own
-   * ({@link #_impl_compare}). {@link #compare} calls this once it has found
-   * the two to be of one type; deciding between values of two types is its
-   * doing, and the intrinsics object's methods', not this method's.
+   * equal to itself, and otherwise the result is that of the type's own
+   * {@link #_impl_compare}. {@link #compare} calls this once it has found the
+   * two to be of one type; that method, and the intrinsics object's methods,
+   * order values of two types, and this one does not.
    *
    * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
    * level of nesting, counted and limited as the method `op :==:` does, in
@@ -569,8 +565,8 @@ export class BaseFabricValue {
    * and the argument, which must be of this value's type, stand by the
    * intra-type rule, as the symbol `@"<"` (this value is before the
    * argument), `@"=="` (the two are equal), or `@">"` (this value is after
-   * it), or as `void` if the two are unordered. For two of one type the
-   * answer is the type's own ({@link #_impl_compareIntraType}).
+   * it), or as `void` if the two are unordered. For two of one type the result
+   * is that of the type's own {@link #_impl_compareIntraType}.
    * {@link #compareIntraType} calls this.
    *
    * For a container (see {@link BaseFabricValue.IS_CONTAINER}), this is a
@@ -717,11 +713,10 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the position a search method of an array-like type (`locate` and
-   * its kin) starts from, given its keyword arguments: the keyword argument
-   * `from`, an `int` which may not be negative and is clamped to `length`
-   * (one past the end is the length), or the given default if there is
-   * none.
+   * Gets the position a search method of an array-like type (`locate` and the
+   * others) starts from, given its keyword arguments: the keyword argument
+   * `from`, an `int` which may not be negative, and is taken as `length` if it
+   * is greater than that; or the given default if there is none.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>|undefined} keywords The
    *   keyword arguments, or `null` or `undefined` for none.
@@ -781,9 +776,9 @@ export class BaseFabricValue {
   static MAX_EQUALS_DEPTH = 512;
 
   /**
-   * @type {ReadonlyArray<string>} The strings of the three symbols the
-   * method `op :<=>:` answers with, for a value which is before the other,
-   * equal to it, and after it, in that order.
+   * @type {ReadonlyArray<string>} The strings of the three symbols the method
+   * `op :<=>:` returns, for a value which is before the other, equal to it, and
+   * after it, in that order.
    */
   static ORDER_NAMES = Object.freeze(['<', '==', '>']);
 
@@ -863,7 +858,7 @@ export class BaseFabricValue {
   static #keywordMethods = new WeakMap();
 
   /**
-   * @type {?ReadonlyArray<BaseFabricValue>} The three answers of the method
+   * @type {?ReadonlyArray<BaseFabricValue>} The three results of the method
    * `op :<=>:`, in order: the symbols `@"<"`, `@"=="`, and `@">"`. Made on
    * first use.
    */
@@ -949,7 +944,7 @@ export class BaseFabricValue {
 
   /**
    * Gets how many arguments a member of the model protocol requires: as many as
-   * its function declares, or for a variadic one, what its class said with
+   * its function declares, or for a variadic one, what its class declared with
    * {@link BaseFabricValue._prot_variadic}.
    *
    * @param {Function} method The member, a function.
@@ -961,9 +956,9 @@ export class BaseFabricValue {
 
   /**
    * Gets how many optional arguments a member of the model protocol takes,
-   * after the ones its function declares: `0` unless its class said
-   * otherwise with {@link BaseFabricValue._prot_optArgs}. The
-   * language runtime calls this, to check a method call's argument count.
+   * after the ones its function declares: `0` unless its class declared some
+   * with {@link BaseFabricValue._prot_optArgs}. The language runtime calls
+   * this, to check a method call's argument count.
    *
    * @param {Function} method The member, a function.
    * @returns {number} The count.
@@ -974,16 +969,16 @@ export class BaseFabricValue {
 
   /**
    * Gets the keyword arguments a member of the model protocol takes, as its
-   * class said with {@link BaseFabricValue._prot_keywordArgs}: the
-   * names of the keywords, or `null` for a member which takes any and checks
-   * them itself; or `undefined` for a member which takes none. The language
-   * runtime calls this, to check a call's keywords and to know whether to pass
-   * them. A call which gives keywords passes them to the member as one more
-   * argument after the positional ones, a `Map` from each keyword's name to
-   * its value (after `undefined` for each optional positional argument the
-   * call leaves out, so that the map always comes right after the last
-   * positional argument, or after the array of them for a member taking any
-   * number of arguments); a call which gives none passes no such argument.
+   * class declared with {@link BaseFabricValue._prot_keywordArgs}: the names of
+   * the keywords, or `null` for a member which takes any and checks them
+   * itself; or `undefined` for a member which takes none. The language runtime
+   * calls this, to check a call's keywords and to know whether to pass them. A
+   * call which gives keywords passes them to the member as one more argument
+   * after the positional ones, a `Map` from each keyword's name to its value
+   * (after `undefined` for each optional positional argument the call leaves
+   * out, so that the map always comes right after the last positional argument,
+   * or after the array of them for a member taking any number of arguments); a
+   * call which gives none passes no such argument.
    *
    * @param {Function} method The member, a function.
    * @returns {?ReadonlyArray<string>|undefined} The keywords' names, `null`,
@@ -994,13 +989,13 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the keys of a set which what is given it does not take (the keywords
-   * of a call which its callee does not take, or the keys of a record which
-   * are none of those it may have), for the error which reports them: every
-   * one of them, not only the first which a check finds, in key order (that
-   * of a record's keys), so that the error is the same whatever the order of
-   * the keys given, and however a call gives them. Only the code which makes
-   * that error calls this, once a check has found a key which is not taken.
+   * Gets the keys of a set which are not allowed there (the keywords of a call
+   * which its callee does not take, or the keys of a record which it may not
+   * have), for the error which reports them: every one of them, not only the
+   * first which a check finds, in key order (that of a record's keys), so that
+   * the error is the same whatever the order of the keys given, and however a
+   * call gives them. Only the code which makes that error calls this, once a
+   * check has found a key which is not taken.
    *
    * @param {Iterable<string>} keys The keys given, each once.
    * @param {?(key: string) => boolean} [takes] Whether a key is taken, or
@@ -1017,7 +1012,7 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the keys of a record which are none of those it may have, as
+   * Gets the keys of a record which it may not have, as
    * {@link BaseFabricValue.keysNotTaken} does, or `null` if there are none. A
    * reader of a record of options calls this before it checks any of the
    * values, so that the keys are what is reported whatever is wrong with a
@@ -1044,9 +1039,9 @@ export class BaseFabricValue {
 
   /**
    * Indicates whether a member of the model protocol takes any number of
-   * arguments, as its class said with {@link BaseFabricValue._prot_variadic}.
-   * The language runtime calls this, and checks no argument count for such a
-   * method.
+   * arguments, as its class declared with
+   * {@link BaseFabricValue._prot_variadic}. The language runtime calls this,
+   * and checks no argument count for such a method.
    *
    * @param {Function} method The member, a function.
    * @returns {boolean} `true` iff it takes any number of arguments.
@@ -1056,13 +1051,12 @@ export class BaseFabricValue {
   }
 
   /**
-   * Indicates whether a member of the model protocol is a default, as its
-   * class said with {@link BaseFabricValue._prot_defaultMethod}: one which
-   * every value (or every class) has, and which a class a program defines
-   * may override, for its objects (`op as`) or for itself (`op as from`); or
-   * one of a forwarder's, which the method of the object it stands for
-   * overrides. The language runtime calls this, and calls the overriding
-   * method in its place.
+   * Indicates whether a member of the model protocol is a default, as its class
+   * declared with {@link BaseFabricValue._prot_defaultMethod}: one which every
+   * value (or every class) has, and which a class a program defines may
+   * override, for its objects (`op as`) or for itself (`op as from`); or one of
+   * a forwarder's, which the method of the object it stands for overrides. The
+   * language runtime calls this, and calls the overriding method in its place.
    *
    * @param {Function} method The member, a function.
    * @returns {boolean} `true` iff it is a default.
@@ -1073,9 +1067,9 @@ export class BaseFabricValue {
 
   /**
    * Indicates whether a method's name is that of a default on some class
-   * (see {@link BaseFabricValue.isDefaultMethod}), so that a caller of the
-   * method by that name need ask whether a member is a default only if it
-   * is.
+   * (see {@link BaseFabricValue.isDefaultMethod}). If it is not, a caller of a
+   * method by that name need not check whether the member it finds is a
+   * default.
    *
    * @param {string} name The method's name.
    * @returns {boolean} `true` iff some class has a default of the name.
@@ -1209,8 +1203,8 @@ export class BaseFabricValue {
   /**
    * Declares that a method of the calling class (`this`) takes any number of
    * arguments. The member takes them as one array, which it doesn't change, and
-   * checks their count itself if it cares; the runtime checks none. Each class
-   * with such a method calls this from its static block.
+   * checks their count itself if it needs to, since the runtime does not. Each
+   * class with such a method calls this from its static block.
    *
    * @param {string} name The method's name.
    * @param {number} [arity] How many arguments it requires, which is only for
@@ -1296,10 +1290,9 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the three answers of the method `op :<=>:`, constructing them on
-   * first use (from the class registered for `symbol`, so that this module
-   * need not import it), so that each is one value, told from the others by
-   * identity.
+   * Gets the three results of the method `op :<=>:`, constructing them on first
+   * use (from the class registered for `symbol`, so that this module need not
+   * import it), so that each is one value, told from the others by identity.
    *
    * @returns {ReadonlyArray<BaseFabricValue>} The symbols `@"<"`, `@"=="`,
    *   and `@">"`, in that order: the one for a comparison whose sign is `s`

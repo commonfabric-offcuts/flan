@@ -8,14 +8,13 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
- * An `if`, per the manual's Flan page: an expression which evaluates its
- * test, which must produce a `boolean`, and then exactly one of its
- * branches, `then` if the test is `true`, and `else` if it is `false`. It
- * produces what the branch it evaluates produces, value or `void`; with
- * no `else`, a `false` test produces `void`. The syntax `if (<test>)
- * <block> else <block>` gives blocks as the branches (or an `if` as the
- * `else`, for `else if`), but either branch may be any expression. Make one
- * with {@link If.of}.
+ * An `if`, per the manual's page on blocks: an expression which evaluates its
+ * test, which must produce a `boolean`, and then exactly one of its branches,
+ * `then` if the test is `true`, and `else` if it is `false`. It produces what
+ * the branch it evaluates produces, value or `void`; with no `else`, a `false`
+ * test produces `void`. The syntax `if (<test>) <block> else <block>` gives
+ * blocks as the branches (or an `if` as the `else`, for `else if`), but either
+ * branch may be any expression. Make one with {@link If.of}.
  *
  * As a value, it is the pickle `core.flan.ast.If@1 { test, then, else }`,
  * `else` only if there is one (see the manual's page on Flan AST types).

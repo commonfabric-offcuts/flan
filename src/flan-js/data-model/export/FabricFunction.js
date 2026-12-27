@@ -29,13 +29,13 @@ import { FabricSymbol } from '#x/FabricSymbol';
  */
 
 /**
- * A function, per the manual's runtime chapter: an object that can be
+ * A function, per the manual's page on `Function`: an object that can be
  * called, which is to say a value of type `object` of the class which has the
  * method `op ()`. Besides the `iota` every object has, it has an arity, the
- * number of arguments a call must give, or, for one declaring optional or
- * rest arguments, the fewest it may give; one declaring optional arguments
- * and no rest argument may be given up to that many more. What a call does
- * is a JS function, the body.
+ * number of arguments a call must give, or, for one declaring optional or rest
+ * arguments, the fewest it may give; one declaring optional arguments and no
+ * rest argument may be given up to that many more. What a call does is a JS
+ * function, the body.
  */
 export class FabricFunction extends FabricObject {
   /** @type {number} How many arguments a call takes. */
@@ -196,8 +196,8 @@ export class FabricFunction extends FabricObject {
   /**
    * Applies the model method `op ()`, which a call `f(...)` calls: calls
    * this function with the arguments. It takes any number of arguments
-   * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
-   * a matter of the function, which checks the count itself; and any keyword
+   * (see `BaseFabricValue._prot_variadic()`), since how many a call takes
+   * depends on the function, which checks the count itself; and any keyword
    * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the function
    * checks itself too. It does what {@link #call} does, written out rather than
    * calling it, so that a call takes one engine stack frame fewer: see the

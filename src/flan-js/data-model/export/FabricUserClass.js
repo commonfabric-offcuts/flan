@@ -95,17 +95,16 @@ class MetaclassOf {
  * each holding that class's static variables (so each class has its own
  * copies of those of the classes over it), static helper functions, and
  * static methods, bound to this class; ready once its static initialization
- * (each part's static constructor, from the topmost class down) completes,
- * and until then, its static methods and its private static state read from
- * outside the code which owns it refused, with the error which ends the run
- * (see the manual's page on initialization). In JS, a class cannot also be a
- * `FabricUserObject`, so it holds that object's state, a `FabricUserObject`
- * which it alone sees, and finds its static methods and state there; no
- * program ever sees that object, only the class. The methods every class has
- * (`op new`, `op instanceof from`, `accepts`, `assertAccepts`, `get name`,
+ * (each part's static constructor, from the topmost class down) completes.
+ * Until then, a call of its static methods, or a read of its private static
+ * state from outside the code which owns it, throws the error which ends the
+ * run (see the manual's page on initialization). In JS, a class cannot also be
+ * a `FabricUserObject`, so it holds that object's state, a `FabricUserObject`
+ * which it alone sees, and finds its static methods and state there; no program
+ * ever sees that object, only the class. The methods every class has (`op new`,
+ * `op instanceof from`, `accepts`, `assertAccepts`, `get name`,
  * `get superclass`, and the methods every value has) are the JS class's own
- * members, found before the static methods, so a class may not override
- * them.
+ * members, found before the static methods, so a class may not override them.
  *
  * Under a superclass, a class's table of its objects' methods is flat (see
  * {@link #methodTable}): the superclass's, which the class's own replace

@@ -1,6 +1,6 @@
 /**
- * Holds every comparison to a model of the manual's rules on comparing values,
- * `ComparisonModel`, which is written from the page alone: ordered pairs
+ * Checks every comparison against a model of the manual's rules on comparing
+ * values, `ComparisonModel`, which is written only from the page: ordered pairs
  * of values, by the methods of the intrinsics object which the 14 comparison
  * operators call, and by the 4 methods which every value has.
  */
@@ -171,7 +171,7 @@ const deepPairs = () => {
 };
 
 /**
- * Makes a call, and says what came of it.
+ * Makes a call, and gives its outcome.
  *
  * @param {function(): *} call What to call. It gives a value, or, as the model
  *   does, a boolean or a string; or `null` or `undefined` for `void`.

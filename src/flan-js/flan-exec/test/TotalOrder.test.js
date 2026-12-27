@@ -246,7 +246,7 @@ describe('the total order', () => {
     }
   });
 
-  test('the four functions answer by the order, for every pair', () => {
+  test('the four functions return what the order gives, for every pair', () => {
     for (const a of items) {
       for (const b of items) {
         const sign = Math.sign(a.rank - b.rank);
@@ -262,7 +262,7 @@ describe('the total order', () => {
     }
   });
 
-  test('the trinary compare answers by the order, for every pair', () => {
+  test('the trinary compare returns what the order gives, for every pair', () => {
     for (const a of items) {
       for (const b of items) {
         const expected = ['<', '==', '>'][Math.sign(a.rank - b.rank) + 1];
@@ -280,7 +280,7 @@ describe('the total order', () => {
 
           expect(direct.typeName).toBe('symbol');
           expect(direct.string).toBe(expected);
-          // `@"=="` exactly when the method `op :==:` says `true`.
+          // `@"=="` exactly when the method `op :==:` returns `true`.
           expect(equal.value).toBe(expected === '==');
         }
       }
@@ -405,7 +405,7 @@ describe('a value with parts orders each pair of them by the left one\'s method 
     }
   }
 
-  /** Integer whose method says it is after any integer. */
+  /** Integer whose method finds it to be after any integer. */
   class LastInt extends FabricInt {
     /** @override */
     ['_model_op :<=>:'](other_unused) {
@@ -473,7 +473,7 @@ describe('a value with parts orders each pair of them by the left one\'s method 
     expect(calls).toStrictEqual([]);
   });
 
-  test('takes the answer of a part\'s method, whatever it is', () => {
+  test('takes the result of a part\'s method, whatever it is', () => {
     const last = new LastInt(1n);
 
     expect(new FabricArray([last]).compare(new FabricArray([int(5)]))).toBe(1);

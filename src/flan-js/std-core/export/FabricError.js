@@ -348,9 +348,9 @@ export class FabricError extends FabricObject {
    * @param {ReadonlyArray<{ name: string, kind: string, opt: boolean,
    *   filled: boolean }>} fields The fields.
    * @returns {?Record<string, *>} The facts, or `null` if the payload is not
-   *   a record with every field it requires, each of the kind it says, and
-   *   none empty (a text or a list with nothing in it) which the catalog
-   *   says must not be.
+   *   a record with every field it requires, each of the field's kind, and none
+   *   empty (a text or a list with nothing in it) where the catalog does not
+   *   allow that.
    */
   static #factsOf(payload, fields) {
     if (!(payload instanceof FabricRecord)) {
@@ -567,8 +567,8 @@ export class FabricError extends FabricObject {
   }
 
   /**
-   * Words the keys of a record which it may not have, if it has any, as what is
-   * wrong with a stack's frame says it has them: every one, in key order (see
+   * Words the keys of a record which it may not have, if it has any, as they
+   * read in what is wrong with a stack's frame: every one, in key order (see
    * `BaseFabricValue.keysNotTakenElseNull()`), ``an unknown key, `k` `` for
    * one, and ``unknown keys, `j` and `k` `` for more.
    *

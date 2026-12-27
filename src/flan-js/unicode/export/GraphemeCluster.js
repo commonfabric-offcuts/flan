@@ -13,8 +13,8 @@ export class GraphemeCluster {
 
   /**
    * Finds the end of the grapheme cluster which starts at an index of a text.
-   * No rule depends on what is before the start of a cluster, so dividing a
-   * text is a matter of starting at its start, and then at each end in turn.
+   * No rule depends on what is before the start of a cluster, so a caller
+   * divides a text by starting at its start, and then at each end in turn.
    *
    * @param {string} text The text.
    * @param {number} start The index at which the cluster starts, in UTF-16 code

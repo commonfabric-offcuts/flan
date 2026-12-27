@@ -21,7 +21,7 @@ export class TreePair {
   #height;
 
   /**
-   * Constructs an instance. `Trees` sees to it that the parts are of nearly the
+   * Constructs an instance. `Trees` ensures that the parts are of nearly the
    * same height.
    *
    * @param {*} left The first part.

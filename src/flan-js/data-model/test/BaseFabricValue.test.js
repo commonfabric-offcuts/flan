@@ -46,7 +46,7 @@ describe('BaseFabricValue', () => {
     expect(() => new BaseFabricValue()).toThrow(FlanArgError);
   });
 
-  test('knows all seventeen types', () => {
+  test('has all seventeen types', () => {
     expect(BaseFabricValue.typeNames).toStrictEqual([
       'array', 'blob', 'boolean', 'char', 'float', 'hash', 'int', 'iota',
       'message', 'null', 'object', 'pickle', 'quant', 'record', 'string',
@@ -180,7 +180,7 @@ describe('BaseFabricValue', () => {
     expect(asFrom.call(FabricClass.ANY, FabricBoolean.TRUE)).toBeNull();
   });
 
-  test('the method `op :==:` says what `equals()` says, as a `boolean`', () => {
+  test('the method `op :==:` returns what `equals()` does, as a `boolean`', () => {
     const pairs = [
       ['1', '1', true], ['1', '2', false], ['nan', 'nan', true],
       ['-0.0', '0.0', false], ['1.0', '1.0', true], ['"a"', '"a"', true],
@@ -208,7 +208,7 @@ describe('BaseFabricValue', () => {
       FlanArgError);
   });
 
-  test('the method `op ==` says what `op :==:` says for the types with no parts but `float`', () => {
+  test('the method `op ==` returns what `op :==:` does for the types with no parts but `float`', () => {
     const pairs = [
       ['null', 'null', true], ['undefined', 'undefined', true],
       ['true', 'true', true], ['true', 'false', false],
@@ -359,7 +359,7 @@ describe('BaseFabricValue', () => {
       }
     }
 
-    /** Integer whose method says it equals any integer. */
+    /** Integer whose method finds it equal to any integer. */
     class AgreeableInt extends FabricInt {
       /** @override */
       ['_model_op :==:'](other_unused) {
@@ -449,7 +449,7 @@ describe('BaseFabricValue', () => {
       expect(calls).toStrictEqual([]);
     });
 
-    test('takes the method\'s answer as the part\'s', () => {
+    test('takes the method\'s result as the part\'s', () => {
       const agreeable = new AgreeableInt(1n);
 
       expect(new FabricArray([agreeable]).equals(new FabricArray([int(2)])))
@@ -615,7 +615,7 @@ describe('methods', () => {
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
   });
 
-  test('are variadic only where their class says so', () => {
+  test('are variadic only where their class declares them so', () => {
     const call = /** @type {*} */ (FabricFunction.prototype)['_model_op ()'];
 
     expect(BaseFabricValue.isVariadic(call)).toBe(true);
@@ -623,7 +623,7 @@ describe('methods', () => {
       .toBe(false);
   });
 
-  test('require what they declare, or if variadic, what their class says', () => {
+  test('require as many arguments as they declare, or if variadic, as many as their class declares', () => {
     const call = /** @type {*} */ (FabricFunction.prototype)['_model_op ()'];
 
     class AtLeastTwo extends FabricPickle {

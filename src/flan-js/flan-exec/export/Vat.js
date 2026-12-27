@@ -28,27 +28,27 @@ import { ImportSources } from '#x/ImportSources';
 /** @typedef {import('#p/FlanRuntime').PrepareOptions} PrepareOptions */
 
 /**
- * A vat, per the manual's runtime chapter: the place where identity-bearing
- * objects are made, with one thread of control. It has the maker of the
- * `iota`s made in it by evaluation (an {@link IotaFactory}). Expressions
- * that are to share identities are evaluated in environments made from one
- * vat's {@link Vat#globalEnvironment}, which binds no names (a program
- * imports what it uses); an object of one vat means nothing in another.
+ * A vat, per the manual's page on vats: the place where identity-bearing
+ * objects are made, with one thread of control. It has the maker of the `iota`s
+ * made in it by evaluation (an {@link IotaFactory}). Expressions that are to
+ * share identities are evaluated in environments made from one vat's
+ * {@link Vat#globalEnvironment}, which binds no names (a program imports what
+ * it uses); an object of one vat means nothing in another.
  *
  * A vat is handed one thing: its host's import resolution (an {@link
  * ImportSources}, as `StandardImports.of()` makes one), which depends on no
- * vat: the `core:` sources, the intrinsics, the host's facilities, and any
- * data or mock entries in `imports.grant` (no import source). From it the vat
- * constructs its own copy of the host's intrinsics, its own exit breaker, and
- * its own built-in objects (`BuiltIns.makeObjects()`), minting every `iota`
- * from its own `IotaFactory` in that order, before any program runs. It adds
- * the `core:` sources written in Flan too, each source's system Flan module
- * evaluated in the vat the first time one of its programs imports the source
- * (or a module imports what the module makes), so that what a module makes is
- * the vat's own, though numbered outside its sequence (see `SystemIotas`); and,
- * in a vat of system Flan (`ImportSources.SYSTEM`), the `sys:` sources, the
- * implementation's internal modules, likewise (which any vat's modules may
- * import).
+ * vat: the `core:` sources, the intrinsics, the host's facilities, and any data
+ * or mock entries in `imports.grant` (which is not an import source). From it
+ * the vat constructs its own copy of the host's intrinsics, its own exit
+ * breaker, and its own built-in objects (`BuiltIns.makeObjects()`), minting
+ * every `iota` from its own `IotaFactory` in that order, before any program
+ * runs. It adds the `core:` sources written in Flan too, each source's system
+ * Flan module evaluated in the vat the first time one of its programs imports
+ * the source (or a module imports what the module makes), so that what a module
+ * makes is the vat's own, though numbered outside its sequence (see
+ * `SystemIotas`); and, in a vat of system Flan (`ImportSources.SYSTEM`), the
+ * `sys:` sources, the implementation's internal modules, likewise (which any
+ * vat's modules may import).
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
@@ -177,8 +177,8 @@ export class Vat {
   /**
    * @returns {FabricRecord} This vat's grant: what its host grants it (its
    * streams, its terminal, the run's inputs), with what it makes itself
-   * from its host's facilities (`fileSystem` and `vats`), by name. It is
-   * no import source: a host hands it to the program the vat runs (see the
+   * from its host's facilities (`fileSystem` and `vats`), by name. It is not an
+   * import source: a host hands it to the program the vat runs (see the
    * manual's page on `vats`).
    */
   get grant() {
@@ -363,12 +363,12 @@ export class Vat {
   }
 
   /**
-   * Gets the problem of an error a host met outside any program's
-   * evaluation (one of its own reading, say), as the `Error` a program
-   * would have been given for it has it: the system problem's pickle,
-   * `core.problem.<name>@1`, its payload a record of the problem's facts;
-   * for a syntax error, `NotWellFormed`, of the syntax error's facts. So a
-   * host can render it as it renders one which reached it as an `Error`.
+   * Gets the problem of an error which a host encountered outside any program's
+   * evaluation (one of its own reading, say): the one which an `Error` made for
+   * it for a program would have. That is the system problem's pickle,
+   * `core.problem.<name>@1`, its payload a record of the problem's facts; for a
+   * syntax error, `NotWellFormed`, of the syntax error's facts. So a host can
+   * render it as it renders one which reached it as an `Error`.
    *
    * @param {*} error The error.
    * @returns {?FabricPickle} The problem, or `null` if the error is neither

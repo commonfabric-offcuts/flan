@@ -899,7 +899,7 @@ describe('VatMaker', () => {
     expect(problemOf(faceFor(false))).toBe('core.problem.VatBlocked@1');
   });
 
-  test('refuses an unbound variable at the making, with `main` or without', () => {
+  test('throws for an unbound variable as the vat is made, with `main` or without', () => {
     expect(problemOf(() => make('fn main() => x', null, false)))
       .toBe('UnboundVariable');
     expect(problemOf(() => make('=> x', null, false))).toBe('UnboundVariable');

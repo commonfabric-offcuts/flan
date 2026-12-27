@@ -191,7 +191,7 @@ describe('firstUnreachable()', () => {
     ${'while (a) { break\n2 }'}            | ${'break'}
     ${'block k { break k\n2 }'}            | ${'break k'}
     ${'block #ident("a b") { break #ident("a b")\n2 }'} | ${'break #ident("a b")'}
-  `('the parser says where the value goes: $text', ({ text, form }) => {
+  `('the parser\'s message gives where the value goes: $text', ({ text, form }) => {
     expect(() => FlanParser.parseExpression(`fn (a) { ${text} }`))
       .toThrow(`Unreachable statement: a value for the \`${form}\` before it `
         + `must begin on the same line as that \`${form}\`.`);
@@ -202,7 +202,7 @@ describe('firstUnreachable()', () => {
     'throw a\n2', 'return\na = 1', 'return\nconst b = 2; b',
     'return\nfn b() => 2', 'return\n=> 2', 'while (a) { continue\n2 }',
     'block k { #ident("break k").break()\n2 }'
-  ])('the parser says nothing of a value: %s', (text) => {
+  ])('the parser\'s message does not mention a value: %s', (text) => {
     expect(() => FlanParser.parseExpression(`fn (z) { let a = z; ${text} }`))
       .toThrow('Unreachable statement: the statement before it cannot complete '
         + 'normally.');

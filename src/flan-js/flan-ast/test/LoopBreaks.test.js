@@ -98,7 +98,7 @@ describe('LoopBreaks.firstOf()', () => {
         + 'write `break k <value>` or `break k`.');
   });
 
-  test('refuses a non-node', () => {
+  test('throws for a non-node', () => {
     expect(() => LoopBreaks.firstOf(/** @type {*} */ ('x')))
       .toThrow(FlanArgError);
   });
@@ -112,7 +112,7 @@ describe('reading an AST from data', () => {
       Fval1Stringifier.stringify(FlanParser.parseProgram(text)).replaceAll(
         'name: @"break out"', 'name: @"break break"')));
 
-  test('refuses an unnamed `break` reaching a loop out of a function', () => {
+  test('throws for an unnamed `break` reaching a loop out of a function', () => {
     const text =
       'block out { while (true) { (fn () { break out })() } }\n=> 1';
 
@@ -121,7 +121,7 @@ describe('reading an AST from data', () => {
       .toThrow('Cannot use `break` here: no loop encloses it in this function.');
   });
 
-  test('refuses an unnamed `break` with no loop around it', () => {
+  test('throws for an unnamed `break` with no loop around it', () => {
     expect(() => misread('block out { break out }\n=> 1'))
       .toThrow('Cannot use `break` outside a loop.');
   });

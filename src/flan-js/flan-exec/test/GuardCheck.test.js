@@ -114,7 +114,7 @@ describe('GuardCheck', () => {
         .toEqual(['x', 'G']);
     });
 
-    test('find a result in it which goes nowhere', () => {
+    test('find a stated result in it which is not used', () => {
       expect(() => FlanParser.parseExpression('{ { => 1 }; 2 } :: Int'))
         .toThrow('Cannot use a `=>` statement in a block whose value is not '
           + 'used.');

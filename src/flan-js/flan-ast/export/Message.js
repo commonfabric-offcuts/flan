@@ -15,10 +15,10 @@ import { AstPayload } from '#p/AstPayload';
  * `message` of those parts, the arguments evaluated in order, positional
  * then keyword. Every form which applies to a value has one as its
  * {@link Call}'s message, and so does a message written in the text,
- * `#.<name>(<arguments>)`, whose arguments are plain. A message whose shape
- * is decided only as it runs (a computed name, a spread, an optional
- * argument, a computed keyword, or a keyword spread) is instead a call of the
- * intrinsics object's method `message`. Make one with {@link Message.of}.
+ * `#.<name>(<arguments>)`, whose arguments are plain. A message whose shape is
+ * decided only at run time (a computed name, a spread, an optional argument, a
+ * computed keyword, or a keyword spread) is instead a call of the intrinsics
+ * object's method `message`. Make one with {@link Message.of}.
  *
  * As a value, it is the pickle `core.flan.ast.Message@1 { name, args,
  * keywords? }` (see the manual's page on Flan AST types), whose `name` is a

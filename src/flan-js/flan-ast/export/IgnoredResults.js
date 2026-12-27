@@ -27,18 +27,17 @@ import { VarRef } from '#x/VarRef';
  *   lastInFunction: boolean,
  *   path:           ReadonlyArray<string|number>,
  *   span:           ?FlanSpan
- * }} IgnoredResult
- * A stated result which goes nowhere: `kind`, whether it is a block's result
- * (a `=>`) or a call of a breaker with a value (a `break` with one);
- * `construct`, what it would give the value of; `name`, the named block's
+ * }} IgnoredResult A stated result which is not used: `kind`, whether it is a
+ * block's result (a `=>`) or a call of a breaker with a value (a `break` with
+ * one); `construct`, what it would give the value of; `name`, the named block's
  * name, for a `namedBlock`, else `null`; `lastInFunction`, whether the
- * construct is the last statement of a function's body, a body with no
- * result of its own (where `return` is what gives the function's result),
- * or of a bare block which is, in turn; `path`, the steps from the root to
- * the result's node, the innermost result where the result is a block with
- * a result of its own (fields and array indexes, as an AST error's path is
- * written); and `span`, the span of that node, or of the nearest node around
- * it with one, or `null`.
+ * construct is the last statement of a function's body, a body with no result
+ * of its own (where `return` is what gives the function's result), or of a bare
+ * block which is, in turn; `path`, the steps from the root to the result's
+ * node, the innermost result where the result is a block with a result of its
+ * own (fields and array indexes, as an AST error's path is written); and
+ * `span`, the span of that node, or of the nearest node around it with one, or
+ * `null`.
  */
 
 /**
@@ -66,18 +65,18 @@ import { VarRef } from '#x/VarRef';
  */
 
 /**
- * The analysis of stated results which go nowhere, judged from the tree
- * alone, as the manual's Flan page describes it (its section "Blocks"): a
- * block's result (`=>`), or a breaker call with a value (`break <name> =>
- * <value>`, a loop's `break <value>`), which gives the value of a construct
- * whose value is discarded. A value is discarded where it is a statement of
- * a block (not its result), or the block of a `Loop`; and so is the value of
- * the blocks of an `if` whose value is discarded. Everywhere else (a result,
- * an argument, a variable's value, a function's expression, a `Program`'s
- * body, a test), the value is used. A top-level program's statements are
- * arguments of its emit function in the tree, so their values are used; a
- * `while`'s block, the `then` of the `if` inside its `Loop`, is discarded
- * always.
+ * The analysis which finds stated results which are not used, from the tree
+ * alone, as the manual's page on blocks describes it (its section "Blocks"): a
+ * block's result (`=>`), or a breaker call with a value
+ * (`break <name> => <value>`, a loop's `break <value>`), which gives the value
+ * of a construct whose value is discarded. A value is discarded where it is a
+ * statement of a block (not its result), or the block of a `Loop`; and so is
+ * the value of the blocks of an `if` whose value is discarded. Everywhere else
+ * (a result, an argument, a variable's value, a function's expression, a
+ * `Program`'s body, a test), the value is used. A top-level program's
+ * statements are arguments of its emit function in the tree, so their values
+ * are used; a `while`'s block, the `then` of the `if` inside its `Loop`, is
+ * discarded always.
  *
  * Breakers are found by Flan's scoping: a call `#ident("break <name>")
  * .break(...)` refers to the innermost block which binds the breaker
@@ -101,8 +100,9 @@ export class IgnoredResults {
   static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
 
   /**
-   * @type {Discard} The discarding used when only finding: discarded, with
-   * nothing said of by what (worked out only when explaining a finding).
+   * @type {Discard} The discarding used when only finding: discarded, without
+   * what discards the value (which is worked out only when explaining a
+   * finding).
    */
   static #DISCARDED = Object.freeze({ construct: null, lastInFunction: false });
 
@@ -128,9 +128,9 @@ export class IgnoredResults {
   static #USED_ENTRY = Object.freeze({ discarded: false });
 
   /**
-   * Finds the first stated result in a tree (a program's, an expression's,
-   * or any node's) which goes nowhere, depth first in each node's field
-   * order, as the class header describes them.
+   * Finds the first stated result in a tree (a program's, an expression's, or
+   * any node's) which is not used, depth first in each node's field order, as
+   * the class header describes them.
    *
    * @param {FlanNode} node The root.
    * @returns {?IgnoredResult} The first, or `null` if there is none.
@@ -292,11 +292,11 @@ export class IgnoredResults {
   }
 
   /**
-   * Visits a node: finds the first stated result in it which goes nowhere.
-   * When only finding (`path` is `null`), nothing is made for an error's
-   * sake: a discarding is the shared {@link #DISCARDED}, and a finding is
-   * {@link #FOUND}; when explaining (`path` is the node's path), the same
-   * walk gives the finding in full.
+   * Visits a node: finds the first stated result in it which is not used. When
+   * only finding (`path` is `null`), nothing is made for an error's sake: a
+   * discarding is the shared {@link #DISCARDED}, and a finding is
+   * {@link #FOUND}; when explaining (`path` is the node's path), the same walk
+   * gives the finding in full.
    *
    * @param {FlanNode} node The node.
    * @param {Discard} discard Whether its value is discarded, and by what.
@@ -448,9 +448,8 @@ export class IgnoredResults {
 
       case 'try': {
         // A `try` whose value is discarded discards its body's and handler's
-        // values, as an `if` does its blocks'; its `finally`'s value goes
-        // nowhere always. The catch name hides a breaker of its name in the
-        // handler.
+        // values, as an `if` does its blocks'; its `finally`'s value is always
+        // discarded. The catch name hides a breaker of its name in the handler.
         const branch = ((discard === null) || (path === null))
           ? discard
           : {
@@ -473,8 +472,8 @@ export class IgnoredResults {
       }
 
       case 'loop': {
-        // A loop's block is evaluated time and again, and its value each time
-        // goes nowhere.
+        // A loop's block is evaluated again and again, and its value is
+        // discarded each time.
         return visit(node.expr,
           IgnoredResults.#discarding(path, null, false), scope, 'expr');
       }
@@ -550,9 +549,9 @@ export class IgnoredResults {
   }
 
   /**
-   * Visits a block: its result, when its value is discarded, is a stated
-   * result which goes nowhere; its statements' values are discarded; and its
-   * breaker, if any, is bound for what is in it.
+   * Visits a block: its result, when its value is discarded, is a stated result
+   * which is not used; its statements' values are discarded; and its breaker,
+   * if any, is bound for what is in it.
    *
    * @param {BlockNode} node The block.
    * @param {Discard} discard Whether its value is discarded, and by what.
@@ -700,8 +699,8 @@ export class IgnoredResults {
   }
 
   /**
-   * Makes a discarding: the shared {@link #DISCARDED} when only finding,
-   * else one which says by what.
+   * Makes a discarding: the shared {@link #DISCARDED} when only finding, else
+   * one which has what discards the value.
    *
    * @param {?Array<string|number>} path The path, `null` when only finding.
    * @param {?IgnoredConstruct} construct The construct.

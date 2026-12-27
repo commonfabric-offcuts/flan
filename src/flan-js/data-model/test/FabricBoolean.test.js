@@ -28,7 +28,7 @@ describe('FabricBoolean.valueOfFunctionResult()', () => {
     result                  | got
     ${null}                 | ${'`void`'}
     ${FabricInt.from(0)}    | ${'a value of class `Int`'}
-  `('rejects a result of $got', ({ result, got }) => {
+  `('throws for a result of $got', ({ result, got }) => {
     expect(() => FabricBoolean.valueOfFunctionResult('filter', result))
       .toThrow(new FlanRuntimeError('The result of the function given'
         + ` to \`.filter()\` must be a \`Boolean\`; got ${got}.`));

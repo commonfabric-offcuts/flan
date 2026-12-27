@@ -149,7 +149,7 @@ describe('AnsiPassSink', () => {
       .toBe(`${across}\n 1${' '.repeat(48)}\n${across}`);
   });
 
-  test('passes on nothing at all for nothing written', () => {
+  test('passes on nothing if nothing is written', () => {
     const writes = [];
     const out    = new AnsiPassSink(new AnsiRenderer(FRAMED),
       (text) => writes.push(text));

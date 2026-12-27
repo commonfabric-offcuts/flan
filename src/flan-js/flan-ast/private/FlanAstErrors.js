@@ -114,8 +114,8 @@ export class FlanAstErrors {
   }
 
   /**
-   * A stated result which goes nowhere, as the analysis `IgnoredResults`
-   * finds it (which composes the message, by the construct).
+   * A stated result which is not used, as the analysis `IgnoredResults` finds
+   * it (which composes the message, by the construct).
    *
    * @param {string} path Where: the result's node.
    * @param {string} message The message, as `IgnoredResults.messageOf()`
@@ -401,7 +401,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * Describes a value for a message: what it is, as `got ...` says it.
+   * Describes a value for a message: what it is, as it reads after "got".
    *
    * @param {*} value The value.
    * @returns {string} The description.

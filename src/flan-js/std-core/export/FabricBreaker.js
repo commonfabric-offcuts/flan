@@ -65,13 +65,13 @@ class ExitSignal {
 }
 
 /**
- * A breaker, per the manual's runtime chapter: an `object` of class
+ * A breaker, per the manual's page on `Breaker`: an `object` of class
  * `Breaker`, which a block with a breaker (`block <name> { ... }`, and the
- * blocks `while` and functions are made of) makes for its evaluation. Its
- * one method, `break`, ends that evaluation at once, the block producing
- * the value it is given, or `void` if it is given none. Once the block
- * which made it has finished, a call of `break` is a runtime error. Each
- * breaker is new, with the next `iota` of its vat.
+ * blocks `while` and functions are made of) makes for its evaluation. Its one
+ * method, `break`, ends that evaluation at once, the block producing the value
+ * it is given, or `void` if it is given none. Once the block which made it has
+ * finished, a call of `break` is a runtime error. Each breaker is new, with the
+ * next `iota` of its vat.
  *
  * The **exit breaker** of a vat (the built-in object `exit`, which each vat
  * has its own of, in its intrinsics: `intrinsics.exit`) is made by

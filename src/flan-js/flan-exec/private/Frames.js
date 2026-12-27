@@ -116,7 +116,7 @@ export class Frames {
    * call which has no span (as in an AST made without them) has its frame all
    * the same. A frame whose call the host made (no call site), or a program's
    * desugaring did (see `CallSite.isOutermost`), ends the chain, as what is
-   * outside it is none of the program's.
+   * outside it is not the program's.
    *
    * @param {?FlanSpan} span The span of where the error arose, or `null`.
    * @param {?ReadonlyArray<RawFrame>} [builtIns] The frames of the built-ins
@@ -230,8 +230,9 @@ export class Frames {
   /**
    * Gets the frames of the built-ins which an error arose in, where a call's
    * own method or function found it: that of the method, or of the function if
-   * the error says that it is a function's. A function which another built-in
-   * called (as `map` calls the one it is given) has none, only the other.
+   * the error records that it is a function's. A function which another
+   * built-in called (as `map` calls the one it is given) has none, only the
+   * other.
    *
    * @param {CallSite} at The site which is recorded.
    * @param {?{ name: string, source: string }} callee The built-in function, or

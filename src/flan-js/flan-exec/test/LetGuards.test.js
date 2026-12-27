@@ -349,7 +349,7 @@ describe('`let` guards', () => {
     expect(nonGuardErr.span).toEqual({ path: 'p', start: 25, length: 5 });
   });
 
-  test('rejects `:: void`, `let` guard names, own-declaration use, and missing initializer', () => {
+  test('throws for `:: void`, `let` guard names, own-declaration use, and missing initializer', () => {
     for (const src of [
       'let x :: void = 1\n=> x',
       'let x :: void\n=> x'

@@ -18,19 +18,19 @@ import { FlanArgError } from '@this/error';
  */
 
 /**
- * The terminal object, per the manual's runtime chapter: an `object` of class
- * `Terminal`, which is the program's access to the controlling terminal. It
- * is a capability, as the streams and the file system are, but unlike them
+ * The terminal object, per the manual's page on `Terminal`: an `object` of
+ * class `Terminal`, which is the program's access to the controlling terminal.
+ * It is a capability, as the streams and the file system are, but unlike them
  * every vat has one, whether or not the host gives it a terminal to reach: a
- * vat with none (or whose host's facility says there is none) has a terminal
- * object which answers as "no terminal," so that a program has one case to
+ * vat with none (or whose host's facility reports none) has a terminal object
+ * which reports that there is no terminal, so that a program has one case to
  * handle, not two.
  *
- * Its getter `isPresent` says whether there is a controlling terminal, fixed
- * the first time it is read; its method `queryBackground` asks that terminal
- * for its background color, as a string `"#rrggbb"`, or `void` for no
- * answer. Judging the color light or dark is `core.tty.modeOf()`'s business,
- * not this object's.
+ * Its getter `isPresent` is whether there is a controlling terminal, fixed the
+ * first time it is read; its method `queryBackground` asks that terminal for
+ * its background color, as a string `"#rrggbb"`, or `void` for no answer. This
+ * object does not judge whether the color is light or dark; `core.tty.modeOf()`
+ * does.
  */
 export class FabricTerminal extends FabricObject {
   /**
@@ -79,11 +79,11 @@ export class FabricTerminal extends FabricObject {
 
   /**
    * Applies the model method `get isPresent`: whether there is a controlling
-   * terminal, as the host's facility says (`false` with no facility). The
-   * answer is found the first time this is read, and is the same for the
-   * rest of the vat's life.
+   * terminal, as the host's facility reports (`false` with no facility). The
+   * result is found the first time this is read, and is the same for the rest
+   * of the vat's life.
    *
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_get isPresent']() {
     return this.#isPresent() ? FabricBoolean.TRUE : FabricBoolean.FALSE;
@@ -92,8 +92,8 @@ export class FabricTerminal extends FabricObject {
   /**
    * Applies the model method `queryBackground`: asks the controlling
    * terminal for its background color. Each call asks anew. With no
-   * controlling terminal (see {@link #_model_get isPresent}), the answer is
-   * `void` without asking.
+   * controlling terminal (see {@link #_model_get isPresent}), the result is
+   * `void`, and nothing is asked.
    *
    * @returns {?FabricString} The color, `"#rrggbb"` in lowercase
    *   hexadecimal, or `null` for `void` (no terminal, no answer, or an
@@ -114,7 +114,7 @@ export class FabricTerminal extends FabricObject {
    * Indicates whether there is a controlling terminal, finding out the
    * first time.
    *
-   * @returns {boolean} The answer.
+   * @returns {boolean} The result.
    */
   #isPresent() {
     if (this.#present === null) {

@@ -219,7 +219,7 @@ describe('FabricUserClass', () => {
       ['A.k', new FabricSymbol('B')], ['k', new FabricSymbol('B')]]);
   });
 
-  test('refuses to override a final static method', () => {
+  test('throws for an override of a final static method', () => {
     const a = staticClass('A', FabricClass.OBJECT, { finalMethodNames: ['m'] });
 
     expect(() => staticClass('B', a)).toThrow(
@@ -268,7 +268,7 @@ describe('FabricUserClass', () => {
     ['isFinal', [IOTA, 'P', [], 'no', () => ONE, META]],
     ['construct', [IOTA, 'P', [], false, null, META]],
     ['metaclassIota', [IOTA, 'P', [], false, () => ONE, null]]
-  ])('rejects a bad `%s`', (name_unused, args) => {
+  ])('throws for a bad `%s`', (name_unused, args) => {
     expect(() => new FabricUserClass(...(/** @type {[*, *, *, *, *, *]} */ (
       args)))).toThrow(FlanArgError);
   });
@@ -300,7 +300,7 @@ describe('FabricUserObject', () => {
       .toThrow(FlanInternalError);
   });
 
-  test('is not ready until marked so, its methods refused until then', () => {
+  test('is not ready until marked so, and a use of its methods throws until then', () => {
     const cls = pointClass();
     const obj = new FabricUserObject(new FabricIota(21n), cls);
     const get = new FabricFunction(new FabricIota(22n), 0, () => ONE);

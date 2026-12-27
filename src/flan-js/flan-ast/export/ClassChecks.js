@@ -44,20 +44,20 @@ import { VarRef } from '#x/VarRef';
  *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
  *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
  *   hasSuper: boolean, completion: Completion,
- *   returnBlock: ?Block, exits: ?Array<AssignState> }} AssignContext
- * What the analysis of a constructor (or the static constructor) knows: the
- * variables it assigns (`ivars`, the instance or the static variables, by
- * name); the helper functions, which the constructor does not use (none
- * for the static constructor); the variables which must be assigned
- * (`all`); the names declared around the point (hiding the class's); whether
- * it is the static constructor; and, for that, the resolver of the targets
- * of `StaticRef`s which refer to the class (see `ClassRefs`), through which
- * a static variable may be read too; whether the constructor calls the
- * superclass's construction (`super(<args>)`), which the assignment state
- * notes as if it were a variable (see {@link ClassChecks.#SUPER_CALLED}); the
- * analysis of which statements of the tree can complete normally; the block
- * which the constructor's `return`s end, or `null` if it has none; and, within
- * that block, the states at the `return`s so far (`null` outside of it).
+ *   returnBlock: ?Block, exits: ?Array<AssignState> }} AssignContext What the
+ * analysis of a constructor (or the static constructor) uses: the variables it
+ * assigns (`ivars`, the instance or the static variables, by name); the helper
+ * functions, which the constructor does not use (none for the static
+ * constructor); the variables which must be assigned (`all`); the names
+ * declared around the point (hiding the class's); whether it is the static
+ * constructor; and, for that, the resolver of the targets of `StaticRef`s which
+ * refer to the class (see `ClassRefs`), through which a static variable may be
+ * read too; whether the constructor calls the superclass's construction
+ * (`super(<args>)`), which the assignment state notes as if it were a variable
+ * (see {@link ClassChecks.#SUPER_CALLED}); the analysis of which statements of
+ * the tree can complete normally; the block which the constructor's `return`s
+ * end, or `null` if it has none; and, within that block, the states at the
+ * `return`s so far (`null` outside of it).
  */
 
 /**
@@ -191,8 +191,8 @@ export class ClassChecks {
    * operators' methods a class may define for its objects, each with how
    * many positional arguments it declares where its operator passes a fixed
    * number (none of them a rest or keyword argument), or `null` where it
-   * does not: the bracket and slice forms, which take what the class says,
-   * and a call, which takes anything.
+   * does not: the bracket and slice forms, which take the arguments the class
+   * declares, and a call, which takes any.
    */
   static #OBJECT_OPERATORS = new Map([
     ['op ()',    null],
@@ -242,7 +242,8 @@ export class ClassChecks {
 
   /**
    * Tells whether a constructor's code calls the superclass's construction,
-   * `super(<args>)`, anywhere (where `ClassChecks` may then refuse it).
+   * `super(<args>)`, anywhere (in some places, `ClassChecks` then reports it as
+   * an error).
    *
    * @param {FlanFunction} ctor The constructor.
    * @returns {boolean} Whether it does.
@@ -1089,10 +1090,10 @@ export class ClassChecks {
   }
 
   /**
-   * Rejects instance member names (instance variables, member classes, and
-   * helper functions) in instance methods' and helper functions' argument and
-   * result guards, since those guards are evaluated when the class (or its
-   * run) settles rather than per object.
+   * Checks that the argument and result guards of the instance methods and the
+   * helper functions use no instance member's name (an instance variable's, a
+   * member class's, or a helper function's), since those guards are evaluated
+   * when the class (or its run) settles, and not for each object.
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
@@ -1148,9 +1149,10 @@ export class ClassChecks {
   }
 
   /**
-   * Rejects static helper function names in static methods' and static helper
-   * functions' argument and result guards (only static `const` variables and
-   * static member classes may be named there).
+   * Checks that the argument and result guards of the static methods and the
+   * static helper functions use no static helper function's name (of the static
+   * members, they may name only static `const` variables and static member
+   * classes).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
@@ -1617,8 +1619,8 @@ export class ClassChecks {
   }
 
   /**
-   * Sets what a state says is assigned from the states at the ends of the paths
-   * which meet there.
+   * Sets which variables a state has as assigned, from the states at the ends
+   * of the paths which come together there.
    *
    * @param {AssignState} state The state, updated.
    * @param {ReadonlyArray<AssignState>} ends The states, at least one.
@@ -1849,8 +1851,7 @@ export class ClassChecks {
    * Notes the state for a `return` in it, if any, which is the state before it,
    * since it assigns nothing which was not assigned by then. `this` and
    * `super.<name>` may be used anywhere: a use of the object before it is ready
-   * is refused as the program runs (see the manual's classes page,
-   * "Readiness").
+   * is an error at run time (see the manual's classes page, "Readiness").
    *
    * @param {FlanNode} node The part.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
@@ -2109,7 +2110,7 @@ export class ClassChecks {
   /**
    * Gets the text of a class's reference to itself, as an error shows it:
    * `<target>.<name>`, the name without `get ` for a getter call, or
-   * `<target>(*...)` for a message made as it runs.
+   * `<target>(*...)` for a message made at run time.
    *
    * @param {*} node The reference's node, a `Call`.
    * @param {import('#x/ClassRefs').ClassRef} ref The reference.
@@ -2136,13 +2137,12 @@ export class ClassChecks {
   }
 
   /**
-   * Gets the message for a method whose name says what kind of method it
-   * is, a getter's (`get <name>`) or an operator's (`op <operator>`), if it
-   * breaks that kind's rules: a getter declares no arguments; an operator's
-   * method is one a class may define for its objects (not a class's own),
-   * declaring as many positional arguments as its operator passes, where
-   * that is a fixed number (`op +` and `op -`, both prefix and binary, one
-   * or none).
+   * Gets the message for a method whose name gives the kind of method it is, a
+   * getter's (`get <name>`) or an operator's (`op <operator>`), if it breaks
+   * that kind's rules: a getter declares no arguments; an operator's method is
+   * one a class may define for its objects (not a class's own), declaring as
+   * many positional arguments as its operator passes, where that is a fixed
+   * number (`op +` and `op -`, both prefix and binary, one or none).
    *
    * A static method (one of the class's own) follows the same rules, but
    * for the class's own operators' methods: `op as from` is one a class may

@@ -97,7 +97,7 @@ describe('FabricInputStream', () => {
       .toThrow(FlanArgError);
   });
 
-  test('reads nothing until a method asks', () => {
+  test('reads nothing from its source until a method is called', () => {
     const { source, reads } = sourceOver([1, 2]);
 
     new FabricInputStream(new FabricIota(-5n), source);
@@ -166,7 +166,7 @@ describe('FabricInputStream', () => {
     const { source, reads } = sourceOver([1, 2, 3, 4, 5, 6, 7], 2);
     const stream = new FabricInputStream(new FabricIota(-5n), source);
 
-    // One underlying short read returns 2 bytes even when 10 were asked for.
+    // One underlying short read returns 2 bytes even though the limit is 10.
     expect(bytesOf(stream._model_readSome(FabricInt.from(10))))
       .toStrictEqual([1, 2]);
     expect(reads).toHaveLength(1);
@@ -218,7 +218,7 @@ describe('FabricInputStream', () => {
     expect(stream._model_readByte()).toBeNull();
   });
 
-  test('stops asking its source once it has said the input ended', () => {
+  test('does not read its source again once the source has reported the end of the input', () => {
     const { source, reads } = sourceOver([1]);
     const stream = new FabricInputStream(new FabricIota(-5n), source);
 
@@ -473,7 +473,7 @@ describe('reading values through a data format', () => {
     expect(() => readValue(stream)).toThrow('in:1:5: Unknown format prefix `a:`.');
   });
 
-  test('reads in the format each call asks for', () => {
+  test('reads in the format which each call gives', () => {
     const stream = streamOfText('1 2\nthree\n[4]');
 
     expect(readValue(stream)).toBe('1');
@@ -624,7 +624,7 @@ describe('reading values through a data format', () => {
     ${'  // c\n'} | ${'in:2:1: Expected a value; found none.'}
     ${'1 2'}      | ${'in:1:3: Unexpected token `2` after the value.'}
     ${'[1] ]'}    | ${'in:1:5: Unmatched `]`.'}
-  `('with `toEnd`, rejects input which is not exactly one value: $text', ({ text, message }) => {
+  `('with `toEnd`, throws for input which is not exactly one value: $text', ({ text, message }) => {
     expect(() => readValue(streamOfText(text), '{ toEnd: true }'))
       .toThrow(message);
   });
@@ -945,7 +945,7 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(() => readValue(stream, '{ toEnd: true }')).toThrow(closed);
   });
 
-  test('is closed from the start over a source which says it is `closed`', () => {
+  test('is closed from the start over a source whose `closed` is `true`', () => {
     let   reads  = 0;
     let   closes = 0;
     const source = {
@@ -966,7 +966,7 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(closes).toBe(0);
   });
 
-  test('is closed once its source comes to say it is `closed`, bytes held or not', () => {
+  test('is closed once its source is `closed`, bytes held or not', () => {
     const source = { ...sourceOver([1, 2, 3]).source, closed: false };
     const stream = new FabricInputStream(new FabricIota(-5n, 'in'), source);
 

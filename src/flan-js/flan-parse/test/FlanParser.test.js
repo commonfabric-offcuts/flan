@@ -81,7 +81,7 @@ describe('assignments in a class\'s body', () => {
     ${'class A { public m() { this = 1; y = 2 } }'}                   | ${'1:24: Cannot assign to undeclared variable `this`.'}
     ${'class A { public m() { this = 1 } }; +* 1'}                   | ${'1:24: Cannot assign to undeclared variable `this`.'}
     ${'class A { public m(x) { x = 1 }; let x = 0 }'}                | ${'1:25: Cannot assign to argument `x`.'}
-  `('refuses another\'s: $text', ({ text, message }) => {
+  `('throws for an assignment of anything else: $text', ({ text, message }) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });
 });
@@ -137,14 +137,14 @@ describe('FlanParser', () => {
       expect(/** @type {Call} */ (expression).name).toBe('get length');
     });
 
-    test('rejects a `const` declaration', () => {
+    test('throws for a `const` declaration', () => {
       expect(() => FlanParser.parseExpression('const a = 1'))
         .toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseExpression('const a = 1'))
         .toThrow('1:1: Cannot use `const` except to begin a statement.');
     });
 
-    test('rejects a list of statements', () => {
+    test('throws for a list of statements', () => {
       expect(() => FlanParser.parseExpression('1; 2'))
         .toThrow(FlanSyntaxError);
     });
@@ -209,7 +209,7 @@ describe('FlanParser', () => {
       ${'#.f(*m)'}         | ${'Cannot use `*` except as the only argument of a call'}
       ${'t.m(*m)'}         | ${'Cannot apply a message in a method call'}
       ${'t.*m'}            | ${'Unexpected token `*`'}
-    `('rejects `*` in `$text`', ({ text, message }) => {
+    `('throws for `*` in `$text`', ({ text, message }) => {
       expect(() => FlanParser.parseExpression(text)).toThrow(message);
     });
 
@@ -363,7 +363,7 @@ describe('FlanParser', () => {
       ${'fn f() { export fn g() => 1 }'} | ${'Cannot use `export` except at the top level of a module'}
       ${'export const a = 1\n=> a'} | ${'Cannot use a `=>` statement at a module\'s top level'}
       ${'import { tty } from core:\n'} | ${'m:1:1: Unused import `tty`'}
-    `('rejects `$text`', ({ text, message }) => {
+    `('throws for `$text`', ({ text, message }) => {
       expect(() => FlanParser.parseModule(text, 'm')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseModule(text, 'm')).toThrow(message);
     });
@@ -435,7 +435,7 @@ describe('FlanParser', () => {
           .toThrow('Cannot define method');
       });
 
-      test.each([[null], ['String'], [[1]]])('rejects `%j`', (arg) => {
+      test.each([[null], ['String'], [[1]]])('throws for `%j`', (arg) => {
         expect(() => parse('', arg)).toThrow(FlanArgError);
       });
     });
@@ -573,7 +573,7 @@ describe('FlanParser', () => {
       expect(FreeVariables.of(call)).toStrictEqual(['b', 'c']);
     });
 
-    test('rejects a hole with no value, two, or a spread', () => {
+    test('throws for a hole with no value, two, or a spread', () => {
       expect(() => FlanParser.parseExpression('`${}`'))
         .toThrow('1:2: A template hole must begin with its value.');
       expect(() => FlanParser.parseExpression('`${k: 1}`'))

@@ -6,8 +6,8 @@ import { Cell } from '#p/Cell';
 /**
  * The cells which stand for the names of a run of definitions not yet
  * evaluated, while a class's superclass expression is (see `FuncsExec`):
- * each holds `void`, and is an error to read until it is settled. A
- * reference which finds `void` asks here (see {@link #errorElseNull}),
+ * each holds `void`, and is an error to read until it is settled. A reference
+ * which finds `void` checks for one of these (see {@link #errorElseNull}),
  * which costs nothing while none is pending.
  */
 export class PendingCells {

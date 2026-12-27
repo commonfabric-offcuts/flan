@@ -32,10 +32,10 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * it, but for whether it has been looked into.
  *
  * A string made of others is made of their trees, if most of it has been looked
- * into, and otherwise of their texts. So a program which makes a long text by
- * steps, and asks something of it at each, has all but the newest of it looked
- * into just once. The same goes for one which makes many texts of one long one:
- * see {@link #base}.
+ * into, and otherwise of their texts. So if a program makes a long text by
+ * steps, and at each step calls a method which needs its code points, all but
+ * the newest part of the text is looked into just once. So it is, too, if a
+ * program makes many texts from one long one: see {@link #base}.
  */
 export class FabricString extends BaseFabricValue {
   /**
@@ -59,7 +59,7 @@ export class FabricString extends BaseFabricValue {
    * those but never into the long one, so that each would be taken apart from
    * its start. So when this string is looked into, it tells the one here, which
    * is then looked into itself when it is next joined, and from there on shares
-   * its tree. A program which only writes what it makes never comes to that.
+   * its tree. In a program which only writes what it makes, that never happens.
    *
    * It is the nearest such string, however many joins there were since. It is
    * dropped once it has been told. That may never be, so a string is kept from
@@ -99,7 +99,7 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * @returns {number} The length, in code points. A short text's are counted in
-   * the JS string, since what asks for a length may well index nothing.
+   * the JS string, since a caller which gets a length may well index nothing.
    */
   get length() {
     if (this.#status !== FabricString.#SETTLED) {
@@ -330,7 +330,7 @@ export class FabricString extends BaseFabricValue {
    * given `char`.
    *
    * @param {BaseFabricValue} item The code point, a `char`.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `item` is not a `char`.
    */
   _model_endsWith(item) {
@@ -343,7 +343,7 @@ export class FabricString extends BaseFabricValue {
    * pair). Every string ends with the empty string.
    *
    * @param {BaseFabricValue} seq The string to look for.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not a `string`.
    */
   _model_endsWithSeq(seq) {
@@ -464,7 +464,7 @@ export class FabricString extends BaseFabricValue {
    * given `char`.
    *
    * @param {BaseFabricValue} item The code point, a `char`.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `item` is not a `char`.
    */
   _model_startsWith(item) {
@@ -477,7 +477,7 @@ export class FabricString extends BaseFabricValue {
    * surrogate pair). Every string starts with the empty string.
    *
    * @param {BaseFabricValue} seq The string to look for.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not a `string`.
    */
   _model_startsWithSeq(seq) {
@@ -585,7 +585,7 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * Indicates whether this string has been looked into, for unit tests: whether
-   * it is held as what goes by index needs it.
+   * it is held in the form which finding a code point by its index needs.
    *
    * @returns {boolean} `true` iff so.
    */
@@ -640,7 +640,7 @@ export class FabricString extends BaseFabricValue {
    * Indicates whether this string ends with another.
    *
    * @param {FabricString} seq The other.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   #endsWith(seq) {
     const tree   = this.#tree;
@@ -840,7 +840,7 @@ export class FabricString extends BaseFabricValue {
    * Indicates whether this string starts with another.
    *
    * @param {FabricString} seq The other.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   #startsWith(seq) {
     return FabricBoolean.from(
@@ -848,9 +848,9 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {*} The tree of the code points, for what goes by index: the JS
-   * string which this instance is held as, if there is no surrogate in it, or
-   * else a tree which it is held as from then on.
+   * @returns {*} The tree of the code points, for finding one by its index: the
+   * JS string which this instance is held as, if there is no surrogate in it,
+   * or else a tree which it is held as from then on.
    */
   get #tree() {
     if (this.#status !== FabricString.#SETTLED) {
@@ -861,7 +861,7 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets what a search for this string goes by.
+   * Gets the form of this string which a search for it uses.
    *
    * @returns {WantedText} It. The first code point means nothing for an empty
    *   string.
@@ -1049,8 +1049,8 @@ export class FabricString extends BaseFabricValue {
    * held to the bound on strings (`StringUtil.MAX_LENGTH`) as the parts are
    * added.
    *
-   * What it makes is of the parts' trees if most of it has been looked at, and
-   * otherwise of their texts, uncounted and unread.
+   * It makes the text of the parts' trees if most of it has been looked into,
+   * and otherwise of the parts' texts, which it neither counts nor reads.
    *
    * An instance is a stateful handle, not a piece of data, so it is not frozen.
    */
@@ -1058,7 +1058,7 @@ export class FabricString extends BaseFabricValue {
     /** @type {Array<string|FabricString>} The parts, up to {@link #text}. */
     #parts = [];
 
-    /** @type {number} A length which the text so far is no longer than. */
+    /** @type {number} An upper bound on the length of the text so far. */
     #lengthBound = 0;
 
     /** @type {number} The length of the parts which have been looked into. */
@@ -1108,7 +1108,7 @@ export class FabricString extends BaseFabricValue {
       }
 
       if (this.#lengthBound > StringUtil.MAX_LENGTH) {
-        // Nearly every string is far shorter, and never comes to this.
+        // Nearly every string is far shorter, and does not need this.
         this.#addNearBound(parts);
         return;
       }
@@ -1183,8 +1183,8 @@ export class FabricString extends BaseFabricValue {
     }
 
     /**
-     * @returns {TextBuilder} The text so far, which is what this builds from
-     *   when it is first asked for.
+     * @returns {TextBuilder} The text so far, which is made from the parts the
+     *   first time this is read.
      */
     get #textSoFar() {
       this.#text ??= Builder.#textBuilderOf(this.#parts);

@@ -23,7 +23,7 @@ const QUIET_SINK = Object.freeze({
 });
 
 /**
- * Makes a stream whose print sink records what it is asked to print.
+ * Makes a stream whose print sink records what it is given to print.
  *
  * @returns {{ stream: FabricOutputStream, calls: Array<Array<*>> }} The
  *   stream and the record.
@@ -153,7 +153,7 @@ describe('FabricOutputStream', () => {
     expect(calls[1][2].indented).toBe(true);
   });
 
-  test('a data format\'s `write` refuses arguments which are not as needed', () => {
+  test('a data format\'s `write` throws for invalid arguments', () => {
     const { stream, calls } = recording();
     const value             = new FabricInt(1n);
     const debug             = dataFormat('debug');
@@ -267,7 +267,7 @@ describe('FabricOutputStream', () => {
       .toThrow(closed);
   });
 
-  test('is closed once its print sink comes to say it is `closed`', () => {
+  test('is closed once its print sink is `closed`', () => {
     let   closes = 0;
     const sink   = { ...QUIET_SINK, close: () => { closes++; }, closed: false };
     const stream = new FabricOutputStream(new FabricIota(-7n, 'out'), sink);

@@ -164,7 +164,7 @@ describe('argument guards', () => {
       .toBe('[@G,5]');
   });
 
-  test('sees forward class declarations and rejects `let` bindings as argument guards', () => {
+  test('allows classes declared later as argument guards, and throws for `let` bindings', () => {
     const result = runProgram(`
       fn g(p :: Point) :: Int => p.x
       class Point {
@@ -356,7 +356,7 @@ describe('argument guards', () => {
     ['namespace ref', 'import base from core:base\nfn f(x :: base.Int) => x'],
     ['literal guard', 'fn f(x :: 1) => x'],
     ['missing guard', 'fn f(x ::) => x']
-  ])('rejects invalid syntax: %s', (label_unused, text) => {
+  ])('throws for invalid syntax: %s', (label_unused, text) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
   });
 });

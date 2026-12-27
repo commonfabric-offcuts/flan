@@ -119,7 +119,7 @@ describe('VatMains.programOf()', () => {
       expect(body).toStrictEqual(topLevel);
       expect(body.span).not.toBeNull();
 
-      // The desugaring's own functions are none of the program's text.
+      // The desugaring's own functions are not a part of the program's text.
       for (const fn of [init, emit]) {
         expect(fn).toBeInstanceOf(FunctionNode);
         expect(fn.span).toBeNull();
@@ -207,7 +207,7 @@ describe('FlanParser.parseImports()', () => {
     ${'import base from core:base; unused const'} | ${'1:29'}
     ${'import base from core:base; => 1'}         | ${'1:29'}
     ${'/** Doc. */\nfn f() => 1'}                 | ${'2:1'}
-  `('refuses anything else, where it starts: $text', ({ text, at }) => {
+  `('throws for anything else, located where it starts: $text', ({ text, at }) => {
     expect(() => FlanParser.parseImports(text, '(prelude)'))
       .toThrow(`(prelude):${at}: A prelude has import statements only.`);
   });

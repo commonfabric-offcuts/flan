@@ -25,21 +25,20 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
 /**
- * One vat, as crossing between vats sees it: its maker of `iota`s (by which
- * it is known), the vat itself and its host side where there are such, what
- * of other vats it holds in their place (its forwarders, the objects made
+ * One vat, as the code for crossing between vats holds it: its maker of `iota`s
+ * (which identifies it), the vat itself and its host side where there are such,
+ * what of other vats it holds in their place (its forwarders, the objects made
  * again in it, and its stand-in `iota`s), so that a value crossing into it
- * twice is the same thing in it both times, and which of its own objects
- * each forwarder or object made again in another vat stands for, until it
- * ends.
+ * twice is the same thing in it both times, and which of its own objects each
+ * forwarder or object made again in another vat stands for, until it ends.
  */
 export class VatSide {
   /** @type {IotaFactory} The vat's maker of `iota`s. */
   #iotaFactory;
 
   /**
-   * @type {?Vat} The vat, once it says so; `null` before (or for none), and
-   * once it has ended.
+   * @type {?Vat} The vat, once the constructor of `Vat` sets this; `null`
+   * before (or for none), and once it has ended.
    */
   vat = null;
 

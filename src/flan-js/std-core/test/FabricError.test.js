@@ -138,7 +138,7 @@ describe('FabricError', () => {
     });
   });
 
-  test('rejects a problem which is not a pickle, and a bad cause', () => {
+  test('throws for a problem which is not a pickle, and a bad cause', () => {
     // @ts-expect-error: Deliberately not a pickle.
     expect(() => new FabricError(iotas.makeIota(), 1, null, []))
       .toThrow(FlanArgError);
@@ -461,12 +461,12 @@ describe('stacks as values', () => {
     [[frame([['span', new FabricRecord([['path', new FabricInt(1n)]])]])],
       'the `path` of the `span` of its element at index 0 must be a'
         + ' `String`; got a value of class `Int`.']
-  ])('refuses any other stack (%#), saying why', (elements, why) => {
+  ])('reports what is wrong with any other stack (%#)', (elements, why) => {
     expect(FabricError.stackProblemElseNull(new FabricArray(elements)))
       .toBe(why);
   });
 
-  test('refuses a stack with a hole', () => {
+  test('reports a hole in a stack', () => {
     const builder = new FabricArray.Builder();
 
     builder.addElement(frame([['span', SPAN]]));

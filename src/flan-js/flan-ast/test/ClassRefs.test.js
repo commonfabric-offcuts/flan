@@ -39,7 +39,7 @@ const classOf = (name, methods, staticMethods) => Class.of(name, [],
   ref('Object'));
 
 describe('ClassRefs.staticRefsOf()', () => {
-  test('says where each reference to the class stands', () => {
+  test('gives where each reference to the class is', () => {
     const own      = StaticRef.of(ref('K'), 'v');
     const objects  = StaticRef.of(ref(Class.CLASS_NAME), 'v');
     const nested   = StaticRef.of(ref('K'), 'v');

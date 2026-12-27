@@ -548,8 +548,8 @@ export class Fval1Writer {
 
   /**
    * Writes a container which is nested too deep to write any of what is in it,
-   * on one line, or throws if this writer cuts nothing. One with nothing in it
-   * is written as it is anywhere.
+   * on one line, or throws if this writer cuts nothing. An empty one is written
+   * in the usual way.
    *
    * @param {string} open Its opening bracket.
    * @param {boolean} isEmpty Whether it has nothing in it to write. (An array

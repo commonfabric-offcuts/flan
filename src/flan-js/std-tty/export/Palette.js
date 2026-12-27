@@ -202,8 +202,8 @@ export class Palette {
    * Makes a style from a style record value, as a palette record's member
    * is: optional `bold` and `dim` (booleans), `color`, and `background`
    * (each as {@link Color.fromValue} takes it), any of which may be `null`
-   * to explicitly unset it. Keys which are none of these are what is reported,
-   * all of them, whatever is wrong with the value of another.
+   * to explicitly unset it. If the record has any other keys, those are
+   * reported, all of them, and not an error in a value.
    *
    * @param {BaseFabricValue} value The record.
    * @returns {Style} The style.

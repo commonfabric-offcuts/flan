@@ -67,7 +67,7 @@ test('the facts say which classes `new` makes instances of', () => {
 test('a method is of the class which defines it first', () => {
   const { methods, inherited } = factsOf('RewindableInputStream');
 
-  // It does `.close()` and the rest another way, which is no method of its own.
+  // It has its own code for `.close()` and the rest, but those are inherited.
   expect([...methods.keys()].toSorted()).toStrictEqual(['get location', 'mark']);
   expect(inherited.map((i) => i.className))
     .toStrictEqual(['InputStream', 'Object', 'Any']);

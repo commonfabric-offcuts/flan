@@ -8,12 +8,12 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
- * A `void` wrangler, per the manual's Flan page: two or more expressions with
- * a `??` between each and the next, `a ?? b ?? c`. It produces what the first
- * of them to produce a value produces, evaluating them left to right and none
- * after that one; if none produces a value, it produces none. The expressions
- * after the first are the **alternatives**. It holds the expressions. Make
- * one with {@link VoidWrangler.of}.
+ * A `void` wrangler, per the manual's page on operators: two or more
+ * expressions with a `??` between each and the next, `a ?? b ?? c`. It produces
+ * what the first of them to produce a value produces, evaluating them left to
+ * right and none after that one; if none produces a value, it produces none.
+ * The expressions after the first are the **alternatives**. It holds the
+ * expressions. Make one with {@link VoidWrangler.of}.
  *
  * `a ?? b ?? c` means `a ?? (b ?? c)`, and an instance holds the three
  * expressions side by side: the first to produce a value is the same either

@@ -5,12 +5,12 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /**
- * A literal value in a parsed expression, per the manual's Flan page: a value
- * written as itself (FVAL1's syntax, with Flan's broad tag forms), with no
- * expression inside it. It holds the value, which was made once, when the
- * literal was parsed. Wherever a value stands in a parsed expression (as an
- * expression, a call's target, or an argument), it is
- * held in one of these, so that a node is never a bare value. Make one with
+ * A literal value in a parsed expression, per the manual's page on how Flan
+ * extends FVAL1: a value written as itself (FVAL1's syntax, with Flan's broad
+ * tag forms), with no expression inside it. It holds the value, which was made
+ * once, when the literal was parsed. Wherever a value stands in a parsed
+ * expression (as an expression, a call's target, or an argument), it is held in
+ * one of these, so that a node is never a bare value. Make one with
  * {@link Literal.of}.
  *
  * As a value, it is the pickle `core.flan.ast.Literal@1 { value }` (see the

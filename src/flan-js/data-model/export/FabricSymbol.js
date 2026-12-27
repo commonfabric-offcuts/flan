@@ -107,7 +107,7 @@ export class FabricSymbol extends BaseFabricValue {
    * more than {@link #MAX_LENGTH} code points, counted as a string's length
    * is (a surrogate pair is one code point, and any other surrogate is one
    * by itself). Code points are counted only for a string whose length in code
-   * units leaves the answer open.
+   * units does not settle it.
    *
    * @param {string} string The string.
    * @returns {boolean} Whether it is too long.
