@@ -323,8 +323,9 @@ carry may change whenever that serves its readers better. It is held to the
 [conformance suite](../../conformance) all the same, so that every
 implementation writes the same text, and the suite's expectations change along
 with it. Text it writes need not read back. Today it does, as a Flan program,
-except for an identity-bearing object (in FVAL1 itself, its tags are a
-syntax error).
+except for an identity-bearing object, and for text which is [cut
+short](#cutting-large-values-short) (in FVAL1 itself, its tags are a syntax
+error).
 
 [Styled](./styled-output.md), a value's `debug` form is colored as its FVAL1
 text is.
