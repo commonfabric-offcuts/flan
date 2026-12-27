@@ -18,9 +18,9 @@ import { FlanArgError } from '@this/error';
  */
 
 /**
- * The terminal object, per the manual's runtime chapter: an `object` of class
- * `Terminal`, which is the program's access to the controlling terminal. It
- * is a capability, as the streams and the file system are, but unlike them
+ * The terminal object, per the manual's page on `Terminal`: an `object` of
+ * class `Terminal`, which is the program's access to the controlling terminal.
+ * It is a capability, as the streams and the file system are, but unlike them
  * every vat has one, whether or not the host gives it a terminal to reach: a
  * vat with none (or whose host's facility reports none) has a terminal object
  * which reports that there is no terminal, so that a program has one case to

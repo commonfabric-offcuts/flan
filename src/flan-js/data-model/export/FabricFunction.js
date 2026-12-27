@@ -29,13 +29,13 @@ import { FabricSymbol } from '#x/FabricSymbol';
  */
 
 /**
- * A function, per the manual's runtime chapter: an object that can be
+ * A function, per the manual's page on `Function`: an object that can be
  * called, which is to say a value of type `object` of the class which has the
  * method `op ()`. Besides the `iota` every object has, it has an arity, the
- * number of arguments a call must give, or, for one declaring optional or
- * rest arguments, the fewest it may give; one declaring optional arguments
- * and no rest argument may be given up to that many more. What a call does
- * is a JS function, the body.
+ * number of arguments a call must give, or, for one declaring optional or rest
+ * arguments, the fewest it may give; one declaring optional arguments and no
+ * rest argument may be given up to that many more. What a call does is a JS
+ * function, the body.
  */
 export class FabricFunction extends FabricObject {
   /** @type {number} How many arguments a call takes. */

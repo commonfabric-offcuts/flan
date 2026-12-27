@@ -12,16 +12,16 @@ import { FabricIota } from '#x/FabricIota';
  */
 
 /**
- * A value of type `object`, per the manual's runtime chapter: a thing
- * associated with an `iota`, which is its identity (an object is equal only
- * to itself). Every object has the getters `iota` and `class`; its class (in
- * the manual's sense) determines what else one responds to, and each such class
- * is a subclass of this one, which defines the class's methods as the members
- * of its model protocol, names it as its static `CLASS_NAME`, and holds the
- * class itself, a `FabricClass`, as its static `CLASS`, which `get class`
- * yields. All of them have the one type, `object`, and are ordered among
- * themselves by class first (see {@link #_impl_compare}). An object's name, for
- * the `debug` form and for messages, is its `iota`'s, if that has one.
+ * A value of type `object`, per the manual's page on `Object`: a thing
+ * associated with an `iota`, which is its identity (an object is equal only to
+ * itself). Every object has the getters `iota` and `class`; its class (in the
+ * manual's sense) determines what else one responds to, and each such class is
+ * a subclass of this one, which defines the class's methods as the members of
+ * its model protocol, names it as its static `CLASS_NAME`, and holds the class
+ * itself, a `FabricClass`, as its static `CLASS`, which `get class` yields. All
+ * of them have the one type, `object`, and are ordered among themselves by
+ * class first (see {@link #_impl_compare}). An object's name, for the `debug`
+ * form and for messages, is its `iota`'s, if that has one.
  *
  * This class is abstract: an object is always of some class which is a
  * subclass of it.

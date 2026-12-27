@@ -30,13 +30,13 @@ import { Loop } from '#x/Loop';
 
 /**
  * The check that an unnamed `break` or `continue` refers to a loop, and only
- * to a loop in its own function (see the manual's Flan page, "while"): its
- * scope stops at a function's boundary. A `while` binds its breakers under
- * the names `break break` and `break continue`, and `break` and `continue`
- * refer to them by those names; a reference which no loop's breaker around
- * it in its own function binds is the error. This is the one place the rule
- * is checked, for a tree parsed from text (the parser builds the tree as
- * written) and for one read from data alike.
+ * to a loop in its own function (see the manual's page on blocks, "while"): its
+ * scope stops at a function's boundary. A `while` binds its breakers under the
+ * names `break break` and `break continue`, and `break` and `continue` refer to
+ * them by those names; a reference which no loop's breaker around it in its own
+ * function binds is the error. This is the one place the rule is checked, for a
+ * tree parsed from text (the parser builds the tree as written) and for one
+ * read from data alike.
  */
 export class LoopBreaks {
   // @defaultConstructor

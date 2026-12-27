@@ -130,15 +130,15 @@ import { SuperConstruction } from '#p/SuperConstruction';
 /**
  * The executable form of a class statement or expression (a `Class` node):
  * what defining the class does, which is to capture the class's outer free
- * variables into one flat `classCaptures` array and make a `FabricUserClass`
- * (and its metaclass) whose `op new` makes an object and runs the constructor.
+ * variables into one flat array of captures and make a `FabricUserClass` (and
+ * its metaclass) whose `op new` makes an object and runs the constructor.
  *
  * Each object part (`#makeLevel`) and class part (`#makeStaticLevel`) builds
- * one transient `ExecFrame` sharing `classCaptures` as its `captures` array
- * and holding `this`, optional `class`/`super`, the level's `Cell`s,
- * and its helper functions in `locals`. Each method and helper captures only
- * the exact slots it uses into its own flat capture array, after which the
- * transient level frame is dropped once construction completes.
+ * one transient `ExecFrame`, whose `captures` is the class's array of captures,
+ * not a copy, and which holds `this`, optional `class`/`super`, the level's
+ * `Cell`s, and its helper functions in `locals`. Each method and helper
+ * captures only the exact slots it uses into its own flat capture array, after
+ * which the transient level frame is dropped once construction completes.
  */
 export class ClassExec {
   /**
@@ -158,9 +158,9 @@ export class ClassExec {
   #captureSpecs;
 
   /**
-   * @type {number} Capture slot index in `classCaptures` filled with the new
-   * `FabricUserClass` (for a class expression referring to its own name), or
-   * `-1` for none.
+   * @type {number} The slot in the class's array of captures which is filled
+   * with the new `FabricUserClass` (for a class expression referring to its own
+   * name), or `-1` for none.
    */
   #selfCaptureSlot;
 
@@ -393,8 +393,8 @@ export class ClassExec {
 
   /**
    * Evaluates this as a class expression: evaluates `superclass` in `frame`,
-   * makes the class with its own flat `classCaptures` (binding its own name
-   * there if referenced), sets up its static side, and runs its static
+   * makes the class with a flat array of captures of its own (binding its own
+   * name there if referenced), sets up its static side, and runs its static
    * constructor.
    *
    * @param {ExecFrame} frame The enclosing activation frame.
@@ -422,8 +422,8 @@ export class ClassExec {
   }
 
   /**
-   * Makes the class and its flat `classCaptures` array, evaluating its
-   * superclass expression in `frame`.
+   * Makes the class and its flat array of captures, evaluating its superclass
+   * expression in `frame`.
    *
    * @param {ExecFrame} frame The enclosing activation frame, which must be of
    *   a vat.

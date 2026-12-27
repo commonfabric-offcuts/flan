@@ -13,18 +13,18 @@ import { TextBuilder } from '@this/text-syntax';
  */
 
 /**
- * Tokenizer for a doc comment, per the manual's Flan page, for
- * `StatementTokenizer`, which makes the `docComment` token of what {@link
- * #readDocComment} reads. A doc comment is laid out as a multi-line string
- * is, with dashes in place of quotes: it opens with a run of three or more
- * `-`, which ends its line; its content lines run up to the first line
+ * Tokenizer for a doc comment, per the manual's page on doc comments, for
+ * `StatementTokenizer`, which makes the `docComment` token of what
+ * {@link #readDocComment} reads. A doc comment is laid out as a multi-line
+ * string is, with dashes in place of quotes: it opens with a run of three or
+ * more `-`, which ends its line; its content lines run up to the first line
  * which begins, after its indentation, with a run of as many dashes as the
- * opening run, which closes it; and that indentation is taken off each
- * content line, a line which does not begin with it being a syntax error
- * unless it holds nothing but spaces and tabs. Unlike a string's, its text
- * is raw: there are no escapes, a `\` stands for itself, and no `-` before
- * the closing run takes off the last newline (a `-` is a dash). Its text is
- * each content line's, each followed by a newline.
+ * opening run, which closes it; and that indentation is taken off each content
+ * line, a line which does not begin with it being a syntax error unless it
+ * holds nothing but spaces and tabs. Unlike a string's, its text is raw: there
+ * are no escapes, a `\` stands for itself, and no `-` before the closing run
+ * takes off the last newline (a `-` is a dash). Its text is each content
+ * line's, each followed by a newline.
  */
 export class DocCommentTokenizer extends BaseTokenizer {
   // @defaultConstructor

@@ -10,7 +10,7 @@ import { InputStreamState } from '#p/InputStreamState';
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
 
 /**
- * An input stream, per the manual's runtime chapter: an object which is a
+ * An input stream, per the manual's page on `InputStream`: an object which is a
  * place to read bytes from, such as the standard input. It is a value of type
  * `object`, of the class which has the methods `readByte`, `readBytes`,
  * `readSome`, `readAll`, and `close`, and the getter `isTerminal`, the host's

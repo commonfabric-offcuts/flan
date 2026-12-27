@@ -732,17 +732,17 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Makes the function a top-level program is, per the manual's Flan page,
-   * from its statements as parsed one by one ({@link #parseStatement}): a
-   * function whose arguments are the function to call with each result to
-   * emit (bound under `Function.EMIT_NAME`), and then, if there is one, the
-   * value the program runs against (bound under the given name, `it` for
-   * `fvi`); and whose body is the block of the statements (see {@link
-   * #blockOf}), each expression statement `<expr>` made the call of the
-   * emit function with the optional argument `?<expr>`: so a result is
-   * emitted, and one which produces `void` is not. Definitions and
-   * assignments emit nothing. Each node made for a statement has the
-   * statement's span; the function and its block have the given one.
+   * Makes the function a top-level program is, per the manual's page on
+   * programs, from its statements as parsed one by one
+   * ({@link #parseStatement}): a function whose arguments are the function to
+   * call with each result to emit (bound under `Function.EMIT_NAME`), and then,
+   * if there is one, the value the program runs against (bound under the given
+   * name, `it` for `fvi`); and whose body is the block of the statements (see
+   * {@link #blockOf}), each expression statement `<expr>` made the call of the
+   * emit function with the optional argument `?<expr>`: so a result is emitted,
+   * and one which produces `void` is not. Definitions and assignments emit
+   * nothing. Each node made for a statement has the statement's span; the
+   * function and its block have the given one.
    *
    * A declaration of the form's prelude, if there is one, comes first in the
    * block. If the statements' own block declares the same name, then that block
@@ -927,17 +927,17 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the inside of a block, per the manual's Flan page: its
-   * statements, each an expression or a `const` declaration, ended as a
-   * list's are (by a `;` or a line break outside every delimiter), and
-   * optionally a final `=>` statement, whose expression is the block's
-   * result; then the closing delimiter, which is consumed, or the end of the
-   * text, for a block without braces. A block is a scope of its own: the
-   * names it declares are noted apart from those of any block around it, so
-   * that it may declare a name one around it declares, and may declare a
-   * name only once itself. At a module's top (see {@link #openModule}), a
-   * `const`, function, or class statement may be written with `export`
-   * first, and there is no `=>` statement.
+   * Parses the inside of a block, per the manual's page on blocks: its
+   * statements, each an expression or a `const` declaration, ended as a list's
+   * are (by a `;` or a line break outside every delimiter), and optionally a
+   * final `=>` statement, whose expression is the block's result; then the
+   * closing delimiter, which is consumed, or the end of the text, for a block
+   * without braces. A block is a scope of its own: the names it declares are
+   * noted apart from those of any block around it, so that it may declare a
+   * name one around it declares, and may declare a name only once itself. At a
+   * module's top (see {@link #openModule}), a `const`, function, or class
+   * statement may be written with `export` first, and there is no `=>`
+   * statement.
    *
    * @param {?string} closer The closing delimiter, `}`, or `null` for a
    *   block without braces, which the end of the text ends.
@@ -1210,16 +1210,15 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Tells whether the `{` just read begins a block rather than a record, by
-   * what follows it, per the manual's Flan page: a record if the `{` is
-   * followed by a `}` (the empty record), a `...`, a `:` (which begins a
-   * shorthand entry), a key and a `:`, a
-   * parenthesized expression and a `:`, or an identifier and a `,` or a `}`;
-   * a block otherwise. The key is read as a record's is, in a tag's place.
-   * Consumes nothing (see {@link #_prot_lookAhead}): a block's first token is
-   * then read as an ordinary one, whatever followed it (`{ x.y + 1 }` begins
-   * with `x`, `.`, and `y`), and a sign after a line break which ends its first
-   * statement as a number's, and a record's key is read in a tag's place
-   * again.
+   * what follows it, per the manual's page on blocks ("Block or record"): a
+   * record if the `{` is followed by a `}` (the empty record), a `...`, a `:`
+   * (which begins a shorthand entry), a key and a `:`, a parenthesized
+   * expression and a `:`, or an identifier and a `,` or a `}`; a block
+   * otherwise. The key is read as a record's is, in a tag's place. Consumes
+   * nothing (see {@link #_prot_lookAhead}): a block's first token is then read
+   * as an ordinary one, whatever followed it (`{ x.y + 1 }` begins with `x`,
+   * `.`, and `y`), and a sign after a line break which ends its first statement
+   * as a number's, and a record's key is read in a tag's place again.
    *
    * @override
    * @returns {boolean} `true` iff a block follows.
@@ -3168,12 +3167,12 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a `block`, after the word `block`, per the manual's
-   * Flan page: the name, then a block on the same line (where a line break
-   * ends a statement), making a block with a breaker, bound under the
-   * name `break <name>`. As for `if`, a `{` there begins a block, never a
-   * record. The block is marked as standing bare, which parentheses around
-   * it undo (see {@link #bareForms}).
+   * Parses the rest of a `block`, after the word `block`, per the manual's page
+   * on blocks: the name, then a block on the same line (where a line break ends
+   * a statement), making a block with a breaker, bound under the name
+   * `break <name>`. As for `if`, a `{` there begins a block, never a record.
+   * The block is marked as standing bare, which parentheses around it undo (see
+   * {@link #bareForms}).
    *
    * @param {Token} keyword The word `block`, just read.
    * @param {boolean} inList Whether the form is in a list.
@@ -3216,14 +3215,13 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a named `break`, after the word `break`, per the
-   * manual's Flan page: the name of a `block` around it (which {@link
-   * #blockNameAhead} has found to follow), then the value it gives, if any,
-   * as for an unnamed `break` (see {@link #breakValueAfter}): none if what
+   * manual's page on blocks: the name of a `block` around it (which
+   * {@link #blockNameAhead} has found to follow), then the value it gives, if
+   * any, as for an unnamed `break` (see {@link #breakValueAfter}): none if what
    * follows ends the form, and otherwise an expression, which must produce a
    * value, or one operand marked with `?`. The invocation is a call of the
-   * method `break` of the breaker bound under `break <name>`, and is marked
-   * as standing bare, which parentheses around it undo (see
-   * {@link #bareForms}).
+   * method `break` of the breaker bound under `break <name>`, and is marked as
+   * standing bare, which parentheses around it undo (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `break`, just read.
    * @param {boolean} inList Whether the form is in a list, where a line
@@ -3414,16 +3412,16 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a function, after the word `fn`, per the manual's
-   * Flan page: an optional name, the argument declarations in parentheses
-   * (each an identifier for a required argument, `?` and an identifier for
-   * an optional one, which follows the required ones, or `...` and an
-   * identifier for the rest argument, which is last; and in place of the
-   * identifier, the placeholder `-`, which binds nothing), and then either a
-   * block or `=>` and an expression, on the same line as the `)` where a
-   * line break ends a statement. A `{` there begins a block, never a record.
-   * The function is marked as standing bare, which parentheses around it
-   * undo (see {@link #bareForms}).
+   * Parses the rest of a function, after the word `fn`, per the manual's page
+   * on functions: an optional name, the argument declarations in parentheses
+   * (each an identifier for a required argument, `?` and an identifier for an
+   * optional one, which follows the required ones, or `...` and an identifier
+   * for the rest argument, which is last; and in place of the identifier, the
+   * placeholder `-`, which binds nothing), and then either a block or `=>` and
+   * an expression, on the same line as the `)` where a line break ends a
+   * statement. A `{` there begins a block, never a record. The function is
+   * marked as standing bare, which parentheses around it undo (see
+   * {@link #bareForms}).
    *
    * @param {Token} keyword The word `fn`, just read.
    * @param {boolean} inList Whether the function is in a list, where a line
@@ -5278,11 +5276,11 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of an `if`, after the word `if`, per the manual's Flan
-   * page: the test in parentheses, then a block, then, if the word `else`
+   * Parses the rest of an `if`, after the word `if`, per the manual's page on
+   * blocks: the test in parentheses, then a block, then, if the word `else`
    * follows on the same line, either another block or another `if`. After
-   * `if (...)` and after `else`, a `{` begins a block, never a record. The
-   * `if` is marked as standing bare, which parentheses around it undo (see
+   * `if (...)` and after `else`, a `{` begins a block, never a record. The `if`
+   * is marked as standing bare, which parentheses around it undo (see
    * {@link #bareForms}).
    *
    * @param {Token} keyword The word `if`, just read.
@@ -5336,10 +5334,9 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a `while`, after the word `while`, per the manual's
-   * Flan page: the condition in parentheses, then a block. As for `if`, a
-   * `{` there begins a block, never a record. The `while` is made of other
-   * nodes:
+   * Parses the rest of a `while`, after the word `while`, per the manual's page
+   * on blocks: the condition in parentheses, then a block. As for `if`, a `{`
+   * there begins a block, never a record. The `while` is made of other nodes:
    *
    * ```
    * block break { Loop { block continue {
@@ -5389,14 +5386,14 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a `break` or `continue`, after the word, per the
-   * manual's Flan page: a named `break` (see {@link #parseNamedBreakRest})
+   * manual's page on blocks: a named `break` (see {@link #parseNamedBreakRest})
    * if the name of a `block` around it follows a `break`, and otherwise an
    * invocation of the breaker the innermost enclosing `while` binds under
    * `break break` or `break continue`. Such a `break` may be followed by the
-   * expression whose value it gives; a `continue` takes none. Either is
-   * marked as standing bare (see {@link #bareForms}). Whether a `while`
-   * around it in its function binds the breaker is checked of the whole
-   * tree, once it is parsed (see `@this/flan-ast`'s `LoopBreaks`).
+   * expression whose value it gives; a `continue` takes none. Either is marked
+   * as standing bare (see {@link #bareForms}). Whether a `while` around it in
+   * its function binds the breaker is checked of the whole tree, once it is
+   * parsed (see `@this/flan-ast`'s `LoopBreaks`).
    *
    * @param {Token} keyword The word `break` or `continue`, just read.
    * @param {boolean} inList Whether the form is in a list, where a line
@@ -5440,11 +5437,11 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a `return`, after the word, per the manual's Flan
-   * page: an invocation of the breaker the innermost function around it
-   * binds under `break return`, with the value which follows it, if any
-   * (as for `break`). It is a syntax error with no function around it, and
-   * is marked as standing bare (see {@link #bareForms}).
+   * Parses the rest of a `return`, after the word, per the manual's page on
+   * functions: an invocation of the breaker the innermost function around it
+   * binds under `break return`, with the value which follows it, if any (as for
+   * `break`). It is a syntax error with no function around it, and is marked as
+   * standing bare (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `return`, just read.
    * @param {boolean} inList Whether the form is in a list, where a line
@@ -5488,14 +5485,14 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a `new`, after the word, per the manual's Flan page:
-   * `new <class>(<args>)`, which is a call of the class's method `op new`
-   * with the arguments (see `Call.NEW_METHOD`). The class is a name (a
-   * variable's, or a namespace's binding, `ns.name`) or a parenthesized
-   * expression; anything else, such as a member chain, is written in
-   * parentheses. The argument list is required, and takes what any call's
-   * does. What follows the `)` goes on with the call's value, as after any
-   * call: `new X(a).y` is `(new X(a)).y`.
+   * Parses the rest of a `new`, after the word, per the manual's page on
+   * expressions ("Construction: `new`"): `new <class>(<args>)`, which is a call
+   * of the class's method `op new` with the arguments (see `Call.NEW_METHOD`).
+   * The class is a name (a variable's, or a namespace's binding, `ns.name`) or
+   * a parenthesized expression; anything else, such as a member chain, is
+   * written in parentheses. The argument list is required, and takes what any
+   * call's does. What follows the `)` goes on with the call's value, as after
+   * any call: `new X(a).y` is `(new X(a)).y`.
    *
    * @param {Token} keyword The word `new`, just read.
    * @returns {Call} The call of `op new`.
@@ -5536,16 +5533,16 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a `throw`, after the word, per the manual's Flan
-   * page. After `throw`, a `{` always begins the braced form, `throw {
-   * <problem>, cause: <c>, stack: <s> }`: its problem first, an
+   * Parses the rest of a `throw`, after the word, per the manual's page on
+   * `try` and `throw`. After `throw`, a `{` always begins the braced form,
+   * `throw { <problem>, cause: <c>, stack: <s> }`: its problem first, an
    * expression, and then the keyword arguments `cause` and `stack`, each at
-   * most once, in either order and in any form a call's keyword arguments
-   * take. Otherwise, the value which follows, a whole expression, is what
-   * is thrown. The braced form's keyword arguments are the node's
-   * `keywords`, the expression a record literal of them is (empty if there are
-   * none, which marks the node as the braced form). The `throw` is marked as
-   * standing bare (see {@link #bareForms}).
+   * most once, in either order and in any form a call's keyword arguments take.
+   * Otherwise, the value which follows, a whole expression, is what is thrown.
+   * The braced form's keyword arguments are the node's `keywords`, the
+   * expression a record literal of them is (empty if there are none, which
+   * marks the node as the braced form). The `throw` is marked as standing bare
+   * (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `throw`, just read.
    * @param {boolean} inList Whether the form is in a list, where a line
@@ -5624,13 +5621,12 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses the rest of a `try`, after the word, per the manual's Flan page:
-   * a block, then, if the word `catch` follows on the same line, the
-   * handler (the catch name in parentheses, if any, then a block, in which
+   * Parses the rest of a `try`, after the word, per the manual's page on `try`
+   * and `throw`: a block, then, if the word `catch` follows on the same line,
+   * the handler (the catch name in parentheses, if any, then a block, in which
    * the name is in scope, as a declared argument is in a function's body),
-   * then, if
-   * the word `finally` follows on the same line, the `finally` block. At
-   * least one of the two must follow. As after `if`, a `{` there begins a
+   * then, if the word `finally` follows on the same line, the `finally` block.
+   * At least one of the two must follow. As after `if`, a `{` there begins a
    * block, never a record. The `try` is marked as standing bare (see
    * {@link #bareForms}) and as passing its result through, as an `if` is.
    *
@@ -5769,11 +5765,11 @@ export class LanguageParser extends LanguageValueParser {
    * Gets a `name` (see the manual's grammar), whose first token has just
    * been read: an identifier which is not a reserved word, or
    * `#ident("<name>")`, which may be any name, a reserved word included.
-   * Every position that declares a variable, a function, a class, a
-   * argument, a catch name, a block's name, or an import's binding, or
-   * that refers to one by its name alone (a variable reference, `new`'s
-   * class, a keyword or record entry shorthand, a named `break`,
-   * `breaker`), reads its name here, and nowhere else.
+   * Every position that declares a variable, a function, a class, an argument,
+   * a catch name, a block's name, or an import's binding, or that refers to one
+   * by its name alone (a variable reference, `new`'s class, a keyword or record
+   * entry shorthand, a named `break`, `breaker`), reads its name here, and
+   * nowhere else.
    *
    * @param {Token} token The name's first token.
    * @param {boolean} [isDeclaration] Whether this position declares a name

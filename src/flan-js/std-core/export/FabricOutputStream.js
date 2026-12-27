@@ -15,13 +15,13 @@ import { OutputStreamState } from '#p/OutputStreamState';
 /** @typedef {import('#p/OutputStreamState').PrintSink} PrintSink */
 
 /**
- * An output stream, per the manual's runtime chapter: an object which is a
- * place to print to, such as the standard output. It is a value of type
+ * An output stream, per the manual's page on `OutputStream`: an object which is
+ * a place to print to, such as the standard output. It is a value of type
  * `object`, of the class which has the methods `printStr`, `writeBytes`, and
- * `close`, and the getters `isTerminal` and `columns`, the host's facts
- * about where the output goes. Where the output goes is its print sink,
- * which whatever made the stream supplied. The stream has no format of its own:
- * a data format (see `FabricDataFormat`) writes a value, by its `write`, which
+ * `close`, and the getters `isTerminal` and `columns`, the host's facts about
+ * where the output goes. Where the output goes is its print sink, which
+ * whatever made the stream supplied. The stream has no format of its own: a
+ * data format (see `FabricDataFormat`) writes a value, by its `write`, which
  * takes the stream as its argument and writes through the plain method
  * {@link #writeValue}, the internal writing interface, which no program
  * reaches.

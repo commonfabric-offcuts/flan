@@ -8,13 +8,13 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 
 /**
- * A `throw`, per the manual's Flan page: an expression which evaluates its
- * problem and then its keyword arguments, if any, and then throws an error,
- * never producing a value. With no keyword arguments, an `Error` is thrown
- * as is, and a pickle becomes the problem of a new `Error`; with them (the
- * braced form, `throw { <problem>, cause: <c>, stack: <s> }`), the problem
- * must be a pickle, and the keyword arguments give the new `Error`'s cause
- * and stack. Make one with {@link Throw.of}.
+ * A `throw`, per the manual's page on `try` and `throw`: an expression which
+ * evaluates its problem and then its keyword arguments, if any, and then throws
+ * an error, never producing a value. With no keyword arguments, an `Error` is
+ * thrown as is, and a pickle becomes the problem of a new `Error`; with them
+ * (the braced form, `throw { <problem>, cause: <c>, stack: <s> }`), the problem
+ * must be a pickle, and the keyword arguments give the new `Error`'s cause and
+ * stack. Make one with {@link Throw.of}.
  *
  * As a value, it is the pickle `core.flan.ast.Throw@1 { problem, keywords
  * }`, `keywords` only if there are keyword arguments: an expression which

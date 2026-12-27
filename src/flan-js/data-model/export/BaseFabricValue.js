@@ -10,10 +10,9 @@ import { FlanText } from '@this/text-syntax';
 /**
  * Abstract base class for all `FabricValue`s. Every one of the types of the
  * manual's data model is a concrete subclass, and so is each type of
- * identity-bearing object of the manual's runtime chapter (`iota` and
- * `object`), which is a value and is not data; nothing else is a
- * `FabricValue`. (A hole in an array is not a value; it is an index with
- * none.)
+ * identity-bearing object (`iota` and `object`; see the manual's
+ * `flan/values.md`), which is a value and is not data; nothing else is a
+ * `FabricValue`. (A hole in an array is not a value; it is an index with none.)
  *
  * Each value has members in two namespaces:
  *

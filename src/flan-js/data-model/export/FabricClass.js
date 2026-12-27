@@ -10,13 +10,13 @@ import { SystemIotas } from '#x/SystemIotas';
 /** @typedef {import('#x/BaseFabricValue').BaseFabricValue} BaseFabricValue */
 
 /**
- * A class, per the manual's runtime chapter: an object which is the class of
- * values, which `.class` yields; every value has one. Its own class is
- * `Class`, the class of classes, which is its own class. Every class but
- * `Any`, the root, has a superclass. Under `Any` are the two abstract
- * classes `Value` (the classes of the data types, whose values are compared
- * by their contents) and `Object` (the classes of identity-bearing values:
- * `Iota` and the object classes).
+ * A class, per the manual's page on `Class`: an object which is the class of
+ * values, which `.class` yields; every value has one. Its own class is `Class`,
+ * the class of classes, which is its own class. Every class but `Any`, the
+ * root, has a superclass. Under `Any` are the two abstract classes `Value` (the
+ * classes of the data types, whose values are compared by their contents) and
+ * `Object` (the classes of identity-bearing values: `Iota` and the object
+ * classes).
  *
  * The built-in classes are made once and shared by every vat: each, and its
  * metaclass, has a shared `iota`, numbered by its name (see `SystemIotas`). A

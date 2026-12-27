@@ -12,8 +12,8 @@ import { AstPayload } from '#p/AstPayload';
  * evaluates its expression, fully, and produces `true` if that produced
  * `void`, or `false` if it produced a value, discarding the value.
  * The presence test `x?` (has a value) parses to a call of `op !` on an
- * `IsVoid` (see the manual's Flan page); there is no syntax for a bare
- * `IsVoid`. Make one with {@link IsVoid.of}.
+ * `IsVoid` (see the manual's page on operators, "The `?` operator"); there is
+ * no syntax for a bare `IsVoid`. Make one with {@link IsVoid.of}.
  *
  * As a value, it is the pickle `core.flan.ast.IsVoid@1 { expr }` (see the
  * manual's page on Flan AST types).

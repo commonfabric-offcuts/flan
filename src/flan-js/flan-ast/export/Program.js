@@ -11,20 +11,20 @@ import { TopLevelBlocks } from '#x/TopLevelBlocks';
 /** @typedef {import('#x/Import').Import} Import */
 
 /**
- * A program, per the manual's Flan page: what a parse of a whole program
+ * A program, per the manual's page on programs: what a parse of a whole program
  * gives, the root of its tree and never inside one. It has the program's
  * imports, and its body, the expression the program evaluates: the block a
- * `flan` program is (or, for `flan --eval`, possibly a lone expression),
- * or the function a top-level program, as `fvi` runs one, is. The imports
- * bind their names around the body, each as a `const` would, `const <name>
- * = <source>[@<key>]`, found once, when the program is prepared; the body
- * is a scope inside theirs. Which sources there are, and what each binds,
- * is up to whatever prepares the program; a source or a key it does not
+ * `flan` program is (or, for `flan --eval`, possibly a lone expression), or the
+ * function a top-level program, as `fvi` runs one, is. The imports bind their
+ * names around the body, each as a `const` would,
+ * `const <name> = <source>[@<key>]`, found once, when the program is prepared;
+ * the body is a scope inside theirs. Which sources there are, and what each
+ * binds, is up to whatever prepares the program; a source or a key it does not
  * have is an error then, before anything is evaluated. A program is not an
  * expression: nothing evaluates to one. Make one with {@link Program.of}.
  *
  * A program may carry its file's doc comment's text, its `doc` (see the
- * manual's Flan page), which the parser keeps only when asked to.
+ * manual's page on doc comments), which the parser keeps only when asked to.
  *
  * A module's program has `exports`: the names of what it exports, each a
  * `const`, function, or class defined at its top level (see {@link

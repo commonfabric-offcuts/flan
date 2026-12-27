@@ -15,14 +15,14 @@ import { StringUtil } from '@this/util';
 /**
  * The built-in interpolator: what the intrinsics object's method
  * `interpolate`, which a template calls, does with the template's literal
- * pieces and the records of its holes (see the manual's Flan page,
- * "Templates"). The literal pieces are cooked by a string's backslash
- * escapes (`StringEscapes.cook()`), a template's text being raw. Each hole's
- * value is rendered by its directive (none, `quote`, or a data format's
- * name, writing with that format), or, with the keyword `array`, each of its
- * elements is, and they are joined as it says; the rendering is then cut to
- * its `maxWidth` and padded to its `minWidth`, both in display columns; and
- * the text is the pieces with the holes' renderings between them.
+ * pieces and the records of its holes (see the manual's page on templates). The
+ * literal pieces are cooked by a string's backslash escapes
+ * (`StringEscapes.cook()`), a template's text being raw. Each hole's value is
+ * rendered by its directive (none, `quote`, or a data format's name, writing
+ * with that format), or, with the keyword `array`, each of its elements is, and
+ * they are joined as it says; the rendering is then cut to its `maxWidth` and
+ * padded to its `minWidth`, both in display columns; and the text is the pieces
+ * with the holes' renderings between them.
  */
 
 /**

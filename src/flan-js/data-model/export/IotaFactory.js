@@ -2,14 +2,14 @@ import { FabricIota } from '#x/FabricIota';
 import { SystemIotas } from '#x/SystemIotas';
 
 /**
- * The maker of a vat's `iota`s, per the manual's runtime chapter. A vat has
- * one, which is what keeps the numbers of its `iota`s apart: two factories
- * in one vat would hand out the same numbers. It hands out one sequence,
- * from `0` up, in the order the `iota`s are made ({@link #makeIota}): those
- * of the vat's intrinsics and its exit breaker, those of its grant, those a
- * program makes, and those of the values the runtime makes in the vat on its
- * own account (a forwarder of an object of another vat, say) alike, so that of
- * two `iota`s of a vat's sequence, the one made first has the smaller number.
+ * The maker of a vat's `iota`s, per the manual's page on `Iota`. A vat has one,
+ * which is what keeps the numbers of its `iota`s apart: two factories in one
+ * vat would hand out the same numbers. It hands out one sequence, from `0` up,
+ * in the order the `iota`s are made ({@link #makeIota}): those of the vat's
+ * intrinsics and its exit breaker, those of its grant, those a program makes,
+ * and those of the values the runtime makes in the vat on its own account (a
+ * forwarder of an object of another vat, say) alike, so that of two `iota`s of
+ * a vat's sequence, the one made first has the smaller number.
  *
  * What is numbered outside a vat's sequence has its `iota` from `SystemIotas`.
  */

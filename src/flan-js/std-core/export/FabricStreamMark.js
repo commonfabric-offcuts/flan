@@ -10,9 +10,9 @@ import { ActiveReads } from '#x/ActiveReads';
 /** @typedef {import('#p/RewindableState').RewindMark} RewindMark */
 
 /**
- * A mark placed on a `RewindableInputStream`, per the manual's runtime
- * chapter: an object of class `StreamMark`, with `.rewind()`, `.release()`,
- * and `.isLive`.
+ * A mark placed on a `RewindableInputStream`, per the manual's page on
+ * `StreamMark`: an object of class `StreamMark`, with `.rewind()`,
+ * `.release()`, and `.isLive`.
  *
  * A mark stays live across `.rewind()` until `.release()`, invalidation by
  * rewinding to an earlier mark, or closing either stream. It is not

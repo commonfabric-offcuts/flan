@@ -28,12 +28,12 @@ import { ImportSources } from '#x/ImportSources';
 /** @typedef {import('#p/FlanRuntime').PrepareOptions} PrepareOptions */
 
 /**
- * A vat, per the manual's runtime chapter: the place where identity-bearing
- * objects are made, with one thread of control. It has the maker of the
- * `iota`s made in it by evaluation (an {@link IotaFactory}). Expressions
- * that are to share identities are evaluated in environments made from one
- * vat's {@link Vat#globalEnvironment}, which binds no names (a program
- * imports what it uses); an object of one vat means nothing in another.
+ * A vat, per the manual's page on vats: the place where identity-bearing
+ * objects are made, with one thread of control. It has the maker of the `iota`s
+ * made in it by evaluation (an {@link IotaFactory}). Expressions that are to
+ * share identities are evaluated in environments made from one vat's
+ * {@link Vat#globalEnvironment}, which binds no names (a program imports what
+ * it uses); an object of one vat means nothing in another.
  *
  * A vat is handed one thing: its host's import resolution (an {@link
  * ImportSources}, as `StandardImports.of()` makes one), which depends on no

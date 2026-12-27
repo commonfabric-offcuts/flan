@@ -51,27 +51,27 @@ import { WithoutItem } from '#p/WithoutItem';
 
 /**
  * Parser for Flan's value grammar, the literals of an expression, per the
- * manual's Flan page: FVAL1's value grammar ({@link BaseValueParser}'s
- * productions) with three extensions. The broad tag forms, which are syntax
- * errors in FVAL1, are admitted: a pickle or hash tag may be any string literal
- * (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an optional
- * version of at least 1, including those the tag syntax leaves out
- * (`com.example.Draft`, `a.b`), except that an unquoted pickle tag that is a
- * single identifier with no version (`#widget`) is a syntax error
- * (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an expression is
- * admitted at each value position of a compound literal: written as it stands
- * at an array element, a record value, or a hole count, wherever it is anything
- * other than a literal value by itself; and in parentheses at a record key, a
- * pickle tag, or a `quant`'s unit, where a word is a literal key or tag. After
- * the `:` of a `quant`, and in the parentheses of a `char`, is an expression
- * too; and there is a form `#hash[<tag>: <expression>]`, a `hash` of a tag, or
- * an expression in parentheses, and of a `blob`. The parentheses of the payload
- * of a pickle, `#<tag>(...)`, hold an expression rather than a value: one which
- * is a plain literal is that value, and any other is the expression.
- * Parentheses are syntax only: an expression in them is the expression's own
- * node, with its own span. And a record entry's value may be `delete`,
- * `{ <key>: delete }`, meaning the record is without that key. And an array
- * element or a record entry may be a spread, `...` and an expression. A
+ * manual's page on how Flan extends FVAL1: FVAL1's value grammar
+ * ({@link BaseValueParser}'s productions) with three extensions. The broad tag
+ * forms, which are syntax errors in FVAL1, are admitted: a pickle or hash tag
+ * may be any string literal (`"Odd Tag"`), or an unquoted `.`-joined run of
+ * identifiers with an optional version of at least 1, including those the tag
+ * syntax leaves out (`com.example.Draft`, `a.b`), except that an unquoted
+ * pickle tag that is a single identifier with no version (`#widget`) is a
+ * syntax error (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an
+ * expression is admitted at each value position of a compound literal: written
+ * as it stands at an array element, a record value, or a hole count, wherever
+ * it is anything other than a literal value by itself; and in parentheses at a
+ * record key, a pickle tag, or a `quant`'s unit, where a word is a literal key
+ * or tag. After the `:` of a `quant`, and in the parentheses of a `char`, is an
+ * expression too; and there is a form `#hash[<tag>: <expression>]`, a `hash` of
+ * a tag, or an expression in parentheses, and of a `blob`. The parentheses of
+ * the payload of a pickle, `#<tag>(...)`, hold an expression rather than a
+ * value: one which is a plain literal is that value, and any other is the
+ * expression. Parentheses are syntax only: an expression in them is the
+ * expression's own node, with its own span. And a record entry's value may be
+ * `delete`, `{ <key>: delete }`, meaning the record is without that key. And an
+ * array element or a record entry may be a spread, `...` and an expression. A
  * compound literal with any of these is the calls it desugars to (see
  * {@link #_impl_construct}). There is no document level here: an expression
  * reads its literals one value at a time, and never takes a format prefix.

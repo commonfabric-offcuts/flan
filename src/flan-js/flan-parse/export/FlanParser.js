@@ -33,14 +33,14 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {FlanExpression|Program} ParseRoot What a parse can produce. */
 
 /**
- * The parsing of Flan text, per the manual's Flan page: a program, as `fvi`
+ * The parsing of Flan text, per the manual's pages on Flan: a program, as `fvi`
  * runs one (a top-level program) or as `flan` does (a block without braces),
  * each a `Program`, with its imports and its body; a block without braces
- * alone; or the text of one expression. Each method
- * parses one text; a syntax error in it throws a `FlanSyntaxError`,
- * located in the text. Every node of the result has a span (see the
- * manual's page on Flan AST types); the source's path, if it has one, is in
- * the root's span alone, and the other nodes inherit it.
+ * alone; or the text of one expression. Each method parses one text; a syntax
+ * error in it throws a `FlanSyntaxError`, located in the text. Every node of
+ * the result has a span (see the manual's page on Flan AST types); the source's
+ * path, if it has one, is in the root's span alone, and the other nodes inherit
+ * it.
  *
  * Each method takes the option `docs`: `true` to keep the text of the doc
  * comments in the result, as the `doc` of the `Program` (the file's), of a
@@ -91,19 +91,18 @@ export class FlanParser {
   }
 
   /**
-   * Parses the text of a top-level program, as `fvi` runs one, per the
-   * manual's Flan page: its imports, if it has any, and then its
-   * statements, if it has any, each an expression, a declaration, or an
-   * assignment, each ended by a `;` or by a line break outside every
-   * delimiter and comment, with a single `;` allowed at the end of one. Line
-   * breaks between statements are whitespace. An empty element, a second
-   * declaration of a name, and a `=>` statement are syntax errors, and so is
-   * an import of
-   * the name the value the program runs against is bound to. The program's
-   * body is a function (see `LanguageParser#topLevelProgramOf`): of the
-   * function to emit its results with, and of the value it runs against, if
-   * it has one, under the given name; each expression statement emits its
-   * value, unless it produces `void`. Its imports are around the function.
+   * Parses the text of a top-level program, as `fvi` runs one, per the manual's
+   * page on programs: its imports, if it has any, and then its statements, if
+   * it has any, each an expression, a declaration, or an assignment, each ended
+   * by a `;` or by a line break outside every delimiter and comment, with a
+   * single `;` allowed at the end of one. Line breaks between statements are
+   * whitespace. An empty element, a second declaration of a name, and a `=>`
+   * statement are syntax errors, and so is an import of the name the value the
+   * program runs against is bound to. The program's body is a function (see
+   * `LanguageParser#topLevelProgramOf`): of the function to emit its results
+   * with, and of the value it runs against, if it has one, under the given
+   * name; each expression statement emits its value, unless it produces `void`.
+   * Its imports are around the function.
    *
    * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
@@ -194,10 +193,10 @@ export class FlanParser {
   }
 
   /**
-   * Parses the text of a program as `flan` runs one, per the manual's Flan
-   * page: its imports, if it has any, and then a block without its braces
-   * (see {@link #parseBlock}), the program's body. Its prelude is the
-   * universal one (see {@link #preludeOf}).
+   * Parses the text of a program as `flan` runs one, per the manual's page on
+   * programs: its imports, if it has any, and then a block without its braces
+   * (see {@link #parseBlock}), the program's body. Its prelude is the universal
+   * one (see {@link #preludeOf}).
    *
    * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
@@ -277,14 +276,13 @@ export class FlanParser {
   }
 
   /**
-   * Parses the text of a block without its braces, per the manual's Flan
-   * page: statements, ended as a top-level program's are, and optionally a
-   * final `=>` statement, whose expression is the block's result. A
-   * program's body is one (see {@link #parseProgram}), but the text here is
-   * the block alone, so an `import` in it is a syntax error. An empty
-   * element, a second declaration of a name, and a `=>` statement anywhere
-   * but last are syntax errors too; an empty text is a block with no
-   * statements.
+   * Parses the text of a block without its braces, per the manual's page on
+   * blocks: statements, ended as a top-level program's are, and optionally a
+   * final `=>` statement, whose expression is the block's result. A program's
+   * body is one (see {@link #parseProgram}), but the text here is the block
+   * alone, so an `import` in it is a syntax error. An empty element, a second
+   * declaration of a name, and a `=>` statement anywhere but last are syntax
+   * errors too; an empty text is a block with no statements.
    *
    * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the

@@ -36,12 +36,12 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  */
 
 /**
- * The file system, per the manual's runtime chapter: an `object` of class
+ * The file system, per the manual's page on `FileSystem`: an `object` of class
  * `FileSystem`, through which a program opens files, by path, to read or to
- * write, each one an input or output stream. It is a capability the host
- * hands a program, as it hands it `stdin` and `stdout`: a program which is
- * not given one cannot open files. The host determines where the files are, and
- * how a path is resolved, by the file opener it supplies.
+ * write, each one an input or output stream. It is a capability the host hands
+ * a program, as it hands it `stdin` and `stdout`: a program which is not given
+ * one cannot open files. The host determines where the files are, and how a
+ * path is resolved, by the file opener it supplies.
  *
  * Each stream it opens is new, with the next `iota` of its vat, named by the
  * path it was opened with. It keeps those streams, so that the host can

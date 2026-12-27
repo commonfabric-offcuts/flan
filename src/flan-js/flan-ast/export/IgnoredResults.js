@@ -66,7 +66,7 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * The analysis which finds stated results which are not used, from the tree
- * alone, as the manual's Flan page describes it (its section "Blocks"): a
+ * alone, as the manual's page on blocks describes it (its section "Blocks"): a
  * block's result (`=>`), or a breaker call with a value
  * (`break <name> => <value>`, a loop's `break <value>`), which gives the value
  * of a construct whose value is discarded. A value is discarded where it is a

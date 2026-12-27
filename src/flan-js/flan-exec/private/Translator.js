@@ -1228,8 +1228,8 @@ export class Translator {
    * @param {?string} outerPath The path its span inherits, or `null`.
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} isExpression Whether this is a class expression (which
-   *   lazily binds its own name in `classCaptures`) rather than a statement
-   *   in a `FuncsExec` run.
+   *   lazily binds its own name in its array of captures) rather than a
+   *   statement in a `FuncsExec` run.
    * @returns {ClassExec} The translation.
    */
   #translateClass(node, outerPath, outerScope, isExpression) {
@@ -1303,7 +1303,7 @@ export class Translator {
     const classScope = new LexicalScope(outerScope,
       isExpression ? node.ownName : null);
 
-    // Instance level scope shares `classCaptures` with `classScope`.
+    // Instance level scope shares the array of captures of `classScope`.
     const instanceScope     = new LexicalScope(classScope, null, true);
     const instanceThisSlot  = instanceScope.declareSelf(Class.THIS_NAME);
     const instanceClassSlot = usesClass
