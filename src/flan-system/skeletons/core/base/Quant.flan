@@ -18,7 +18,7 @@ A program writes one as a literal, such as `#quant(epochDay: 20000)` or
 A `quant` ("quantity") is a number with a unit. It pairs a **unit**, which
 names what is being counted or measured (`durationNsec`, `epochDay`, and so
 on), with a **value**, which is the number itself, an
-[`int`](./Int.flan) or a [`float`](./Float.flan). Any `float` will do, `nan`,
+[`int`](./Int.flan) or a [`float`](./Float.flan). Any `float` is allowed, `nan`,
 the infinities, and `-0.0` included.
 
 The data model attaches no meaning to a unit as such: a `quant` with any unit
@@ -29,8 +29,8 @@ hash's algorithm tag: a unit is tied to a real-world unit only by that
 agreement.
 
 Four units are the **standard quant units**, one for each kind of value of
-the Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
-data model that counts time, which a `quant` here holds with an `int` value:
+the Common Fabric [`labs`](https://github.com/commonfabric/labs) project's data
+model that counts time. Here, such a value is a `quant` with an `int` value:
 
 | Unit           | Stands for                                         | `labs`               |
 |----------------|----------------------------------------------------|----------------------|
@@ -70,22 +70,22 @@ Two `quant`s are
 units are equal and their values are equal, by the rules for those types: a
 `quant` with an `int` value is never equal to one with a `float` value, so
 `#quant(epochDay: 7)` and `#quant(epochDay: 7.0)` are different values, as `7`
-and `7.0` are; and the values `nan` are equal to each other, and `-0.0` is not
-equal to `0.0`, as for any `float`. A `quant` is not equal to a value of any
-other type, the pickle `#EpochDay@1(7)` included. A `quant` contains no other
-value: like a [`hash`](./Hash.flan), it is no level of
+and `7.0` are. The value `nan` is equal to `nan`, and `-0.0` is not equal to
+`0.0`, as for any `float`. A `quant` is not equal to a value of any other type,
+the pickle `#EpochDay@1(7)` included. A `quant` contains no other value: like a
+[`hash`](./Hash.flan), it does not count as a level of
 [nesting](../../../../../docs/limits.md#nesting-depth).
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare two `quant`s of one unit as they compare the two values, and a `quant`
-is the one type with parts which they compare otherwise than the inter-type
-comparisons do. For `int` values that is as the values are equal and ordered.
-For `float` values it is as IEEE 754 compares them: `#quant(m: nan)` is equal to
-no `quant`, itself included, and unordered with every one of its unit, and
-`#quant(m: -0.0)` is equal to `#quant(m: 0.0)`. Comparing two `quant`s whose
-units differ that way is an error, and so is comparing two of one unit of which
-one has an `int` value and the other a `float`.
+compare two `quant`s of one unit as they compare the two values. No other type
+with parts is compared differently by these than by the inter-type comparisons.
+Two `int` values are compared by equality and the order. Two `float` values are
+compared as IEEE 754 compares them: `#quant(m: nan)` is equal to no `quant`,
+itself included, and is unordered with every one of its unit which has a `float`
+value, and `#quant(m: -0.0)` is equal to `#quant(m: 0.0)`. It is an error to
+compare two `quant`s this way if their units differ, or if one has an `int`
+value and the other a `float`.
 
 Two `quant`s are
 [ordered](../../../../../docs/flan/comparing.md#order) by unit, and
@@ -193,9 +193,10 @@ tag   ::= (component ".")* component ("@" version)? | string
 * The unit may be a
   [part](../../../../../docs/flan/expressions.md#expressions), an expression in
   parentheses, as a pickle's tag may: `#quant((u): 1)`. The parentheses are
-  required, since a word there is the unit itself. It takes a
-  [`symbol`](./Symbol.flan), whose string is the unit, and any symbol will do.
-* The value is an expression, with no need of parentheses, which must give a
+  required, since a word there is the unit itself. Its value must be a
+  [`symbol`](./Symbol.flan), whose string is the unit, and any symbol is
+  allowed.
+* The value is an expression, which needs no parentheses, and must give a
   number, of either type: `#quant(epochDay: day + 1)`. One which is a number
   literal by itself, in parentheses or not, is just that number, so
   `#quant(epochDay: 7)` and `#quant(epochDay: (7))` are values, as in FVAL1. A
@@ -205,9 +206,10 @@ tag   ::= (component ".")* component ("@" version)? | string
   method [`.quantFrom()`](./Intrinsics.flan#quantfrom) with its unit and its
   value: `#quant(m: n * 2)` means `intrinsics.quantFrom(@m, n * 2)`, but with
   the intrinsics object itself, as for a [`pickle`](./Pickle.flan#flan-syntax).
-  So its unit is evaluated before its value, and a runtime error in either is
-  located as a call's: at the whole `quant`. A unit or a value which is a
-  literal of another class is a [syntax
+  So its unit is evaluated before its value. If either is of the wrong class,
+  that is a runtime error located at the whole `quant`. An error in evaluating
+  either is located where it arises. A unit or a value which is a literal of
+  another class is a [syntax
   error](../../../../../docs/flan/expressions.md#expressions).
 
 ```console

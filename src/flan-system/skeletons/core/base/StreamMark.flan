@@ -5,14 +5,15 @@
 A place in a rewindable input stream, which the stream can be rewound to.
 
 A program places one with the [`.mark()`](./RewindableInputStream.flan#mark) of
-a `RewindableInputStream`, which may give it a limit on how far past it reads
-may look.
+a `RewindableInputStream`, and may set a limit there on how many bytes past the
+mark can be read.
 
 ## Overview and semantics
 
-A mark is live from then on, until it is released, or the stream is rewound to
-an earlier place, or the stream is closed. The stream keeps the bytes read since
-its earliest live mark, so a program releases each one when it is done with it.
+A mark is live from when it is placed until it is released, the stream is
+rewound to an earlier place, or the stream is closed. The stream keeps the bytes
+read since its earliest live mark, so a program releases each one when it is
+done with it.
 
 Within the limit a mark is given, `maxBytes: n`, byte reads (`readByte()`,
 `readBytes()`) are exact: all _n_ bytes may be read, and reading past _n_ when
@@ -34,7 +35,7 @@ unspecified until you rewind or release.
 ## Trying one format and then another
 
 A program which tries one format and then another rewinds between them, and
-releases the mark however the trying ends:
+releases the mark whether or not one succeeds:
 
 ```console
 $ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval '
@@ -116,8 +117,8 @@ m.release()
 ---
 export final class StreamMark extends Object {
   ---
-  Whether the mark is live: not released, not ended by a rewind to an earlier
-  place, and of a stream which is open.
+  Whether the mark is live. It is not if it was released, if the stream was
+  rewound to an earlier place, or if the stream is closed.
 
   ```console
   $ printf 'abc' | flan --eval '
@@ -139,8 +140,8 @@ export final class StreamMark extends Object {
 
   ---
   Releases the mark, so that the stream need not keep bytes for it any more. Its
-  limit, if it has one, no longer holds. It does nothing to a mark which is not
-  live, or whose stream is closed.
+  limit, if it has one, no longer applies. It does nothing to a mark which is
+  not live, or whose stream is closed.
 
   ```console
   $ printf 'abc' | flan --eval '
@@ -157,8 +158,8 @@ export final class StreamMark extends Object {
 
   ---
   Takes the stream back to where the mark was placed, with its `.location`. The
-  mark stays live, so that one mark can try several formats in turn. Any other
-  mark which is further on ends, but not one at the same place.
+  mark stays live, so that a program can try several formats in turn with one
+  mark. Any other mark which is further on ends, but not one at the same place.
 
   On a mark which is not live, this is the error
   [`MarkReleased`](../../../../../docs/flan/errors.md#markreleased), or,

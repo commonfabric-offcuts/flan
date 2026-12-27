@@ -22,10 +22,10 @@ and the arguments to call it with, as data. It has three parts:
   [`record`](./Record.flan), each of whose keys is a keyword, with its value.
 
 The two kinds of argument are kept apart, as a call keeps them (see [keyword
-arguments](../../../../../docs/flan/functions.md#keyword-arguments)): a
-message holds what a call of the method it names hands the method, and a message
-with no keyword arguments has the empty record. A message holds no `void`, which
-is no value: an [optional
+arguments](../../../../../docs/flan/functions.md#keyword-arguments)): a message
+holds what a call would give to the method it names, and a message with no
+keyword arguments has the empty record. A message never holds `void`, since that
+is not a value: an [optional
 argument](../../../../../docs/flan/evaluation.md#producing-void) which is
 left out is absent from the message, as it is from the call.
 
@@ -41,7 +41,8 @@ arguments are equal. Two messages are
 [ordered](../../../../../docs/flan/comparing.md#order) by name, then
 by positional arguments, and then by keyword arguments. The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare two messages as equality and the order do, arguments and all.
+compare two messages, their arguments included, just as equality and the order
+do.
 
 An argument may be any value, an
 [identity-bearing
@@ -57,10 +58,10 @@ $ flan
 )
 ```
 
-A message is a level of
-[nesting](../../../../../docs/limits.md#nesting-depth), and its arguments
-are another, as the elements of an array and the values of a record within it:
-`#.m([1])` is three levels deep, and so is its FVJ1 form.
+A message counts as one level of
+[nesting](../../../../../docs/limits.md#nesting-depth), and its arguments as
+another, as if they were the elements of an array and the values of a record
+within it. So `#.m([1])` is three levels deep, and so is its FVJ1 form.
 
 The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's data
 model reserves the forms a message takes in its interchange formats, as it
@@ -171,31 +172,31 @@ message ::= "#." (memberName | part) "(" args? ")"
   into the call.
 * A message whose name is written as a `memberName` and whose arguments are
   plain (no spread, optional argument, computed keyword, or keyword spread) is
-  core: the AST's [`Message`](../../../../../docs/flan/ast/MessageAst.md) node,
-  which makes the message of its name and its arguments' values, the arguments
-  evaluated in order. Any other is the call of the [intrinsics
-  object](./Intrinsics.flan)'s method [`.message()`](./Intrinsics.flan#message)
-  with its name, its positional arguments as an array, and its keyword
-  arguments, if it has any, as a record, each of the last two the [array or
-  record literal](../../../../../docs/flan/desugaring.md) of the same items:
+  core. It is the AST's [`Message`](../../../../../docs/flan/ast/MessageAst.md)
+  node, which evaluates the arguments in order, and makes the message of its
+  name and their values. Any other message is a call of the [intrinsics
+  object](./Intrinsics.flan)'s method [`.message()`](./Intrinsics.flan#message).
+  The arguments of that call are the message's name, an array of its positional
+  arguments, and, if it has any keyword arguments, a record of those. The array
+  and the record are each made as the
+  [literal](../../../../../docs/flan/desugaring.md) of the same items is:
   `#.m(a, ...xs, k: b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`,
   but with the intrinsics object itself, whatever a program binds the name
-  `intrinsics` to. Either way its name is evaluated first, then its arguments,
-  in order, and a runtime error in any is located as a call's is. What
-  `.message()` itself rejects, a name which is not a `symbol` or positional
-  arguments with a hole, is an error of the call of it, and so is located at the
-  whole message, as the call written out, `intrinsics.message(@m, [1, hole])`,
-  locates it at the whole call: where `n` is `1` and `xs` is `[hole]`,
-  `#.(n)()`, `#.m(1, ...xs)`, and `#.(@m)(...xs)` each report theirs at all of
-  their text, where a call, `f(1, ...xs)`, reports its hole at its argument
-  list. With a literal in the place of the variable, each is a [syntax
+  `intrinsics` to. Either way, the name is evaluated first, and then the
+  arguments, in order, and a runtime error in evaluating any of them is located
+  as a call's is. A name which is not a `symbol`, or a hole in the positional
+  arguments, is an error of the call of `.message()`, and so is located at the
+  whole message. That is so of `#.(n)()`, `#.m(1, ...xs)`, and `#.(@m)(...xs)`,
+  where `n` is `1` and `xs` is `[hole]`. (In a call, `f(1, ...xs)`, the error of
+  a hole is located at the argument list.) With a literal in the place of the
+  variable, each is a [syntax
   error](../../../../../docs/flan/expressions.md#expressions), at the literal.
 * A message is never a literal by itself: even one whose arguments are all
   literals is made as it is evaluated, wherever it is written, an array
-  element or a record value included. So a message in a place which takes none
-  does not make an [impossible
-  literal](../../../../../docs/flan/expressions.md#expressions):
-  `#quant(m: #.m())` is an error at run time.
+  element or a record value included. So a message where none is allowed does
+  not make an [impossible
+  literal](../../../../../docs/flan/expressions.md#expressions), but is an error
+  at run time, as in `#quant(m: #.m())`.
 
 ```console
 $ flan
@@ -230,14 +231,14 @@ $ flan
 <code><i>target</i>(&#42;<i>message</i>)</code> applies a message to a value,
 its **target**: it calls the target's method which the message names, with the
 message's arguments, as the call written out would. The parentheses always
-enclose a message: in a call, `f(x)`, the arguments are written out and the
-method `op ()` goes without saying; here the `*` takes a message whole, its
-name with it, as a `*` dereferences a pointer in C. It is a postfix form, as a
-call is, so `t(*m).x` is `(t(*m)).x`. The message is any expression, up to the
-`)`, and is the call's only argument: `f(*m, 1)` and `f(1, *m)` are syntax
-errors. A method call's parentheses hold its arguments, so `t.m(*msg)` is a
-syntax error too; to apply a message to the value of a getter, put the getter
-call in parentheses: `(t.m)(*msg)`.
+enclose a message: in a call, `f(x)`, the arguments are written out, and the
+method is always `op ()`. Here, the `*` takes a whole message, its name
+included, as a `*` dereferences a pointer in C. It is a postfix form, as a call
+is, so `t(*m).x` is `(t(*m)).x`. The message is any expression, up to the `)`,
+and is the call's only argument: `f(*m, 1)` and `f(1, *m)` are syntax errors. A
+method call's parentheses hold its arguments, so `t.m(*msg)` is a syntax error
+too; to apply a message to the value of a getter, put the getter call in
+parentheses: `(t.m)(*msg)`.
 
 (In Python, `f(*args)` spreads positional arguments into a call. Here the `*`
 takes a message, which carries the method's name as well as its arguments;
