@@ -1,0 +1,470 @@
+---
+The checks of the names which a program binds: that each is used, unless it is
+marked `unused`, and not in its own declaration.
+---
+
+import { ListBuilder } from project:flanParser.lists
+import { shownName, stop } from project:flanParser.problems
+import {
+  itemsOf, partsOf, sharedOf, startOf, walk, withNames
+} from project:flanParser.scopes
+import {
+  ANONYMOUS_NAME, CLASS_NAME, EMIT_NAME, THIS_NAME
+} from project:flanParser.specialNames
+
+---
+What kind of thing the name of a static member class is of, as a message says it.
+---
+const STATIC_MEMBER_CLASS = "static member class"
+
+---
+Checks that no declaration of a variable uses the variable in its own guard or
+expression.
+
+* args:
+  * program: The program's node.
+---
+export fn checkOwnUses(program :: Pickle) :: void {
+  // The state is the names which the declarations around this are declaring, as
+  // the keys of a record; and the scope is what is bound within them.
+  walk({ node: program, scope: {}, state: {} }, fn (item) {
+    const node    = item[@node]
+    const tag     = node.tag
+    const payload = node.payload
+    const pending = item[@state]
+
+    if ((tag == @core.flan.ast.VarRef@1) || (tag == @core.flan.ast.VarSet@1)) {
+      const name = payload[@name]
+
+      if (pending[name]? && !item[@scope][name]?) {
+        stop(
+          `Cannot use $`${shownName(name.string)}$` in its own declaration.`,
+          ?startOf(node, ?item[@start]))
+      }
+    } else if ((tag == @core.flan.ast.Block@1) && payload[@vars]?) {
+      const shared = sharedOf(item)
+      const items  = new ListBuilder()
+      let scope    = item[@scope]
+
+      if (payload[@breakerName]?) {
+        scope = { ...scope, (payload[@breakerName]): true }
+      }
+
+      payload[@vars].forEach(fn (-, var) {
+        const own  = var.payload
+        const name = own[@name]
+        const hers = pending.filter(fn (key, -) => !scope[key]?)
+
+        items.addAll(itemsOf(
+          [?own[@guard], own[@expr]], {},
+          { ...shared, state: { ...hers, (name): true } }))
+        scope = { ...scope, (name): true }
+      })
+
+      const funcs = payload[@funcs] ?? []
+
+      return [
+        ...items.build(),
+        ...itemsOf(
+          [...funcs, ...payload[@statements], ?payload[@result]],
+          withNames(scope, funcs), shared)
+      ]
+    }
+
+    return partsOf(item)
+  })
+}
+
+---
+A name which a program binds, for the check of whether it is used.
+---
+class Binding {
+  const name     :: Symbol
+  const what     :: String
+  const isMarked :: Boolean
+  const ?start
+  let isUsed = false
+
+  ---
+  * args:
+    * name: The name.
+    * what: What kind of thing it is of, as a message says it.
+    * isMarked: Whether it is marked `unused`.
+    * start: Where it is declared.
+  ---
+  constructor(name, what, isMarked, ?start) {}
+
+  ---
+  Gives what kind of thing it is of.
+  ---
+  public "get what"() :: String => what
+
+  ---
+  Notes that it is used.
+  ---
+  public use() :: void {
+    isUsed = true
+  }
+
+  ---
+  Stops if it is not used, or if it is and is marked otherwise.
+  ---
+  public check() :: void {
+    if (isUsed != isMarked) {
+      return
+    }
+
+    const shown = shownName(name.string)
+    const way   = (what == "import") ? "remove it" : "mark it `unused`"
+
+    stop(
+      (isMarked
+        ? markedMessage(name)
+        : `Unused ${what} $`${shown}$`: use it, or ${way}.`),
+      ?start)
+  }
+}
+
+---
+Makes the message for a name which is marked `unused` and is used.
+
+* args:
+  * name: The name.
+* returns: The message.
+---
+export fn markedMessage(name :: Symbol) :: String => (
+  `Cannot mark $`${shownName(name.string)}$` unused: it is used.`)
+
+---
+Checks that whatever a program binds is used, and that what it marks `unused` is
+not.
+
+* args:
+  * program: The program's node.
+---
+export fn checkBindings(program :: Pickle) :: void {
+  // In the order of the text, so that the first one with a problem is the one
+  // which is reported.
+  const bindings = new ListBuilder()
+
+  // What a module exports, as the keys of a record.
+  const exported = intrinsics.record(...[].concat(
+    ...(program.payload[@exports] ?? []).map(fn (-, name) => [name, true])))
+
+  // Makes the binding of a node which declares something.
+  fn bindingOf(node :: Pickle, what :: String, ?start) :: Binding => (
+    new Binding(
+      node.payload[@name], what, node.payload[@unused] ?? false,
+      ?startOf(node, ?start)))
+
+  // Binds what some nodes declare, each of the kind which `whatOf` gives for
+  // it. Gives the scope with them, and an item to visit for each, which is
+  // where it is declared.
+  fn bindAll(
+    nodes  :: Array,
+    scope  :: Record,
+    whatOf :: Function,
+    ?start
+  ) :: Record {
+    let inner   = scope
+    const items = nodes.map(fn (-, node) {
+      const binding = bindingOf(node, whatOf(node), ?start)
+
+      inner = { ...inner, (node.payload[@name]): binding }
+      return { :binding, name: node.payload[@name] }
+    })
+
+    return { :items, scope: inner }
+  }
+
+  // Gets the items of what is in a block. One which `isTop` is a program's own,
+  // or continues it: its `main` is used by what runs the program, and what a
+  // module exports is used by what imports it.
+  fn partsOfBlock(item :: Record) :: Array {
+    const payload = item[@node].payload
+    const shared  = sharedOf(item)
+    const ?start  = shared[@start]
+    const ?name   = payload[@breakerName]
+    const isTop   = item[@isTop] ?? false
+    const items   = new ListBuilder()
+    const funcs   = payload[@funcs] ?? []
+    const others  = [...payload[@statements], ?payload[@result]]
+    const ?last   = others[others.length - 1]
+    let scope     = item[@scope]
+
+    if (name?) {
+      scope = { ...scope, (name): true }
+    }
+
+    (payload[@vars] ?? []).forEach(fn (-, var) {
+      const own   = var.payload
+      const bound = bindAll([var], scope, fn (-) => "variable", ?start)
+
+      if (isTop && exported[own[@name]]?) {
+        bound[@items][0][@binding].use()
+      }
+
+      items.addAll(itemsOf([?own[@guard], own[@expr]], scope, shared))
+      items.addAll(bound[@items])
+      scope = bound[@scope]
+    })
+
+    const bound = bindAll(
+      funcs,
+      scope,
+      fn (node) => (
+        (node.tag == @core.flan.ast.Class@1) ? "class" : "function"),
+      ?start)
+
+    if (isTop) {
+      funcs.forEach(fn (i, node) {
+        const name = node.payload[@name]
+
+        if (exported[name]? || ((name == @main)
+            && (node.tag == @core.flan.ast.Function@1))) {
+          bound[@items][i][@binding].use()
+        }
+      })
+    }
+
+    const isNested = (isTop && last?
+      && (last.tag == @core.flan.ast.Block@1)
+      && !last.payload[@breakerName]?
+      && (last.payload[@vars]? || last.payload[@funcs]?))
+    const rest     = itemsOf([...funcs, ...others], bound[@scope], shared)
+
+    return [
+      ...items.build(),
+      ...bound[@items],
+      ...(isNested
+        ? [
+          ...rest[..!rest.length - 1],
+          { ...rest[rest.length - 1], isTop: true }
+        ]
+        : rest)
+    ]
+  }
+
+  // Gets the items of what is in a function. The arguments of a program's own
+  // are not the text's.
+  fn partsOfFunction(item :: Record) :: Array {
+    const payload = item[@node].payload
+    const args    = payload[@args]
+    const shared  = sharedOf(item)
+    const outer   = item[@scope]
+    const isTop   = item[@isTop] ?? false
+    // A helper function's name in its own code is no use of it.
+    const scope   = (((item[@isMember] ?? false) && !item[@isHelper]?)
+      ? outer
+      : { ...outer, (payload[@name] ?? ANONYMOUS_NAME): true })
+    const bound   = (isTop
+      ? { items: [], scope: withNames(scope, args) }
+      : bindAll(
+        args.filter(fn (-, arg) => arg.payload[@name]?), scope,
+        fn (-) => "argument", ?shared[@start]))
+
+    return [
+      ...itemsOf([...args, ?payload[@resultGuard]], outer, shared),
+      ...bound[@items],
+      ...itemsOf([payload[@expr]], bound[@scope], shared)
+    ]
+  }
+
+  // Gets the items of what is in a class. The state of what is in its code has
+  // the bindings of its static members, which may be used by way of the class,
+  // and in the own code of one of them, its binding, as what it is `within`.
+  fn partsOfClass(item :: Record) :: Array {
+    const payload = item[@node].payload
+    const shared  = sharedOf(item)
+    const scope   = item[@scope]
+    const ownName = payload[@name] ?? ANONYMOUS_NAME
+
+    fn varWord(node :: Pickle) :: String => (
+      node.payload[@memberClass]? ? "member class" : "instance variable")
+
+    const vars    = bindAll(
+      payload[@instanceVars] ?? [],
+      { ...scope, (CLASS_NAME): true, (THIS_NAME): true, (ownName): true },
+      varWord,
+      ?shared[@start])
+    const funcs   = bindAll(
+      payload[@instanceFuncs] ?? [], vars[@scope],
+      fn (-) => "helper function", ?shared[@start])
+    const ownVars = bindAll(
+      payload[@staticVars] ?? [],
+      funcs[@scope],
+      fn (node) => (node.payload[@memberClass]?
+        ? STATIC_MEMBER_CLASS
+        : "static variable"),
+      ?shared[@start])
+    const own     = bindAll(
+      payload[@staticFuncs] ?? [], ownVars[@scope],
+      fn (-) => "static helper function", ?shared[@start])
+    const statics = [...ownVars[@items], ...own[@items]]
+    const ?slot   = item[@slot]
+    const ?around = (slot?
+      ? { ...item[@state], within: slot }
+      : item[@state])
+    const code    = {
+      ...shared,
+      state: { :?around, :ownName, :statics }
+    }
+
+    fn membersIn(nodes :: Array) :: Array => (
+      itemsOf(nodes, own[@scope], { ...code, isMember: true }))
+
+    fn helpersIn(nodes :: Array) :: Array => nodes.map(fn (-, node) => {
+      ...code,
+      isHelper: true,
+      isMember: true,
+      :node,
+      scope: own[@scope],
+      state: { ...code[@state], within: own[@scope][node.payload[@name]] }
+    })
+
+    return [
+      ...itemsOf([payload[@superclass]], scope, shared),
+      ...vars[@items],
+      ...funcs[@items],
+      ...statics,
+      // The constructors come before the functions of either side.
+      ...membersIn([
+        ...(payload[@instanceVars] ?? []),
+        ...(payload[@staticVars] ?? []),
+        payload[@instanceConstructor],
+        payload[@staticConstructor],
+        ...(payload[@instanceMethods] ?? [])
+      ]),
+      ...helpersIn(payload[@instanceFuncs] ?? []),
+      ...membersIn(payload[@staticMethods] ?? []),
+      ...helpersIn(payload[@staticFuncs] ?? [])
+    ]
+  }
+
+  // Notes the use of a static member by way of its class, which is the nearest
+  // class of the name. A use in the member's own code does not count.
+  fn useStatic(node :: Pickle, ?classes) :: void {
+    const target = node.payload[@target].payload[@name]
+    let ?here    = classes
+
+    while (here? && (target != CLASS_NAME) && (target != here[@ownName])) {
+      here = ?here[@around]
+    }
+
+    if (here?) {
+      const ?within = here[@within]
+
+      here[@statics].forEach(fn (-, item) {
+        const binding = item[@binding]
+
+        if ((item[@name] == node.payload[@name])
+            && !(within? && (binding == within))) {
+          binding.use()
+        }
+      })
+    }
+  }
+
+  // Gets the items of what is in a program.
+  fn partsOfProgram(item :: Record) :: Array {
+    const payload = program.payload
+    const body    = payload[@body]
+    const ?first  = ((body.tag == @core.flan.ast.Function@1)
+      ? body.payload[@args][0]
+      : void)
+    const isTop   = ((body.tag == @core.flan.ast.Block@1)
+      || (first?
+        && ((first.payload[@name] ?? @"") == (EMIT_NAME as Symbol))))
+    let scope     = { intrinsics: true };
+
+    (payload[@imports] ?? []).forEach(fn (-, node) {
+      const own        = node.payload
+      const names      = own[@bindings] ?? []
+      const ?namespace = own[@namespace]
+      const ?start     = startOf(node)
+
+      if (namespace?) {
+        const binding = new Binding(namespace, "import", false, ?start)
+
+        if (names.length != 0) {
+          binding.use()
+        }
+
+        bindings.add(binding)
+        scope = { ...scope, (namespace): binding }
+      }
+
+      names.forEach(fn (-, both) {
+        const name    = both[@name]
+        const binding = new Binding(name, "import", false, ?start)
+
+        if (!namespace?) {
+          bindings.add(binding)
+        }
+
+        scope = { ...scope, (name): binding }
+      })
+    })
+
+    return itemsOf([body], scope, { ...sharedOf(item), :isTop })
+  }
+
+  walk({ node: program, scope: {} }, fn (item) {
+    if (item[@binding]?) {
+      bindings.add(item[@binding])
+      return []
+    }
+
+    const node    = item[@node]
+    const tag     = node.tag
+    const payload = node.payload
+
+    if (tag == @core.flan.ast.VarRef@1) {
+      const ?found = item[@scope][payload[@name]]
+
+      if (found? && (found instanceof Binding)) {
+        found.use()
+      }
+
+      return []
+    } else if (tag == @core.flan.ast.Block@1) {
+      return partsOfBlock(item)
+    } else if (tag == @core.flan.ast.Function@1) {
+      return partsOfFunction(item)
+    } else if (tag == @core.flan.ast.Class@1) {
+      return partsOfClass(item)
+    } else if (tag == @core.flan.ast.Program@1) {
+      return partsOfProgram(item)
+    } else if (tag == @core.flan.ast.Try@1) {
+      const scope  = item[@scope]
+      const shared = sharedOf(item)
+      const bound  = bindAll(
+        [?payload[@catchArg]].filter(fn (-, arg) => arg.payload[@name]?),
+        scope,
+        fn (-) => "variable",
+        ?shared[@start])
+
+      return [
+        ...itemsOf([payload[@body]], scope, shared),
+        ...bound[@items],
+        ...itemsOf([?payload[@handler]], bound[@scope], shared),
+        ...itemsOf([?payload[@finally]], scope, shared)
+      ]
+    } else if (tag == @core.flan.ast.StaticRef@1) {
+      useStatic(node, ?item[@state])
+    } else if ((tag == @core.flan.ast.VarSet@1)
+        && (payload[@expr].tag == @core.flan.ast.Class@1)) {
+      const ?bound = item[@scope][payload[@name]]
+
+      if (bound? && (bound instanceof Binding)
+          && (bound.what == STATIC_MEMBER_CLASS)) {
+        // The making of a static member class, which its slot is assigned.
+        return partsOf(item).map(fn (-, part) => { ...part, slot: bound })
+      }
+    }
+
+    return partsOf(item)
+  })
+
+  bindings.build().forEach(fn (-, binding) { binding.check() })
+}

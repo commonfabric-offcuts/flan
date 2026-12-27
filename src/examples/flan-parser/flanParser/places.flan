@@ -1,0 +1,115 @@
+---
+Where an expression may stand, by what ends it there.
+---
+
+---
+Makes a description of where an expression stands, by what ends it. It is a
+record of:
+
+* `closer`: The token which closes what the expression is in, if there is one.
+* `isLine`: Whether a line break or a `;` ends it.
+* `takesComma`: Whether a `,` does.
+* `stops`: The tokens which end it, as the keys of a record.
+* `ends`: What a message says is wanted where something else goes on with it.
+* `onlyEnds`: The same, after what no operator may go on with.
+* `inner`: For one which is a whole statement, the place of the expressions
+  which are parts of it after a word or an operator. It has none otherwise.
+
+* args:
+  * closer: The `closer`.
+  * isLine: The `isLine`. By default, it is `false`.
+  * isStatement: Whether the expression is a whole statement. By default, it is
+    not.
+  * takesComma: The `takesComma`. By default, it is `false`.
+* returns: The description.
+---
+export fn placeOf(
+  :closer      :: ?String,
+  :isLine      :: ?Boolean,
+  :isStatement :: ?Boolean,
+  :takesComma  :: ?Boolean
+) :: Record {
+  const endsLine = isLine ?? false
+  const hasComma = takesComma ?? false
+  const shown    = closer? ? `$`${closer}$`` : ""
+  const enders   = `${hasComma ? "`,` or " : ""}${shown}`
+  const ends     = (endsLine
+    ? (closer?
+      ? `an expression operator, end of statement, or ${shown}`
+      : "an expression operator or end of statement")
+    : enders)
+  const onlyEnds = (endsLine
+    ? `end of statement${closer? ? ` or ${shown}` : ""}`
+    : enders)
+
+  return {
+    :?closer,
+    :ends,
+    inner:      ?((isStatement ?? false)
+      ? placeOf(:?closer, :?isLine, :?takesComma)
+      : void),
+    isLine:     endsLine,
+    :onlyEnds,
+    stops:      {
+      ...(endsLine ? { ";": true } : {}),
+      ...(hasComma ? { ",": true } : {}),
+      ...(closer? ? { (closer): true } : {})
+    },
+    takesComma: hasComma
+  }
+}
+
+---
+Where the expressions of a program's statements stand: a statement which is
+one, and any other.
+---
+export const PROGRAM_STATEMENT = placeOf(isLine: true, isStatement: true)
+export const IN_PROGRAM = PROGRAM_STATEMENT[@inner]
+
+---
+Where those of the statements of a block stand, likewise, and those of a class's
+members.
+---
+export const BLOCK_STATEMENT = placeOf(
+  closer: "}", isLine: true, isStatement: true)
+export const IN_BLOCK = BLOCK_STATEMENT[@inner]
+
+---
+Where an expression in parentheses stands.
+---
+export const IN_PARENTHESES = placeOf(closer: ")")
+
+---
+Where an argument of a call stands.
+---
+export const IN_ARGS = placeOf(closer: ")", takesComma: true)
+
+---
+Where the value of a template's hole stands, and its keyword arguments; and
+those of a `throw` with braces.
+---
+export const IN_HOLE = placeOf(closer: "}", takesComma: true)
+
+---
+Where an element of an array stands.
+---
+export const IN_ARRAY = placeOf(closer: "]", takesComma: true)
+
+---
+Where the value of a record's entry stands.
+---
+export const IN_RECORD = IN_HOLE
+
+---
+Where the key of a bracket form stands, or the start or end of a slice.
+---
+export const IN_BRACKETS = {
+  ...placeOf(closer: "]"), stops: { "..": true, "..!": true, "]": true }
+}
+
+---
+Where a class's superclass stands: that of one which a line break ends, and that
+of one in a delimiter.
+---
+export const IN_SUPERCLASS = { ...IN_BLOCK, ends: "`{`", stops: { "{": true } }
+export const IN_ENCLOSED_SUPERCLASS = { ...IN_SUPERCLASS, isLine: false }

@@ -1,0 +1,246 @@
+---
+The AST's nodes: the making of those which much of the parser makes, and what it
+asks of one which is made.
+---
+
+---
+Makes a node which holds a value as itself.
+
+* args:
+  * value: The value.
+  * span: Its span, if it has one.
+* returns: The node, a `Literal`.
+---
+export fn literalNode(value, span :: ?Record) :: Pickle => (
+  #core.flan.ast.Literal@1 { :?span, :value })
+
+---
+Tells whether a node is a `Literal`.
+
+* args:
+  * node: The node.
+* returns: Whether it is one.
+---
+export fn isLiteral(node :: Pickle) :: Boolean => (
+  node.tag == @core.flan.ast.Literal@1)
+
+---
+Tells whether each of some nodes is a `Literal`.
+
+* args:
+  * nodes: The nodes.
+* returns: Whether each is one.
+---
+export fn areLiterals(nodes :: Array) :: Boolean => (
+  nodes.filter(fn (-, node) => !isLiteral(node)).length == 0)
+
+---
+Makes a node with another span.
+
+* args:
+  * node: The node.
+  * span: The span.
+* returns: The node with it.
+---
+export fn withSpan(node :: Pickle, span :: Record) :: Pickle => (
+  #(node.tag) { ...node.payload, :span })
+
+---
+Makes a reference to a variable.
+
+* args:
+  * name: The variable's name.
+  * span: The reference's span, if it has one.
+* returns: The node, a `VarRef`.
+---
+export fn varRefNode(name :: String, span :: ?Record) :: Pickle => (
+  #core.flan.ast.VarRef@1 { name: name as Symbol, :?span })
+
+---
+Makes a call whose message is known as written.
+
+* args:
+  * target: The node of what the method is called on.
+  * name: The method's name.
+  * args: The arguments' nodes.
+  * span: The call's span, if it has one.
+  * keywords: Its keyword arguments, each keyword, a symbol, before its node; if
+    it has any.
+* returns: The node, a `Call`.
+---
+export fn callNode(
+  target    :: Pickle,
+  name      :: Symbol,
+  args      :: Array,
+  span      :: ?Record,
+  :keywords :: ?Array
+) :: Pickle => #core.flan.ast.Call@1 {
+  message: #core.flan.ast.Message@1 { :args, :?keywords, :name },
+  :?span,
+  :target
+}
+
+---
+Makes a call of a method of the intrinsics object.
+
+* args:
+  * name: The method's name.
+  * args: The arguments' nodes.
+  * span: The call's span, if it has one.
+* returns: The node, a `Call`.
+---
+export fn intrinsicNode(
+  name :: Symbol,
+  args :: Array,
+  span :: ?Record
+) :: Pickle => (
+  callNode(#core.flan.ast.Intrinsics@1(null), name, args, ?span))
+
+---
+Makes a call whose message is made at run time.
+
+* args:
+  * target: The node of what the method is called on.
+  * name: The method's name.
+  * args: The nodes of the message's arguments, as `madeArgs()` gives them.
+  * span: The call's span.
+* returns: The node, a `Call`.
+---
+export fn madeCallNode(
+  target :: Pickle,
+  name   :: Symbol,
+  args   :: Array,
+  span   :: Record
+) :: Pickle => #core.flan.ast.Call@1 {
+  message: intrinsicNode(@message, [literalNode(name), ...args]),
+  :span,
+  :target
+}
+
+---
+Makes an `If`.
+
+* args:
+  * test: The test's node.
+  * then: The node of what it gives for `true`.
+  * other: The node of what it gives for `false`.
+  * span: The span.
+* returns: The node.
+---
+export fn ifNode(
+  test  :: Pickle,
+  then  :: Pickle,
+  other :: Pickle,
+  span  :: Record
+) :: Pickle => #core.flan.ast.If@1 { else: other, :span, :test, :then }
+
+---
+Makes what an operator and its two operands are.
+
+* args:
+  * operator: The operator, any but `??`.
+  * left: The left operand's node.
+  * right: The right operand's node.
+  * span: The span of all of it.
+* returns: The node.
+---
+export fn operatorNode(
+  operator :: String,
+  left     :: Pickle,
+  right    :: Pickle,
+  span     :: Record
+) :: Pickle {
+  const yes = literalNode(true)
+  const no  = literalNode(false)
+
+  if (operator == "&&") {
+    return ifNode(left, ifNode(right, yes, no, span), no, span)
+  } else if (operator == "||") {
+    return ifNode(left, yes, ifNode(right, yes, no, span), span)
+  }
+
+  return intrinsicNode(`infix ${operator}` as Symbol, [left, right], span)
+}
+
+---
+Gets a list of nodes as a field of a node has it, which is not there for none.
+
+* args:
+  * nodes: The nodes.
+* returns: The nodes, or `void` if there are none.
+---
+export fn orVoid(nodes :: Array) :: ?Array => ?(
+  (nodes.length == 0) ? void : nodes)
+
+---
+Makes a message's node as a call has it, with no span.
+
+* args:
+  * node: The message to apply, a `Message` or any other expression.
+* returns: The node.
+---
+export fn unspanned(node :: Pickle) :: Pickle {
+  if (node.tag != @core.flan.ast.Message@1) {
+    return node
+  }
+
+  return #core.flan.ast.Message@1(node.payload.without(@span))
+}
+
+---
+Tells whether an expression is `void`, which is a block with nothing in it.
+
+* args:
+  * node: The expression's node.
+* returns: Whether it is.
+---
+export fn isVoidNode(node :: Pickle) :: Boolean {
+  const payload = node.payload
+
+  return ((node.tag == @core.flan.ast.Block@1)
+    && (payload[@statements].length == 0) && !payload[@result]?
+    && !payload[@vars]? && !payload[@funcs]? && !payload[@breakerName]?)
+}
+
+---
+Gets the name of a message which is made at run time, if the text has it.
+
+* args:
+  * message: The message's node.
+* returns: The name, or `void` if there is none.
+---
+export fn madeName(message :: Pickle) :: ?Symbol {
+  if ((message.tag != @core.flan.ast.Call@1)
+      || (message.payload[@target].tag != @core.flan.ast.Intrinsics@1)
+      || (message.payload[@message].payload[@name] != @message)) {
+    return
+  }
+
+  const first = message.payload[@message].payload[@args][0]
+
+  if (isLiteral(first) && (first.payload[@value] instanceof Symbol)) {
+    return first.payload[@value]
+  }
+}
+
+---
+Gets the references which the guards of a function are, those of its arguments
+and then that of its result.
+
+* args:
+  * node: The function's node.
+* returns: The nodes.
+---
+export fn guardsOf(node :: Pickle) :: Array {
+  const guards = [
+    ...[].concat(...node.payload[@args].map(
+      fn (-, arg) => [?arg.payload[@guard]])),
+    ?node.payload[@resultGuard]
+  ]
+
+  return guards.map(fn (-, guard) => (
+    (guard.tag == @core.flan.ast.OptionalGuard@1)
+      ? guard.payload[@guard]
+      : guard)
+  ).filter(fn (-, guard) => guard.tag == @core.flan.ast.VarRef@1)
+}

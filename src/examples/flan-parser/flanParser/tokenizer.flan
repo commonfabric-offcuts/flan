@@ -1,0 +1,1425 @@
+---
+The tokenizer, which reads a text as tokens, and what it knows of characters and
+punctuation.
+---
+
+import { fval1 } from core:dataFormats
+import {
+  BLANKS, DIGITS, END_CHAR, isAllOf, LETTERS, WORD_CHARS
+} from this:characters
+import { joined, ListBuilder, Records } from this:lists
+import { LONG_SYMBOL, stop, tagProblem, visible } from this:problems
+import { MAX_IDENTIFIER_LENGTH, MAX_SYMBOL_LENGTH, tagShapeOf } from this:words
+
+---
+The hex digits, as the keys of a record.
+---
+const HEX_DIGITS = {
+  ...DIGITS,
+  A: true, B: true, C: true, D: true, E: true, F: true,
+  a: true, b: true, c: true, d: true, e: true, f: true
+}
+
+---
+The characters which end a line, as the keys of a record.
+---
+const LINE_ENDS = { "\n": true, "\r": true }
+
+---
+The control characters which may not be written as themselves in a string, a
+template, or a doc comment, with the line breaks, at which a run of such text
+stops too: the keys of a record. `END_CHAR` is one of them, so a run stops at
+the end of the text.
+---
+const CONTROLS = {
+  ...LINE_ENDS,
+  "\u{0}": true, "\u{1}": true, "\u{2}": true, "\u{3}": true, "\u{4}": true,
+  "\u{5}": true, "\u{6}": true, "\u{7}": true, "\u{8}": true, "\u{b}": true,
+  "\u{c}": true, "\u{e}": true, "\u{f}": true, "\u{10}": true, "\u{11}": true,
+  "\u{12}": true, "\u{13}": true, "\u{14}": true, "\u{15}": true,
+  "\u{16}": true, "\u{17}": true, "\u{18}": true, "\u{19}": true,
+  "\u{1a}": true, "\u{1b}": true, "\u{1c}": true, "\u{1d}": true,
+  "\u{1e}": true, "\u{1f}": true, "\u{7f}": true
+}
+
+---
+The characters of an unquoted tag, as the keys of a record.
+---
+const TAG_CHARS = { ...WORD_CHARS, ".": true, "@": true }
+
+---
+The characters which a run of the digits of base64 is read as, those of standard
+base64 among them but for its `/`: the keys of a record.
+---
+const BASE64_CHARS = { ...WORD_CHARS, "+": true, "-": true, "=": true }
+
+---
+The characters which a tag is read as where base64 digits may be, likewise.
+---
+const BASE64_TAG_CHARS = { ...TAG_CHARS, ...BASE64_CHARS }
+
+---
+What messages call the parts of each kind of text which is written on lines of
+its own between two runs of a `mark`.
+---
+const STRING_LINES = {
+  mark: #char("\""), marks: "quotes", name: "string", what: "multi-line string"
+}
+const TEMPLATE_LINES = {
+  mark:  #char("`"),
+  marks: "backticks",
+  name:  "template",
+  what:  "multi-line template"
+}
+const DOC_LINES = {
+  mark: #char("-"), marks: "dashes", name: "doc comment", what: "doc comment"
+}
+
+---
+What stops a run of a single-line string's plain characters.
+---
+const STRING_STOPS = { ...CONTROLS, "\"": true, "\\": true }
+
+---
+What stops a run of the plain characters of a line of a multi-line string.
+---
+const STRING_LINE_STOPS = { ...CONTROLS, "\\": true }
+
+---
+What stops a run of a single-line template's plain characters.
+---
+const TEMPLATE_STOPS = { ...CONTROLS, "$": true, "\\": true, "`": true }
+
+---
+What stops a run of the plain characters of a line of a multi-line template.
+---
+const TEMPLATE_LINE_STOPS = { ...CONTROLS, "$": true, "\\": true }
+
+---
+The text of each escape of one character, by that character.
+---
+const ESCAPES = {
+  "\"": "\"", "\\": "\\", e: "\e", n: "\n", r: "\r", t: "\t"
+}
+
+---
+The punctuation tokens, by their first character, each list with a longer one
+before any which it begins with.
+---
+const PUNCTUATION = {
+  "!":  ["!=", "!"],
+  "#":  ["#"],
+  "%":  ["%=", "%"],
+  "&":  ["&&", "&=", "&"],
+  "(":  ["("],
+  ")":  [")"],
+  "*":  ["**=", "**", "*=", "*"],
+  "+":  ["+=", "+"],
+  ",":  [","],
+  "-":  ["-=", "-"],
+  ".":  ["...", "..!", "..", "."],
+  "/":  ["/=", "/"],
+  ":":  [":<=>:", ":==:", ":!=:", ":<=:", ":>=:", ":<:", ":>:", "::", ":"],
+  ";":  [";"],
+  "<":  ["<=>", "<<=", "<<", "<=", "<"],
+  "=":  ["==", "=>", "="],
+  ">":  [">>=", ">>", ">=", ">"],
+  "?":  ["??", "?"],
+  "[":  ["["],
+  "]":  ["]"],
+  "^":  ["^=", "^"],
+  "{":  ["{"],
+  "|":  ["||", "|=", "|"],
+  "}":  ["}"],
+  "~":  ["~"]
+}
+
+---
+The kinds of token after which a `+` or a `-` is an operator. After any other,
+and right before a number, it is the number's sign.
+---
+const OPERAND_ENDS = {
+  number: true, oddWord: true, string: true, symbol: true, tag: true,
+  templateClose: true, value: true, word: true
+}
+
+---
+The punctuation which is a token of its own wherever digits of a `blob` or a
+`hash` may be, as in FVAL1: the keys of a record.
+---
+const PLAIN_PUNCTUATION = {
+  "#": true, "(": true, ")": true, "*": true, ",": true, ".": true, ":": true,
+  ";": true, "[": true, "]": true, "{": true, "}": true
+}
+
+---
+A reader of the tokens of a text. A token is a record of:
+
+* `kind`: One of these:
+  * `@punctuation`, `@word` (an identifier or a reserved word), and `@oddWord`
+    (a word with an `@` in it, or one which is too long for an identifier).
+  * `@tag`: the unquoted tag of a pickle, right after its `#`.
+  * `@number`, `@string`, `@symbol`, and `@value` (a `blob` or a `hash`).
+  * `@templateOpen`, `@templateText`, `@holeOpen`, and `@templateClose`. A
+    template is a `@templateOpen`; a `@templateText`, and for each hole, its
+    `@holeOpen`, its tokens through its `}`, and another `@templateText`; and a
+    `@templateClose`.
+  * `@docComment`.
+  * `@end`, the last token, of no text.
+  * `@wanted`, before a token which is not what the text before it needs: a
+    `blob`, a `hash`, or its base must go on with something else.
+  * `@malformed`, which is the last token where the text cannot be read past
+    it.
+* `text`: Its text, but for a string, a symbol, a value, a template's tokens,
+  a doc comment, and the last token, for which it is empty. So a token whose
+  text is `(` is that punctuation.
+* `start` and `end`: Where it starts and ends, in code points.
+* `isAfterBreak`: Whether there is a line break between it and the token before
+  it, which is not inside a comment; and if so, `breakAt`, where the first is.
+* `value`: What it stands for: the value of a number (which is absent if it is
+  not a valid one), a string, a symbol, or a value; the text of a
+  `@templateText`, less the template's own escapes; the name of a hole's
+  directive, if it has one; what the last line of a multi-line template says, a
+  record of its `indentation`, whether it `hasDash`, and where each of the
+  template's `lines` starts; what is wanted, in place of what is after a
+  `@wanted`; and the problem of a `@malformed`. For a doc comment, it is a
+  record of its `text`; where each of the text's `lines` starts; and whether
+  there is a blank line, a comment, or the end of the program right after it,
+  `isApart`, `isInterrupted`, and `isLast`.
+* `baseBreakAt`: For a value, where there is a line break after its base, before
+  its `[`, if there is one.
+* `problem`: For a value which is not a valid one, what is wrong with it.
+
+A template's text can be told from its holes only by matching braces, so the
+tokenizer does that, and the parser finds later whether the text inside them
+is well-formed.
+---
+export class Tokenizer {
+  const text
+
+  // The text's characters, and `END_CHAR` at the end. Getting one of these
+  // takes the same time wherever it is, but getting a stretch of them may not,
+  // so that is done with the text.
+  const chars
+
+  // Where the text ends.
+  const textEnd
+
+  // Whether the text has a carriage return, and so more than one kind of line
+  // break.
+  const hasReturns
+
+  const tokens = new ListBuilder()
+  let at = 0
+  let start = 0
+  let isAfterBreak = false
+  let ?breakAt = void
+
+  // Whether the last token ends an operand.
+  let isAfterOperand = false
+
+  // Where the last token ended, if it is a `#`.
+  let hashEnd = -1
+
+  // The innermost hole which is open: a record of its template's `opener`, how
+  // many braces are open in it, `depth`, and the hole `around` it.
+  let ?openHole = void
+
+  constructor(text :: String) {
+    chars      = [...text, END_CHAR]
+    textEnd    = text.length
+    hasReturns = text.locate(#char("\r"))?
+  }
+
+  ---
+  Reads the whole text.
+
+  * returns: The tokens.
+  ---
+  public read() :: Records {
+    try {
+      let isDone = false
+
+      while (!isDone) {
+        isAfterBreak = false
+        breakAt      = ?void
+        skipSpace()
+        start = at
+
+        if (at == textEnd) {
+          add(@end, "")
+          isDone = true
+        } else {
+          readToken()
+        }
+      }
+    } catch (e) {
+      if (e.problem.tag != @examples.flanParser.SyntaxError@1) {
+        throw e
+      }
+
+      add(@malformed, "", e.problem)
+    }
+
+    return tokens.build()
+  }
+
+  ---
+  Adds a token, which starts at `start` and ends here.
+
+  * args:
+    * kind: Its kind.
+    * text: Its text.
+    * value: What it stands for, if it has that.
+  ---
+  fn add(kind :: Symbol, text :: String, ?value) :: void {
+    tokens.add(
+      { :?breakAt, end: at, :isAfterBreak, :kind, :start, :text, :?value })
+    isAfterOperand = OPERAND_ENDS[kind]?
+  }
+
+  ---
+  Gets the text from one position to another.
+
+  * args:
+    * from: The one.
+    * to: The other.
+  * returns: The text.
+  ---
+  fn textOf(from :: Int, to :: Int) :: String => text[from..!to]
+
+  ---
+  Gets a character past the next one.
+
+  * args:
+    * offset: How far past it.
+  * returns: The character, which is `END_CHAR` past the end of the text.
+  ---
+  fn ahead(offset :: Int) :: Char => chars[at + offset] ?? END_CHAR
+
+  ---
+  Tells whether a line, or the text, ends at a position.
+
+  * args:
+    * from: The position.
+  * returns: Whether it does.
+  ---
+  fn isLineEnd(from :: Int) :: Boolean => (
+    (from >= textEnd) || LINE_ENDS[chars[from] as Symbol]?)
+
+  ---
+  Tells whether some text is at a position.
+
+  * args:
+    * text: The text.
+    * from: The position.
+  * returns: Whether it is there.
+  ---
+  fn isTextAt(text :: String, from :: Int) :: Boolean {
+    let i = 0
+
+    while (i < text.length) {
+      if (text[i] != (chars[from + i] ?? END_CHAR)) {
+        return false
+      }
+
+      i += 1
+    }
+
+    return true
+  }
+
+  ---
+  Reads past each next character which is one of some.
+
+  * args:
+    * set: The characters, as the keys of a record, `END_CHAR` not among them.
+  ---
+  fn skipAll(set :: Record) :: void {
+    while (set[chars[at] as Symbol]?) {
+      at += 1
+    }
+  }
+
+  ---
+  Reads past each next character which is not one of some.
+
+  * args:
+    * stops: The characters, as the keys of a record, `END_CHAR` among them.
+  * returns: The text which was read.
+  ---
+  fn readTo(stops :: Record) :: String {
+    const from = at
+
+    while (!stops[chars[at] as Symbol]?) {
+      at += 1
+    }
+
+    return textOf(from, at)
+  }
+
+  ---
+  Counts the characters of a run of one character.
+
+  * args:
+    * char: The character.
+    * from: Where the run starts.
+  * returns: How many there are.
+  ---
+  fn runLength(char :: Char, from :: Int) :: Int {
+    let to = from
+
+    while (chars[to] == char) {
+      to += 1
+    }
+
+    return to - from
+  }
+
+  ---
+  Reads past the rest of the line, up to its line break.
+  ---
+  fn skipLine() :: void {
+    if (hasReturns) {
+      while (!isLineEnd(at)) {
+        at += 1
+      }
+    } else {
+      at = text.locate(#char("\n"), from: at) ?? textEnd
+    }
+  }
+
+  ---
+  Reads past a line break, if there is one here: `\n`, `\r`, or `\r\n`.
+
+  * returns: Whether there was one.
+  ---
+  fn skipBreak() :: Boolean {
+    const c = chars[at]
+
+    if (c == #char("\n")) {
+      at += 1
+      return true
+    } else if (c == #char("\r")) {
+      at += (ahead(1) == #char("\n")) ? 2 : 1
+      return true
+    }
+
+    return false
+  }
+
+  ---
+  Reads past whitespace and comments, noting whether a line break is among
+  them.
+  ---
+  fn skipSpace() :: void {
+    while (true) {
+      const c = chars[at]
+
+      if (BLANKS[c as Symbol]?) {
+        at += 1
+      } else if ((c == #char("\n")) || (c == #char("\r"))) {
+        breakAt      = breakAt ?? at
+        isAfterBreak = true
+        at          += 1
+      } else if ((c == #char("/")) && (ahead(1) == #char("/"))) {
+        skipLine()
+      } else if ((c == #char("/")) && (ahead(1) == #char("*"))) {
+        const ?end = text.locateSeq("*/", from: at + 2)
+
+        if (!end?) {
+          stop("Unterminated block comment.", at)
+        }
+
+        at = end + 2
+      } else {
+        return
+      }
+    }
+  }
+
+  ---
+  Reads the next token, or, for a template, all of them through its first
+  hole's opening or its end.
+  ---
+  fn readToken() :: void {
+    const c = chars[at]
+
+    if (LETTERS[c as Symbol]?) {
+      readWord()
+    } else if (DIGITS[c as Symbol]?) {
+      readNumber()
+    } else if (c == #char("\"")) {
+      const value = readString()
+
+      add(@string, "", value)
+    } else if (c == #char("@")) {
+      readSymbol()
+    } else if (c == #char("`")) {
+      readTemplate()
+    } else if ((c == #char("+")) || (c == #char("-"))) {
+      if ((c == #char("-")) && (runLength(#char("-"), at) >= 3)) {
+        const value = readDocComment()
+
+        add(@docComment, "", value)
+      } else if (!isAfterOperand && isNumberAhead()) {
+        readNumber()
+      } else {
+        readPunctuation()
+      }
+    } else if ((c == #char("#")) && isDigitsFormAhead()) {
+      const token = { :?breakAt, :isAfterBreak, kind: @value, :start, text: "" }
+
+      try {
+        readDigitsForm()
+      } catch (e) {
+        // This is what is wrong only if a value may be here.
+        tokens.add({ ...token, end: at, problem: e.problem })
+      }
+    } else if ((c == #char("}")) && openHole? && (openHole[@depth] == 0)) {
+      const opener = openHole[@opener]
+
+      at += 1
+      add(@punctuation, "}")
+      openHole = ?openHole[@around]
+      readTemplateText(opener)
+    } else {
+      readPunctuation()
+    }
+  }
+
+  ---
+  Reads a token of punctuation.
+  ---
+  fn readPunctuation() :: void {
+    const ?choices = PUNCTUATION[chars[at] as Symbol]
+
+    if (!choices?) {
+      stop(`Unexpected character: $`${visible(chars[at] as String)}$`.`, at)
+    }
+
+    let i = 0
+
+    while ((i < (choices.length - 1)) && !isTextAt(choices[i], at)) {
+      i += 1
+    }
+
+    const text = choices[i]
+
+    at += text.length
+    add(@punctuation, text)
+
+    if (text == "#") {
+      hashEnd = at
+    } else if ((text == ")") || (text == "]") || (text == "}")) {
+      isAfterOperand = true
+    }
+
+    if (openHole? && ((text == "{") || (text == "}"))) {
+      const change = (text == "{") ? 1 : -1
+
+      openHole = { ...openHole, depth: openHole[@depth] + change }
+    }
+  }
+
+  ---
+  Reads past the rest of an unquoted tag, or of a symbol's name, which is
+  written as one is.
+  ---
+  fn skipTag() :: void {
+    skipAll(WORD_CHARS)
+
+    while ((chars[at] == #char(".")) && WORD_CHARS[ahead(1) as Symbol]?) {
+      at += 1
+      skipAll(WORD_CHARS)
+    }
+
+    if (chars[at] == #char("@")) {
+      at += 1
+      skipAll(WORD_CHARS)
+    }
+  }
+
+  ---
+  Reads a word, or a pickle's tag.
+  ---
+  fn readWord() :: void {
+    if (hashEnd == at) {
+      skipTag()
+      add(@tag, textOf(start, at))
+      return
+    }
+
+    skipAll(WORD_CHARS)
+
+    if (chars[at] == #char("@")) {
+      at += 1
+      skipAll(WORD_CHARS)
+      add(@oddWord, textOf(start, at))
+    } else {
+      const isShort = (at - start) <= MAX_IDENTIFIER_LENGTH
+
+      add(isShort ? @word : @oddWord, textOf(start, at))
+    }
+  }
+
+  ---
+  Reads a symbol.
+  ---
+  fn readSymbol() :: void {
+    at += 1
+
+    if (chars[at] == #char("\"")) {
+      const name = readString()
+
+      if (name.length > MAX_SYMBOL_LENGTH) {
+        stop(LONG_SYMBOL, start)
+      }
+
+      add(@symbol, "", name as Symbol)
+      return
+    } else if (!WORD_CHARS[chars[at] as Symbol]?) {
+      stop("Expected an identifier.", at)
+    }
+
+    skipTag()
+
+    const name = textOf(start + 1, at)
+
+    if (!tagShapeOf(name)?) {
+      stop(tagProblem(name, "symbol", `@${name}`), start + 1)
+    }
+
+    add(@symbol, "", name as Symbol)
+  }
+
+  ---
+  Tells whether a number follows the sign which is here.
+
+  * returns: Whether one does.
+  ---
+  fn isNumberAhead() :: Boolean {
+    fn isWord(word :: String) :: Boolean => (
+      isTextAt(word, at + 1) && !WORD_CHARS[ahead(1 + word.length) as Symbol]?)
+
+    return DIGITS[ahead(1) as Symbol]? || isWord("infinity") || isWord("nan")
+  }
+
+  ---
+  Reads past the characters which go on with a number: those of a word, and
+  each `.` which a digit follows.
+  ---
+  fn skipNumberRun() :: void {
+    skipAll(WORD_CHARS)
+
+    while ((chars[at] == #char(".")) && DIGITS[ahead(1) as Symbol]?) {
+      at += 1
+      skipAll(WORD_CHARS)
+    }
+  }
+
+  ---
+  Reads a number, with its sign if it has one.
+  ---
+  fn readNumber() :: void {
+    if (!DIGITS[chars[at] as Symbol]?) {
+      at += 1
+    }
+
+    const isPrefixed = ((chars[at] == #char("0"))
+      && { B: true, X: true, b: true, x: true }[ahead(1) as Symbol]?)
+
+    skipNumberRun()
+
+    // A sign after a decimal number's `e` is its exponent's.
+    const last = chars[at - 1]
+    const sign = chars[at]
+
+    if (!isPrefixed && ((last == #char("e")) || (last == #char("E")))
+        && ((sign == #char("+")) || (sign == #char("-")))) {
+      at += 1
+      skipNumberRun()
+    }
+
+    const text = textOf(start, at)
+    let ?value
+
+    // Where it is not a value but a key, say, it need not be a valid number.
+    try { value = fval1.parse(text) } catch { }
+
+    add(@number, text, ?value)
+  }
+
+  ---
+  Tells whether a `#` begins a `blob` or a `hash`: whether a digit follows it,
+  which nothing else begins with, or the word `base64`.
+
+  * returns: Whether it does.
+  ---
+  fn isDigitsFormAhead() :: Boolean {
+    if (DIGITS[ahead(1) as Symbol]?) {
+      return true
+    }
+
+    const after = ahead(7)
+
+    return (isTextAt("base64", at + 1) && !WORD_CHARS[after as Symbol]?
+      && (after != #char("@"))
+      && !((after == #char(".")) && WORD_CHARS[ahead(8) as Symbol]?))
+  }
+
+  ---
+  Reads a `blob` or a `hash`. This finds its tag and its digits, and leaves
+  their value to `fval1`.
+  ---
+  fn readDigitsForm() :: void {
+    const isHex         = DIGITS[ahead(1) as Symbol]?
+    const wasAfterBreak = isAfterBreak
+    const ?outerBreakAt = breakAt
+
+    at          += 1
+    isAfterBreak = false
+    breakAt      = ?void
+    skipAll(WORD_CHARS)
+
+    const base    = textOf(start + 1, at)
+    const baseEnd = at
+
+    if (isHex && (base != "0x")) {
+      stop(`Invalid tag: $`${base}$`.`, start + 1)
+    }
+
+    skipSpace()
+
+    const ?baseBreakAt = breakAt
+
+    // Adds a token for the form, up to here.
+    fn addForm(kind :: Symbol, value) :: void {
+      tokens.add({
+        :?baseBreakAt, breakAt: ?outerBreakAt, end: at,
+        isAfterBreak: wasAfterBreak, :kind, :start, text: "", :value
+      })
+      isAfterOperand = false
+    }
+
+    if (chars[at] != #char("[")) {
+      at = baseEnd
+      addForm(@wanted, "`[`")
+      return
+    }
+
+    at += 1
+
+    const ?digits = readDigits(isHex, addForm)
+
+    if (!digits?) {
+      return
+    }
+
+    const ?tag = digits[@tag]
+
+    try {
+      const bytes = fval1.parse(`#${base}[${digits[@text]}]`)
+
+      addForm(
+        @value,
+        tag? ? intrinsics.hashFrom(tag as Symbol, bytes) : bytes)
+    } catch (e) {
+      stop(e.problem.payload[@message], digits[@start])
+    }
+
+    isAfterOperand = true
+  }
+
+  ---
+  Reads what is in the brackets of a `blob` or a `hash`, after its `[`, through
+  its `]`.
+
+  * args:
+    * isHex: Whether the digits are hex, or else base64url.
+    * addForm: A function which adds the token of the form, of a kind and with a
+      value, for where something else is wanted.
+  * returns: A record of the `text` of the digits, with nothing between them,
+    and the `start` of the first; and the `tag`, a string, if there is one. It
+    is `void` if something else is wanted.
+  ---
+  fn readDigits(isHex :: Boolean, addForm :: Function) :: ?Record {
+    const name   = isHex ? "hex" : "base64"
+    const pieces = new ListBuilder()
+    let ?first
+    let ?tag
+
+    // Reads past a run of digits, right or wrong ones.
+    fn skipRun() :: void {
+      skipAll(isHex ? WORD_CHARS : BASE64_CHARS)
+
+      // In standard base64, a `/` is a digit where it begins no comment.
+      while (!isHex && (chars[at] == #char("/"))
+          && !{ "*": true, "/": true }[ahead(1) as Symbol]?) {
+        at += 1
+        skipAll(BASE64_CHARS)
+      }
+    }
+
+    skipSpace()
+
+    const leadAt = at
+
+    skipRun()
+
+    const leadEnd = at
+    const isTag   = ((leadEnd != leadAt)
+      && ((chars[at] == #char(".")) || (chars[at] == #char("@"))))
+
+    if (isTag) {
+      skipAll(isHex ? TAG_CHARS : BASE64_TAG_CHARS)
+    }
+
+    const lead = textOf(leadAt, at)
+
+    if ((lead == "") && (chars[at] == #char("\""))) {
+      tag = readString()
+
+      if (tag.length > MAX_SYMBOL_LENGTH) {
+        stop(LONG_SYMBOL, leadAt)
+      }
+
+      skipSpace()
+
+      if (chars[at] != #char(":")) {
+        addForm(@wanted, "`:`")
+        isAfterOperand = true
+        return
+      }
+
+      at += 1
+    } else if ((lead == "") && (chars[at] != #char("]"))) {
+      addForm(@wanted, `${name} digits, a tag, or $`]$``)
+      addPlain("")
+      return
+    } else {
+      skipSpace()
+
+      if ((lead != "") && (chars[at] == #char(":"))) {
+        if (!tagShapeOf(lead)?) {
+          stop(tagProblem(lead, "tag", lead), leadAt)
+        }
+
+        tag = lead
+        at += 1
+      } else {
+        at = leadAt
+      }
+    }
+
+    while (true) {
+      skipSpace()
+
+      if (chars[at] == #char("]")) {
+        at += 1
+        return { start: first ?? at, :?tag, text: joined(pieces.build()) }
+      }
+
+      const from = at
+
+      skipRun()
+
+      const run = textOf(from, at)
+
+      if ((run == "") || (isTag && (from == leadAt))) {
+        at = from
+        addForm(@wanted, `${name} digits or $`]$``)
+        addPlain((isTag && (from == leadAt)) ? lead : "")
+        return
+      } else if (isHex && !isAllOf(run, HEX_DIGITS)) {
+        stop(`Invalid hex digits: $`${run}$`.`, from)
+      }
+
+      first = first ?? from
+      pieces.add(run)
+    }
+  }
+
+  ---
+  Adds a token which is where digits may be, and is not digits, if it is not one
+  which it would be anywhere else.
+
+  * args:
+    * run: The text of it, if it is a run of the characters of a tag, or else
+      the empty string.
+  ---
+  fn addPlain(run :: String) :: void {
+    const c     = chars[at]
+    const plain = ((run != "")
+      ? run
+      : PLAIN_PUNCTUATION[c as Symbol]? ? (c as String) : "")
+
+    start = at
+    at   += plain.length
+
+    if (plain != "") {
+      add(@punctuation, plain)
+    }
+  }
+
+  ---
+  Reads what a `\` begins.
+
+  * returns: The text which it stands for.
+  ---
+  fn readEscape() :: String {
+    const from     = at
+    const ?escaped = ESCAPES[ahead(1) as Symbol]
+
+    if (escaped?) {
+      at += 2
+      return escaped
+    } else if (ahead(1) != #char("u")) {
+      stop(`Invalid escape: $`\\${visible(ahead(1) as String)}$`.`, from)
+    } else if (ahead(2) != #char("{")) {
+      stop("Expected `{` after `\\u`.", from)
+    }
+
+    at += 3
+
+    while (HEX_DIGITS[chars[at] as Symbol]? || (chars[at] == #char(","))
+        || (chars[at] == #char(" "))) {
+      at += 1
+    }
+
+    if (chars[at] != #char("}")) {
+      stop("Invalid `\\u{...}` escape.", from)
+    }
+
+    at += 1
+
+    try {
+      return fval1.parse(`"${textOf(from, at)}"`)
+    } catch (e) {
+      stop(e.problem.payload[@message], from)
+    }
+  }
+
+  ---
+  Reads a string of either form.
+
+  * returns: The string.
+  ---
+  fn readString() :: String {
+    const count = runLength(#char("\""), at)
+
+    if (count == 2) {
+      at += 2
+      return ""
+    } else if (count >= 3) {
+      return readMultiLineString(count)
+    }
+
+    at += 1
+
+    // Most strings have no escape.
+    let text = readTo(STRING_STOPS)
+
+    while ((chars[at] == #char("\\")) && !isLineEnd(at + 1)) {
+      const escaped = readEscape()
+
+      text = `${text}${escaped}${readTo(STRING_STOPS)}`
+    }
+
+    if (chars[at] != #char("\"")) {
+      failInString()
+    }
+
+    at += 1
+    return text
+  }
+
+  ---
+  Stops at a character which may not be in a string.
+  ---
+  fn failInString() :: void {
+    const c = chars[at]
+
+    if (isLineEnd(at) || (c == #char("\\"))) {
+      stop("Unterminated string.", at)
+    }
+
+    stop(
+      `Control character $`${
+        visible(c as String)}$` in a string must be escaped.`,
+      at)
+  }
+
+  ---
+  Looks at what begins a line of a text of many lines: its indentation, and
+  then, if it is there, a run of the character which the text's closing run is
+  of. Nothing is read past.
+
+  * args:
+    * mark: The character.
+  * returns: A record of the `indentation`; whether a `-` is before the run,
+    `hasDash`; where the `-` or the run is, `start`; the run's `length`, which
+    is `0` for none; and its `end`.
+  ---
+  fn lineLead(mark :: Char) :: Record {
+    let from = at
+
+    while (BLANKS[chars[from] as Symbol]?) {
+      from += 1
+    }
+
+    const hasDash = ((mark != #char("-")) && (chars[from] == #char("-"))
+      && (chars[from + 1] == mark))
+    const runAt   = hasDash ? from + 1 : from
+    const length  = runLength(mark, runAt)
+
+    return {
+      end:         runAt + length,
+      :hasDash,
+      indentation: textOf(at, from),
+      :length,
+      start:       from
+    }
+  }
+
+  ---
+  Reads the line which closes a text of many lines, if it is what is here.
+
+  * args:
+    * kind: What kind of text it is: `STRING_LINES`, or one like it.
+    * count: How many of its marks there are in its opening run.
+  * returns: If the line closes the text, what `lineLead()` gives for it.
+  ---
+  fn readClose(kind :: Record, count :: Int) :: ?Record {
+    const lead   = lineLead(kind[@mark])
+    const length = lead[@length]
+
+    if (length > count) {
+      const dash = lead[@hasDash] ? "`-` and " : ""
+
+      stop(
+        `Cannot begin a line of a ${kind[@what]} with ${dash}${length} ${
+          kind[@marks]}; the ${kind[@name]} opens with ${count}.`,
+        lead[@start])
+    } else if (length == count) {
+      at = lead[@end]
+      return lead
+    }
+  }
+
+  ---
+  Finds the indentation of the line which closes a text of many lines, which
+  starts here. Nothing is read past.
+
+  * args:
+    * mark: The character which the closing run is made of.
+    * count: How many of them there are in it.
+  * returns: The indentation; or `void` if a line begins with too long a run
+    before one closes the text, or none does.
+  ---
+  fn closingIndentation(mark :: Char, count :: Int) :: ?String {
+    const from = at
+
+    while (true) {
+      const lead = lineLead(mark)
+
+      if (lead[@length] >= count) {
+        at = from
+        return ?((lead[@length] == count) ? lead[@indentation] : void)
+      }
+
+      skipLine()
+
+      if (!skipBreak()) {
+        at = from
+        return
+      }
+    }
+  }
+
+  ---
+  Reads past the indentation of a line of a text of many lines, or all of the
+  line's blanks if it has nothing else.
+
+  * args:
+    * indentation: The indentation.
+    * kind: What kind of text it is, as `readClose()` takes it.
+  ---
+  fn skipIndentation(indentation :: String, kind :: Record) :: void {
+    const from = at
+    const end  = at + indentation.length
+
+    if (isTextAt(indentation, at)) {
+      at = end
+      return
+    }
+
+    skipAll(BLANKS)
+
+    if ((chars[at] != #char("\n")) && (chars[at] != #char("\r"))) {
+      stop(
+        `A line of a ${kind[@what]} must match the indentation of its closing ${
+          kind[@marks]}.`,
+        from)
+    }
+  }
+
+  ---
+  Reads a multi-line string.
+
+  * args:
+    * count: How many quotes open it.
+  * returns: The string.
+  ---
+  fn readMultiLineString(count :: Int) :: String {
+    at += count
+
+    if (at == textEnd) {
+      stop("Unterminated string.", at)
+    } else if (!skipBreak()) {
+      stop(
+        """
+          Expected a line break after the opening quotes of a multi-line string.
+          -""",
+        at)
+    }
+
+    const ?indentation = closingIndentation(#char("\""), count)
+    const pieces       = new ListBuilder()
+    let hasLines       = false
+
+    // Whether the last line's newline is still to be added, which it is not
+    // where a `\` or a `-` takes it off.
+    let owesNewline = false
+
+    while (true) {
+      const ?close = readClose(STRING_LINES, count)
+
+      if (close?) {
+        if (close[@hasDash] && !hasLines) {
+          stop("Cannot use `-` to end a multi-line string with no lines.",
+            close[@start])
+        } else if (close[@hasDash] && !owesNewline) {
+          stop(
+            """
+              Cannot use `-` to end a multi-line string whose last line ends \
+              with `\\`.
+              -""",
+            close[@start])
+        } else if (owesNewline && !close[@hasDash]) {
+          pieces.add("\n")
+        }
+
+        return joined(pieces.build())
+      }
+
+      if (owesNewline) {
+        pieces.add("\n")
+      }
+
+      if (indentation?) {
+        skipIndentation(indentation, STRING_LINES)
+      }
+
+      hasLines    = true
+      owesNewline = readStringLine(pieces)
+    }
+  }
+
+  ---
+  Reads the rest of a line of a multi-line string, through its line break.
+
+  * args:
+    * pieces: The builder to add the text to.
+  * returns: Whether the line has a newline: whether no `\` ends it.
+  ---
+  fn readStringLine(pieces :: ListBuilder) :: Boolean {
+    while (true) {
+      pieces.add(readTo(STRING_LINE_STOPS))
+
+      if (skipBreak()) {
+        return true
+      } else if ((chars[at] != #char("\\")) || (at == (textEnd - 1))) {
+        failInString()
+      } else if (!isLineEnd(at + 1)) {
+        pieces.add(readEscape())
+      } else {
+        at += 1
+        skipBreak()
+        return false
+      }
+    }
+  }
+
+  ---
+  Reads a doc comment.
+
+  * returns: What its token has as its value.
+  ---
+  fn readDocComment() :: Record {
+    const count = runLength(#char("-"), at)
+
+    at += count
+
+    if (at == textEnd) {
+      stop("Unterminated doc comment.", at)
+    } else if (!skipBreak()) {
+      stop(
+        "Expected a line break after the opening dashes of a doc comment.", at)
+    }
+
+    const ?indentation = closingIndentation(#char("-"), count)
+    const lines        = new ListBuilder()
+    const pieces       = new ListBuilder()
+
+    while (!readClose(DOC_LINES, count)?) {
+      if (indentation?) {
+        skipIndentation(indentation, DOC_LINES)
+      }
+
+      lines.add(at)
+      pieces.add(readTo(CONTROLS))
+      pieces.add("\n")
+
+      if (at == textEnd) {
+        stop("Unterminated doc comment.", at)
+      } else if (!skipBreak()) {
+        stop(
+          `Cannot have control character $`${
+            visible(chars[at] as String)}$` in a doc comment.`,
+          at)
+      }
+    }
+
+    return {
+      ...gapAfter(), lines: lines.build(), text: joined(pieces.build())
+    }
+  }
+
+  ---
+  Looks at what is after a doc comment, which ends here.
+
+  * returns: What its token's value says of it.
+  ---
+  fn gapAfter() :: Record {
+    const from = at
+    let breaks = 0
+
+    skipAll(BLANKS)
+
+    while (skipBreak()) {
+      breaks += 1
+      skipAll(BLANKS)
+    }
+
+    const c   = chars[at]
+    const gap = {
+      isApart:       breaks >= 2,
+      isInterrupted: ((c == #char("/"))
+        && ((ahead(1) == #char("/")) || (ahead(1) == #char("*")))),
+      isLast:        at == textEnd
+    }
+
+    at = from
+    return gap
+  }
+
+  ---
+  Reads a template through its first hole's opening, or its end.
+  ---
+  fn readTemplate() :: void {
+    const count = runLength(#char("`"), at)
+
+    if (count == 2) {
+      at += 2
+      add(@templateOpen, "``")
+      isAfterBreak = false
+      start        = at
+      add(@templateText, "", "")
+      add(@templateClose, "")
+      return
+    }
+
+    at += count
+
+    if (count == 1) {
+      add(@templateOpen, "`")
+      readTemplateText({ isMultiLine: false, marker: 0 })
+      return
+    }
+
+    const marker = runLength(#char("$"), at)
+
+    at += marker
+
+    if (marker == 1) {
+      stop("A declared hole marker must be two or more `$`.", at - 1)
+    } else if (at == textEnd) {
+      stop("Unterminated template.", at)
+    } else if (!skipBreak()) {
+      stop(
+        """
+          Expected a line break after the opening backticks of a multi-line \
+          template.
+          -""",
+        at)
+    }
+
+    add(@templateOpen, textOf(start, start + count))
+    readTemplateText({
+      :count, isAtLineStart: true, isMultiLine: true, lines: new ListBuilder(),
+      :marker
+    })
+  }
+
+  ---
+  Reads a template's text, through the next hole's opening or the template's
+  end.
+
+  * args:
+    * opener: What the template's opening says: whether it `isMultiLine`; how
+      many `$` its hole `marker` has, `0` for the default one; and, if it is
+      multi-line, the `count` of its backticks, whether its text
+      `isAtLineStart` here, and a builder of where its `lines` start.
+  ---
+  fn readTemplateText(opener :: Record) :: void {
+    const isMultiLine = opener[@isMultiLine]
+    const stops       = isMultiLine ? TEMPLATE_LINE_STOPS : TEMPLATE_STOPS
+    const pieces      = new ListBuilder()
+    let isAtLineStart = opener[@isAtLineStart] ?? false
+
+    isAfterBreak = false
+    start        = at
+
+    while (true) {
+      if (isAtLineStart) {
+        const from   = at
+        const ?close = readClose(TEMPLATE_LINES, opener[@count])
+
+        if (close?) {
+          const end = at
+
+          at = from
+          add(@templateText, "", joined(pieces.build()))
+          at    = end
+          start = from
+          add(@templateClose, "", {
+            hasDash:     close[@hasDash],
+            indentation: close[@indentation],
+            lines:       opener[@lines].build()
+          })
+          return
+        }
+
+        opener[@lines].add(from)
+        isAtLineStart = false
+      }
+
+      pieces.add(readTo(stops))
+
+      const c = chars[at]
+
+      if (c == #char("$")) {
+        const ?found = readDollars(opener[@marker], pieces)
+
+        if (found?) {
+          const end = at
+
+          at = found[@start]
+          add(@templateText, "", joined(pieces.build()))
+          at    = end
+          start = found[@start]
+          add(@holeOpen, "", ?found[@name])
+          openHole = {
+            around: ?openHole,
+            depth:  0,
+            opener: { ...opener, isAtLineStart: false }
+          }
+          return
+        }
+      } else if (c == #char("`")) {
+        add(@templateText, "", joined(pieces.build()))
+        start = at
+        at += 1
+        add(@templateClose, "")
+        return
+      } else if ((c == #char("\\")) && isLineEnd(at + 1)) {
+        at += 1
+
+        if (!isMultiLine || (at == textEnd)) {
+          stop("Unterminated template.", at)
+        }
+
+        pieces.add("\\")
+      } else if (c == #char("\\")) {
+        // The text has the escape as it is written.
+        const from = at
+
+        readEscape()
+        pieces.add(textOf(from, at))
+      } else if (isMultiLine && skipBreak()) {
+        pieces.add("\n")
+        isAtLineStart = true
+      } else if (isLineEnd(at)) {
+        stop("Unterminated template.", at)
+      } else {
+        stop(
+          `Control character $`${
+            visible(c as String)}$` cannot appear in a template.`,
+          at)
+      }
+    }
+  }
+
+  ---
+  Reads what a run of `$` in a template begins: the opening of a hole, through
+  its `{`, or text.
+
+  * args:
+    * marker: How many `$` the hole marker has, `0` for the default one.
+    * pieces: The builder to add the text to.
+  * returns: If a hole opens, a record of where it does, `start`, and the
+    `name` of its directive, if it has one.
+  ---
+  fn readDollars(marker :: Int, pieces :: ListBuilder) :: ?Record {
+    const isDefault = marker == 0
+
+    if (isDefault && ((ahead(1) == #char("$")) || (ahead(1) == #char("`")))) {
+      pieces.add(ahead(1) as String)
+      at += 2
+      return
+    }
+
+    // With a declared marker, the last of the run's `$` are the marker.
+    const length = isDefault ? 1 : runLength(#char("$"), at)
+    const extra  = length - (isDefault ? 1 : marker)
+    const from   = at
+
+    at += length
+
+    if (extra >= 0) {
+      const nameAt = at
+
+      if (!isDefault && (chars[at] == #char("`"))) {
+        at += 1
+        pieces.add(textOf(from, from + extra))
+        pieces.add("`")
+        return
+      } else if (LETTERS[chars[at] as Symbol]?) {
+        skipAll(WORD_CHARS)
+      }
+
+      if (chars[at] == #char("{")) {
+        const name = textOf(nameAt, at)
+
+        at += 1
+        pieces.add(textOf(from, from + extra))
+        return { name: ?((name == "") ? void : name), start: from + extra }
+      }
+
+      at = nameAt
+    }
+
+    pieces.add(textOf(from, at))
+  }
+}

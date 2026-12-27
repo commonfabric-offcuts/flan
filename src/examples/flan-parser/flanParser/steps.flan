@@ -1,0 +1,42 @@
+---
+What there is to do in place of recursion, for the checks which go through a
+program's statements by the ways through them.
+---
+
+---
+What there is to do, in steps, each of which may put more of them before the
+rest. With it, what would be recursion is not, since a program can count on only
+so many calls within calls.
+---
+export class Steps {
+  // What is next: a record of the `step`, a function, and of what is `after` it,
+  // likewise.
+  let ?todo
+
+  ---
+  Puts what is to be done next before the rest.
+
+  * args:
+    * steps: Functions of no arguments, in order.
+  ---
+  public doNext(steps :: Array) :: void {
+    let i = steps.length
+
+    while (i != 0) {
+      i   -= 1
+      todo = { after: ?todo, step: steps[i] }
+    }
+  }
+
+  ---
+  Does all that there is to do.
+  ---
+  public run() :: void {
+    while (todo?) {
+      const step = todo[@step]
+
+      todo = ?todo[@after]
+      step()
+    }
+  }
+}

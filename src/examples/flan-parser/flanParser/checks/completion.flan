@@ -1,0 +1,539 @@
+---
+Which statements of a program can complete normally, and the checks which go by
+that.
+---
+
+import { isLiteral, madeName } from project:flanParser.nodes
+import { stop } from project:flanParser.problems
+import { partsOf, startOf, walk } from project:flanParser.scopes
+import { EMIT_NAME, LOOP_CONTINUE } from project:flanParser.specialNames
+import { Steps } from project:flanParser.steps
+
+---
+Tells whether a function's body never comes to its end, as a `throw` which
+always runs is in it.
+
+* args:
+  * body: The body's node, a `Block`.
+* returns: Whether that is so.
+---
+export fn alwaysExits(body :: Pickle) :: Boolean {
+  // Each kind of node with others in it exits if any of some lists of them all
+  // do. So this is a list of lists, of which it is enough that one be done.
+  let waiting = [[body]]
+
+  while (waiting.length != 0) {
+    const goals = waiting[waiting.length - 1]
+
+    waiting = waiting[..!waiting.length - 1]
+
+    if (goals.length == 0) {
+      return true
+    }
+
+    const node    = goals[0]
+    const rest    = goals[1..]
+    const payload = node.payload
+    const tag     = node.tag
+    let ways      = []
+
+    if (tag == @core.flan.ast.Throw@1) {
+      ways = [[]]
+    } else if ((tag == @core.flan.ast.Block@1) && !payload[@breakerName]?) {
+      ways = [
+        ...(payload[@vars] ?? []), ...payload[@statements],
+        ?payload[@result]
+      ].map(fn (-, inner) => [
+        ({
+          core.flan.ast.VarDef@1: true, core.flan.ast.VarSet@1: true
+        }[inner.tag]? ? inner.payload[@expr] : inner)
+      ])
+    } else if ((tag == @core.flan.ast.If@1) && payload[@else]?) {
+      ways = [[payload[@then], payload[@else]]]
+    } else if (tag == @core.flan.ast.Try@1) {
+      ways = [
+        [payload[@body], ?payload[@handler]],
+        ?(payload[@finally]? ? [payload[@finally]] : void)
+      ]
+    }
+
+    waiting = [...waiting, ...ways.map(fn (-, way) => [...way, ...rest])]
+  }
+
+  return false
+}
+
+---
+Finds which statements of a program can complete normally: that is, after which
+of them the next one can run. It goes by the form of the code.
+
+A `throw`, a `return`, a `break`, and a `continue` can't complete normally; nor
+can an `if` neither of whose blocks can; nor a `try` whose `finally` can't, or
+whose block can't, nor its handler's if it has one; nor a block with a statement
+which can't, unless something in it can escape to its end; nor a `while (true)`
+which nothing in it can escape from. Any other statement can, whatever is in it.
+---
+export class Completion {
+  // The program's node.
+  const program :: Pickle
+
+  // The references which are to blocks' breakers, as the keys of a record, once
+  // they are needed.
+  let ?breakerRefs
+
+  // Whether what was visited last can complete normally.
+  let completes = true
+
+  // What the breakers are for whose blocks' ends something in what is being
+  // visited can escape to, by their names; and those of them which it can hold
+  // on to, and call later.
+  let escapes = {}
+  let held    = {}
+
+  // The first in the text of the unreachable statements which it has so far, if
+  // it has any: a record of where it `start`s; and, if it is an expression which
+  // is not its block's result, where the statement `before` it starts.
+  let ?unreachable
+
+  // What there is to do to visit it.
+  const steps = new Steps()
+
+  ---
+  * args:
+    * program: The program's node.
+  ---
+  constructor(program) {}
+
+  ---
+  Tells whether a statement can complete normally.
+
+  * args:
+    * node: The statement's node.
+  * returns: Whether it can.
+  ---
+  public canComplete(node :: Pickle) :: Boolean {
+    find(node)
+    return completes
+  }
+
+  ---
+  Tells whether something in a node can escape to the end of the block around it
+  which binds a breaker.
+
+  * args:
+    * node: The node.
+    * name: The breaker's name.
+  * returns: Whether something can.
+  ---
+  public canEscapeTo(node :: Pickle, name :: Symbol) :: Boolean {
+    find(node)
+    return escapes[name]?
+  }
+
+  ---
+  Finds the first unreachable statement in the program's text: one after one in
+  its block which can't complete normally. A block's result counts as one of its
+  statements.
+
+  * returns: A record of where it `start`s, if there is one; and, if it is an
+    expression which is not its block's result, where the statement `before` it
+    starts.
+  ---
+  public firstUnreachable() :: ?Record {
+    unreachable = ?void
+    find(program)
+    return ?unreachable
+  }
+
+  ---
+  Finds whether a node can complete normally, and what it can escape to.
+
+  * args:
+    * node: The node.
+  ---
+  fn find(node :: Pickle) :: void {
+    escapes = {}
+    held    = {}
+    visit(node)
+    steps.run()
+  }
+
+  ---
+  Begins the visit of a node, the rest of which is in steps.
+
+  * args:
+    * node: The node.
+  ---
+  fn visit(node :: Pickle) :: void {
+    const tag      = node.tag
+    const payload  = node.payload
+    const ?emitted = emittedOf(node)
+
+    if (emitted?) {
+      visit(emitted)
+      return
+    }
+
+    // Visits what is in the node, which can complete normally or not whatever
+    // that can.
+    fn visitParts(canComplete :: Boolean) :: void {
+      visitAll(
+        partsOf({ :node, scope: {} }).map(fn (-, item) => item[@node]),
+        canComplete)
+    }
+
+    completes = true
+
+    if (tag == @core.flan.ast.Block@1) {
+      visitBlock(payload)
+    } else if (tag == @core.flan.ast.If@1) {
+      let thenCompletes = true
+
+      steps.doNext([
+        fn () { visit(payload[@test]) },
+        fn () { visit(payload[@then]) },
+        fn () {
+          thenCompletes = completes || !payload[@else]?
+        },
+        ?(payload[@else]? ? (fn () { visit(payload[@else]) }) : void),
+        fn () { completes = thenCompletes || completes }
+      ])
+    } else if (tag == @core.flan.ast.Loop@1) {
+      const ?endless = endlessBlockOf(payload[@expr])
+
+      steps.doNext([
+        fn () { visit(endless ?? payload[@expr]) },
+        fn () {
+          escapes   = escapes.without(LOOP_CONTINUE)
+          held      = held.without(LOOP_CONTINUE)
+          completes = false
+        }
+      ])
+    } else if (tag == @core.flan.ast.Try@1) {
+      visitTry(payload)
+    } else if (tag == @core.flan.ast.Throw@1) {
+      visitParts(false)
+    } else if ((tag == @core.flan.ast.Call@1) && isEscape(payload)) {
+      escapes = { ...escapes, (payload[@target].payload[@name]): true }
+      steps.doNext([
+        fn () { visit(payload[@message]) }, fn () { completes = false }
+      ])
+    } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(node)) {
+      escapes = { ...escapes, (payload[@name]): true }
+      held    = { ...held, (payload[@name]): true }
+    } else if ((tag == @core.flan.ast.Class@1)
+        || (tag == @core.flan.ast.Function@1)) {
+      // Its code runs later, if it does.
+      visitApart(fn () { visitParts(true) }, fn () { held = escapes })
+    } else {
+      visitParts(true)
+    }
+  }
+
+  ---
+  Visits some nodes, for what they escape to.
+
+  * args:
+    * nodes: The nodes.
+    * canComplete: Whether what they are in can complete normally.
+  ---
+  fn visitAll(nodes :: Array, canComplete :: Boolean) :: void {
+    steps.doNext([
+      ...nodes.map(fn (-, node) => fn () { visit(node) }),
+      fn () { completes = canComplete }
+    ])
+  }
+
+  ---
+  Visits something with nothing noted so far of what is escaped to, and then
+  puts that back, with what is noted.
+
+  * args:
+    * begin: What begins the visit.
+    * end: What is done at its end, to change what is noted.
+  ---
+  fn visitApart(begin :: Function, end :: Function) :: void {
+    const outerEscapes = escapes
+    const outerHeld    = held
+
+    escapes = {}
+    held    = {}
+    steps.doNext([
+      begin,
+      end,
+      fn () {
+        escapes = { ...outerEscapes, ...escapes }
+        held    = { ...outerHeld, ...held }
+      }
+    ])
+  }
+
+  ---
+  Begins the visit of a block.
+
+  * args:
+    * payload: Its node's payload.
+  ---
+  fn visitBlock(payload :: Record) :: void {
+    const ?name      = payload[@breakerName]
+    const statements = payload[@statements]
+    const all        = [...statements, ?payload[@result]]
+    let isPast       = true
+
+    fn begin() :: void {
+      steps.doNext([
+        fn () {
+          visitAll(
+            [...(payload[@vars] ?? []), ...(payload[@funcs] ?? [])], true)
+        },
+        ...[].concat(...all.map(
+          fn (i, node) => [
+            fn () {
+              if (!isPast) {
+                noteUnreachable(node, ?((i < statements.length)
+                  ? startOf(all[i - 1])
+                  : void))
+              }
+
+              visit(node)
+            },
+            fn () { isPast = isPast && completes }
+          ])),
+        fn () { completes = isPast }
+      ])
+    }
+
+    if (!name?) {
+      begin()
+      return
+    }
+
+    visitApart(begin, fn () {
+      completes = isPast || escapes[name]?
+      escapes   = escapes.without(name)
+      held      = held.without(name)
+    })
+  }
+
+  ---
+  Notes an unreachable statement, if it comes before any other found.
+
+  * args:
+    * node: The statement's node.
+    * before: Where the statement before it starts, but for a block's result.
+  ---
+  fn noteUnreachable(node :: Pickle, before :: ?Int) :: void {
+    const ?start = startOf(node)
+
+    if (start? && (!unreachable? || (start < unreachable[@start]))) {
+      // A definition after a statement begins a block, which starts where it does.
+      const payload      = node.payload
+      const isBlock      = node.tag == @core.flan.ast.Block@1
+      const ?definition  = (isBlock
+        ? [...(payload[@vars] ?? []), ...(payload[@funcs] ?? [])][0]
+        : void)
+      const isDefinition = ((definition?
+        && ((startOf(definition) ?? -1) == start))
+        || (node.tag == @core.flan.ast.VarSet@1))
+
+      unreachable = { before: ?(isDefinition ? void : before), :start }
+    }
+  }
+
+  ---
+  Gets the statement whose value a call emits, if it is one which the parser
+  makes of a statement of a top-level program.
+
+  * args:
+    * node: The node.
+  * returns: The statement's node, or `void` if it is anything else.
+  ---
+  fn emittedOf(node :: Pickle) :: ?Pickle {
+    const payload = node.payload
+
+    if ((node.tag != @core.flan.ast.Call@1)
+        || (payload[@target].tag != @core.flan.ast.VarRef@1)
+        || (payload[@target].payload[@name].string != EMIT_NAME)
+        || (payload[@message].tag != @core.flan.ast.Call@1)) {
+      return
+    }
+
+    // The arguments are an array which is made of the statement's value, by a
+    // block which declares a variable with that value.
+    const made  = payload[@message].payload[@message].payload[@args]
+    const ?args = made[1]
+
+    if (args? && (args.tag == @core.flan.ast.Block@1)
+        && args.payload[@vars]?) {
+      return args.payload[@vars][0].payload[@expr]
+    }
+  }
+
+  ---
+  Begins the visit of a `try`.
+
+  * args:
+    * payload: Its node's payload.
+  ---
+  fn visitTry(payload :: Record) :: void {
+    let isBodyPast = true
+
+    fn visitRest() :: void {
+      steps.doNext([
+        fn () { visit(payload[@body]) },
+        fn () {
+          isBodyPast = completes
+          completes  = false
+        },
+        ?(payload[@handler]? ? (fn () { visit(payload[@handler]) }) : void),
+        fn () { completes = isBodyPast || completes }
+      ])
+    }
+
+    if (!payload[@finally]?) {
+      visitRest()
+      return
+    }
+
+    steps.doNext([
+      fn () { visit(payload[@finally]) },
+      fn () {
+        if (completes) {
+          visitRest()
+        } else {
+          // No escape gets past the `finally` as it is made.
+          visitApart(visitRest, fn () {
+            escapes   = held
+            completes = false
+          })
+        }
+      }
+    ])
+  }
+
+  ---
+  Gets the block of a `while (true)`, whose loop does not end by its test.
+
+  * args:
+    * inner: The node of what the loop repeats.
+  * returns: The block's node, or `void` if it is any other loop.
+  ---
+  fn endlessBlockOf(inner :: Pickle) :: ?Pickle {
+    // Only a `while` has a loop in the text.
+    const branches = inner.payload[@statements][0].payload
+    const test     = branches[@test]
+
+    return ?((isLiteral(test) && (test.payload[@value] :==: true))
+      ? branches[@then]
+      : void)
+  }
+
+  ---
+  Tells whether a call is an escape: a call of a breaker's `break`.
+
+  * args:
+    * payload: The call's node's payload.
+  * returns: Whether it is.
+  ---
+  fn isEscape(payload :: Record) :: Boolean {
+    const target  = payload[@target]
+    const message = payload[@message]
+    const ?name   = ((message.tag == @core.flan.ast.Message@1)
+      ? message.payload[@name]
+      : madeName(message))
+
+    return (name? && (name == @break) && (target.tag == @core.flan.ast.VarRef@1)
+      && isBreaker(target))
+  }
+
+  ---
+  Tells whether a reference is to a block's breaker.
+
+  * args:
+    * ref: The reference's node.
+  * returns: Whether it is.
+  ---
+  fn isBreaker(ref :: Pickle) :: Boolean {
+    const name   = ref.payload[@name]
+    const ?start = startOf(ref)
+
+    if (!name.string.startsWithSeq("break ")) {
+      return false
+    } else if (!start?) {
+      // It is the one which the parser makes to end a `while` by its test.
+      return true
+    } else if (!breakerRefs?) {
+      breakerRefs = findBreakerRefs()
+    }
+
+    return breakerRefs[refKey(name, start)]?
+  }
+
+  ---
+  Finds the references which are to blocks' breakers.
+
+  * returns: A record with a key for each, as `refKey()` makes it.
+  ---
+  fn findBreakerRefs() :: Record {
+    let found = {}
+
+    walk({ node: program, scope: {} }, fn (item) {
+      const node = item[@node]
+
+      if (node.tag == @core.flan.ast.VarRef@1) {
+        const name   = node.payload[@name]
+        const ?start = startOf(node)
+
+        if (start? && ((item[@scope][name] ?? true) :==: @breaker)) {
+          found = { ...found, (refKey(name, start)): true }
+        }
+      }
+
+      return partsOf(item)
+    })
+
+    return found
+  }
+
+  ---
+  Makes the key which stands for a reference in a record.
+
+  * args:
+    * name: The name it has.
+    * start: Where it starts.
+  * returns: The key.
+  ---
+  fn refKey(name :: Symbol, start :: Int) :: Symbol => (
+    `${start} ${name.string}` as Symbol)
+}
+
+---
+Checks that no statement of a program is after one in its block which cannot
+complete normally, so that it could never run.
+
+* args:
+  * program: The program's node.
+  * lineEnded: The text of each `return` and `break` which a line break ended, so
+    that it has no value, with where it starts as its key.
+---
+export fn checkUnreachable(program :: Pickle, lineEnded :: Record) :: void {
+  const ?found = new Completion(program).firstUnreachable()
+
+  if (!found?) {
+    return
+  }
+
+  const ?before = found[@before]
+  const ?form   = before? ? lineEnded[`${before}`] : void
+
+  stop(
+    (form?
+      ? ```
+        Unreachable statement: a value for the `${form}` before it must begin \
+        on the same line as that `${form}`.
+        -```
+      : """
+        Unreachable statement: the statement before it cannot complete normally.
+        -"""),
+    found[@start])
+}

@@ -1,0 +1,784 @@
+---
+The check of what a class's constructor assigns.
+---
+
+import { ListBuilder } from project:flanParser.lists
+import { guardsOf } from project:flanParser.nodes
+import { RETURN_REFUSALS, shownName, stop } from project:flanParser.problems
+import { partsOf, startOf, walk, withNames } from project:flanParser.scopes
+import {
+  ANONYMOUS_NAME, CLASS_NAME, RETURN_BREAKER, THIS_NAME
+} from project:flanParser.specialNames
+import { Steps } from project:flanParser.steps
+import { Completion } from this:completion
+
+---
+Checks what the constructor of one side of a class assigns: each of the side's
+variables, on every way through it, and only once if it is a `const`; and that
+it uses none before that. The order is that in which it runs.
+---
+export class AssignmentChecker {
+  // The class's payload, where it starts, and which side this is of; and what
+  // gives where the name is which a declaration declares.
+  const own       :: Record
+  const start     :: Int
+  const isStatic  :: Boolean
+  const nameAfter :: Function
+
+  // The analysis of which statements of the program can complete normally.
+  const completion :: Completion
+
+  // The side's variables and member classes, in order, and the payload of each
+  // by its name.
+  let vars       = []
+  let varsByName = {}
+
+  // The words for what may be used only once every variable is assigned, by
+  // name.
+  let helperWords = {}
+
+  // What is assigned by now: on every path to here (`assigned`), on some path
+  // (`maybe`), and anywhere before here in the text (`ever`). Each is a record
+  // with the names as its keys, and with `superCalled` for the superclass's
+  // constructor. Then there are the names of the variables whose guards are
+  // found, and whether no path comes to here.
+  let assigned = {}
+  let maybe    = {}
+  let ever     = {}
+  let guarded  = {}
+  let isDone   = false
+
+  // In a block which the constructor's `return`s end, what is so at those which
+  // are before here: a record of what is `assigned` and `maybe`, and that it
+  // `isDone` if there are none.
+  let ?exits
+
+  // What stands for the superclass's constructor among those names: one which
+  // none of the variables has.
+  let superCalled = @"super(...)"
+
+  // What there is to do.
+  const steps = new Steps()
+
+  ---
+  * args:
+    * own: The payload of the class's node.
+    * start: Where the class starts.
+    * isStatic: Whether it is the static side.
+    * nameAfter: A function which gives where the name is which is declared by
+      what starts at a position.
+    * completion: The analysis of which statements of the program can complete normally.
+  ---
+  constructor(own, start, isStatic, nameAfter, completion) {}
+
+  ---
+  Checks the constructor.
+  ---
+  public check() :: void {
+    const maker  = own[isStatic ? @staticConstructor : @instanceConstructor]
+    const here   = startOf(maker, start)
+    const args   = maker.payload[@args]
+    const word   = isStatic ? "static " : ""
+    let locals   = {}
+
+    vars = own[isStatic ? @staticVars : @instanceVars] ?? [];
+
+    (own[isStatic ? @staticFuncs : @instanceFuncs] ?? []).forEach(
+      fn (-, node) {
+        helperWords = {
+          ...helperWords, (node.payload[@name]): `${word}helper function`
+        }
+      })
+    vars.forEach(fn (-, var) {
+      const payload = var.payload
+
+      varsByName = { ...varsByName, (payload[@name]): payload }
+
+      if (payload[@memberClass]?) {
+        helperWords = {
+          ...helperWords, (payload[@name]): `${word}member class`
+        }
+      }
+    })
+
+    while (varsByName[superCalled]?) {
+      superCalled = `${superCalled.string} again` as Symbol
+    }
+
+    args.forEach(fn (-, arg) {
+      const ?name  = arg.payload[@name]
+      const ?guard = arg.payload[@guard]
+
+      if (guard?) {
+        checkUses(guard, {}, startOf(arg, here))
+      }
+
+      if (name?) {
+        checkNotVariable(name, startOf(arg, here))
+        locals = { ...locals, (name): true }
+      }
+    })
+
+    steps.doNext([...stepsOf(maker, locals, here), fn () { finish(here) }])
+    steps.run()
+  }
+
+  ---
+  Gets what the constructor does, in order, with the guards of the variables
+  found as each comes to be declared.
+
+  * args:
+    * maker: The constructor's node.
+    * locals: What is bound in its body.
+    * here: Where it starts.
+  * returns: The steps, functions of no arguments.
+  ---
+  fn stepsOf(maker :: Pickle, locals :: Record, here :: Int) :: Array {
+    const expr   = maker.payload[@expr]
+    const guards = (isStatic
+      ? [].concat(...[
+        ...(own[@staticMethods] ?? []), ...(own[@staticFuncs] ?? [])
+      ].map(fn (-, node) => guardsOf(node))).filter(
+        fn (-, guard) => varsByName[guard.payload[@name]]?)
+      : [])
+
+    fn guardStep(var :: Pickle) :: Function => fn () {
+      const ?guard = var.payload[@guard]
+
+      if (guard?) {
+        checkUses(guard, {}, startOf(guard))
+        guarded = { ...guarded, (var.payload[@name]): true }
+      }
+    }
+
+    // The guards of static functions are found once the static variables are
+    // assigned, but for those which a static block does.
+    fn checkGuards() :: void {
+      guards.forEach(fn (-, guard) {
+        const name = guard.payload[@name]
+
+        if (!assigned[name]?) {
+          stop(
+            (varsByName[name][@memberClass]?
+              ? unmadeMessage(name)
+              : unassignedMessage(name)),
+            startOf(guard))
+        }
+      })
+    }
+
+    const withGuards = vars.filter(fn (-, var) => var.payload[@guard]?)
+
+    if ((guards.length == 0) && (withGuards.length == 0)) {
+      return [fn () { analyze(expr, locals, here) }]
+    } else if (!isInitialized(expr)) {
+      return [
+        ...vars.map(fn (-, var) => guardStep(var)),
+        checkGuards,
+        fn () { analyze(expr, locals, here) }
+      ]
+    }
+
+    // The first statements assign what the arguments are for, and then come the
+    // initializers, in the order of the variables.
+    const statements = expr.payload[@statements]
+    const steps      = new ListBuilder()
+    const argNames   = isStatic ? {} : withNames({}, maker.payload[@args])
+    let i            = 0
+
+    fn addStatement() :: void {
+      const node = statements[i]
+
+      steps.add(fn () { checkStatement(node, locals, here) })
+      i += 1
+    }
+
+    while ((i < statements.length)
+        && (statements[i].payload[@expr].tag == @core.flan.ast.VarRef@1)
+        && argNames[statements[i].payload[@expr].payload[@name]]?) {
+      addStatement()
+    }
+
+    vars.forEach(fn (-, var) {
+      steps.add(guardStep(var))
+
+      if ((i < statements.length)
+          && (statements[i].payload[@name] == var.payload[@name])) {
+        addStatement()
+      }
+    })
+
+    while (i < statements.length) {
+      addStatement()
+    }
+
+    const ?result = expr.payload[@result]
+
+    return [
+      ...steps.build(),
+      checkGuards,
+      ?(result? ? (fn () { analyze(result, locals, here) }) : void)
+    ]
+  }
+
+  ---
+  Tells whether the body of a constructor is made of initializers and of what
+  comes after them.
+
+  * args:
+    * expr: The body's node.
+  * returns: Whether it is.
+  ---
+  fn isInitialized(expr :: Pickle) :: Boolean {
+    const payload = expr.payload
+
+    return ((expr.tag == @core.flan.ast.Block@1) && !payload[@breakerName]?
+      && !payload[@vars]? && !payload[@funcs]?
+      && (isStatic || payload[@result]?)
+      && (payload[@statements].filter(fn (-, node) => (
+        (node.tag != @core.flan.ast.VarSet@1)
+          || !varsByName[node.payload[@name]]?)).length == 0))
+  }
+
+  ---
+  Stops if something is not assigned at the end of the constructor.
+
+  * args:
+    * here: Where the constructor starts.
+  ---
+  fn finish(here :: Int) :: void {
+    if (isDone) {
+      return
+    }
+
+    vars.forEach(fn (-, var) {
+      const name  = var.payload[@name]
+      const shown = shownName(name.string)
+
+      if (!ever[name]?) {
+        stop(
+          ```
+            ${isStatic ? "Static" : "Instance"} variable `${shown}` has no \
+            initializer, and no ${isStatic ? "static block" : "constructor"} \
+            assigns it.
+            -```,
+          startOf(var))
+      } else if (!assigned[name]?) {
+        stop(
+          ```
+            ${isStatic ? "Static" : "Instance"} variable `${shown}` is not \
+            assigned on every path through the ${
+              isStatic ? "static block" : "constructor"}.
+            -```,
+          here)
+      }
+    })
+
+    if (!isStatic && !assigned[superCalled]?) {
+      stop("The constructor does not call `super(...)` on every path.", here)
+    }
+  }
+
+  ---
+  Goes through a node of the constructor's code whose statements may assign the
+  variables: its body, or a block of an `if` which is a statement of that.
+
+  * args:
+    * node: The node.
+    * scope: What is bound where it is, but for the variables.
+    * around: Where what is around it starts.
+  ---
+  fn analyze(node :: Pickle, scope :: Record, around :: Int) :: void {
+    if (isDone) {
+      return
+    } else if (node.tag != @core.flan.ast.Block@1) {
+      checkStatement(node, scope, around)
+      return
+    }
+
+    const here    = startOf(node, around)
+    const payload = node.payload
+    const ownVars = payload[@vars] ?? []
+    const funcs   = payload[@funcs] ?? []
+    const ?result = payload[@result]
+    const ?name   = payload[@breakerName]
+    let inner     = scope
+
+    if (name? && (name == RETURN_BREAKER) && !exits?) {
+      // What is so after it is what is so on every way to its end.
+      exits = { assigned: {}, isDone: true, maybe: {} }
+
+      // The block binds the name anew, whatever has it around.
+      inner = scope.without(RETURN_BREAKER)
+      steps.doNext([fn () {
+        meet(exits)
+        exits = ?void
+      }])
+    } else if (name?) {
+      checkPart(node, scope, here)
+      return
+    }
+
+    [...ownVars, ...funcs].forEach(fn (-, declaration) {
+      checkNotVariable(
+        declaration.payload[@name], startOf(declaration, here))
+    })
+    ownVars.forEach(fn (-, var) {
+      [?var.payload[@guard], var.payload[@expr]].forEach(fn (-, part) {
+        checkUses(part, inner, here)
+      })
+      inner = { ...inner, (var.payload[@name]): true }
+    })
+    inner = withNames(inner, funcs)
+    funcs.forEach(fn (-, func) { checkUses(func, inner, here) })
+
+    steps.doNext([
+      ...payload[@statements].map(
+        fn (-, statement) => fn () { checkStatement(statement, inner, here) }),
+      ?(result?
+        ? (fn () {
+          analyze(result, inner, here)
+        })
+        : void)
+    ])
+  }
+
+  ---
+  Checks a statement of the constructor's code, and notes what it assigns.
+
+  * args:
+    * node: The statement's node.
+    * scope: What is bound where it is, but for the variables.
+    * around: Where what is around it starts.
+  ---
+  fn checkStatement(node :: Pickle, scope :: Record, around :: Int) :: void {
+    if (isDone) {
+      return
+    }
+
+    const here    = startOf(node, around)
+    const tag     = node.tag
+    const payload = node.payload
+
+    if ((tag == @core.flan.ast.SuperConstruct@1) && !isStatic) {
+      checkUses(payload[@args], scope, here)
+
+      if (payload[@keywords]?) {
+        checkUses(payload[@keywords], scope, here)
+      }
+
+      if (maybe[superCalled]?) {
+        stop("Cannot call `super(...)` twice.", here)
+      }
+
+      noteAssigned(superCalled)
+    } else if ((tag == @core.flan.ast.VarSet@1)
+        && varsByName[payload[@name]]? && !scope[payload[@name]]?) {
+      checkAssignment(node, scope, here)
+    } else if (tag == @core.flan.ast.If@1) {
+      checkUses(payload[@test], scope, here)
+      checkBranches(payload[@then], scope, here, other: ?payload[@else])
+    } else if (tag == @core.flan.ast.Block@1) {
+      analyze(node, scope, here)
+    } else {
+      checkPart(node, scope, here)
+    }
+  }
+
+  ---
+  Checks a part of the constructor's code which assigns nothing, and notes
+  whether it can be got past.
+
+  * args:
+    * node: The part's node.
+    * scope: What is bound where it is, but for the variables.
+    * around: Where what is around it starts.
+  ---
+  fn checkPart(node :: Pickle, scope :: Record, around :: Int) :: void {
+    checkUses(node, scope, around)
+    isDone = !completion.canComplete(node)
+  }
+
+  ---
+  Notes that another way leads to here.
+
+  * args:
+    * way: What is so at the end of it: a record of what is `assigned` and
+      `maybe`, and whether it `isDone`, that is, there is no such way.
+  ---
+  fn meet(way :: Record) :: void {
+    if (way[@isDone]) {
+      return
+    }
+
+    assigned = (isDone
+      ? way[@assigned]
+      : assigned.filter(fn (name, -) => way[@assigned][name]?))
+    maybe    = isDone ? way[@maybe] : { ...way[@maybe], ...maybe }
+    isDone   = false
+  }
+
+  ---
+  Goes through the blocks of an `if`. What is assigned after it is what each
+  assigns, but for one which does not come to its end.
+
+  * args:
+    * then: The node of the first.
+    * scope: What is bound there, but for the variables.
+    * here: Where the `if` starts.
+    * other: The node of the second, if there is one.
+  ---
+  fn checkBranches(
+    then   :: Pickle,
+    scope  :: Record,
+    here   :: Int,
+    :other :: ?Pickle
+  ) :: void {
+    const before      = assigned
+    const maybeBefore = maybe
+    let first         = {}
+
+    steps.doNext([
+      fn () { analyze(then, scope, here) },
+      fn () {
+        first    = { :assigned, :isDone, :maybe }
+        assigned = before
+        maybe    = maybeBefore
+        isDone   = false
+      },
+      ?(other? ? (fn () { analyze(other, scope, here) }) : void),
+      fn () { meet(first) }
+    ])
+  }
+
+  ---
+  Checks an assignment of one of the variables, a statement of the constructor,
+  and notes it.
+
+  * args:
+    * node: Its node.
+    * scope: What is bound where it is, but for the variables.
+    * here: Where it starts.
+  ---
+  fn checkAssignment(node :: Pickle, scope :: Record, here :: Int) :: void {
+    const name = node.payload[@name]
+    const var  = varsByName[name]
+
+    if (var[@memberClass]?) {
+      checkMemberClass(name, node.payload[@expr], scope, here)
+    } else {
+      checkUses(node.payload[@expr], scope, here)
+
+      if (maybe[name]? && !var[@mutable]?) {
+        stop(
+          ```
+            Cannot assign ${isStatic ? "static" : "instance"} variable \
+            `${shownName(name.string)}` twice.
+            -```,
+          here)
+      }
+    }
+
+    noteAssigned(name)
+  }
+
+  ---
+  Notes that something is assigned.
+
+  * args:
+    * name: Its name, or `superCalled`.
+  ---
+  fn noteAssigned(name :: Symbol) :: void {
+    assigned = { ...assigned, (name): true }
+    maybe    = { ...maybe, (name): true }
+    ever     = { ...ever, (name): true }
+  }
+
+  ---
+  Checks what runs as a member class is made: what its superclass and the guards
+  of its functions are, and its static constructor.
+
+  * args:
+    * name: Its name.
+    * node: Its node.
+    * scope: What is bound where it is, but for the variables.
+    * here: Where it starts.
+  ---
+  fn checkMemberClass(
+    name  :: Symbol,
+    node  :: Pickle,
+    scope :: Record,
+    here  :: Int
+  ) :: void {
+    const payload    = node.payload
+    const superclass = payload[@superclass]
+    const ?superName = ((superclass.tag == @core.flan.ast.VarRef@1)
+      ? superclass.payload[@name]
+      : void)
+
+    if (superName? && !scope[superName]?
+        && (varsByName[superName] ?? {})[@memberClass]?) {
+      if (!assigned[superName]?) {
+        stop(unmadeMessage(superName), startOf(superclass, here))
+      }
+    } else {
+      checkUses(superclass, scope, here, making: name)
+    }
+
+    const vars  = payload[@staticVars] ?? []
+    const funcs = payload[@staticFuncs] ?? []
+    let words   = helperWords
+
+    funcs.forEach(fn (-, func) {
+      words = { ...words, (func.payload[@name]): "static helper function" }
+    })
+    vars.forEach(fn (-, var) {
+      if (var.payload[@memberClass]?) {
+        words = { ...words, (var.payload[@name]): "static member class" }
+      }
+    })
+
+    // Checks the guards of some functions, given what is bound there.
+    fn checkGuards(nodes :: Array, inner :: Record, words :: Record) :: void {
+      nodes.forEach(fn (-, func) {
+        guardsOf(func).forEach(fn (-, guard) {
+          checkUses(guard, inner, startOf(guard), making: name, :words)
+        })
+      })
+    }
+
+    // What `this` and `class` refer to in its code is its own.
+    const around  = { ...scope, (CLASS_NAME): true, (THIS_NAME): true }
+    const inClass = { ...around, (payload[@name]): true }
+
+    // What is bound in its static initialization, where its members' names are
+    // its own, if of the wrong side.
+    const inner = withNames(
+      around,
+      [
+        ...vars, ...(payload[@instanceVars] ?? []),
+        ...(payload[@instanceFuncs] ?? [])
+      ])
+
+    checkGuards(
+      [
+        payload[@instanceConstructor], ...(payload[@instanceMethods] ?? []),
+        ...(payload[@instanceFuncs] ?? [])
+      ],
+      inClass, helperWords)
+    checkGuards(
+      [...(payload[@staticMethods] ?? []), ...funcs],
+      withNames(inClass, [...vars, ...funcs]), words)
+    vars.forEach(fn (-, var) {
+      const ?guard = var.payload[@guard]
+
+      if (guard?) {
+        checkUses(guard, inner, startOf(guard), making: name, :words)
+      }
+    })
+
+    const maker = payload[@staticConstructor]
+
+    checkUses(
+      maker.payload[@expr], inner, startOf(maker, here), isNested: true,
+      making: name, :words)
+  }
+
+  ---
+  Checks that a part of the constructor uses nothing which is not made yet, and
+  has no assignment of a variable and no `super(...)`, since it is not a
+  statement of the constructor; and that a `return` in it has no value. For a
+  `return`, notes what is so there, which is what is so before the part.
+
+  * args:
+    * node: The part's node.
+    * scope: What is bound where it is, but for the variables.
+    * around: Where what is around it starts.
+    * isNested: Whether it is in the code of the member class which is being
+      made.
+    * making: The name of the member class which is being made, if one is.
+    * words: The words for what may be used only once every variable is
+      assigned, by name. By default, they are those of the class.
+  ---
+  fn checkUses(
+    node      :: Pickle,
+    scope     :: Record,
+    around    :: Int,
+    :isNested :: ?Boolean,
+    :making   :: ?Symbol,
+    :words    :: ?Record
+  ) :: void {
+    const helpers = words ?? helperWords
+    const side    = isStatic ? "static" : "instance"
+    const place   = """
+      only in a statement of its body, or of a block of an `if` there.
+      -"""
+
+    walk({ :?isNested, :node, :scope, start: around }, fn (item) {
+      const part    = item[@node]
+      const tag     = part.tag
+      const payload = part.payload
+      const bound   = item[@scope]
+      const at      = startOf(part, item[@start])
+
+      if (exits? && !bound[RETURN_BREAKER]?) {
+        const target = ((tag == @core.flan.ast.Call@1)
+          ? payload[@target]
+          : part)
+
+        if ((target.tag == @core.flan.ast.VarRef@1)
+            && (target.payload[@name] == RETURN_BREAKER)) {
+          if ((target :==: part) || !isBareBreak(payload[@message])) {
+            stop(
+              RETURN_REFUSALS[isStatic ? @staticBlock : @constructor], at)
+          }
+
+          return []
+        }
+      }
+
+      if ((tag == @core.flan.ast.SuperConstruct@1) && !isStatic
+          && !item[@isNested]?) {
+        stop(
+          `Cannot call $`super(...)$` here: a constructor calls it ${place}`,
+          at)
+      } else if (!{
+          core.flan.ast.StaticRef@1: true, core.flan.ast.VarRef@1: true,
+          core.flan.ast.VarSet@1: true
+        }[tag]?) {
+        return partsOf(item)
+      }
+
+      const name = payload[@name]
+      const ?var = varsByName[name]
+
+      if (tag == @core.flan.ast.VarSet@1) {
+        // A `let` which is assigned by now may be again, anywhere.
+        if (var? && !bound[name]?
+            && !(var[@mutable]? && assigned[name]?
+              && (!var[@guard]? || guarded[name]?))) {
+          stop(
+            ```
+              Cannot assign ${side} variable `${shownName(name.string)}` \
+              here: a ${isStatic ? "static block" : "constructor"} assigns \
+              one ${place}
+              -```,
+            at)
+        }
+      } else if (tag == @core.flan.ast.StaticRef@1) {
+        if (isStatic && var? && !assigned[name]?
+            && isOwnClass(payload[@target], bound)) {
+          stop(unassignedMessage(name), at)
+        }
+      } else if (bound[name]?) {
+        return []
+      } else if (helpers[name]? || (making? && (name == making))) {
+        const missing = vars.filter(fn (-, other) => (
+          !assigned[other.payload[@name]]?
+            && !(making? && (other.payload[@name] == making))))
+
+        if (missing.length != 0) {
+          const word = (helpers[name]
+            ?? (isStatic ? "static member class" : "member class"))
+
+          stop(
+            ```
+              Cannot use ${word} `${shownName(name.string)}` before every \
+              ${side} variable is assigned.
+              -```,
+            at)
+        }
+      } else if (var? && !assigned[name]?) {
+        stop(unassignedMessage(name), at)
+      }
+
+      return partsOf(item)
+    })
+
+    if (exits? && completion.canEscapeTo(node, RETURN_BREAKER)) {
+      exits = (exits[@isDone]
+        ? { :assigned, isDone: false, :maybe }
+        : {
+          assigned: assigned.filter(fn (name, -) => exits[@assigned][name]?),
+          isDone:   false,
+          maybe:    { ...exits[@maybe], ...maybe }
+        })
+    }
+  }
+
+  ---
+  Tells whether the message of a call of a breaker is that of one with no value.
+
+  * args:
+    * message: The message's node.
+  * returns: Whether it is.
+  ---
+  fn isBareBreak(message :: Pickle) :: Boolean => (
+    (message.tag == @core.flan.ast.Message@1)
+      && (message.payload[@name] == @break)
+      && (message.payload[@args].length == 0) && !message.payload[@keywords]?)
+
+  ---
+  Tells whether what a `StaticRef` is of is this class.
+
+  * args:
+    * target: The node of what it is of.
+    * scope: What is bound there.
+  * returns: Whether it is.
+  ---
+  fn isOwnClass(target :: Pickle, scope :: Record) :: Boolean {
+    const name    = target.payload[@name]
+    const members = [
+      ...(own[@instanceVars] ?? []), ...(own[@instanceFuncs] ?? []),
+      ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
+    ]
+
+    return (((name == CLASS_NAME) || (name == (own[@name] ?? ANONYMOUS_NAME)))
+      && !scope[name]? && !withNames({ (THIS_NAME): true }, members)[name]?)
+  }
+
+  ---
+  Stops at a declaration in the constructor of a name which a variable has.
+
+  * args:
+    * name: The name.
+    * at: Where the declaration starts.
+  ---
+  fn checkNotVariable(name :: Symbol, at :: Int) :: void {
+    const ?var = varsByName[name]
+
+    if (var?) {
+      stop(
+        `Cannot declare $`${shownName(name.string)}$` in ${isStatic
+          ? "a static block: it is a static variable"
+          : var[@memberClass]?
+            ? "the constructor: it is a member class"
+            : "the constructor: it is an instance variable"}'s name.`,
+        nameAfter(at))
+    }
+  }
+
+  ---
+  Makes the message for a variable which is used too soon.
+
+  * args:
+    * name: Its name.
+  * returns: The message.
+  ---
+  fn unassignedMessage(name :: Symbol) :: String => ```
+    Cannot use ${isStatic ? "static" : "instance"} variable \
+    `${shownName(name.string)}` before it is assigned.
+    -```
+
+  ---
+  Makes the message for a member class which is used too soon.
+
+  * args:
+    * name: Its name.
+  * returns: The message.
+  ---
+  fn unmadeMessage(name :: Symbol) :: String => ```
+    Cannot use ${isStatic ? "static " : ""}member class \
+    `${shownName(name.string)}` before it is made.
+    -```
+}

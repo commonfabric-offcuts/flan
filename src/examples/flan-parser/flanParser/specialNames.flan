@@ -1,0 +1,42 @@
+---
+The names which an AST has for what its text gives no name to, or names only by
+a word. None of them is an identifier, so a program's own names are others.
+---
+
+---
+The names which `this` and the `class` of `class.<name>` refer to, bound in a
+class's code. Neither is an identifier or a reserved word, so a program's own
+`#ident("this")` is another variable.
+---
+export const THIS_NAME = @"class this"
+export const CLASS_NAME = @"class class"
+
+---
+The names which a `while` binds for the `break` and the `continue` of its block.
+---
+export const LOOP_BREAK = @"break break"
+export const LOOP_CONTINUE = @"break continue"
+
+---
+The name of what a `return` calls, which a block around the function's body
+binds.
+---
+export const RETURN_BREAKER = @"break return"
+
+---
+The name of the argument which a top-level program is given the function which
+writes a result as. The text cannot write it.
+---
+export const EMIT_NAME = "emit result"
+
+---
+The base of the name which an optional argument's value is bound to in the block
+it is made into. The text can write it only with `#ident(...)`.
+---
+export const OPT_VALUE_NAME = "opt value"
+
+---
+The name which a function or a class with none has in its own code. The text can
+write it only with `#ident(...)`.
+---
+export const ANONYMOUS_NAME = @"(anonymous)"
