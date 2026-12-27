@@ -1,0 +1,3 @@
+import { a: other } from project:cycleOfOne
+
+export const a = other

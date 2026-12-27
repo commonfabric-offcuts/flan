@@ -1,6 +1,6 @@
 #
 # Where a project may be declared: only in a program which `flan` runs from a
-# file, as text or as an AST. So far, declaring one has no effect.
+# file, as text or as an AST. One which imports from no module runs as any does.
 #
 
 $ flan declares.flan

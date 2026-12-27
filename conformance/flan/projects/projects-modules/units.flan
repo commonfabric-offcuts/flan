@@ -1,0 +1,9 @@
+---
+The unit of areas.
+---
+
+export const UNIT = "square meters"
+
+const separator = " "
+
+export fn label(count) => `${count}${separator}${UNIT}`

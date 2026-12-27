@@ -689,8 +689,8 @@ stderr:
 exit 1
 
 #
-# No context has a source of these yet, whether or not the program declares a
-# project.
+# Only a program in a file can have modules of its own (see `projects`). Any other
+# has no source of these.
 #
 
 $ flan --eval 'import { a } from project:b.c; a'
@@ -704,12 +704,5 @@ $ flan --eval 'import a from this:b; a.c'
 --
 stderr:
 (program):1:1-20: Cannot import from `this:b`: no such source.
---
-exit 1
-
-$ flan declares.flan
---
-stderr:
-declares.flan:2:1-24: Cannot import from `this:b`: no such source.
 --
 exit 1

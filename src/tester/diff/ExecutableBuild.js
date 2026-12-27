@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { env } from 'node:process';
 
 import { BaseBuild } from './BaseBuild.js';
@@ -9,9 +9,9 @@ import { RunOutcome } from './RunOutcome.js';
 /**
  * An `fvi` or `flan` executable (the standalone binary, the Rust CLI, or any
  * other), run as a process for each run: stdin through a pipe, stdout and
- * stderr through pipes, in a scratch directory of its own that holds the run's
- * files, with an environment of just `PATH` and `HOME` (the scratch directory),
- * as the conformance harness has it. Node-only.
+ * stderr through pipes, in a directory of its own that holds the run's files,
+ * with an environment of just `PATH` and `HOME` (that directory), as the
+ * conformance harness has it. Node-only.
  */
 export class ExecutableBuild extends BaseBuild {
   /** @type {string} The directory under which each run gets its own. */
@@ -59,16 +59,25 @@ export class ExecutableBuild extends BaseBuild {
    * @override
    */
   async _impl_run(args, stdin, files) {
-    const dir = await mkdtemp(join(this.#workDir, 'run-'));
+    const scratch = await mkdtemp(join(this.#workDir, 'run-'));
+    const dir     = join(scratch, BaseBuild.DIRECTORY_NAME);
 
     try {
+      await mkdir(dir);
+
       for (const [name, bytes] of files) {
-        await writeFile(join(dir, name), bytes);
+        const path = join(dir, name);
+
+        if (dirname(path) !== dir) {
+          await mkdir(dirname(path), { recursive: true });
+        }
+
+        await writeFile(path, bytes);
       }
 
       return await this.#spawn(args, stdin, dir);
     } finally {
-      await rm(dir, { recursive: true, force: true });
+      await rm(scratch, { recursive: true, force: true });
     }
   }
 

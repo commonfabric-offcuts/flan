@@ -1,0 +1,5 @@
+project { root: "." }
+
+import { status } from project:leaves
+
+stdout.printStr(`Never printed: ${status}.\n`)

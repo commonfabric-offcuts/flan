@@ -8,6 +8,7 @@
 //! `src/flan-js/cli-node/export/NodeRepl.js`.
 
 mod editor;
+mod project_files;
 mod usage;
 
 use std::cell::Cell;
@@ -49,6 +50,7 @@ use crate::editor::{
     EntryEditor, InputReader, KeyAction, KeyEvent, KeyReader, LineEntry, LineReader, ScreenSize,
     SessionEntry, Utf8StreamDecoder, js_trim,
 };
+use crate::project_files::ProjectFiles;
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
 enum CliAction {
@@ -103,7 +105,8 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
                 errno_code_of(&e)
             )
         })?;
-        let text = decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {e}"))?;
+        let text =
+            decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {}", e.into_line(path)))?;
         let parsed = parse_value(&text, Some(path)).map_err(|e| format!("--tty: {e}"))?;
         return TtyOptions::from_value(&parsed)
             .map_err(|why| format!("--tty: {}: {why}", flan::util::visible_of(path)));
@@ -249,16 +252,35 @@ impl Read for RawStdin {
     }
 }
 
-fn decode_source_utf8(bytes: Vec<u8>, path: &str) -> Result<String, String> {
+/// Why a text cannot be read from an input.
+#[derive(Debug)]
+enum ReadError {
+    /// The input failed, or has too much text. The message says which.
+    Failed(String),
+    /// It is not well-formed UTF-8. The message has the location.
+    Malformed(String),
+}
+
+impl ReadError {
+    /// Gets the line which reports this for the input of the given name.
+    fn into_line(self, path: &str) -> String {
+        match self {
+            Self::Failed(message) => format!("{}: {message}", flan::util::visible_of(path)),
+            Self::Malformed(message) => message,
+        }
+    }
+}
+
+fn decode_source_utf8(bytes: Vec<u8>, path: &str) -> Result<String, ReadError> {
     match String::from_utf8(bytes) {
         Ok(s) => Ok(s),
         Err(e) => {
             let valid_up_to = e.utf8_error().valid_up_to();
             let valid_prefix = std::str::from_utf8(&e.as_bytes()[..valid_up_to]).unwrap_or("");
             let loc = SyntaxLocation::from_offset(valid_prefix, Some(path), valid_up_to);
-            Err(format!(
+            Err(ReadError::Malformed(format!(
                 "{loc}: Invalid UTF-8 byte sequence at byte {valid_up_to}."
-            ))
+            )))
         }
     }
 }
@@ -267,18 +289,14 @@ fn read_bounded_utf8_limit<R: Read>(
     mut reader: R,
     path: &str,
     max_units: usize,
-) -> Result<String, String> {
+) -> Result<String, ReadError> {
     let mut bytes = Vec::new();
     let mut chunk = [0u8; 64 * 1024];
     let mut utf16_units = 0usize;
     loop {
-        let n = reader.read(&mut chunk).map_err(|e| {
-            format!(
-                "{}: Cannot read: {}.",
-                flan::util::visible_of(path),
-                errno_code_of(&e)
-            )
-        })?;
+        let n = reader
+            .read(&mut chunk)
+            .map_err(|e| ReadError::Failed(format!("Cannot read: {}.", errno_code_of(&e))))?;
         if n == 0 {
             break;
         }
@@ -289,10 +307,9 @@ fn read_bounded_utf8_limit<R: Read>(
             }
         }
         if utf16_units > max_units {
-            return Err(format!(
-                "{}: Text too long: more than {max_units} UTF-16 code units.",
-                flan::util::visible_of(path)
-            ));
+            return Err(ReadError::Failed(format!(
+                "Text too long: more than {max_units} UTF-16 code units."
+            )));
         }
         bytes.extend_from_slice(slice);
     }
@@ -301,7 +318,8 @@ fn read_bounded_utf8_limit<R: Read>(
 
 fn read_program_file(path: &str) -> Result<(String, String), String> {
     if path == "-" {
-        let text = read_bounded_utf8_limit(RawStdin, SOURCE_STDIN, MAX_STRING_LENGTH)?;
+        let text = read_bounded_utf8_limit(RawStdin, SOURCE_STDIN, MAX_STRING_LENGTH)
+            .map_err(|e| e.into_line(SOURCE_STDIN))?;
         Ok((text, SOURCE_STDIN.to_string()))
     } else {
         let file = File::open(path).map_err(|e| {
@@ -311,7 +329,8 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
                 errno_code_of(&e)
             )
         })?;
-        let text = read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)?;
+        let text = read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)
+            .map_err(|e| e.into_line(path))?;
         Ok((text, path.to_string()))
     }
 }
@@ -1528,6 +1547,9 @@ fn run() -> u8 {
                         raw_argv,
                         env_map,
                     );
+                    if path != "-" {
+                        session.set_project_host(Rc::new(ProjectFiles::new(&path)));
+                    }
                     run_batch(
                         &mut session,
                         styles.as_ref(),
@@ -1818,15 +1840,18 @@ mod tests {
         assert!(state.lock().unwrap().stderr.is_empty());
 
         // Invalid UTF-8 reports line/col and byte offset.
-        let utf8_err = decode_source_utf8(vec![b'1', b' ', 0xc3], "bad.flan").unwrap_err();
+        let utf8_err = decode_source_utf8(vec![b'1', b' ', 0xc3], "bad.flan")
+            .unwrap_err()
+            .into_line("bad.flan");
         assert_eq!(
             utf8_err,
             "bad.flan:1:3: Invalid UTF-8 byte sequence at byte 2."
         );
 
         // Bounded UTF-8 program reader stops early when exceeding the string-length limit.
-        let too_long_err =
-            read_bounded_utf8_limit(Cursor::new(b"abcdef"), "big.flan", 5).unwrap_err();
+        let too_long_err = read_bounded_utf8_limit(Cursor::new(b"abcdef"), "big.flan", 5)
+            .unwrap_err()
+            .into_line("big.flan");
         assert_eq!(
             too_long_err,
             "big.flan: Text too long: more than 5 UTF-16 code units."

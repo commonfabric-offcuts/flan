@@ -36,7 +36,9 @@ same form (by `ast_from_value`, in `flan-parse`).
 * `stack`: how much of the machine's stack evaluation has, and the thread which
   has enough of it.
 * `session`: `Session`, `HostGrants`, `EvalError`, and REPL checkpoint commit
-  and rollback.
+  and rollback; and in `program_modules`, the loading of a program's own
+  modules, whose texts the host gives by the traits `ProjectHost` and
+  `ModuleTexts`.
 * `runtime_value`: `RuntimeValue` combining all 15 `flan-data-model` types with
   identity-bearing runtime objects (among them `Iota`, all 42 built-in `Class`
   and metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`,

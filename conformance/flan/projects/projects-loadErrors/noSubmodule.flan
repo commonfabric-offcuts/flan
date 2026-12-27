@@ -1,0 +1,6 @@
+project { root: "." }
+
+import { value } from this:nowhere
+
+stdout.printStr("Never printed.\n")
+value

@@ -1,0 +1,9 @@
+import { help } from project:tools.gen.helper
+
+export class Tokenizer {
+  const text
+
+  constructor(text) {}
+
+  public tokens() => [...text.split(" "), help()]
+}

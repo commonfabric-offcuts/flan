@@ -1,0 +1,6 @@
+let count = 0
+
+export fn help() {
+  count += 1
+  return `help ${count}`
+}

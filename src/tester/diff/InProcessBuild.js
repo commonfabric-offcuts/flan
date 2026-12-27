@@ -1,3 +1,4 @@
+import { PlainPath } from '../conformance/PlainPath.js';
 import { BaseBuild } from './BaseBuild.js';
 import { RunOutcome } from './RunOutcome.js';
 
@@ -86,17 +87,19 @@ export class InProcessBuild extends BaseBuild {
       write:           put,
       writeBytes:      (fd, bytes) => put(fd, bytes.slice()),
       openSource:      (path) => {
-        const bytes = (path === '-') ? stdin : files.get(path);
+        const bytes = (path === '-') ? stdin : files.get(PlainPath.of(path));
 
         if (bytes === undefined) {
-          throw new Error('Cannot open file: ENOENT.');
+          throw Object.assign(
+            new Error('Cannot open file: ENOENT.'), { code: 'ENOENT' });
         }
 
         return InProcessBuild.#inputOver(bytes);
       },
       openOutput: () => {
         throw new Error('Cannot open file: ENOENT.');
-      }
+      },
+      currentDirectory: () => `/${BaseBuild.DIRECTORY_NAME}`
     });
   }
 

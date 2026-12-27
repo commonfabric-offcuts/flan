@@ -1,0 +1,201 @@
+import { TextInput } from '@this/cli-common';
+import { FlanError, FlanRuntimeError } from '@this/error';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
+
+/**
+ * The project of a program in a file: how the names of its modules map to the
+ * paths of files, per the manual's page on the `flan` command, as
+ * `ProgramModules` of `@this/flan-exec` takes one. The module
+ * `parser.tokenizer` is the file `<root>/parser/tokenizer.flan`, and no other
+ * is looked for. A path is what the `root` and the program's own path as given
+ * make of it, for the host to open as it is.
+ *
+ * The program's own name in the project is worked out from the text of the
+ * paths alone, made absolute by the current directory, so that it does not
+ * depend on which directory that is.
+ */
+export class ProjectFiles {
+  /** @type {object} The I/O environment (see `FlanCmd.run()`). */
+  #io;
+
+  /** @type {string} The path of the root, as given, with a `/` after it. */
+  #rootPath;
+
+  /** @type {?string} The program's name in the project, or `null` for none. */
+  #name;
+
+  /** @type {?string} Why it has none, or `null` if it has one. */
+  #whyNoName;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {object} io The I/O environment (see `FlanCmd.run()`).
+   * @param {string} programPath The path of the program's file, as given.
+   * @param {string} root The `root` which the program declares, which has no
+   *   problem (see {@link #rootProblemOf}).
+   */
+  constructor(io, programPath, root) {
+    const directory = programPath.slice(0, programPath.lastIndexOf('/') + 1);
+    const rootPath  = `${directory}${root}`;
+
+    this.#io       = io;
+    this.#rootPath = rootPath.endsWith('/') ? rootPath : `${rootPath}/`;
+
+    const file  = this.#partsOf(programPath);
+    const roots = this.#partsOf(rootPath);
+    const parts = file.slice(roots.length);
+
+    if ((parts.length === 0) || roots.some((part, i) => part !== file[i])) {
+      this.#name      = null;
+      this.#whyNoName = 'its file is not below the `root`';
+    } else {
+      const shown = MessageText.visibleOf(parts.join('/'));
+      const last  = /** @type {string} */ (parts.at(-1));
+      const dotAt = last.lastIndexOf('.');
+      const names = [
+        ...parts.slice(0, -1), (dotAt > 0) ? last.slice(0, dotAt) : last
+      ];
+      const isName = names.every((n) => IdentifierUtil.isIdentifier(n));
+
+      this.#name      = isName ? names.join('.') : null;
+      this.#whyNoName = isName
+        ? null
+        : `its path from the \`root\`, \`${shown}\`, is not one of identifiers`;
+    }
+
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {?string} The program's name in the project, or `null`. */
+  get name() {
+    return this.#name;
+  }
+
+  /** @returns {this} This, which finds the modules' texts too. */
+  get texts() {
+    return this;
+  }
+
+  /** @returns {?string} Why the program has no name, or `null` if it has. */
+  get whyNoName() {
+    return this.#whyNoName;
+  }
+
+  /**
+   * Gets the path of a module's file, as a message shows it.
+   *
+   * @param {string} name The module's whole name, without the scheme.
+   * @returns {string} The path.
+   */
+  placeOf(name) {
+    return MessageText.visibleOf(this.#pathOf(name));
+  }
+
+  /**
+   * Reads the text of a module, if its file is there.
+   *
+   * @param {string} name The module's whole name, without the scheme.
+   * @returns {?string} The text, or `null` if there is no such file.
+   * @throws {FlanError} Thrown if the file cannot be read, or is not UTF-8.
+   */
+  textElseNull(name) {
+    let input;
+
+    try {
+      input = this.#io.openSource(this.#pathOf(name));
+    } catch (e) {
+      const code = ProjectFiles.#codeOf(e);
+
+      if (FlanRuntimeError.isEngineError(e)) {
+        throw e;
+      } else if (ProjectFiles.#ABSENT_CODES.includes(code)) {
+        return null;
+      }
+
+      throw FlanRuntimeError.cannotOpenFile(code);
+    }
+
+    return TextInput.readText(input, `project:${name}`);
+  }
+
+  /**
+   * Gets the names in a path once it is absolute, with no `.`, `..`, or empty
+   * one among them.
+   *
+   * @param {string} path The path.
+   * @returns {Array<string>} The names.
+   */
+  #partsOf(path) {
+    const from = path.startsWith('/')
+      ? ''
+      : (this.#io.currentDirectory?.() ?? '');
+    /** @type {Array<string>} */
+    const result = [];
+
+    for (const part of `${from}/${path}`.split('/')) {
+      if (part === '..') {
+        result.pop();
+      } else if ((part !== '') && (part !== '.')) {
+        result.push(part);
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets the path of a module's file.
+   *
+   * @param {string} name The module's whole name, without the scheme.
+   * @returns {string} The path.
+   */
+  #pathOf(name) {
+    return `${this.#rootPath}${name.replaceAll('.', '/')}.flan`;
+  }
+
+  //
+  // Static members
+  //
+
+  /**
+   * @type {ReadonlyArray<?string>} The host's error codes for a file which is
+   * not there: there is none of the name, or one of the directories is a file.
+   */
+  static #ABSENT_CODES = Object.freeze(['ENOENT', 'ENOTDIR']);
+
+  /**
+   * Gets what is wrong with a `root`, if anything: it must be a relative path.
+   *
+   * @param {string} root The `root`.
+   * @returns {?string} The message, or `null` if nothing is.
+   */
+  static rootProblemOf(root) {
+    return ((root === '') || root.startsWith('/'))
+      ? 'A project\'s `root` must be a relative path, such as `.`; got '
+        + `\`"${MessageText.contentOf(root)}"\`.`
+      : null;
+  }
+
+  /**
+   * Gets the host's error code from what its opening of a file threw.
+   *
+   * @param {*} error The error.
+   * @returns {?string} The code, or `null` if it has none.
+   */
+  static #codeOf(error) {
+    const code = (error instanceof FlanError)
+      ? /** @type {*} */ (error).problem?.facts.why
+      : error?.code;
+
+    return (typeof code === 'string') ? code : null;
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

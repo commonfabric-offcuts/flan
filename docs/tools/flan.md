@@ -47,10 +47,11 @@ statement](../flan/functions.md#function-statements) is no expression). The path
 `-` means stdin. With `--eval`, _program_ is the program's text itself, and `-`
 is then just that text.
 
-A program in a file, and only such a one, may [declare its
-project](../flan/imports.md#declaring-a-project): the program and modules of its
-own, to be found from the file. It is an error in one given with `--eval` or read
-from stdin, and in an entry of an [interactive session](#interactive-session).
+A program in a file, and only such a one, may [declare a
+project](../flan/imports.md#projects), and import from modules of its own, in
+[files](#the-files-of-a-project). The declaration is an error in one given with
+`--eval` or read from stdin, and in an entry of an [interactive
+session](#interactive-session).
 
 The program's name, which locations and the AST's spans give, is the path as
 given; `(stdin)` for a program read from stdin, as `fvi` names stdin; and
@@ -67,6 +68,39 @@ prefix, so the two never clash. A comment does not count as whitespace here,
 though FVAL1 and Flan take one as whitespace elsewhere: text with a comment
 before the prefix, `//` or `/* */`, is read as Flan, where the prefix is a
 syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
+
+### The files of a project
+
+Where a program declares a [project](../flan/imports.md#projects), its `root` is
+the path of a directory, relative to the one which the program's file is in. It
+may not be an absolute path, or empty. The module
+<code>project:<i>name</i></code> is the file whose path is the `root`, then the
+name with a `/` in place of each `.`, then `.flan`. With this program in
+`tools/gen.flan`, the module `project:parser.tokenizer` is
+`tools/../parser/tokenizer.flan`:
+
+```scala
+project { root: ".." }
+import { Tokenizer } from project:parser.tokenizer
+```
+
+`flan` opens that one path, and looks for no other. It checks nothing else about
+the file system, such as whether the case of a name is that of the file's, or
+whether there is a symbolic link on the way. The file is read as UTF-8, and has
+the module's text, not an AST.
+
+The program has a **name in its project** too, so that it can import submodules
+of its own by [`this:`](../flan/imports.md#the-names-of-modules). The name is
+made of the path of its file from the `root`, without the file's suffix, if it
+has one: the program above is `tools.gen`, and there, `this:x` is
+`project:tools.gen.x`, which is `tools/../tools/gen/x.flan`. This goes by the
+text of the two paths, made absolute by the current directory, so it does not
+depend on which directory that is. A program has no name if its file is not
+below the `root`, or if a part of the path is not an
+[identifier](../flan/values.md) (`my-tool.flan`). Then an import by `this:` is
+an error in it, and it can still import by `project:`.
+
+`--debug-ast` parses only the program, and loads none of its modules.
 
 ## Running
 
@@ -85,7 +119,8 @@ prelude.
 The program runs once, binding only what it
 [imports](../flan/imports.md#imports) from the [import
 sources](../flan/imports.md) `flan` offers, the `core:` ones, the
-prelude's imports included, and what its vat
+prelude's imports included, and the modules of its
+[project](#the-files-of-a-project), and what its vat
 [grants](../flan/grant.md#the-grant) it, which it uses by name (the
 [global environment](../flan/grant.md) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,
@@ -567,7 +602,8 @@ these explicit departures:
 
 The exit status is `0` when the program runs to its end (or an interactive
 session ends normally); `1` when the program cannot be read or does not parse
-(or, given as an AST, is not one), uses a variable that is not bound, or fails
+(or, given as an AST, is not one), has a [module](#the-files-of-a-project) which
+does not load, uses a variable that is not bound, or fails
 at run time, a write of its output which fails included, or when an interactive
 session [ends because a standard stream is
 closed](#printing-errors-and-leaving); `2` for a usage error (an unknown or

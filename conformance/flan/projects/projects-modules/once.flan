@@ -1,0 +1,7 @@
+project { root: "." }
+
+import { another, first } from project:usesCounter
+import { next } from project:counter
+import counter from project:counter
+
+debugger.inspectTo([first, next(), another(), counter.next()], stdout)

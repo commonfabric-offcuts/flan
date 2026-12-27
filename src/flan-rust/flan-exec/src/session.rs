@@ -1,9 +1,12 @@
 //! Persistent Flan evaluation [`Session`], [`HostGrants`], and [`EvalError`].
 
+mod program_modules;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 #[cfg(test)]
 use std::io::Write;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -12,12 +15,15 @@ use flan_ast::{ImportDecl, NotInProject};
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
-    BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions, ParseError,
-    ParseMode, ScopeBindings, check_core_program, check_core_unbound, check_no_project,
-    command_line_prelude_imports, declares_main, first_use_span, lower_program, lower_repl_program,
-    parse_program, program_from_value, reference_text_of,
+    BindingError, BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions,
+    ParseError, ParseMode, ScopeBindings, check_core_bindings, check_core_syntax,
+    check_core_unbound, check_no_project, command_line_prelude_imports, declares_main,
+    first_use_span, lower_program, lower_repl_program, parse_program, program_from_value,
+    reference_text_of,
 };
-use flan_util::{FlanStringAtom, SOURCE_STDIN, Span, name_text_of_atom, visible_of};
+use flan_util::{
+    FlanStringAtom, SOURCE_STDIN, Span, format_span_location, name_text_of_atom, visible_of,
+};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
@@ -43,6 +49,9 @@ use crate::vat_crossing::{
 };
 use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
+
+use program_modules::{ModuleBinding, ProgramModules, ResolvedImports};
+pub use program_modules::{ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
 const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
@@ -99,6 +108,15 @@ pub enum SystemProgramOutcome {
     },
 }
 
+/// An error found while a program's modules are loaded.
+#[derive(Clone, Debug)]
+pub struct LoadError {
+    /// Where it is, if the message doesn't have that.
+    pub span: Option<Span>,
+    /// The message.
+    pub message: String,
+}
+
 /// Error returned while preparing or evaluating a Flan program.
 #[derive(Clone, Debug)]
 pub enum EvalError {
@@ -111,6 +129,9 @@ pub enum EvalError {
         /// Underlying `FlanAstError`.
         error: AstError,
     },
+    /// Error found while a program's modules are loaded, before anything is
+    /// evaluated. No program can catch it, so it is no catalogued problem.
+    Load(Box<LoadError>),
     /// Runtime error raised during evaluation.
     Runtime(RuntimeError),
     /// Uncaught `Error` whose problem is a runtime pickle carrying
@@ -141,6 +162,15 @@ impl EvalError {
                 Some(p) => format!("{}: {}", visible_of(p), error.message),
                 None => error.message.clone(),
             },
+            Self::Load(e) => match e
+                .span
+                .as_ref()
+                .and_then(|span| format_span_location(text, default_path, span))
+                .filter(|location| !location.is_empty())
+            {
+                Some(location) => format!("{location}: {}", e.message),
+                None => e.message.clone(),
+            },
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
             Self::Thrown(e) => e.format_uncaught(text, default_path),
             Self::Interrupted => "Interrupted.".to_string(),
@@ -153,7 +183,7 @@ impl EvalError {
     pub fn ends_run(&self) -> bool {
         match self {
             Self::Parse(e) => e.ends_run(),
-            Self::Ast { .. } => false,
+            Self::Ast { .. } | Self::Load(_) => false,
             Self::Runtime(e) => e.ends_run(),
             Self::ReaderGone | Self::Interrupted => true,
             Self::Thrown(_) | Self::Exit(_) | Self::Unsupported(_) => false,
@@ -169,6 +199,7 @@ impl fmt::Display for EvalError {
                 Some(p) => write!(f, "{}: {}", visible_of(p), error.message),
                 None => f.write_str(&error.message),
             },
+            Self::Load(_) => f.write_str(&self.format_with_source(None, None)),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
             Self::Thrown(e) => f.write_str(&e.format_uncaught(None, None)),
             Self::Interrupted => f.write_str("Interrupted."),
@@ -271,6 +302,72 @@ pub struct Session {
     heap: SessionHeap,
     sources: SourceStore,
     interrupt_source: Option<InterruptSource>,
+    /// What makes the project of a program from a file, if the host runs one.
+    project_host: Option<Rc<dyn ProjectHost>>,
+    /// The sources of the program's modules, kept to locate errors in.
+    module_sources: Vec<Rc<SourceEntry>>,
+}
+
+/// A name which a program uses and nothing binds.
+struct UnboundName {
+    name: FlanStringAtom,
+    span: Option<Span>,
+    error: ParseError,
+}
+
+/// What is wrong with the references of a program which is parsed, apart from
+/// what it imports.
+struct UnboundCheck {
+    /// The first name which nothing binds.
+    unbound: Option<UnboundName>,
+    /// The error of a guard which is a `let` variable, if every name is bound. It
+    /// comes after any error of an import.
+    mutable_guard: Option<ParseError>,
+}
+
+impl UnboundCheck {
+    /// Checks a program, as [`check_core_unbound`] does.
+    fn of(
+        program: &CoreProgram,
+        prelude: &ScopeBindings,
+        grants: &ScopeBindings,
+        top_level: &ScopeBindings,
+    ) -> Self {
+        let mut result = Self {
+            unbound: None,
+            mutable_guard: None,
+        };
+        if let Err(problem) = check_core_bindings(program, prelude, grants, top_level) {
+            let error = check_core_unbound(program, prelude, grants, top_level)
+                .expect_err("the same check has a problem");
+            match problem {
+                BindingError::UnboundVariable { name, span } => {
+                    result.unbound = Some(UnboundName { name, span, error });
+                }
+                BindingError::MutableGuard { .. } => result.mutable_guard = Some(error),
+            }
+        }
+        result
+    }
+
+    /// Gives the error of a name which nothing binds, or else what is left to
+    /// report once the imports are found.
+    fn into_pending(self) -> Result<Option<ParseError>, ParseError> {
+        match self.unbound {
+            Some(unbound) => Err(unbound.error),
+            None => Ok(self.mutable_guard),
+        }
+    }
+}
+
+/// Fills in the path of a span which states anything but has none.
+fn attach_path(span: Option<&Span>, path: Option<&str>) -> Option<Span> {
+    let s = span.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
+    Some(Span {
+        path: s.path.clone().or_else(|| path.map(str::to_string)),
+        start: s.start,
+        length: s.length,
+    })
 }
 
 impl Session {
@@ -434,7 +531,15 @@ impl Session {
             heap,
             sources: SourceStore::new(),
             interrupt_source: None,
+            project_host: None,
+            module_sources: Vec::new(),
         }
+    }
+
+    /// Notes that this session runs a program from a file, which may declare a
+    /// project, and have modules. Without this, the program has no such sources.
+    pub fn set_project_host(&mut self, host: Rc<dyn ProjectHost>) {
+        self.project_host = Some(host);
     }
 
     /// Configures an optional cooperative interrupt source polled during
@@ -967,7 +1072,9 @@ impl Session {
         default_path: Option<&str>,
     ) -> String {
         match err {
-            EvalError::Runtime(re) => self.format_runtime_error(re, current_text, default_path),
+            EvalError::Runtime(re) | EvalError::Parse(ParseError::Runtime(re)) => {
+                self.format_runtime_error(re, current_text, default_path)
+            }
             EvalError::Thrown(e) => {
                 if let Some(span_path) = e.first_span().and_then(|s| s.path) {
                     if Some(span_path.as_str()) == default_path && current_text.is_some() {
@@ -979,6 +1086,14 @@ impl Session {
                     return e.format_uncaught(None, Some(&span_path));
                 }
                 e.format_uncaught(current_text, default_path)
+            }
+            EvalError::Load(load) if load.span.is_some() => {
+                // It may be located in a module.
+                let path = load.span.as_ref().and_then(|span| span.path.as_deref());
+                match path.and_then(|path| self.sources.get(path)) {
+                    Some(entry) => err.format_with_source(entry.text.as_deref(), None),
+                    None => err.format_with_source(current_text, default_path),
+                }
             }
             other => other.format_with_source(current_text, default_path),
         }
@@ -1027,10 +1142,9 @@ impl Session {
                 })?;
             let ast_path = program.span.as_ref().and_then(|s| s.path.as_deref());
             let empty = HashMap::new();
-            if let Err(err) = check_core_unbound(&program, &empty, &self.grants_scope, &empty) {
-                return Err(EvalError::Parse(err));
-            }
-            return self.eval_core_program(&program, None, ast_path, false, 0, 0);
+            let pending_guard =
+                UnboundCheck::of(&program, &empty, &self.grants_scope, &empty).into_pending()?;
+            return self.eval_core_program(&program, None, ast_path, false, 0, 0, pending_guard);
         }
 
         let is_repl = mode == ParseMode::Repl;
@@ -1111,15 +1225,14 @@ impl Session {
             CoreCheckOptions::default()
         };
 
-        check_core_program(
+        check_core_syntax(&lowered.program, source, path, check_opts, &[])?;
+        let pending_guard = UnboundCheck::of(
             &lowered.program,
-            source,
-            path,
-            check_opts,
             prelude_scope,
             &grants_with_auto,
             top_scope,
-        )?;
+        )
+        .into_pending()?;
 
         self.eval_core_program(
             &lowered.program,
@@ -1128,45 +1241,31 @@ impl Session {
             is_repl,
             lowered.top_block_depth,
             lowered.written_import_start,
+            pending_guard,
         )
     }
 
-    /// Evaluates a checked canonical [`CoreProgram`] in this session.
-    pub fn eval_core_program(
+    /// Finds what a program's imports are bound to, in order, or a module's, whose
+    /// name in its project is `importer`. Those of a REPL entry, whose own imports
+    /// start at `repl_import_start`, leave out what an earlier entry hides.
+    fn resolve_imports(
         &mut self,
         program: &CoreProgram,
-        source: Option<&str>,
         path: Option<&str>,
-        is_repl: bool,
-        top_block_depth: usize,
-        written_import_start: usize,
-    ) -> Result<Option<RuntimeValue>, EvalError> {
-        self.sources.clear_error_pins();
-
-        let mut resolved_imports: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
-        // Text programs inherit their source path; AST programs only inherit a
-        // path named by the AST itself (never the host's fallback program name).
-        let effective_path = if source.is_some() {
-            path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()))
-        } else {
-            program.span.as_ref().and_then(|s| s.path.as_deref())
-        };
-        let attach_path = |sp: Option<&Span>| -> Option<Span> {
-            let s = sp.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
-            Some(Span {
-                path: s
-                    .path
-                    .clone()
-                    .or_else(|| effective_path.map(str::to_string)),
-                start: s.start,
-                length: s.length,
-            })
-        };
+        repl_import_start: Option<usize>,
+        importer: Option<&str>,
+        modules: &ProgramModules,
+    ) -> Result<ResolvedImports, EvalError> {
+        let mut result = ResolvedImports::default();
 
         for (imp_idx, imp) in program.imports.iter().enumerate() {
-            let imp_span =
-                attach_path(imp.span.as_ref()).or_else(|| attach_path(program.span.as_ref()));
-            if !is_known_core_source(&imp.source) {
+            let imp_span = attach_path(imp.span.as_ref(), path)
+                .or_else(|| attach_path(program.span.as_ref(), path));
+            let module = imp
+                .source
+                .as_ascii()
+                .and_then(|source| modules.module_of(source, importer));
+            if module.is_none() && !is_known_core_source(&imp.source) {
                 let mut re = problem_err(Problem::ImportNoSource {
                     source: imp.source.clone(),
                     span: imp_span.clone(),
@@ -1179,44 +1278,105 @@ impl Session {
             for b in &imp.bindings {
                 // Skip synthesized universal prelude imports when a prior REPL
                 // entry shadowed that name at top level.
-                if is_repl
-                    && imp_idx < written_import_start
+                if repl_import_start.is_some_and(|start| imp_idx < start)
                     && imp.namespace.is_none()
                     && self.top_level.contains_key(&b.name)
                 {
                     continue;
                 }
-                let val = self.resolve_core_binding_in_session(&imp.source, &b.key)?;
-                let Some(val) = val else {
-                    if let Some(ref ns) = imp.namespace {
-                        let use_span = first_use_span(program, &b.name);
-                        let ref_span = attach_path(use_span.as_ref()).or_else(|| imp_span.clone());
-                        let reference =
-                            format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
-                        let mut re = problem_err(Problem::ImportNoNamespaceName {
-                            reference: FlanStringAtom::from(reference),
-                            name: b.key.clone(),
-                            source: imp.source.clone(),
-                            span: ref_span.clone(),
-                        });
-                        if let Some(sp) = ref_span {
-                            re = re.with_span(sp);
-                        }
-                        return Err(EvalError::Runtime(re));
-                    }
-                    let mut re = problem_err(Problem::ImportNoName {
+                let is_there = if let Some(module) = &module {
+                    result.from_modules.push(ModuleBinding {
+                        name: b.name.clone(),
+                        module: module.clone(),
+                        key: b.key.clone(),
+                    });
+                    modules.has_export(module, &b.key)
+                } else if let Some(value) =
+                    self.resolve_core_binding_in_session(&imp.source, &b.key)?
+                {
+                    result.values.insert(b.name.clone(), value);
+                    true
+                } else {
+                    false
+                };
+                if is_there {
+                    continue;
+                }
+                if let Some(ref ns) = imp.namespace {
+                    let use_span = first_use_span(program, &b.name);
+                    let ref_span =
+                        attach_path(use_span.as_ref(), path).or_else(|| imp_span.clone());
+                    let reference =
+                        format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
+                    let mut re = problem_err(Problem::ImportNoNamespaceName {
+                        reference: FlanStringAtom::from(reference),
                         name: b.key.clone(),
                         source: imp.source.clone(),
-                        span: imp_span.clone(),
+                        span: ref_span.clone(),
                     });
-                    if let Some(sp) = imp_span {
+                    if let Some(sp) = ref_span {
                         re = re.with_span(sp);
                     }
                     return Err(EvalError::Runtime(re));
-                };
-                resolved_imports.insert(b.name.clone(), val);
+                }
+                let mut re = problem_err(Problem::ImportNoName {
+                    name: b.key.clone(),
+                    source: imp.source.clone(),
+                    span: imp_span.clone(),
+                });
+                if let Some(sp) = imp_span {
+                    re = re.with_span(sp);
+                }
+                return Err(EvalError::Runtime(re));
             }
         }
+
+        Ok(result)
+    }
+
+    /// Evaluates a checked canonical [`CoreProgram`] in this session.
+    /// `pending_guard` is an error found in it which comes after those of its
+    /// imports.
+    #[allow(clippy::too_many_arguments)]
+    fn eval_core_program(
+        &mut self,
+        program: &CoreProgram,
+        source: Option<&str>,
+        path: Option<&str>,
+        is_repl: bool,
+        top_block_depth: usize,
+        written_import_start: usize,
+        pending_guard: Option<ParseError>,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        self.sources.clear_error_pins();
+
+        // Text programs inherit their source path; AST programs only inherit a
+        // path named by the AST itself (never the host's fallback program name).
+        let effective_path = if source.is_some() {
+            path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()))
+        } else {
+            program.span.as_ref().and_then(|s| s.path.as_deref())
+        };
+
+        let modules = if is_repl {
+            ProgramModules::default()
+        } else {
+            self.load_program_modules(program, effective_path)?
+        };
+        let imports = self.resolve_imports(
+            program,
+            effective_path,
+            is_repl.then_some(written_import_start),
+            None,
+            &modules,
+        )?;
+        if let Some(error) = pending_guard {
+            return Err(EvalError::Parse(error));
+        }
+
+        // Everything has been found and checked, so evaluation may begin.
+        self.evaluate_program_modules(&modules)?;
+        let resolved_imports = self.bound_imports(&imports);
 
         let source_entry = self.sources.record(effective_path, source, is_repl);
         let compile_env = CompileEnv {

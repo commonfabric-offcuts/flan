@@ -896,6 +896,41 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
 `Vat` uses both.
 
+### A program's own modules
+
+`ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
+from a file, with the [modules of its project](../flan/imports.md#projects). The
+Rust has the same in `session/program_modules.rs` of `flan-exec`. Neither knows
+of paths. The host gives them the program's name in the project, and an object
+(`ModuleTexts` in both) which gives the text for a module's whole name, or gives
+none, and which says what a message calls the place of the text. So a host which
+has the texts in something other than files, such as a bundle, needs only
+another such object. The one for files is `ProjectFiles`, in `@this/flan-cmd`
+and in the crate `flan-cmd`.
+
+It works in two steps:
+
+* **Loading**, which evaluates nothing of the program's. It is a walk of the
+  imports, depth first, with a stack of its own rather than recursion. The stack
+  is also what a cycle is found in. A module is finished once each that it
+  imports from is: the names it imports are checked against what those export,
+  and the module is prepared as far as it can be without their values. In the
+  JS, those names are left free in what is prepared, as `FlanModules` leaves the
+  names which a system module imports from another. The Rust compiles a module
+  only once it has the values, so it checks beforehand what compiling could find
+  wrong.
+* **Evaluation**, of each module in the order in which they were finished, and
+  then of the program. A module's program has a result added, the record of its
+  exports (`ModulePrograms` in the JS), as a system module's has.
+
+A program's own modules differ from the system's in these ways: what they make
+takes the vat's ordinary numbers, their frames in a stack are not built in, and
+what is wrong in one is the user's error, and not an internal one.
+
+The errors found in loading come before the program runs, so no program can
+catch one. They are therefore not in the catalog of problems: in the JS, each is
+a `FlanRuntimeError` with no `problem`, and in the Rust, an `EvalError::Load`.
+
 ### The Rust evaluator
 
 The Rust evaluator (`vm.rs` in `flan-exec`) is plain recursion over the compiled

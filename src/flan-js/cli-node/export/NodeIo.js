@@ -130,6 +130,20 @@ export class NodeIo {
   }
 
   /**
+   * Gets the path of the current directory.
+   *
+   * @returns {string} The path, or `/` if the host cannot give it, as where the
+   *   directory is gone.
+   */
+  currentDirectory() {
+    try {
+      return process.cwd();
+    } catch {
+      return '/';
+    }
+  }
+
+  /**
    * Exits the process.
    *
    * @param {number} status The exit status.

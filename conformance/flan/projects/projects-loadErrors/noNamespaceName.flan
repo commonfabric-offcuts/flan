@@ -1,0 +1,6 @@
+project { root: "." }
+
+import good from project:good
+
+stdout.printStr("Never printed.\n")
+[good.value, good.other]

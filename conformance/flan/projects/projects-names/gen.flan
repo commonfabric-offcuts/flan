@@ -1,0 +1,6 @@
+project { root: ".." }
+
+import { help } from this:helper
+import { parse } from project:parser
+
+debugger.inspectTo([help(), parse("a b")], stdout)

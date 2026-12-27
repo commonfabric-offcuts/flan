@@ -1,0 +1,25 @@
+---
+Shapes, and their areas.
+---
+
+import { label } from project:units
+
+---
+A square.
+---
+export class Square {
+  const side
+
+  constructor(side) {}
+
+  public area() => side * side
+}
+
+---
+Gets the area of a shape, with its unit.
+
+* args:
+  * shape: The shape.
+* returns: The area, as text.
+---
+export fn area(shape) => label(shape.area())

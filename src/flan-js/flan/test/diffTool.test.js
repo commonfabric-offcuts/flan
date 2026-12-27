@@ -113,7 +113,7 @@ describe('the generators, against the library', () => {
 describe.each(Generators.PROGRAMS.map((g) => g.name))(
   'the programs of `%s`, run by `flan`', (name) => {
     const flan = new InProcessBuild('flan', FlanCmd, 'flan');
-    const mode = FlanMode.named('eval');
+    const mode = FlanMode.named((name === 'modules') ? 'project' : 'eval');
 
     test('do many different things, and are not stopped by one mistake', async () => {
       const count    = 200;

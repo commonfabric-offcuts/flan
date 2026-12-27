@@ -1,3 +1,5 @@
+import { PlainPath } from './PlainPath.js';
+
 /**
  * Collects what a run writes, as the CLI would send it on.
  */
@@ -140,7 +142,8 @@ export class InProcessRun {
           if (path === '-') {
             return inputOver(stdin);
           }
-          const bytes = written.get(path) ?? file.fileNamed(path)?.bytes;
+          const name  = PlainPath.of(path);
+          const bytes = written.get(name) ?? file.fileNamed(name)?.bytes;
           if (!bytes) {
             throw openFailure('ENOENT');
           }

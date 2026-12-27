@@ -214,6 +214,50 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * An import from one of a program's own modules which cannot be loaded. Found
+   * when the program's modules are loaded, before anything is evaluated, so no
+   * program can catch it, and it is no catalogued problem.
+   *
+   * @param {string} source The source, as the import writes it.
+   * @param {string} whole The source with the module's whole name, which the
+   *   message has too if it is not the same.
+   * @param {string} why Why it cannot be, the end of the message, with its
+   *   period.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static importNotLoaded(source, whole, why) {
+    const shown = (source === whole)
+      ? `\`${source}\``
+      : `\`${source}\` (\`${whole}\`)`;
+
+    return new FlanRuntimeError(`Cannot import from ${shown}: ${why}`);
+  }
+
+  /**
+   * A project's `root` which the host cannot use. Found before anything is
+   * evaluated, so it is no catalogued problem.
+   *
+   * @param {string} message The message, as the host composes it.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static badProjectRoot(message) {
+    return new FlanRuntimeError(message);
+  }
+
+  /**
+   * A variable reference in one of a program's own modules, whose name is that
+   * of something which the program is granted. Found when the module is loaded,
+   * so, as with {@link #importNotLoaded}, it is no catalogued problem.
+   *
+   * @param {string} reference The reference, as a program writes it.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notGrantedToModule(reference) {
+    return new FlanRuntimeError(
+      `Unbound variable: \`${reference}\`; a module is granted nothing.`);
+  }
+
+  /**
    * A bracket-form key on an indexable value which is not an `int`.
    *
    * @param {string} keyClassName The name of the key's class.

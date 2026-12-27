@@ -1,0 +1,128 @@
+#
+# How the names of a project's modules map to the paths of files, from the `root`
+# which the program declares. `tree.txt` puts the files here into the directories
+# which the names call for, a tree of them for each command:
+#
+# * `tools/gen.flan` is the program, whose `root` is `..`.
+# * `parser.flan` and `parser/tokenizer.flan` are the modules `parser` and
+#   `parser.tokenizer`.
+# * `tools/gen/helper.flan` is the module `tools.gen.helper`.
+#
+
+#
+# A `.` in a name is a `/` in the path. By `this:`, a module imports a submodule
+# of its own, and so does the program, whose name is that of its file. A module
+# is one module by whichever name it's imported.
+#
+
+$ bash tree.txt a && flan a/tools/gen.flan
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
+--
+
+#
+# It does not matter from which directory the program is run, or what suffix its
+# file has.
+#
+
+$ bash tree.txt b && cd b/tools && flan gen.flan
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
+--
+
+$ bash tree.txt c && cd c/parser && flan ../../c/tools/gen.flan
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
+--
+
+$ bash tree.txt d && mv d/tools/gen.flan d/tools/gen.txt && flan d/tools/gen.txt
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
+--
+
+#
+# Nothing else is looked for: not the module `parser` beside the program, nor
+# one below the current directory.
+#
+
+$ bash tree.txt e && mv e/parser.flan e/tools/parser.flan && flan e/tools/gen.flan
+--
+stderr:
+e/tools/gen.flan:4:1-36: Cannot import from `project:parser`: there is no `e/tools/../parser.flan`.
+--
+exit 1
+
+#
+# A file which is there and cannot be read is another error than one which is
+# not there. One of the two here is a directory.
+#
+
+$ bash tree.txt f && rm f/parser.flan && mkdir f/parser.flan \
+  && flan f/tools/gen.flan
+--
+stderr:
+f/tools/gen.flan:4:1-36: Cannot import from `project:parser`: `f/tools/../parser.flan`: Cannot read: EISDIR.
+--
+exit 1
+
+$ bash tree.txt g && rm -r g/tools/gen && echo > g/tools/gen \
+  && flan g/tools/gen.flan
+--
+stderr:
+g/tools/gen.flan:3:1-32: Cannot import from `this:helper` (`project:tools.gen.helper`): there is no `g/tools/../tools/gen/helper.flan`.
+--
+exit 1
+
+#
+# Text which is not well-formed UTF-8 is located in the module.
+#
+
+$ bash tree.txt h && printf '\n// \xff' > h/parser.flan && flan h/tools/gen.flan
+--
+stderr:
+project:parser:2:4: Invalid UTF-8 byte sequence at byte 4.
+--
+exit 1
+
+#
+# A program whose file is not below the `root`, or whose path from there is not
+# one of identifiers, has no name for a submodule's to begin with.
+#
+
+$ flan notBelow.flan
+--
+stderr:
+notBelow.flan:3:1-32: Cannot import from `this:helper`: the program has no name in its project, as its file is not below the `root`.
+--
+exit 1
+
+$ flan not-a-name.flan
+--
+stderr:
+not-a-name.flan:3:1-32: Cannot import from `this:helper`: the program has no name in its project, as its path from the `root`, `not-a-name.flan`, is not one of identifiers.
+--
+exit 1

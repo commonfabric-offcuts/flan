@@ -341,7 +341,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     which writes one program), `CollectionGenerator.js`,
     `CharProgramGenerator.js`, `TextGenerator.js`, `ClassGenerator.js`,
     `DocCommentGenerator.js`, `GuardGenerator.js`, `GrantOutputGenerator.js`,
-    `HashingGenerator.js`, and `MalformedProgramGenerator.js`, with
+    `HashingGenerator.js`, `ProjectGenerator.js`, `ModuleGenerator.js` (whose
+    items are whole projects, each as one text, by `ProjectText.js`), and
+    `MalformedProgramGenerator.js`, with
     `ProgramValues.js` (the values which programs have in them). A new generator
     is a subclass added to `Generators.VALUES` or `Generators.PROGRAMS`.
   * `compare-sessions.js` (Node): a program of its own, which compares the

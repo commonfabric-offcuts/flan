@@ -19,7 +19,7 @@ use flan_parse::{
     BindingInfo, BindingKind, CoreCheckOptions, ParseMode, ScopeBindings, check_core_program,
     lower_repl_program, parse_program,
 };
-use flan_util::{FlanStringAtom, content_of_string, name_text_of_atom};
+use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
 use crate::builtins::{builtin_core_record, lookup_source_binding};
 use crate::compile::{CodeUnit, CompileEnv, TopLevelEntry, compile_core_program};
@@ -155,41 +155,7 @@ impl ModuleLibrary {
         })?;
 
         // Synthesize the module's exports record once as its block result.
-        let result_expr = if lowered.program.exports.is_empty() {
-            CoreExpr::literal(Value::Record(FabricRecord::empty()), None)
-        } else {
-            let mut args = Vec::with_capacity(lowered.program.exports.len() * 2);
-            for exp in &lowered.program.exports {
-                let sym = FabricSymbol::new(exp.clone()).expect("export name fits symbol");
-                args.push(CoreExpr::literal(Value::Symbol(sym), None));
-                args.push(CoreExpr::var_ref(exp.clone(), None));
-            }
-            CoreExpr::Call(Box::new(CoreCall {
-                target: Box::new(CoreExpr::Intrinsics),
-                message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
-                    name: FlanStringAtom::from("record"),
-                    args,
-                    keywords: Vec::new(),
-                    span: None,
-                }))),
-                span: None,
-            }))
-        };
-        if let CoreExpr::Block(ref mut b) = *lowered.program.body {
-            let taken = std::mem::replace(
-                b.as_mut(),
-                CoreBlock {
-                    breaker_name: None,
-                    vars: Vec::new(),
-                    funcs: Vec::new(),
-                    statements: Vec::new(),
-                    result: None,
-                    result_opt: false,
-                    span: None,
-                },
-            );
-            *b.as_mut() = taken.with_top_level_result(result_expr, false);
-        }
+        with_exports_record(&mut lowered.program);
 
         let exports_set: HashSet<FlanStringAtom> =
             lowered.program.exports.iter().cloned().collect();
@@ -209,6 +175,67 @@ impl ModuleLibrary {
             .insert(source_path.to_string(), Rc::clone(&parsed));
         Ok(parsed)
     }
+}
+
+/// Makes a module's program into one whose result is the record of its exports
+/// (JS `ModulePrograms.withExportsRecord`). Each reference to a name has the span
+/// of the name's definition, to locate the error of one which is `void`.
+pub(crate) fn with_exports_record(program: &mut CoreProgram) {
+    let CoreExpr::Block(ref mut block) = *program.body else {
+        unreachable!("a module's body is a block");
+    };
+
+    let result = if program.exports.is_empty() {
+        CoreExpr::literal(Value::Record(FabricRecord::empty()), None)
+    } else {
+        let mut spans: HashMap<&FlanStringAtom, Option<Span>> = HashMap::new();
+        let mut next = Some(block.as_ref());
+        while let Some(b) = next {
+            for var in &b.vars {
+                spans.insert(&var.name, var.span.clone());
+            }
+            for func in &b.funcs {
+                if let Some(name) = func.name() {
+                    spans.insert(name, func.span().cloned());
+                }
+            }
+            next = b.nested_top_level_block();
+        }
+
+        let mut args = Vec::with_capacity(program.exports.len() * 2);
+        for name in &program.exports {
+            let sym = FabricSymbol::new(name.clone()).expect("export name fits symbol");
+            args.push(CoreExpr::literal(Value::Symbol(sym), None));
+            args.push(CoreExpr::var_ref(
+                name.clone(),
+                spans.get(name).cloned().flatten(),
+            ));
+        }
+        CoreExpr::Call(Box::new(CoreCall {
+            target: Box::new(CoreExpr::Intrinsics),
+            message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
+                name: FlanStringAtom::from("record"),
+                args,
+                keywords: Vec::new(),
+                span: None,
+            }))),
+            span: None,
+        }))
+    };
+
+    let taken = std::mem::replace(
+        block.as_mut(),
+        CoreBlock {
+            breaker_name: None,
+            vars: Vec::new(),
+            funcs: Vec::new(),
+            statements: Vec::new(),
+            result: None,
+            result_opt: false,
+            span: None,
+        },
+    );
+    **block = taken.with_top_level_result(result, false);
 }
 
 /// A system Flan module compiled and ready to evaluate on the active VM (all

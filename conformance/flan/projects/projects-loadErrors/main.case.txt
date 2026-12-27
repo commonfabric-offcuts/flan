@@ -1,0 +1,194 @@
+#
+# What is wrong with a program's modules is found before any of them runs, or the
+# program does. Each program here would print a line first.
+#
+
+#
+# With no declaration of a project, there are no modules. That is for a program
+# in a file, which could declare one. Any other has no such source.
+#
+
+$ flan undeclared.flan
+--
+stderr:
+undeclared.flan:1:1-34: Cannot import from `project:good`: the program declares no project; declare one before its imports, as in `project { root: "." }`.
+--
+exit 1
+
+$ flan - < undeclared.flan
+--
+stderr:
+(stdin):1:1-34: Cannot import from `project:good`: no such source.
+--
+exit 1
+
+$ flan --eval "$(cat undeclared.flan)"
+--
+stderr:
+(program):1:1-34: Cannot import from `project:good`: no such source.
+--
+exit 1
+
+#
+# A module which is not there, located at the import, with the path of the one
+# file which was looked for.
+#
+
+$ flan noModule.flan
+--
+stderr:
+noModule.flan:3:1-37: Cannot import from `project:nowhere`: there is no `./nowhere.flan`.
+--
+exit 1
+
+$ flan noSubmodule.flan
+--
+stderr:
+noSubmodule.flan:3:1-34: Cannot import from `this:nowhere` (`project:noSubmodule.nowhere`): there is no `./noSubmodule/nowhere.flan`.
+--
+exit 1
+
+#
+# The import may be in a module, whose whole name is its path.
+#
+
+$ flan noModuleOfModule.flan
+--
+stderr:
+project:importsNowhere:1:1-44: Cannot import from `project:nowhere`: there is no `./nowhere.flan`.
+--
+exit 1
+
+#
+# The names imported are checked, each source shown as it is written.
+#
+
+$ flan noName.flan
+--
+stderr:
+noName.flan:3:1-41: Cannot import `other` from `project:good`: it has no `other`.
+--
+exit 1
+
+$ flan noNamespaceName.flan
+--
+stderr:
+noNamespaceName.flan:6:14-23: Cannot import `good.other`: `project:good` has no `other`.
+--
+exit 1
+
+#
+# Modules may not import from each other in a cycle, nor one from itself. Located
+# at the import which makes the cycle.
+#
+
+$ flan cycle.flan
+--
+stderr:
+project:cycleB:1:1-32: Cannot import from `project:cycleA`: that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
+--
+exit 1
+
+$ flan selfCycle.flan
+--
+stderr:
+project:cycleOfOne:1:1-43: Cannot import from `project:cycleOfOne`: that makes a cycle of imports, in which `project:cycleOfOne` imports `project:cycleOfOne`.
+--
+exit 1
+
+#
+# The text is parsed as a module's is, so that a program is none.
+#
+
+$ flan resultInModule.flan
+--
+stderr:
+project:hasResult:3:1: Cannot use a `=>` statement at a module's top level: a module gives what it exports.
+--
+exit 1
+
+$ flan projectInModule.flan
+--
+stderr:
+project:hasProject:1:1: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+--
+exit 1
+
+#
+# A module is granted nothing, not even what its program is. It imports from
+# `core:`, but not from `sys:`.
+#
+
+$ flan granted.flan
+--
+stderr:
+project:usesGrant:1:25-30: Unbound variable: `stdout`; a module is granted nothing.
+--
+exit 1
+
+$ flan unbound.flan
+--
+stderr:
+project:usesUnbound:1:22-28: Unbound variable: `nothing`.
+--
+exit 1
+
+$ flan sysInModule.flan
+--
+stderr:
+project:importsSys:1:1-33: Cannot import from `sys:options`: no such source.
+--
+exit 1
+
+#
+# What a module exports may not be `void`, which is found as the module runs.
+#
+
+$ flan voidExport.flan
+--
+stderr:
+project:exportsVoid:2:8-28: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# The `root` is a relative path. Located at the declaration.
+#
+
+$ flan absoluteRoot.flan
+--
+stderr:
+absoluteRoot.flan:1:1: A project's `root` must be a relative path, such as `.`; got `"/tmp"`.
+--
+exit 1
+
+$ flan emptyRoot.flan
+--
+stderr:
+emptyRoot.flan:1:1: A project's `root` must be a relative path, such as `.`; got `""`.
+--
+exit 1
+
+#
+# With more than one thing wrong, the first in the order of the text is found,
+# depth first: a program's modules, and all that is wrong with them, and then the
+# names which it imports.
+#
+
+$ flan twoWrong.flan
+--
+stderr:
+project:importsNowhere:1:1-44: Cannot import from `project:nowhere`: there is no `./nowhere.flan`.
+--
+exit 1
+
+#
+# A child vat's program has no modules.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("import { a } from project:b; a"))'
+--
+stderr:
+(program):1:1-71: Cannot import from `project:b`: no such source.
+--
+exit 1

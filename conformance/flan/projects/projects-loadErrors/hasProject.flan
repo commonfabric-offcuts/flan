@@ -1,0 +1,3 @@
+project { root: "." }
+
+export const value = 1

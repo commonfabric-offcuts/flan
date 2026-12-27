@@ -219,8 +219,9 @@ section or is in the case directory:
 
 * `.fval`: FVAL1 text.
 * `.fval1`: a Flan AST, as FVAL1 text.
-* `.flan`: a Flan top-level program, as for `--load-from`. Such a file may also
-  be fed as FVAL1 input, to show that the same text is not FVAL1.
+* `.flan`: a Flan top-level program, as for `--load-from`, or a program as
+  `flan` runs one, or a module of one. Such a file may also be fed as FVAL1
+  input, to show that the same text is not FVAL1.
 * `.fvj1`: FVJ1 text.
 * `.json` and `.jsonc`: JSON and JSONC.
 * `.txt`: anything else, such as the bytes of a `values` section.

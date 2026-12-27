@@ -1,9 +1,7 @@
 #
 # `export`: a module marks what it exports by writing `export` before a
-# top-level `const`, function statement, or class statement. The system's
-# modules are the only modules so far (a program cannot be loaded as one),
-# so a program's text never has an `export`: anywhere in a program, it is a
-# syntax error.
+# top-level `const`, function statement, or class statement. A program is no
+# module, so an `export` anywhere in its text is a syntax error.
 #
 
 $ flan --eval 'export const a = 1'

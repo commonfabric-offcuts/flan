@@ -1,11 +1,8 @@
-import { FabricRecord, FabricSymbol, IotaFactory } from '@this/data-model';
+import { FabricRecord, IotaFactory } from '@this/data-model';
 import {
   FlanArgError, FlanInternalError, FlanRuntimeError
 } from '@this/error';
-import {
-  Call, FreeVariables, Import, Intrinsics, Literal, Program, TopLevelBlocks,
-  VarRef
-} from '@this/flan-ast';
+import { FreeVariables, Import, TopLevelBlocks } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { CoreSources } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
@@ -15,8 +12,10 @@ import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
 import { Environment } from '#p/Environment';
 import { FlanRuntime } from '#p/FlanRuntime';
 import { IotaPlan } from '#p/IotaPlan';
+import { ModulePrograms } from '#p/ModulePrograms';
 import { ImportSources } from '#x/ImportSources';
 
+/** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#x/ImportSources').ModuleSet} ModuleSet */
 /** @typedef {import('#x/ImportSources').SourceRecord} SourceRecord */
 /**
@@ -288,12 +287,6 @@ export class FlanModules {
   });
 
   /**
-   * @type {string} The intrinsics object's method which makes a record of
-   * keys and values.
-   */
-  static #RECORD_METHOD = 'record';
-
-  /**
    * @type {ModuleLibrary} The embedded modules, and those prepared so far,
    * once per process.
    */
@@ -492,8 +485,7 @@ export class FlanModules {
    * built-in `core:` members, so that an import from any other source is an
    * error. What is prepared is the module's program, without the imports
    * left out, with a result added, the record of its exports, by name (see
-   * {@link #withExportsRecord}), so that evaluating it gives the source's
-   * members.
+   * `ModulePrograms`), so that evaluating it gives the source's members.
    *
    * @param {ModuleLibrary} library The library the module is from.
    * @param {string} scheme The scheme.
@@ -550,7 +542,7 @@ export class FlanModules {
     try {
       return Object.freeze({
         prepared: FlanRuntime.prepareProgram(
-          FlanModules.#withExportsRecord(program, kept),
+          ModulePrograms.withExportsRecord(program, kept),
           {
             sources:  ImportSources.CORE,
             iotaPlan: IotaPlan.forModule(path,
@@ -647,30 +639,6 @@ export class FlanModules {
     }
 
     return { kept, imports };
-  }
-
-  /**
-   * Makes a module's program into one which gives the record of its
-   * exports: its body, with the record as the result of its innermost
-   * top-level block (see `TopLevelBlocks`), where each exported name is in
-   * scope; `intrinsics.record(@<name>, <name>, ...)`, or the empty record
-   * for a module which exports nothing.
-   *
-   * @param {Program} program The module's program.
-   * @param {Array<Import>} imports The imports to keep.
-   * @returns {Program} The program giving its exports' record.
-   */
-  static #withExportsRecord(program, imports) {
-    const { exports } = program;
-    const record = (exports.length === 0)
-      ? Literal.of(new FabricRecord([]))
-      : Call.of(Intrinsics.of(), FlanModules.#RECORD_METHOD,
-        exports.flatMap((e) =>
-          [Literal.of(new FabricSymbol(e)), VarRef.of(e)]));
-
-    return Program.of(imports,
-      TopLevelBlocks.withResult(/** @type {*} */ (program.body), record),
-      program.span, program.doc);
   }
 
   static {

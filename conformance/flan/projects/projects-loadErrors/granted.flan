@@ -1,0 +1,6 @@
+project { root: "." }
+
+import { print } from project:usesGrant
+
+stdout.printStr("Never printed.\n")
+print("x")

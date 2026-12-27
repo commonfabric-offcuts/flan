@@ -1,0 +1,8 @@
+project { root: "." }
+
+import { nope } from core:base
+import { other } from project:good
+import { value } from project:importsNowhere
+
+stdout.printStr("Never printed.\n")
+[nope, other, value]

@@ -1,0 +1,6 @@
+project { root: "." }
+
+import { value } from project:usesUnbound
+
+stdout.printStr("Never printed.\n")
+value

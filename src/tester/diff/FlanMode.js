@@ -1,15 +1,16 @@
 import { BaseMode } from './BaseMode.js';
+import { CorpusItem } from './CorpusItem.js';
 import { Invocation } from './Invocation.js';
-
-/** @typedef {import('./CorpusItem.js').CorpusItem} CorpusItem */
+import { ProjectText } from './ProjectText.js';
 
 /**
  * One of the ways the diff tool runs each corpus item through `flan`. An item
- * which is a program is run in each way `flan` takes a program: as the
- * argument of `--eval`, on stdin, and as a file. An item which is a value's
- * text is run in one mode, `data-formats`, by a program which holds the text,
- * reads it with the data format it is in, and writes the value with each of
- * the data formats, or the message of the error which that is.
+ * which is a program is run in each way `flan` takes a program: as the argument
+ * of `--eval`, on stdin, and as a file. One which is a project is run in one
+ * mode, `project`, with a file for the program and each module. An item which
+ * is a value's text is run in one mode, `data-formats`, by a program which
+ * holds the text, reads it with the data format it is in, and writes the value
+ * with each of the data formats, or the message of the error which that is.
  */
 export class FlanMode extends BaseMode {
   /**
@@ -91,9 +92,18 @@ export class FlanMode extends BaseMode {
       (input) => input.isProgram,
       (input) => new Invocation([FlanMode.#PROGRAM_NAME], new Uint8Array(0),
         new Map([[FlanMode.#PROGRAM_NAME, input.bytes]]))),
+    new FlanMode('project', 'a program in a file, with modules',
+      (input) => input.format === CorpusItem.PROJECT_FORMAT,
+      (input) => {
+        const files = ProjectText.filesOf(FlanMode.#textOf(input) ?? '');
+
+        return new Invocation([...files.keys()].slice(0, 1), new Uint8Array(0),
+          new Map([...files].map(([path, text]) =>
+            [path, FlanMode.#ENCODER.encode(text)])));
+      }),
     new FlanMode('data-formats',
       'a value\'s text, read and written by the data formats',
-      (input) => !input.isProgram,
+      (input) => input.isValue,
       (input) => new Invocation(['-'],
         FlanMode.#ENCODER.encode(FlanMode.#dataFormatsProgram(input))))
   ]);
