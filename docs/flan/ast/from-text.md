@@ -262,9 +262,9 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   value, or no argument where it produces `void`. A marked result (<code>=>
   ?<i>operand</i></code>) is the operand's node itself, with the block's
   `resultOpt` (or, as a function's body, the function's) `true`; an unmarked one
-  leaves it absent (see the Flan page's [Producing
-  `void`](../evaluation.md#producing-void)). A function with a block has
-  `resultOpt` `true`, its block saying what it produces.
+  leaves it absent (see [producing `void`](../evaluation.md#producing-void)). A
+  function with a block has `resultOpt` `true`, and its block determines what it
+  produces.
 * So every escape is a `Call` of `break` on a `VarRef`, of a name that a
   `Block`'s `breakerName` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. The `Call` has the span of all of the
