@@ -30,9 +30,9 @@ defines for its tag, and reading a state it does not define for the tag is a
 syntax error. Where a tag is standard, the payload must have the one shape
 that the tag's section below gives. FVAL1 and Flan do not check it:
 `#KeyPair@1(1)` is a pickle with an `int` payload, which FVAL1 reads and
-writes as it is. Writing a pickle whose payload its tag does not take as
-FVJ1 is a [runtime error](./errors.md#fvj1-encoding-errors), naming the
-tag and what is wrong with the payload.
+writes as it is. Writing such a pickle as FVJ1 is a [runtime
+error](./errors.md#fvj1-encoding-errors) if its payload does not have that
+shape. The message names the tag, and states what is wrong with the payload.
 
 ```console
 $ fvi --write-format=compact <<<'#KeyPair@1(1)'
@@ -92,7 +92,7 @@ fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Aw"},"public
 
 ## `Unavailable@1`
 
-A marker standing in for data that is not available, saying why:
+A marker standing in for data that is not available, stating why:
 `FabricUnavailable` in `labs` ([section
 1.4.12](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1412-fabricunavailable)).
 A system can carry one where a value is expected, so that a consumer can tell

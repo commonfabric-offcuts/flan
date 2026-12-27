@@ -14,12 +14,12 @@ and each type's page names the part of that model it corresponds to. One type,
 nothing in it.
 
 [FVAL1](../formats/fval1/README.md) is the model's native textual
-representation, and each type's page states its syntax and output in its terms.
-The other formats, [FVJ1](../formats/fvj1.md), [JSON and
+representation, and each type's page states the type's syntax and output in
+terms of FVAL1. The other formats, [FVJ1](../formats/fvj1.md), [JSON and
 JSONC](../formats/json.md), and the [`debug` form](../formats/debug.md), map
 values onto syntaxes of their own. [Flan](./README.md), the language, extends
-FVAL1's syntax so that a program can compute values, and reaches into values
-through the [methods](./shared-methods.md) of their classes.
+FVAL1's syntax so that a program can compute values, and works with values by
+calling the [methods](./shared-methods.md) of their classes.
 
 ## What a value is
 
@@ -40,11 +40,10 @@ through the [methods](./shared-methods.md) of their classes.
 
 ## Identity-bearing objects
 
-A value of the data model is data: it is what it holds, two
-of them with the same content are [equal](./comparing.md#equality),
-and there is nothing else to tell them apart. An **identity-bearing object**
-is a value that is not data: it is equal only to itself. There are two kinds
-of them:
+A value of the data model is data: two values with the same content are
+[equal](./comparing.md#equality), and nothing tells them apart. An
+**identity-bearing object** is a value that is not data: it is equal only to
+itself. There are two kinds of them:
 
 * An [`iota`](../../src/flan-system/skeletons/core/base/Iota.flan) is an
   identity and nothing more. It has a **sequence number**, an
@@ -59,8 +58,8 @@ of them:
   [data format](../../src/flan-system/skeletons/core/dataFormats.flan), the
   [intrinsics
   object](../../src/flan-system/skeletons/core/base/Intrinsics.flan), and a
-  [class](../../src/flan-system/skeletons/core/base/Class.flan); which of
-  them an object is, is its class, which `.class` yields.
+  [class](../../src/flan-system/skeletons/core/base/Class.flan); an object's
+  class, which `.class` yields, determines which of them it is.
 
 An `iota`'s sequence number is given out by the
 [vat](./vats.md) which makes it, and `iota`s and objects
@@ -250,10 +249,10 @@ component ::= identifier
   [symbols](../../src/flan-system/skeletons/core/base/Symbol.flan) (with a
   version or without), and unquoted [record
   keys](../../src/flan-system/skeletons/core/base/Record.flan).
-* Text past a limit is outside the syntax, like any other text that does not
-  fit it: a syntax error where it is read unquoted, and written quoted where
-  a quoted form exists, as for a long symbol or record key. FVAL1 cannot
-  write a pickle, hash, or `quant` whose tag is past a limit.
+* Text past a limit is not a tag, and is a syntax error where it is read
+  unquoted. Where a quoted form exists, as for a symbol or a record key, such
+  text is written quoted. FVAL1 cannot write a pickle, hash, or `quant` whose
+  tag is past a limit.
 * A tag is never quoted in FVAL1, which reads and writes a pickle only if
   its tag is a type tag, and a hash or a `quant` only if its tag is in the
   tag syntax. [Flan](./README.md) reads broader tags in a program's
@@ -275,7 +274,7 @@ unquoted: `@Donut@2`, `@fid1`.
 The tag syntax is also the unquoted syntax of a [record
 key](../../src/flan-system/skeletons/core/base/Record.flan), along with
 minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The key is
-the tag's text, as a string, and its place is a [tag's
+the `symbol` whose string is the tag's text, and its place is a [tag's
 place](./errors.md#tokens), so an unquoted key is one token like any
 other tag.
 

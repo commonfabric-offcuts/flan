@@ -32,9 +32,11 @@ those of the [grammar](./grammar.md#grammar).
   are the words the value syntax reserves (`true`, `false`, `null`,
   `undefined`, `infinity`, `nan`, `void`, `hole`, and `delete`): the first
   six are literals, and `void` is an expression which produces `void` (the
-  empty [block](./blocks.md#blocks), as `{ void }` is), so where a value is
-  required, it is the usual error for an expression which produces `void`.
-  `hole` and `delete` are syntax of the literals only: an array
+  empty [block](./blocks.md#blocks), as `{ void }` is). Where a value is
+  required, the word `void` itself is a [syntax
+  error](./evaluation.md#producing-void), and any other expression which
+  produces `void` is a runtime error. `hole` and `delete` are syntax of the
+  literals only: an array
   [hole](../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax),
   and a record's [`delete`
   entry](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),

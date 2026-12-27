@@ -138,8 +138,8 @@ give produces `void` too.
   of a `const`, a `let`, an assignment (of an instance or a static variable
   among them), or an escape, or an unmarked result. It does not
   make a hole or remove an entry: those are written `hole` and `delete` (so
-  `[hole]` has a hole and `[void]` is the error, and `{ a: delete }` has no `a`
-  and `{ a: void }` is the error).
+  `[hole]` has a hole and `[void]` is an error, and `{ a: delete }` has no `a`
+  and `{ a: void }` is an error).
 * The word `void` itself, in parentheses or not, is a syntax error in any of
   those places, since it would always be an error at run time there: `f(void)`,
   `void + 1`, `const x = void`, `=> void`, `return void`. To give no value on

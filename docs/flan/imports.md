@@ -56,9 +56,10 @@ which prepares the program. An import of a source the context does not offer, or
 of a name its source does not bind, is an error when the program is prepared,
 before any of it is evaluated (see [errors](#errors-of-what-is-imported)). Every
 program has the [universal prelude](#the-universal-prelude) too, and one given
-on a command line the [command-line prelude](#the-command-line-prelude): imports
-which it has without writing them, the first of its imports, whose names are
-declared as any import's are.
+on a command line also has the [command-line
+prelude](#the-command-line-prelude). A prelude is a set of imports which a
+program has without writing them. They come before the program's own imports,
+and their names are declared as any import's are.
 
 ```console
 $ flan
@@ -80,17 +81,18 @@ imports, bound around the program's body.
 
 There are two schemes:
 
-* **`core:`**, the system's namespaces, which convey no authority. A
-  source's members are built in, the same in every [vat](./vats.md)
-  so that they can be shared across vats; or written in Flan, a module of
-  the system's, which each vat makes its own of; or some of each.
+* **`core:`**, the system's namespaces, which convey no authority. A source's
+  members are built in, or written in Flan, or some of each. Those which are
+  built in are the same in every [vat](./vats.md), so that they can be shared
+  across vats. Those written in Flan are in a module of the system's, and each
+  vat makes its own of them.
 * **`sys:`**, the implementation's internal modules, which only its own
   Flan imports: no user program can.
 
 A vat's **capabilities**, what lets a program act on the world outside it
 (print, read, open files), and anything else of the vat's own (its arguments),
-are no source: they are the vat's [grant](./grant.md#the-grant), which a program
-gets only as it is handed it.
+are not in any source. They are the vat's [grant](./grant.md#the-grant), and a
+program has them only if it is given them.
 
 ### `core:`
 
@@ -146,23 +148,23 @@ A `core:` source's members may be written in Flan, as `core:options`' are, and
 `core:tty`'s `resolvePalette` and `overlayPalette`: a module of the system's
 ([system Flan](../../src/flan-system/README.md), the same for every
 implementation) whose exports are the source's members, or join its built-in
-ones, if it has any, under names of their own. Such a member is no built-in
-object: each vat makes its own of the module, the first time one of its programs
-imports the source, or imports the source's name from the naked `core:` (`import
-{ options } from core:`, or a namespace import of `core:` with a reference to
-`options`), or the first time another module which imports what it exports is
-made (see [Modules](#modules)), so that the module's functions are objects of
-the vat which calls them, and a vat which never imports them never makes them.
-Their [sequence
+ones, if it has any, under names of their own. Such a member is not a built-in
+object. Each vat makes its own of the module, so the module's functions are
+objects of the vat which calls them. The vat makes the module the first time
+that one of its programs imports the source, or imports the source's name from
+the naked `core:` (`import { options } from core:`, or a namespace import of
+`core:` with a reference to `options`), or the first time that it makes another
+module which imports what this one exports (see [Modules](#modules)). A vat
+which never imports the members never makes them. Their [sequence
 numbers](../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)
 are as a built-in member's are, though, and making them changes no others. They
 are pure all the same, as every `core:` member is: a module imports only from
 the `core:` sources and the implementation's internal modules ([`sys:`](#sys)),
 and is granted nothing, so its functions are functions of their arguments,
-conveying no authority. Flan is evaluated only in a vat, so it is a vat which
-has such a member: an import resolution a host makes, to hand to a vat, holds
-the built-in members alone, and the vat adds the rest (see [Which context offers
-which sources](#which-context-offers-which-sources)).
+conveying no authority. Flan is evaluated only in a vat, so only a vat has such
+members: an import resolution which a host makes, to hand to a vat, holds only
+the built-in members, and the vat adds the rest (see [Which context offers which
+sources](#which-context-offers-which-sources)).
 
 ```console
 $ flan
@@ -183,14 +185,14 @@ $ flan
 
 ### `sys:`
 
-The `sys:` sources are the implementation's **internal modules**, written
-in Flan ([system Flan](../../src/flan-system/README.md)), each
-<code>sys:<i>module</i></code> a record of what the module exports: the
-implementation's own code, which its own Flan imports, as a vat makes its
-own of each: the programs it runs in vats of system Flan, such as `fvi`'s,
-and the system's modules, those of `core:` sources too, in any vat. No user
-program imports from `sys:`: in a vat of any kind but system Flan's, no
-program has such a source.
+The `sys:` sources are the implementation's **internal modules**, written in
+Flan ([system Flan](../../src/flan-system/README.md)). Each
+<code>sys:<i>module</i></code> is a record of what the module exports, and each
+vat makes its own of the module. Only the implementation's own Flan can import
+from them: the programs which the implementation runs in vats of system Flan,
+such as `fvi`'s, and, in any vat, the system's modules, those of `core:` sources
+included. In any vat but one of system Flan, no program has such a source, so no
+user program can import from one.
 
 ```console
 $ flan
@@ -370,8 +372,8 @@ too, after the universal prelude's: imports it has without writing them, so that
 a one-liner stays short. They are the namespace imports `base`, `dataFormats`,
 `errors`, `implementation`, and `tty`, of `core:base`, `core:dataFormats`,
 `core:errors`, `core:implementation`, and `core:tty`: so a one-liner writes
-`dataFormats.json` and `errors.messageOf(e)`, and not `json`, which it imports
-if it wants it so. (What its vat grants, `stdout` and the rest, a program uses
+`dataFormats.json` and `errors.messageOf(e)`, and not `json`, unless it imports
+that name itself. (What its vat grants, `stdout` and the rest, a program uses
 free, from a command line or a file alike: see [the
 grant](./grant.md#the-grant).)
 
@@ -410,8 +412,8 @@ $ flan
 
 A program from a file (<code>flan <i>path</i></code>, or `-` for stdin; `fvi
 --load-from`) or given as an AST (`flan --eval` with `fval1:` text, or a file of
-it) has no command-line prelude, only the universal one: a program written to
-keep imports what else it uses.
+it) has no command-line prelude, only the universal one. Such a program has to
+import whatever else it uses.
 
 ## Errors
 
