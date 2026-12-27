@@ -158,13 +158,26 @@ stderr:
 --
 exit 1
 
+$ flan --debug-ast --eval "$(cat declares.fval1)"
+--
+stderr:
+(program): At `project`: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ flan --debug-ast - < declares.fval1
+--
+stderr:
+(stdin): At `project`: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
 $ session flan --tty=none -- 'project { root: "." }' Enter 'project = 1' Enter Ctrl-D
 > project { root: "." }
 (entry #1):1:1: Cannot declare a project in an interactive session: a project's
 `root` is relative to the program's file, and there is none.
 > project = 1
-(entry #2):1:1: Cannot declare a project in an interactive session: a project's
-`root` is relative to the program's file, and there is none.
+(entry #2):1:1: Cannot use `project` as a name: it is a reserved word.
 >
 --
 
@@ -176,6 +189,13 @@ $ fvi --no-read 'project { root: "." }; 1'
 --
 stderr:
 (program):1:1: Cannot declare a project in a top-level program: only a program which `flan` runs from a file can declare one.
+--
+exit 2
+
+$ fvi --no-read '1; project { root: "." }'
+--
+stderr:
+(program):1:4: Cannot declare a project in a top-level program: only a program which `flan` runs from a file can declare one.
 --
 exit 2
 
@@ -259,6 +279,18 @@ $ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1
 --
 stderr:
 (program):1:1-123: Argument 1 of `.make()` must be a `Program`: At `project`: Unknown keys in a project's record: `x` and `y`.
+--
+exit 1
+
+#
+# An AST's `project` is read before its `imports`, so an error in it is the one
+# reported.
+#
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, imports: [1], project: 1 })'
+--
+stderr:
+(program):1:1-113: Argument 1 of `.make()` must be a `Program`: At `project`: Expected a `record`; got a value of class `Int`.
 --
 exit 1
 

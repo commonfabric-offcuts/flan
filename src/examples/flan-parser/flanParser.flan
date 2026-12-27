@@ -1128,7 +1128,6 @@ const WORD_MESSAGES = {
   import:     IMPORT_MISPLACED,
   instanceof: "Unexpected word: `instanceof`.",
   let:        "Cannot use `let` except to begin a statement.",
-  project:    PROJECT_MISPLACED,
   public:     """
     Cannot use `public` except to begin a method in a class's body.
     -""",
@@ -7364,6 +7363,52 @@ fn checkClasses(program :: Pickle, nameAfter :: Function) :: void {
 }
 
 ---
+Gets the keys of a record literal, if its text shows what they all are.
+
+* args:
+  * entries: Its entries, as `piecesOf()` takes them.
+* returns: A record with the keys, or `void` if there is a spread, or a key which
+  is not a literal symbol.
+---
+fn writtenKeysOf(entries :: Array) :: ?Record {
+  fn hasKey(entry :: Record) :: Boolean {
+    const key = entry[@args][0]
+
+    return ((entry[@kind] != @spreads) && isLiteral(key)
+      && (key.payload[@value] instanceof Symbol))
+  }
+
+  let keys = {}
+
+  if (entries.filter(fn (-, entry) => !hasKey(entry)).length == 0) {
+    entries.forEach(fn (-, entry) {
+      keys = { ...keys, (entry[@args][0].payload[@value]): true }
+    })
+
+    return keys
+  }
+}
+
+---
+Finds what is wrong with the keys of a project's record, whatever their values
+are.
+
+* args:
+  * record: A record with the keys.
+* returns: The message, or `void` if nothing is wrong.
+---
+fn projectKeyProblemOf(record :: Record) :: ?String {
+  const unknown = record.without(@root).keys().map(
+    fn (-, key) => `$`${contentOf(key.string)}$``)
+
+  if (unknown.length != 0) {
+    const noun = (unknown.length == 1) ? "key" : "keys"
+
+    return `Unknown ${noun} in a project's record: ${listOf(unknown)}.`
+  }
+}
+
+---
 Finds what is wrong with the record of a project's declaration.
 
 * args:
@@ -7371,14 +7416,11 @@ Finds what is wrong with the record of a project's declaration.
 * returns: The message, or `void` if nothing is wrong.
 ---
 fn projectProblemOf(record :: Record) :: ?String {
-  const unknown = record.without(@root).keys().map(
-    fn (-, key) => `$`${contentOf(key.string)}$``)
-  const ?root   = record[@root]
+  const ?keyProblem = projectKeyProblemOf(record)
+  const ?root       = record[@root]
 
-  if (unknown.length != 0) {
-    const noun = (unknown.length == 1) ? "key" : "keys"
-
-    return `Unknown ${noun} in a project's record: ${listOf(unknown)}.`
+  if (keyProblem?) {
+    return keyProblem
   } else if (!root?) {
     return "A project's record must have a `root`."
   } else if (!(root instanceof String)) {
@@ -7496,6 +7538,10 @@ class Parser {
   let ?projectRecord = void
   let ?projectSpan = void
   let ?projectRefusal = void
+
+  // The entries of the record which was read last. One in another is read before
+  // it.
+  let lastEntries = []
 
   // The problem to stop with in place of any other which is found from here on.
   let ?override = void
@@ -7619,7 +7665,11 @@ class Parser {
       stopFor(useProblem)
     }
 
-    checkBindings(program)
+
+    // What a prelude imports is for another program to use.
+    if (!isPrelude) {
+      checkBindings(program)
+    }
   }
 
   ---
@@ -8376,6 +8426,12 @@ class Parser {
       at += 1
     }
 
+    if ((peek(line)[@text] == "/")
+        && (tokens[at][@start] == tokens[at - 1][@end])) {
+      stop("Cannot use `/` in a module's name; its parts are joined by `.`.",
+        tokens[at][@start])
+    }
+
     return text[scheme[@start]..!tokens[at - 1][@end]]
   }
 
@@ -8391,14 +8447,18 @@ class Parser {
 
     at += 1
 
-    if (peek(line)[@text] != "{") {
-      fail(peek(line), "`{`")
-    }
-
     const recordStart = tokens[at][@start]
 
     parseRecord(fn (node) {
       if (!isLiteral(node)) {
+        // The wrong keys come first, if the text shows what every key is.
+        const ?keys       = writtenKeysOf(lastEntries)
+        const ?keyProblem = projectKeyProblemOf(keys ?? {})
+
+        if (keyProblem?) {
+          stop(keyProblem, recordStart)
+        }
+
         stop(
           """
             A project's record must be a literal, with nothing in it to \
@@ -8419,6 +8479,28 @@ class Parser {
       readStatementEnd()
       go(then, null)
     })
+  }
+
+  ---
+  Tells whether the next token begins the declaration of a project, whether or
+  not one may be there: the word `project`, with a `{` after it. Without that,
+  it is a reserved word where a variable is meant.
+
+  * args:
+    * place: Where it stands.
+  * returns: Whether it does.
+  ---
+  fn isProjectNext(place :: Record) :: Boolean {
+    if (tokens[at][@text] != "project") {
+      return false
+    }
+
+    at += 1
+
+    const isNext = peek(place)[@text] == "{"
+
+    at -= 1
+    return isNext
   }
 
   ---
@@ -8586,7 +8668,7 @@ class Parser {
       const start      = tokens[at][@start]
       const isExported = tokens[at][@text] == "export"
 
-      if (tokens[at][@text] == "project") {
+      if (isProjectNext(line)) {
         checkProjectPlace(mayDeclare, !isNested)
         parseProject(fn (-) { parseNext() })
         return
@@ -8704,7 +8786,7 @@ class Parser {
         isAtStart = false
         readDocComment()
 
-        if ({ import: true, project: true }[tokens[at][@text]]?
+        if ((tokens[at][@text] == "import") || isProjectNext(line)
             || (!isTopLevel
               && { "=>": true, "?": true }[tokens[at][@text]]?)) {
           stop(DOC_MISPLACED, first[@start])
@@ -11587,6 +11669,8 @@ class Parser {
       go(then, literalNode(VALUE_WORDS[text], spanFrom(start)))
     } else if (WORD_MESSAGES[text]?) {
       stop(WORD_MESSAGES[text], start)
+    } else if (isProjectNext(place)) {
+      stop(PROJECT_MISPLACED, start)
     } else if (text == "void") {
       at += 1
       go(then,
@@ -12752,6 +12836,8 @@ class Parser {
       })
 
       const node = recordNode(all, spanFrom(start), optName())
+
+      lastEntries = all
 
       // Only in a record which is a value may no key be written twice.
       if (isLiteral(node) && (partCount == partsBefore)

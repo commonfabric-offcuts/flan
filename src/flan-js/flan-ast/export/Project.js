@@ -1,4 +1,4 @@
-import { FabricRecord, FabricString } from '@this/data-model';
+import { FabricNull, FabricRecord, FabricString } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { MessageText } from '@this/text-syntax';
 
@@ -119,6 +119,30 @@ export class Project {
   }
 
   /**
+   * Gets what is wrong with the keys of a declaration's record, if anything:
+   * every one which it may not have, whatever its value is.
+   *
+   * @param {ReadonlyArray<string>} keys The keys, in any order, any of which
+   *   may be there more than once.
+   * @returns {?string} The message, or `null` if nothing is wrong.
+   */
+  static keyProblemOf(keys) {
+    // A record gives its keys in order.
+    const unknown = [...new FabricRecord(
+      [...new Set(keys)].filter((key) => key !== Project.#ROOT_KEY)
+        .map((key) => [key, FabricNull.INSTANCE])).keys()];
+
+    if (unknown.length === 0) {
+      return null;
+    }
+
+    const noun = (unknown.length === 1) ? 'key' : 'keys';
+
+    return `Unknown ${noun} in a project's record: `
+      + `${MessageText.listOf(unknown, 'and')}.`;
+  }
+
+  /**
    * Gets the message for a declaration in a program which cannot have one.
    *
    * @param {NotInProject} where The kind of program.
@@ -137,13 +161,10 @@ export class Project {
    * @returns {?string} The message, or `null` if nothing is wrong.
    */
   static problemOf(record) {
-    const unknown = [...record.keys()].filter((k) => k !== Project.#ROOT_KEY);
+    const keyProblem = Project.keyProblemOf([...record.keys()]);
 
-    if (unknown.length !== 0) {
-      const noun = (unknown.length === 1) ? 'key' : 'keys';
-
-      return `Unknown ${noun} in a project's record: `
-        + `${MessageText.listOf(unknown, 'and')}.`;
+    if (keyProblem !== null) {
+      return keyProblem;
     }
 
     const root = record.getElseNull(Project.#ROOT_KEY);

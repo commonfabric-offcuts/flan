@@ -557,7 +557,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       return this.#parseImportRest(first);
-    } else if (LanguageParser.#isProjectWord(first)) {
+    } else if (this.#isProjectStart(first)) {
       throw (docToken === null)
         ? this.#projectNotAllowed(first, this.#outerScopes.length === 0)
         : FlanSyntaxError.docCommentNotExpected(docToken.location);
@@ -1074,7 +1074,7 @@ export class LanguageParser extends LanguageValueParser {
           first    = this.#nextAfterDoc(docToken);
 
           if (this.#isImportStart(first)
-              || LanguageParser.#isProjectWord(first)
+              || this.#isProjectStart(first)
               || first.isPunctuation(LanguageParser.#RESULT_ARROW)
               || first.isPunctuation('?')) {
             throw FlanSyntaxError.docCommentNotExpected(docToken.location);
@@ -1085,7 +1085,7 @@ export class LanguageParser extends LanguageValueParser {
           this.#atProgramStart = false;
         }
 
-        if (LanguageParser.#isProjectWord(first)) {
+        if (this.#isProjectStart(first)) {
           // As with an import's, its `;` is not counted in `separated`.
           this.#parseProjectRest(first, atTop);
           this._prot_consumePunctuation(';');
@@ -1990,7 +1990,9 @@ export class LanguageParser extends LanguageValueParser {
     for (;;) {
       const dot = this._prot_peek();
 
-      if (!dot.isPunctuation('.') || (dot.position !== end)) {
+      if (dot.isPunctuation('/') && (dot.position === end)) {
+        throw FlanSyntaxError.importSlash(dot.location);
+      } else if (!dot.isPunctuation('.') || (dot.position !== end)) {
         return source;
       }
 
@@ -2032,7 +2034,13 @@ export class LanguageParser extends LanguageValueParser {
     const record   = (node instanceof Literal) ? node.value : value;
 
     if (!(record instanceof FabricRecord)) {
-      throw FlanSyntaxError.projectNotLiteral(open.location);
+      // The wrong keys come first, if the text shows what every key is.
+      const keys    = this._prot_lastRecordKeysElseNull();
+      const problem = (keys === null) ? null : Project.keyProblemOf(keys);
+
+      throw (problem === null)
+        ? FlanSyntaxError.projectNotLiteral(open.location)
+        : FlanSyntaxError.projectProblem(problem, open.location);
     }
 
     const problem = Project.problemOf(record);
@@ -2072,6 +2080,29 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return FlanSyntaxError.projectNotAtTop(keyword.location);
+  }
+
+  /**
+   * Tells whether a token, just read, begins the declaration of a project,
+   * whether or not one may be there: the word `project`, with a `{` after it.
+   * Without that, it is a reserved word where a variable is meant.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it does.
+   */
+  #isProjectStart(token) {
+    return (token.kind === 'word') && (token.text === Project.KEYWORD)
+      && this._prot_lookAhead(() => {
+        try {
+          return this._prot_next().isPunctuation('{');
+        } catch (e) {
+          // Text that does not tokenize is no `{`.
+          if (e instanceof FlanSyntaxError) {
+            return false;
+          }
+          throw e;
+        }
+      });
   }
 
   /**
@@ -6140,7 +6171,7 @@ export class LanguageParser extends LanguageValueParser {
           // An import begins a statement at a program's top; anywhere an
           // operand is expected, it is misplaced.
           throw FlanSyntaxError.importNotAtTop(token.location);
-        } else if (token.text === Project.KEYWORD) {
+        } else if (this.#isProjectStart(token)) {
           // So is the declaration of a project.
           throw FlanSyntaxError.projectNotAtTop(token.location);
         } else if (token.text === Class.THIS_KEYWORD) {
@@ -7770,17 +7801,6 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #isExportWord(token) {
     return (token.kind === 'word') && (token.text === Program.EXPORT_KEYWORD);
-  }
-
-  /**
-   * Indicates whether a token is the word `project`, a reserved word, which
-   * begins the declaration of a program's project, and nothing else.
-   *
-   * @param {Token} token The token.
-   * @returns {boolean} Whether it is.
-   */
-  static #isProjectWord(token) {
-    return (token.kind === 'word') && (token.text === Project.KEYWORD);
   }
 
   /**

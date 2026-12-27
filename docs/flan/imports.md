@@ -351,6 +351,11 @@ module by its whole name, or `this:`, for a submodule of the importing module.
   session](../tools/flan.md#interactive-session); a [top-level
   program](./programs.md#top-level-programs), as `fvi` runs one, even from a
   file; and one which a [vat](./vats.md) is made of.
+* The text of a program with a declaration can be parsed anywhere, to its AST,
+  as long as it is not run: by [`flanCode`'s
+  `parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan),
+  with the form `@program`, and its `readToEnd()`, and by `fvi`'s
+  [`--read-format=flan-code`](../tools/fvi.md#reading-flan-code).
 * A module declares no project, since it is part of the one which it is loaded
   in.
 
@@ -487,6 +492,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   program (a lone expression). Located at the `import`.
 * ``Expected a module's name right after `<scheme>:`.`` -- An import from
   `project:` or `this:` with no path. Located at the source.
+* ``Cannot use `/` in a module's name; its parts are joined by `.`.`` -- A `/`
+  directly after the path of a source, of any scheme. Located at the `/`.
 * `A prelude has import statements only.` -- Any other statement in the text of a
   prelude which a program gives, as the `prelude` of [`flanCode`'s
   `parse`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan).
@@ -496,12 +503,17 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 The syntax errors of the [declaration of a project](#declaring-a-project):
 
 * ``Cannot use `project` except at the top of a program, before its imports.``
-  -- A `project` after another statement, inside a block or a function, or where
-  an operand is wanted. Located at the `project`.
+  -- A `project` with a `{` after it, after another statement, inside a block or
+  a function, or where an operand is wanted. Located at the `project`. With no
+  `{` after it in the same statement, it is a [reserved
+  word](./grammar.md#reserved-words) where a name is wanted, wherever it is,
+  with [that error](./expressions.md#errors): ``Cannot use `project` as a name:
+  it is a reserved word.``
 * `Cannot declare a project twice.` -- Located at the second `project`.
 * <code>Cannot declare a project in <i>where</i>: <i>why</i>.</code> -- A
-  declaration in a program which cannot have one. Located at the `project`.
-  _where_ and _why_ are one of:
+  declaration in a program which cannot have one, whether it is the first of the
+  program's statements or a later one (`1; project { root: "." }`). Located at
+  the `project`. _where_ and _why_ are one of:
   * ``a program given with `--eval` ``, `a program read from stdin`, or `an
     interactive session`; and ``a project's `root` is relative to the program's
     file, and there is none``.
@@ -514,7 +526,10 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   Any part of the record is not a literal. This and the rest are located at the
   record.
 * ``Unknown key in a project's record: `<key>`.``, or ``Unknown keys in a
-  project's record: `<key>` and `<key>`.`` -- Every key other than `root`.
+  project's record: `<key>` and `<key>`.`` -- Every key other than `root`. As
+  with [any such record](./functions.md#unknown-keywords-and-keys), this comes
+  before an error in a value, so a value may be no literal; but if a key is no
+  literal, or there is a spread, that is the error.
 * ``A project's record must have a `root`.``
 * ``A project's `root` must be a `String`; got a value of class `<class>`.``
 

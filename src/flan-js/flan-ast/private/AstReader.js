@@ -1113,8 +1113,13 @@ export class AstReader {
       case 'Import': {
         const sourceValue = req('source');
 
-        if (!(sourceValue instanceof FabricString)
-            || !Import.isSource(sourceValue.text)) {
+        if ((sourceValue instanceof FabricString)
+            && !Import.isSource(sourceValue.text)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(at('source')),
+            'an import source, `<scheme>:<path>`',
+            `\`${MessageText.contentOf(sourceValue.text)}\``);
+        } else if (!(sourceValue instanceof FabricString)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(at('source')),
             'a `string` source, `<scheme>:<path>`',

@@ -60,10 +60,10 @@ describe('Import', () => {
     ${'core:base'}
     ${'core:'}
     ${'cap:'}
-    ${'a_b:$c9'}
+    ${'a_b:_c9'}
     ${'core:a.b'}
     ${'project:parser.tokenizer'}
-    ${'this:if.$c9.class'}
+    ${'this:if._c9.class'}
   `('takes the source $source', ({ source }) => {
     expect(Import.isSource(source)).toBe(true);
     expect(importOf(source, 'x').source).toBe(source);
@@ -82,6 +82,8 @@ describe('Import', () => {
     ${'core:a.1'}
     ${'core:a.b\n'}
     ${'a.b:c'}
+    ${'project:a$b'}
+    ${'a$:b'}
     ${'project:'}
     ${'this:'}
     ${''}

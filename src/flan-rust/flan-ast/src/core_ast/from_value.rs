@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value};
-use flan_util::{FlanStringAtom, Span, content_of, content_of_string};
+use flan_util::{FlanStringAtom, Span, content_of, content_of_string, is_identifier};
 
 use crate::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
@@ -103,23 +103,12 @@ pub fn is_import_source(s: &str) -> bool {
     let Some((scheme, path)) = s.split_once(':') else {
         return false;
     };
-    is_ascii_ident(scheme)
+    is_identifier(scheme)
         && if path.is_empty() {
             !is_module_scheme(scheme)
         } else {
-            path.split('.').all(is_ascii_ident)
+            path.split('.').all(is_identifier)
         }
-}
-
-fn is_ascii_ident(s: &str) -> bool {
-    let mut bytes = s.bytes();
-    let Some(first) = bytes.next() else {
-        return false;
-    };
-    if !(first.is_ascii_alphabetic() || first == b'_' || first == b'$') {
-        return false;
-    }
-    bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
 }
 
 /// One step in a path from an AST root to a node or field.
@@ -1377,18 +1366,26 @@ impl Reader {
             NodeKind::Import => {
                 let source_val = rec_get(rec, "source").expect("required");
                 let source = match source_val {
-                    Value::String(s) => Some(s.to_atom()),
-                    _ => None,
+                    Value::String(s) => Ok(s.to_atom()),
+                    _ => Err((
+                        "a `string` source, `<scheme>:<path>`",
+                        got_value(source_val),
+                    )),
                 };
-                let source = match source {
-                    Some(s) if s.as_ascii().is_some_and(is_import_source) => s,
-                    _ => {
+                let source = match source.and_then(|s| {
+                    if s.as_ascii().is_some_and(is_import_source) {
+                        Ok(s)
+                    } else {
+                        Err((
+                            "an import source, `<scheme>:<path>`",
+                            format!("`{}`", content_of_string(&s)),
+                        ))
+                    }
+                }) {
+                    Ok(source) => source,
+                    Err((expected, got)) => {
                         self.push_static("source");
-                        let err = err_field_form(
-                            self.cur_path(),
-                            "a `string` source, `<scheme>:<path>`",
-                            &got_value(source_val),
-                        );
+                        let err = err_field_form(self.cur_path(), expected, &got);
                         self.pop_steps(1);
                         return Err(err);
                     }
@@ -5496,7 +5493,7 @@ mod tests {
     fn validates_import_sources() {
         assert!(is_import_source("core:"));
         assert!(is_import_source("core:base"));
-        assert!(is_import_source("a_1$:_b2$"));
+        assert!(is_import_source("a_1:_b2"));
         assert!(!is_import_source("core"));
         assert!(!is_import_source(":base"));
         assert!(!is_import_source("1core:base"));
@@ -5505,7 +5502,15 @@ mod tests {
         assert!(is_import_source("core:a.b"));
         assert!(is_import_source("project:parser.tokenizer"));
         assert!(is_import_source("this:if._c.class"));
-        for wrong in ["core:a.", "core:.a", "core:a..b", "core:a.1", "a.b:c"] {
+        for wrong in [
+            "core:a.",
+            "core:.a",
+            "core:a..b",
+            "core:a.1",
+            "a.b:c",
+            "project:a$b",
+            "a$:b",
+        ] {
             assert!(!is_import_source(wrong), "{wrong}");
         }
         assert!(!is_import_source("project:"));

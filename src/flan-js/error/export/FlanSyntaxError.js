@@ -2332,6 +2332,18 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `/` after a name in an import's source, as if the source were a path.
+   *
+   * @param {object} location Where the `/` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static importSlash(location) {
+    return new FlanSyntaxError(
+      'Cannot use `/` in a module\'s name; its parts are joined by `.`.',
+      location);
+  }
+
+  /**
    * A `project` anywhere but at the top of a program, before its imports.
    *
    * @param {object} location Where the `project` is.

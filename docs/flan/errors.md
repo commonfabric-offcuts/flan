@@ -461,6 +461,8 @@ _what_ is one of the following, each used in the situation it describes:
     [class](./classes.md)'s body after `fn`, where a helper function's name
     is required.
   * `` `=` `` -- after the name in a declaration.
+  * `` `{` `` -- where a block, or a class's body, is required, such as after
+    `try`, after the condition of an `if`, or after a class's name.
   * `` `class` `` -- after `final`, which begins a class statement only.
   * ``a class member (`const`, `let`, `constructor`, `public`, `fn`,
     `class`, `final`, or `static`) or `}` `` -- in a [class](./classes.md)'s
@@ -846,11 +848,11 @@ keyword:
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
   one of the kinds of argument for an `Arg`'s `kind`; a
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
-  `source`, and a non-empty array of binding records `{ key, name }` for its
-  `bindings` (which a namespace import, one with a `symbol` `namespace`, may
-  leave out); a span record,
-  a `string` for its `path`, and a non-negative `int` for its `start` and
-  `length`.
+  `source` (or, for a `string` which is no source, ``an import source,
+  `<scheme>:<path>`; got `<string>`.``), and a non-empty array of binding
+  records `{ key, name }` for its `bindings` (which a namespace import, one with
+  a `symbol` `namespace`, may leave out); a span record, a `string` for its
+  `path`, and a non-negative `int` for its `start` and `length`.
 * `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
   or `length` past 2^53 - 1 (see [spans](./ast/spans.md)), located at the
   field.

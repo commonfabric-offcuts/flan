@@ -1,5 +1,6 @@
 import { FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 
@@ -180,8 +181,8 @@ export class Import extends FabricPickle {
    * @type {RegExp} A source: a scheme, an identifier, then `:`, then a
    * path, identifiers joined by `.`, or nothing.
    */
-  static #SOURCE_REGEX =
-    /^[A-Za-z_$][A-Za-z0-9_$]*:(?:[A-Za-z_$][A-Za-z0-9_$]*(?:[.][A-Za-z_$][A-Za-z0-9_$]*)*)?$/;
+  static #SOURCE_REGEX = new RegExp(
+    '^<id>:(?:<id>(?:[.]<id>)*)?$'.replaceAll('<id>', IdentifierUtil.PATTERN));
 
   /**
    * Indicates whether a scheme is one of a program's own modules, a source of
