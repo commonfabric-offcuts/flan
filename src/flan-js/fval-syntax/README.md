@@ -8,7 +8,7 @@ FVAL1, a compound literal admits (each such hook unimplemented by default): an
 expression at a value position (`_impl_parseAtValuePosition()`), more of an
 expression after a value there (`_impl_continueValue()`), a part at a key
 position
-(`_impl_parsePart()`), a `void` entry (`_impl_voidEntry()`), and a spread
+(`_impl_parsePart()`), a `delete` entry (`_impl_deleteEntry()`), and a spread
 entry (`_impl_parseSpread()`), with the computed values they make
 (`_impl_construct()`), given the positions of their items if the grammar asks
 for them (`_impl_wantsItemPositions()`; FVAL1 does not, and keeps no

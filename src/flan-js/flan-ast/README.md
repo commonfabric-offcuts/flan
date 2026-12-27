@@ -15,7 +15,9 @@ A parsed program is a `Program`, the root of its tree: its `imports`
 `Block` (a program `flan` runs), or a lone expression (`flan --eval`'s), or, for
 a top-level program (`fvi`'s), a `Function` of the function it emits its results
 with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
-`Program` is not an expression. An expression is one of:
+`Program` is not an expression. An expression is a `Class`, a `StaticRef`, a
+`Super`, a `SuperConstruct`, a `Throw`, a `Try` (each has a page in the manual),
+or one of:
 
 * `Block`: definitions and statements in a scope of their own: its `vars`
   (`VarDef`s, each seeing those before it), then its `funcs` (named
@@ -92,7 +94,7 @@ whose message states where in the tree it is; its factories are here, in the
 private `FlanAstErrors`, beside the code which finds the problems.
 
 `@this/flan-parse` makes these trees, and `@this/flan-exec` evaluates them;
-neither of those depends on the other, and this package depends on neither.
+this package depends on neither of those.
 
 ## References
 

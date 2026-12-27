@@ -279,11 +279,10 @@ order, each depending only on those before it:
   `TerminalQuery`, which only the tools' `bin/` entries use. The one
   Node-only package; the browser test run leaves out its tests.
 * `fvi/` (`@this/fvi`): the CLI, `Fvi`, run by `bin/fvi.js`, whose Node side is
-  `@this/cli-node`'s `NodeIo`. `fvi` decides how the results are
-  printed and does none of the printing: it resolves its options and what
-  it finds out about the output into a format and the options its data
-  format's `write()` takes, and prints each result with a `ValuePrinter` for
-  them.
+  `@this/cli-node`'s `NodeIo`. The tool itself is written in Flan, as the system
+  program `fviMain`, and this package is its host: the private `FviHost` gives
+  the program what it is granted, and runs it, and `RunOutput` has the rules for
+  what is written to stdout, stderr, and the result file.
 * `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `FlanCmd`, run by
   `bin/flan.js`, which runs a Flan program once with its arguments (or writes
   its AST, `--debug-ast`).

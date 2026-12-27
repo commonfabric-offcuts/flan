@@ -21,7 +21,7 @@ base reads but an unquoted pickle tag that is a single identifier with no
 version, and fills its hooks for what Flan admits beyond FVAL1: it reads the
 expression at each value position (an element, a record value, a hole count)
 where the base reads no literal value, and what is applied to a literal value
-there, the part in a key or tag position, the `void` entry, and the spread
+there, the part in a key or tag position, the `delete` entry, and the spread
 entry. It makes of an array, record, or pickle literal with any of them the
 calls of the intrinsics object's methods (and of arrays' or records' own
 methods) it desugars to. A literal with none is a value, as the base makes it.

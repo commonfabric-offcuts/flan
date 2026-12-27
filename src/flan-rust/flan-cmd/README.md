@@ -9,7 +9,7 @@ DA1 background-color queries (with a 1-second deadline), and an interactive
 session.
 
 * `main`: CLI option parsing, batch execution, and interactive session loop.
-* `streams`: unified host `StandardStreams` policy matching
+* `streams` (in `flan-host`): unified host `StandardStreams` policy matching
   `src/flan-js/cli-common/export/StandardStreams.js` (held-back `stdout` in
   batch mode, quiet exit `141` on `EPIPE` after delivering any waiting write to
   the other healthy stream, and catchable `StreamWriteFailed` or unlocated exit
@@ -22,10 +22,10 @@ session.
   movement and `Opt-Backspace` / `Ctrl-W`, tab-stop and `^X` control rendering,
   window-resize reflow (`SIGWINCH`), bounded entry history, and late OSC 11 /
   DA1 reply filtering.
-* `terminal`: `TIOCGWINSZ` screen size, OSC 11 / DA1 background-color query,
-  raw-mode termios and terminal escape-mode management (restoring exact
-  `c_lflag` without leaving `PENDIN` set), `SIGWINCH` self-pipe notification,
-  and async-signal-safe terminal restoration.
+* `terminal` (in `flan-host`): `TIOCGWINSZ` screen size, OSC 11 / DA1
+  background-color query, raw-mode termios and terminal escape-mode management
+  (restoring exact `c_lflag` without leaving `PENDIN` set), `SIGWINCH` self-pipe
+  notification, and async-signal-safe terminal restoration.
 * `usage`: CLI `--help`, version, and interactive `/help` text.
 
 ## Interactive session behavior
