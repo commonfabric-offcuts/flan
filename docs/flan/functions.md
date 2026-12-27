@@ -57,14 +57,14 @@ function's name, if it has one. The function closes over the environment the
 expression is evaluated in: a call of it evaluates the block, or the expression
 after `=>`, in a scope inside that environment, in which each required argument
 is bound to the value passed in its place; each optional argument to the value
-passed in its place, if the call passes one, and otherwise to
-[`void`](./evaluation.md#producing-void); the rest argument, if there is one, to
-an array of the positional arguments passed after those (empty if there are
-none); each keyword argument to the value passed under its keyword, an optional
-one to `void` if the call passes none; and the keyword rest argument, if there
-is one, to a record of the keyword arguments passed whose keywords the function
-does not declare (empty if there are none). The call produces what the block
-produces (its `=>` value, or `void` without one), or what the expression
+passed in its place, if the call passes one (if not, a reference to its name
+[produces `void`](./evaluation.md#producing-void)); the rest argument, if there
+is one, to an array of the positional arguments passed after those (empty if
+there are none); each keyword argument to the value passed under its keyword
+(with the same rule for an optional one); and the keyword rest argument, if
+there is one, to a record of the keyword arguments passed whose keywords the
+function does not declare (empty if there are none). The call produces what the
+block produces (its `=>` value, or `void` without one), or what the expression
 produces. A call with fewer arguments than the function requires, or, with no
 rest argument, more than its required and optional arguments together, is a
 runtime error, as is a call which passes a keyword argument the function does
@@ -73,15 +73,13 @@ leaves out a required keyword argument. A named function is bound to its own
 name in that scope too, so that it can call itself; the name is bound nowhere
 else, unless the function is a [function statement](#function-statements).
 
-An omitted optional argument is bound to `void`. So a reference to it is not the
-error of an unbound variable, but produces `void`, which is an error where a
-value is required, as for any expression which produces `void`. A [`void`
-wrangler](./operators.md#the-void-wrangler) gives it a default (`x ?? 0`), the
-[`?` operator](./operators.md#the--operator) tells whether it was given (`if
-(x?) {
-... }`), and an [optional argument](./expressions.md#expressions) passes it on,
-given or
-not (`f(?x)`).
+The name of an omitted optional argument is still bound, so a reference to it is
+not the error of an unbound variable. The reference produces `void`, which is an
+error where a value is required, as for any expression which produces `void`. A
+[`void` wrangler](./operators.md#the-void-wrangler) gives it a default
+(`x ?? 0`), the [`?` operator](./operators.md#the--operator) tells whether it
+was given (`if (x?) { ... }`), and an [optional
+argument](./expressions.md#expressions) passes it on, given or not (`f(?x)`).
 
 ```console
 $ flan
