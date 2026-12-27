@@ -53,8 +53,8 @@ chapter specifies them. The additions:
   pages describe. Such a value is a value like any other, but FVAL1 cannot write
   it; the [`debug` form](../formats/debug.md) can.
 * **Computed values.** Inside a compound literal, an array element, a record
-  value, and the count of a hole run each hold an expression, written as it
-  stands: `[it, 1]`, `{ n: it.length }`, `[hole * n]`. A record key and a
+  value, and the count of a hole run each hold an expression, without
+  parentheses: `[it, 1]`, `{ n: it.length }`, `[hole * n]`. A record key and a
   pickle's tag hold an expression only in parentheses, `{ (k): 1 }`, `#(t)(1)`,
   since a word there is the key or the tag itself; and the parentheses of the
   payload of a pickle hold an expression (`#Tag@1(it.length)`,
@@ -68,8 +68,8 @@ chapter specifies them. The additions:
   payload's parentheses hold only a value. Each type's page states what each of
   its positions takes. A
   [message](../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax)'s
-  arguments are written as a call's, and hold expressions, so a message is
-  always made as it is evaluated (`#.m(it)`, `#.(name)(...args, (k): 1)`).
+  arguments are written as a call's, and hold expressions, so a message is made
+  each time it is evaluated (`#.m(it)`, `#.(name)(...args, (k): 1)`).
 * **A `hash` of a `blob`.** <code>#hash[<i>tag</i>: <i>blob</i>]</code> is a
   `hash` whose payload is an expression's value, a `blob`, and whose tag may be
   an expression in parentheses: `#hash[fid1: b]`, `#hash[(t): b]` (see
@@ -168,21 +168,20 @@ chapter specifies them. The additions:
   `if (it.length > 2) { => @long } else { => @short }`. The words `if` and
   `else` are reserved.
 * **`block` and named `break`.** <code>block <i>name</i> { ... }</code> is an
-  expression which evaluates its block, which <code>break <i>name</i>
-  <i>expr</i></code> or <code>break <i>name</i></code> inside it ends at
+  expression which evaluates its block. Inside the block, <code>break
+  <i>name</i> <i>expr</i></code> or <code>break <i>name</i></code> ends it at
   once, as the [named blocks](./blocks.md#named-blocks-and-break) section
   describes. The words
   `block` and `breaker` are reserved.
 * **`while`.** <code>while (<i>condition</i>) <i>block</i></code> is an
   expression which evaluates its block again and again while its condition, a
-  `boolean`, is `true`, which `break` and `continue` in it end early, as the
-  [`while`](./blocks.md#while) section describes. The words `while`, `break`,
-  and
-  `continue` are reserved.
+  `boolean`, is `true`. Inside it, `break` ends the `while` early, and
+  `continue` ends the current time round, as the [`while`](./blocks.md#while)
+  section describes. The words `while`, `break`, and `continue` are reserved.
 * **Functions.** <code>fn <i>name</i>(<i>args</i>) <i>block</i></code>, or
   <code>=> <i>expression</i></code> in place of the block, is an expression
-  whose value is a new function, which a call evaluates the block or expression
-  of with its declared arguments bound to the values passed, as the
+  whose value is a new function. A call of the function evaluates the block or
+  the expression, with the declared arguments bound to the values passed, as the
   [functions](./functions.md#functions) section describes: `(fn (x, y) => x +
   y)(1, 2)`. A statement which is a named `fn` and nothing else is a function
   statement, which binds the name, as a `const` does. The word `fn` is reserved.

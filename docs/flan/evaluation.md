@@ -34,7 +34,7 @@ Evaluation
   left to
   right, in the environment it is evaluated in, up to the first which
   produces a value, which is its result; the operands after that one are not
-  evaluated. If none produces a value, it produces none.
+  evaluated. If none produces a value, neither does the `void` wrangler.
 * A [guard check](./guards.md#guard-checks) evaluates its expression, then its
   guard, and then calls the guard's `.assertAccepts()` with the value. Its
   result is the expression's.
@@ -61,14 +61,13 @@ Evaluation
   those is the argument count the method checks. So an error in an
   argument is reported before what is wrong with the method call itself,
   such as a method the receiver's class does not have, a receiver which takes
-  no bracket form or cannot be called, or the wrong number of arguments.
-  With an argument spread or an optional argument among them, the arguments
-  together are one array, made as the
-  [array
-  literal](../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax)
-  of the same items would be (an optional argument being the spread of an array
-  of its value, or of none), which is checked to be an array with no holes once
-  all of it is evaluated (see [Flan AST
+  no bracket form or cannot be called, or the wrong number of arguments. If
+  there is an argument spread or an optional argument among them, we make one
+  array of all the arguments, as the [array
+  literal](../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax) of
+  the same items would be made. (An optional argument is the spread of an array
+  of its value, or of an empty array.) Once the whole array is evaluated, we
+  check that it has no holes (see [Flan AST
   types](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). Keyword
   arguments are evaluated after all the positional ones, left to right as
   written, and together make a record, as the record literal of the same entries
@@ -86,10 +85,9 @@ Evaluation
   as in a block. An expression is evaluated in the program's environment as
   it then stands, and emits its own result, or nothing if it produces
   `void`. A [`const` declaration](./declarations.md#const-declarations)
-  evaluates its
-  expression in that environment, and the statements after it are evaluated
-  in an environment which is that one with the declaration's name bound to
-  the value, in place of any binding the name had. A declaration emits
+  evaluates its expression in that environment. The statements after it are
+  evaluated in the same environment, but with the declaration's name bound to
+  the value, in place of any binding which the name had. A declaration emits
   nothing.
 
 ## Producing `void`
@@ -126,20 +124,20 @@ give produces `void` too.
 * Anywhere a value is required, an expression which produces `void` is a runtime
   error: as the receiver of a getter call, a method call, a bracket form, a
   slice form, or a call; as an argument, a keyword argument, a bracket key, or a
-  slice bound (each form being the one whose method is called, however the call
-  is written, as [`VoidUsed`](./errors.md#voidused) states, whose entry lists
-  each of these places in the words of its message); as the target or the
-  message of an applied message, or an argument of a message written out; as an
-  array element, a hole count, a record key or value, or a pickle's tag or
+  slice bound (where the form which the error names is the one whose method is
+  called, however the call is written: see [`VoidUsed`](./errors.md#voidused),
+  which lists each of these places in the words of its message); as the target
+  or the message of an applied message, or an argument of a message written out;
+  as an array element, a hole count, a record key or value, or a pickle's tag or
   payload, either part of a `quant` or a `#hash[...]`, or what a `char` is made
   of; as the operand of a spread entry, and the arguments of a call with an
   argument spread; as a guard, what a [guard check](./guards.md#guard-checks)
   checks, a test, a `throw`'s problem, or a class's superclass; and as the value
   of a `const`, a `let`, an assignment (of an instance or a static variable
-  among them), or an escape, or an unmarked result. It does not
-  make a hole or remove an entry: those are written `hole` and `delete` (so
-  `[hole]` has a hole and `[void]` is an error, and `{ a: delete }` has no `a`
-  and `{ a: void }` is an error).
+  among them), or an escape, or an unmarked result. A `void` does not make a
+  hole or remove an entry: those are written `hole` and `delete` (so `[hole]`
+  has a hole and `[void]` is an error, and `{ a: delete }` has no `a` and
+  `{ a: void }` is an error).
 * The word `void` itself, in parentheses or not, is a syntax error in any of
   those places, since it would always be an error at run time there: `f(void)`,
   `void + 1`, `const x = void`, `=> void`, `return void`. To give no value on
@@ -151,17 +149,17 @@ give produces `void` too.
 * A [`void` wrangler](./operators.md#the-void-wrangler) gives an expression
   which may
   produce `void` an alternative: `a ?? b` is what `a` produces, or else
-  what `b` does. It is how a program has a value either way.
+  what `b` does. So the program has a value either way.
 * The [`?` operator](./operators.md#the--operator) tells whether an expression
   produces a
   value: `a?` is `true` or `false`.
-* Since `void` is never stored, a lookup that produces it can be lenient without
-  the absence going anywhere unnoticed: it cannot surface somewhere else later.
-  Choosing to accept a possible `void` where a value is otherwise required is
-  an explicit act, made where it is produced: a `?` before what may be `void`
-  marks each place that takes one,
-  an [optional argument](./functions.md#functions) declared by a function (`fn
-  (?x)`, `fn (k: ?x)`, `fn (x :: ?Int)`) or [passed in a
+* Since `void` is never stored, an absent value cannot go unnoticed and then
+  cause an error somewhere else later. So a lookup can produce `void`, and not
+  be an error by itself. Choosing to accept a possible `void` where a value is
+  otherwise required is an explicit act, made where it is produced: a `?` before
+  what may be `void` marks each place that takes one, an [optional
+  argument](./functions.md#functions) declared by a function (`fn (?x)`,
+  `fn (k: ?x)`, `fn (x :: ?Int)`) or [passed in a
   call](./expressions.md#expressions) (`f(?x)`, `f(k: ?x)`), an [optional
   declaration](./declarations.md#const-declarations) (`const ?x = ...`, `let ?x
   = ...`, `const x :: ?Int = ...`, and `let ?x` alone), an [optional
@@ -169,12 +167,12 @@ give produces `void` too.
   [optional element, entry, or indexed value](./expressions.md#expressions)
   (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (a block's or a program's
   `=> ?x`, a function's `=> ?x`), and a marked escape (`return ?x`, `break ?x`,
-  `break k ?x`); and `??` and the `?` operator take one by what they are. A
-  statement whose value is not used takes one as it is, and has no mark.
+  `break k ?x`); `??` and the `?` operator accept a `void` with no mark, and so
+  does a statement whose value is not used.
 
-**Positions which accept `void`.** Where an expression stands decides, by
-the syntax alone, whether a `void` it produces is accepted there or is an
-error. So `{ a: 1 }[@b] ?? 5` is `5`, while `const v = { a: 1 }[@b]` fails at
+**Positions which accept `void`.** Whether a `void` which an expression produces
+is accepted, or is an error, depends only on the expression's position in the
+syntax. So `{ a: 1 }[@b] ?? 5` is `5`, while `const v = { a: 1 }[@b]` fails at
 the bracket form, saying that it produced `void` where a value is required.
 
 | Position | Accepts `void`? |
@@ -189,17 +187,17 @@ the bracket form, saying that it produced `void` where a value is required.
 An `if`'s or a conditional's branches, the last operand of `??`, a guard check
 whose guard has a `?`, and parentheses pass a `void` through to the position of
 the form around them. An unmarked result, of a block, a program, or a function,
-must produce a value, and one which produces `void` is an error. One
-which may produce `void` says so with `=> ?`, or, for a function, by an
-[optional result guard](./functions.md#optional-result-guards). It is the same
-for the value of a `return` or a `break`, which says so with `?`. A function
+must produce a value, and one which produces `void` is an error. One which may
+produce `void` is marked with `=> ?`, or, for a function, has an [optional
+result guard](./functions.md#optional-result-guards). Likewise, the value of a
+`return` or a `break` which may produce `void` is marked with `?`. A function
 with a block, and a program with no `=>`, produce what their blocks do.
 
-Each of these is held to what it says itself, and to nothing else. So a `return`
-or a `break` with no value, which says that there is none, ends what it ends with
-`void`, whatever results it leaves on its way, marked or not. Only a function's
-[result guard](./functions.md#result-guards) says something of every way in
-which it gives a result.
+Each such mark is only for the result, `return`, or `break` which has it. So a
+`return` or a `break` with no value always ends its function, `block`, or
+`while` with `void`, whether or not the results in the blocks which it exits are
+marked. Only a function's [result guard](./functions.md#result-guards) is for
+every way in which the function gives a result.
 
 A top-level statement passes a `void` on to the context which runs the
 program, which decides what it means there: `fvi` writes no result for
@@ -231,11 +229,10 @@ $ flan
 
 ## Errors
 
-Evaluation is strict: where a value is required and there is none, there is
-no silent fallback to `undefined` or `null`, and a program that may meet an
-absence tests for it (with `??` or `?`, where what it calls
-[produces `void`](#producing-void)). The system reports a runtime error due
-to:
+Evaluation is strict: where a value is required and there is none, there is no
+silent fallback to `undefined` or `null`. A program in which a value may be
+absent tests for that (with `??` or `?`, where what it calls [produces
+`void`](#producing-void)). The system reports a runtime error due to:
 
 * A variable which the environment does not bind. (A context may well check
   for this before evaluating anything, as `fvi` does, reporting it as its own
@@ -274,13 +271,12 @@ An error anywhere in an expression (in a variable, in any expression or
 spread entry of a computed value, in any getter call, method call, bracket
 form, or call, or in an operand of a `void` wrangler which is evaluated) is
 an error for the whole expression; nothing after it is evaluated.
-In a top-level program, evaluation stops at the failing statement: the
-results emitted before it stand, and no statement after it is evaluated.
-An error in a declaration's expression is reported as any runtime error
-is, at the part of the expression being evaluated when it arose (see
-[runtime errors](./errors.md#runtime-errors)), with no prefix naming the
-declaration.
-The exact text of every runtime error is specified in the
+In a top-level program, evaluation stops at the failing statement: the results
+which were emitted before it are kept, and no statement after it is evaluated.
+An error in a declaration's expression is reported as any runtime error is, at
+the part of the expression being evaluated when it arose (see [runtime
+errors](./errors.md#runtime-errors)), with no prefix naming the declaration. The
+exact text of every runtime error is specified in the
 [errors](./errors.md#runtime-errors) page. A program can catch some of
 them, and raise its own, with [`try` and
 `throw`](./try-and-throw.md#errors-as-values-try-and-throw).
