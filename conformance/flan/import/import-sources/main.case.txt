@@ -410,3 +410,15 @@ stderr:
 (program):1:1-36: Cannot import from `sys:ttyPolicy`: no such source.
 --
 exit 1
+
+#
+# An import of what is not there is reported before a guard which is a `let`
+# variable, though both are found before the program runs.
+#
+
+$ flan guardToo.flan
+--
+stderr:
+guardToo.flan:1:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+--
+exit 1
