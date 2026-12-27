@@ -142,6 +142,13 @@ missingAtEnd.flan:6:3: Instance variable `x` is not assigned on every path throu
 --
 exit 1
 
+$ flan missingAfterThrow.flan
+--
+stderr:
+missingAfterThrow.flan:7:3: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
 $ flan missingInLoop.flan
 --
 stderr:

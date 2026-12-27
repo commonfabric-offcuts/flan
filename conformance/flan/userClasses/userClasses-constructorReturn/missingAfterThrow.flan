@@ -1,0 +1,17 @@
+// What is assigned only on a path which ends with a `throw` is still assigned by
+// the constructor, as the message says.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+      throw #Stopped@1(x)
+    }
+  }
+
+  public get() => x
+}
+
+=> new A(false).get()
