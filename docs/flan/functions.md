@@ -47,8 +47,8 @@ in a position which [accepts `void`](./evaluation.md#producing-void), as a
 block's marked result is; the expression after an unmarked `=>` must produce a
 value, and it is a runtime error if it does not, unless the function has an
 [optional result guard](#optional-result-guards). A function with a block
-produces what its block does. Either way, a `return` (see below) is not held to
-what a `=>` is.
+produces what its block does. Either way, these rules for a `=>` do not apply to
+a `return` (see below).
 
 Evaluating a function expression makes a new
 [function](../../src/flan-system/skeletons/core/base/Function.flan), an object
@@ -57,14 +57,14 @@ function's name, if it has one. The function closes over the environment the
 expression is evaluated in: a call of it evaluates the block, or the expression
 after `=>`, in a scope inside that environment, in which each required argument
 is bound to the value passed in its place; each optional argument to the value
-passed in its place, if the call passes one, and otherwise to
-[`void`](./evaluation.md#producing-void); the rest argument, if there is one, to
-an array of the positional arguments passed after those (empty if there are
-none); each keyword argument to the value passed under its keyword, an optional
-one to `void` if the call passes none; and the keyword rest argument, if there
-is one, to a record of the keyword arguments passed whose keywords the function
-does not declare (empty if there are none). The call produces what the block
-produces (its `=>` value, or `void` without one), or what the expression
+passed in its place, if the call passes one (if not, a reference to its name
+[produces `void`](./evaluation.md#producing-void)); the rest argument, if there
+is one, to an array of the positional arguments passed after those (empty if
+there are none); each keyword argument to the value passed under its keyword
+(with the same rule for an optional one); and the keyword rest argument, if
+there is one, to a record of the keyword arguments passed whose keywords the
+function does not declare (empty if there are none). The call produces what the
+block produces (its `=>` value, or `void` without one), or what the expression
 produces. A call with fewer arguments than the function requires, or, with no
 rest argument, more than its required and optional arguments together, is a
 runtime error, as is a call which passes a keyword argument the function does
@@ -73,16 +73,13 @@ leaves out a required keyword argument. A named function is bound to its own
 name in that scope too, so that it can call itself; the name is bound nowhere
 else, unless the function is a [function statement](#function-statements).
 
-An omitted optional argument is bound, so referring to it is no unbound
-variable, but the reference produces `void`, which is an error where a
-value is required, as for any expression which produces `void`. A
-[`void` wrangler](./operators.md#the-void-wrangler) gives it a default (`x ??
-0`), the
-[`?` operator](./operators.md#the--operator) tells whether it was given (`if
-(x?) {
-... }`), and an [optional argument](./expressions.md#expressions) passes it on,
-given or
-not (`f(?x)`).
+The name of an omitted optional argument is still bound, so a reference to it is
+not the error of an unbound variable. The reference produces `void`, which is an
+error where a value is required, as for any expression which produces `void`. A
+[`void` wrangler](./operators.md#the-void-wrangler) gives it a default
+(`x ?? 0`), the [`?` operator](./operators.md#the--operator) tells whether it
+was given (`if (x?) { ... }`), and an [optional
+argument](./expressions.md#expressions) passes it on, given or not (`f(?x)`).
 
 ```console
 $ flan
@@ -210,7 +207,7 @@ A keyword may also be **computed**:
 expression in parentheses produces, a `symbol`, or a `string` naming the
 keyword, as a [record
 literal](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)'s
-computed key does. Since the keyword is known only as the call runs, a computed
+computed key does. Since the keyword is known only at run time, a computed
 keyword may give a keyword which another keyword argument gives too, which is no
 error: as with the spreads below, a later one replaces an earlier one.
 
@@ -270,11 +267,11 @@ value, and <code>return ?<i>operand</i></code> with the operand's value, or
 `void` where it produces `void`. A value which produces `void` is an error, as
 for any argument: a runtime error for `return f()`, where `f` gives no value,
 and a [syntax error](./evaluation.md#producing-void) for `return void`.
-(`return ?void` is legal, and says what a `return` with no value says.) What a
-call gives by a `return` is up to that `return`, and to the function's [result
-guard](#result-guards) if it has one. Nothing which the `return` leaves has a
-say in it, a `=>` which must give a value included: a call of the function
-`fn (x) => x ? (return) : 1` produces `void` where `x` is `true`.
+(`return ?void` is allowed, and means the same as a `return` with no value.)
+When a `return` ends a call, what the call produces depends only on that
+`return`, and on the function's [result guard](#result-guards) if it has one. An
+unmarked `=>`, which must give a value, does not apply then: a call of the
+function `fn (x) => x ? (return) : 1` produces `void` where `x` is `true`.
 
 A `return`'s value follows it as a `break`'s does (see
 [`while`](./blocks.md#while)), so a `return` followed by a line break returns
@@ -282,9 +279,9 @@ A `return`'s value follows it as a `break`'s does (see
 never to one which only calls the function it is in; with no function around it,
 it is a syntax error. (A class's [constructor](./classes.md#the-constructor) and
 [static block](./classes.md#static-block) count as functions here, but a
-`return` in one has no value.) A function whose body uses `return` makes the
-[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan) `return`
-invokes on each call; one whose body does not makes none.
+`return` in one has no value.) Each call of a function whose body uses `return`
+makes the [breaker](../../src/flan-system/skeletons/core/base/Breaker.flan)
+which `return` invokes. A call of any other function makes none.
 
 ```console
 $ flan
@@ -337,21 +334,22 @@ $ flan
 A keyword a function or a method does not take is a runtime error, located at
 the call, which names every keyword of the call that the callee does not take,
 in the order of a record's keys (see
-[`KeywordUnknown`](./errors.md#keywordunknown)). It is the error reported even
-where the value of another keyword argument is wrong too. A built-in function or
-method then checks the values of the ones it takes, in the same order, and
-reports the first which is wrong by itself before what is wrong only with two
-together. What it checks only as it uses a value, as a data format's `write`
-does the styles of a `palette`, it reports after all of that.
+[`KeywordUnknown`](./errors.md#keywordunknown)). This error is the one reported
+even where the value of another keyword argument is wrong too. A built-in
+function or method next checks each value of the keywords which it takes, in the
+same order, and reports the first which is wrong by itself. It then checks for
+two values which are wrong only together. Some values are checked only when they
+are used, as a data format's `write` checks the styles of a `palette`, and an
+error in one is reported after all of the others.
 
 The same holds for a **record of options**, which is any record whose keys must
 be among a few which the manual gives: a
 [palette](../formats/styled-output.md#palettes), say, or the record of a
-[`--tty` option](../tools/terminal-output.md#the---tty-option). The keys it may
-not have are what is reported, all of them, in order, before anything which is
-wrong with the value of a key which it may have. Where one such record holds
-another, as a palette holds styles, the inner one is a value of the outer one,
-and is checked by the same rule in its turn:
+[`--tty` option](../tools/terminal-output.md#the---tty-option). All of the keys
+which it may not have are reported, in order, before any error in the value of a
+key which it may have. Where one such record holds another, as a palette holds
+styles, the inner one is a value of the outer one, and is checked by the same
+rule in its turn:
 
 ```console
 $ flan
@@ -481,15 +479,15 @@ bound in the scope around it.) As in every
 Because a named result guard states that the call produces a value, producing
 `void` from such a function is an error:
 
-* Where one of the things that give the function's result says by itself that it
-  gives none, it is a syntax error: a bare `return` (with no value), a `return`
-  of `void`, or a `=>` of `void`, with a `?` or not (`return ?void`, `=> void`).
-* So it is where the parse can see that the function has no result: a block body
-  with no `=>` result and no `return`, except for a body that plainly throws: a
-  `throw`, an unnamed block containing one, or an `if`/`else` or `try` each of
-  whose ways throws. Other bodies that never finish normally (such as a `while`
-  loop, a named `block`, a call to a helper that always throws, or a named
-  `break` out of the function) are not exempt.
+* Where the function gives its result in a form which never has a value, that is
+  a syntax error: a bare `return` (with no value), a `return` of `void`, or a
+  `=>` of `void`, with a `?` or not (`return ?void`, `=> void`).
+* It is also a syntax error where the parse can tell that the function has no
+  result: a block body with no `=>` result and no `return`, except for a body
+  that plainly throws: a `throw`, an unnamed block containing one, or an
+  `if`/`else` or `try` each of whose ways throws. Other bodies that never finish
+  normally (such as a `while` loop, a named `block`, a call to a helper that
+  always throws, or a named `break` out of the function) are not exempt.
 * Otherwise -- for example, falling off the end of a block that only returns
   in an `if`, or returning `void` via `=> ?x` or `return ?x` -- producing `void`
   is a runtime error, ``Cannot return `void` from this function.``

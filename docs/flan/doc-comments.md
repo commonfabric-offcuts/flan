@@ -42,9 +42,9 @@ fn add(a :: Int, b :: Int) :: Int => a + b
   syntax error if it is longer; so a doc comment whose text has a line of
   three dashes is written with runs of four. Unlike a string's, a doc
   comment's text is raw: there are no escapes, a `\` stands for itself, and
-  a control character other than a tab is a syntax error. The text is each
-  content line's, each followed by a newline. It is Markdown, in spirit: no
-  flavor of it is checked, but for the form of a function's section of
+  a control character other than a tab is a syntax error. The text is that of
+  each content line, followed by a newline. It is meant to be Markdown, but the
+  only part of its form which is checked is that of a function's section of
   [arguments and result](#arguments-and-result).
 * **Attachment.** A doc comment documents what directly follows it, with no
   blank line between them, and nothing else but whitespace (not a comment).
@@ -66,25 +66,25 @@ fn add(a :: Int, b :: Int) :: Int => a + b
   it to document. A `---` anywhere is a doc comment's opening, never three
   minus signs: so one which does not end its line, as within an expression,
   is a syntax error, and a minus applied to a negated operand is written
-  with a space, `- --1`. The file of a program given on a command line
-  (`fvi`'s, or `flan --eval`'s) is its text.
+  with a space, `- --1`. For a program given on a command line (`fvi`'s, or
+  `flan --eval`'s), the file is the program's text.
 * **No directives.** A doc comment has no `@`-directives, as a JSDoc comment
   does: a function's arguments and result are documented in a Markdown list
   at its end instead (see [arguments and result](#arguments-and-result)).
 
 A doc comment's text is not part of the program's meaning, and is left out
 of its AST unless the parse is asked to keep it (the `docs` option of the
-library's parse, and [`flan --debug-ast=docs`](../tools/flan.md)):
-then it is the `doc` of the [`Program`](./ast/ProgramAst.md) (the file's), of
-the [`VarDef`](./ast/VarDefAst.md) or [`Function`](./ast/FunctionAst.md) a
-declaration or function statement is, of the [`Class`](./ast/ClassAst.md) a
-class statement is, and of a class's instance or static variable's
-[`ClassVar`](./ast/ClassVarAst.md) or its constructor's, method's, static
-method's, helper function's, or static helper function's `Function`; a
-function's, without its [section](#arguments-and-result) of arguments and
-result, whose `* returns:` text is the function's `resultDoc`, and whose
-`* args:` entries' text is the `doc` of each argument's
-[`Arg`](./ast/ArgAst.md).
+library's parse, and [`flan --debug-ast=docs`](../tools/flan.md)): then it is
+the `doc` of a node. That is the [`Program`](./ast/ProgramAst.md), for the
+file's; the [`VarDef`](./ast/VarDefAst.md) of a declaration; the
+[`Function`](./ast/FunctionAst.md) of a function statement; or the
+[`Class`](./ast/ClassAst.md) of a class statement. In a class, it is the
+[`ClassVar`](./ast/ClassVarAst.md) of an instance or static variable, or the
+`Function` of a constructor, a method, a static method, a helper function, or a
+static helper function. A function's `doc` leaves out the
+[section](#arguments-and-result) of arguments and result: the text of its
+`* returns:` is the function's `resultDoc`, and the text of each entry of its
+`* args:` is the `doc` of that argument's [`Arg`](./ast/ArgAst.md).
 
 ```console
 $ flan

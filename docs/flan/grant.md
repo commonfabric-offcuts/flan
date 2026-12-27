@@ -1,12 +1,12 @@
 What a program is given
 =======================
 
-A program's **global environment** binds no names: a program
+A program's **global environment** binds no names. A program
 [imports](./imports.md#imports) what it uses from the [import
-sources](./imports.md), the system's namespaces from `core:`; it takes its vat's
-capabilities through the names it uses free, as its vat's [grant](#the-grant)
-hands them over; and an evaluating context binds its own names beside, as `fvi`
-binds `it`. Every program has the [universal
+sources](./imports.md), such as the system's namespaces from `core:`. The names
+which it uses free refer to the entries of its vat's [grant](#the-grant), which
+has the vat's capabilities. An evaluating context may also bind names of its
+own, as `fvi` binds `it`. Every program has the [universal
 prelude](./imports.md#the-universal-prelude): imports of the classes `Any`,
 `Value`, `Object`, the data types' classes, `Error`, and `Function`, and of
 `intrinsics`, which it has without writing them. A program given on a command
@@ -44,11 +44,11 @@ program is, so what the program declares hides an entry of the same name.
 * The grant is a record, and anything else is an error of `vats.make()`. One
   which is left out is the same as an empty one.
 * An entry's key may be any string, since [any string may be a
-  name](./expressions.md#expressions). One which no free name of the
-  program has is no harm, and the program cannot reach its value.
+  name](./expressions.md#expressions). An entry whose key is not a free name of
+  the program is allowed, and the program cannot reach its value.
 
-No grant is reachable any other way: what a vat is granted is no import source,
-there is no `cap:`, and no import reaches a capability. A vat's exit breaker is
+There is no other way to reach what a vat is granted: it is in no import source
+(there is no `cap:`), and no import gives a capability. A vat's exit breaker is
 not granted, and neither is a way to make an `iota`: every vat has its own of
 both, in its intrinsics,
 [`intrinsics.exit`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit),
@@ -102,17 +102,17 @@ stdout.class.name' '[1, 2]'
 @OutputStream
 ```
 
-A program embedding the `flan` library which makes a vat hands it an import
-resolution, which says what each source holds, the host facilities it grants,
-and any data or custom grant entries, and must: a vat has no default, so it can
-resolve only what it is handed. Each vat made with a resolution constructs its
+A program which embeds the `flan` library and makes a vat must give it an import
+resolution, which states what each source holds, the host facilities it grants,
+and any data or custom grant entries. A vat has no default for these, so it can
+resolve only what it is given. Each vat made with a resolution constructs its
 own built-in capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`,
 `terminal`, `vats`, and `debugger`) from those facilities, alongside any data or
 mock entries in the resolution's grant, so the same resolution can serve any
 number of vats, each with its own objects and `iota`s.
 
-Authority this way, only from what a program is handed, is the
-object-capability model's (see the Flan chapter's
+That a program has only the authority which it is given is the rule of the
+object-capability model (see the Flan chapter's
 [references](./README.md#references)).
 
 ## The built-in objects
@@ -158,8 +158,8 @@ its own.
 
 * `args :: [...Any]` -- The arguments handed to the evaluation, as an
   [`array`](../../src/flan-system/skeletons/core/base/Array.flan) of values.
-  Which arguments those are, and how each raw argument became a value, is the
-  host's business: in `fvi`, they are the command-line arguments after the
+  Which arguments those are, and how each raw argument became a value, depends
+  on the host: in `fvi`, they are the command-line arguments after the
   expression, each translated per
   [`--arg-format`](../tools/fvi.md#arguments); in `flan`, the arguments after
   the program, each a `string`.
@@ -197,11 +197,12 @@ variables of the process, which are bytes:
   may be (1,024 code points, the limit of a
   [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)),
   is left out of `env`, as if it were not there. Nothing is reported.
-* On macOS, the process's environment has the variable
-  `__CF_USER_TEXT_ENCODING` in it even where `fvi` or `flan` is started with
-  none (as by `env -i`), and so `env` has it too: the system's CoreFoundation
-  library, with which Node, this implementation's engine, is linked, adds it to
-  the environment as the process starts.
+* On macOS, in the JS implementation, `env` has the variable
+  `__CF_USER_TEXT_ENCODING` even where `fvi` or `flan` is started with no
+  environment (as by `env -i`). Node, which runs that implementation, is linked
+  with the system's CoreFoundation library, which adds the variable to the
+  environment as the process starts. The Rust implementation's `env` does not
+  have it then.
 
 ```console
 $ fvi --no-read --write-format=compact 'args' $'\xff' $'a\xe2\x82b' $'\xed\xa0\x80'
