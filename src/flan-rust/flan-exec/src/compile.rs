@@ -5045,8 +5045,8 @@ enum LocalEscapeKind {
 /// Mirrors JS `Translator.#simpleConstructorElseNull` to determine whether the
 /// constructor is a synthesized pass-through default constructor
 /// (`ctor_is_default_pass`) and whether it is a simple zero-arg constructor
-/// (`ctor_is_simple_zero_arg`, reporting `MethodArgCount("op new")` instead of
-/// `FunctionArgCount`).
+/// (`ctor_is_simple_zero_arg`, whose `ArgCount` problem names the method
+/// `op new` and not a function).
 fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
     let ctor = &class_def.instance_constructor;
     let ivar_names: HashSet<&FlanStringAtom> =

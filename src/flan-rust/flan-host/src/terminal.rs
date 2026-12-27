@@ -764,8 +764,8 @@ pub fn wait_prompt_event(
 }
 
 /// Unbuffered reader directly over OS `stdin` (`fd = 0`) so `select(0)` in
-/// [`wait_stdin_readable`] never disagrees with a user-space `BufReader`
-/// (unlike `std::io::Stdin`).
+/// [`wait_prompt_event`] never disagrees with a user-space `BufReader` (unlike
+/// `std::io::Stdin`).
 pub struct RawStdin;
 
 impl std::io::Read for RawStdin {

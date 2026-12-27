@@ -1402,7 +1402,8 @@ impl<'a> Checker<'a> {
             }
         }
 
-        // Phase 2 (`check_no_ivar_assign`):
+        // Phase 2: instance var assigned outside constructor, or in static
+        // code.
         if let MemberKind::InstanceVar { idx } = kind {
             let v = &node.instance_vars[idx];
             let is_ctors = part == ClassPart::InstanceCtor && !is_exempting;
@@ -1441,7 +1442,7 @@ impl<'a> Checker<'a> {
             }
         }
 
-        // Phase 4 / 5 (`check_uses`): assignment to ctor var in non-flow position.
+        // Phase 4 / 5: assignment to ctor var in non-flow position.
         if flow_class_idx != Some(class_idx)
             && !self.active_classes[class_idx].is_exempting
             && part.is_ctor()

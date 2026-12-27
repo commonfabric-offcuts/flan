@@ -3,8 +3,7 @@
 //! `0` which follows from the place of that name in the order of them all, up to
 //! `-1` (see the manual's page on `iota`, "Sequence numbers").
 //!
-//! The names are listed here, those of things which this implementation does not
-//! support yet included, so that the numbers of the others are right.
+//! The names are all listed here, so that a thing's number is known as it is made.
 
 /// The names of the built-in classes, which `core:base` exports, in order. The
 /// unique name of each is `core:base.<name>`, and its metaclass's is that and

@@ -225,8 +225,7 @@ pub struct HostGrants {
 }
 
 /// What `flan` grants which has an `iota`, in the order in which a vat numbers
-/// them: that of the grant's keys, with an object's own after it. Those which are
-/// not supported yet are here, so that the numbers of the others are right.
+/// them: that of the grant's keys, with an object's own after it.
 const GRANTED_NAMES: [&str; 8] = [
     "debugger",
     "debugger.format",

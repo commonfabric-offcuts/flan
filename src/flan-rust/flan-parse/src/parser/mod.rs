@@ -138,7 +138,7 @@ pub use flan_ast::reference_text_of;
 /// namespaces). `prior_bindings` supplies previously declared bindings in a
 /// persistent REPL session. Host grants (`stdout`, `stderr`, etc.) and the
 /// automatic REPL `_` binding are NOT included here; they are passed to
-/// [`crate::check_program`].
+/// [`crate::check_core_program`].
 pub fn parse_program(
     source: &str,
     path: Option<&str>,
@@ -3127,13 +3127,13 @@ mod tests {
         };
         assert!(matches!(e.as_ref(), Expr::Array { .. }));
 
-        // Slice 2 control-flow forms parse cleanly.
+        // Control-flow forms parse cleanly.
         assert!(parse_eval("while (true) { break 1 }").is_ok());
         assert!(parse_eval("block k { break k 1 }").is_ok());
         assert!(parse_eval("try { => 1 } catch (e) { => e } finally { 2 }").is_ok());
         assert!(parse_eval("throw { #a@1(1), cause: ?c, stack: [] }").is_ok());
 
-        // Slice 3 import forms parse cleanly.
+        // Import forms parse cleanly.
         let imp_prog = parse_eval("import { Breaker: B, Int } from core:base; B")
             .expect("named import with alias");
         assert!(imp_prog.is_single_expr);

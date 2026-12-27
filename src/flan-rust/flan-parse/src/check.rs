@@ -61,7 +61,8 @@ pub struct BindingInfo {
 /// session bindings).
 pub type ScopeBindings = HashMap<FlanStringAtom, BindingInfo>;
 
-/// Grants that `flan` provides in JS but are not implemented yet.
+/// The grants which the JS `flan` provides and this one doesn't. There are
+/// none.
 const UNSUPPORTED_GRANTS: &[&str] = &[];
 
 /// Options controlling `UnusedBindings` over a [`CoreProgram`], matching JS
@@ -3653,7 +3654,7 @@ mod tests {
 
     #[test]
     fn locates_constructor_redeclarations_at_name_and_orders_unbound_vars_like_js() {
-        // Declared-name locations (#234): `const`, `let ?`, `fn`, `class`, `#ident(...)`.
+        // Declared-name locations: `const`, `let ?`, `fn`, `class`, `#ident(...)`.
         for (src, expected_col) in [
             ("class A { const x; constructor(a) { const x = a } }", 43),
             (

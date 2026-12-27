@@ -817,7 +817,7 @@ impl CoreFunction {
     }
 
     /// Returns `true` if this function has no parameters and its body is an
-    /// empty void block (matching JS `Class.#isEmptyFn`).
+    /// empty void block.
     pub fn is_empty_fn(&self) -> bool {
         self.args.is_empty()
             && matches!(self.expr.as_ref(), CoreExpr::Block(b) if b.is_empty_void())

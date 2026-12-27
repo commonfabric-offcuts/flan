@@ -278,7 +278,7 @@ pub(crate) fn load_source(
 }
 
 /// Formats an evaluation error thrown while evaluating a system Flan module
-/// into the `SystemFlanError` reported by the module loader.
+/// into the error reported by the module loader (see [`system_flan_error`]).
 pub(crate) fn format_module_eval_error(pending: &PendingModuleEval, err: EvalError) -> EvalError {
     system_flan_error(
         &pending.source_path,
