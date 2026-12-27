@@ -452,8 +452,8 @@ language must implement alike:
   `COLORTERM` sets it on its own command line, as `TERM=xterm-256color fvi ...`.
   A program's `env` has a few more, which vary from one run or host to another,
   so that no case depends on them: `bash` gives what it runs `PWD`, `SHLVL`, and
-  `_`, as it always does, and on macOS the process has `__CF_USER_TEXT_ENCODING`
-  too (see [`args`, `argv`, and
+  `_`, as it always does, and on macOS, in the JS implementation, the process
+  has `__CF_USER_TEXT_ENCODING` too (see [`args`, `argv`, and
   `env`](../docs/flan/grant.md#from-the-command-line)).
 * The command line runs in a session of its own (`setsid()`), so with no
   controlling terminal, and with stdin empty. So wherever the suite is run from,
