@@ -37,23 +37,22 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `args` are the `required` argument
   `emit result`, the function it emits its results with, and, when it runs
-  against a value (`fvi`'s `it`), a `required` argument of that value's
-  name; and whose `expr` is the `Block` of its statements, made as a
-  block's are (below), but with each expression statement _expr_ made
-  the call of the emit function with the optional argument
-  <code>?<i>expr</i></code>: a `Call` of `op ()` on the `VarRef` of `emit
-  result` whose message is made as it runs, with the positional arguments
-  <code>f(?<i>expr</i>)</code> gives (see optional arguments, below), so that
-  a statement which produces `void` emits nothing. Each node
-  made for a statement has the statement's span; the `Function` and its `Block`
-  have the span of the statements. When the program refers to `exit` free
-  (and imports no `exit`), the `Block` begins with the top-level form's
+  against a value (`fvi`'s `it`), a `required` argument of that value's name;
+  and whose `expr` is the `Block` of its statements, made as a block's are
+  (below), but with each expression statement _expr_ made the call of the emit
+  function with the optional argument <code>?<i>expr</i></code>: a `Call` of
+  `op ()` on the `VarRef` of `emit result` whose message is made at run time,
+  with the positional arguments <code>f(?<i>expr</i>)</code> gives (see optional
+  arguments, below), so that a statement which produces `void` emits nothing.
+  Each node made for a statement has the statement's span; the `Function` and
+  its `Block` have the span of the statements. When the program refers to `exit`
+  free (and imports no `exit`), the `Block` begins with the top-level form's
   [`exit`](../programs.md#top-level-programs): a `VarDef` of `exit`, with no
   span, whose `expr` is the `Call` of `get exit` on the `VarRef` of
   `intrinsics`. If the `Block` has a definition of `exit` of its own, among its
-  `vars` or `funcs`, it is instead the one statement of another `Block`, with the
-  same span, whose `vars` are just the prelude's `VarDef`. An expression parsed
-  by itself, not as a statement, is that expression's node.
+  `vars` or `funcs`, it is instead the one statement of another `Block`, with
+  the same span, whose `vars` are just the prelude's `VarDef`. An expression
+  parsed by itself, not as a statement, is that expression's node.
 * A program's [imports](../imports.md#imports) are its `Program`'s
   `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
   <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`
@@ -220,7 +219,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   whose `problem` is _x_; <code>throw { <i>problem</i>, <i>keyword arguments</i>
   }</code> is one whose `problem` is _problem_ and whose `keywords` is the
   expression a call's keyword arguments are, the record of them (as a call's
-  message made as it runs has them, below), a `Literal` of an empty record if
+  message made at run time has them, below), a `Literal` of an empty record if
   there are none.
 * <code>new <i>class</i>(<i>arguments</i>)</code> is the call of the class's
   method `op new` with the arguments, as <code><i>class</i>."op
@@ -251,20 +250,21 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   The `while`'s value is the outer `Block`'s, which only a `break` gives,
   and the value of its block is never used.
 
-  `break`, <code>break <i>expression</i></code>, and `continue` are the
-  `Call`s that `break break`, <code>break break <i>expression</i></code>, and
-  `break continue` would be, if `break` and `continue` were not reserved: `Call`s of `break` on the `VarRef`s of
-  `break break` and `break continue`.
+  `break`, <code>break <i>expression</i></code>, and `continue` are the `Call`s
+  that `break break`, <code>break break <i>expression</i></code>, and
+  `break continue` would be, if `break` and `continue` were not reserved:
+  `Call`s of `break` on the `VarRef`s of `break break` and `break continue`.
 * A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
-  ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>)
-  makes the escape a `Call` of `break` whose message is made as it runs
-  instead, whose arguments are those of an optional argument (the _operand_
-  as <code>f(?<i>operand</i>)</code> gives it): the breaker gets the operand's value, or no argument where it produces
-  `void`. A marked result (<code>=> ?<i>operand</i></code>) is the operand's
-  node itself, with the block's `resultOpt` (or, as a function's body, the
-  function's) `true`; an unmarked one leaves it absent (see the Flan page's
-  [Producing `void`](../evaluation.md#producing-void)). A function with a
-  block has `resultOpt` `true`, its block saying what it produces.
+  ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>) makes
+  the escape a `Call` of `break` whose message is made at run time instead,
+  whose arguments are those of an optional argument (the _operand_ as
+  <code>f(?<i>operand</i>)</code> gives it): the breaker gets the operand's
+  value, or no argument where it produces `void`. A marked result (<code>=>
+  ?<i>operand</i></code>) is the operand's node itself, with the block's
+  `resultOpt` (or, as a function's body, the function's) `true`; an unmarked one
+  leaves it absent (see the Flan page's [Producing
+  `void`](../evaluation.md#producing-void)). A function with a block has
+  `resultOpt` `true`, its block saying what it produces.
 * So every escape is a `Call` of `break` on a `VarRef`, of a name that a
   `Block`'s `breakerName` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. The `Call` has the span of all of the
@@ -296,11 +296,11 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   method `message`, with the message's span: its `args` are its name (a
   `Literal` of the `symbol`, or the expression in parentheses), then the node of
   its positional arguments, and then, if it has keyword arguments, the node of
-  those, each made from the arguments as a call's message made as it runs has
-  them (see [calls whose message is made as they
-  run](./CallAst.md#calls-whose-message-is-made-as-they-run)), with the argument
-  list's span. So `#.m(...xs)` is `intrinsics.message(@m, intrinsics."infix
-  as"(xs, intrinsics.Array))`.
+  those, each made from the arguments as a call's message made at run time has
+  them (see [calls whose message is made at run
+  time](./CallAst.md#calls-whose-message-is-made-as-they-run)), with the
+  argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
+  intrinsics."infix as"(xs, intrinsics.Array))`.
 * <code><i>target</i>(&#42;<i>message</i>)</code> is a `Call` whose
   `target` is _target_ and whose `message` is _message_'s node, spanning
   from the target through the `)`; a `Message` there has no span of its
@@ -319,7 +319,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   ([below](#records)), without `name` for a hole with no directive and without
   `keywords` for one with no keyword arguments. `keywords` is the record of the
   hole's keyword arguments, made as a call's are, the record of them as a
-  call's message made as it runs has where any is written with `?`, `...:`,
+  call's message made at run time has where any is written with `?`, `...:`,
   or a computed keyword. A hole written
   <code>&#36;{?<i>operand</i>}</code> has the optional entry <code>value:
   ?<i>operand</i></code>. So `` `a${x}b` `` is:
@@ -330,20 +330,18 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
     Call { target: Intrinsics, name: @record,
       args: [Literal @value, VarRef @x] } ] }
   ```
-* Each getter call, method call, bracket form, and call, each prefix
-  operator, and each comparison, arithmetic, bitwise, and coercion
-  operator,
-  is a `Call`, as in [`Call`](./CallAst.md), whose message is a `Message` with its
-  plain keyword arguments, if any, as its `keywords`; except that a method
-  call or a call with an argument written with `...` or `?`, or with a
-  keyword argument written with `?` (`k: ?e`, `:?k`), a computed keyword
-  (`(k): e`), or a keyword spread (`...: e`), has a message made as it
-  runs, as in [calls whose message is made as they
-  run](./CallAst.md#calls-whose-message-is-made-as-they-run). A bracket form's
-  `Call` names `op []`, wherever the form stands. A slice
-  form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
-  and the end as its `args`, the start alone where no end is written, and a
-  `Literal` of `0` with no span where no start is written.
+* Each getter call, method call, bracket form, and call, each prefix operator,
+  and each comparison, arithmetic, bitwise, and coercion operator, is a `Call`,
+  as in [`Call`](./CallAst.md), whose message is a `Message` with its plain
+  keyword arguments, if any, as its `keywords`; except that a method call or a
+  call with an argument written with `...` or `?`, or with a keyword argument
+  written with `?` (`k: ?e`, `:?k`), a computed keyword (`(k): e`), or a keyword
+  spread (`...: e`), has a message made at run time, as in [calls whose message
+  is made at run time](./CallAst.md#calls-whose-message-is-made-as-they-run). A
+  bracket form's `Call` names `op []`, wherever the form stands. A slice form's
+  `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start and the
+  end as its `args`, the start alone where no end is written, and a `Literal` of
+  `0` with no span where no start is written.
 * `a?` is `Call { target: IsVoid { expr: a }, name: @"op !", args: [] }`,
   the `Call` and the `IsVoid` each with the span of the whole `a?`.
 * `a && b` is `If { test: a, then: If { test: b, then: true, else: false },
@@ -385,7 +383,7 @@ literal, is a call on the array so far:
 |:-----------------------------------------------------|:------------------------------------------|
 | indexed entries with values, `i1: v1, (i2): v2`      | `with(i1, v1, i2, v2)`                    |
 | indexed entries of `hole`, `i1: hole, (i2): hole`    | `without(i1, i2)`                         |
-| an indexed entry with an optional value, `(i): ?e`   | `with` of the index and the optional value, its message made as it runs |
+| an indexed entry with an optional value, `(i): ?e`   | `with` of the index and the optional value, its message made at run time |
 
 One piece which makes an array, and is neither a spread nor an optional element,
 is the literal's node itself. Any other literal is a chain of calls on the empty
@@ -441,7 +439,7 @@ which is as long as it can be. A piece of one of these kinds makes a record:
 | Stretch                                      | Record                                         |
 |:---------------------------------------------|:-----------------------------------------------|
 | entries with values, `k1: v1, (k2): v2`      | `intrinsics.record(@k1, v1, k2, v2)`, or, if every key is a `symbol` literal and every value a literal, a `Literal` of the record of them |
-| an optional entry, `k: ?e`                   | `with` of the key and the optional value, its message made as it runs, on the empty record |
+| an optional entry, `k: ?e`                   | `with` of the key and the optional value, its message made at run time, on the empty record |
 | a spread, `...e`                             | `intrinsics."infix as"(e, intrinsics.Record)`  |
 
 And a stretch of `delete` entries, `k1: delete, (k2): delete`, is a call on the
@@ -477,12 +475,12 @@ itself.
 An optional entry's arguments are the key and `e` as an [optional
 argument](./CallAst.md#calls-whose-message-is-made-as-they-run): <code>with(@k,
 <i>the value</i>)</code> where `e` produces a value, and `with(@k)`, the key
-alone, where it produces `void`, which records' `with` takes as setting
-nothing. So an omitted entry removes nothing: an earlier entry or spread's
-property of the same key stays. The key is evaluated before the value, as in any
-entry, since the arguments are evaluated in order. So `{ b: ?x }` is a `Call` of
-`with` on `{}` to the arguments' expression <code>[].concat([@b], <i>the Block
-of x</i>)</code>, the `Block` being an optional argument's, each node of it with
+alone, where it produces `void`, which records' `with` takes as setting nothing.
+So an omitted entry removes nothing: an earlier entry or spread's property of
+the same key stays. The key is evaluated before the value, as in any entry,
+since the arguments are evaluated in order. So `{ b: ?x }` is a `Call` of `with`
+on `{}` to the arguments' expression <code>[].concat([@b], <i>the Block of
+x</i>)</code>, the `Block` being an optional argument's, each node of it with
 the span of the entry. An array literal's indexed entry with an optional value
-is the same, with arrays' `with`, which likewise takes the index alone as setting
-nothing.
+is the same, with arrays' `with`, which likewise takes the index alone as
+setting nothing.

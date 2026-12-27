@@ -805,7 +805,7 @@ written, likewise. A call of an operator's method, written with its name
 message](../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)
 to the class, as <code>this(&#42;<i>message</i>)</code> does to an object: a
 message written out is the call it writes, so `class(*#.m(1))` is `class.m(1)`,
-and one made as the program runs calls the class object's method it names.
+and one made at run time calls the class object's method it names.
 
 Inside the class's body, the class's own name works the same way, wherever it
 refers to the class (where nothing between the class statement and the reference
@@ -1437,7 +1437,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data.
   ``Cannot use instance variable `<name>` in the class's static code.``,
   above.
 * ``Cannot use `class.<name>` in the class's static code.`` (or
-  ``class(*...)``, for a message made as the program runs) -- a
+  ``class(*...)``, for a message made at run time) -- a
   [class-side reference](#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
   use.

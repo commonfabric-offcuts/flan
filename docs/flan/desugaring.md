@@ -560,7 +560,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
     arguments, positional and keyword (a call of `op ()` with a rest and a
-    keyword-rest argument's values, its message made as it runs), which
+    keyword-rest argument's values, its message made at run time), which
     gives the face.
   * Without one, the init function takes no arguments: it is <code>fn ()
     <i>body</i></code>, whose result is the face.
