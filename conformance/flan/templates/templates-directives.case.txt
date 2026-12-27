@@ -99,35 +99,35 @@ exit 1
 $ fvi --no-read '`a $quote{"x", layout: @compact} b`'
 --
 stderr:
-(program):1:1-35: Template hole 1: directive `quote` takes no keyword argument `layout`.
+(program):1:1-35: Template hole 1: directive `quote` does not take the keyword argument `layout`.
 --
 exit 1
 
 $ fvi --no-read '`a $debug{1, foo: 1} b`'
 --
 stderr:
-(program):1:1-23: Template hole 1: directive `debug` takes no keyword argument `foo`.
+(program):1:1-23: Template hole 1: directive `debug` does not take the keyword argument `foo`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, incrementalWrites: true} b`'
 --
 stderr:
-(program):1:1-40: Template hole 1: directive `fval1` takes no keyword argument `incrementalWrites`.
+(program):1:1-40: Template hole 1: directive `fval1` does not take the keyword argument `incrementalWrites`.
 --
 exit 1
 
 $ fvi --no-read '`a $quote{"x", zz: 1, layout: @compact, aa: 2} b`'
 --
 stderr:
-(program):1:1-49: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`.
+(program):1:1-49: Template hole 1: directive `quote` does not take the keyword arguments `aa`, `layout`, and `zz`.
 --
 exit 1
 
 $ fvi --no-read '`a $fval1{1, zz: 1, layout: @compact, minWidth: 2, aa: 2} b`'
 --
 stderr:
-(program):1:1-60: Template hole 1: directive `fval1` takes no keyword arguments `aa` and `zz`.
+(program):1:1-60: Template hole 1: directive `fval1` does not take the keyword arguments `aa` and `zz`.
 --
 exit 1
 

@@ -255,43 +255,43 @@ describe('`core:guards` in Flan', () => {
       import { oneOf } from core:guards
       => oneOf(@a, @b, span: { path: 1 })
     `)).toThrow(
-      'Keyword argument `span` must be a span record: `path` must be a `string`.');
+      'Cannot use keyword argument `span`: its `path` must be a `string`.');
 
     expect(() => run(`
       import { arrayOf } from core:guards
       => arrayOf(Int, span: { start: -1 })
     `)).toThrow(
-      'Keyword argument `span` must be a span record: `start` must be an `int`, not negative.');
+      'Cannot use keyword argument `span`: its `start` must be an `int`, not negative.');
 
     expect(() => run(`
       import { from } from core:guards
       => from(fn (-) => true, span: { length: "3" })
     `)).toThrow(
-      'Keyword argument `span` must be a span record: `length` must be an `int`, not negative.');
+      'Cannot use keyword argument `span`: its `length` must be an `int`, not negative.');
 
     expect(() => run(`
       import { exact } from core:guards
       => exact(1, span: { start: 9007199254740992 })
     `)).toThrow(
-      'Keyword argument `span` must be a span record: `start` too large: more than 9007199254740991.');
+      'Cannot use keyword argument `span`: its `start` is more than 9007199254740991.');
 
     expect(() => run(`
       import { exact } from core:guards
       => exact(1, span: { line: 3 })
     `)).toThrow(
-      'Keyword argument `span` must be a span record: It has an unknown key, `line`.');
+      'Cannot use keyword argument `span`: it has an unknown key, `line`.');
 
     // Invalid `span:` is still rejected even when `name:` is given.
     expect(() => run(`
       import { exact } from core:guards
       => exact(1, name: @One, span: { start: -5 })
     `)).toThrow(
-      'Keyword argument `span` must be a span record: `start` must be an `int`, not negative.');
+      'Cannot use keyword argument `span`: its `start` must be an `int`, not negative.');
 
     expect(() => run(`
       import { exact } from core:guards
       => exact(1, foo: 2)
-    `)).toThrow('Function `exact` takes no keyword argument `foo`.');
+    `)).toThrow('Function `exact` does not take the keyword argument `foo`.');
   });
 
   test('`from` propagates predicate throws and checks argument/keyword errors', () => {

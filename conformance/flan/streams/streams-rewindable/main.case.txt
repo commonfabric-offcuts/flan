@@ -89,7 +89,7 @@ exit 1
 $ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(stdin, z: 1, a: 2)' < empty.txt
 --
 stderr:
-(program):1:50-93: Method `."op new"()` takes no keyword arguments `a` and `z`.
+(program):1:50-93: Method `."op new"()` does not take the keyword arguments `a` and `z`.
 --
 exit 1
 

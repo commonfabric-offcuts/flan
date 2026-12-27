@@ -28,7 +28,6 @@ use crate::session::EvalError;
 /// Maximum UTF-16 code-unit length of a Flan string (`limits.stringLength`).
 pub(crate) const MAX_STRING_UTF16_LEN: usize = flan_data_model::MAX_STRING_LENGTH;
 
-const ARRAY_EXPECTED: &str = "a record of how to render an array";
 const HOLE_EXPECTED: &str = "a record of a hole's `value`, `name`, and `keywords`";
 
 /// Resolved `array` keyword specification for a template hole.
@@ -348,7 +347,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
     let bad = |why: String| -> EvalError {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
             key: key.clone(),
-            expected: FlanStringAtom::from(ARRAY_EXPECTED),
+            expected: None,
             why: FlanStringAtom::from(why),
             subject: FlanStringAtom::from("keyword"),
         }))
@@ -378,9 +377,9 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
     if !unknown_keys.is_empty() {
         let list = list_of(&unknown_keys, "and");
         return Err(bad(if unknown_keys.len() == 1 {
-            format!("It has an unknown key, {list}.")
+            format!("it has an unknown key, {list}.")
         } else {
-            format!("It has unknown keys, {list}.")
+            format!("it has unknown keys, {list}.")
         }));
     }
 
@@ -397,7 +396,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
             Some(ks @ ("sep" | "lastSep" | "pairSep" | "open" | "close" | "empty")) => {
                 let RuntimeValue::Data(Value::String(s)) = v else {
                     return Err(bad(format!(
-                        "Its `{ks}` must be a `String`; got a value of class `{}`.",
+                        "its `{ks}` must be a `String`; got a value of class `{}`.",
                         content_of_string(&FlanStringAtom::from(v.class_name().as_ref()))
                     )));
                 };
@@ -434,7 +433,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                             .contains_key(&FlanStringAtom::from("op ()"))
                         {
                             return Err(bad(format!(
-                                "Its `map` must be callable; got a value of class `{}`.",
+                                "its `map` must be callable; got a value of class `{}`.",
                                 content_of_string(&v.class_name_atom())
                             )));
                         }
@@ -455,14 +454,14 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                             .contains_key(&FlanStringAtom::from("op ()"))
                         {
                             return Err(bad(format!(
-                                "Its `map` must be callable; got a value of class `{}`.",
+                                "its `map` must be callable; got a value of class `{}`.",
                                 content_of_string(&v.class_name_atom())
                             )));
                         }
                     }
                     _ => {
                         return Err(bad(format!(
-                            "Its `map` must be callable; got a value of class `{}`.",
+                            "its `map` must be callable; got a value of class `{}`.",
                             content_of_string(&v.class_name_atom())
                         )));
                     }
@@ -474,7 +473,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
     }
 
     let Some(sep) = sep else {
-        return Err(bad("It has no `sep`.".to_string()));
+        return Err(bad("it has no `sep`.".to_string()));
     };
     let last_sep = last_sep.unwrap_or_else(|| sep.clone());
     let pair_sep = pair_sep.unwrap_or_else(|| last_sep.clone());

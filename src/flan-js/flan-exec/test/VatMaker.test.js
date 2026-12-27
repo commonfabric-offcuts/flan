@@ -990,7 +990,7 @@ describe('initializing a vat', () => {
     ['a positional argument', [new FabricInt(1n)], null,
       'ArgCount', 'Method `.init()` takes 0 arguments; got 1.'],
     ['a keyword argument', [], new Map([['k', new FabricInt(1n)]]),
-      'KeywordUnknown', 'Method `.init()` takes no keyword argument `k`.']
+      'KeywordUnknown', 'Method `.init()` does not take the keyword argument `k`.']
   ])('an argument which the program does not take is an error for the call to locate, and ends the vat: %s',
     (label_unused, args, keywords, name, message) => {
       const { handle } = make('=> 1', null, false);

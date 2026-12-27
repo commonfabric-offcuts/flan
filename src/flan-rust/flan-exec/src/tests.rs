@@ -138,7 +138,7 @@ fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
     let err = session.eval(src, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&err, Some(src), Some("p")),
-        "p:1:5-30: If test must be a `Boolean`; got a value of class `metaclass Object`."
+        "p:1:5-30: A test must be a `Boolean`; got a value of class `metaclass Object`."
     );
 
     let src2 = "\"a😀b\"[1.5]";
@@ -165,7 +165,7 @@ fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
     let err5 = session.eval(src5, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&err5, Some(src5), Some("p")),
-        "p:1:2: If test must be a `Boolean`; got a value of class `Int`."
+        "p:1:2: A test must be a `Boolean`; got a value of class `Int`."
     );
     let src6 = "1 + @a ";
     let err6 = session.eval(src6, Some("p"), ParseMode::Eval).unwrap_err();
@@ -279,19 +279,19 @@ fn evaluates_deep_flat_chains() {
 fn if_and_boolean_test_errors_locate_whole_operand() {
     assert_eq!(
         eval_err_msg("{ 1; const v = @b; => v } || true", ParseMode::Eval),
-        "e:1:1-25: If test must be a `Boolean`; got a value of class `Symbol`."
+        "e:1:1-25: A test must be a `Boolean`; got a value of class `Symbol`."
     );
     assert_eq!(
         eval_err_msg("true && { 1; const v = @b; => v }", ParseMode::Eval),
-        "e:1:9-33: If test must be a `Boolean`; got a value of class `Symbol`."
+        "e:1:9-33: A test must be a `Boolean`; got a value of class `Symbol`."
     );
     assert_eq!(
         eval_err_msg("if ({ 1; const v = @b; => v }) { => 1 }", ParseMode::Eval),
-        "e:1:5-29: If test must be a `Boolean`; got a value of class `Symbol`."
+        "e:1:5-29: A test must be a `Boolean`; got a value of class `Symbol`."
     );
     assert_eq!(
         eval_err_msg("{ 1; =>? intrinsics.iota().name } || true", ParseMode::Eval),
-        "e:1:1-33: Cannot use an expression which produces `void` as an if test."
+        "e:1:1-33: Cannot use an expression which produces `void` as a test."
     );
     assert_eq!(
         eval_err_msg("1.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"()", ParseMode::Eval),
@@ -865,7 +865,7 @@ fn functions_closures_params_return_and_mutual_recursion() {
     );
     assert_eq!(
         eval_err_msg("fn kw(a: x) => x; => kw(a: 1, b: 2)", ParseMode::Eval),
-        "e:1:22-35: Function `kw` takes no keyword argument `b`."
+        "e:1:22-35: Function `kw` does not take the keyword argument `b`."
     );
 
     // Stack overflow limit (`MAX_CALL_DEPTH = 512`, `ends_run: true`).
@@ -3262,7 +3262,7 @@ fn template_directive_and_print_option_errors() {
     let e3 = s.eval(s3, Some("program"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         s.format_error(&e3, Some(s3), Some("program")),
-        "program:1:1-15: Template hole 1: a hole without a directive takes no keyword argument `nope`."
+        "program:1:1-15: Template hole 1: a hole without a directive does not take the keyword argument `nope`."
     );
 
     let s4 = "`$quote{1}`";
@@ -3537,7 +3537,7 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
         .unwrap_err();
     assert_eq!(
         s.format_error(&err, None, Some("program")),
-        "Cannot bind `x`: it is not a `let` variable."
+        "Cannot assign to `x`: it is not a `let` variable."
     );
 
     // A class constructor without `resultOpt: true` still permits a `void`
@@ -4627,62 +4627,62 @@ fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
         // key order, joined with `list_of`.
         assert_eq!(
             eval_err_msg("fn f() => 1; f(k: 1, j: 2)", ParseMode::Eval),
-            "e:1:14-26: Function `f` takes no keyword arguments `j` and `k`."
+            "e:1:14-26: Function `f` does not take the keyword arguments `j` and `k`."
         );
         assert_eq!(
             eval_err_msg("fn f() => 1; f(z: 1, k: 2, a: 3)", ParseMode::Eval),
-            "e:1:14-32: Function `f` takes no keyword arguments `a`, `k`, and `z`."
+            "e:1:14-32: Function `f` does not take the keyword arguments `a`, `k`, and `z`."
         );
         assert_eq!(
             eval_err_msg("fn f(a: x) => x; f(k: 1, a: 1, j: 2)", ParseMode::Eval),
-            "e:1:18-36: Function `f` takes no keyword arguments `j` and `k`."
+            "e:1:18-36: Function `f` does not take the keyword arguments `j` and `k`."
         );
         assert_eq!(
             eval_err_msg("(fn () => 1)(k: 1, j: 2)", ParseMode::Eval),
-            "e:1:1-24: Function takes no keyword arguments `j` and `k`."
+            "e:1:1-24: Function does not take the keyword arguments `j` and `k`."
         );
         assert_eq!(
             eval_err_msg("[1].concat(k: 1, j: 2)", ParseMode::Eval),
-            "e:1:1-22: Method `.concat()` takes no keyword arguments `j` and `k`."
+            "e:1:1-22: Method `.concat()` does not take the keyword arguments `j` and `k`."
         );
         assert_eq!(
             eval_err_msg(
                 r#"fn f() => 1; f("b\tc": 1, "a b": 2, "😀": 3, "\u{ffff}": 4)"#,
                 ParseMode::Eval,
             ),
-            r#"e:1:14-58: Function `f` takes no keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
+            r#"e:1:14-58: Function `f` does not take the keyword arguments `a b`, `b\tc`, `\u{ffff}`, and `😀`."#
         );
         assert_eq!(
             eval_err_msg(
                 r#""abc".locate("b", zz: 1, from: 0, aa: 2)"#,
                 ParseMode::Eval
             ),
-            "e:1:1-40: Method `.locate()` takes no keyword arguments `aa` and `zz`."
+            "e:1:1-40: Method `.locate()` does not take the keyword arguments `aa` and `zz`."
         );
         assert_eq!(
             eval_err_msg(r#"`${1, zz: 1, minWidth: 2, aa: 3}`"#, ParseMode::Eval),
-            "e:1:1-33: Template hole 1: a hole without a directive takes no keyword arguments `aa` and `zz`."
+            "e:1:1-33: Template hole 1: a hole without a directive does not take the keyword arguments `aa` and `zz`."
         );
         assert_eq!(
             eval_err_msg(
                 r#"`$quote{1, zz: 1, layout: @compact, aa: 2}`"#,
                 ParseMode::Eval
             ),
-            "e:1:1-43: Template hole 1: directive `quote` takes no keyword arguments `aa`, `layout`, and `zz`."
+            "e:1:1-43: Template hole 1: directive `quote` does not take the keyword arguments `aa`, `layout`, and `zz`."
         );
         assert_eq!(
             eval_err_msg(
                 r#"`$json{1, zz: 1, layout: @compact, aa: 2}`"#,
                 ParseMode::Eval
             ),
-            "e:1:1-42: Template hole 1: directive `json` takes no keyword arguments `aa` and `zz`."
+            "e:1:1-42: Template hole 1: directive `json` does not take the keyword arguments `aa` and `zz`."
         );
         assert_eq!(
             eval_err_msg(
                 r#"`${[1, 2], array: {sep: ",", zz: 1, aa: 2}}`"#,
                 ParseMode::Eval,
             ),
-            "e:1:1-44: Keyword argument `array` must be a record of how to render an array: It has unknown keys, `aa` and `zz`."
+            "e:1:1-44: Cannot use keyword argument `array`: it has unknown keys, `aa` and `zz`."
         );
         assert_eq!(
             eval_err_msg(
@@ -4832,7 +4832,7 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
     );
     assert_eq!(
         eval_err_msg(r#""abc".locate(1, zz: 2)"#, ParseMode::Eval),
-        "e:1:1-22: Method `.locate()` takes no keyword argument `zz`."
+        "e:1:1-22: Method `.locate()` does not take the keyword argument `zz`."
     );
     assert_eq!(
         eval_err_msg(r#""abc".locate(1, from: "bad")"#, ParseMode::Eval),
@@ -4840,7 +4840,7 @@ fn arity_is_checked_before_unknown_keywords_and_arg_class() {
     );
     assert_eq!(
         eval_err_msg("intrinsics.interpolate(zz: 1, aa: 2)", ParseMode::Eval),
-        "e:1:1-36: Method `.interpolate()` takes no keyword arguments `aa` and `zz`."
+        "e:1:1-36: Method `.interpolate()` does not take the keyword arguments `aa` and `zz`."
     );
     assert_eq!(
         eval_err_msg("intrinsics.interpolate()", ParseMode::Eval),
@@ -4902,11 +4902,11 @@ fn new_expression_and_error_construction() {
     );
     assert_eq!(
         eval_err_msg("new Error(#a@1(1), bad: 1)", ParseMode::Eval),
-        "e:1:1-26: Method `.\"op new\"()` takes no keyword argument `bad`."
+        "e:1:1-26: Method `.\"op new\"()` does not take the keyword argument `bad`."
     );
     assert_eq!(
         eval_err_msg("new Error(#a@1(1), cause: 1, z: 1, b: 1)", ParseMode::Eval),
-        "e:1:1-40: Method `.\"op new\"()` takes no keyword arguments `b` and `z`."
+        "e:1:1-40: Method `.\"op new\"()` does not take the keyword arguments `b` and `z`."
     );
     assert_eq!(
         eval_err_msg("new Error(#a@1(1), stack: 1, cause: 1)", ParseMode::Eval),
@@ -6599,14 +6599,14 @@ fn one(x) => x
             "new Error(#a@1(1), stack: [{ builtIn: false, span: {} }])",
             ParseMode::Eval,
         ),
-        "e:1:1-57: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got `false`."
+        "e:1:1-57: Cannot use keyword argument `stack`: the `builtIn` of its element at index 0 must be `true`; got `false`."
     );
     assert_eq!(
         eval_err_msg(
             "new Error(#a@1(1), stack: [{ builtIn: 1, span: {} }])",
             ParseMode::Eval,
         ),
-        "e:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `builtIn` of its element at index 0 must be `true`; got a value of class `Int`."
+        "e:1:1-53: Cannot use keyword argument `stack`: the `builtIn` of its element at index 0 must be `true`; got a value of class `Int`."
     );
     assert_eq!(
         eval_err_msg(
@@ -7139,12 +7139,12 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
         "p@20+9: The value must be accepted by `Int`; got a value of class `String`."
     );
 
-    // C6: Span on unwrapped `"break return"` Block locates spanless If test inside it.
+    // C6: Span on unwrapped `"break return"` Block locates the spanless test inside it.
     assert_eq!(
         run_err(
             r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerName: @"break return", span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, name: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
         ),
-        "p@7+20: If test must be a `Boolean`; got a value of class `Message`."
+        "p@7+20: A test must be a `Boolean`; got a value of class `Message`."
     );
 
     // C7: Spanless Import of missing source or name locates at Program (not use
@@ -7455,11 +7455,11 @@ fn debug_labels_and_cuts_cover_cycles_dags_options_and_styling() {
         ),
         (
             "import { fval1 } from core:dataFormats; fval1.write(stdout, 1, maxItems: 5)",
-            "Method `.write()` takes no keyword argument `maxItems`.",
+            "Method `.write()` does not take the keyword argument `maxItems`.",
         ),
         (
             "`$fval1{1, maxItems: 5}`",
-            "Template hole 1: directive `fval1` takes no keyword argument `maxItems`.",
+            "Template hole 1: directive `fval1` does not take the keyword argument `maxItems`.",
         ),
     ] {
         let err = s

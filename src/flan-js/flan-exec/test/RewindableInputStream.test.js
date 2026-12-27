@@ -94,7 +94,7 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
     expect(() => run('', `
       import { RewindableInputStream } from core:base
       new RewindableInputStream(stdin, maxBytes: 10)
-    `)).toThrow('Method `."op new"()` takes no keyword argument `maxBytes`.');
+    `)).toThrow('Method `."op new"()` does not take the keyword argument `maxBytes`.');
   });
 
   test('wraps partly-read `stdin`, counts `location` from wrap start, and agrees with error locations', () => {

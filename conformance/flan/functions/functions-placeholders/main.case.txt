@@ -56,7 +56,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (x, size: ?-) => x; f(1); f
 1
 --
 stderr:
-(program):1:55-68: Function takes no keyword argument `color`.
+(program):1:55-68: Function does not take the keyword argument `color`.
 --
 exit 1
 
@@ -82,7 +82,7 @@ exit 1
 $ fvi --no-read --write-format=compact 'const f = fn (x, size: -) => x; f(1, size: 2, color: 3)'
 --
 stderr:
-(program):1:33-55: Function takes no keyword argument `color`.
+(program):1:33-55: Function does not take the keyword argument `color`.
 --
 exit 1
 

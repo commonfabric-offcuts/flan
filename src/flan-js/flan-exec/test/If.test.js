@@ -253,7 +253,7 @@ describe('If', () => {
         FlanRuntimeError);
 
       expect(message).toContain(
-        'If test must be a `Boolean`; got a value of class `Int`.');
+        'A test must be a `Boolean`; got a value of class `Int`.');
     });
 
     test('rejects a test which produces `void`', () => {
@@ -261,7 +261,7 @@ describe('If', () => {
         FlanRuntimeError);
 
       expect(message).toContain(
-        'Cannot use an expression which produces `void` as an if test.');
+        'Cannot use an expression which produces `void` as a test.');
     });
   });
 

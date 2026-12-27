@@ -8353,9 +8353,9 @@ class Parser {
     if (kind == @unbound) {
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     } else if (kind == @const) {
-      stop(`Cannot bind $`const ${shown}$`.`, start)
+      stop(`Cannot assign to $`const ${shown}$`.`, start)
     } else if (BOUND_KINDS[kind]?) {
-      stop(`Cannot bind ${BOUND_KINDS[kind]} $`${shown}$`.`, start)
+      stop(`Cannot assign to ${BOUND_KINDS[kind]} $`${shown}$`.`, start)
     } else if (mark? && (kind != @optLet)) {
       stop(
         `Cannot assign with $`?$` to $`${

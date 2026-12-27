@@ -131,7 +131,7 @@ exit 1
 $ fvi --no-read 'const m = #."get size"(k: 1); [1](*m)'
 --
 stderr:
-(program):1:31-37: Method `."get size"()` takes no keyword argument `k`.
+(program):1:31-37: Method `."get size"()` does not take the keyword argument `k`.
 --
 exit 1
 
@@ -142,7 +142,7 @@ $ fvi --no-read --write-format=compact '[1, 2, 1](*#.locate(1, from: 1))'
 $ fvi --no-read 'const m = #.locate(1, k: 1); [1](*m)'
 --
 stderr:
-(program):1:30-36: Method `.locate()` takes no keyword argument `k`.
+(program):1:30-36: Method `.locate()` does not take the keyword argument `k`.
 --
 exit 1
 

@@ -280,7 +280,7 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A `throw` whose `stack` is an `array` which is not one of stack frames.
    *
-   * @param {string} why What is wrong with it, as a sentence of its own.
+   * @param {string} why What is wrong with it, as a clause (`it has ...`).
    * @returns {FlanRuntimeError} The error.
    */
   static throwStackNotWellFormed(why) {
@@ -1383,6 +1383,20 @@ export class FlanRuntimeError extends FlanError {
   static optionNotWellFormed(key, expected, why, subject) {
     return FlanRuntimeError.ofProblem('OptionNotWellFormed',
       { subject, key, expected, why });
+  }
+
+  /**
+   * A keyword argument whose value is of the right type and is not well-formed
+   * as what it takes, such as the `array` of a template hole with no `sep`.
+   *
+   * @param {string} key The keyword.
+   * @param {string} why What is wrong with it, as a clause which refers to it
+   *   as "it": "it has no `sep`.", say.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static keywordNotWellFormed(key, why) {
+    return FlanRuntimeError.ofProblem('OptionNotWellFormed',
+      { subject: 'keyword', key, expected: null, why });
   }
 
   /**

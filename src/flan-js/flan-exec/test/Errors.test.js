@@ -157,7 +157,7 @@ describe('parsing', () => {
     ${'throw { #a@1(1), z: 1, b: 2 }'}           | ${/Cannot use `b` and `z` in/}
     ${'throw { #a@1(1), ...: x, (x): 1, b: 2 }'} | ${/use `b`, `\(...\):`, and `...:` in/}
     ${'1 + throw #a@1(1)'}                       | ${/Cannot use a `throw` as an operand/}
-    ${'try { 1 } catch (e) { e = 2 }'}           | ${/Cannot bind catch name `e`/}
+    ${'try { 1 } catch (e) { e = 2 }'}           | ${/Cannot assign to catch name `e`/}
   `('rejects $text', ({ text, message }) => {
     const error = thrown(() => FlanParser.parseEvalProgram(text, 'program'));
 
@@ -668,7 +668,7 @@ describe('evaluation', () => {
       .evaluateElseNull(new Vat(ImportSources.CORE).globalEnvironment))
       .toThrow(/Cannot use keyword `nope` in a `throw`/);
     expect(() => run('new Error(#a@1(1), cause: 1, z: 1, b: 1)'))
-      .toThrow(/takes no keyword arguments `b` and `z`/);
+      .toThrow(/does not take the keyword arguments `b` and `z`/);
   });
 
   test('a wrong `cause` is reported before a wrong `stack`', () => {

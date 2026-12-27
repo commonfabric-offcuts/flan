@@ -174,14 +174,14 @@ $ fvi --no-read --write-format=compact --tty='{ color: @ansi16 }' \
 $ fvi --no-read 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
 --
 stderr:
-(program):1:1-59: Method `.printStr()` takes no keyword argument `color`.
+(program):1:1-59: Method `.printStr()` does not take the keyword argument `color`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("x", color: @none)'
 --
 stderr:
-(program):1:1-34: Method `.printStr()` takes no keyword argument `color`.
+(program):1:1-34: Method `.printStr()` does not take the keyword argument `color`.
 --
 exit 1
 
@@ -195,21 +195,21 @@ exit 1
 $ fvi --no-read 'stdout.printStr("x", florp: 1)'
 --
 stderr:
-(program):1:1-30: Method `.printStr()` takes no keyword argument `florp`.
+(program):1:1-30: Method `.printStr()` does not take the keyword argument `florp`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("x", width: 80)'
 --
 stderr:
-(program):1:1-31: Method `.printStr()` takes no keyword argument `width`.
+(program):1:1-31: Method `.printStr()` does not take the keyword argument `width`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("x", style: {}, palette: {})'
 --
 stderr:
-(program):1:1-44: Method `.printStr()` takes no keyword argument `palette`.
+(program):1:1-44: Method `.printStr()` does not take the keyword argument `palette`.
 --
 exit 1
 
@@ -328,6 +328,6 @@ exit 1
 $ flan --eval 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
 --
 stderr:
-(program):1:1-59: Method `.printStr()` takes no keyword argument `color`.
+(program):1:1-59: Method `.printStr()` does not take the keyword argument `color`.
 --
 exit 1

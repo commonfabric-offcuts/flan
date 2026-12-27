@@ -404,8 +404,7 @@ export class ErrorValues {
       const why = FabricError.stackProblemElseNull(stack);
 
       if (why !== null) {
-        throw FlanRuntimeError.optionNotWellFormed(
-          'stack', 'an `array` of stack frames', why, 'keyword');
+        throw FlanRuntimeError.keywordNotWellFormed('stack', why);
       }
     }
 

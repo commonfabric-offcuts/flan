@@ -468,14 +468,14 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, format: "json")' < empty.txt
 --
 stderr:
-(program):1:41-75: Method `.reader()` takes no keyword argument `format`.
+(program):1:41-75: Method `.reader()` does not take the keyword argument `format`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, split: @nullSeparated)' < empty.txt
 --
 stderr:
-(program):1:41-82: Method `.reader()` takes no keyword argument `split`.
+(program):1:41-82: Method `.reader()` does not take the keyword argument `split`.
 --
 exit 1
 
@@ -489,7 +489,7 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdin, toEnd: true)' < empty.txt
 --
 stderr:
-(program):1:41-75: Method `.readToEnd()` takes no keyword argument `toEnd`.
+(program):1:41-75: Method `.readToEnd()` does not take the keyword argument `toEnd`.
 --
 exit 1
 
@@ -500,7 +500,7 @@ $ flan --eval 'import { RewindableInputStream } from core:base; import { string 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, formats: @json)' < empty.txt
 --
 stderr:
-(program):1:41-75: Method `.reader()` takes no keyword argument `formats`.
+(program):1:41-75: Method `.reader()` does not take the keyword argument `formats`.
 --
 exit 1
 

@@ -133,7 +133,7 @@ exit 1
 $ fvi --no-read 'throw { #a@1(1), stack: [{ span: { path: @p } }] }'
 --
 stderr:
-(program):1:1-50: The `stack` of a `throw` must be an `array` of stack frames: The `path` of the `span` of its element at index 0 must be a `String`; got a value of class `Symbol`.
+(program):1:1-50: Cannot use the `stack` of a `throw`: the `path` of the `span` of its element at index 0 must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 

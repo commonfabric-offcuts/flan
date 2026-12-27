@@ -185,14 +185,14 @@ exit 1
 $ fvi --no-read '`a ${1, foo: 2} b`'
 --
 stderr:
-(program):1:1-18: Template hole 1: a hole without a directive takes no keyword argument `foo`.
+(program):1:1-18: Template hole 1: a hole without a directive does not take the keyword argument `foo`.
 --
 exit 1
 
 $ fvi --no-read '`a ${1, k: 2, minWidth: 3, j: 4} b`'
 --
 stderr:
-(program):1:1-35: Template hole 1: a hole without a directive takes no keyword arguments `j` and `k`.
+(program):1:1-35: Template hole 1: a hole without a directive does not take the keyword arguments `j` and `k`.
 --
 exit 1
 

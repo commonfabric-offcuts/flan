@@ -188,7 +188,7 @@ exit 1
 $ flan --eval 'fileSystem.openWrite("w.txt", truncate: true)'
 --
 stderr:
-(program):1:1-45: Method `.openWrite()` takes no keyword argument `truncate`.
+(program):1:1-45: Method `.openWrite()` does not take the keyword argument `truncate`.
 --
 exit 1
 

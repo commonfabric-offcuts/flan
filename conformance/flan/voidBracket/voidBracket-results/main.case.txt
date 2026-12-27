@@ -99,7 +99,7 @@ exit 1
 $ fvi --no-read 'const r = { a: 1 }; (true && r[@b]) ?? 5'
 --
 stderr:
-(program):1:30-34: Cannot use an expression which produces `void` as an if test.
+(program):1:30-34: Cannot use an expression which produces `void` as a test.
 --
 exit 1
 

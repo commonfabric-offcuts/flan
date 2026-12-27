@@ -83,7 +83,7 @@ $ flan errors.flan
   ],
   [
     @core.problem.KeywordUnknown@1,
-    "Method `.hash()` takes no keyword argument `extra`."
+    "Method `.hash()` does not take the keyword argument `extra`."
   ],
   [
     @core.problem.ArgWrongClass@1,

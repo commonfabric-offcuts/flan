@@ -270,7 +270,7 @@ $ flan
 2
 > const c = 1
 > c = 2
-(entry #14):1:1: Cannot bind `const c`.
+(entry #14):1:1: Cannot assign to `const c`.
 
 $ flan
 > let ?found
@@ -367,17 +367,17 @@ The syntax errors of declarations and assignments, each with where it is
 located. See [syntax errors](./errors.md#syntax-errors) for how syntax errors
 are reported.
 
-* ``Cannot bind `const <name>`.``, ``Cannot bind argument `<name>`.``,
-  ``Cannot bind catch name `<name>`.``, ``Cannot bind function `<name>`.``,
-  ``Cannot bind import `<name>`.``, and ``Cannot assign to undeclared
-  variable `<name>`.`` -- An
-  [assignment](#let-declarations-and-assignments) to a name which is no
+* ``Cannot assign to `const <name>`.``, ``Cannot assign to argument
+  `<name>`.``, ``Cannot assign to catch name `<name>`.``, ``Cannot assign to
+  function `<name>`.``, ``Cannot assign to class `<name>`.``, ``Cannot assign to
+  import `<name>`.``, and ``Cannot assign to undeclared variable `<name>`.`` --
+  An [assignment](#let-declarations-and-assignments) to a name which is no
   `let`'s variable where the assignment is: a `const`, an argument, a catch
-  name, a function's name, an [import](./imports.md#imports)'s name, or a
-  name which no `let` visible there declares (one never declared, one a later
-  `let` declares, and one the environment binds, such as `stdout`). A class's own [variables](./classes.md#instance-variables)
-  are visible in all of its body, before their declarations too. Located at the
-  name.
+  name, a function's name, a class's name, an [import](./imports.md#imports)'s
+  name, or a name which no `let` visible there declares (one never declared, one
+  a later `let` declares, and one the environment binds, such as `stdout`). A
+  class's own [variables](./classes.md#instance-variables) are visible in all of
+  its body, before their declarations too. Located at the name.
 * `Cannot assign to an expression; only to a variable.` -- An `=`, or a
   compound assignment operator such as `+=`, after an expression statement's
   whole expression, when that expression is anything other than a variable's

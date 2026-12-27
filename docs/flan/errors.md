@@ -1130,7 +1130,7 @@ An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) ma
 hold an assignment the parser would reject, which fails when it is
 evaluated:
 
-* ``Cannot bind `<reference>`: it is not a `let` variable.`` -- A
+* ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
   [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or to `void`),
   as a `const`, an argument, a catch name, a function's name, an import, or
   the environment (`stdout`, say) binds one, rather than to a
@@ -1165,7 +1165,8 @@ Some objects' methods raise several of these, as follows:
   host's error code alone, such as `ENOSPC` (see [writes which
   fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
   for their [keyword arguments](./functions.md#keyword-arguments), besides the
-  runtime's `` Method `.write()` takes no keyword argument `<key>`. `` for one
+  runtime's `` Method `.write()` does not take the keyword argument
+  `<key>`. `` for one
   they do not take (`format` included, since the format is the one whose `write`
   is called, and an unknown format is no getter of `core:dataFormats`), ``
   Keyword argument `<key>` must be <expected>; got a value of class `<class>`.
@@ -1203,7 +1204,8 @@ Some objects' methods raise several of these, as follows:
   class `<class>`. ``, or [`StreamNotRewindable`](#streamnotrewindable) for a
   plain `InputStream`; for the keyword argument `split` of
   [`string.reader`](../../src/flan-system/skeletons/core/base/StringFormat.flan#reader),
-  besides the runtime's `` Method `.reader()` takes no keyword argument `<key>`.
+  besides the runtime's `` Method `.reader()` does not take the keyword
+  argument `<key>`.
   `` (or `.readToEnd()`) for one it does not take (`format` included, since the
   format is the one whose method is called, and `split` for any format but
   `string`), `` Keyword argument `<key>` must be <expected>; got a value of
@@ -1227,7 +1229,8 @@ Some objects' methods raise several of these, as follows:
   `.parse()` must be a `String` or a `Blob`; got a value of class `<class>`. ``;
   for a keyword argument `path` which is not a `string`, `` Keyword argument
   `path` must be a `String`; got a value of class `<class>`. ``; and besides the
-  runtime's `` Method `.parse()` takes no keyword argument `<key>`. `` for any
+  runtime's `` Method `.parse()` does not take the keyword argument
+  `<key>`. `` for any
   other keyword. Each is located at the method call. Text
   which `parse` cannot parse in its format, a `blob` which is not well-formed
   UTF-8, and text holding no value or more than one, are the format's syntax
@@ -1239,7 +1242,7 @@ Some objects' methods raise several of these, as follows:
   <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
   with the host's error code alone, such as `ENOENT` (or `Cannot open file.` if
   the host gives none); and for the keyword argument of `openWrite`, besides
-  the runtime's `` Method `.openWrite()` takes no keyword argument
+  the runtime's `` Method `.openWrite()` does not take the keyword argument
   `<key>`. `` for any other,
   `` Keyword argument `append` must be a `Boolean`; got a value of class
   `<class>`. `` Each is located at the method call. Each has a problem,

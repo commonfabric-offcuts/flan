@@ -126,13 +126,13 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, incremental: true)'
 --
 stderr:
-(program):1:41-81: Method `.write()` takes no keyword argument `incremental`.
+(program):1:41-81: Method `.write()` does not take the keyword argument `incremental`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.printStr("x", incrementalWrites: true)'
 --
 stderr:
-(program):1:1-45: Method `.printStr()` takes no keyword argument `incrementalWrites`.
+(program):1:1-45: Method `.printStr()` does not take the keyword argument `incrementalWrites`.
 --
 exit 1

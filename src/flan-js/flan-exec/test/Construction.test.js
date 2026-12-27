@@ -153,7 +153,7 @@ describe('`new Error(...)`', () => {
     ${'new Error(1)'}                      | ${/must be a `Pickle`; got a value of class `Int`/}
     ${'new Error(#a@1(1), cause: 1)'}      | ${/`cause` must be an `Error`; got a value of class `Int`/}
     ${'new Error(#a@1(1), stack: 1)'}      | ${/`stack` must be an `Array`; got a value of class `Int`/}
-    ${'new Error(#a@1(1), nope: 1)'}       | ${/takes no keyword argument `nope`/}
+    ${'new Error(#a@1(1), nope: 1)'}       | ${/does not take the keyword argument `nope`/}
   `('rejects $text', ({ text, message }) => {
     const error = thrown(() => run(text));
 

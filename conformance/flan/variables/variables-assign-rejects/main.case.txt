@@ -8,28 +8,28 @@
 $ flan --eval 'const c = 1; c = 2'
 --
 stderr:
-(program):1:14: Cannot bind `const c`.
+(program):1:14: Cannot assign to `const c`.
 --
 exit 1
 
 $ flan --eval 'fn f(a) { a = 1 }'
 --
 stderr:
-(program):1:11: Cannot bind argument `a`.
+(program):1:11: Cannot assign to argument `a`.
 --
 exit 1
 
 $ flan --eval 'fn f() { f = 1 }'
 --
 stderr:
-(program):1:10: Cannot bind function `f`.
+(program):1:10: Cannot assign to function `f`.
 --
 exit 1
 
 $ flan --eval 'fn f() => 1; f = 2'
 --
 stderr:
-(program):1:14: Cannot bind function `f`.
+(program):1:14: Cannot assign to function `f`.
 --
 exit 1
 
@@ -57,7 +57,7 @@ exit 1
 $ flan --eval 'let x = 1; { const x = 2; x = 3 }'
 --
 stderr:
-(program):1:27: Cannot bind `const x`.
+(program):1:27: Cannot assign to `const x`.
 --
 exit 1
 
@@ -70,35 +70,35 @@ exit 1
 $ flan const.fval1
 --
 stderr:
-Cannot bind `x`: it is not a `let` variable.
+Cannot assign to `x`: it is not a `let` variable.
 --
 exit 1
 
 $ flan argument.fval1
 --
 stderr:
-Cannot bind `a`: it is not a `let` variable.
+Cannot assign to `a`: it is not a `let` variable.
 --
 exit 1
 
 $ flan catchArg.fval1
 --
 stderr:
-Cannot bind `e`: it is not a `let` variable.
+Cannot assign to `e`: it is not a `let` variable.
 --
 exit 1
 
 $ flan import.fval1
 --
 stderr:
-Cannot bind `json`: it is not a `let` variable.
+Cannot assign to `json`: it is not a `let` variable.
 --
 exit 1
 
 $ flan environment.fval1
 --
 stderr:
-Cannot bind `stdout`: it is not a `let` variable.
+Cannot assign to `stdout`: it is not a `let` variable.
 --
 exit 1
 

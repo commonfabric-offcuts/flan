@@ -193,7 +193,7 @@ exit 1
 $ fvi --no-read '[1].startsWith(1, from: 0)'
 --
 stderr:
-(program):1:1-26: Method `.startsWith()` takes no keyword argument `from`.
+(program):1:1-26: Method `.startsWith()` does not take the keyword argument `from`.
 --
 exit 1
 

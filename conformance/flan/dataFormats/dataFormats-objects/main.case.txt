@@ -208,14 +208,14 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, format: @json)' < /dev/null
 --
 stderr:
-(program):1:41-74: Method `.reader()` takes no keyword argument `format`.
+(program):1:41-74: Method `.reader()` does not take the keyword argument `format`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, format: @json)'
 --
 stderr:
-(program):1:41-77: Method `.write()` takes no keyword argument `format`.
+(program):1:41-77: Method `.write()` does not take the keyword argument `format`.
 --
 exit 1
 

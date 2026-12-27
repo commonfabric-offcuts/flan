@@ -672,7 +672,7 @@ export class ProblemDocs {
           + '[function](../../src/flan-system/skeletons/core/base/Function.flan) '
           + 'a program makes, which does not declare them and has no keyword '
           + 'rest argument, or a built-in function or method (`op new` among '
-          + 'them) which does not take them (`Function takes ...` for a '
+          + 'them) which does not take them (`Function does not take ...` for a '
           + 'function with no name). _keys_ are every keyword of the call '
           + 'which the callee does not take, not only the first, in the order '
           + 'of a '
@@ -682,8 +682,8 @@ export class ProblemDocs {
           + 'it '
           + 'runs](./ast/CallAst.md#calls-whose-message-is-made-as-they-run): '
           + 'of a function `f` which takes none, `f(k: 1, j: 2)` and '
-          + '`f(...[], k: 1, j: 2)` are each ``Function `f` takes no keyword '
-          + 'arguments `j` and `k`.``, and three keywords are listed as `` '
+          + '`f(...[], k: 1, j: 2)` are each ``Function `f` does not take the '
+          + 'keyword arguments `j` and `k`.``, and three keywords are listed as `` '
           + '`a`, `j`, and `k` ``. Located at the call.',
         forms: [{}, { callee: 'function' }, { keys: ['j', 'k'] }]
       }],
@@ -970,8 +970,10 @@ export class ProblemDocs {
       ['OptionNotWellFormed', {
         doc:
           'An option of the right class which is not well-formed as what it '
-          + 'takes. _why_ is what is wrong, a sentence of its own.',
-        forms: [{ subject: 'print' }, { subject: 'keyword' }]
+          + 'takes. _why_ is what is wrong: a sentence of its own, or, for a '
+          + 'keyword argument, which has no _expected_, a clause such as ``it '
+          + 'has no `sep`.``',
+        forms: [{ subject: 'print' }, { subject: 'keyword', expected: null }]
       }],
 
       ['OptionUnknown', {
@@ -1037,10 +1039,15 @@ export class ProblemDocs {
           + '`message`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
           + 'a name which is not a `symbol`, as `Message name`: `#.(n)()` '
           + 'reports `` Message name must be a `Symbol`; got a value of class '
-          + '`Int`. `` An [`if`](./blocks.md#if)\'s test which produces a '
-          + 'value other than a `boolean` reports `If test`, at the test: `if '
-          + '(1) { => 2 }` reports `` If test must be a `Boolean`; got a value '
-          + 'of class `Int`. ``'
+          + '`Int`. `` A test which produces a value other than a `boolean` '
+          + 'reports `A test`, at the test: `if (1) { => 2 }` reports `` A '
+          + 'test must be a `Boolean`; got a value of class `Int`. `` The '
+          + 'tests are that of an [`if`](./blocks.md#if), of a '
+          + '[`while`](./blocks.md#while), and of the [conditional '
+          + 'operator](./operators.md#the-conditional-operator), and each '
+          + 'operand of `&&` and `||` (see [boolean '
+          + 'operators](./operators.md#boolean-operators)), since each of '
+          + 'these forms is an `if`.'
       }],
 
       ['PrintFormatUnknown', {
@@ -1316,7 +1323,7 @@ export class ProblemDocs {
           + 'which is not one of stack frames, as an `Error`\'s '
           + '[`stack`](../../src/flan-system/skeletons/core/base/Error.flan#stack) '
           + 'is. _why_ is what is wrong, a '
-          + 'sentence of its own. Located at the `throw`.'
+          + 'clause. Located at the `throw`.'
       }],
 
       ['ThrowWrongValue', {
@@ -1461,7 +1468,8 @@ export class ProblemDocs {
           + 'declared optional, which only an AST made otherwise than by '
           + 'parsing has); ``the value of a `break` or `return` ``; `the '
           + 'result of this block` (a block\'s unmarked `=>`) and `the result '
-          + 'of this function`; `an if test`; ``the problem of a `throw` `` '
+          + 'of this function`; `a test` (of any of the forms listed under '
+          + '[`PartWrongClass`](#partwrongclass)); ``the problem of a `throw` `` '
           + 'and ``the keyword arguments of a `throw` `` (the expression of a '
           + 'braced `throw`\'s keyword arguments, which produces `void` only '
           + 'in an AST made otherwise than by parsing); `a class\'s '

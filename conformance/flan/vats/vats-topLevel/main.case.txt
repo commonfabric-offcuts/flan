@@ -123,7 +123,7 @@ exit 1
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1", form: @topLevel)).init(format: dataFormats.json, out: stdout)'
 --
 stderr:
-(program):1:1-103: Method `.init()` takes no keyword argument `out`.
+(program):1:1-103: Method `.init()` does not take the keyword argument `out`.
 --
 exit 1
 

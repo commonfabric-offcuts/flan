@@ -260,15 +260,15 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
     if !bad_keys.is_empty() {
         let list = list_of(&bad_keys, "and");
         let why = if bad_keys.len() == 1 {
-            format!("It has an unknown key, {list}.")
+            format!("it has an unknown key, {list}.")
         } else {
-            format!("It has unknown keys, {list}.")
+            format!("it has unknown keys, {list}.")
         };
         return Err(EvalError::Runtime(problem_err(
             Problem::OptionNotWellFormed {
                 subject: FlanStringAtom::from("keyword"),
                 key: FlanStringAtom::from("span"),
-                expected: FlanStringAtom::from("a span record"),
+                expected: None,
                 why: FlanStringAtom::from(why),
             },
         )));
@@ -286,8 +286,8 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                         Problem::OptionNotWellFormed {
                             subject: FlanStringAtom::from("keyword"),
                             key: FlanStringAtom::from("span"),
-                            expected: FlanStringAtom::from("a span record"),
-                            why: FlanStringAtom::from("`path` must be a `string`."),
+                            expected: None,
+                            why: FlanStringAtom::from("its `path` must be a `string`."),
                         },
                     )));
                 };
@@ -299,9 +299,9 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                         Problem::OptionNotWellFormed {
                             subject: FlanStringAtom::from("keyword"),
                             key: FlanStringAtom::from("span"),
-                            expected: FlanStringAtom::from("a span record"),
+                            expected: None,
                             why: FlanStringAtom::from(format!(
-                                "`{k}` must be an `int`, not negative."
+                                "its `{k}` must be an `int`, not negative."
                             )),
                         },
                     )));
@@ -312,9 +312,9 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                         Problem::OptionNotWellFormed {
                             subject: FlanStringAtom::from("keyword"),
                             key: FlanStringAtom::from("span"),
-                            expected: FlanStringAtom::from("a span record"),
+                            expected: None,
                             why: FlanStringAtom::from(format!(
-                                "`{k}` must be an `int`, not negative."
+                                "its `{k}` must be an `int`, not negative."
                             )),
                         },
                     )));
@@ -325,9 +325,9 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                         Problem::OptionNotWellFormed {
                             subject: FlanStringAtom::from("keyword"),
                             key: FlanStringAtom::from("span"),
-                            expected: FlanStringAtom::from("a span record"),
+                            expected: None,
                             why: FlanStringAtom::from(format!(
-                                "`{k}` too large: more than {MAX_SAFE_SPAN_INT}."
+                                "its `{k}` is more than {MAX_SAFE_SPAN_INT}."
                             )),
                         },
                     )));

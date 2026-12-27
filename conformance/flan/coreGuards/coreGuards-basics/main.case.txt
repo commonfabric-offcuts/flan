@@ -211,21 +211,21 @@ exit 1
 $ fvi --no-read 'import { oneOf } from core:guards; oneOf(@a, @b, span: { path: 1 })'
 --
 stderr:
-(program):1:36-67: Keyword argument `span` must be a span record: `path` must be a `string`.
+(program):1:36-67: Cannot use keyword argument `span`: its `path` must be a `string`.
 --
 exit 1
 
 $ fvi --no-read 'import { arrayOf } from core:guards; arrayOf(Int, span: { start: -1 })'
 --
 stderr:
-(program):1:38-70: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+(program):1:38-70: Cannot use keyword argument `span`: its `start` must be an `int`, not negative.
 --
 exit 1
 
 $ fvi --no-read 'import { from } from core:guards; from(fn (-) => true, span: { length: "3" })'
 --
 stderr:
-(program):1:35-77: Keyword argument `span` must be a span record: `length` must be an `int`, not negative.
+(program):1:35-77: Cannot use keyword argument `span`: its `length` must be an `int`, not negative.
 --
 exit 1
 
@@ -236,7 +236,7 @@ exit 1
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { start: 9007199254740992 })'
 --
 stderr:
-(program):1:36-78: Keyword argument `span` must be a span record: `start` too large: more than 9007199254740991.
+(program):1:36-78: Cannot use keyword argument `span`: its `start` is more than 9007199254740991.
 --
 exit 1
 
@@ -247,28 +247,28 @@ $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { path: "p", 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { line: 3 })'
 --
 stderr:
-(program):1:36-62: Keyword argument `span` must be a span record: It has an unknown key, `line`.
+(program):1:36-62: Cannot use keyword argument `span`: it has an unknown key, `line`.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, span: { line: 3, column: 4 })'
 --
 stderr:
-(program):1:36-73: Keyword argument `span` must be a span record: It has unknown keys, `column` and `line`.
+(program):1:36-73: Cannot use keyword argument `span`: it has unknown keys, `column` and `line`.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, name: @One, span: { start: -1 })'
 --
 stderr:
-(program):1:36-76: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+(program):1:36-76: Cannot use keyword argument `span`: its `start` must be an `int`, not negative.
 --
 exit 1
 
 $ fvi --no-read 'import { exact } from core:guards; exact(1, other: 2)'
 --
 stderr:
-(program):1:36-53: Function `exact` takes no keyword argument `other`.
+(program):1:36-53: Function `exact` does not take the keyword argument `other`.
 --
 exit 1
 

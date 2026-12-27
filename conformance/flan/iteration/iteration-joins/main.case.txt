@@ -168,14 +168,14 @@ exit 1
 $ flan --eval '"a".append(#char("b"), from: 1)'
 --
 stderr:
-(program):1:1-31: Method `.append()` takes no keyword argument `from`.
+(program):1:1-31: Method `.append()` does not take the keyword argument `from`.
 --
 exit 1
 
 $ flan --eval '#0x[01].concat(from: #0x[02])'
 --
 stderr:
-(program):1:1-29: Method `.concat()` takes no keyword argument `from`.
+(program):1:1-29: Method `.concat()` does not take the keyword argument `from`.
 --
 exit 1
 

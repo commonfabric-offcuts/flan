@@ -995,7 +995,7 @@ fn parse_explicit_style(
         Some(val) => Some(parse_palette_runtime_value(val).map_err(|why| {
             EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
                 key: FlanStringAtom::from("palette"),
-                expected: FlanStringAtom::from("a palette record"),
+                expected: Some(FlanStringAtom::from("a palette record")),
                 why: FlanStringAtom::from(why),
                 subject: FlanStringAtom::from(subject),
             }))
@@ -1082,7 +1082,7 @@ fn build_standalone_renderer(
         AnsiRenderer::new(explicit_palette.unwrap_or_default(), width).map_err(|why| {
             EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
                 key: FlanStringAtom::from("palette"),
-                expected: FlanStringAtom::from("a palette record"),
+                expected: Some(FlanStringAtom::from("a palette record")),
                 why: FlanStringAtom::from(why),
                 subject: FlanStringAtom::from(subject),
             }))
@@ -1117,7 +1117,7 @@ fn build_stream_renderer(
     let renderer = AnsiRenderer::new(palette.unwrap_or_default(), width).map_err(|why| {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
             key: FlanStringAtom::from("palette"),
-            expected: FlanStringAtom::from("a palette record"),
+            expected: Some(FlanStringAtom::from("a palette record")),
             why: FlanStringAtom::from(why),
             subject: FlanStringAtom::from(subject),
         }))
@@ -1271,7 +1271,7 @@ pub(crate) fn render_styled_print_str(
     let span_style = parse_style_runtime_value(style_val).map_err(|why| {
         EvalError::Runtime(problem_err(Problem::OptionNotWellFormed {
             key: FlanStringAtom::from("style"),
-            expected: FlanStringAtom::from("a style record"),
+            expected: Some(FlanStringAtom::from("a style record")),
             why: FlanStringAtom::from(why),
             subject: FlanStringAtom::from("print"),
         }))
