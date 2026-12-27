@@ -374,10 +374,10 @@ are reported.
   An [assignment](#let-declarations-and-assignments) to a name which is no
   `let`'s variable where the assignment is: a `const`, an argument, a catch
   name, a function's name, a class's name, an [import](./imports.md#imports)'s
-  name, or a name which no `let` visible there declares (one never declared, one a later
-  `let` declares, and one the environment binds, such as `stdout`). A class's own [variables](./classes.md#instance-variables)
-  are visible in all of its body, before their declarations too. Located at the
-  name.
+  name, or a name which no `let` visible there declares (one never declared, one
+  a later `let` declares, and one the environment binds, such as `stdout`). A
+  class's own [variables](./classes.md#instance-variables) are visible in all of
+  its body, before their declarations too. Located at the name.
 * `Cannot assign to an expression; only to a variable.` -- An `=`, or a
   compound assignment operator such as `+=`, after an expression statement's
   whole expression, when that expression is anything other than a variable's
