@@ -42,9 +42,10 @@ refer to them by name:
 * **Object capabilities.** Flan and its runtime are founded on the E language
   and the object-capability model (see the [references](./README.md#references)
   of the Flan chapter): a program has the authority it is handed, and no other.
-* **Everything is a method call.** Every access form and operator is a
-  call of a method of its operand, as in Smalltalk (see the same
-  references, and [desugaring](./desugaring.md)).
+* **Everything is a method call.** Every access form calls a method of its
+  operand, and so does every operator but the few which decide whether an
+  operand is evaluated or has a value, as in Smalltalk (see the same references,
+  and [desugaring](./desugaring.md)).
 
 ## Values and the data model
 
@@ -450,11 +451,13 @@ Defined in: [Named blocks and `break`](./blocks.md#named-blocks-and-break),
 
 ### Operators are method calls
 
-JavaScript's operators are built in, and a class cannot define them. In
-Flan, every operator, and every access form, is a call of a method of its
-operand: `a + b` calls `a`'s method `op +`, `a.size` calls `get size`, and
-`f(x)` calls `op ()`. A class defines its own operators, getters, and
-calls by defining those methods.
+JavaScript's operators are built in, and a class cannot define them. In Flan,
+every access form, and nearly every operator, calls a method of its operand:
+`a + b` calls `a`'s method `op +`, `a.size` calls `get size`, and `f(x)` calls
+`op ()`. The exceptions are `&&`, `||`, and `?:`, each of which is an `if`, and
+`??` and the `?` test, which are about `void`. A class defines its own
+arithmetic, bitwise, and prefix operators, conversions, getters, and calls by
+defining those methods. It cannot define the comparisons.
 
 Why: everything is a method call. Getters, methods, and operators are one
 mechanism, so a class defines any of them the same way, and anything with

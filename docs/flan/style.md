@@ -469,8 +469,8 @@ These rules are provisional, as errors as values are new.
   [converts its operand](./operators.md#spreads-and-as).
 * **Entries are in key order** where order carries no meaning, as a record
   is written out; one entry per line may line up its values in a column.
-* **No trailing comma:** it is a syntax error, in every list (``Cannot end
-  a list with `,`.``).
+* **No trailing comma:** it is a syntax error, in every list
+  (`Trailing comma not allowed.`).
 
 ```console
 $ flan

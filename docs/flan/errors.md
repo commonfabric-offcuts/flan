@@ -1053,7 +1053,7 @@ The same is so of each form which is defined as a call of a built-in method:
   the whole form.
 * A [template](./templates.md), whose message says which hole it is about, by
   number from 1, where nothing else in it does: ``Template hole 2: directive
-  `quote` needs a `String`; …``.
+  `quote` needs a `String` or a `Char`; …``.
 * An [array](./ast/from-text.md#arrays) or
   [record](./ast/from-text.md#records) literal with an expression in it, which
   is one call or several, each with the span of a stretch of the literal's text.
@@ -1219,7 +1219,8 @@ Some objects' methods raise several of these, as follows:
   source, as `(stdin):2:5:` (see [mixing
   reads](../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mixing-reads)).
   Each runtime error here has a problem, listed under [the problems of options
-  and I/O](#the-problems-of-options-and-io); a syntax error does not yet.
+  and I/O](#the-problems-of-options-and-io), and a syntax error has the problem
+  `NotWellFormed` (see [syntax errors](#syntax-errors)).
 * The messages of a [data
   format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `parse`: for
   a first argument which is neither a `string` nor a `blob`, `` Argument 1 of
