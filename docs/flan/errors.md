@@ -86,7 +86,7 @@ What a message holds but does not quote is unchanged, but for the characters
 which are not graphic, which are in escapes there too. That is so of the path
 which its location begins with; the name of a source which it begins with (as a
 line which [`fvi`](../tools/fvi.md#errors-and-exit-status) writes for an error
-in reading or running against a source does: `stdin: ...`, <code>fvi:
+in reading or running against a source does: `(stdin): ...`, <code>fvi:
 <i>path</i>: ...</code>); a phrase which it includes (what an argument must be,
 say); and the compact `debug` form which is the message of a program's own
 problem (see [errors as values](#errors-as-values)). If such a phrase quotes

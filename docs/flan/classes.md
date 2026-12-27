@@ -1069,11 +1069,13 @@ true
 ## Objects
 
 <code>new <i>class</i>(<i>args</i>)</code> calls the class's `op new` (its
-metaclass's method, which the class defines with its constructor), which makes a
-fresh object with an `iota` of its own named the class's name, assigns its
-instance variables (by the constructor's arguments, then the initializers, then
-the rest of the constructor), and gives it. A class with no constructor takes no
-arguments.
+metaclass's method, which the class defines with its constructor). That makes a
+fresh object, with an `iota` of its own which has the class's name; runs the
+constructor, which assigns the object's instance variables (see [instance
+initialization](./initialization.md#instance-initialization)); and gives the
+object. A class with no `constructor` passes all of the arguments to its
+superclass's construction, and that of `Object` takes none (see [the
+constructor](#the-constructor)).
 
 An object of a class is an
 [object](../../src/flan-system/skeletons/core/base/Object.flan): it is compared,
@@ -1218,11 +1220,12 @@ constructor's arguments are bound before its body's statements.
 
 ## Errors
 
-Each rule above which a class's text breaks is a syntax error, at where it
-is broken. The first eighteen below are found as the class is read; the rest
-are found of the whole parsed class, after the [results which go
-nowhere](./blocks.md#errors) are, and are what the [AST
-reader](./errors.md#flan-ast-errors) reports of a class given as data too.
+Each rule above which a class's text breaks is a syntax error, at where it is
+broken. The errors in how a member is written, which come first below, are found
+as the class is read. Most of the rest are found of the whole parsed class,
+after any result which is not used (see [the errors of
+blocks](./blocks.md#errors)). Those are also what the [AST
+reader](./errors.md#flan-ast-errors) reports of a class given as data.
 
 * ``Cannot use `this` outside a class's code.`` -- `this` anywhere but a
   class's constructor, initializers, methods, helper functions, and static
@@ -1438,10 +1441,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   [class-side reference](#class-side-references) in the
   class's static code, which names its members otherwise. Located at the
   use.
-* ``Cannot use `class` except to begin a class or `class.<name>`.`` -- the
-  AST reader's, for a `VarRef` of `class class`
-  which is not the `target` of a `Call`. Located at the
-  reference.
+* ``Cannot use `class` except to begin a class or
+  `class.<name>`.`` -- the AST reader's, for a `VarRef` of `class class` which
+  is not the `target` of a `Call` or of a `StaticRef`. Located at the reference.
 * ``Cannot use `super` except as `super(...)` or `super.<name>`.`` --
   `super` other than as the target of a call. Located at the word.
 * ``Cannot apply a message to `super`: name its method, as

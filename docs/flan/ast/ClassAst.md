@@ -223,11 +223,12 @@ The names which are bound in the class's code:
   `staticFuncs`): `class this`, the names in `staticVars`, and the names in
   `staticFuncs`.
 
-A `VarRef` of `class class` may appear only as the `target` of a `Call`, and
-only in the instance code. A `Super` may appear only as the `target` of a `Call`
-too, in either code, by the rules of [subclasses](../classes.md#subclasses). A
-`SuperConstruct` may appear only as a statement of `instanceConstructor`. Inside
-a class nested in this one's code, each of these refers to the nested class.
+A `VarRef` of `class class` may appear only as the `target` of a `Call` or of a
+[`StaticRef`](./StaticRefAst.md), and only in the instance code. A `Super` may
+appear only as the `target` of a `Call`, in either code, by the rules of
+[subclasses](../classes.md#subclasses). A `SuperConstruct` may appear only as a
+statement of `instanceConstructor`. Inside a class nested in this one's code,
+each of these refers to the nested class.
 
 A `Call` whose `target` is a `VarRef` of `class class`, or of the class's `name`
 where that refers to this class (no node between declares the name anew), is a
