@@ -20,13 +20,13 @@ from the implementation's own API: in JS a method is the member named
 method `get length`, the member `['_model_get length']()`; the bracket form calls
 `op []`, the member `['_model_op []']()`), read only by the language runtime,
 while plain-named members (`length`, `tag`, `value`, and so on) are for the
-implementation and return host-language values. The mapping from Flan's
-method names to the protocol happens in exactly one place, the language
-runtime, by name lookup and with no list of names anywhere, so the two sides
-cannot collide however the implementation names its own members, and the set
-of methods a type has is nothing but the members its class defines. The
-mapping's cost sits on the model side on purpose: the implementation's names
-appear all over the code, while the model's are mapped in that one place.
+implementation and return host-language values. Only the language runtime maps
+Flan's method names to the protocol. It looks each name up as a member, and
+there is no list of names anywhere. So the two sides cannot collide, however the
+implementation names its own members, and the methods a type has are exactly the
+members its class defines. It is on purpose that the model's names are the ones
+which have to be mapped: the implementation's names appear all over the code,
+while the model's are mapped in that one place.
 
 The Rust implementation, as it grows its value model, takes the same design:
 an explicit value type with a variant per type and one table of methods per
@@ -34,9 +34,9 @@ type, rather than host types passed around, and the same split between the
 model protocol and the implementation's own API.
 
 In the JS implementation (`src/flan-js/data-model/`, the `@this/data-model` package) the base is
-`BaseFabricValue`. One wrinkle: the base class's methods yield values of
-some of the types (`op :==:` a `boolean`, `op :<=>:` a `symbol`), but the
-base class cannot import their classes without a file-level import cycle
+`BaseFabricValue`. There is one complication: the base class's methods yield
+values of some of the types (`op :==:` a `boolean`, `op :<=>:` a `symbol`), but
+the base class cannot import their classes without a file-level import cycle
 (which the dependency check forbids), so each concrete class registers
 itself with the base in its static block, and the base looks up the class
 it needs by type name when it needs it. The same registry keeps
@@ -65,21 +65,21 @@ prefers this wherever it costs little.
 
 A Flan string is a sequence of code points, and may have a [split surrogate
 pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
-which no JS string can: the two halves side by side are the pair there. The JS
-implementation makes all text as JS strings nonetheless, a string's and a name's
-alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form has a
-mark, `U+FFFF`, between the halves, and is one to one, so that names go on
-serving as `Map` keys and as the names of JS properties, and equal texts are
-`===`. Nearly all text is its own form, and code which encodes asks whether a
-text has a mark, and takes a slower way with one that has.
+which no JS string can have: there, the two halves side by side are the pair.
+The JS implementation makes all text as JS strings nonetheless, a string's and a
+name's alike, in a form which `FlanText` (`@this/text-syntax`) defines. The form
+has a mark, `U+FFFF`, between the halves, and is one to one, so that names still
+work as `Map` keys and as the names of JS properties, and equal texts are `===`.
+For nearly all text, the form is just the text itself. Code which encodes text
+checks whether it has a mark, and takes a slower path if it does.
 
 A `string` value (`FabricString`) is made with a JS string in that form. In
 nearly every one, each code unit is a code point, so that the JS string can be
 indexed as it is. One with a surrogate in it, as text with an emoji has, cannot
 be. The first time that such a string is indexed, sliced, or searched, or asked
-for its length if it is long, the JS string gives way to a tree of pieces, for
-good. It is by the same `Trees` as an [array](#arrays), and `TextPiece` says
-what a piece is:
+for its length if it is long, a tree of pieces permanently replaces the JS
+string. The tree is made with the same `Trees` as an [array](#arrays) is, and
+`TextPiece` defines what a piece is:
 
 * A stretch with no surrogate is a JS string, however long.
 * A part with one, of up to 64 Ki, is a run of code points (`PointRun`), each a
@@ -89,57 +89,58 @@ what a piece is:
 So one emoji in a long text costs little, wherever it is. Text which is only
 joined, compared, or written stays as it was made.
 
-A string which a program makes of others, by a template, `append()`, or
-`concat()`, goes by what most of it is. If most of it has been looked into, the
-string is made of the trees of its parts, and shares their pieces. If not, it is
-a JS string, made of theirs. So a loop which adds to a text and looks into it by
-turns takes apart only what is new, and one which just builds a text and writes
-it makes no tree.
+When a program makes a string of others, by a template, `append()`, or
+`concat()`, how the new string is held depends on how most of its text was used.
+If most of it has been looked into, the string is made of the trees of its
+parts, and shares their pieces. If not, it is a JS string, made of theirs. So a
+loop which adds to a text and looks into it by turns takes apart only what is
+new, and one which just builds a text and writes it makes no tree.
 
 A program may also make many strings, each from one long one and something more,
 and look into each but never into the long one. Then every one would be taken
-apart from the start. So a string which is made from a long one knows which one
-that was, if the long one had been joined before, and so may well be again. (It
-is the nearest such one, however many joins it took to get here.) If the string
-is looked into, it tells the long one, which is then itself looked into when it
-is next joined. From there on, what is made from it shares its tree. A program
-which only writes what it makes never comes to that, and so never pays for a
-tree.
+apart from the start. So a string which is made from a long one has a link to
+it, if the long one had been joined before, and so may well be joined again.
+(The link is to the nearest such string, however many joins there were since.)
+If the string is looked into, the long one is marked, and is then treated as
+looked into when it is next joined. From then on, what is made from it shares
+its tree. A program which only writes what it makes never looks into a string,
+and so never pays for a tree.
 
-That link is dropped once it has been used. It may never be, so a string keeps
-no more than two others in memory by it: the long one, and the one which that
-was made from. Both are parts of its own text. A text which just grows has no
-such link, since each string on the way is joined once.
+That link is dropped once it has been used. It may never be used, so it is
+limited: a string keeps no more than two others in memory by it, the long one,
+and the one which that was made from. Both are parts of its own text. A text
+which just grows has no such link, since each string on the way is joined once.
 
 None of this is a [cache](coding-guidelines/README.md#caching). There is never a
 text and its tree side by side, since either is derived from the other: a string
-is held in one way at a time, and how it is held changes at most once. So what
-needs the text of a string which is a tree, as to write it, makes it each time.
-There are three things which a string does know without looking. The first two
-are of what was done with it, and the third is part of how a tree is held:
+is held in one way at a time, and how it is held changes at most once. So code
+which needs the text of a string which is a tree, as to write it, makes the text
+each time. A string does record three things about itself. The first two are
+about what was done with it, and the third is part of how a tree is held:
 
 * A string which is held as a JS string records whether it has been looked into,
-  since that is what tells which of the two ways it is held in. One made of two
-  which were looked into, and stayed JS strings, has no surrogate either, so it
-  starts out as one which has been. That is why `s.length` at each step of a
-  loop which adds to `s` does not go through all of `s` each time.
+  since how it is held depends on that. A string made of two which were looked
+  into, and which stayed JS strings, has no surrogate either, so it starts out
+  recorded as looked into. That is why `s.length` at each step of a loop which
+  adds to `s` does not go through all of `s` each time.
 * It also records whether it has been joined, and which string it was made from,
-  as above. That is what a program did, and says nothing of the text.
+  as above. That is about what a program did, and not about the text.
 * A node of a tree has the length of what is under it, as an array's does, and
   how many of its code points may take two code units of a text. A join has to
   know whether its text would be longer than a JS string can be, and finds that
-  by the two, without making the text. They say more than the text's length only
-  if there is an unpaired trail surrogate. So only a string with one, which is
-  within that many of the limit, has to be gone through.
+  from these two numbers, without making the text. They give more than the
+  text's real length only if there is an unpaired trail surrogate. So the text
+  has to be gone through only if it has one, and is within that many code units
+  of the limit.
 
-What can go wrong unnoticed is a join of a program's texts by `+`, `join('')`,
-or a template literal, which makes the pair, where `FlanText.join()` and
+One mistake is easy to miss: code which joins a program's texts by `+`,
+`join('')`, or a template literal makes the pair, where `FlanText.join()` and
 `TextBuilder` put the mark. The unit test `splitSurrogatePairs.test.js`
-(`@this/flan`) is there to find one, and anything which takes the form for the
-text. It runs programs which make text of text, from the generator `texts` of
-`scripts/dev-diff`, and compares each with the same program in which another
-lead surrogate takes the place of the trail one, which nothing could take for a
-pair. A new way for a program to make text belongs in that generator.
+(`@this/flan`) is there to find such a join, and any code which mistakes the
+form for the text. It runs programs which make text of text, from the generator
+`texts` of `scripts/dev-diff`, and compares each with the same program in which
+another lead surrogate takes the place of the trail one, which nothing could
+take for a pair. A new way for a program to make text belongs in that generator.
 
 A join has to know whether the first text ends with one half and the second
 starts with the other, but not to look at both. In V8, a text which was just
@@ -150,9 +151,9 @@ adding to it in a loop would copy all of it at each step.
 
 The Rust implementation holds text as its code points, in types of its own
 (`FlanString` and `FlanStringAtom`, in `flan-util`), so that a split pair is
-just two code points. What makes a string goes through the types or their
-builders. Going to UTF-8 and back is for the edges: input, output, source text,
-and hashing.
+just two code points. Code which makes a string uses the types or their
+builders. Text is converted to and from UTF-8 only at the edges: input, output,
+source text, and hashing.
 
 A program's strings are of the type `FlanString`, which is a balanced tree of
 pieces, by the same `Tree` as an [array](#arrays). Each piece is an array of
@@ -178,29 +179,30 @@ The pieces are not of one size, as an array's are:
 A `blob` is held in the same way (`FabricBlob`), its pieces being arrays of
 bytes, in the JS too.
 
-Nothing about the pieces is to show in what a program does. A text of up to
-1,024 code points is always one piece, so there is little to find by trying
-short ones. A view is not looked at, so it may be all ASCII and still be held as
-wide. Equality, order, and hashing go by the code points, however they are held.
+No program may be able to observe anything about the pieces. A text of up to
+1,024 code points is always one piece, so a test of this which uses only short
+texts finds little. Making a view does not look at its text, so a view may be
+all ASCII and still be held in the wide form. Equality, order, and hashing go by
+the code points, however they are held.
 
 Names are of the type `FlanStringAtom`, which is always one piece, in the
-simplest form for its code points. (It is an atom in having no parts. Two which
-are equal may or may not be one in memory, so they are to be compared as text,
-and never by where they are.) The compiler sees to the difference: only a
+simplest form for its code points. (It is an atom in that it has no parts. Two
+which are equal may or may not be one object in memory, so compare them as text,
+and never by address.) The compiler enforces the difference: only a
 `FlanStringAtom` has `as_ascii()`, and a string has to be made one first
 (`to_atom()`).
 
-We tried pieces of at most 1,024 for all text too, and of at most 64 Ki for what
-is made at once. Then finding a character by its index, and taking the rest of a
-long text again and again, both take longer. What is quicker is to make many
-texts out of one long one, each by a change in its middle, which with long
-pieces copies up to half of it. That takes well under a millisecond for 10 MB of
-ASCII.
+Two alternatives were tried: pieces of at most 1,024 for all text, and of at
+most 64 Ki for text which is made at once. With those, finding a character by
+its index, and taking the rest of a long text again and again, both take longer.
+Only one thing is faster with them: making many texts out of one long one, each
+by a change in its middle. With long pieces, each such change copies up to half
+of the long text, which takes well under a millisecond for 10 MB of ASCII.
 
 `as_ascii()` gives a text as a `str` only if it is ASCII. That suits
 a comparison with a name of the system's own. For text which may be anything,
-`to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily taken
-for no text, which goes wrong unnoticed.
+`to_utf8()` is the one to use, since a `None` from `as_ascii()` is easily
+mistaken for the absence of a text, and nothing reports that mistake.
 
 ### Arrays
 
@@ -211,15 +213,15 @@ about it.
 
 So an array is a balanced tree of small pieces. Each piece is a run of at most
 32 elements, or a run of holes of any length. An array made out of others shares
-all of their pieces but those at which something changes, so it takes time and
-memory in proportion to the logarithm of the length. It doesn't matter at which
-end or in which place the change is, nor whether an array is used again, as when
-each of many is made by adding to one long array. The tree has two basic
+all of their pieces except those at which something changes, so it takes time
+and memory in proportion to the logarithm of the length. It doesn't matter at
+which end or in which place the change is, nor whether an array is used again,
+as when each of many is made by adding to one long array. The tree has two basic
 operations, `join()` and `slice()`, and the others are made of them. In both
 implementations the class is `FabricArray`. Its tree is the module `tree` of
 `flan-util` in the Rust, where a piece is a _leaf_, and the class `Trees` of
-`@this/data-model` in the JS. Neither knows anything of arrays, and a `blob` is
-such a tree too, and a string (see "[The text of
+`@this/data-model` in the JS. Neither has anything specific to arrays, since a
+`blob` is such a tree too, and so is a string (see "[The text of
 strings](#the-text-of-strings)").
 
 Nothing about the pieces shows in what an array is or does:
@@ -240,7 +242,7 @@ Nothing about the pieces shows in what an array is or does:
   _values_ may not (see the [guidelines for
   Rust](coding-guidelines/rust.md#crate-design)).
 
-We tried other ways. Room at the end of shared storage, for an append to be
+Other ways were tried. Room at the end of shared storage, for an append to be
 written into, is quicker where it works, but does nothing for an array which is
 appended to more than once, for a change in the middle, or for a stack whose
 pushes and pops are mixed. A _rope_, by which two arrays put together are made
@@ -263,10 +265,10 @@ data, of any length.
   (`value_of()`) needs only to look for that. Much code relies on an array which
   is all data being held as one.
 * **What has to look at an array of either kind** does it through `ArrayView`.
-* **The collector** goes by the parts of the tree, and passes over a part which
-  it has seen. So a program which keeps every version of a growing array doesn't
-  have all of each one looked at. It passes over pieces of data, too, since data
-  holds nothing for it to mark.
+* **The collector** visits the parts of the tree, and skips a part which it has
+  already visited. So if a program keeps every version of a growing array, the
+  collector doesn't look at all of each one. It skips pieces of data, too, since
+  data holds nothing for it to mark.
 
 ### Slices
 
@@ -291,11 +293,11 @@ it depends on what holds the items:
   than to get the length of the storage.
 * In a string, each run of code points goes by it (see "[The text of
   strings](#the-text-of-strings)"). In a part which is held as a JS string,
-  whether a slice shares is up to the JS engine, but where the string has a
-  surrogate elsewhere: then a slice of up to 1,024 code points which is less
-  than half of the part is always a copy.
+  whether a slice shares depends on the JS engine, with one exception: where the
+  string has a surrogate elsewhere, a slice of up to 1,024 code points which is
+  less than half of the part is always a copy.
 
-What a slice shares is not to be observable.
+No program may be able to observe what a slice shares.
 
 ## Flan's parsed form and its evaluation
 
@@ -326,9 +328,9 @@ literals with expressions in them) are calls of the intrinsics object's
 methods, with an `Intrinsics` node as the target. The
 translation turns that node into the object itself, so evaluating it looks
 up no name. The standard set (`FabricIntrinsics.STANDARD`, also
-`.INSTANCE`, in `@this/std-core`) is of no vat: it is what a preparation
-outside any vat uses (system Flan's, say), and its `iota()` is an error.
-Each `Vat` makes its own copy of the set its host's resolution holds
+`.INSTANCE`, in `@this/std-core`) belongs to no vat: it is what a preparation
+outside any vat uses (system Flan's, say), and its `iota()` is an error. Each
+`Vat` makes its own copy of the set its host's resolution holds
 (`FabricIntrinsics#forVat()`), with the same methods and an `iota()` which
 mints from the vat's own sequence, and puts it in its own resolution, so
 that the `Intrinsics` nodes of its programs, and their `intrinsics`, are the
@@ -340,19 +342,19 @@ A call of a block's breaker in tail position in the block (`return v` at the end
 of a function's body, or at the end of each branch of an `if` or of a `try`'s
 body or handler there; `break k v` at the end of `block k`) is translated as
 the block's result rather than as an escape (`TailBreaks` in `@this/flan-ast`
-finds them, from the tree's structure alone). One with no value is not, where a
-result which it leaves must be a value: as that result, its `void` would be an
-error, and an escape's is none. A call of it elsewhere in the
-block, on a path through blocks' statements and results, `if`s' branches,
-loops, and `try`s' parts only (`BreakPaths` finds them; nothing in a function
-or an argument is on one), gives a breaking value instead (`BreakSignal`): an
-ordinary return value that each expression on the path, where it may meet
-one, checks for and hands on (a block's statement, a loop's expression, a
-`try`'s `finally` expression), and that the block's `BreakerExec` takes as
-what it produces. `LocalBreakExec` evaluates both kinds of call. A block whose
-breaker nothing else refers to makes no breaker at all; `while`'s
-`break` and `continue`, and `return` from inside a loop or a `try`, so cost no
-escape thrown and caught, and no breaker made each time round. Results,
+finds them, from the tree's structure alone). A call with no value is not
+translated that way if a result which it exits must be a value: as that result,
+its `void` would be an error, but the `void` of an escape is not. A call of the
+breaker elsewhere in the block, on a path through blocks' statements and
+results, `if`s' branches, loops, and `try`s' parts only (`BreakPaths` finds
+them; nothing in a function or an argument is on one), gives a breaking value
+instead (`BreakSignal`): an ordinary return value that each expression on the
+path, where it may receive one, checks for and passes on (a block's statement, a
+loop's expression, a `try`'s `finally` expression), and that the block's
+`BreakerExec` takes as what it produces. `LocalBreakExec` evaluates both kinds
+of call. A block whose breaker nothing else refers to makes no breaker at all;
+`while`'s `break` and `continue`, and `return` from inside a loop or a `try`, so
+cost no escape thrown and caught, and no breaker made each time round. Results,
 `void`s, errors, and the order in which `finally` expressions run are the same
 either way.
 
@@ -368,8 +370,8 @@ links a program with what it imports, where those facts can be known.
 
 The internal objects keep no source text. Each keeps its node's span, and a
 runtime error takes the span of the innermost of them, among those with one,
-that sees it (`FlanRuntimeError.withSpan()`, which an outer one does not
-override); a host that has the source turns the span into a line and column.
+that it passes through (`FlanRuntimeError.withSpan()`, which an outer one does
+not override); a host that has the source turns the span into a line and column.
 
 ### Lexical addressing and flat closures
 
@@ -454,7 +456,7 @@ promotes the binding and all of its tracked nodes to `Cell`s. A guarded `let`
   and `LexicalScope` marks the `SlotRef` as `guarded` so `VarSetExec` chooses a
   dedicated `guardedLocalCell`/`guardedCaptureCell` write path that calls
   `cell.setChecked(value, span)`; the unguarded `localValue`, `localCell`, and
-  `captureCell` write paths remain untouched and incur no extra test.
+  `captureCell` write paths have no extra test.
 * **Guarded `let` class members (`GuardedCell.deferred`).** Because an object's
   (or class part's) member slots are allocated in `ClassExec#makeLevel()` /
   `#makeStaticLevel()` before initializers run, each guarded `let` instance or
@@ -602,13 +604,14 @@ their `captures` array without copying it:
   class's own static or instance code) resolve what `this` is (and the
   superclass, for the first two) through `LexicalScope` at translation time, so
   nested closures inside methods automatically capture them in their flat
-  capture arrays. They resolve `LexicalScope.SELF` and `LexicalScope.SUPERCLASS`,
-  which are no names, so that no variable hides what they stand for. The words
-  `this` and `class` themselves refer to names, `class this` and `class class`
-  (see [names a desugaring makes](#names-a-desugaring-makes)). With a program's
-  own `#ident("class this")` in scope, `this` is that, and yet a `super.<name>()`
-  has the receiver which its method's code counts on, with no check of it at run
-  time.
+  capture arrays. They resolve `LexicalScope.SELF` and
+  `LexicalScope.SUPERCLASS`, which are not names, so that no variable hides what
+  they stand for. The words `this` and `class` themselves refer to names,
+  `class this` and `class class` (see [names a desugaring
+  makes](#names-a-desugaring-makes)). If a program has a binding of its own of
+  `#ident("class this")` in scope, `this` refers to that binding. Even so, a
+  `super.<name>()` has the receiver which its method's code relies on, with no
+  check of it at run time.
 * **Unassigned variables.** The `Cell` of a class's variable knows that it is
   unassigned until its first assignment, apart from whether it holds `void`, and
   a read asks it only once it has found no value. An assignment asks it too, but
@@ -635,7 +638,7 @@ the breaker captures that immutable reference into its flat `captures` array.
 
 External host callers (`Vat#globalEnvironment`, `Vat#environmentFor()`,
 `PreparedExpression#evaluate()`, `PreparedTopLevelProgram#run()`, and
-`FlanModules`) continue to construct and pass `Environment` instances holding
+`FlanModules`) construct and pass `Environment` instances holding
 name-to-binding maps and the vat's `IotaFactory`.
 
 * **External bindings.** Any variable not lexically bound inside the translated
@@ -690,14 +693,14 @@ consideration):
 
 #### Expected effect
 
-Eliminating per-binding `Map` copies and per-reference `Map` lookups removes
-the main interpreter overhead in loops and short function calls: binding a
-local variable in a loop becomes a single array write, calling a closure
-allocates at most one small local array and `ExecFrame` (zero for zero-local
-functions and methods), and variable reads become single indexed loads. The
-measuring sticks are `fvi-*/stream` (where `fviMain`'s loop and `VatMains`'s
-per-value face calls execute per input value) and the `lang-*` evaluation
-benchmarks (`lang-return-eval`, `lang-break-eval`, `lang-fn-eval`,
+With no `Map` copied per binding, and no `Map` lookup per reference, loops and
+short function calls avoid what would be the main overhead of an interpreter.
+Binding a local variable in a loop is a single array write, calling a closure
+allocates at most one small local array and `ExecFrame` (none for functions and
+methods with no locals), and a variable read is a single indexed load. The
+benchmarks which measure this are `fvi-*/stream` (where `fviMain`'s loop and
+`VatMains`'s per-value face calls execute per input value) and the `lang-*`
+evaluation benchmarks (`lang-return-eval`, `lang-break-eval`, `lang-fn-eval`,
 `lang-class-*`, and `lang-access-eval`).
 
 ### How a call gives its arguments
@@ -725,27 +728,27 @@ number of them:
   `([x, y]) => ...`.
 
 The array may be one which is used for more than one call, as it is where every
-argument is a literal, so nothing changes it.
+argument is a literal, so no code may change it.
 
 What is on the engine's stack during a call bounds how deep a program can
 recurse (see [recursion on this engine](../limits.md#recursion-on-this-engine)).
 So `invoke()`, and the method `op ()` of a function, do their work without a
-helper which would be in progress during the call. The reverse goes for what is
-done before the call or only in rare cases, as binding the arguments to
-variables is: that's best in a helper, since the variables of a JS function take
-room in its stack frame for as long as it runs. That has a cost for a function
-which nearly always throws. V8 finds which functions to optimize by their loops
-and their returns, and without the binding's loops, such a function's body has
-neither. So an error which goes through many calls takes a little longer.
-Written out in the body, though, the binding makes a recursion go 3% to 12% less
-deep.
+helper which would be in progress during the call. The opposite holds for work
+which is done before the call, such as binding the arguments to variables, or
+which is done only in rare cases. That's best done in a helper, since the
+variables of a JS function take room in its stack frame for as long as it runs.
+That has a cost for a function which nearly always throws. V8 finds which
+functions to optimize by their loops and their returns, and without the
+binding's loops, such a function's body has neither. So an error which goes
+through many calls takes a little longer. Written out in the body, though, the
+binding makes a recursion go 3% to 12% less deep.
 
 ### The options of evaluation
 
-What a program means depends on two things besides its AST, which whatever
-prepares it for evaluation gives, as **options of evaluation**, both in
-one **import resolution** (an `ImportSources`). A `Vat` holds its own,
-and preparing goes through it (`Vat#prepareExpression()` and the like),
+What a program means depends on two things besides its AST. The code which
+prepares the program for evaluation gives both, as the **options of
+evaluation**, in one **import resolution** (an `ImportSources`). A `Vat` holds
+its own, and preparing goes through it (`Vat#prepareExpression()` and the like),
 which is how `fvi`, `flan`, and the implementation's own system Flan
 prepare; underneath, the private `FlanRuntime` takes the resolution as its
 `sources` option. A vat is the only public way to evaluate Flan.
@@ -766,10 +769,10 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
   `ArgListExec` and `KeywordListExec`) apply only when the set is the
   standard one (`FabricIntrinsics#isStandard`), checked once per
   translation; otherwise the forms call the set's methods as written.
-  Spreads and templates already go through the `Intrinsics` node, so they
-  follow the option with no shortcut to gate. The universal prelude's
-  `intrinsics` is the set too: no import, but a binding the translation
-  makes around the program's body when the body uses the name
+  Spreads and templates already go through the `Intrinsics` node, so they follow
+  the option, and have no shortcut to turn off. The universal prelude's
+  `intrinsics` is the set too. It is not an import, but a binding the
+  translation makes around the program's body when the body uses the name
   (`Translator#importBindingsOf()`), beside the imports' bindings.
 * **The import sources** (by default `ImportSources.CORE`, the `core:`
   sources alone with the standard intrinsics). The translation resolves
@@ -779,11 +782,10 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
   slot and no closure capture). An import of a source or a name which is not
   there throws then, located at the import, before anything is evaluated. The `core:` sources are
   `@this/std-builtins`' `CoreSources`, the same records for every vat (but
-  for those holding the intrinsics, made per set). A vat's capabilities are
-  no source: they are its grant, a record made once with the vat (see
-  below). So a prepared
-  program is tied to the vat whose resolution it was prepared with, as a
-  program which uses that vat's objects is anyway; a program prepared
+  for those holding the intrinsics, made per set). A vat's capabilities are not
+  a source: they are its grant, a record made once with the vat (see below). So
+  a prepared program is tied to the vat whose resolution it was prepared with,
+  as a program which uses that vat's objects is anyway; a program prepared
   outside any vat has only the `core:` sources.
 
 ### What a host hands a vat
@@ -803,8 +805,8 @@ of vats, each with its own objects and sequence. A host's `grant` cannot collide
 with a name made from its facilities. A vat has no default resolution: `new
 Vat()` with none is an error (``Missing `imports`: a vat needs an import
 resolution.``), so every maker of a vat states what it grants;
-`ImportSources.CORE`, the `core:` sources alone, is the least, an empty grant
-with no facilities.
+the least that one can give is `ImportSources.CORE`, which has only the `core:`
+sources, with an empty grant and no facilities.
 
 A program takes its vat's grant through the names it uses free: it is
 evaluated in its vat's global environment with each of those names the grant
@@ -826,18 +828,17 @@ Flan](#system-flan)), which makes the vat with `vats.make(program, grant:)`, so
 that a name the grant lacks is a usage error before any input is read;
 initializes it, which gives the face as a forwarder in `fviMain`'s vat; and runs
 each value read through the face's `run`, the value crossing in as values cross.
-An error the program raises
-comes back an `Error` of `fviMain`'s vat, made again from the program's,
-and the vat's ending `VatEnded`, whose cause is an `Error` of the problem
-it ended with; `fviMain` reports either by its problem and its stack's
-first frame, which is where in the program it arose, as the program's own
-run would have located it. A host which calls a vat from JS does the same
-through `VatHandle#init()` and `FabricForwarder#forward()`, as
-`SystemFlan.runProgram()` does.
+An error the program raises comes back as an `Error` of `fviMain`'s vat, made
+again from the program's. If the program's vat ends, that comes back as
+`VatEnded`, whose cause is an `Error` of the problem it ended with. `fviMain`
+reports either by its problem and its stack's first frame, which is where in the
+program it arose, as the program's own run would have located it. A host which
+calls a vat from JS does the same through `VatHandle#init()` and
+`FabricForwarder#forward()`, as `SystemFlan.runProgram()` does.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
-`Function`, from `core:base`, and `intrinsics`, which is no import but the
+`Function`, from `core:base`, and `intrinsics`, which is not an import but the
 set of intrinsics the program is prepared with, a vat's own; see above) is
 `@this/flan-ast`'s `UniversalPrelude`,
 the one list of its names. Every program parse in `FlanParser`
@@ -851,13 +852,14 @@ a declaration at the program's top of a name an import binds, the program's
 own or the universal prelude's, "declared twice", as the parser does for
 text; nothing is renamed or hidden.
 
-The top-level form's `exit` is no import: `FlanParser.parseTopLevelProgram()`
-puts a span-less `const exit = intrinsics.exit` first in the body of a
-top-level program which refers to `exit` free and imports no `exit`, so
-that the name is the vat's own exit breaker in whichever vat runs it, with
-no source of per-vat members (`core:` stays pure) and no change to the
-top-level form's function or its runner. A program which declares `exit`
-itself refers to its own, and gets nothing added.
+The top-level form's `exit` is not an import:
+`FlanParser.parseTopLevelProgram()` puts a span-less
+`const exit = intrinsics.exit` first in the body of a top-level program which
+refers to `exit` free and imports no `exit`, so that the name is the vat's own
+exit breaker in whichever vat runs it, with no source of per-vat members
+(`core:` stays pure) and no change to the top-level form's function or its
+runner. A program which declares `exit` itself refers to its own, and gets
+nothing added.
 
 The command-line prelude (the imports a program given on a command line has
 without writing them, after the universal prelude's) is imports of the
@@ -874,9 +876,8 @@ import's; it resolves <code><i>namespace</i>.<i>name</i></code> (a prelude
 namespace's or the program's own) as it parses, which is why it needs the
 namespaces before the body. The `Program` keeps the prelude's imports the
 program refers to (by `FreeVariables.of(body)`), and each namespace import's
-bindings are those its references made: an import the program never refers to
-binds nothing it sees, and so is left out of the AST and binds nothing as it
-runs.
+bindings are those its references made. An import which the program never refers
+to is left out of the AST, and binds nothing at run time.
 
 A namespace import's reference <code><i>namespace</i>.<i>name</i></code> is a
 `VarRef` of the name <code><i>namespace</i>.<i>name</i></code>, which the import
@@ -897,7 +898,7 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 The Rust evaluator (`vm.rs` in `flan-exec`) is plain recursion over the compiled
 code, as the JS's is over its objects: `Vm::eval()` evaluates an expression by
 calling itself for the parts. There is a method for each kind of expression and
-of statement, which reads from its top to its end.
+of statement, whose code can be read in order, from top to end.
 
 * **What stops an evaluation short** is an `Err` of `Stop`: a `return`, a
   `break`, an error, or the end of the vat. Rust's `?` passes it on to what takes
@@ -913,7 +914,7 @@ of statement, which reads from its top to its end.
 
 The evaluator collects garbage at certain places: between statements, on each
 time round a loop, and as a function returns. The collector can't look at the
-variables of the Rust code. It goes over these, besides what the session and the
+variables of the Rust code. It visits these, besides what the session and the
 vats hold:
 
 * the frames of the functions in progress, with their variables;
@@ -925,25 +926,25 @@ So there is one rule: **a value which is still to be used after something else
 is evaluated is held meanwhile.**
 
 * `hold()` puts one there, and `unhold()` takes back the last one. This is for
-  values which gather as others are evaluated, such as the left operand of an
-  operator, or a call's arguments.
+  values which accumulate while others are evaluated, such as the left operand
+  of an operator, or a call's arguments.
 * `keeping(values, work)` holds some values while it does `work`. This is for
   what a method goes on to use once something else is done, such as the array
   which `.map()` walks.
-* An evaluation which stops short leaves what it held. So whatever takes a
-  `Stop`, and goes on, cuts `held` back to what it was. A miss there is no
-  panic: what is around takes a value which isn't its own.
+* An evaluation which stops short leaves what it held. So code which takes a
+  `Stop`, and goes on, has to cut `held` back to what it was. If it doesn't,
+  nothing panics: the code around it takes back a value which isn't its own.
 
 A value needs no holding if a variable of a function in progress has it, or if
 nothing is evaluated before its last use. A method which takes `&self`, and not
 `&mut self`, can't evaluate anything, which is a quick way to tell.
 
-A value which is forgotten is rarely missed, as a collection has to come at just
-the wrong time. The build of `flan` with the `gc-stress` feature has one at every
-chance, and never uses the place of a collected value again, so that a use of
-one is a panic. See [collecting garbage at every
-chance](./building.md#collecting-garbage-at-every-chance). A new way for a value
-to wait belongs in the unit test named there.
+If the code forgets to hold a value, a run rarely shows it, since a collection
+has to come at just the wrong time. The build of `flan` with the `gc-stress`
+feature has one at every chance, and never uses the place of a collected value
+again, so that a use of one is a panic. See [collecting garbage at every
+chance](./building.md#collecting-garbage-at-every-chance). When you write code
+which holds a value in a new way, add that way to the unit test named there.
 
 ### The Rust evaluator's stack
 
@@ -954,18 +955,18 @@ one, 256 MiB, and stops well before its end, with Flan's own error,
 
 * **The memory costs little.** The system sets aside only addresses for the
   stack, and memory as it is reached.
-* **What a call takes** is 2 to 7 KB, by the shape of the function, and in a debug
-  build about four times as much. So for the shapes in the table of the [limits
-  page](../limits.md#recursion-depth), the limits on calls, 512 in one vat and
-  4,096 in all, are reached first in either build. What runs out of stack is an
-  expression which nests far more deeply than a person would write, or the most
-  calls that there can be with each one nested some 40 levels deep in its
-  function's body.
+* **What a call takes** is 2 to 7 KB, depending on the shape of the function,
+  and in a debug build about four times as much. So for the shapes in the table
+  of the [limits page](../limits.md#recursion-depth), the limits on calls, 512
+  in one vat and 4,096 in all, are reached first in either build. What runs out
+  of stack is an expression which nests far more deeply than a person would
+  write, or the most calls that there can be with each one nested some 40 levels
+  deep in its function's body.
 * **The check** is at every expression, and at each guard which is made of
   others. It compares the address of a variable with the limit for the thread,
   which is at three quarters of what the thread is known to have. The last
   quarter is for what the evaluator calls, which doesn't check.
-* **A unit test holds the bytes** which each shape of call takes
+* **A unit test limits the bytes** which each shape of call may take
   (`calls_take_no_more_of_the_stack_than_they_should`), since a small change can
   have the compiler merge two methods, and each call then takes the stack of
   both. What keeps them apart is `#[inline(never)]`.
@@ -988,13 +989,13 @@ Another program which evaluates Flan, as a library, has the same choices:
 * **On a thread of its own making**, where it needs that. The host then says how
   much stack the thread has, by `declare_stack()`.
 
-If nothing has said, a thread is taken to have 512 KiB. That is enough only for
-programs which don't nest deeply, and less than what the manual
-[guarantees](../limits.md#recursion-depth). A thread with less than that has to
-say so. In a debug build, 512 KiB is itself too little: what `flanCode.parse()`
-and `vats.make()` take there is more than the last quarter of it, so a program
-which gets near the limit and then calls one ends the process. 768 KiB is
-enough.
+If nothing has declared how much a thread has, it is taken to have 512 KiB. That
+is enough only for programs which don't nest deeply, and less than what the
+manual [guarantees](../limits.md#recursion-depth). For a thread with less than
+512 KiB, the host has to declare it. In a debug build, 512 KiB is itself too
+little: what `flanCode.parse()` and `vats.make()` take there is more than the
+last quarter of it, so a program which gets near the limit and then calls one
+ends the process. 768 KiB is enough.
 
 **On WASM**, there are no threads, and two stacks: one in the program's own
 memory, and one which the WASM host keeps, whose size only that host can set.
@@ -1019,11 +1020,12 @@ memory, and one which the WASM host keeps, whose size only that host can set.
 * **A host which says more than it gives** is the one case which can't be
   helped: a program that nests deeply enough then stops the whole instance, by a
   trap, with no Flan error.
-* **The other stack is the build's to set.** `fvi`'s build script makes it twice
-  as large as what the host is asked for, 4 MiB, so that it isn't what runs out
-  first. A host may give more, though, and then it would be. So the evaluator
-  goes by whichever is less, what the host says or what is left of this one. A
-  debug build takes much more of both, and wants 16 MiB from the host.
+* **The build sets the size of the other stack.** `fvi`'s build script makes it
+  twice as large as what the host is asked for, 4 MiB, so that it isn't what
+  runs out first. A host may give more, though, and then it would be. So the
+  evaluator goes by whichever is less, what the host says or what is left of
+  this one. A debug build takes much more of both, and wants 16 MiB from the
+  host.
 
 A host which handles signals has one more thing to see to. They have to go to
 the thread which evaluates, since that is the one whose reads and writes they
@@ -1070,11 +1072,11 @@ In JS:
   what the sources export. The Rust has the same list
   (`flan-exec/src/system_iotas.rs`), which has names in it that the Rust does
   not support yet.
-* **What every vat shares** is told by `FabricIota#isShared`, and not by its
-  number, since a vat has things of its own which are numbered so too: a
-  function which a `core:` source written in Flan exports, and a top-level
-  program's emit function and face. Those cross between vats as any object of a
-  vat does.
+* **What every vat shares** is identified by `FabricIota#isShared`, and not by
+  its number, since a vat has things of its own whose numbers are of the same
+  kind: a function which a `core:` source written in Flan exports, and a
+  top-level program's emit function and face. Those cross between vats as any
+  object of a vat does.
 * **What no program can reach** has an internal `iota`, whose number means
   nothing (`SystemIotas.INTERNAL`): a class's methods and constructors, a
   breaker which a program only breaks to (`BreakPaths#isReachable`), what a
@@ -1082,14 +1084,14 @@ In JS:
   write its results with (`VatSide#internally()`), and whatever a system Flan
   module's code makes, whose environment has an `IotaFactory` which makes only
   these. An `IotaPlan` gives `Translator` the few function and class nodes of
-  the system's code which are otherwise.
+  the system's code whose `iota` is not internal.
 * The emit function of a top-level program which a host runs directly
   (`PreparedTopLevelProgram`) takes the vat's next number, since a host may run
   any number of them in one vat.
 * An `Error` with an internal `iota`, thrown by a system Flan module's code (or
   made for a call into a vat which has ended, or is blocked), is made again with
   the vat's next number where one would be made of a built-in's error
-  (`ErrorValues.carrierOf()`), so that nothing tells the two apart.
+  (`ErrorValues.carrierOf()`), so that a program cannot distinguish the two.
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), always takes a fresh `iota`
@@ -1105,11 +1107,12 @@ elsewhere keeps none of them alive. Each map is weak in the object it is keyed
 by.
 
 A vat's side also holds whether the vat is blocked, waiting on a call which it
-made, so that a call into it is refused. A host has a side as well, for the
-objects which it grants and the forwarders which it is given, and is no vat: the
-functions which it grants work while it waits. A host says that it is one as it
-has a vat made (`VatMaker#make()`'s `forHost`), as `FviHost` does for `fviMain`,
-and its side is never blocked. The Rust does the same, by `VatState`'s `is_host`.
+made, so that a call into it is the error `VatBlocked`. A host has a side as
+well, for the objects which it grants and the forwarders which it is given. But
+a host is not a vat: the functions which it grants work while it waits. A host
+states that it is one when it has a vat made (`VatMaker#make()`'s `forHost`), as
+`FviHost` does for `fviMain`, and its side is never blocked. The Rust does the
+same, by `VatState`'s `is_host`.
 
 The `core:` sources are records, data, and have no numbers.
 
@@ -1124,17 +1127,17 @@ result of its own), which names nothing from outside itself but what it imports,
 from the `core:` and `sys:` sources (and is granted nothing, so has no
 capabilities). Its functions are pure functions of their arguments. The
 directory's `README.md` states the format. Beside the modules are the system
-programs (below). The first module is `ttyPolicy`, the tools' decisions about an
+programs (below). The module `ttyPolicy` has the tools' decisions about an
 output from the tty options and the facts about it (whether it is treated as a
-terminal, its width, what `--incremental-writes=auto` comes to, the color depth,
-and the color mode), which `TtyOptions` in `@this/cli-common` calls. Asking the
-terminal for its background color is not a pure function, so the host does it,
-between two calls: `needsBackground()` says whether the answer is needed, and
-only then does the host ask (once); `colorModeOf()` then takes the answer, if
-any, as the fact `background`. `ttyOptions` is the option itself, which
-`TtyOptions` and `fviMain` call: `optionsOf()` checks its record and gives it as
-`ttyPolicy` takes it, `paletteOf()` makes the palette from the depth and the
-mode, `checkBorder()` finds a border with no width to draw it at, and
+terminal, its width, what `--incremental-writes=auto` means for it, the color
+depth, and the color mode), which `TtyOptions` in `@this/cli-common` calls.
+Asking the terminal for its background color is not a pure function, so the host
+does it, between two calls: `needsBackground()` says whether the answer is
+needed, and only then does the host ask (once); `colorModeOf()` then takes the
+answer, if any, as the fact `background`. `ttyOptions` is the option itself,
+which `TtyOptions` and `fviMain` call: `optionsOf()` checks its record and gives
+it as `ttyPolicy` takes it, `paletteOf()` makes the palette from the depth and
+the mode, `checkBorder()` finds a border with no width to draw it at, and
 `streamDefaultsOf()` gives what `fviMain` hands the host for a program's stream.
 It throws what is wrong as one problem, with the message, which `TtyOptions`
 makes a `FlanRuntimeError` of. `fviOptions` is `fvi`'s command line: the
@@ -1160,12 +1163,11 @@ programs may import them and no user program can; any vat's modules may. The
 modules in `src/flan-system/core/` are public: each gives the import source
 <code>core:<i>name</i></code> its exports (the manual's "Sources written in
 Flan" in `docs/flan/imports.md`), joining the source's built-in members, if it
-has any. The first is `core:options`, the parsing of a command's arguments
-against a description of its options, for programs and for `fvi`'s own
-command line. `FlanModules` parses a module with
-`FlanParser.parseModule()`, whose `Program` has the names exported as
-`exports`, and prepares it with a result added: the record of those names'
-values, made in the innermost of its top-level blocks
+has any. One is `core:options`, the parsing of a command's arguments against a
+description of its options, for programs and for `fvi`'s own command line.
+`FlanModules` parses a module with `FlanParser.parseModule()`, whose `Program`
+has the names exported as `exports`, and prepares it with a result added: the
+record of those names' values, made in the innermost of its top-level blocks
 (`TopLevelBlocks.withResult()`), where every name is in scope.
 
 In JS:
@@ -1186,26 +1188,25 @@ In JS:
   spans; checks that it names nothing from outside
   itself (`FreeVariables.of()`, which counts what it imports as bound); and
   prepares it (with the private `FlanRuntime`) against the built-in `core:`
-  sources alone and the standard intrinsics (`ImportSources.CORE`). What it
-  imports of what another module makes (a member which the other's source
-  has not built in, or, from the naked `core:`, the other's source's
-  record) is left out of the program it prepares, the name free, and the
-  other module is prepared first, with the chain of the modules whose
-  preparation is under way, so that an import from one of those, a cycle,
-  is found then. A module importing its own source is left with the
-  source's built-in members. It evaluates a module once per vat, in the
-  vat's global environment with the names left out bound to what the vat's
-  own of the other modules give (each made first, if it is not yet), so
-  that its functions are the vat's own; its result is the record of its
-  exports (above).
-  What it prepares holds nothing of any vat's: the values of the imports it
-  keeps are built-in members, the same in every vat; its `Intrinsics` nodes
-  are the standard set, which behave as a vat's copy but for `iota()` and
-  `exit`, which a module does not use; and what it makes as it runs
-  (functions, classes) takes its `iota` from the environment it runs in,
-  the vat's next numbers when it is evaluated. A `Vat` has one
-  `FlanModules`, of both schemes, whose modules import from both; it adds
-  the set of `core:` to its import resolution
+  sources alone and the standard intrinsics (`ImportSources.CORE`). If the
+  module imports something which another module makes (a member which is not
+  built into the other's source, or, from the naked `core:`, the record of the
+  other's source), that import is left out of the program it prepares, so that
+  the name is free there. The other module is prepared first. That preparation
+  is given the chain of the modules whose preparation is under way, so that an
+  import from one of those, which is a cycle, is found then. A module importing
+  its own source is left with the source's built-in members. It evaluates a
+  module once per vat, in the vat's global environment with the names left out
+  bound to what the vat's own of the other modules give (each made first, if it
+  is not yet), so that its functions are the vat's own; its result is the record
+  of its exports (above). What it prepares holds nothing of any vat's: the
+  values of the imports it keeps are built-in members, the same in every vat;
+  its `Intrinsics` nodes are the standard set, which behaves as a vat's copy
+  does except for `iota()` and `exit`, which a module does not use; and what the
+  module makes when it is evaluated (functions, classes) takes its `iota` from
+  the environment it runs in, the vat's next numbers when it is evaluated. A
+  `Vat` has one `FlanModules`, of both schemes, whose modules import from both;
+  it adds the set of `core:` to its import resolution
   (`ImportSources.withCoreModules()`), which serves
   <code>core:<i>name</i></code> from it, the module's record joined to the
   built-in one (a module may not export a built-in name), and the naked
@@ -1215,9 +1216,8 @@ In JS:
   imports; and, if the resolution it is handed is of
   system Flan (`ImportSources.SYSTEM`), the set of `sys:`
   (`ImportSources.withSysModules()`), which serves
-  <code>sys:<i>name</i></code>. Flan is evaluated only in vats, so a
-  resolution a host makes, which it hands a vat, has the built-in members
-  alone.
+  <code>sys:<i>name</i></code>. Flan is evaluated only in vats, so a resolution
+  which a host makes, and hands a vat, has only the built-in members.
 * **The implementation's use.** `SystemFlan.module(name)` gives an internal
   module's record, and `SystemFlan.coreSource(name)` a `core:` source's,
   read through one vat of system Flan of `SystemFlan`'s own, made the
@@ -1234,23 +1234,23 @@ In JS:
 * **Programs.** The system programs, in `src/flan-system/programs/`, are
   written into the built `@this/flan-system` as `generated/programs.js`
   (the same generator, which takes a directory that is not there as one of
-  no programs). A program is no new kind: an ordinary program declaring
-  `main(grant)`, as `vats.make` takes one, whose argument is what the host
-  hands it, a record. `SystemFlan.program(name)` parses it once per process and checks that it declares `main`
-  (`VatMains.declaresMain()`); `SystemFlan.makeProgram(name)` makes a vat
-  of it with `VatMaker.SYSTEM`, which makes vats of system Flan (so the
-  program may import the `sys:` sources), for a host (`forHost`), as a
-  tool makes its user's program's; and `SystemFlan.runProgram(name, grant)` calls the vat as
-  `fvi` calls its user's: `init([grant])`, which gives the face as a
+  no programs). A system program is an ordinary program declaring `main(grant)`,
+  as `vats.make` takes one, whose argument is what the host hands it, a record.
+  `SystemFlan.program(name)` parses it once per process and checks that it
+  declares `main` (`VatMains.declaresMain()`); `SystemFlan.makeProgram(name)`
+  makes a vat of it with `VatMaker.SYSTEM`, which makes vats of system Flan (so
+  the program may import the `sys:` sources), for a host (`forHost`), as a tool
+  makes its user's program's; and `SystemFlan.runProgram(name, grant)` calls the
+  vat as `fvi` calls its user's: `init([grant])`, which gives the face as a
   forwarder, and then the face's `run()` through it. The grant holds the
   program's data, as `options`, and the capabilities the host gives that
-  program, and nothing reaches the program otherwise. A program which
-  fails to parse, does not declare `main`, or cannot be made into a vat is
-  a bug, `FlanInternalError.systemFlanProgram()`; an error of its
-  initialization or its run reaches the host as an `Error` made again in
-  the host's vat (or `VatEnded`), as a user's program's does, since a
-  program may run a user's program (as `fvi`'s does).
-* **`fvi`.** `fvi` is the system program `fviMain`, but for what only an
+  program, and the program is given nothing else. A program which fails to
+  parse, does not declare `main`, or cannot be made into a vat is a bug,
+  `FlanInternalError.systemFlanProgram()`; an error of its initialization or its
+  run reaches the host as an `Error` made again in the host's vat (or
+  `VatEnded`), as a user's program's does, since a program may run a user's
+  program (as `fvi`'s does).
+* **`fvi`.** `fvi` is the system program `fviMain`, except for what only an
   implementation can do, which the `README.md` of `src/flan-system/` specifies
   ("What a host does for `fviMain`"). In the JS, that is two classes of
   `@this/fvi`: `FviHost`, which makes the grant, runs the program, and reports
@@ -1259,7 +1259,7 @@ In JS:
   `openResultFile()`, `setStreamDefaults()`, and `endPartialLine()`. The writes
   to stdout and stderr themselves, and what one which fails means, are
   `StandardStreams`', which `flan` uses too. The palette of a program's stream
-  is settled by `RunOutput` when a value first needs it, and not by `fviMain`,
+  is chosen by `RunOutput` when a value first needs it, and not by `fviMain`,
   since it is the user's program which prints that value: `fviMain` hands over
   one for each color mode if the terminal is still to be asked for its
   background.
@@ -1267,10 +1267,9 @@ In JS:
 The conformance suite runs the internal modules' functions directly through
 each implementation's `flan` (`conformance/flan/systemFlan/`): the harness
 puts a copy of `src/flan-system/` in each case's working directory, and a
-case wraps a module's text in a function and calls it, so the same cases
-judge every implementation's evaluation of the same source. A `core:`
-module's cases (`conformance/flan/coreOptions/`) import its source, as a
-program does.
+case wraps a module's text in a function and calls it, so the same cases check
+every implementation's evaluation of the same source. A `core:` module's cases
+(`conformance/flan/coreOptions/`) import its source, as a program does.
 
 ## Hashing
 
@@ -1316,16 +1315,16 @@ each class holds its name as a literal so that bundling cannot change it).
 A runtime error's message describes the operation that failed in the
 desugared program, such as a method argument which produces `void`, rather than
 the source form it came from, such as an array element. The location, a span of
-the source, is what connects the message to what was written. So a message
-carries no knowledge of the sugar, and the AST stays the plain desugared form.
+the source, is what connects the message to what was written. So a message does
+not depend on the source form, and the AST stays the plain desugared form.
 
-What an error's location is follows from what an implementation can be expected
-to know as the program runs, were the program translated to a bytecode: the
-position of each call, but not which piece of its text each argument's value
-came from. So an error which a built-in method finds, as one about a wrong
-argument is, is located at the call. The message is then what says which
-argument is wrong, in the method's own terms: by its number, by its keyword, or
-as `interpolate` does, by the number of the template's hole. A new message of a
+An error's location depends only on what any implementation can be expected to
+know at run time, even one which translates the program to a bytecode. That is
+the position of each call, but not which piece of its text each argument's value
+came from. So an error which a built-in method finds, such as one about a wrong
+argument, is located at the call. The message is then what says which argument
+is wrong, in the method's own terms: by its number, by its keyword, or as
+`interpolate` does, by the number of the template's hole. A new message of a
 built-in is worded so that it is clear at the whole call. What is wrong before
 the method begins, such as an argument which produces `void`, is located where it
 is, since the caller finds it while it evaluates that very part.
@@ -1361,9 +1360,9 @@ manual's `try` and `throw`).
   chain, copying each frame's span and name; the `stack` value is made from
   those on first read. A chain ends at a frame the host called (no call site),
   or one which a program's desugaring called to run the program's own code,
-  which its site says (`CallSite.isOutermost`; `VatMains` gives the call, and
-  the `IotaPlan` tells `Translator` which it is): no lack of a span ends one,
-  since a program's own AST may leave spans out. Host entries
+  which its site records (`CallSite.isOutermost`; `VatMains` gives the call, and
+  the `IotaPlan` tells `Translator` which it is). A missing span does not end a
+  chain, since a program's own AST may leave spans out. Host entries
   (`PreparedExpression`, a top-level program's run) start from an empty chain
   and restore what they found. The cost on every call is one small object, a
   few stores, and the `try`/`finally`; measured, the recursion depth of the
@@ -1374,15 +1373,15 @@ manual's `try` and `throw`).
   span has that of the nearest part around it, up to the program's own. A part
   which `Translator` fuses with the one around it (the message of a call, a
   list of arguments, or a block of a simple constructor, say) has nothing made
-  for it, so what was right in it is given its span instead (`LocatedExec`, as
-  a program's body is), where that has none. An `Error` is made of it on its
-  way out of a function, or at a `try`, after which nothing would locate it. So
-  those have the nearest span themselves, their own or that of what is around
-  them: `Translator` finds it as it makes them (`FlanAst.nearestSpansOf()`),
-  which takes a walk of the tree the first time that one has no span, as none
-  has in what a parse gives. The functions which the desugaring of a top-level
-  program adds have none even so (`IotaPlan.isUnlocated()`), since they are
-  none of its text.
+  for it, so what was directly in it is given its span instead (`LocatedExec`,
+  as a program's body is), where that has none. An `Error` is made of the error
+  on its way out of a function, or at a `try`, and after that, nothing would
+  locate it. So functions and `try`s are themselves given the nearest span,
+  their own or that of what is around them. `Translator` finds it as it makes
+  them (`FlanAst.nearestSpansOf()`). That takes a walk of the tree the first
+  time that one of them has no span, which never happens in what a parse gives.
+  The functions which the desugaring of a top-level program adds still have no
+  span (`IotaPlan.isUnlocated()`), since they are not in its text.
 * **The frames of built-ins** cost a call nothing but its `CallSite`, which has
   the method's name beside the span, and a store which clears the recorded site
   before the call's parts are evaluated. A built-in pushes no frame. Instead:
@@ -1391,21 +1390,22 @@ manual's `try` and `throw`).
     call's, the call was not made yet, so the error is the caller's own and has
     no such frame. If the problem is one about how a call was made
     (`ProblemCatalog.isOfCall()`), it has none either, since some built-ins
-    check their own counts and keywords, and which ones do is not to show.
-  * A built-in which is about to call a program's code says so
+    check their own counts and keywords, and a program must not be able to
+    observe which ones do.
+  * A built-in which is about to call a program's code reports that first
     (`FabricObject.noteCallback()`, which `Frames` registers itself for, as
     `data-model` can't depend on it). That replaces the recorded site with one
     which has the built-in's frame, for the callee to take. Most do it by
     `FabricObject.callerForArg()`; the others are the operators, `as`, a
     template's `map`, and the guards of `core:guards`. A guard which checks an
-    argument is not what the call site calls, so the check says that it is one
-    (`Frames.state.isCheckingArg`), rather than make a site for each check.
+    argument is not what the call site calls, so the check sets a flag
+    (`Frames.state.isCheckingArg`), rather than making a site for each check.
   * A built-in function's error is given the function's name and source where it
     is reworded (`forFunction()`), since the call's method is only `op ()`.
-  * An activation of system Flan is told from a program's by its maker of
-    `iota`s, which is no vat's. An error which ends the run is no `Error`, so
-    it's given the location of the first other frame as it leaves such a
-    function (`FlanRuntimeError.relocated()`).
+  * An activation of system Flan is distinguished from a program's by its maker
+    of `iota`s, which belongs to no vat. An error which ends the run is never
+    made into an `Error`, so it's given the location of the first other frame as
+    it leaves such a function (`FlanRuntimeError.relocated()`).
 * **Construction** (`new C(args)`, the class's method `op new`) is
   `FabricClass`'s member `_model_op new`, which takes any arguments and
   keyword arguments and calls the constructor registered for the class
@@ -1413,28 +1413,28 @@ manual's `try` and `throw`).
   there is none. A constructor needs the state of the evaluation (the vat's
   identities, the stack), which `data-model` does not hold, so the language
   runtime registers the built-in ones: `ErrorValues` registers `Error`'s,
-  which makes the error by `ErrorValues.makeError()`, the construction a
-  `throw` of a pickle makes it by too; and `Frames` registers its vat-factory
-  lookup with `FabricGuards.registerIotaFactory()` so `core:guards`'
-  constructors mint `Guard` `iota`s from the calling vat without `std-core`
-  depending on `flan-exec`. The vat being evaluated in is in the
-  dynamic state beside the chain of activations: each frame records its
-  function's vat's identity factory, and a host's entry sets the one for the
-  top of the program (`Frames.state.iotaFactory`, restored after), so
+  which makes the error by `ErrorValues.makeError()`, as a `throw` of a pickle
+  does too; and `Frames` registers its vat-factory lookup with
+  `FabricGuards.registerIotaFactory()` so `core:guards`' constructors mint
+  `Guard` `iota`s from the calling vat without `std-core` depending on
+  `flan-exec`. The vat being evaluated in is in the dynamic state beside the
+  chain of activations: each frame records its function's vat's identity
+  factory, and a host's entry sets the one for the top of the program
+  (`Frames.state.iotaFactory`, restored after), so
   `Frames.iotaFactoryElseNull()` gives the one a native method constructs
   with. A `new` of a value which is not a class reaches `MethodCaller`'s
   report of a missing method, which words it for `new` (the form `new`); so
   does a call of `op instanceof from` of one (which a forwarder's
   `instanceof` sends), worded for `instanceof`.
 * **A system problem** is a `FlanRuntimeError` made by
-  `FlanRuntimeError.ofProblem(name, facts)`, whose message the problem
-  catalog (`error`'s `ProblemCatalog`) renders: the one place its wording
-  lives, which `core:errors`' `messageOf()` renders through too. Such an
-  error becomes an `Error` (`flan-exec`'s `ErrorValues.carrierOf()`) on its
-  way out of the Flan function it arose in, or at the `try` it reaches first,
-  whichever comes first, its stack captured there, so that its first frame
-  is where it arose. One left at the top of a program, uncaught, stays as it
-  was raised, with the same message.
+  `FlanRuntimeError.ofProblem(name, facts)`, whose message the problem catalog
+  (`error`'s `ProblemCatalog`) renders. Only the catalog has the wording, and
+  `core:errors`' `messageOf()` renders with it too. Such an error becomes an
+  `Error` (`flan-exec`'s `ErrorValues.carrierOf()`) on its way out of the Flan
+  function it arose in, or at the `try` it reaches first, whichever comes first,
+  its stack captured there, so that its first frame is where it arose. One left
+  at the top of a program, uncaught, stays as it was raised, with the same
+  message.
 * **A problem's facts** are plain JS values, typed by the catalog: each of a
   problem's payload fields has a kind (`int`, `symbol`, `string`,
   `symbols`, or `boolean`) and may be optional. `ErrorValues.problemValueOf()`
@@ -1454,9 +1454,9 @@ manual's `try` and `throw`).
   of a problem as that reference, a `string`. An error reworded for a built-in
   function (`forFunction()`, which makes the problem's `callee` `@function`)
   keeps its problem.
-* **A syntax error raised as a program runs** (a data format's `parse` or
-  `read`) stays a `FlanSyntaxError`, its message composed as every syntax
-  error's is. The data format adds its name on the way out
+* **A syntax error raised at run time** (by a data format's `parse` or `read`)
+  stays a `FlanSyntaxError`, its message composed as every syntax error's is.
+  The data format adds its name on the way out
   (`FabricDataFormat#_prot_inFormat()`, `FlanSyntaxError.withFormat()`), and
   `ErrorValues.carrierOf()` makes it an `Error` at the same points as a
   system problem, of the problem `NotWellFormed` (the format's name, the
@@ -1465,18 +1465,18 @@ manual's `try` and `throw`).
   (`FlanSyntaxError#callSpan`), put on it where a runtime error's own span is
   (`FlanRuntimeError.withSpan()`, by the innermost expression the error leaves),
   so the program may make other calls before the `Error` is made (in a
-  `finally`, say). The call site the innermost activation recorded last would
-  not do, since those calls replace it. The catalog marks `NotWellFormed` as
-  carrying its own location (`ProblemCatalog.isSelfLocated()`), so the carrier
-  has no span, and a host reports it uncaught by its message alone, as it did
-  before.
+  `finally`, say). The call site which the innermost activation recorded last
+  cannot be used for this, since those calls replace it. The catalog marks
+  `NotWellFormed` as carrying its own location
+  (`ProblemCatalog.isSelfLocated()`), so the carrier has no span, and when it is
+  uncaught, a host reports only its message.
 * **An error past a limit** ends the run: the catalog marks its problems
   (`ProblemCatalog.endsRun()`: `ArrayTooLong`, `BlobTooLong`,
   `ComparedTooDeep`, `IntTooLarge`, `TextTooLong`, `WrittenTooDeep`,
   `WrittenTooLong`), and the
   syntax errors past a limit carry `FlanSyntaxError#endsRun` (set by their
-  factories, kept by `withFormat()`). `ErrorValues.endsRun()` tells them, and
-  `carrierOf()` makes no `Error` of one, so it passes through every `try`.
+  factories, kept by `withFormat()`). `ErrorValues.endsRun()` identifies them,
+  and `carrierOf()` makes no `Error` of one, so it passes through every `try`.
 * **`try`** (`TryExec`) catches only a JS error which carries an `Error` (or
   a system problem, or a syntax error raised as the program runs, which it
   makes one of): breakers' signals and every other error pass through. Its
@@ -1510,9 +1510,9 @@ written before it.
 ## Names a desugaring makes
 
 A name that a desugaring makes up to sit beside the program's own names (a
-renamed argument, a synthesized argument, a temporary) is chosen so that it
-is not one the text uses. That it is no identifier is no guarantee, since
-<code>#ident("<i>text</i>")</code> can spell any name. The parser collects the
+renamed argument, a synthesized argument, a temporary) is chosen so that it is
+not one the text uses. It is not enough for it not to be an identifier, since
+<code>#ident("<i>text</i>")</code> can denote any name. The parser collects the
 names the relevant text uses (references, declarations, and arguments,
 nested functions included) and takes a base name plus the first suffix not
 among them, as the renaming of a constructor's arguments does (`arg x`,
@@ -1520,30 +1520,30 @@ then `arg x 2`; see [desugaring](../flan/desugaring.md#classes)). A
 desugaring that makes up a name has a conformance case whose text writes the
 made-up name with `#ident`.
 
-A binding a desugaring makes is held to the rules a program's own bindings
-are: the check of
-[unused bindings](../flan/declarations.md#unused-bindings), for one,
-counts it as any other, so the desugaring makes sure the code it writes reads
-it. No analysis tells a made-up name apart, by its form or by a mark, since a
-name the text writes can have any form, and an AST read as data is checked as
-the parse it came from was, with no record of which names were made up.
+The rules for a program's own bindings also apply to a binding a desugaring
+makes: the check of [unused bindings](../flan/declarations.md#unused-bindings),
+for one, counts it as any other, so the desugaring makes sure the code it writes
+reads it. No analysis distinguishes a made-up name. It could not do so by the
+name's form, since a name the text writes can have any form. Nor could it by a
+mark, since an AST read as data is checked as the parse it came from was, and
+has no record of which names were made up.
 
 The fixed names of a desugaring's own bindings (`break return`, `break
 break`, `class this`, and the like) are internals: the manual states the
 desugaring plainly, and the names are such that no ordinary declaration can
 collide with them. A program that reaches one deliberately, by `#ident` or by a
 hand-built AST, gets whatever results from what it did; no reservation, check,
-or special error stops it, since the only code it can harm is its own. A guard
-belongs where ordinary code could meet the problem by accident, or where the
-harm reaches beyond the program's own behavior.
+or special error stops it, since the only code it can harm is its own.
+Protection belongs where ordinary code could have the problem by accident, or
+where the harm reaches beyond the program's own behavior.
 
 ## Coercion: syntax, not methods
 
 A method called directly does not bundle automatic coercion: `concat`
 takes arrays, `overlay` takes records, and a call's arguments and keyword
 arguments must already be an array and a record; anything else is the
-method's (or the node's) type error. Coercion which syntax implies is the
-syntax's, and desugars through the intrinsics: a spread `...x` is
+method's (or the node's) type error. Where syntax implies a coercion, the syntax
+itself does it, and is desugared to a call of the intrinsics: a spread `...x` is
 `intrinsics."infix as"(x, intrinsics.Array)` (or `intrinsics.Record`) before the method takes
 it, as `x as T` is `intrinsics."infix as"(x, T)`. So an evaluation's
 intrinsics govern every coercion its program's syntax implies, and a
@@ -1633,15 +1633,14 @@ stream, tokens, and tokenizer base; `@this/fval-syntax` for FVAL;
   does not ask, and reads as fast as with no such option. If that ever cost
   FVAL1's reading measurably, Flan's compound literals would get a reader of
   their own.
-* The two standard pickle tags are known in one place,
-  `StandardPickleTag` (in `@this/standard-pickles`): the fields of the
-  record payload each takes. It describes what is wrong with a payload as a
-  `StandardPayloadProblem` (in `@this/error`) rather than throwing. Its user
-  is the FVJ1 codec, which reads a state into such a pickle (reporting a
-  problem as a syntax error, in the state's own terms) and writes the
-  pickle as its state, reporting a payload the tag does not take as a
-  runtime error.
-* The four standard quant units are known in one place, `StandardQuantUnit`
+* The two standard pickle tags are described in one place, `StandardPickleTag`
+  (in `@this/standard-pickles`): the fields of the record payload each takes. It
+  describes what is wrong with a payload as a `StandardPayloadProblem` (in
+  `@this/error`) rather than throwing. Its user is the FVJ1 codec, which reads a
+  state into such a pickle (reporting a problem as a syntax error, in the
+  state's own terms) and writes the pickle as its state, reporting a payload the
+  tag does not take as a runtime error.
+* The four standard quant units are described in one place, `StandardQuantUnit`
   (in `@this/standard-pickles`): each unit, its FVJ1 tag, and the tag byte
   of its hash stream. Its users are the FVJ1 codec, which reads a unit's
   tagged state as a `quant` and writes such a `quant` (with an `int` value) as
@@ -1649,9 +1648,9 @@ stream, tokens, and tokenizer base; `@this/fval-syntax` for FVAL;
   the `fid1` encoder, which feeds such a `quant` in the hash byte format's
   form of the unit's value, and any other `quant` as the format's
   unit-and-number value.
-* The data model, the parsers, the FVAL1 writer, and Flan consult neither
-  description: to them the standard tags are tags like any other, and the
-  standard units units like any other.
+* The data model, the parsers, the FVAL1 writer, and Flan use neither
+  description. They treat the standard tags as they do any other tags, and the
+  standard units as they do any other units.
 
 Lexical points worth knowing when writing another implementation:
 
@@ -1753,9 +1752,9 @@ no walk, and costs nothing more to write.
   an object could then lead back to itself in what is written and not in what
   was walked, and the text would not end.
 * The walk goes in the order of the text, and within the limits past which the
-  text is cut short, so that an object which is cut is not found. It decides
-  that itself, by the same rules as the writer, so a change to either is a
-  change to both.
+  text is cut short, so that it does not find an object which is cut from the
+  text. It works out what is cut by itself, by the same rules as the writer, so
+  a change to either is a change to both.
 * The walk keeps what it has still to visit in memory, so it reaches any depth,
   though the writer, which is recursive, does not.
 * The walk opens an array, record, pickle, or message again only while it has
@@ -1778,9 +1777,9 @@ open.
 
 A few measurements (with `scripts/dev-bench`) settled the details:
 
-* Appending with `+=` beats collecting pieces in an array and joining them,
-  even counting the flattening of the resulting string; V8 builds the string
-  as a rope. (Joining in batches of a thousand measured 30 to 80 percent
+* Appending with `+=` is faster than collecting pieces in an array and joining
+  them, even counting the flattening of the resulting string; V8 builds the
+  string as a rope. (Joining in batches of a thousand measured 30 to 80 percent
   slower on every document.) The exception is a long `blob` or hash
   payload in indented form, whose groups of eight digits would each cost a
   string node of several times their size: the writer hands its digits to
@@ -1848,8 +1847,8 @@ the errors the manual specifies, to the character, for those who want them.
   document level marks the value boundary (`beginValue()`, which it calls
   before reading each value, and which also numbers the values for the
   errors). So in a stream of values, memory is bounded by the longest value,
-  and a value of several chunks costs its own text; the minimal mode keeps
-  only the buffer, which is bounded by a chunk plus the longest token. For
+  and a value of several chunks takes memory for its own text; the minimal mode
+  keeps only the buffer, which is bounded by a chunk plus the longest token. For
   text given as one string, the stream lets go of nothing, and the locator
   counts nothing until an error needs a location.
 * **Errors are the same errors.** Since the same code finds a problem either
@@ -1939,11 +1938,11 @@ would, and leaves to them anything it cannot decide.
   four components, and three version digits; within those bounds no limit of the
   syntaxes (ten components, 100 characters a component, ten version digits) can
   bind, so the structure alone decides, and the scanner's result is the
-  regexes'. Its "no" is only ever for a flaw that no limit enters into (an empty
-  component, a leading digit, a bad version, a character outside the syntax),
-  and a text that starts with a letter cannot be a whole-number key. A
-  differential unit test checks its results against the regexes' on texts at
-  every one of these edges.
+  regexes'. It reports that a text is not in a syntax only for a flaw which has
+  nothing to do with a limit (an empty component, a leading digit, a bad
+  version, a character outside the syntax), and a text that starts with a letter
+  cannot be a whole-number key. A differential unit test checks its results
+  against the regexes' on texts at every one of these edges.
 
 Measured with interleaved runs against a build with the regexes alone: the
 predicates are two to three times faster on short texts, and up to twice as
@@ -1974,9 +1973,10 @@ are less clearly separated from regex syntax.
 `@this/cli-node`) does the I/O. The editor is the project's own, not Node's
 `node:repl`, since a line editor needs each character's display width, as
 `String` specifies it, to know where the terminal has put what it wrote, and
-Node's has its own idea of that. Two rules keep the screen right:
+Node's computes the width differently. Two rules keep the screen right:
 
-* A drawing is of the whole entry as it is, once for all the keys which came
-  together, so that it does not depend on how the entry came to be so.
-* It is never of more rows than the terminal has, since a row which has scrolled
-  off the top can be neither reached nor taken back.
+* The editor always draws the whole entry as it is now, once for all the keys
+  which came together, so that a drawing does not depend on how the entry came
+  to be that way.
+* A drawing never has more rows than the terminal has, since a row which has
+  scrolled off the top can be neither reached nor removed.
