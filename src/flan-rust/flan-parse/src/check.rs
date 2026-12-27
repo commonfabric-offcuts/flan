@@ -61,10 +61,6 @@ pub struct BindingInfo {
 /// session bindings).
 pub type ScopeBindings = HashMap<FlanStringAtom, BindingInfo>;
 
-/// The grants which the JS `flan` provides and this one doesn't. There are
-/// none.
-const UNSUPPORTED_GRANTS: &[&str] = &[];
-
 /// Options controlling `UnusedBindings` over a [`CoreProgram`], matching JS
 /// `UnusedBindings.firstOf(root, { allowUnusedTopBlocks, allowUnusedImports })`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -2876,13 +2872,6 @@ pub fn check_core_unbound(
     match check_core_bindings(program, prelude, grants, top_level) {
         Ok(()) => Ok(()),
         Err(BindingError::UnboundVariable { name, span }) => {
-            if let Some(s) = name.as_ascii()
-                && UNSUPPORTED_GRANTS.contains(&s)
-            {
-                return Err(ParseError::Unsupported(format!(
-                    "Grant `{s}` is not supported yet."
-                )));
-            }
             let mut err = RuntimeError::try_new(Problem::UnboundVariable {
                 reference: FlanStringAtom::from(reference_text_of(&name)),
                 span: span.clone(),

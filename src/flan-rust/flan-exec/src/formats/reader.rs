@@ -332,7 +332,6 @@ pub(super) fn parse_flan_code_text(
     let wrap_parse_err = |e: ParseError| match e {
         ParseError::Syntax(syn) => EvalError::Runtime(tag_syntax_error(*syn, format_name, path)),
         ParseError::Runtime(r) => EvalError::Runtime(r),
-        ParseError::Unsupported(u) => EvalError::Unsupported(u),
     };
 
     let path_lossy = path.map(|path| path.to_string_lossy());

@@ -82,9 +82,6 @@ pub enum ParseError {
     Syntax(Box<SyntaxError>),
     /// A compile-time runtime error such as `UnboundVariable` or `MutableGuard`.
     Runtime(RuntimeError),
-    /// A recognized Flan language feature outside the currently implemented
-    /// subset.
-    Unsupported(String),
 }
 
 impl ParseError {
@@ -93,7 +90,6 @@ impl ParseError {
         match self {
             Self::Syntax(e) => e.to_string(),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
-            Self::Unsupported(msg) => msg.clone(),
         }
     }
 
@@ -102,7 +98,6 @@ impl ParseError {
         match self {
             Self::Syntax(e) => e.ends_run,
             Self::Runtime(e) => e.ends_run(),
-            Self::Unsupported(_) => false,
         }
     }
 }
@@ -112,7 +107,6 @@ impl fmt::Display for ParseError {
         match self {
             Self::Syntax(e) => fmt::Display::fmt(e, f),
             Self::Runtime(e) => f.write_str(&flan_fval1::format_runtime_error(e, None, None)),
-            Self::Unsupported(msg) => f.write_str(msg),
         }
     }
 }

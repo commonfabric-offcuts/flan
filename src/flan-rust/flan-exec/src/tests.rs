@@ -4356,7 +4356,7 @@ fn fval1_wtf8_token_order_mixed_depth_json_diagnostics_version_tty_and_catalog()
 }
 
 #[test]
-fn codex_review_2_pr212_regressions() {
+fn map_and_record_literal_identity_sparse_template_pieces_and_hole_key_escapes() {
     let wrap_512 = "fn N(v) { let x = v; let i = 0; while (i < 512) { x = [x]; i += 1 }; => x }";
 
     // `map` preserves container identity for every value kind (nested data
@@ -4441,7 +4441,7 @@ fn codex_review_2_pr212_regressions() {
 }
 
 #[test]
-fn review_verify_10_pr208_spread_holes_message_identity_and_source_pruning() {
+fn spread_holes_message_identity_and_source_pruning() {
     on_evaluator_stack(|| {
         // A hole in a spread after other positional arguments reports whole-list index and
         // argument-list span (`(` through `)`) on calls, while a single spread on a call locates at
