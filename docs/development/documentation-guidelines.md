@@ -31,8 +31,7 @@ govern documentation as much as code.
   [building](./building.md#building-the-manual-as-a-site)), or in the `.flan`
   files themselves, which have the same text. It is the authority on each
   `core:` namespace, with what it exports, and on each built-in class. [What
-  goes where](#what-goes-where) has the rule for each kind of statement, and
-  which classes' pages are not yet so.
+  goes where](#what-goes-where) has the rule for each kind of statement.
 * The manual's [`README.md`](../README.md) is the one list of the manual's
   pages, including those of the reference, in the order to read them in. The
   site's navigation is made from it (see
