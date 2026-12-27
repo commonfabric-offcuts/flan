@@ -1,0 +1,270 @@
+#
+# Where a project may be declared: only in a program which `flan` runs from a
+# file, as text or as an AST. So far, declaring one has no effect.
+#
+
+$ flan declares.flan
+Ran.
+--
+
+$ flan declares.fval1
+Ran.
+--
+
+#
+# With `--debug-ast`, too, and the AST is that of the text.
+#
+
+$ flan --debug-ast declares.flan
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 25,
+      start: 70
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 8,
+                start: 86
+              },
+              value: """
+                Ran.
+                """
+            }
+          ],
+          name: @printStr
+        },
+        span: {
+          length: 25,
+          start: 70
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout,
+          span: {
+            length: 6,
+            start: 70
+          }
+        }
+      }
+    ]
+  },
+  project: {
+    root: "."
+  },
+  span: {
+    length: 48,
+    path: "declares.flan",
+    start: 47
+  }
+}
+--
+
+$ flan --debug-ast declares.fval1
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 25,
+      start: 70
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 8,
+                start: 86
+              },
+              value: """
+                Ran.
+                """
+            }
+          ],
+          name: @printStr
+        },
+        span: {
+          length: 25,
+          start: 70
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout,
+          span: {
+            length: 6,
+            start: 70
+          }
+        }
+      }
+    ]
+  },
+  project: {
+    root: "."
+  },
+  span: {
+    length: 48,
+    path: "declares.flan",
+    start: 47
+  }
+}
+--
+
+#
+# With no file, it is an error, since there is nothing for the `root` to be
+# relative to: with `--eval`, from stdin, and in an interactive session.
+#
+
+$ flan --eval 'project { root: "." }; 1'
+--
+stderr:
+(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ flan --debug-ast --eval 'project { root: "." }; 1'
+--
+stderr:
+(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ flan --eval "$(cat declares.fval1)"
+--
+stderr:
+(program): At `project`: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ flan - < declares.flan
+--
+stderr:
+(stdin):5:1: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ flan --debug-ast - < declares.flan
+--
+stderr:
+(stdin):5:1: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ flan - < declares.fval1
+--
+stderr:
+(stdin): At `project`: Cannot declare a project in a program read from stdin: a project's `root` is relative to the program's file, and there is none.
+--
+exit 1
+
+$ session flan --tty=none -- 'project { root: "." }' Enter 'project = 1' Enter Ctrl-D
+> project { root: "." }
+(entry #1):1:1: Cannot declare a project in an interactive session: a project's
+`root` is relative to the program's file, and there is none.
+> project = 1
+(entry #2):1:1: Cannot declare a project in an interactive session: a project's
+`root` is relative to the program's file, and there is none.
+>
+--
+
+#
+# `fvi` runs a top-level program, which cannot declare one, even from a file.
+#
+
+$ fvi --no-read 'project { root: "." }; 1'
+--
+stderr:
+(program):1:1: Cannot declare a project in a top-level program: only a program which `flan` runs from a file can declare one.
+--
+exit 2
+
+$ fvi --no-read --load-from=declares.flan
+--
+stderr:
+declares.flan:5:1: Cannot declare a project in a top-level program: only a program which `flan` runs from a file can declare one.
+--
+exit 2
+
+#
+# Nor can a program of any other form which `flanCode.parse()` reads.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse("project { root: \".\" }", form: @topLevel)'
+--
+stderr:
+(text):1:1: Cannot declare a project in a top-level program: only a program which `flan` runs from a file can declare one.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("project { root: \".\" }", form: @expression)'
+--
+stderr:
+(text):1:1: Cannot declare a project in a program of the form `@expression`: only a program which `flan` runs from a file can declare one.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("project { root: \".\" }", form: @module)'
+--
+stderr:
+(text):1:1: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("1", prelude: "project { root: \".\" }")'
+--
+stderr:
+(prelude):1:1: A prelude has import statements only.
+--
+exit 1
+
+#
+# Nor can one which a vat is made of, though its text parses as a program.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("project { root: \".\" }"))'
+--
+stderr:
+(program):1:1-64: Argument 1 of `.make()` must be a `Program`: At `project`: Cannot declare a project in a program which a vat is made of: only a program which `flan` runs from a file can declare one.
+--
+exit 1
+
+#
+# The `project` of a `Program` read from data has the record of a declaration,
+# with the same errors, and a module, which has `exports`, has none.
+#
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, project: 1 })'
+--
+stderr:
+(program):1:1-99: Argument 1 of `.make()` must be a `Program`: At `project`: Expected a `record`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, project: {} })'
+--
+stderr:
+(program):1:1-100: Argument 1 of `.make()` must be a `Program`: At `project`: A project's record must have a `root`.
+--
+exit 1
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, project: { root: 1 } })'
+--
+stderr:
+(program):1:1-109: Argument 1 of `.make()` must be a `Program`: At `project`: A project's `root` must be a `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, project: { root: ".", x: 1, y: 2 } })'
+--
+stderr:
+(program):1:1-123: Argument 1 of `.make()` must be a `Program`: At `project`: Unknown keys in a project's record: `x` and `y`.
+--
+exit 1
+
+$ flan module.fval1
+--
+stderr:
+module.fval1: At `project`: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+--
+exit 1

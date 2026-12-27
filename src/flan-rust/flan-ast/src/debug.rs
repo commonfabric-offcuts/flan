@@ -9,8 +9,8 @@ use crate::{
     ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg,
     CatchBinding, CheckGuard, ClassDef, ClassVarDecl, CompoundOp, ConstDecl, Expr, FnDef, GuardRef,
     ImportDecl, KeywordArg, KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl,
-    PickleTag, Program, RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard, Statement,
-    TemplateExpr, TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
+    PickleTag, Program, Project, RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard,
+    Statement, TemplateExpr, TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
 };
 
 enum AstDebugTask<'a> {
@@ -69,6 +69,7 @@ enum AstDebugTask<'a> {
     Span(&'a Span),
     Value(&'a Value),
     Bool(bool),
+    Project(Option<&'a (Project, Span)>),
     Usize(usize),
     UnaryOp(UnaryOp),
     BinaryOp(BinaryOp),
@@ -96,6 +97,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::Span(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Value(v) => fmt::Debug::fmt(v, f)?,
             AstDebugTask::Bool(b) => fmt::Debug::fmt(&b, f)?,
+            AstDebugTask::Project(project) => fmt::Debug::fmt(&project, f)?,
             AstDebugTask::Usize(n) => fmt::Debug::fmt(&n, f)?,
             AstDebugTask::UnaryOp(op) => fmt::Debug::fmt(&op, f)?,
             AstDebugTask::BinaryOp(op) => fmt::Debug::fmt(&op, f)?,
@@ -173,6 +175,8 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", namespace_refs: "));
                 stack.push(AstDebugTask::Imports(&p.imports));
                 stack.push(AstDebugTask::Str(", imports: "));
+                stack.push(AstDebugTask::Project(p.project.as_ref()));
+                stack.push(AstDebugTask::Str(", project: "));
                 stack.push(AstDebugTask::Bool(p.is_single_expr));
                 stack.push(AstDebugTask::Str(", is_single_expr: "));
                 stack.push(AstDebugTask::OptString(p.path.as_ref()));

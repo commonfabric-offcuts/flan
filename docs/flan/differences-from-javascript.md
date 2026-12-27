@@ -888,7 +888,8 @@ A JavaScript `import` is hoisted, and `import()` loads a module at run time.
 Flan's imports come only at the top of a program, and every one is resolved
 before anything is evaluated. A binding is renamed as destructuring writes it,
 `import { json: j } from core:dataFormats`, not with `as`; and a source is
-written <code><i>scheme</i>:<i>path</i></code>, such as `core:base`.
+written <code><i>scheme</i>:<i>path</i></code>, such as `core:base`, which
+names a module, and not a file.
 
 Why: every import is known before anything runs, written where a reader
 sees it, with no hoisting. `as` is Flan's [coercion

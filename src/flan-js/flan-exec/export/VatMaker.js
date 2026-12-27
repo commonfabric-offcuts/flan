@@ -159,12 +159,19 @@ export class VatMaker {
    *
    * @param {BaseFabricValue} value The program, as a value.
    * @returns {Program} The program.
-   * @throws {FlanRuntimeError} Thrown if it is not a program.
+   * @throws {FlanRuntimeError} Thrown if it is not a program, or if it
+   *   declares a project.
    */
   static #givenProgramOf(value) {
-    return VatMaker.#asMakeArg(() => ((value instanceof Program)
-      ? value
-      : FlanAst.programFromValue(value)));
+    return VatMaker.#asMakeArg(() => {
+      const program = (value instanceof Program)
+        ? value
+        : FlanAst.programFromValue(value);
+
+      FlanAst.checkNoProject(program, 'vat');
+
+      return program;
+    });
   }
 
   /**

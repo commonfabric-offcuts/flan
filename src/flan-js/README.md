@@ -178,7 +178,8 @@ order, each depending only on those before it:
   `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `PlainVoids`,
   `UnusedBindings`, and
   the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
-  `Completion`, `TopLevelBlocks`); `UniversalPrelude`, the names every program has without
+  `Completion`, `TopLevelBlocks`); `Project`, a program's declaration of its
+  project; `UniversalPrelude`, the names every program has without
   writing them; `ReservedWords`, the one list of Flan's reserved words, which
   the parser checks names against and by which `VarRef` writes a reference;
   `FreeVariables.of()` lists the names a program or expression refers to (and

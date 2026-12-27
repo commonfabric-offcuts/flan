@@ -70,8 +70,10 @@ export final class Vats extends Object {
   It does not run the program: the vat's [`.init()`](./Vat.flan#init) does.
 
   A program which a vat cannot be made of is an error of this call, such as one
-  with an import of something which does not exist, or one which uses free a
-  name which the grant has no entry for. The section on [its
+  with an import of something which does not exist, one which uses free a name
+  which the grant has no entry for, or one which [declares a
+  project](../../../../../docs/flan/imports.md#declaring-a-project), as only a
+  program that `flan` runs from a file can. The section on [its
   errors](#errors-of-make) has how to find where in the program it is.
 
   ```console

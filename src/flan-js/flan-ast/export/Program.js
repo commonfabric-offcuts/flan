@@ -3,6 +3,7 @@ import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
+import { Project } from '#x/Project';
 import { TopLevelBlocks } from '#x/TopLevelBlocks';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -23,6 +24,9 @@ import { TopLevelBlocks } from '#x/TopLevelBlocks';
  * have is an error then, before anything is evaluated. A program is not an
  * expression: nothing evaluates to one. Make one with {@link Program.of}.
  *
+ * A program may have the declaration of its project, its `project` (see
+ * {@link Project}), which only one that `flan` runs from a file can use.
+ *
  * A program may carry its file's doc comment's text, its `doc` (see the
  * manual's page on doc comments), which the parser keeps only when asked to.
  *
@@ -31,10 +35,10 @@ import { TopLevelBlocks } from '#x/TopLevelBlocks';
  * TopLevelBlocks}), whose values, once its body has run, are what an import
  * of the module binds. A program which is not a module's has none.
  *
- * As a value, it is the pickle `core.flan.ast.Program@1 { imports, body,
- * exports?, doc? }`, `imports` and `exports` (an array of `symbol`s) only if
- * not empty, and `doc`, a `string`, only if it has one (see the manual's
- * page on Flan AST types).
+ * As a value, it is the pickle `core.flan.ast.Program@1 { project?, imports,
+ * body, exports?, doc? }`, `imports` and `exports` (an array of `symbol`s) only
+ * if not empty, and `project`, a `record`, and `doc`, a `string`, only if it
+ * has one (see the manual's page on Flan AST types).
  */
 export class Program extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -52,6 +56,9 @@ export class Program extends FabricPickle {
   /** @type {ReadonlyArray<string>} The names exported, in order. */
   #exports;
 
+  /** @type {?Project} The project declared, or `null` for none. */
+  #project;
+
   /**
    * Constructs an instance. Use {@link Program.of} (or `FlanParser`) rather
    * than calling this directly.
@@ -65,8 +72,11 @@ export class Program extends FabricPickle {
    * @param {Array<string>} [exports] The names exported, in order, each
    *   defined at the body's top level (see {@link Program.exportProblemOf});
    *   none by default.
+   * @param {?Project} [project] The project declared, or `null` (the default)
+   *   for none. A module's program, one with `exports`, has none.
    */
-  constructor(imports, body, span = null, doc = null, exports = []) {
+  constructor(imports, body, span = null, doc = null, exports = [],
+      project = null) {
     if (!Array.isArray(imports)
         || !imports.every((i) => i?.kind === 'import')) {
       throw FlanArgError.mustBe('imports', 'Array<Import>');
@@ -84,6 +94,10 @@ export class Program extends FabricPickle {
     } else if ((exports.length !== 0) && Program.hasTopResult(body)) {
       throw FlanArgError.mustBe('body',
         'a block with no result at its top level, with `exports`');
+    } else if ((project !== null) && !(project instanceof Project)) {
+      throw FlanArgError.mustBe('project', 'Project|null');
+    } else if ((project !== null) && (exports.length !== 0)) {
+      throw FlanArgError.mustBe('project', '`null`, with `exports`');
     }
 
     const names = new Set();
@@ -118,12 +132,17 @@ export class Program extends FabricPickle {
       fields.push(['doc', AstPayload.string(doc)]);
     }
 
+    if (project !== null) {
+      fields.push(['project', project.toRecord()]);
+    }
+
     super(Program.TAG, AstPayload.payload(fields, theSpan));
 
     this.#imports = theImports;
     this.#body    = body;
     this.#doc     = doc;
     this.#exports = theExports;
+    this.#project = project;
     this.#span    = theSpan;
 
     if (body.kind === 'function') {
@@ -172,6 +191,11 @@ export class Program extends FabricPickle {
   /** @returns {'program'} The kind of node this is. */
   get kind() {
     return 'program';
+  }
+
+  /** @returns {?Project} The project declared, or `null` for none. */
+  get project() {
+    return this.#project;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -276,10 +300,13 @@ export class Program extends FabricPickle {
    *   default) for none.
    * @param {Array<string>} [exports] The names exported, in order; none by
    *   default.
+   * @param {?Project} [project] The project declared, or `null` (the default)
+   *   for none.
    * @returns {Program} The instance.
    */
-  static of(imports, body, span = null, doc = null, exports = []) {
-    return new Program(imports, body, span, doc, exports);
+  static of(imports, body, span = null, doc = null, exports = [],
+      project = null) {
+    return new Program(imports, body, span, doc, exports, project);
   }
 
   static {

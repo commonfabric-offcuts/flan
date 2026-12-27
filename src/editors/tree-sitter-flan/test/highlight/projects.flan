@@ -1,0 +1,10 @@
+// The word `project` is a keyword where it begins a declaration, and a name
+// where any reserved word is one.
+project { root: ".." }
+// ^ keyword
+//        ^ property
+import { a } from project:parser.tokenizer
+// ^ keyword
+const r = { project: a.project }
+//          ^ property
+//                     ^ property

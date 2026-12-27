@@ -5,8 +5,8 @@ manual's `docs/flan/grammar.md` has the syntax, and its `docs/flan/ast/` the
 nodes, their spans, and what each form is made into.
 
 It is an example of a program of some size, and nothing depends on it. It parses
-all of Flan, and text which is not well-formed is the same problem as the
-built-in parser has for it, `core.problem.NotWellFormed@1`.
+all of Flan, modules included, and text which is not well-formed is the same
+problem as the built-in parser has for it, `core.problem.NotWellFormed@1`.
 
 The program is made to be run in a vat (see `compareParsers.flan`). Its face is
 an object with the method `parse()`, which takes what `flanCode.parse()` does.
@@ -219,6 +219,43 @@ const IMPORT_MISPLACED = """
   -"""
 
 ---
+The message for a `project` which is not where a program declares its project.
+---
+const PROJECT_MISPLACED = """
+  Cannot use `project` except at the top of a program, before its imports.
+  -"""
+
+---
+The message for anything but an import in a prelude.
+---
+const PRELUDE_MISUSED = "A prelude has import statements only."
+
+---
+The schemes of a program's own modules, a source of which always has a path, as
+the keys of a record.
+---
+const MODULE_SCHEMES = { project: true, this: true }
+
+---
+The messages for the declaration of a project in a program of a form which has
+none, by the form.
+---
+const PROJECT_REFUSALS = {
+  expression: """
+    Cannot declare a project in a program of the form `@expression`: only a \
+    program which `flan` runs from a file can declare one.
+    -""",
+  module:     """
+    Cannot declare a project in a module: a module is part of the project \
+    which it is loaded in.
+    -""",
+  topLevel:   """
+    Cannot declare a project in a top-level program: only a program which \
+    `flan` runs from a file can declare one.
+    -"""
+}
+
+---
 What a message calls each kind of thing which binds a name for good, by the kind
 as `Parser`'s `declare()` has it.
 ---
@@ -408,8 +445,8 @@ The other reserved words, as the keys of a record.
 const OTHER_WORDS = {
   as: true, breaker: true, catch: true, const: true, delete: true, else: true,
   export: true, extends: true, finally: true, hole: true, import: true,
-  instanceof: true, let: true, new: true, public: true, static: true,
-  super: true, this: true, unused: true, void: true
+  instanceof: true, let: true, new: true, project: true, public: true,
+  static: true, super: true, this: true, unused: true, void: true
 }
 
 ---
@@ -635,7 +672,7 @@ const LINE_END = { end: 0, isAfterBreak: true, kind: @end, start: 0, text: "" }
 ---
 A form of program, as `flanCode.parse()` names them.
 ---
-const Form = oneOf(@program, @topLevel, @expression, name: @Form)
+const Form = oneOf(@program, @topLevel, @expression, @module, name: @Form)
 
 ---
 An array of records, such as tokens.
@@ -860,6 +897,19 @@ fn cover(first :: Record, last :: Record) :: Record => {
 }
 
 ---
+Lists some things as a sentence does: `a` for one, `a and b` for two, and `a, b,
+and c` for more.
+
+* args:
+  * items: The text of each, of which there is at least one.
+* returns: The text of the list.
+---
+fn listOf(items :: Array) :: String => ((items.length <= 2)
+  ? `${items, array: { sep: " and " }}`
+  : `${items[..!items.length - 1], array: { sep: ", " }}, and ${
+    items[items.length - 1]}`)
+
+---
 Tells whether each character of some text is one of some.
 
 * args:
@@ -1078,6 +1128,7 @@ const WORD_MESSAGES = {
   import:     IMPORT_MISPLACED,
   instanceof: "Unexpected word: `instanceof`.",
   let:        "Cannot use `let` except to begin a statement.",
+  project:    PROJECT_MISPLACED,
   public:     """
     Cannot use `public` except to begin a method in a class's body.
     -""",
@@ -4991,6 +5042,10 @@ fn checkBindings(program :: Pickle) :: void {
   // which is reported.
   const bindings = new ListBuilder()
 
+  // What a module exports, as the keys of a record.
+  const exported = intrinsics.record(...[].concat(
+    ...(program.payload[@exports] ?? []).map(fn (-, name) => [name, true])))
+
   // Makes the binding of a node which declares something.
   fn bindingOf(node :: Pickle, what :: String, ?start) :: Binding => (
     new Binding(
@@ -5018,7 +5073,8 @@ fn checkBindings(program :: Pickle) :: void {
   }
 
   // Gets the items of what is in a block. One which `isTop` is a program's own,
-  // or continues it: its `main` is used by what runs the program.
+  // or continues it: its `main` is used by what runs the program, and what a
+  // module exports is used by what imports it.
   fn partsOfBlock(item :: Record) :: Array {
     const payload = item[@node].payload
     const shared  = sharedOf(item)
@@ -5039,6 +5095,10 @@ fn checkBindings(program :: Pickle) :: void {
       const own   = var.payload
       const bound = bindAll([var], scope, fn (-) => "variable", ?start)
 
+      if (isTop && exported[own[@name]]?) {
+        bound[@items][0][@binding].use()
+      }
+
       items.addAll(itemsOf([?own[@guard], own[@expr]], scope, shared))
       items.addAll(bound[@items])
       scope = bound[@scope]
@@ -5053,8 +5113,10 @@ fn checkBindings(program :: Pickle) :: void {
 
     if (isTop) {
       funcs.forEach(fn (i, node) {
-        if ((node.tag == @core.flan.ast.Function@1)
-            && (node.payload[@name] == @main)) {
+        const name = node.payload[@name]
+
+        if (exported[name]? || ((name == @main)
+            && (node.tag == @core.flan.ast.Function@1))) {
           bound[@items][i][@binding].use()
         }
       })
@@ -7302,6 +7364,32 @@ fn checkClasses(program :: Pickle, nameAfter :: Function) :: void {
 }
 
 ---
+Finds what is wrong with the record of a project's declaration.
+
+* args:
+  * record: The record.
+* returns: The message, or `void` if nothing is wrong.
+---
+fn projectProblemOf(record :: Record) :: ?String {
+  const unknown = record.without(@root).keys().map(
+    fn (-, key) => `$`${contentOf(key.string)}$``)
+  const ?root   = record[@root]
+
+  if (unknown.length != 0) {
+    const noun = (unknown.length == 1) ? "key" : "keys"
+
+    return `Unknown ${noun} in a project's record: ${listOf(unknown)}.`
+  } else if (!root?) {
+    return "A project's record must have a `root`."
+  } else if (!(root instanceof String)) {
+    return ```
+      A project's `root` must be a `String`; got a value of class \
+      `${root.class.name.string}`.
+      -```
+  }
+}
+
+---
 A parser of the tokens of one text.
 
 Nesting is not recursion here, since a program can count on only so many calls
@@ -7397,8 +7485,17 @@ class Parser {
   let isInMember = false
   let callsSuper = false
 
-  // Whether the text is a prelude's, which has imports and nothing else.
+  // Whether the text is a prelude's, which has imports and nothing else; and
+  // whether it is a module's.
   let isPrelude = false
+  let isModule = false
+
+  // The project which the program declares, the record of its declaration, and
+  // the span of that; and the message for a declaration, if the program is of a
+  // form which has none.
+  let ?projectRecord = void
+  let ?projectSpan = void
+  let ?projectRefusal = void
 
   // The problem to stop with in place of any other which is found from here on.
   let ?override = void
@@ -7456,19 +7553,27 @@ class Parser {
       hidesPrelude = preludeNames[itemName]?
     }
 
-    scope = { depth: 0, :names }
+    isModule       = form == @module
+    projectRefusal = ?PROJECT_REFUSALS[form]
+    scope          = { depth: 0, :names }
     parseStatements("", form == @topLevel, fn (all) { parsed = all })
     run()
 
     const body    = bodyOf(parsed, form, ?itemName)
     const written = parsed[@imports]
+    const spans   = [
+      ?projectSpan, ...written.map(fn (-, node) => node.payload[@span]),
+      ?body.payload[@span]
+    ]
     const whole   = #core.flan.ast.Program@1 {
       :body,
-      imports: ?importsOf(prelude, written, usedIn(body)),
-      span:    {
-        ...(spanOfAll([
-          ...written, ?(body.payload[@span]? ? body : void)
-        ]) ?? {}),
+      exports:  ?orVoid(parsed[@exports]),
+      imports:  ?importsOf(prelude, written, usedIn(body)),
+      project:  ?projectRecord,
+      span:     {
+        ...((spans.length == 0)
+          ? {}
+          : cover(spans[0], spans[spans.length - 1])),
         :path
       }
     }
@@ -8220,7 +8325,7 @@ class Parser {
 
   ---
   Reads the source of an import: a scheme, a `:`, and a path if there is one,
-  with nothing between them.
+  which is names joined by `.`, with nothing between them.
 
   * returns: The source.
   ---
@@ -8246,14 +8351,97 @@ class Parser {
     const hasPath = ((path[@start] == colon[@end])
       && ((path[@kind] == @word) || (path[@kind] == @oddWord)))
 
-    if (!hasPath) {
+    if (!hasPath && MODULE_SCHEMES[scheme[@text]]?) {
+      stop(
+        `Expected a module's name right after $`${scheme[@text]}:$`.`,
+        scheme[@start])
+    } else if (!hasPath) {
       return `${scheme[@text]}:`
     } else if (path[@kind] == @oddWord) {
       fail(path, what)
     }
 
     at += 1
-    return `${scheme[@text]}:${path[@text]}`
+
+    while ((peek(line)[@text] == ".")
+        && (tokens[at][@start] == tokens[at - 1][@end])) {
+      const part = tokens[at + 1]
+
+      at += 1
+
+      if ((part[@kind] != @word) || (part[@start] != tokens[at - 1][@end])) {
+        fail(peek(line), "an identifier right after the `.`")
+      }
+
+      at += 1
+    }
+
+    return text[scheme[@start]..!tokens[at - 1][@end]]
+  }
+
+  ---
+  Parses the declaration of the program's project, whose word is next, through
+  what ends it, and notes the project.
+
+  * args:
+    * then: What to do after it. It is given nothing of use.
+  ---
+  fn parseProject(then :: Function) :: void {
+    const start = tokens[at][@start]
+
+    at += 1
+
+    if (peek(line)[@text] != "{") {
+      fail(peek(line), "`{`")
+    }
+
+    const recordStart = tokens[at][@start]
+
+    parseRecord(fn (node) {
+      if (!isLiteral(node)) {
+        stop(
+          """
+            A project's record must be a literal, with nothing in it to \
+            evaluate.
+            -""",
+          recordStart)
+      }
+
+      const record   = node.payload[@value]
+      const ?problem = projectProblemOf(record)
+
+      if (problem?) {
+        stop(problem, recordStart)
+      }
+
+      projectRecord = record
+      projectSpan   = spanFrom(start)
+      readStatementEnd()
+      go(then, null)
+    })
+  }
+
+  ---
+  Stops at a `project` which begins a statement, unless it may declare the
+  program's project.
+
+  * args:
+    * mayDeclare: Whether it is where a declaration may be.
+    * isAtTop: Whether the statement is one of the program's own, and not one of
+      a block in it.
+  ---
+  fn checkProjectPlace(mayDeclare :: Boolean, isAtTop :: Boolean) :: void {
+    const start = tokens[at][@start]
+
+    if (isAtTop && isPrelude) {
+      stop(PRELUDE_MISUSED, start)
+    } else if (isAtTop && projectRefusal?) {
+      stop(projectRefusal, start)
+    } else if (isAtTop && projectRecord?) {
+      stop("Cannot declare a project twice.", start)
+    } else if (!mayDeclare) {
+      stop(PROJECT_MISPLACED, start)
+    }
   }
 
   ---
@@ -8331,8 +8519,9 @@ class Parser {
     * isTopLevel: Whether they are of a top-level program, which has no result.
     * then: What to do with a record of the `statements`, each as
       `parseStatement()` gives it; the nodes of the `imports` before them; the
-      node of the `result`, if there is one, and whether it is marked with a
-      `?`, `isOpt`; and whether there is a `;` among them, `hasSeparator`.
+      names of the `exports` of a module, in order; the node of the `result`, if
+      there is one, and whether it is marked with a `?`, `isOpt`; and whether
+      there is a `;` among them, `hasSeparator`.
     * guard: What the result of the function whose body they are is held to,
       one of the kinds which `returning` has. By default, it is `@none`.
   ---
@@ -8344,22 +8533,25 @@ class Parser {
   ) :: void {
     const isNested   = closer != ""
     const imports    = new ListBuilder()
+    const exports    = new ListBuilder()
     const statements = new ListBuilder()
     const outerLine  = line
     const outerScope = scope
     let hasSeparator = false
     let isInRun      = false
 
-    // Whether the program may have its doc comment next, or an import.
-    let isAtStart = !isNested
-    let isAtTop   = !isNested
+    // Whether the program may have its doc comment next, or the declaration of
+    // its project, or an import.
+    let isAtStart  = !isNested
+    let mayDeclare = !isNested
+    let isAtTop    = !isNested
 
     fn finish(isOpt :: Boolean, ?result) :: void {
       line  = outerLine
       scope = outerScope
       go(then, {
-        :hasSeparator, imports: imports.build(), :isOpt, :?result,
-        statements: statements.build()
+        exports: exports.build(), :hasSeparator, imports: imports.build(),
+        :isOpt, :?result, statements: statements.build()
       })
     }
 
@@ -8391,8 +8583,16 @@ class Parser {
 
     // Parses a statement, with the token of its doc comment if it has one.
     fn parseOne(?doc) :: void {
-      const start    = tokens[at][@start]
-      const isUnused = tokens[at][@text] == "unused"
+      const start      = tokens[at][@start]
+      const isExported = tokens[at][@text] == "export"
+
+      if (tokens[at][@text] == "project") {
+        checkProjectPlace(mayDeclare, !isNested)
+        parseProject(fn (-) { parseNext() })
+        return
+      }
+
+      mayDeclare = false
 
       if (tokens[at][@text] == "import") {
         if (!isAtTop) {
@@ -8407,10 +8607,17 @@ class Parser {
       isAtTop = false
 
       if (isPrelude) {
-        stop("A prelude has import statements only.", start)
-      } else if (tokens[at][@text] == "export") {
+        stop(PRELUDE_MISUSED, start)
+      } else if (isExported && (isNested || !isModule)) {
         stop("Cannot use `export` except at the top level of a module.", start)
-      } else if (isUnused) {
+      } else if (isExported) {
+        at += 1
+      }
+
+      const isUnused    = peek(line)[@text] == "unused"
+      const unusedStart = tokens[at][@start]
+
+      if (isUnused) {
         at += 1
       }
 
@@ -8419,7 +8626,14 @@ class Parser {
           stop("Cannot use a `=>` statement outside a block.",
             tokens[at][@start])
         } else if (isUnused) {
-          stop(UNUSED_MISPLACED, start)
+          stop(UNUSED_MISPLACED, unusedStart)
+        } else if (isModule && !isNested) {
+          stop(
+            """
+              Cannot use a `=>` statement at a module's top level: a module \
+              gives what it exports.
+              -""",
+            tokens[at][@start])
         } else if (RESULT_REFUSALS[guard ?? @none]?) {
           stop(RESULT_REFUSALS[guard], start)
         }
@@ -8437,7 +8651,14 @@ class Parser {
         if (doc? && (kind == @other)) {
           stop(DOC_MISPLACED, doc[@start])
         } else if (isUnused && (kind == @other)) {
-          stop(UNUSED_MISPLACED, start)
+          stop(UNUSED_MISPLACED, unusedStart)
+        } else if (isExported && (kind == @other)) {
+          stop(
+            """
+              Cannot export anything but a `const`, a function statement, or a \
+              class statement.
+              -""",
+            start)
         }
 
         isInRun = kind == @func
@@ -8445,6 +8666,13 @@ class Parser {
           ? { :kind, node: #(node.tag) { ...node.payload, unused: true } }
           : statement)
         hasSeparator = readStatementEnd() || hasSeparator
+
+        if (isExported && node.payload[@mutable]?) {
+          stop("Cannot export a `let`: an import binds a `const`.", start)
+        } else if (isExported) {
+          exports.add(node.payload[@name])
+        }
+
         parseNext()
       }, ?doc)
     }
@@ -8476,7 +8704,7 @@ class Parser {
         isAtStart = false
         readDocComment()
 
-        if ((tokens[at][@text] == "import")
+        if ({ import: true, project: true }[tokens[at][@text]]?
             || (!isTopLevel
               && { "=>": true, "?": true }[tokens[at][@text]]?)) {
           stop(DOC_MISPLACED, first[@start])
@@ -11874,10 +12102,7 @@ class Parser {
         ?(hasComputed ? "(...):" : void),
         ?(hasSpread ? "...:" : void)
       ].map(fn (-, name) => `$`${name}$``)
-      const list  = ((shown.length <= 2)
-        ? `${shown, array: { sep: " and " }}`
-        : `${shown[..!shown.length - 1], array: { sep: ", " }}, and ${
-          shown[shown.length - 1]}`)
+      const list  = listOf(shown)
 
       if (isOuter) {
         override = #examples.flanParser.SyntaxError@1 {

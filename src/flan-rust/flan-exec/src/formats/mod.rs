@@ -437,6 +437,7 @@ enum FlanCodeForm {
     Program,
     TopLevel,
     Expression,
+    Module,
 }
 
 impl FlanCodeForm {
@@ -445,6 +446,7 @@ impl FlanCodeForm {
             Self::Program => "program",
             Self::TopLevel => "topLevel",
             Self::Expression => "expression",
+            Self::Module => "module",
         }
     }
 }
@@ -467,13 +469,16 @@ fn eval_flan_code_parse(
             Some("program") => FlanCodeForm::Program,
             Some("topLevel") => FlanCodeForm::TopLevel,
             Some("expression") => FlanCodeForm::Expression,
+            Some("module") => FlanCodeForm::Module,
             _ => {
                 let mut actual = FlanStringAtomBuf::from("`@");
                 actual.push_string(sym.as_atom());
                 actual.push_str("`");
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                     key: FlanStringAtom::from("form"),
-                    expected: FlanStringAtom::from("`@program`, `@topLevel`, or `@expression`"),
+                    expected: FlanStringAtom::from(
+                        "`@program`, `@topLevel`, `@expression`, or `@module`",
+                    ),
                     actual: actual.into_atom(),
                     subject: FlanStringAtom::from("keyword"),
                 })));
@@ -587,7 +592,8 @@ fn eval_flan_code_parse(
     let mode = match form {
         FlanCodeForm::Program => ParseMode::Program,
         FlanCodeForm::TopLevel => ParseMode::TopLevel,
-        FlanCodeForm::Expression => ParseMode::Eval,
+        FlanCodeForm::Expression => ParseMode::Expression,
+        FlanCodeForm::Module => ParseMode::Module,
     };
     let opts = ParseOptions {
         keep_docs: false,

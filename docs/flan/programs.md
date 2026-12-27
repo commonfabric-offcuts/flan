@@ -12,7 +12,9 @@ a
 assignment](./declarations.md#let-declarations-and-assignments), or
 a [function statement](./functions.md#function-statements); and a program may
 begin with
-[imports](./imports.md#imports), before its other statements. The expressions
+[imports](./imports.md#imports), before its other statements, and before those,
+if `flan` runs it from a file, with the [declaration of its
+project](./imports.md#declaring-a-project). The expressions
 which direct
 what is evaluated (blocks, [`if`](./blocks.md#if),
 [named blocks](./blocks.md#named-blocks-and-break),

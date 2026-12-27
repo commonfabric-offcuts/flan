@@ -183,14 +183,21 @@ fn lower_program_inner(
         })
         .collect();
 
+    // The spans of what comes before the program's statements.
+    let head_spans: Vec<Option<Span>> = program
+        .project
+        .iter()
+        .map(|(_, span)| opt_span(span))
+        .chain(written_imports.iter().map(|i| i.span.clone()))
+        .collect();
+
     let is_top_level = top_level_item.is_some();
 
     let (body, prog_span, top_block_depth) = if let Some(item_name) = top_level_item {
         let lowered_stmts = lowerer.lower_statements(&program.statements);
         let stmt_spans: Vec<Option<Span>> = lowered_stmts.iter().map(stmt_span).collect();
         let body_span = span_covering_opts(&stmt_spans);
-        let mut all_spans: Vec<Option<Span>> =
-            written_imports.iter().map(|i| i.span.clone()).collect();
+        let mut all_spans = head_spans.clone();
         all_spans.extend(stmt_spans);
         let whole_span = span_covering_opts(&all_spans);
 
@@ -208,8 +215,7 @@ fn lower_program_inner(
         };
         let lowered = lowerer.lower_expr(expr);
         let body_span = lowered.span().cloned();
-        let mut all_spans: Vec<Option<Span>> =
-            written_imports.iter().map(|i| i.span.clone()).collect();
+        let mut all_spans = head_spans.clone();
         if body_span.is_some() {
             all_spans.push(body_span);
         }
@@ -232,8 +238,7 @@ fn lower_program_inner(
         };
         let (block, depth) =
             block_of_with_depth(lowered_stmts, res_expr, body_span.clone(), None, res_opt);
-        let mut all_spans: Vec<Option<Span>> =
-            written_imports.iter().map(|i| i.span.clone()).collect();
+        let mut all_spans = head_spans.clone();
         if body_span.is_some() {
             all_spans.push(body_span);
         }
@@ -259,6 +264,7 @@ fn lower_program_inner(
 
     LoweredRepl {
         program: CoreProgram {
+            project: program.project.as_ref().map(|(project, _)| project.clone()),
             imports,
             body: Box::new(body),
             exports: program.exports.clone(),

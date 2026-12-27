@@ -2,12 +2,15 @@
 
 pub mod core_ast;
 mod debug;
+mod project;
 
 use std::collections::{BTreeMap, HashSet};
 use std::mem;
 
 use flan_data_model::{FabricArrayBuilder, FabricRecord, Value};
 use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier};
+
+pub use project::{NotInProject, Project};
 
 /// Reserved words (`ReservedWords.WORDS`).
 pub const RESERVED_WORDS: &[&str] = &[
@@ -20,6 +23,7 @@ pub const RESERVED_WORDS: &[&str] = &[
     "void",
     "hole",
     "delete",
+    "project",
     "import",
     "export",
     "unused",
@@ -137,6 +141,9 @@ pub struct Program {
     /// Whether this program's body is a single standalone expression
     /// (`flan --eval '<expr>'`) rather than a block.
     pub is_single_expr: bool,
+    /// The project which the program declares, with the span of the
+    /// declaration, or `None`.
+    pub project: Option<(Project, Span)>,
     /// Top-of-program `import` declarations in source order.
     pub imports: Vec<ImportDecl>,
     /// References `<ns>.<key>` to outer (prelude or prior REPL) namespaces.

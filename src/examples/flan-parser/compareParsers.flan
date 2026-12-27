@@ -7,10 +7,7 @@ whether they give the same AST, and if not, where the two first differ:
       [--prelude=<imports>] [--pieces] <path> ...
 
 * `--form` is the form which each file is parsed by, as `flanCode.parse()` has
-  it: `program` (the default), `topLevel`, or `expression`; or `module`, for a
-  file with `export`s. `flanCode.parse()` takes no module, so one is parsed as
-  the program which it is without the word `export` and with a result, an array
-  of what it exports.
+  it: `program` (the default), `topLevel`, `expression`, or `module`.
 * `--item-name` is the name of the value which a `topLevel` program runs
   against.
 * `--prelude` is the text of imports which each file is parsed after.
@@ -56,7 +53,7 @@ The forms which `--form` takes, each with that of `flanCode.parse()`.
 ---
 const forms = {
   expression: @expression,
-  module:     @program,
+  module:     @module,
   program:    @program,
   topLevel:   @topLevel
 }
@@ -114,34 +111,6 @@ fn readFile(path :: String) :: String {
 
   stream.close()
   return text
-}
-
----
-Makes a module into a program which both parsers take.
-
-* args:
-  * text: The module's text.
-* returns: The program's. What the two have in common is at the same place in
-  both.
----
-fn programOf(text :: String) :: String {
-  const word  = "export "
-  let exports = []
-
-  const lines = text.split("\n").map(fn (-, line) {
-    if (!line.startsWithSeq(word)) {
-      return line
-    }
-
-    const words = line[word.length..].split(" ").filter(fn (-, w) => (
-      !["class", "const", "final", "fn"].locate(w)?))
-
-    exports = [...exports, words[0].split("(")[0]]
-    return `       ${line[word.length..]}`
-  })
-
-  return `${lines, array: { sep: "\n" }}\n=> [${
-    exports, array: { sep: ", " }}]\n`
 }
 
 ---
@@ -415,9 +384,8 @@ const parser     = vats.make(
   flanCode.parse(readFile(parserPath), path: parserPath), grant: {}).init()
 
 given[@args].forEach(fn (-, path) {
-  const written = readFile(path)
-  const text    = (form == "module") ? programOf(written) : written
-  const all     = { ...keywords, :path }
+  const text = readFile(path)
+  const all  = { ...keywords, :path }
 
   if (given[@options][@pieces]?) {
     comparePieces(parser, path, text, all)

@@ -14,7 +14,8 @@ A parsed program is a `Program`, the root of its tree: its `imports`
 <code><i>scheme</i>:<i>path</i></code>), around its `body`, an expression: a
 `Block` (a program `flan` runs), or a lone expression (`flan --eval`'s), or, for
 a top-level program (`fvi`'s), a `Function` of the function it emits its results
-with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
+with (`Function.EMIT_NAME`) and, if it runs against a value, that value. One may
+have a `project` too, the declaration of its project (a `Project`). A
 `Program` is not an expression. An expression is a `Class`, a `StaticRef`, a
 `Super`, a `SuperConstruct`, a `Throw`, a `Try` (each has a page in the manual),
 or one of:

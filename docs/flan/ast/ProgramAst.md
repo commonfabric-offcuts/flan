@@ -3,8 +3,8 @@ Flan AST types: `ProgramAst`
 
 ```ts
 type ProgramAst = #core.flan.ast.Program@1 {
-  imports :: ?[...ImportAst], body :: ExpressionAst, exports :: ?[...Symbol],
-  doc :: ?String
+  project :: ?{ root :: String }, imports :: ?[...ImportAst],
+  body :: ExpressionAst, exports :: ?[...Symbol], doc :: ?String
 }
 ```
 
@@ -27,6 +27,10 @@ once for all of the values. That function binds its arguments (each a `required`
 [module](../imports.md#modules) is a program too, whose body is a `Block` with
 no result at its top level, and which has `exports`.
 
+* `project`: the record of the [declaration of the program's
+  project](../imports.md#declaring-a-project). Not present if it has none, as a
+  module never does. The span of the program covers the declaration, which has
+  no span of its own.
 * `imports`: the imports, in order. Not present if there are none. No name
   is bound twice among them.
 * `body`: the body, as above.

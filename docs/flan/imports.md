@@ -36,7 +36,8 @@ passed (`f(:json)`) or declared (`fn f(:json)`). And a name alone in a record,
 
 Imports come only at the **top of a program** (a [top-level
 program](./programs.md#top-level-programs), or the statements of a block without
-its braces, as `flan` runs them), before any other statement, each ended as a
+its braces, as `flan` runs them), before any other statement but the
+[declaration of a project](#declaring-a-project), each ended as a
 statement is, by a `;` or a line break. An import anywhere else (after another
 statement, inside a block or a function, or in text which is a lone expression)
 is a syntax error. So every import is known before anything is evaluated,
@@ -46,10 +47,13 @@ an import: it names no variable, and anywhere an operand is wanted it is the
 misplaced-import error above.
 
 A source is <code><i>scheme</i>:<i>path</i></code>: the scheme, an identifier; a
-`:`; and the path, an identifier, or nothing at all for the scheme's root
-(`core:`). The three are written with nothing between them, so that a
-source with no path ends at its `:`: `import base from core:` at the end of
-a line is a whole import, and the next line a statement of its own.
+`:`; and the path, which is identifiers joined by `.` (`base`, or
+`parser.tokenizer`), or nothing at all for the scheme's root (`core:`). Any of
+the identifiers may be a reserved word. They are all written with nothing
+between them, so that a source with no path ends at its `:`: `import base from
+core:` at the end of a line is a whole import, and the next line a statement of
+its own. The schemes `project:` and `this:`, which are for [a program's own
+modules](#declaring-a-project), have no root, so a source of either has a path.
 
 Which [sources](#sources) there are, and what each binds, is up to the context
 which prepares the program. An import of a source the context does not offer, or
@@ -287,9 +291,11 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
 
 The modules so far are the system's ([system
 Flan](../../src/flan-system/README.md)), each the text of a `core:` or
-`sys:` source. A program's text is not a module: `export` in it, anywhere,
-is a syntax error. (Modules a program writes itself, in files, are to come.)
-`export` is a reserved word.
+`sys:` source. (A program's own are [to come](#declaring-a-project).) A program's
+text is not a module: `export` in it, anywhere, is a syntax error. `export` is a
+reserved word. A tool which works on modules can parse the text of one with
+[`flanCode.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse),
+of the form `@module`.
 
 The syntax errors of a module's text, each located at its `export` (or
 `=>`):
@@ -308,6 +314,52 @@ The syntax errors of a module's text, each located at its `export` (or
 $ flan
 > export const a = 1
 (entry #1):1:1: Cannot use `export` except at the top level of a module.
+```
+
+### Declaring a project
+
+A program and its own modules make a **project**. The program is to declare it,
+before its imports, and then import from its modules by their names:
+
+<pre>
+project { root: <i>string</i> }
+</pre>
+
+```scala
+project { root: ".." }
+import { Tokenizer } from project:parser.tokenizer
+```
+
+Such modules are to come. So far, a program can declare a project, which has no
+other effect, and no context offers a source of the scheme `project:`, for a
+module by its whole name, or `this:`, for a submodule of the importing module.
+
+* The declaration is the first statement of the program, after the [doc
+  comment](./doc-comments.md#doc-comments) of the file, if it has one. There is
+  at most one, and it is ended as a statement is. `project` is a [reserved
+  word](./grammar.md#reserved-words).
+* Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
+  literal, each part of which is a literal too, so nothing is evaluated to find
+  out what the project is. It has one key, `root`, whose value is a `string`: the
+  directory of the project's modules, relative to the program's file. It may
+  have no other key.
+* Only a program which [`flan`](../tools/flan.md#the-program) runs from a file can
+  declare a project, whether the file has its text or its
+  [AST](./ast/ProgramAst.md), since otherwise there is no file for the `root` to
+  be relative to. In any other program, the declaration is an error: one given
+  with `--eval`, or read from stdin; an entry of an [interactive
+  session](../tools/flan.md#interactive-session); a [top-level
+  program](./programs.md#top-level-programs), as `fvi` runs one, even from a
+  file; and one which a [vat](./vats.md) is made of.
+* A module declares no project, since it is part of the one which it is loaded
+  in.
+
+```console
+$ flan
+> project { root: "." }
+(entry #1):1:1: Cannot declare a project in an interactive session: a project's `root` is relative to the program's file, and there is none.
+> import { parse } from project:parser.tokenizer
+(entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
 ```
 
 ## The universal prelude
@@ -433,11 +485,43 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   statements.`` -- An [import](#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
   program (a lone expression). Located at the `import`.
+* ``Expected a module's name right after `<scheme>:`.`` -- An import from
+  `project:` or `this:` with no path. Located at the source.
 * `A prelude has import statements only.` -- Any other statement in the text of a
   prelude which a program gives, as the `prelude` of [`flanCode`'s
   `parse`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan).
   Located at the start of the first such statement, in the prelude's text, whose
   path is `(prelude)`.
+
+The syntax errors of the [declaration of a project](#declaring-a-project):
+
+* ``Cannot use `project` except at the top of a program, before its imports.``
+  -- A `project` after another statement, inside a block or a function, or where
+  an operand is wanted. Located at the `project`.
+* `Cannot declare a project twice.` -- Located at the second `project`.
+* <code>Cannot declare a project in <i>where</i>: <i>why</i>.</code> -- A
+  declaration in a program which cannot have one. Located at the `project`.
+  _where_ and _why_ are one of:
+  * ``a program given with `--eval` ``, `a program read from stdin`, or `an
+    interactive session`; and ``a project's `root` is relative to the program's
+    file, and there is none``.
+  * `a top-level program`, ``a program of the form `@expression` `` (as
+    `flanCode.parse()` calls it), or `a program which a vat is made of` (which is
+    no syntax error, but one of an [AST](./errors.md#flan-ast-errors)); and
+    ``only a program which `flan` runs from a file can declare one``.
+  * `a module`; and `a module is part of the project which it is loaded in`.
+* `A project's record must be a literal, with nothing in it to evaluate.` --
+  Any part of the record is not a literal. This and the rest are located at the
+  record.
+* ``Unknown key in a project's record: `<key>`.``, or ``Unknown keys in a
+  project's record: `<key>` and `<key>`.`` -- Every key other than `root`.
+* ``A project's record must have a `root`.``
+* ``A project's `root` must be a `String`; got a value of class `<class>`.``
+
+```console
+$ flan --eval 'project { root: "." }; 1'
+(program):1:1: Cannot declare a project in a program given with `--eval`: a project's `root` is relative to the program's file, and there is none.
+```
 
 ### Errors of what is imported
 

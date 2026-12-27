@@ -47,6 +47,11 @@ statement](../flan/functions.md#function-statements) is no expression). The path
 `-` means stdin. With `--eval`, _program_ is the program's text itself, and `-`
 is then just that text.
 
+A program in a file, and only such a one, may [declare its
+project](../flan/imports.md#declaring-a-project): the program and modules of its
+own, to be found from the file. It is an error in one given with `--eval` or read
+from stdin, and in an entry of an [interactive session](#interactive-session).
+
 The program's name, which locations and the AST's spans give, is the path as
 given; `(stdin)` for a program read from stdin, as `fvi` names stdin; and
 `(program)` for one given with `--eval`, as `fvi` names the program it is

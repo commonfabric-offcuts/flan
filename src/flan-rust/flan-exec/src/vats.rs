@@ -1944,6 +1944,7 @@ mod tests {
         // invoking its init function throws `UnboundVariable`, whereas without
         // `IotaPlan` (non-ownless) it would resolve to the function itself.
         let make_anon_ref_prog = || CoreProgram {
+            project: None,
             imports: Vec::new(),
             body: Box::new(CoreExpr::var_ref(FlanStringAtom::from("(anonymous)"), None)),
             exports: Vec::new(),
@@ -1962,6 +1963,7 @@ mod tests {
             );
             // Wrap `(init_fn)()` so `Vm::run_root` actually invokes the init fn.
             let call_init = CoreProgram {
+                project: None,
                 imports: Vec::new(),
                 body: Box::new(flan_ast::core_ast::CoreExpr::call_of(
                     *plain_vat.program.body,

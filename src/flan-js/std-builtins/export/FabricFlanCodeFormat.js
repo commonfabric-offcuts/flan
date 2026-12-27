@@ -43,9 +43,9 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
    * (an empty text, for one, is a program with no statements, as it is in a
    * `flan` program file). The keyword `form` says what the text is:
    * `@program` (the default), a program as a `flan` program file is, its
-   * body a `Block`;
-   * `@topLevel`, a top-level program as `fvi` runs one; or `@expression`, a
-   * program whose body is one expression. The keyword `prelude`, a string,
+   * body a `Block`; `@topLevel`, a top-level program as `fvi` runs one;
+   * `@expression`, a program whose body is one expression; or `@module`, a
+   * module. The keyword `prelude`, a string,
    * is import statements which the program is parsed after, as if it began
    * with them (see the manual's page on `vats`); the imports of them it
    * uses are its own. The keyword `itemName`, a symbol, is for `@topLevel`
@@ -91,6 +91,10 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
           return program;
         }
 
+        case 'module': {
+          return FlanParser.parseModule(source, path, {}, prelude);
+        }
+
         default: {
           return (prelude.length === 0)
             ? this.parseWhole(source, path)
@@ -133,14 +137,15 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
   static NAME = 'flanCode';
 
   /** @type {ReadonlyArray<string>} The forms `parse` takes. */
-  static #FORMS = Object.freeze(['program', 'topLevel', 'expression']);
+  static #FORMS =
+    Object.freeze(['program', 'topLevel', 'expression', 'module']);
 
   /**
    * Gets the form a `parse` is of, from its keyword arguments.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @returns {string} The form: `program` (without the keyword),
-   *   `topLevel`, or `expression`.
+   *   `topLevel`, `expression`, or `module`.
    * @throws {FlanRuntimeError} Thrown if `form` is not one of them.
    */
   static #formOf(keywords) {
@@ -153,7 +158,7 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
         'form', ['Symbol'], value.className, 'keyword');
     } else if (!FabricFlanCodeFormat.#FORMS.includes(value.string)) {
       throw FlanRuntimeError.optionWrongValue('form',
-        '`@program`, `@topLevel`, or `@expression`',
+        '`@program`, `@topLevel`, `@expression`, or `@module`',
         `\`@${value.string}\``, 'keyword');
     }
 

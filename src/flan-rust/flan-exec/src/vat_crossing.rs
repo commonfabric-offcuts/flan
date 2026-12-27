@@ -10,10 +10,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use flan_ast::NotInProject;
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
-    BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, first_use_span,
-    locating_span, program_from_value, reference_text_of, vat_program_of,
+    BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
+    first_use_span, locating_span, program_from_value, reference_text_of, vat_program_of,
 };
 use flan_util::{FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
@@ -884,15 +885,17 @@ pub(crate) fn begin_vat_make(
 
     // 2. Decode `program_val` as a `CoreProgram`.
     let given = match program_val {
-        RuntimeValue::Data(v) => program_from_value(v).map_err(|e| {
-            EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-                callee: FlanStringAtom::from("method"),
-                name: FlanStringAtom::from("make"),
-                index: BigInt::from(1),
-                expected: FlanStringAtom::from("a `Program`"),
-                why: FlanStringAtom::from(e.message),
-            }))
-        })?,
+        RuntimeValue::Data(v) => program_from_value(v)
+            .and_then(|program| check_no_project(program, NotInProject::Vat))
+            .map_err(|e| {
+                EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
+                    callee: FlanStringAtom::from("method"),
+                    name: FlanStringAtom::from("make"),
+                    index: BigInt::from(1),
+                    expected: FlanStringAtom::from("a `Program`"),
+                    why: FlanStringAtom::from(e.message),
+                }))
+            })?,
         other => {
             let why = format!(
                 "At the root: Expected a Flan AST node; got a value of class `{}`.",

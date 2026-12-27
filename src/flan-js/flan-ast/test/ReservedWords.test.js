@@ -9,6 +9,7 @@ import { Import } from '#x/Import';
 import { Intrinsics } from '#x/Intrinsics';
 import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
+import { Project } from '#x/Project';
 import { ReservedWords } from '#x/ReservedWords';
 import { Throw } from '#x/Throw';
 import { Try } from '#x/Try';
@@ -23,7 +24,8 @@ import { VarRef } from '#x/VarRef';
  */
 const KEYWORDS = [
   ...BaseValueParser.RESERVED_WORDS,
-  Import.KEYWORD, Program.EXPORT_KEYWORD, VarDef.UNUSED_KEYWORD,
+  Project.KEYWORD, Import.KEYWORD, Program.EXPORT_KEYWORD,
+  VarDef.UNUSED_KEYWORD,
   VarDef.KEYWORD, VarDef.LET_KEYWORD,
   If.KEYWORD, If.ELSE_KEYWORD,
   Block.KEYWORD, Block.BREAKER_KEYWORD,

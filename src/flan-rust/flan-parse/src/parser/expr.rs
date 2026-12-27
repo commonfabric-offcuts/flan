@@ -1669,6 +1669,7 @@ impl<'a> Parser<'a> {
                             "Cannot use `import` except at the top of a program, before its other statements.",
                         ));
                     }
+                    "project" => return Err(self.project_not_allowed(token.pos, false)),
                     "this" => {
                         if !self.this_allowed {
                             return Err(self

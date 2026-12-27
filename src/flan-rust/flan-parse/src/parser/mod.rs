@@ -23,8 +23,8 @@ use std::fmt;
 
 use flan_ast::{
     ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
-    ImportDecl, MessageName, NamespaceRefUse, PairFormKind, ParamDecl, PickleTag, Program,
-    RecordKey, RecordValue, ResultGuard, Statement, TemplateHole,
+    ImportDecl, MessageName, NamespaceRefUse, NotInProject, PairFormKind, ParamDecl, PickleTag,
+    Program, Project, RecordKey, RecordValue, ResultGuard, Statement, TemplateHole,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -44,11 +44,17 @@ use expr::{expression_ends, is_signed_start};
 /// Parsing mode selecting how top-level statements and results are interpreted.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ParseMode {
-    /// A file or stdin program (`flan <path>` / `flan -`): block without braces.
+    /// A program as a file which `flan` runs is: a block without braces.
     Program,
+    /// A program which `flan` reads from stdin (`flan -`): as `Program`, except
+    /// that it cannot declare a project.
+    Stdin,
     /// `flan --eval '<src>'`: single expression if one expression with no `;`
     /// and no `=>`, otherwise a block without braces.
     Eval,
+    /// A program of one expression (`flanCode.parse(..., form: @expression)`):
+    /// parsed as `Eval` is, for the caller to check that it's one expression.
+    Expression,
     /// Interactive REPL entry: implicit `x = expr` -> `let x = expr` for
     /// undeclared top-level names, and last expression statement promoted to
     /// an optional result.
@@ -198,10 +204,10 @@ fn parse_program_inner<'a>(
     }
 
     let (is_single_expr, statements, result) = match mode {
-        ParseMode::Program | ParseMode::Module | ParseMode::TopLevel => {
+        ParseMode::Program | ParseMode::Stdin | ParseMode::Module | ParseMode::TopLevel => {
             (false, body.statements, body.result)
         }
-        ParseMode::Eval => {
+        ParseMode::Eval | ParseMode::Expression => {
             if body.result.is_none()
                 && !body.separated
                 && body.statements.len() == 1
@@ -248,6 +254,7 @@ fn parse_program_inner<'a>(
     Ok(Program {
         path: path.map(str::to_string),
         is_single_expr,
+        project: parser.project,
         imports: parser.imports,
         exports: parser.exports,
         namespace_refs: parser.outer_namespace_refs,
@@ -540,6 +547,12 @@ enum Step {
 }
 
 enum BlockPending {
+    /// The record of a project's declaration.
+    Project {
+        keyword_pos: usize,
+        open_pos: usize,
+        saved_line_mode: LineModeState,
+    },
     Result {
         arrow_pos: usize,
         opt: bool,
@@ -1188,6 +1201,13 @@ struct Parser<'a> {
     deferred_unused_problem: Option<(usize, String)>,
     block_names: Vec<FlanStringAtom>,
     imports_open: bool,
+    /// Whether the declaration of a project may come next, if the program is one
+    /// which can declare a project.
+    project_open: bool,
+    /// The kind of program it is, if that's one which cannot declare a project.
+    not_in_project: Option<NotInProject>,
+    /// The project declared, with the span of the declaration.
+    project: Option<(Project, Span)>,
     /// Whether nothing at the program's top has been read yet (for file doc
     /// comments).
     at_program_start: bool,
@@ -1277,6 +1297,17 @@ impl<'a> Parser<'a> {
             deferred_unused_problem: None,
             block_names: Vec::new(),
             imports_open: true,
+            project_open: true,
+            not_in_project: match mode {
+                ParseMode::Program => None,
+                ParseMode::Stdin => Some(NotInProject::Stdin),
+                ParseMode::Eval => Some(NotInProject::Eval),
+                ParseMode::Expression => Some(NotInProject::Expression),
+                ParseMode::Repl => Some(NotInProject::Session),
+                ParseMode::Module => Some(NotInProject::Module),
+                ParseMode::TopLevel => Some(NotInProject::TopLevel),
+            },
+            project: None,
             at_program_start: true,
             keep_docs: options.keep_docs,
             file_doc: None,
@@ -2424,6 +2455,38 @@ mod tests {
             &ScopeBindings::new(),
             &ScopeBindings::new(),
         )
+    }
+
+    #[test]
+    fn only_a_program_of_a_file_declares_a_project() {
+        let parse = |mode| {
+            parse_program(
+                "project { root: \"..\" }\n",
+                Some("test"),
+                mode,
+                &ScopeBindings::new(),
+                &ScopeBindings::new(),
+            )
+        };
+
+        let program = parse(ParseMode::Program).expect("parses");
+        let (project, span) = program.project.expect("has a project");
+        assert_eq!(project.root, FlanStringAtom::from(".."));
+        assert_eq!((span.start, span.length), (Some(0), Some(22)));
+
+        for (mode, kind) in [
+            (ParseMode::Stdin, NotInProject::Stdin),
+            (ParseMode::Eval, NotInProject::Eval),
+            (ParseMode::Expression, NotInProject::Expression),
+            (ParseMode::Repl, NotInProject::Session),
+            (ParseMode::Module, NotInProject::Module),
+            (ParseMode::TopLevel, NotInProject::TopLevel),
+        ] {
+            let Err(error) = parse(mode) else {
+                panic!("{mode:?} takes a project");
+            };
+            assert_eq!(error.to_string(), format!("test:1:1: {}", kind.message()));
+        }
     }
 
     #[test]

@@ -539,7 +539,9 @@ true
 * **A doc comment at the top,** with a blank line after it, says what the
   file is for.
 * **[Imports](./imports.md#imports) first,** as the language requires,
-  one per source.
+  one per source. The [declaration of a
+  project](./imports.md#declaring-a-project), if the program has one, is before
+  them, on a line of its own.
 * **Import names, or a namespace, by how they read.** Import a source's
   names (`import { json } from core:dataFormats`) when the program uses a
   few of them, often; import the source as a namespace

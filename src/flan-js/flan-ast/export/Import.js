@@ -27,9 +27,11 @@ import { AstPayload } from '#p/AstPayload';
  * before anything is evaluated. Make one with {@link Import.of} or
  * {@link Import.namespaceOf}.
  *
- * A source is written `<scheme>:<path>`, the path possibly empty (a scheme
- * alone, such as `core:`, names the root of its namespace): `core:base`,
- * `core:dataFormats`, `core:`, and so on.
+ * A source is written `<scheme>:<path>`, the path being identifiers joined by
+ * `.`, or possibly empty (a scheme alone, such as `core:`, names the root of
+ * its namespace): `core:base`, `project:parser.tokenizer`, `core:`, and so on.
+ * With the schemes of a program's own modules, `project:` and `this:`, the path
+ * is never empty.
  *
  * As a value, it is the pickle
  * `core.flan.ast.Import@1 { source, namespace?, bindings? }` (see the
@@ -70,7 +72,7 @@ export class Import extends FabricPickle {
   constructor(source, bindings, span = null, namespace = null) {
     if (!Import.isSource(source)) {
       throw FlanArgError.mustBe('source',
-        'a source, `<scheme>:<path>`, each an identifier or the path empty');
+        'a source, `<scheme>:<path>` (see `Import.isSource()`)');
     } else if ((namespace !== null) && (typeof namespace !== 'string')) {
       throw FlanArgError.mustBe('namespace', 'a string, or `null`');
     } else if (!Array.isArray(bindings)
@@ -168,22 +170,42 @@ export class Import extends FabricPickle {
   static TAG = AstPayload.tag('Import');
 
   /**
+   * @type {ReadonlyArray<string>} The schemes of a program's own modules, a
+   * source of which always has a path: `project:`, for a module by its whole
+   * name, and `this:`, for a submodule of the importing one.
+   */
+  static #MODULE_SCHEMES = Object.freeze(['project', 'this']);
+
+  /**
    * @type {RegExp} A source: a scheme, an identifier, then `:`, then a
-   * path, an identifier or nothing.
+   * path, identifiers joined by `.`, or nothing.
    */
   static #SOURCE_REGEX =
-    /^[A-Za-z_$][A-Za-z0-9_$]*:(?:[A-Za-z_$][A-Za-z0-9_$]*)?$/;
+    /^[A-Za-z_$][A-Za-z0-9_$]*:(?:[A-Za-z_$][A-Za-z0-9_$]*(?:[.][A-Za-z_$][A-Za-z0-9_$]*)*)?$/;
+
+  /**
+   * Indicates whether a scheme is one of a program's own modules, a source of
+   * which always has a path: `project` or `this`.
+   *
+   * @param {string} scheme The scheme.
+   * @returns {boolean} `true` iff it is.
+   */
+  static isModuleScheme(scheme) {
+    return Import.#MODULE_SCHEMES.includes(scheme);
+  }
 
   /**
    * Indicates whether a value is a source as an import writes one:
-   * `<scheme>:<path>`, the scheme an identifier and the path an identifier or
-   * empty.
+   * `<scheme>:<path>`, the scheme an identifier and the path identifiers joined
+   * by `.`, or empty, but for the schemes which need one (see {@link
+   * #isModuleScheme}).
    *
    * @param {*} value The value.
    * @returns {boolean} `true` iff it is one.
    */
   static isSource(value) {
-    return (typeof value === 'string') && Import.#SOURCE_REGEX.test(value);
+    return (typeof value === 'string') && Import.#SOURCE_REGEX.test(value)
+      && !(value.endsWith(':') && Import.isModuleScheme(value.slice(0, -1)));
   }
 
   /**

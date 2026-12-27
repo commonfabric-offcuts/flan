@@ -4,7 +4,7 @@
 import { DataFormat, Forwarder, InputStream } from core:base
 import { oneOf, union } from core:guards
 
-const Form             = oneOf(@program, @topLevel, @expression)
+const Form             = oneOf(@program, @topLevel, @expression, @module)
 const InputOrForwarder = union(InputStream, Forwarder)
 const StringOrBlob     = union(String, Blob)
 
@@ -53,7 +53,7 @@ not a well-formed program is the error
 ---
 export final class FlanCodeFormat extends DataFormat {
   ---
-  Parses a whole text as a Flan program, of any of three forms.
+  Parses a whole text as a Flan program, of any of four forms.
 
   ```console
   $ flan
@@ -71,7 +71,9 @@ export final class FlanCodeFormat extends DataFormat {
       is the `path` of the AST's spans. By default, it is `"(text)"`.
     * form: The form of program which the text is of:
       * `@program`, the default: a program as a file which `flan` runs is. Its
-        body is a `Block`, and an empty text is a program too.
+        body is a `Block`, and an empty text is a program too. Only one of this
+        form may [declare a
+        project](../../../../../docs/flan/imports.md#declaring-a-project).
       * `@topLevel`: a [top-level
         program](../../../../../docs/flan/vats.md#top-level-programs), as
         `fvi` runs one, which writes its own results.
@@ -82,6 +84,10 @@ export final class FlanCodeFormat extends DataFormat {
         of more than one, or of none, or of one which is a declaration, an
         assignment, a function or class statement, or a `=>` statement, or which
         has a `;` after it.
+      * `@module`: a [module](../../../../../docs/flan/imports.md#modules), whose
+        definitions may be written with `export`, for a tool which works on
+        modules. The AST has the names which it exports as its `exports`. Run as
+        a program, it only defines them.
     * itemName: The name which a top-level program has for the value it is run
       against, as `fvi` has `@it`. Without it, the program is run against no
       value. It is an error with any other form.

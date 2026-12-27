@@ -420,6 +420,7 @@ went away.`;
     const stdin           = HostGrants.stdinOf(io, flush);
     const { text, name }  =
       FlanRunner.#programOf(rest[0], evaluate, io, stdin);
+    const isStdin         = !evaluate && (rest[0] === '-');
     const isAst           = FlanRunner.#AST_REGEX.test(text);
 
     // The run's one vat is made from this import resolution. Its streams
@@ -461,10 +462,14 @@ went away.`;
     try {
       if (isAst) {
         program = FlanAst.programFromValue(Fval1Parser.parseOne(text, name));
+
+        if (evaluate || isStdin) {
+          FlanAst.checkNoProject(program, evaluate ? 'eval' : 'stdin');
+        }
       } else {
         program = evaluate
           ? FlanParser.parseEvalProgram(text, name, prelude, { docs })
-          : FlanParser.parseProgram(text, name, { docs });
+          : FlanParser.parseProgram(text, name, { docs, isStdin });
       }
     } catch (e) {
       return (e instanceof FlanAstError)

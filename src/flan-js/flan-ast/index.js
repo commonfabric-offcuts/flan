@@ -24,6 +24,7 @@ export { OptionalGuard } from '#x/OptionalGuard';
 export { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 export { PlainVoids } from '#x/PlainVoids';
 export { Program } from '#x/Program';
+export { Project } from '#x/Project';
 export { ReservedWords } from '#x/ReservedWords';
 export { StaticRef } from '#x/StaticRef';
 export { Super } from '#x/Super';

@@ -8,6 +8,8 @@ use std::collections::BTreeMap;
 use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
 
+use crate::Project;
+
 use super::schema::{FieldSpec, FieldType, NodeKind, NodeSpec};
 use super::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard, CoreClass,
@@ -189,6 +191,7 @@ enum FieldValue<'a> {
     Child(NodeRef<'a>),
     ChildArray(Vec<NodeRef<'a>>),
     SymbolArray(&'a [FlanStringAtom]),
+    Project(&'a Project),
     ImportBindings(&'a [CoreImportBinding]),
     MessageKeywords(&'a [(FlanStringAtom, CoreExpr)]),
 }
@@ -323,6 +326,10 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::OptionalGuard(n), "guard") => FieldValue::Child(NodeRef::VarRef(&n.guard)),
 
         // Program
+        (NodeRef::Program(n), "project") => match &n.project {
+            Some(project) => FieldValue::Project(project),
+            None => FieldValue::Absent,
+        },
         (NodeRef::Program(n), "imports") => {
             opt_children(n.imports.iter().map(NodeRef::Import).collect())
         }
@@ -635,6 +642,13 @@ fn serialize_ref(
                         });
                         current = Some(first);
                     }
+                }
+                FieldValue::Project(project) => {
+                    debug_assert_eq!(field.field_type, FieldType::Project);
+                    record.insert(
+                        FlanStringAtom::from(field.name),
+                        Value::Record(project.to_record()),
+                    );
                 }
                 FieldValue::SymbolArray(syms) => {
                     debug_assert_eq!(field.field_type, FieldType::SymbolArray);

@@ -71,6 +71,7 @@ The specification is in these pages, in this order:
   * [Sources](./imports.md#sources)
   * [Namespace imports](./imports.md#namespace-imports)
   * [Modules](./imports.md#modules)
+  * [Declaring a project](./imports.md#declaring-a-project)
   * [The universal prelude](./imports.md#the-universal-prelude)
   * [The command-line prelude](./imports.md#the-command-line-prelude)
 * [Declarations and assignments](./declarations.md)

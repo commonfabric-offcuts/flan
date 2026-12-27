@@ -28,8 +28,8 @@ export class ReservedWords {
   static WORDS = Object.freeze([
     'true', 'false', 'null', 'undefined', 'infinity', 'nan', 'void', 'hole',
     'delete',
-    'import', 'export', 'unused', 'const', 'let', 'if', 'else', 'block',
-    'breaker', 'while', 'break', 'continue', 'fn', 'return',
+    'project', 'import', 'export', 'unused', 'const', 'let', 'if', 'else',
+    'block', 'breaker', 'while', 'break', 'continue', 'fn', 'return',
     'try', 'catch', 'finally', 'throw',
     'new', 'class', 'final', 'public', 'static', 'this', 'extends', 'super',
     'as', 'instanceof'

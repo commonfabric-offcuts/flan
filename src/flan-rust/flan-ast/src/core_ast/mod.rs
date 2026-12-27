@@ -10,10 +10,13 @@ use std::mem;
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span};
 
+use crate::Project;
+
 pub use from_value::{
     AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, format_ast_path,
-    free_vars_of_core_expr, is_import_source, is_universal_prelude_name, read_expr_structure,
-    read_node_structure, read_program_structure, universal_prelude_imports_of_used,
+    free_vars_of_core_expr, is_import_source, is_module_scheme, is_universal_prelude_name,
+    read_expr_structure, read_node_structure, read_program_structure,
+    universal_prelude_imports_of_used,
 };
 pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, Want};
 pub use to_value::{
@@ -455,6 +458,8 @@ pub struct CoreVoidWrangler {
 /// `core.flan.ast.Program@1`.
 #[derive(Clone, Debug)]
 pub struct CoreProgram {
+    /// The project which the program declares, or `None`.
+    pub project: Option<Project>,
     /// Ordered imports (prelude imports used by the program, then written imports).
     pub imports: Vec<CoreImport>,
     /// Root body expression (`Block`, `Function` for top-level programs, or lone expression).
@@ -1192,6 +1197,7 @@ mod tests {
                     }));
                 }
                 let prog = CoreProgram {
+                    project: None,
                     imports: Vec::new(),
                     body: Box::new(CoreExpr::Block(Box::new(CoreBlock {
                         breaker_name: None,

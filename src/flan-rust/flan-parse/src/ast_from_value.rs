@@ -5,6 +5,7 @@
 //! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`) and iterative
 //! AST-path resolution on error.
 
+use flan_ast::NotInProject;
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
@@ -49,6 +50,16 @@ pub fn program_from_value(value: &Value) -> Result<CoreProgram, AstError> {
     match node {
         CoreNode::Program(p) => Ok(*p),
         _ => unreachable!(),
+    }
+}
+
+/// Checks that a program of a kind which cannot declare a project has no
+/// declaration of one (`FlanAst.checkNoProject`), and gives the program.
+pub fn check_no_project(program: CoreProgram, kind: NotInProject) -> Result<CoreProgram, AstError> {
+    if program.project.is_some() {
+        Err(AstError::with_path_text("`project`", kind.message()))
+    } else {
+        Ok(program)
     }
 }
 
@@ -638,6 +649,7 @@ mod tests {
                     }));
                 }
                 let prog = CoreProgram {
+                    project: None,
                     imports: Vec::new(),
                     body: Box::new(expr),
                     exports: Vec::new(),

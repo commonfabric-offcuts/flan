@@ -114,6 +114,8 @@ pub enum FieldType {
     /// An `Array` of `Symbol`s (`Program.exports`, `Class.finalMethodNames`,
     /// `Class.staticFinalMethodNames`), omitted if empty.
     SymbolArray,
+    /// The record of a project's declaration (`Program.project`).
+    Project,
     /// An `Array` of `{ key: Symbol, name: Symbol }` records (`Import.bindings`).
     ImportBindings,
     /// Flat alternating `[Symbol, Expression, ...]` pairs (`Message.keywords`),
@@ -387,6 +389,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: false,
         null_payload: false,
         fields: &[
+            opt("project", FieldType::Project),
             opt("imports", FieldType::ChildArray(Want::Import)),
             req("body", FieldType::Child(Want::Expression)),
             opt("exports", FieldType::SymbolArray),

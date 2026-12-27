@@ -17,7 +17,8 @@ which is not there is an error when the program is prepared, before anything is
 evaluated.
 
 * `source`: the source, <code><i>scheme</i>:<i>path</i></code>: the
-  scheme, an identifier; a `:`; and the path, an identifier or nothing.
+  scheme, an identifier; a `:`; and the path, which is identifiers joined by
+  `.`, or nothing, as [imports](../imports.md#imports) states.
 * `namespace`: the namespace's name, for a namespace import
   (<code>import <i>namespace</i> from <i>source</i></code>). Not present for an
   import of names.

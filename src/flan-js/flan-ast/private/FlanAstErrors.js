@@ -168,6 +168,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * A `Program`'s `project` whose record has a problem, or which the program
+   * cannot have.
+   *
+   * @param {string} path Where: the field.
+   * @param {string} message The message, as `Project` composes it.
+   * @returns {FlanAstError} The error.
+   */
+  static project(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
    * A reference to `class` (the target of `class.<name>`), in a `Program`'s
    * body, outside every class, where there is no class for it to refer to.
    *

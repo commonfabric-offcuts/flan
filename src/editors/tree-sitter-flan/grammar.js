@@ -43,6 +43,7 @@ const RESERVED_WORDS = [
   'hole',
   'delete',
   // Statements and keyword forms
+  'project',
   'import',
   'export',
   'unused',
@@ -129,6 +130,7 @@ module.exports = grammar({
     source_file: $ => repeat($._top_statement),
 
     _top_statement: $ => choice(
+      $.project_statement,
       $.import_statement,
       $.export_statement,
       $._statement,
@@ -136,8 +138,14 @@ module.exports = grammar({
     ),
 
     //
-    // Imports and exports
+    // The project, imports, and exports
     //
+
+    project_statement: $ => seq(
+      'project',
+      field('record', $.record_literal),
+      $._semicolon,
+    ),
 
     import_statement: $ => seq(
       'import',
@@ -169,7 +177,10 @@ module.exports = grammar({
       token.immediate(':'),
       optional(field(
         'path',
-        alias(token.immediate(/[a-zA-Z_][a-zA-Z0-9_]*/), $.module_path),
+        alias(
+          token.immediate(/[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*/),
+          $.module_path,
+        ),
       )),
     ),
 
