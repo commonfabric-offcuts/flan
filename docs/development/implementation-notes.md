@@ -28,10 +28,13 @@ members its class defines. It is on purpose that the model's names are the ones
 which have to be mapped: the implementation's names appear all over the code,
 while the model's are mapped in that one place.
 
-The Rust implementation, as it grows its value model, takes the same design:
-an explicit value type with a variant per type and one table of methods per
-type, rather than host types passed around, and the same split between the
-model protocol and the implementation's own API.
+The Rust implementation has explicit value types too, rather than host types
+passed around: `Value` (in `flan-data-model`), with a variant per type of data,
+and `RuntimeValue` (in `flan-exec`), which has the objects as well. A method
+from the manual is not a member there. The evaluator's functions for the
+built-in methods (such as `builtin_method()`, in `methods.rs` of `flan-exec`)
+match on the value and on the method's name. So there too, Flan's methods are
+separate from the implementation's own API.
 
 In the JS implementation (`src/flan-js/data-model/`, the `@this/data-model` package) the base is
 `BaseFabricValue`. There is one complication: the base class's methods yield
@@ -627,12 +630,12 @@ their `captures` array without copying it:
 #### Breakers
 
 When `TailBreaks` and `BreakPaths` determine that a block's breaker needs no
-runtime `FabricBreaker` object (`makesBreaker` is `false`), no local slot is
-allocated and `BreakerExec` evaluates the body directly. When a `FabricBreaker`
-is needed (for example, when a closure captures a named `break`, or a program
-uses `breaker k`), `BreakerExec` writes the fresh `FabricBreaker` into its
-assigned local slot in `frame.locals`, and any nested closure that refers to
-the breaker captures that immutable reference into its flat `captures` array.
+runtime `FabricBreaker` object, no local slot is allocated and `BreakerExec`
+evaluates the body directly. When a `FabricBreaker` is needed (for example, when
+a closure captures a named `break`, or a program uses `breaker k`),
+`BreakerExec` writes the fresh `FabricBreaker` into its assigned local slot in
+`frame.locals`, and any nested closure that refers to the breaker captures that
+immutable reference into its flat `captures` array.
 
 #### Modules and vats' environments
 
@@ -1070,8 +1073,7 @@ In JS:
   on the order in which modules load. A new built-in class, or a new export of a
   `core:` source, goes into the list, and a unit test compares the list with
   what the sources export. The Rust has the same list
-  (`flan-exec/src/system_iotas.rs`), which has names in it that the Rust does
-  not support yet.
+  (`flan-exec/src/system_iotas.rs`).
 * **What every vat shares** is identified by `FabricIota#isShared`, and not by
   its number, since a vat has things of its own whose numbers are of the same
   kind: a function which a `core:` source written in Flan exports, and a
@@ -1305,12 +1307,11 @@ before hashing. `Sha256.digest()` stays synchronous either way.
 The text of every language-level error (syntax, AST, and access) is specified in the
 manual, `docs/flan/errors.md`, down to the character, including where a
 syntax error is located. The conformance suite checks the texts: the cases whose
-commands must fail state the expected message on stderr, and `error` access
-lines state it for a runtime error. So another implementation copies the catalog
-rather than inventing its own wording, and its error classes report stable names
-(`FlanError`, `FlanSyntaxError`, `FlanAstError`,
-`FlanRuntimeError` in JS, where
-each class holds its name as a literal so that bundling cannot change it).
+commands must fail state the expected message on stderr. So another
+implementation copies the catalog rather than inventing its own wording, and its
+error classes report stable names (`FlanError`, `FlanSyntaxError`,
+`FlanAstError`, `FlanRuntimeError` in JS, where each class holds its name as a
+literal so that bundling cannot change it).
 
 A runtime error's message describes the operation that failed in the
 desugared program, such as a method argument which produces `void`, rather than
