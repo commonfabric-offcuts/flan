@@ -16,9 +16,9 @@ import { Vat } from '#x/Vat';
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
  *   PreparedExpression
  */
+/** @typedef {import('@this/flan-ast').ModuleForm} ModuleForm */
 /**
- * @typedef {{ text: string, form: import('@this/flan-ast').ModuleForm }}
- *   ModuleText
+ * @typedef {{ text: string, form: ModuleForm, why?: undefined }} ModuleText
  * The text of a module, and how it is read: as the module's own text, or as its
  * AST, in FVAL1.
  */
@@ -27,19 +27,21 @@ import { Vat } from '#x/Vat';
  *   (ModuleText|{ why: string }) }} ModuleTexts
  * Where the texts of a project's modules come from, which is all that anything
  * here knows of it: files, say, or a bundle. A module is named by its whole
- * name without the scheme, such as `parser.tokenizer`. `find()` gives a module's
- * text, or if it can't, why, as the end of a sentence, with its period: that
- * there is no such module, or more than one, or that its text cannot be read. For
- * text which is not well-formed UTF-8, it throws a `FlanSyntaxError`, located in
- * the `path` which it is given, by which every location in the module names it.
+ * name without the scheme, such as `parser.tokenizer`. `find()` gives a
+ * module's text, or if it can't, why, as the end of a sentence, with its
+ * period: that there is no such module, or more than one, or that its text
+ * cannot be read. For text which is not well-formed UTF-8, it throws a
+ * `FlanSyntaxError`, located in the `path` which it is given, by which every
+ * location in the module names it.
  */
 /**
- * @typedef {{ texts: ModuleTexts, name: ?string, whyNoName: ?string }}
- *   ProgramProject
- * The project of a program: where the texts of its modules come from; and the
- * program's own name in the project, without the scheme, of which the modules
- * that it imports by `this:` are submodules, or if it has none, `null` and why,
- * as the end of a sentence.
+ * @typedef {{ texts: ModuleTexts, name: ?string, directory: ?string,
+ *   whyNoDirectory: ?string }} ProgramProject
+ * The project of a program: where the texts of its modules come from; the
+ * program's own name in the project, without the scheme, or `null` for none,
+ * which nothing may import; and the name of its directory, which begins that of
+ * each module which it imports by `this:`, `''` for the root of the project, or
+ * if it has none, `null` and why, as the end of a sentence.
  */
 /**
  * @typedef {{ name: string, module: string, key: string }} ModuleBinding
@@ -275,7 +277,7 @@ export class ProgramModules {
     const path      = ProgramModules.pathOf(name);
     const found     = texts.find(name, path);
 
-    if ('why' in found) {
+    if (found.why !== undefined) {
       throw ProgramModules.#cannotImport(importer, node, found.why, path);
     }
 
@@ -312,7 +314,7 @@ export class ProgramModules {
    * @param {Import} node The import.
    * @returns {string} The name, without the scheme.
    * @throws {FlanRuntimeError} Thrown if there is no project, or the importing
-   *   program has no name in it for a submodule's to begin with.
+   *   program's directory has no name in it for the module's to begin with.
    */
   #wholeNameOf(importer, node) {
     const [scheme, path] = node.source.split(':');
@@ -323,13 +325,20 @@ export class ProgramModules {
           + 'in `project { root: "." }`.');
     } else if (scheme === ProgramModules.#PROJECT_SCHEME) {
       return path;
-    } else if (importer.name === null) {
-      throw ProgramModules.#cannotImport(importer, node,
-        `the program has no name in its project, as ${
-          this.#project.whyNoName}.`);
     }
 
-    return `${importer.name}.${path}`;
+    // A module is imported by `this:` from beside the importer.
+    const directory = importer.isModule
+      ? /** @type {string} */ (importer.name).split('.').slice(0, -1).join('.')
+      : this.#project.directory;
+
+    if (directory === null) {
+      throw ProgramModules.#cannotImport(importer, node,
+        `the program's directory has no name in its project, as ${
+          this.#project.whyNoDirectory}.`);
+    }
+
+    return (directory === '') ? path : `${directory}.${path}`;
   }
 
   //

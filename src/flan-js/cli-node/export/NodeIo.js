@@ -134,8 +134,8 @@ export class NodeIo {
    * something which can be opened.
    *
    * @param {string} path The path.
-   * @throws {FlanRuntimeError} Thrown if there isn't, or if the host can't tell,
-   *   as {@link #openSource} throws.
+   * @throws {FlanRuntimeError} Thrown if there isn't, or if the host can't
+   *   tell, as {@link #openSource} throws.
    */
   checkSource(path) {
     try {

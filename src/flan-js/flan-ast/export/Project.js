@@ -22,11 +22,12 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * A program's declaration of its project, per the manual's page on imports:
- * `project { root: "<directory>", suffixes: { "<suffix>": @<form> } }`, before
- * its imports, the `suffixes` optional. Its record is a
- * literal, so that nothing is evaluated to find out what the project is. As a
- * value, in a `Program`'s field `project`, it is that record.
+ * A program's declaration of its project, per the manual's page on imports,
+ * `project { root: "<directory>", suffixes: <record> }`, before its imports.
+ * The `suffixes` are optional: the form of a module's file (see
+ * {@link ModuleForm}), as a symbol, by the file's suffix. The record of a
+ * declaration is a literal, so that nothing is evaluated to find out what the
+ * project is. As a value, in a `Program`'s field `project`, it is that record.
  */
 export class Project {
   /** @type {string} The root. */
@@ -68,8 +69,8 @@ export class Project {
   }
 
   /**
-   * @returns {ReadonlyMap<string, ModuleForm>} How a file of each suffix which a
-   * module's may have is read, in the order of a record's keys.
+   * @returns {ReadonlyMap<string, ModuleForm>} How a file of each suffix which
+   * a module's may have is read, in the order of a record's keys.
    */
   get suffixes() {
     return this.#suffixes ?? Project.#DEFAULT_SUFFIXES;
@@ -125,13 +126,6 @@ export class Project {
   static #DEFAULT_SUFFIXES = new Map([['.flan', 'flanCode']]);
 
   /**
-   * @type {string} Why a program with no file cannot declare a project, for the
-   * end of a message.
-   */
-  static #NO_FILE = 'a project\'s `root` is relative to the program\'s file, '
-    + 'and there is none';
-
-  /**
    * @type {string} Which programs can declare a project, for the end of a
    * message.
    */
@@ -145,15 +139,15 @@ export class Project {
    */
   static #NOT_ALLOWED = new Map([
     ['eval',
-      `a program given with \`--eval\`: ${Project.#NO_FILE}`],
+      `a program given with \`--eval\`: ${Project.#ONLY_FILES}`],
     ['expression',
       `a program of the form \`@expression\`: ${Project.#ONLY_FILES}`],
     ['module',
       'a module: a module is part of the project which it is loaded in'],
     ['session',
-      `an interactive session: ${Project.#NO_FILE}`],
+      `an interactive session: ${Project.#ONLY_FILES}`],
     ['stdin',
-      `a program read from stdin: ${Project.#NO_FILE}`],
+      `a program read from stdin: ${Project.#ONLY_FILES}`],
     ['topLevel',
       `a top-level program: ${Project.#ONLY_FILES}`],
     ['vat',

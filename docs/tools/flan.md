@@ -93,23 +93,28 @@ whether the case of a name is that of the file's, or whether there is a symbolic
 link on the way. The file is read as UTF-8, and has the module's text or its
 AST, as its suffix says.
 
-The program has a **name in its project** too, so that it can import submodules
-of its own by [`this:`](../flan/imports.md#the-names-of-modules). The name is
-made of the path of its file from the `root`, without the file's suffix: the
-program above is `tools.gen`, and there, `this:x` is `project:tools.gen.x`,
-which is `tools/../tools/gen/x.flan`. The suffix is one of the project's, the
-longest which the file's name ends with. This goes by the
-text of the two paths, made absolute by the current directory, so it does not
-depend on which directory that is. (An absolute `root` which goes by way of a
-symbolic link may not match, then, where the program's path does not.) A program
-has no name if its file is not below the `root`, if the name of the file has a
-`.` in it but none of the project's suffixes (`tool.txt`), or if a part of the
-path is not an [identifier](../flan/values.md) (`my-tool.flan`). Then an import
-by `this:` is an error in it, and it can still import by `project:`. No module
-has the program's name: an import of that one is an error. The program's file is
-the one which `flan` is given, so it does not matter if there is another of the
-same name with another of the suffixes. Nor does its suffix say how the program
-is read: that is [as it is for any program](#running-an-ast).
+The program can import a module from beside its own file too, by
+[`this:`](../flan/imports.md#the-names-of-modules). The name of such a module
+begins with that of the **directory** of the program's file, which is the path
+of the directory from the `root`, with a `.` in place of each `/`. In the
+program above, that is `tools`, so `this:x` is `project:tools.x`, which is
+`tools/../tools/x.flan`. In a program whose file is in the `root` itself,
+`this:x` is `project:x`. The name of the file does not matter here, so the file
+may be `my-tool.flan`. All of this goes by the text of the two paths, made
+absolute by the current directory, so it does not depend on which directory that
+is. (An absolute `root` which goes by way of a symbolic link may not match,
+then, where the program's path does not.) An import by `this:` is an error if
+the program's file is not below the `root`, or if a part of the path of its
+directory is not an [identifier](../flan/values.md) (`my-tools/gen.flan`). The
+program can still import by `project:`.
+
+The program is not a module, so nothing can import from it. If the name of its
+file ends with one of the project's suffixes, then without that (the longest, if
+there are several), it is the name which a module in the file would have:
+`tools.gen` above. An import of that one is an error. The program's file is the
+one which `flan` is given, so it does not matter if there is another of the same
+name with another of the suffixes. Nor does its suffix say how the program is
+read: that is [as it is for any program](#running-an-ast).
 
 `--debug-ast` parses only the program, and loads none of its modules.
 

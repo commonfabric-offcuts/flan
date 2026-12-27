@@ -76,8 +76,8 @@ export class ModuleGenerator extends BaseGenerator {
 
   /** @type {ReadonlyArray<string>} The names of the modules there may be. */
   static #NAMES = Object.freeze([
-    'a', 'a.b', 'a.b.c', 'b', 'c', 'if.class', 'lib.a', 'lib.b', 'tools.gen.x',
-    'tools.gen.x.y', 'p.x'
+    'a', 'a.b', 'a.c', 'a.b.c', 'b', 'c', 'if.class', 'lib.a', 'lib.b',
+    'tools.x', 'tools.y', 'tools.x.y', 'p.x'
   ]);
 
   /** @type {ReadonlyArray<string>} The paths there may be for the program. */
@@ -158,7 +158,8 @@ export class ModuleGenerator extends BaseGenerator {
     'import { nope } from core:base; nope', 'import { x } from sys:options; x',
     'import { x } from cap:; x', 'import { x } from project:; x',
     'import { x } from project:not.there; x', 'import n from this:nope; n.x',
-    'import { v } from this:a; v', 'import n from core:dataFormats; n.nope',
+    'import { v } from this:a; v', 'import { v } from project:p; v',
+    'import { v } from this:gen; v', 'import { v } from project:tools.gen; v', 'import n from core:dataFormats; n.nope',
     'import { v: value } from project:a; value',
     'import { v: value, nope } from project:a; [value, nope]',
     'import n from project:b; n.nope()', 'import { v: w } from project:lib; w',
@@ -169,17 +170,19 @@ export class ModuleGenerator extends BaseGenerator {
    * Makes an import from a module, and the names by which its exports are used.
    *
    * @param {GeneratorRandom} random The random source.
-   * @param {?string} importer The name of what imports it, or `null` for none.
+   * @param {?string} directory The name of the directory of what imports it,
+   *   `''` for the root, or `null` for none.
    * @param {string} name The module's.
    * @param {number} index Which import it is, for its names to differ.
    * @returns {{ statement: string, uses: Array<string> }} The import, and an
    *   expression for each of the module's exports `v`, `f`, `C`, and `boom`,
    *   some of which may be left out.
    */
-  static #importOf(random, importer, name, index) {
-    const isSub  = (importer !== null) && name.startsWith(`${importer}.`);
-    const source = (isSub && random.chance(0.7))
-      ? `this:${name.slice(importer.length + 1)}`
+  static #importOf(random, directory, name, index) {
+    const start  = (directory === '') ? '' : `${directory}.`;
+    const isNear = (directory !== null) && name.startsWith(start);
+    const source = (isNear && random.chance(0.5))
+      ? `this:${name.slice(start.length)}`
       : `project:${name}`;
 
     if (random.chance(0.4)) {
@@ -204,14 +207,15 @@ export class ModuleGenerator extends BaseGenerator {
    * import.
    *
    * @param {GeneratorRandom} random The random source.
-   * @param {?string} importer Its name, or `null` for none.
+   * @param {?string} directory The name of its directory, `''` for the root, or
+   *   `null` for none.
    * @param {ReadonlyArray<string>} names The modules it may import from.
    * @returns {{ statements: Array<string>, uses: Array<string> }} The imports,
    *   and the uses.
    */
-  static #importsOf(random, importer, names) {
+  static #importsOf(random, directory, names) {
     const parts = names.filter(() => random.chance(0.5)).map(
-      (name, i) => ModuleGenerator.#importOf(random, importer, name, i));
+      (name, i) => ModuleGenerator.#importOf(random, directory, name, i));
 
     return {
       statements: parts.map(({ statement }) => statement),
@@ -230,7 +234,8 @@ export class ModuleGenerator extends BaseGenerator {
    */
   static #moduleText(random, name, names) {
     const { statements, uses } =
-      ModuleGenerator.#importsOf(random, name, names);
+      ModuleGenerator.#importsOf(
+        random, name.split('.').slice(0, -1).join('.'), names);
     const parts = [
       `export const v = [${uses.join(', ')}]`,
       random.pick([
@@ -285,24 +290,18 @@ export class ModuleGenerator extends BaseGenerator {
   }
 
   /**
-   * Gets the name of the program in its project.
+   * Gets the name in its project of the program's directory.
    *
    * @param {string} path The program's path.
    * @param {string} root The root which it declares.
-   * @param {?ReadonlyMap<string, string>} suffixes The suffixes which it
-   *   declares, or `null` for none.
-   * @returns {?string} The name, or `null` if it has none.
+   * @returns {?string} The name, `''` for the root, or `null` if it has none.
    */
-  static #programNameOf(path, root, suffixes) {
-    if (root.includes('lib') || path.includes('my-p')
-        || ![...(suffixes ?? new Map([['.flan', '']])).keys()]
-          .some((suffix) => path.endsWith(suffix))) {
+  static #directoryOf(path, root) {
+    if (root.includes('lib')) {
       return null;
-    } else if (path === 'p.flan') {
-      return 'p';
     }
 
-    return (root === '.') ? 'gen' : 'tools.gen';
+    return ((path === 'p.flan') || (root === '.')) ? '' : 'tools';
   }
 
   /**
@@ -317,7 +316,7 @@ export class ModuleGenerator extends BaseGenerator {
    * @returns {string} The text.
    */
   static #programText(random, library, { path, root, suffixes }, names) {
-    const own = ModuleGenerator.#programNameOf(path, root, suffixes);
+    const own = ModuleGenerator.#directoryOf(path, root);
     const { statements, uses } =
       ModuleGenerator.#importsOf(random, own, names);
     const calls = uses.map((use) => random.pick([

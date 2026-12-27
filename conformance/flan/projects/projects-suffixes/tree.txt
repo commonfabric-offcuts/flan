@@ -1,5 +1,0 @@
-# Puts the case's files into the directory "$1", for `bash`.
-mkdir -p "$1/shapes" "$1/main"
-cp main.flan shapes.flan numbers.fval1 "$1"
-cp sub.txt "$1/shapes/sub.flan"
-cp halves.txt "$1/main/halves.flan"

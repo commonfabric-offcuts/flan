@@ -2,4 +2,4 @@ project { root: "." }
 
 import { help } from this:helper
 
-help()
+debugger.inspectTo(help(), stdout)

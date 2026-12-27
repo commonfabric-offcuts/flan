@@ -11,12 +11,12 @@ import { FlanText, IdentifierUtil, MessageText } from '@this/text-syntax';
  * `ProgramModules` of `@this/flan-exec` takes one. The module
  * `parser.tokenizer` is the file `<root>/parser/tokenizer<suffix>`, for one of
  * the project's suffixes, and just one of those files may be there. A path is
- * what the `root` and the program's own path as given make of it, for the host to
- * open as it is.
+ * what the `root` and the program's own path as given make of it, for the host
+ * to open as it is.
  *
- * The program's own name in the project is worked out from the text of the
- * paths alone, made absolute by the current directory, so that it does not
- * depend on which directory that is.
+ * The names in the project of the program and of its directory are worked out
+ * from the text of the paths alone, made absolute by the current directory, so
+ * that they do not depend on which directory that is.
  */
 export class ProjectFiles {
   /** @type {object} The I/O environment (see `FlanCmd.run()`). */
@@ -34,8 +34,14 @@ export class ProjectFiles {
   /** @type {?string} The program's name in the project, or `null` for none. */
   #name;
 
-  /** @type {?string} Why it has none, or `null` if it has one. */
-  #whyNoName;
+  /**
+   * @type {?string} The name in the project of the program's directory, `''`
+   * for the root, or `null` for none.
+   */
+  #directory;
+
+  /** @type {?string} Why its directory has none, or `null` if it has one. */
+  #whyNoDirectory;
 
   /**
    * Constructs an instance.
@@ -59,20 +65,41 @@ export class ProjectFiles {
     const roots = this.#partsOf(rootPath);
     const parts = file.slice(roots.length);
 
-    const isBelow = (parts.length !== 0)
-      && roots.every((part, i) => part === file[i]);
-    const { name = null, why = null } = isBelow
-      ? ProjectFiles.#nameOf(parts, suffixes)
-      : { why: 'its file is not below the `root`' };
+    const last  = parts.pop();
 
-    this.#name      = name;
-    this.#whyNoName = why;
+    this.#name           = null;
+    this.#directory      = null;
+    this.#whyNoDirectory = null;
+
+    if ((last === undefined) || roots.some((part, i) => part !== file[i])) {
+      this.#whyNoDirectory = 'its file is not below the `root`';
+    } else if (!parts.every((n) => IdentifierUtil.isIdentifier(n))) {
+      this.#whyNoDirectory = 'its path from the `root`, '
+        + `\`${MessageText.visibleOf(parts.join('/'))}\`, is not one of `
+        + 'identifiers';
+    } else {
+      const stem = ProjectFiles.#stemOf(last, suffixes);
+
+      this.#directory = parts.join('.');
+      this.#name      = IdentifierUtil.isIdentifier(stem)
+        ? [...parts, stem].join('.')
+        : null;
+    }
+
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {?string} The name in the project of the program's directory, `''`
+   * for the root, or `null` for none.
+   */
+  get directory() {
+    return this.#directory;
+  }
 
   /** @returns {?string} The program's name in the project, or `null`. */
   get name() {
@@ -84,9 +111,12 @@ export class ProjectFiles {
     return this;
   }
 
-  /** @returns {?string} Why the program has no name, or `null` if it has. */
-  get whyNoName() {
-    return this.#whyNoName;
+  /**
+   * @returns {?string} Why the program's directory has no name in the project,
+   * or `null` if it has.
+   */
+  get whyNoDirectory() {
+    return this.#whyNoDirectory;
   }
 
   /**
@@ -95,8 +125,9 @@ export class ProjectFiles {
    * @param {string} name The module's whole name, without the scheme.
    * @param {string} source The name of its text, for the location of an error
    *   in it.
-   * @returns {{ text: string, form: ModuleForm }|{ why: string }} The text, and
-   *   how it is read, or why there is none, as the end of a sentence.
+   * @returns {{ text: string, form: ModuleForm, why?: undefined }|
+   *   { why: string }} The text, and how it is read, or why there is none, as
+   *   the end of a sentence.
    * @throws {import('@this/error').FlanSyntaxError} Thrown if the text is not
    *   UTF-8.
    */
@@ -197,40 +228,33 @@ export class ProjectFiles {
   static #ILLEGAL_PATH_CODE = 'EILSEQ';
 
   /**
-   * Gets the program's name in its project, from the names in the path of its
-   * file, from the `root`. One of the project's suffixes is taken off the last,
-   * the longest which it ends with; or nothing, if it has no `.`.
+   * Gets what is wrong with a `root`, if anything: it must not be empty.
    *
-   * @param {ReadonlyArray<string>} parts The names in the path, at least one.
-   * @param {ReadonlyMap<string, ModuleForm>} suffixes The suffixes.
-   * @returns {{ name: string }|{ why: string }} The name, or why it has none,
-   *   as the end of a sentence.
+   * @param {string} root The `root`.
+   * @returns {?string} The message, or `null` if nothing is.
    */
-  static #nameOf(parts, suffixes) {
-    const last   = /** @type {string} */ (parts.at(-1));
-    const suffix = !last.includes('.')
+  static rootProblemOf(root) {
+    return (root === '')
+      ? 'A project\'s `root` must not be empty; write `.` for the directory of '
+        + 'the program\'s file.'
+      : null;
+  }
+
+  /**
+   * Gets the name of a file without the suffix by which it could be a module's:
+   * the longest of the project's which it ends with.
+   *
+   * @param {string} name The name.
+   * @param {ReadonlyMap<string, ModuleForm>} suffixes The project's suffixes.
+   * @returns {string} The name without it, or `''` if it ends with none.
+   */
+  static #stemOf(name, suffixes) {
+    const lengths = [...suffixes.keys()]
+      .filter((suffix) => name.endsWith(suffix)).map(({ length }) => length);
+
+    return (lengths.length === 0)
       ? ''
-      : [...suffixes.keys()].filter((s) => last.endsWith(s))
-        .sort((a, b) => b.length - a.length)[0];
-
-    if (suffix === undefined) {
-      return {
-        why: `the name of its file, \`${MessageText.visibleOf(last)}\`, ends `
-          + 'with none of the project\'s suffixes'
-      };
-    }
-
-    const names = [
-      ...parts.slice(0, -1), last.slice(0, last.length - suffix.length)
-    ];
-
-    return names.every((n) => IdentifierUtil.isIdentifier(n))
-      ? { name: names.join('.') }
-      : {
-        why: 'its path from the `root`, '
-          + `\`${MessageText.visibleOf(parts.join('/'))}\`, is not one of `
-          + 'identifiers'
-      };
+      : name.slice(0, name.length - Math.max(...lengths));
   }
 
   /**
@@ -277,19 +301,6 @@ export class ProjectFiles {
 
       throw FlanRuntimeError.cannotOpenFile(code);
     }
-  }
-
-  /**
-   * Gets what is wrong with a `root`, if anything: it must not be empty.
-   *
-   * @param {string} root The `root`.
-   * @returns {?string} The message, or `null` if nothing is.
-   */
-  static rootProblemOf(root) {
-    return (root === '')
-      ? 'A project\'s `root` must not be empty; write `.` for the directory of '
-        + 'the program\'s file.'
-      : null;
   }
 
   /**

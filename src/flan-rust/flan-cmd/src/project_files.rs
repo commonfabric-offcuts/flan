@@ -46,11 +46,11 @@ impl ProjectHost for ProjectFiles {
             FlanString::from(&self.program_path[..directory_end]).join(root)
         };
         let suffixes = declared.suffixes();
-        // The program's name doesn't depend on which directory is the current one.
+        // The program's names don't depend on which directory is the current one.
         let current = std::env::current_dir()
             .map(|path| path.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let name = program_name(
+        let (name, directory) = program_names(
             &names_in(&current, &FlanString::from(self.program_path.as_str())),
             &names_in(&current, &root_path),
             &suffixes,
@@ -63,6 +63,7 @@ impl ProjectHost for ProjectFiles {
                 suffixes,
             }),
             name,
+            directory,
         })
     }
 }
@@ -98,52 +99,56 @@ fn names_in(current: &str, path: &FlanString) -> Vec<FlanStringAtom> {
     result
 }
 
-/// Gets the program's name in its project, from the names in the paths of its file
-/// and of the root, or why it has none, as the end of a sentence. One of the
-/// project's suffixes is taken off the name of the file, the longest which it ends
-/// with; or nothing, if it has no `.`.
-fn program_name(
+/// Gets the names in the project of the program, if it has one, and of its
+/// directory, or why that has none, as the end of a sentence; from the names in
+/// the paths of its file and of the root. The program's name is without the
+/// longest of the project's suffixes which that of its file ends with, and it has
+/// none if there is no such suffix.
+fn program_names(
     file: &[FlanStringAtom],
     root: &[FlanStringAtom],
     suffixes: &Suffixes,
-) -> Result<String, String> {
+) -> (Option<String>, Result<String, String>) {
     let below = file.strip_prefix(root).unwrap_or(&[]);
     let Some((last, directories)) = below.split_last() else {
-        return Err("its file is not below the `root`".to_string());
-    };
-
-    let length = last.code_point_len();
-    let has_dot = last.code_points().any(|c| c == u32::from('.'));
-    let stem_length = if has_dot {
-        suffixes
-            .keys()
-            .filter_map(|suffix| length.checked_sub(suffix.code_point_len()))
-            .filter(|&at| suffixes.contains_key(&last.slice_code_points(at, length).to_atom()))
-            .min()
-    } else {
-        Some(length)
-    };
-    let Some(stem_length) = stem_length else {
-        return Err(format!(
-            "the name of its file, `{}`, ends with none of the project's suffixes",
-            visible_of_string(last)
-        ));
+        return (None, Err("its file is not below the `root`".to_string()));
     };
 
     // An identifier is of ASCII alone.
-    let stem = last.slice_code_points(0, stem_length).to_atom();
-    let names: Option<Vec<&str>> = directories
+    let name_of = |name: &str| is_identifier(name).then(|| name.to_string());
+    let names: Option<Vec<String>> = directories
         .iter()
-        .chain([&stem])
-        .map(|name| name.as_ascii().filter(|name| is_identifier(name)))
+        .map(|name| name.as_ascii().and_then(name_of))
         .collect();
-    names.map(|names| names.join(".")).ok_or_else(|| {
-        let shown: Vec<String> = below.iter().map(|name| visible_of_string(name)).collect();
-        format!(
+    let Some(mut names) = names else {
+        let shown: Vec<String> = directories
+            .iter()
+            .map(|name| visible_of_string(name))
+            .collect();
+        let why = format!(
             "its path from the `root`, `{}`, is not one of identifiers",
             shown.join("/")
-        )
-    })
+        );
+        return (None, Err(why));
+    };
+
+    let directory = names.join(".");
+    let length = last.code_point_len();
+    let stem = suffixes
+        .keys()
+        .filter_map(|suffix| length.checked_sub(suffix.code_point_len()))
+        .filter(|&at| suffixes.contains_key(&last.slice_code_points(at, length).to_atom()))
+        .min()
+        .map(|at| last.slice_code_points(0, at).to_atom());
+    let name = stem
+        .as_ref()
+        .and_then(|stem| stem.as_ascii())
+        .and_then(name_of)
+        .map(|stem| {
+            names.push(stem);
+            names.join(".")
+        });
+    (name, Ok(directory))
 }
 
 /// The files of the modules below a root.
@@ -256,23 +261,21 @@ mod tests {
     use flan::ast::{ModuleForm, Suffixes};
     use flan::util::{FlanString, FlanStringAtom};
 
-    use super::{names_in, program_name};
+    use super::{names_in, program_names};
 
-    fn name_of(current: &str, program: &str, root: &str) -> Result<String, String> {
-        name_with(current, program, root, &[".flan"])
-    }
+    const SUFFIXES: [&str; 3] = [".ast.flan", ".flan", ".x"];
 
-    fn name_with(
+    fn names_of(
         current: &str,
         program: &str,
         root: &str,
         suffixes: &[&str],
-    ) -> Result<String, String> {
+    ) -> (Option<String>, Result<String, String>) {
         let suffixes: Suffixes = suffixes
             .iter()
             .map(|&suffix| (FlanStringAtom::from(suffix), ModuleForm::FlanCode))
             .collect();
-        program_name(
+        program_names(
             &names_in(current, &FlanString::from(program)),
             &names_in(current, &FlanString::from(root)),
             &suffixes,
@@ -280,52 +283,73 @@ mod tests {
     }
 
     #[test]
-    fn takes_a_suffix_of_the_project_off_the_name_of_a_program() {
-        let suffixes = [".ast.flan", ".flan", ".x"];
-        for program in ["p", "p.flan", "p.ast.flan", "p.x"] {
-            let name = name_with("/a", program, ".", &suffixes);
-            assert_eq!(name, Ok("p".to_string()), "{program}");
+    fn takes_the_longest_suffix_of_the_project_off_the_name_of_a_program() {
+        for program in ["p.flan", "p.ast.flan", "p.x"] {
+            let (name, _) = names_of("/a", program, ".", &SUFFIXES);
+            assert_eq!(name, Some("p".to_string()), "{program}");
         }
-        for program in ["p.fval1", "my-p.x.y", "é.txt"] {
-            let why = name_with("/a", program, ".", &suffixes).expect_err(program);
+        for program in ["p", "p.fval1", "p.x.y", ".x", "é.x"] {
+            let (name, _) = names_of("/a", program, ".", &SUFFIXES);
+            assert_eq!(name, None, "{program}");
+        }
+    }
+
+    #[test]
+    fn names_a_program_and_its_directory_by_the_path_from_the_root() {
+        for (current, program, root, name, directory) in [
+            (
+                "/a",
+                "tools/gen.flan",
+                "tools/..",
+                Some("tools.gen"),
+                "tools",
+            ),
+            ("/a/tools", "gen.flan", "..", Some("tools.gen"), "tools"),
+            (
+                "/",
+                "/a/./tools//gen.flan",
+                "/a/tools/../",
+                Some("tools.gen"),
+                "tools",
+            ),
+            ("/a", "p.fval1", ".", None, ""),
+            ("/a", "p", ".", None, ""),
+            ("/a", "tools/gen.flan", "/a/", Some("tools.gen"), "tools"),
+            ("/a", "p.flan", "/", Some("a.p"), "a"),
+            ("/", "../p.flan", "..", Some("p"), ""),
+            ("/", "/a/é/p.flan", "/a/é/\u{fffd}/..", Some("p"), ""),
+            ("/a", "b/c/my-tool.flan", ".", None, "b.c"),
+            ("/a", "b/a.b.flan", ".", None, "b"),
+            ("/a", ".flan", ".", None, ""),
+            ("/a", "é.flan", ".", None, ""),
+        ] {
             assert_eq!(
-                why,
-                format!(
-                    "the name of its file, `{program}`, ends with none of the project's suffixes"
-                )
+                names_of(current, program, root, &[".flan"]),
+                (name.map(str::to_string), Ok(directory.to_string())),
+                "{program}"
             );
         }
     }
 
     #[test]
-    fn names_a_program_by_its_path_from_the_root() {
-        let gen_name = Ok("tools.gen".to_string());
-        assert_eq!(name_of("/a", "tools/gen.flan", "tools/.."), gen_name);
-        assert_eq!(name_of("/a/tools", "gen.flan", ".."), gen_name);
-        assert_eq!(name_of("/", "/a/./tools//gen", "/a/tools/../"), gen_name);
-        assert_eq!(name_of("/a", "tools/gen.flan", "/a/"), gen_name);
-        assert_eq!(name_of("/a", "p.flan", "/"), Ok("a.p".to_string()));
-        assert_eq!(name_of("/", "../p.flan", ".."), Ok("p".to_string()));
-        let name = name_of("/", "/a/é/p.flan", "/a/é/\u{fffd}/..");
-        assert_eq!(name, Ok("p".to_string()));
-    }
-
-    #[test]
-    fn gives_why_a_program_has_no_name() {
+    fn gives_why_a_program_has_no_directory_in_its_project() {
         for (program, root) in [
             ("p.flan", "lib"),
             ("p.flan", "p.flan"),
             ("p.flan", "p"),
             ("x/y/p.flan", "x/y/../other"),
         ] {
-            let why = name_of("/a", program, root).expect_err(program);
+            let (name, directory) = names_of("/a", program, root, &SUFFIXES);
+            assert_eq!(name, None);
+            let why = directory.expect_err(program);
             assert_eq!(why, "its file is not below the `root`");
         }
-        for program in ["my-tool.flan", "a.b.flan", ".flan", "1/p.flan", "é.flan"] {
-            let why = name_of("/a", program, ".").expect_err(program);
+        for directory in ["1", "a/my-tools", "é/a"] {
+            let (name, why) = names_of("/a", &format!("{directory}/p.flan"), ".", &SUFFIXES);
+            assert_eq!(name, None);
             assert_eq!(
-                why,
-                format!("its path from the `root`, `{program}`, is not one of identifiers")
+                why.expect_err(directory),
+                format!("its path from the `root`, `{directory}`, is not one of identifiers")
             );
         }
     }

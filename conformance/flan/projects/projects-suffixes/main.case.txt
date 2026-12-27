@@ -1,11 +1,10 @@
 #
 # Which suffixes the files of a project's modules may have, and how each is read:
 # `@flanCode` for a module's text, and `@flanAst` for its AST, as FVAL1. A module
-# is in one file, of any of them. `numbers.fval1` is the AST of `numbers.txt`, and
-# `tree.txt` puts the modules which are below others into their directories.
+# is in one file, of any of them. `numbers.fval1` is the AST of `numbers.txt`.
 #
 
-$ bash tree.txt a && cd a && flan main.flan
+$ flan main.flan
 [
   8,
   8,
@@ -232,28 +231,49 @@ exit 1
 # One which is there and cannot be read is there.
 #
 
-$ bash tree.txt b && mkdir b/numbers.flan && cd b && flan main.flan
+$ mkdir -p b/numbers.flan && cp main.flan numbers.fval1 shapes.flan b \
+  && flan b/main.flan
 --
 stderr:
-main.flan:4:1-44: Cannot import from `project:numbers`: there is more than one file for it: `./numbers.flan` and `./numbers.fval1`.
+project:shapes:1:1-35: Cannot import from `this:numbers` (`project:numbers`): there is more than one file for it: `b/./numbers.flan` and `b/./numbers.fval1`.
 --
 exit 1
 
-$ bash tree.txt c && rm c/numbers.fval1 && mkdir c/numbers.fval1 && cd c \
-  && flan main.flan
+$ mkdir -p c/numbers.fval1 && cp main.flan shapes.flan c && flan c/main.flan
 --
 stderr:
-main.flan:4:1-44: Cannot import from `project:numbers`: `./numbers.fval1`: Cannot read: EISDIR.
+project:shapes:1:1-35: Cannot import from `this:numbers` (`project:numbers`): `c/./numbers.fval1`: Cannot read: EISDIR.
 --
 exit 1
 
 #
-# The program's name in its project is that of its file without one of the
-# suffixes. The program's own file is the one given, so another beside it is no
-# matter.
+# The program has the name which a module in its file would have, by one of the
+# suffixes, and nothing may import it. With none of them, it has no name. The
+# program's file is the one given, so another beside it is no matter.
 #
 
-$ bash tree.txt d && cd d && cp main.flan main.fval1 && flan main.fval1
+$ flan itself.flan
+--
+stderr:
+itself.flan:3:1-29: Cannot import from `this:itself` (`project:itself`): that is the program itself, and not a module.
+--
+exit 1
+
+$ cp itself.flan itself.fval1 && flan itself.fval1
+--
+stderr:
+itself.fval1:3:1-29: Cannot import from `this:itself` (`project:itself`): that is the program itself, and not a module.
+--
+exit 1
+
+$ flan notItself.txt
+--
+stderr:
+notItself.txt:3:1-35: Cannot import from `project:notItself`: there is no `./notItself.fval1`.
+--
+exit 1
+
+$ cp main.flan main.fval1 && flan main.fval1
 [
   8,
   8,
@@ -262,20 +282,6 @@ $ bash tree.txt d && cd d && cp main.flan main.fval1 && flan main.fval1
 --
 stderr:
 project:numbers@51+19: #my.Oops@1{}
---
-exit 1
-
-$ flan noName.txt
---
-stderr:
-noName.txt:3:1-26: Cannot import from `this:sub`: the program has no name in its project, as the name of its file, `noName.txt`, ends with none of the project's suffixes.
---
-exit 1
-
-$ flan noNameAst.flan
---
-stderr:
-noNameAst.flan:3:1-26: Cannot import from `this:sub`: the program has no name in its project, as the name of its file, `noNameAst.flan`, ends with none of the project's suffixes.
 --
 exit 1
 
@@ -312,7 +318,7 @@ project:notProgram: At the root: Expected a `Program`; got a `Block`.
 --
 exit 1
 
-$ flan notFval1Main.flan
+$ echo 'export const v = 1' > notFval1.fval1 && flan notFval1Main.flan
 --
 stderr:
 project:notFval1:1:1: Unexpected word: `export`.

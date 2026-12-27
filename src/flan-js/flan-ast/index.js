@@ -40,3 +40,5 @@ export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';
 export { VoidGuard } from '#x/VoidGuard';
 export { VoidWrangler } from '#x/VoidWrangler';
+
+/** @typedef {import('#x/Project').ModuleForm} ModuleForm */

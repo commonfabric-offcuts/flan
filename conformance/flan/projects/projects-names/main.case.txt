@@ -4,15 +4,16 @@
 # which the names call for, a tree of them for each command:
 #
 # * `tools/gen.flan` is the program, whose `root` is `..`.
-# * `parser.flan` and `parser/tokenizer.flan` are the modules `parser` and
-#   `parser.tokenizer`.
-# * `tools/gen/helper.flan` is the module `tools.gen.helper`.
+# * `parser.flan`, `parser/tokenizer.flan`, and `parser/cutter.flan` are the
+#   modules `parser`, `parser.tokenizer`, and `parser.cutter`.
+# * `tools/helper.flan` is the module `tools.helper`.
 #
 
 #
-# A `.` in a name is a `/` in the path. By `this:`, a module imports a submodule
-# of its own, and so does the program, whose name is that of its file. A module
-# is one module by whichever name it's imported.
+# A `.` in a name is a `/` in the path. By `this:`, a module imports one from
+# beside it, or from below that, and so does the program: `tools/gen.flan` imports
+# `tools.helper` as `this:helper`. A module is one module by whichever name it's
+# imported.
 #
 
 $ bash tree.txt a && flan a/tools/gen.flan
@@ -27,7 +28,8 @@ $ bash tree.txt a && flan a/tools/gen.flan
 --
 
 #
-# It does not matter from which directory the program is run.
+# It does not matter from which directory the program is run, or what suffix its
+# file has.
 #
 
 $ bash tree.txt b && cd b/tools && flan gen.flan
@@ -52,16 +54,16 @@ $ bash tree.txt c && cd c/parser && flan ../../c/tools/gen.flan
 ]
 --
 
-#
-# But the program has a name only if its file has the suffix of the project's.
-#
-
 $ bash tree.txt d && mv d/tools/gen.flan d/tools/gen.txt && flan d/tools/gen.txt
+[
+  "help 1",
+  [
+    "a",
+    "b",
+    "help 2"
+  ]
+]
 --
-stderr:
-d/tools/gen.txt:3:1-32: Cannot import from `this:helper`: the program has no name in its project, as the name of its file, `gen.txt`, ends with none of the project's suffixes.
---
-exit 1
 
 #
 # The `root` may be an absolute path. Then it is the directory itself, whatever
@@ -117,11 +119,10 @@ f/tools/gen.flan:4:1-36: Cannot import from `project:parser`: `f/tools/../parser
 --
 exit 1
 
-$ bash tree.txt g && rm -r g/tools/gen && echo > g/tools/gen \
-  && flan g/tools/gen.flan
+$ bash tree.txt g && rm -r g/parser && echo > g/parser && flan g/tools/gen.flan
 --
 stderr:
-g/tools/gen.flan:3:1-32: Cannot import from `this:helper` (`project:tools.gen.helper`): there is no `g/tools/../tools/gen/helper.flan`.
+project:parser:1:1-47: Cannot import from `this:parser.tokenizer` (`project:parser.tokenizer`): there is no `g/tools/../parser/tokenizer.flan`.
 --
 exit 1
 
@@ -137,20 +138,40 @@ project:parser:2:4: Invalid UTF-8 byte sequence at byte 4.
 exit 1
 
 #
-# A program whose file is not below the `root`, or whose path from there is not
-# one of identifiers, has no name for a submodule's to begin with.
+# For `this:`, only the directory of the program's file counts, so its own name
+# need not be an identifier.
+#
+
+$ flan my-tool.flan
+"help 1"
+--
+
+#
+# The directory has no name for the module's to begin with if it is not the
+# `root` or below it, or if its path from there is not one of identifiers.
 #
 
 $ flan notBelow.flan
 --
 stderr:
-notBelow.flan:3:1-32: Cannot import from `this:helper`: the program has no name in its project, as its file is not below the `root`.
+notBelow.flan:3:1-32: Cannot import from `this:helper`: the program's directory has no name in its project, as its file is not below the `root`.
 --
 exit 1
 
-$ flan not-a-name.flan
+$ bash tree.txt k && mv k/tools k/my-tools && flan k/my-tools/gen.flan
 --
 stderr:
-not-a-name.flan:3:1-32: Cannot import from `this:helper`: the program has no name in its project, as its path from the `root`, `not-a-name.flan`, is not one of identifiers.
+k/my-tools/gen.flan:3:1-32: Cannot import from `this:helper`: the program's directory has no name in its project, as its path from the `root`, `my-tools`, is not one of identifiers.
+--
+exit 1
+
+#
+# A module which imports its own name from beside it imports from itself.
+#
+
+$ flan ofItself.flan
+--
+stderr:
+project:importsThis:1:1-38: Cannot import from `this:importsThis` (`project:importsThis`): that makes a cycle of imports, in which `project:importsThis` imports `project:importsThis`.
 --
 exit 1
