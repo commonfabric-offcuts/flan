@@ -1,7 +1,7 @@
 #
 # The `--tty` option itself: its record and each key of it, `--tty=none`,
 # and what is a usage error. (The file-backed form is in
-# `tty-record-file.txt`; what the options do to the results is in the
+# `tty-record-file`; what the options do to the results is in the
 # other files of this area.)
 #
 

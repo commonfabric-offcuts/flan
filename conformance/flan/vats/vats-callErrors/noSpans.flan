@@ -28,7 +28,7 @@ fn show(f) :: void {
   }
 }
 
-// An error of the call is at the call, and one of the vat's own code nowhere.
+// An error of the call is at the call, and one of the vat's code has no span.
 show(fn () => child[@fails](1))
 show(fn () => child[@fails]())
 show(fn () => new (child[@Sub])())

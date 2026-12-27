@@ -73,9 +73,9 @@ $ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = [...log
 --
 
 #
-# A function declaring no keyword arguments, called with no keyword
-# arguments, is as before; a call with every keyword argument left out is
-# one with none.
+# A function declaring no keyword arguments may be called with no keyword
+# arguments; a call with every keyword argument left out is one with
+# none.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a) => a; f(1); f(1, k: ?void)'
@@ -153,9 +153,9 @@ $ flan --debug-ast --eval 'f(1, k: x, :y)'
 
 #
 # With an optional keyword argument, whether that keyword is passed is decided
-# only as it runs, so its message is made as it runs, the call of the
-# intrinsic `message`, whose keyword arguments are the record of them, as a
-# record literal of the same entries.
+# only at run time, so its message is made then, by a call of the intrinsic
+# `message`, whose keyword arguments are the record of them, as a record
+# literal of the same entries.
 #
 
 $ flan --debug-ast --eval 'f(1, k: ?x)'

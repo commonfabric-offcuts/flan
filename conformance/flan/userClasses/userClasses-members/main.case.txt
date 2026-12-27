@@ -6,7 +6,7 @@
 # and helper functions in scope; `static class Inner { ... }` is made by the
 # static constructor (among the static variables' initializers and the
 # static blocks, in the text's order), in each class's part of a class (see
-# `userClasses-classParts.txt`), with that part's static state in scope.
+# `userClasses-classParts`), with that part's static state in scope.
 #
 
 $ fvi --no-read --load-from=perObject.flan --write-format=compact
@@ -57,7 +57,7 @@ $ fvi --no-read --load-from=order.flan --write-format=compact
 # class (itself included), or a static helper function of its own only once
 # every other instance variable is assigned, since their code reads the
 # instance variables. `this` may be used, as anywhere in a constructor (see
-# `userClasses-ready.txt`).
+# `userClasses-ready`).
 
 $ flan --eval 'class O { class I { static const S = k }; const k = 3 }'
 --

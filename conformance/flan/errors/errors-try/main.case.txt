@@ -2,9 +2,9 @@
 # `try`, `catch`, and `finally` (errors as values): a `try` is an
 # expression, producing its body's value, or its handler's if the body
 # throws an `Error`; a `catch` binds the error to its name, if it has one;
-# a `finally` block is evaluated on every way out, its value going nowhere.
-# What a `catch` catches is an `Error` a `throw` throws, and the system's
-# errors converted to problems so far (see errors-problems.txt).
+# a `finally` block is evaluated on every way out, and its value is not
+# used. What a `catch` catches is an `Error` a `throw` throws, and those
+# of the system's errors which have a problem (see `errors-problems`).
 #
 
 $ fvi --no-read --write-format=compact 'try { => 1 } catch (unused e) { => 2 }'
@@ -178,7 +178,7 @@ $ fvi --no-read --write-format=compact 'try { => dataFormats.json.parse("[") } c
 @caught
 --
 
-# A converted one is caught.
+# An error of the system's is caught.
 $ fvi --no-read --write-format=compact 'try { => {}[1] } catch (unused e) { => @caught }'
 @caught
 --

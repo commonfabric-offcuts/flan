@@ -64,8 +64,8 @@ $ fvi --no-read '`$debug{[hole * 5, 1, 2], maxItems: 2}`; `$debug{[1, hole * 5, 
 --
 
 #
-# `maxDepth`: what is nested too deep has none of its own written, unless there
-# is none. A pickle is a level, and a message is two.
+# `maxDepth`: a value which is nested too deep is written without its contents,
+# if it has any. A pickle is a level, and a message is two.
 #
 
 $ fvi --no-read 'const v = [[1, 2], { a: 1 }, #T@1(1), #U@1 {}, [], {}, #.m(1), #.n()]; [1, 2, 3].map(fn (-, n) => `$debug{v, maxDepth: n}`)'
@@ -183,7 +183,7 @@ $ flan --eval '`$debug{["ab", 2, 3], maxItems: 1, maxLength: 1, palette: { keywo
 --
 
 #
-# `@none` is no limit, and an `int` however large is one.
+# `@none` means no limit, and an `int` may be a limit however large it is.
 #
 
 $ fvi --no-read '`$debug{[[1, "ab"]], maxDepth: @none, maxItems: @none, maxLength: @none}`; `$debug{[1, 2], maxItems: 1 << 100}`'

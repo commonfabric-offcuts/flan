@@ -443,8 +443,8 @@ $ flan --eval 'fn f(class: #ident("class"), this: #ident("this")) => [#ident("cl
 --
 
 #
-# In an AST given as data, too, a reference to the variable `this` or `class` is
-# no reference to what the word is about.
+# In an AST given as data, too, a reference to a variable named `this` or
+# `class` does not refer to what the word does.
 #
 
 $ flan unbound.fval1

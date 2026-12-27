@@ -21,7 +21,7 @@ $ fvi --no-read --load-from=brackets.flan --write-format=compact
 --
 
 #
-# `as` asks the object's `op as` first; `void` from it is no answer.
+# `as` calls the object's `op as` first; `void` from it means no conversion.
 #
 
 $ flan --eval 'class V { public "op as"(cls) => ?((cls == String) ? "v" : void) }; const v = new V(); => [v as String, try { => v as Int } catch (e) { => e.problem.tag }]'
@@ -188,8 +188,8 @@ stderr:
 exit 1
 
 #
-# The values of the other classes are as they were: their methods are found
-# as before.
+# The values of the built-in classes are not affected: their operators call
+# the methods of their own classes.
 #
 
 $ fvi --no-read --write-format=compact '[1 + 2, -(3), [1, 2][1], "ab"[0], 2 as Float, [1, 2, 3][1..2]]'

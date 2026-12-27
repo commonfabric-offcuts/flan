@@ -51,9 +51,9 @@ import { SiteDoc } from './SiteDoc.js';
  * names of the ones it inherits; its constructor, if it has one; and its
  * methods. Runtime-neutral.
  *
- * If the doc has sections, the page has a list of all of its sections after the
- * doc's introduction, and then the doc's, before the summary; but for its
- * "References", which end the page (see `DocSections`).
+ * If the doc has sections, the page has a list of all of the page's sections
+ * after the doc's introduction. The doc's sections come next, before the
+ * summary, except for its "References", which end the page (see `DocSections`).
  */
 export class ReferenceClassPage {
   /** @type {ReferenceClass} The class. */

@@ -16,9 +16,9 @@ fn goesOn() {
 }
 
 ---
-Runs a function, and prints the numbers taken as it runs, less the last one
-from before: those which it notes itself, that of the error which it throws, if
-any, and the next.
+Runs a function, and prints the numbers taken by then, each counted from the
+last one before it: those which it notes itself, that of the error which it
+throws, if any, and the next.
 ---
 fn show(what :: String, f :: Function) :: void {
   const start = intrinsics.iota().sequence

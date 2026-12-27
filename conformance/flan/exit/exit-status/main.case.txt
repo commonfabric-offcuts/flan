@@ -189,7 +189,7 @@ $ fvi --no-read --write-format=compact '1; const e = exit; const exit = 3; [e :=
 #
 # A plain program (all `flan` runs) has no `exit` of its own: it uses
 # `intrinsics.exit`, and the error for the bare name says so. No source
-# binds it: `cap:` does not hold it.
+# has the name, and `flan` does not grant it.
 #
 
 $ flan plain.flan

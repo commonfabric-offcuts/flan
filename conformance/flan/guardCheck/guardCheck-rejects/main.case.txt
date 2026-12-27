@@ -432,7 +432,7 @@ stderr:
 exit 1
 
 #
-# A name which the constructor declares is none for the guard of a check in an
+# A name which the constructor declares cannot be the guard of a check in an
 # instance variable's initializer, or in what runs as a member class is made.
 #
 

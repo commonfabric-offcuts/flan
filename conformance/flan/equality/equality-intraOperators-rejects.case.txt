@@ -292,7 +292,7 @@ stderr:
 exit 2
 
 #
-# The operators are Flan's: FVAL1, JSON, and FVJ1 text is read as before.
+# The operators are Flan's: FVAL1, JSON, and FVJ1 do not have them.
 #
 
 fval.txt:

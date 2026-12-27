@@ -315,7 +315,7 @@ $ fvi --write-format=compact 'it.displayWidth' < value-14.fval
 #
 # The search methods: `locate`, `locateLast`, `locateSeq`, `locateLastSeq`,
 # and `startsWith`, `endsWith`, `startsWithSeq`, `endsWithSeq` (see also
-# `flan/iteration/iteration-search.txt`). Indexes count code points, a
+# `flan/iteration/iteration-search`). Indexes count code points, a
 # surrogate pair being one; a match never starts or ends inside a pair. Not
 # found is `void` (here defaulted with `??`).
 #

@@ -149,10 +149,10 @@ exit 1
 # A plain argument, positional or keyword, of a call or a message whose
 # arguments are not plain (with an optional argument or a spread among them, or
 # an optional or computed keyword argument, or a keyword spread), which is made
-# as it runs: its positional arguments are an array literal's elements, and its
-# keyword arguments a record literal's values, so each is a method argument,
-# whatever the form. A spread's operand is the argument of the spread's
-# conversion.
+# at run time: its positional arguments are an array literal's elements, and
+# its keyword arguments a record literal's values, so each is a method
+# argument, whatever the form. A spread's operand is the argument of the
+# spread's conversion.
 #
 
 $ fvi --no-read 'fn f(a, ?e) => [a, e?]; f(1, ?void, stdout.printStr(""))'

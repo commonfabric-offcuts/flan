@@ -588,7 +588,7 @@ $ flan --debug-ast small.flan
 # An AST given as data is checked as text is. Every class has a constructor
 # (`instanceConstructor`) and a static constructor (`staticConstructor`),
 # and the constructor calls `super(...)` exactly once on every path: the
-# parser writes those in where the text has none, and an AST says them.
+# parser writes those in where the text has none, and an AST must have them.
 # Here, a constructor which passes all its arguments to `super(...)`, as the
 # parser makes for a class whose text has no `constructor`; one which calls
 # no `super(...)`; and a class with no constructor at all.

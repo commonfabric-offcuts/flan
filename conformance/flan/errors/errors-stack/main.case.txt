@@ -228,8 +228,8 @@ sources.flan: the program's
 --
 
 #
-# An uncaught index error inside functions is reported where it arose, as
-# before.
+# An uncaught error inside functions is reported where it arose, and not
+# where the functions are called.
 #
 
 $ flan uncaught.flan

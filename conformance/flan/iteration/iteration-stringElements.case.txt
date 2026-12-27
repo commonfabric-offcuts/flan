@@ -195,7 +195,7 @@ $ flan --eval 'dataFormats.fval1.write(stdout, [["a", "b"].locate("ab"[0]) ?? @n
 --
 
 #
-# So what goes into sequences within sequences comes to an end.
+# So a function which recurses into sequences within sequences comes to an end.
 #
 
 $ flan --eval 'fn depthOf(x) => (((x instanceof Array) || (x instanceof String) || (x instanceof Blob)) && (x.length != 0)) ? 1 + depthOf(x[0]) : 0; => [depthOf("ab"), depthOf(["ab"]), depthOf([[#0x[01]]]), depthOf(#char("a"))]'
@@ -208,8 +208,8 @@ $ flan --eval 'fn depthOf(x) => (((x instanceof Array) || (x instanceof String) 
 --
 
 #
-# A set of characters, as the keys of a record, is asked by a symbol; and a range
-# of them, by the order of code points.
+# Whether a character is in a set, which is the keys of a record, is found by
+# a symbol; and whether it is in a range, by the order of code points.
 #
 
 $ flan --eval 'const VOWELS = { a: true, e: true, i: true, o: true, u: true }; => "a loud noise".map(fn (-, c) => VOWELS[c as Symbol]? ? #char("*") : c)'

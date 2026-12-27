@@ -5,7 +5,7 @@
 # compared, and are not equal, from the intrinsics `infix ==` and `infix !=`
 # and from the method `op ==` alike. Two `quant`s of different units, or of
 # one unit with an `int` and a `float`, are an error. (Values of different
-# types are in `equality-intraMismatches.txt`.) The results before an error
+# types are in `equality-intraMismatches`.) The results before an error
 # are written, and nothing after it is evaluated.
 #
 

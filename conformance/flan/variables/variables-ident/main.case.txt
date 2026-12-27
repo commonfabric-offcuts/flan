@@ -359,8 +359,8 @@ exit 2
 
 #
 # `ident` is the form's word only as the whole of what directly follows the
-# `#`: other words there are as they were, and with more of a tag after it,
-# `ident` is a pickle's tag.
+# `#`: other words there have their usual meanings, and with more of a tag
+# after it, `ident` is a pickle's tag.
 #
 
 $ fvi --no-read '# ident("it")'

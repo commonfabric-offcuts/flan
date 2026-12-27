@@ -168,8 +168,8 @@ export class Minimizer {
   }
 
   /**
-   * Tries leaving out each line, alone, or with `0` in place of one of the
-   * names in it wherever else that is.
+   * Tries leaving out each line. If that alone does not do, tries it with `0`
+   * in place of one of the line's names wherever else the program has that.
    */
   async #leaveOutLines() {
     let from = 0;

@@ -1,5 +1,5 @@
 #
-# Expressions written as they stand at the value positions of a compound
+# Expressions with no parentheses at the value positions of a compound
 # literal: an array element, a record value, and a hole count each take an
 # expression, as a parenthesized expression does, and mean what the
 # parenthesized expression means. A literal with one that is anything other
@@ -69,8 +69,8 @@ $ fvi --write-format=compact \
 --
 
 #
-# Hole counts: an expression as it stands, or in parentheses, takes a positive
-# `int`, as a part there does. A literal count stays a literal hole run.
+# Hole counts: an expression, in parentheses or not, must give a positive
+# `int`, as a part there must. A literal count stays a literal hole run.
 #
 
 $ fvi --write-format=compact \

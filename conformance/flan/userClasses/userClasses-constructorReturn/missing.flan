@@ -1,4 +1,4 @@
-// Each instance variable is assigned by each `return`.
+// Each instance variable must be assigned before each `return`.
 
 class A {
   const x

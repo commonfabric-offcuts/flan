@@ -1,4 +1,4 @@
-// A guard of a class which the program defines, which says what it is asked.
+// A guard of a class which the program defines, which prints what it checks.
 // What its `.assertAccepts()` returns is not used.
 
 class Limit {

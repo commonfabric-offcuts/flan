@@ -1,4 +1,4 @@
-// So it is by one in the value of a `break`.
+// Each variable must be assigned before a `return` in a `break`'s value, too.
 
 fn use(value) => value
 

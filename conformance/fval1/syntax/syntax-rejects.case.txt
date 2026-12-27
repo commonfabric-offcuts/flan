@@ -88,7 +88,7 @@ exit 1
 # A closing delimiter with nothing open is unmatched, where a value would
 # begin and after the one value alike; inside a delimiter, the wrong closer is
 # told what is required where it is. (A series is in
-# `cli/series/series-reading.txt`.)
+# `cli/series/series-reading`.)
 #
 
 $ fvi --read-value='1 ]'

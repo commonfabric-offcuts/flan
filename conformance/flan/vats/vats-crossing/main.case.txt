@@ -76,7 +76,7 @@ $ flan --eval "$(cat child.flan read.flan objects.flan)"
 # A class a program defines crosses as a forwarder too. `instanceof` with
 # the forwarder sends it `op instanceof from`, a cross-vat call, so it tests
 # against the class in its own vat. A forwarder for something which is not
-# a class does not answer: the call raises the error `instanceof` reports
+# a class cannot test it: the call raises the error `instanceof` reports
 # for a right-hand side which is not a class.
 #
 
@@ -123,9 +123,9 @@ $ flan --eval "$(cat child.flan read.flan accepts.flan)"
 # operator's and the bracket form's are, and `as`, whose sides are sent to
 # a forwarded value (its object's `op as`) and to a forwarder for a class
 # (its `op instanceof from` and `op as from`), each a cross-vat call. Every
-# value has `op as` and every class `op as from`, by default with no answer,
-# so the far side's default is no answer here too: the other side may then
-# answer, and with no answer from either, it is the usual error.
+# value has `op as` and every class `op as from`, which by default give `void`,
+# for no conversion. The far side's default gives `void` here too: then the
+# other side may convert the value, and if neither does, it is an error.
 #
 
 $ flan --eval "$(cat child.flan read.flan operators.flan)"

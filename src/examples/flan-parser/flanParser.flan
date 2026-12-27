@@ -628,7 +628,7 @@ write it only with `#ident(...)`.
 const ANONYMOUS_NAME = @"(anonymous)"
 
 ---
-What a line break stands for where one ends an expression, but for where it is.
+The token for a line break which ends an expression, but for its position.
 ---
 const LINE_END = { end: 0, isAfterBreak: true, kind: @end, start: 0, text: "" }
 
@@ -768,8 +768,9 @@ fn visible(text :: String) :: String {
     return text
   }
 
-  // Which characters are graphic is Unicode's to say, and a program has no way
-  // to ask. But an error's message begins with the text's path, shown so.
+  // Unicode's data gives which characters are graphic, and a program has no way
+  // to look that up. But an error's message begins with the text's path, shown
+  // so.
   try {
     fval1.parse("", path: text)
   } catch (e) {
@@ -2836,7 +2837,7 @@ fn intrinsicNode(name :: Symbol, args :: Array, span :: ?Record) :: Pickle => (
   callNode(#core.flan.ast.Intrinsics@1(null), name, args, ?span))
 
 ---
-Makes a call whose message is made as it runs.
+Makes a call whose message is made at run time.
 
 * args:
   * target: The node of what the method is called on.
@@ -3231,7 +3232,7 @@ fn optItem(node :: Pickle, span :: Record, optName :: String) :: Record {
 }
 
 ---
-Makes the arguments of a message which is made as it runs.
+Makes the arguments of a message which is made at run time.
 
 * args:
   * items: The positional arguments, as `piecesOf()` takes them; or, for an
@@ -3357,7 +3358,7 @@ fn chainNode(
 
 ---
 Makes what an array literal is, or the positional arguments of a call whose
-message is made as it runs.
+message is made at run time.
 
 * args:
   * items: The items, as `piecesOf()` takes them.
@@ -3404,7 +3405,7 @@ fn arrayNode(
 
 ---
 Makes what a record literal is, or the keyword arguments of a call whose message
-is made as it runs.
+is made at run time.
 
 * args:
   * items: The entries, as `piecesOf()` takes them.
@@ -4386,7 +4387,7 @@ fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
 }
 
 ---
-Gets the name of a message which is made as it runs, if the text has it.
+Gets the name of a message which is made at run time, if the text has it.
 
 * args:
   * message: The message's node.
@@ -4979,15 +4980,15 @@ fn markedMessage(name :: Symbol) :: String => (
   `Cannot mark $`${shownName(name.string)}$` unused: it is used.`)
 
 ---
-Checks that whatever a program binds is used, but for what it marks `unused`,
-which is not.
+Checks that whatever a program binds is used, and that what it marks `unused` is
+not.
 
 * args:
   * program: The program's node.
 ---
 fn checkBindings(program :: Pickle) :: void {
-  // In the order in which the text comes to them, by which one is the first
-  // with a problem.
+  // In the order of the text, so that the first one with a problem is the one
+  // which is reported.
   const bindings = new ListBuilder()
 
   // Makes the binding of a node which declares something.
@@ -5173,8 +5174,8 @@ fn checkBindings(program :: Pickle) :: void {
     ]
   }
 
-  // Notes the use of a static member by way of its class, the nearest of the
-  // name, but for its use in its own code.
+  // Notes the use of a static member by way of its class, which is the nearest
+  // class of the name. A use in the member's own code does not count.
   fn useStatic(node :: Pickle, ?classes) :: void {
     const target = node.payload[@target].payload[@name]
     let ?here    = classes
@@ -5334,11 +5335,12 @@ fn guardsOf(node :: Pickle) :: Array {
 }
 
 ---
-Finds the first rule of a class which its constructor's arguments break: that
-the text of the initializers and guards of its variables, and of its member
-classes as they are made, uses none of their names, as the initializers are in
-the constructor's body in the AST, where such a name would be the argument; and
-that each which is named like a variable may be assigned to it.
+Finds the first problem with the names of the arguments of a class's
+constructor. In the AST, the initializers of the class's variables are in the
+constructor's body, where such a name would be the argument. So the initializers
+and the guards of the variables may not use one, nor may the member classes as
+they are made. And an argument which is named like a variable must be one which
+may be assigned to it.
 
 * args:
   * side: The side of the class's objects, as `newSide()` has it.
@@ -5359,8 +5361,9 @@ fn argumentProblemOf(side :: Record) :: ?Record {
   const inits = initsOf(side, args)
   let ?found
 
-  // The variables but for the member classes, by name; the names of what has an
-  // initializer; and those of the arguments but for these.
+  // The variables other than the member classes, by name; the initializers, by
+  // name; and the names of the arguments, without those which have an
+  // initializer.
   let varsByName = {}
   let initNames  = {}
   let argNames   = {}
@@ -5944,16 +5947,16 @@ class ClassChecker {
   }
 
   ---
-  Checks that the class's code but for its constructor assigns none of the
-  variables of its objects, but for the methods and helper functions, and the
-  own code of its member classes, which may assign one which is a `let`.
+  Checks that only the constructor assigns the variables of the class's objects.
+  The exception is a `let`, which the methods and helper functions, and the own
+  code of the member classes, may assign too.
   ---
   fn checkAssignments() :: void {
     let words = {}
 
-    // Checks some functions, none of which may assign what is in `words` (but
-    // for what is the constructor's, if it `mayMake`), with what a message has
-    // before and after the variable.
+    // Checks that none of some functions assigns what is in `words`. If it
+    // `mayMake`, the constructor's own code may. `before` and `after` are what
+    // a message has on either side of the variable.
     fn checkAll(
       items    :: Array,
       mayMake  :: Boolean,
@@ -6526,10 +6529,11 @@ class AssignmentChecker {
   // name.
   let helperWords = {}
 
-  // What is assigned by now: on every way to here, on some, and anywhere before
-  // here in the text, each a record with the names as its keys, and with
-  // `superCalled` for the superclass's constructor; the names of the variables
-  // whose guards are found; and whether there is no way to here.
+  // What is assigned by now: on every path to here (`assigned`), on some path
+  // (`maybe`), and anywhere before here in the text (`ever`). Each is a record
+  // with the names as its keys, and with `superCalled` for the superclass's
+  // constructor. Then there are the names of the variables whose guards are
+  // found, and whether no path comes to here.
   let assigned = {}
   let maybe    = {}
   let ever     = {}
@@ -7073,10 +7077,10 @@ class AssignmentChecker {
   }
 
   ---
-  Checks that a part of the constructor uses nothing which there is not yet, and
-  has no assignment of a variable, nor a `super(...)`, as it is no statement of
-  the constructor; and that a `return` in it has no value. Notes what is so at
-  one, which is what is so before the part.
+  Checks that a part of the constructor uses nothing which is not made yet, and
+  has no assignment of a variable and no `super(...)`, since it is not a
+  statement of the constructor; and that a `return` in it has no value. For a
+  `return`, notes what is so there, which is what is so before the part.
 
   * args:
     * node: The part's node.

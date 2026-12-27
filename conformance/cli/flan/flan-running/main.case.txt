@@ -1,7 +1,7 @@
 #
-# `flan <program-path> <arg> ...`: the program runs once, importing what it
-# uses (here, `args` and the streams from `cap:`); what it prints is the
-# output, and the values of its expression statements are discarded.
+# `flan <program-path> <arg> ...`: the program runs once, and uses what it
+# is granted (here, `args` and the streams); what it prints is the output,
+# and the values of its expression statements are discarded.
 #
 
 #

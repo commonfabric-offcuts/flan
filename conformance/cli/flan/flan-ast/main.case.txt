@@ -308,7 +308,7 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 
 --
 
 #
-# A stated result which goes nowhere is an AST error, as the same program's
+# A stated result which is not used is an AST error, as the same program's
 # text is a syntax error: here a `Block`'s `result` in an `If` whose value
 # is not used.
 #

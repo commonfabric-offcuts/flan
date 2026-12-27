@@ -1,8 +1,8 @@
 #
-# Optional elements and entries: `?` and one operand, as an array element
-# or a record entry's value, is the element or the entry where the operand
-# produces a value, and nothing at all where it produces `void`. The operand
-# is evaluated once.
+# Optional elements and entries: `?` and one operand, as an array element or
+# a record entry's value. If the operand produces a value, there is an
+# element or an entry with it, and if it produces `void`, there is none. The
+# operand is evaluated once.
 #
 
 $ fvi --no-read --write-format=compact 'const ?n = void; const y = 2; [[1, ?n, ?y, 3], [?n], [?y], [?void, ...[4], ?y], [?n, hole, ?y]]'

@@ -1,4 +1,4 @@
-// So it is by one in a loop.
+// Each instance variable must be assigned before a `return` in a loop, too.
 
 class A {
   let x

@@ -1,10 +1,10 @@
 #
-# `core:options`' `parse()`: a description which is not as the manual's
-# `runtime/options.md` gives it, or arguments which are not an array of
-# strings, are a wrong argument to `parse()`, an error of the program
-# rather than of its user, located at the call. `check.flan` calls
-# `parse()` with the description its argument holds, as FVAL1, and no
-# arguments, and writes the result, or the error's message.
+# `core:options`' `parse()`: a description which is not as the reference's page
+# on `core:options` gives it, or arguments which are not an array of strings,
+# are a wrong argument to `parse()`, an error of the program rather than of its
+# user, located at the call. `check.flan` calls `parse()` with the description
+# its argument holds, as FVAL1, and no arguments, and writes the result, or the
+# error's message.
 #
 
 #

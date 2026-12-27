@@ -1743,9 +1743,9 @@ $ flan --debug-ast --eval 'let x = 1; x -= 2'
 #
 # An array literal's indexed entries are calls of `with` (a stretch with
 # values) and, for an optional value, a call of `with` of its own, its
-# message made as it runs, whose arguments omit the value where it produces
-# `void`; the literal starts from
-# `[]` when its first piece is a spread.
+# message made at run time, whose arguments omit the value where it
+# produces `void`; the literal starts from `[]` when its first piece is a
+# spread.
 #
 
 $ flan --debug-ast --eval '[...xs, 0: (a), (n): ?b]'
@@ -2143,7 +2143,7 @@ $ flan --debug-ast --eval '{ a: 1, b: x, ...r, c: delete }'
 
 #
 # A record literal's optional entry is one of those pieces: a call of `with` on
-# the empty record, its message made as it runs.
+# the empty record, its message made at run time.
 #
 
 $ flan --debug-ast --eval '{ ...r, k: ?v }'

@@ -1,6 +1,6 @@
 #
 # A `try`'s stated results, as an `if`'s: a `=>` in a `try`'s body or
-# handler whose value goes nowhere is a syntax error, and one in a `finally`
+# handler whose value is not used is a syntax error, and one in a `finally`
 # always is, as its value is never used.
 #
 

@@ -1,4 +1,4 @@
-// So it is by one in a `try`, where the `finally` comes to its end.
+// Each must be assigned before a `return` in a `try` whose `finally` completes.
 
 class A {
   let x

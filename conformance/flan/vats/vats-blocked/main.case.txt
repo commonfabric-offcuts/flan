@@ -157,8 +157,8 @@ throws, then another: @core.problem.VatEnded@1
   1 2; 1 2; @core.problem.VatEnded@1 @core.problem.VatEnded@1
 --
 
-# An object of the vat which runs a top-level program is no use as the format of
-# its results, as it would be called while its vat waits.
+# An object of the vat which runs a top-level program cannot be used as the
+# format of its results, as it would be called while its vat waits.
 
 $ flan format.flan
 @core.problem.VatBlocked@1

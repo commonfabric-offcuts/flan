@@ -1,4 +1,4 @@
-// So it is by one in the value to assign.
+// Each variable must be assigned before a `return` in the value to assign, too.
 
 class A {
   const x

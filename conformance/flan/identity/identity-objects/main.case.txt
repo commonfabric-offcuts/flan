@@ -155,8 +155,8 @@ stderr:
 exit 1
 
 #
-# `stdin` is bound with and without input (from the command-line prelude),
-# and `args` beside it, with `it` bound to each value.
+# `stdin` is bound with and without input (it is the grant's), and `args`
+# beside it, with `it` bound to each value.
 #
 
 $ fvi --write-format=compact '[it, stdin.iota.name, args.class.name]' < series.fval
