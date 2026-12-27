@@ -33,9 +33,9 @@ $ fvi --no-read --write-format=compact 'import { locationOf } from core:errors; 
 --
 
 #
-# An `Error` is where the first frame of its stack is which is not built in. One
-# with no such frame is nowhere, and nor is one whose message begins with a
-# location of its own.
+# The location of an `Error` is that of the first frame of its stack which is
+# not built in. One with no such frame has none, and nor has one whose message
+# begins with a location.
 #
 
 $ flan --eval 'import { locationOf } from core:errors; try { => [1].with(@a, 2) } catch (e) { => locationOf(e) }'

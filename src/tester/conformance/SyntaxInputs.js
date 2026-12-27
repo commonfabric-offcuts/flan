@@ -65,9 +65,9 @@ export class SyntaxInputs {
 
   /**
    * @type {RegExp} Matcher for a line of stderr with a syntax error's
-   * location: a point, where a runtime error's is an extent unless it is at a
-   * single character. Of those, this leaves out the likely one, an unbound
-   * variable with a one-letter name.
+   * location: a point, where a runtime error's is an extent, unless it is at a
+   * single character. The likely runtime error of that kind is an unbound
+   * variable with a one-letter name, and this leaves that out.
    */
   static #SYNTAX_ERROR_REGEX =
     /^(?:fvi: --tty: )?([^\s:]+):[0-9]+:[0-9]+: (?!Unbound variable: )/;

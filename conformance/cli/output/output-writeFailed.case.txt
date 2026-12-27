@@ -51,8 +51,8 @@ caught
 --
 
 #
-# Stderr opened only to read, at a usage error, whose message has nowhere to
-# go.
+# Stderr opened only to read, at a usage error, whose message then cannot be
+# written.
 #
 $ fvi --no-such-option 2< /dev/null
 --

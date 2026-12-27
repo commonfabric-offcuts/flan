@@ -17,7 +17,7 @@ const border = { paletteOverrides: { border: {} } }
 // At a terminal, there is a width.
 show(border, { isTerminal: true })
 
-// Elsewhere there is none, which is no matter where nothing is colored.
+// Elsewhere there is no width, which is an error only if the output is colored.
 show(border, { isTerminal: false })
 show({ ...border, color: @rgb }, { isTerminal: false })
 show({ ...border, color: @rgb, width: 60 }, { isTerminal: false })

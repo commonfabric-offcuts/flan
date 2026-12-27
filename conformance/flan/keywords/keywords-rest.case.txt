@@ -44,9 +44,9 @@ $ fvi --no-read --write-format=compact 'fn f(...: r) => r; f(...: { a: 1 }); f(.
 --
 
 #
-# A spread's keywords meet the function's keyword declarations as written
-# ones do: each one taken, a required one which no spread or argument gives
-# missing, and one the function does not take an error.
+# A spread's keywords are checked as written ones are: it is an error if no
+# spread or argument gives a required one, and if the function does not
+# take one which is given.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(k: x, j: ?y) => [x, y ?? @none]; f(...: { k: 1 }); f(...: { j: 2, k: 1 }); f(k: 1, ...: { k: 3 })'
@@ -77,9 +77,9 @@ $ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, [1,
 
 #
 # The keyword rest argument is a `Function` argument of the kind
-# `@keywordRest`; a call with a keyword spread has a message made as it
-# runs, the call of the intrinsic `message`, whose keyword arguments are the
-# record literal of the same entries.
+# `@keywordRest`; a call with a keyword spread has a message made at run
+# time, by a call of the intrinsic `message`, whose keyword arguments are
+# the record literal of the same entries.
 #
 
 $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'

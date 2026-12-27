@@ -1,4 +1,4 @@
-// So it is by one in the value of a variable.
+// Each variable is assigned by a `return` in the value of a variable, too.
 
 class A {
   let x

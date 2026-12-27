@@ -37,7 +37,7 @@ $ fvi --no-read --write-format=compact 'block k { if (true) { break k 1 }; => 2 
 #
 # A `break` with no value leaves at once, wherever it is, and the block produces
 # `void`. A result on its way which must be a value has no say in it, the
-# block's own among them. What needs a value of the block refuses it there.
+# block's own among them. Where the block must give a value, that is an error.
 #
 
 $ flan noValue.flan

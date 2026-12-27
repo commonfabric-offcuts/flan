@@ -1,4 +1,4 @@
-// So it is by one in the test of an `if`.
+// Each variable is assigned by a `return` in the test of an `if`, too.
 
 class A {
   const x

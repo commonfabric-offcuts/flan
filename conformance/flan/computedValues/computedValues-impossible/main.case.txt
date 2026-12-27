@@ -460,8 +460,8 @@ stderr:
 exit 1
 
 #
-# In an AST given as data, what the form is is a call, which is an error as it
-# runs.
+# In an AST given as data, the form is given as the call which it means, which
+# is an error at run time.
 #
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [#core.flan.ast.Literal@1 { value: @m }, #core.flan.ast.Literal@1 { value: "x" }], name: @quantFrom }, target: #core.flan.ast.Intrinsics@1(null) } }'

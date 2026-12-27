@@ -1,8 +1,8 @@
 #
 # An optional argument, `?` and one operand, among a method call's or a
-# call's arguments: the operand's value as an argument where it produces
-# one, and no argument at all where it produces `void`, the arguments after
-# it moving up. The operand is evaluated once.
+# call's arguments. If the operand produces a value, that is an argument.
+# If it produces `void`, there is no argument, and the ones after it move
+# up. The operand is evaluated once.
 #
 
 #

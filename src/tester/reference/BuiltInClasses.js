@@ -15,10 +15,10 @@ import { BuiltInClass } from './BuiltInClass.js';
  * implementation. A built-in class's methods are the members named `_model_`
  * and then the method's name of the JS class of its instances, and of any JS
  * class between that one and the JS class of another built-in class; the class
- * itself, a `FabricClass`, has no record of them. One which a built-in class
- * over it defines too is inherited, as Flan has it, since it is the same method
- * done another way, but for a default, such as `op as`, which is there to be
- * defined anew. Runtime-neutral.
+ * itself, a `FabricClass`, has no record of them. If a built-in class over it
+ * defines a method too, we take the method as inherited, since it is the same
+ * one implemented another way. The exception is a default, such as `op as`,
+ * which is there to be overridden. Runtime-neutral.
  */
 export class BuiltInClasses {
   /** @type {ClassLibrary} The library. */

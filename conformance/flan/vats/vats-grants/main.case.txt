@@ -33,9 +33,9 @@ $ flan --eval "$(cat hidden.flan)"
 ]
 --
 
-# The grant's other entries are no harm, whatever their names: one may be that
-# of an import which every program has, or no name which a program can write
-# but as `#ident("...")`.
+# The grant's other entries are allowed, whatever their names: one may be that
+# of an import which every program has, or one which a program can write only
+# as `#ident("...")`.
 
 $ flan --eval "$(cat extra.flan)"
 [

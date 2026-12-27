@@ -58,7 +58,7 @@ $ fvi --no-read --write-format=compact '("abc".length)(*#."op +"(1))'
 --
 
 #
-# Messages applied in turn, made as the program runs.
+# Messages applied in turn, made at run time.
 #
 
 $ fvi --no-read --write-format=compact 'const ms = [#."get size"(), #."op []"(0), #.with(1, @x)]; ms.map(fn (-, m) => [7, 8](*m))'

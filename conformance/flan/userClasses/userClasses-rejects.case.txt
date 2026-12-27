@@ -530,7 +530,7 @@ exit 1
 # The constructor reads no instance variable not yet assigned, and uses a
 # helper function (whose code reads them) only once every instance variable
 # is assigned. It may use `this` anywhere; a use of the object before it is
-# ready is refused as the program runs (see `userClasses-ready.txt`).
+# ready is a runtime error (see `userClasses-ready.txt`).
 #
 
 $ flan --eval 'class A { const x; const y; constructor(a) { y = x; x = a } }'

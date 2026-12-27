@@ -818,7 +818,7 @@ $ flan sideRefUnknown.fval1
 # A `StaticRef` (what the parser writes for `class.<name>` or `<C>.<name>`
 # which reaches the class's private state) given as data is checked as text
 # is: it names a static variable or static helper function of its class,
-# one no getter of the class answers to, and stands in the class's body.
+# with a name no getter of the class has, and it is in the class's body.
 #
 
 $ flan staticRefUnknown.fval1

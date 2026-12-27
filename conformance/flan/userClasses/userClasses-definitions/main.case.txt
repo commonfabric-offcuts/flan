@@ -116,8 +116,8 @@ $ fvi --no-read --load-from=args.flan --write-format=compact
 --
 
 #
-# A method no object of the class has is the usual runtime error, and so
-# is a call of an instance variable's name, which is no method.
+# A call of a method which no object of the class has is a runtime error, and so
+# is one of an instance variable's name, which is not a method.
 #
 
 $ flan --eval 'class P { unused const x = 1 }; => new P().x()'

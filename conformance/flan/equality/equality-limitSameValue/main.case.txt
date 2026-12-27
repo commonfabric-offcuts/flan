@@ -3,11 +3,11 @@
 # takes an array or a record compared with the same value as equal without
 # looking into it, so that `same(v, w)`, which compares `v` and `w` each inside
 # 512 levels of arrays, the level past the limit, is `true` only where `v` and
-# `w` are the same value, and is otherwise an error. The same value is what a
-# variable holds, what a function or `??` passes on, a part as the index
-# operator or a getter gives it, the result of each method which the reference
-# says is the value itself, or one of its arguments, where it is, and an error's
-# problem, stack, and cause, each time it is read.
+# `w` are the same value, and is otherwise an error. These are the same value
+# each time: what a variable holds; what a function or `??` passes on; a part,
+# as the index operator or a getter gives it; a method's result, where the
+# reference states that it is the value itself or an argument; and an error's
+# problem, stack, and cause.
 #
 # Style departure: lines of `same.flan` run past 80 columns: each is a row of a
 # table of cases, one row to a line of output. The changed copies are made with

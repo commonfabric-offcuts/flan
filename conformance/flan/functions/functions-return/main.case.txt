@@ -67,7 +67,7 @@ $ flan --eval 'fn f(x) => x ? (return ?[1][1]) : 1; => [f(true) ?? @none, f(fals
 --
 
 #
-# What needs a value of the call refuses it there.
+# Where the call must give a value, that is an error.
 #
 
 $ flan --eval 'fn f(x) => x ? (return) : 1; const y = f(true); => y'

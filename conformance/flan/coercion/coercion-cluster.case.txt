@@ -19,8 +19,8 @@ $ fvi --no-read --write-format=compact '[4.0 as Int as Float, (4.0 as Int) as Fl
 --
 
 #
-# An `instanceof` is an operand of `&&` and `||` as it stands, binding
-# tighter than both, beside comparisons or not.
+# An `instanceof` is an operand of `&&` and `||` without parentheses,
+# binding tighter than both, beside comparisons or not.
 #
 
 $ fvi --no-read --write-format=compact '[1 instanceof Int && "a" instanceof String, 1 instanceof String || 1 == 1, 1 == 2 || 1 instanceof Int && true, false && 1 instanceof Int || 2 instanceof Value]'

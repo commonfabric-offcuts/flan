@@ -1,6 +1,6 @@
 #
 # A program that cannot be read, does not parse, uses a variable it does not
-# bind, or fails as it runs ends the run with status 1. A message with a
+# bind, or fails at run time ends the run with status 1. A message with a
 # position to cite begins with it; only those with nothing to locate begin
 # with `flan:`.
 #

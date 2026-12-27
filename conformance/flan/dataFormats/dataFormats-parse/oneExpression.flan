@@ -21,7 +21,7 @@ fn kindOf(text :: String) :: String {
   "import base from core:base\n{ base.Int; }"
 ].map(fn (-, text) => kindOf(text))
 
-// These are statements, or there is none.
+// These are statements, or have no expression at all.
 [
   "", "a;", "void;", "{ a; };", "a; b", "while (a) { b }; c", "=> a",
   "unused const x = 1", "unused fn f() => 1", "unused class A {}",

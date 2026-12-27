@@ -119,8 +119,8 @@ $ fvi --no-read --write-format=compact 'class C { constructor(-) {}; public m(-,
 --
 
 #
-# A placeholder binds no name, so a variable of the name `-` would refer to
-# is none: an outer binding is not hidden, and nothing reads the placeholder.
+# A placeholder binds no name, not even the name `-`: an outer binding is not
+# hidden, and nothing can read the placeholder.
 #
 
 $ fvi --no-read --write-format=compact 'const x = 5; (fn (-) => x)(1)'

@@ -1,4 +1,4 @@
-// So it is by one in a block in the test of an `if`.
+// Each variable is assigned by a `return` in a block in an `if`'s test, too.
 
 fn use(value) => value
 

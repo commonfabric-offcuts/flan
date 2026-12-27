@@ -9,9 +9,9 @@ import { SkeletonUtil } from './SkeletonUtil.js';
 
 /**
  * The checks of a constant which a skeleton declares, against the built-in
- * member itself. Its value is there to ask, so they are of what its guard
- * accepts, and, for a record, of the fields which its doc lists (see
- * `RecordFields`): that they are the ones it has, each a value of the class the
+ * member itself. They have the member's value, so they check that the
+ * constant's guard accepts it, and, for a record, that the fields which its doc
+ * lists (see `RecordFields`) are the ones it has, each a value of the class the
  * doc gives it. They also check the constant's form. What a doc's text states
  * of a value is not checked. Runtime-neutral.
  */

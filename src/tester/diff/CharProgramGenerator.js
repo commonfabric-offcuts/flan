@@ -72,8 +72,8 @@ export class CharProgramGenerator extends BaseGenerator {
     'const c = #char("m")',
     'const n = 3',
     'const s = "a\u{1f600}\\u{d83d}"',
-    // What a literal cannot have in it is a syntax error if it is a literal
-    // too. What this gives is not one.
+    // `#char("ab")` is a syntax error, since what is in it is a literal. A call
+    // of this function is not a literal, and so its error is one at run time.
     'fn same(x) => x',
     'fn attempt(f) {',
     '  try {',

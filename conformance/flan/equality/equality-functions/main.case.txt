@@ -27,8 +27,8 @@ true
 --
 
 #
-# `infix :!=:` is the opposite of `infix :==:`, and comparing the two
-# answers says so.
+# `infix :!=:` is the opposite of `infix :==:`, as comparing the two
+# results shows.
 #
 
 $ fvi --no-read --write-format=compact --load-from=opposite.flan

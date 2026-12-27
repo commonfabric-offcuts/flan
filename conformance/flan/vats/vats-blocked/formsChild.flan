@@ -28,7 +28,7 @@ fn show(what :: String, f :: Function) {
 }
 
 ---
-Does to things of the vat which calls this all which would call into that vat.
+Does, to things of the calling vat, everything which would call into that vat.
 ---
 fn main() => fn (given) {
   const f     = given[@call]

@@ -130,8 +130,8 @@ $ fvi --no-read 'stdout.printStr("a\tb \u{3042, 1f600}", style: { bold: true })'
 --
 
 #
-# A style which gives nothing is plain text, and an empty string is nothing
-# at all.
+# With a style which gives no property, the text is plain, and for an empty
+# string, nothing is written.
 #
 
 $ fvi --no-read 'stdout.printStr("x", style: {})' | quote

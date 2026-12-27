@@ -122,8 +122,8 @@ stderr:
 exit 1
 
 #
-# The methods `op as`, called directly: `void`, no answer, for a class they do
-# not convert to.
+# The methods `op as`, called directly: they give `void` for a class which
+# they do not convert to.
 #
 
 $ flan --eval '=> ["a"."op as"(Symbol), (@a)."op as"(String), "a"."op as"(Int) ?? @none, (@a)."op as"(Array) ?? @none]'

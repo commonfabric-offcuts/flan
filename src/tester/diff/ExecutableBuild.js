@@ -120,8 +120,8 @@ export class ExecutableBuild extends BaseBuild {
         resolve(new RunOutcome(status ?? -1, stdout, stderr));
       });
 
-      // A run that ends before reading all of stdin closes the pipe; that is
-      // its business, not an error of the tool's.
+      // A run that ends before reading all of stdin closes the pipe. That is
+      // not an error of the tool's.
       child.stdin.on('error', () => null);
       child.stdin.end(stdin);
     });

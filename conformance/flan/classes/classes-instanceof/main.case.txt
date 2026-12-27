@@ -37,8 +37,8 @@ $ fvi --no-read --write-format=compact '[Int."op instanceof from"(1), intrinsics
 
 #
 # A comparison operator (see `coercion/coercion-cluster.txt`): an operand
-# of `&&` and `||` as it stands; beside another comparison, it needs
-# parentheses, as it does not chain.
+# of `&&` and `||` without parentheses; beside another comparison, it
+# needs parentheses, as it does not chain.
 #
 # Style departure: the operands of `&&` and `||` here are not
 # parenthesized, since precedence is what this shows.
@@ -72,9 +72,9 @@ $ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanc
 --
 
 #
-# The right-hand side must answer `op instanceof from`, as only a class
-# does (or a forwarder for one; see `vats/vats-crossing.txt`). A call of the
-# method of something else is the same error.
+# The right-hand side must have the method `op instanceof from`, as only a
+# class does (or a forwarder for one; see `vats/vats-crossing.txt`). A call
+# of the method of something else is the same error.
 #
 
 $ fvi --no-read '1 instanceof 2'

@@ -1,4 +1,4 @@
-// So is the superclass's constructor, by one in the arguments of `super(...)`.
+// `super(...)` is called by each `return`, one in its own arguments included.
 
 class A {
   constructor(unused x) {}
