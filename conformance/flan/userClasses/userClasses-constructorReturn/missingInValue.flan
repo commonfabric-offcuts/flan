@@ -1,4 +1,4 @@
-// Each variable is assigned by a `return` in the value of a variable, too.
+// Each variable must be assigned before a `return` in a variable's value, too.
 
 class A {
   let x

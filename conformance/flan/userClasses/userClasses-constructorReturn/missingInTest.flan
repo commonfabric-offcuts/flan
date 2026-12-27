@@ -1,4 +1,4 @@
-// Each variable is assigned by a `return` in the test of an `if`, too.
+// Each variable must be assigned before a `return` in the test of an `if`, too.
 
 class A {
   const x

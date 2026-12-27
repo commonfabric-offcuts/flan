@@ -1,4 +1,4 @@
-// The constructor calls `super(...)` by each `return`.
+// The constructor must call `super(...)` before each `return`.
 
 class A {}
 
