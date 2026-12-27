@@ -14,6 +14,15 @@ import { Loop } from '#x/Loop';
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
+ * @typedef {{ statement: FlanNode, before: FlanNode,
+ *   isExpression: boolean }}
+ *   Unreachable
+ * An unreachable statement: its node (for a definition, the block which it
+ * begins); the statement before it, which cannot complete normally; and whether
+ * it is an expression which is not its block's result.
+ */
+
+/**
  * @typedef {{ name: string, isBreaker: boolean, parent: ?Scope }} Scope
  * A link of the chain of the bindings in scope, the innermost first, of names
  * such as breakers have: the name, and whether it is bound to a block's breaker
@@ -80,8 +89,8 @@ export class Completion {
   #breakerRefs = null;
 
   /**
-   * @type {?FlanNode} The first in the text of the unreachable statements found
-   * so far, or `null` for none.
+   * @type {?Unreachable} The first in the text of the unreachable statements
+   * found so far, or `null` for none.
    */
   #unreachable = null;
 
@@ -158,8 +167,7 @@ export class Completion {
    * from. A statement is unreachable if one before it in its block cannot
    * complete normally. A block's result counts as one of its statements.
    *
-   * @returns {?FlanNode} The statement's node, or `null` if there is none. For
-   *   a definition, this is the block which it begins.
+   * @returns {?Unreachable} The statement, or `null` if there is none.
    */
   firstUnreachable() {
     this.#unreachable = null;
@@ -338,9 +346,10 @@ export class Completion {
       }
     }
 
-    for (const part of all) {
+    for (const [i, part] of all.entries()) {
       if (!completes) {
-        this.#noteUnreachable(part);
+        this.#noteUnreachable(part, all[i - 1],
+          (i < statements.length) && !Completion.#isDefinition(part));
       }
 
       completes = this.#addEscapes(part, escapes, held) && completes;
@@ -390,14 +399,17 @@ export class Completion {
   /**
    * Notes an unreachable statement, if it comes before any other found.
    *
-   * @param {*} node The statement.
+   * @param {*} statement The statement.
+   * @param {*} before The statement before it.
+   * @param {boolean} isExpression Whether it is an expression which is not its
+   *   block's result.
    */
-  #noteUnreachable(node) {
-    const start = node.span?.start ?? null;
-    const first = /** @type {*} */ (this.#unreachable);
+  #noteUnreachable(statement, before, isExpression) {
+    const start = statement.span?.start ?? null;
+    const first = /** @type {*} */ (this.#unreachable?.statement ?? null);
 
     if ((start !== null) && ((first === null) || (start < first.span.start))) {
-      this.#unreachable = node;
+      this.#unreachable = { statement, before, isExpression };
     }
   }
 
@@ -570,6 +582,24 @@ export class Completion {
   static #bindsSuchName(node) {
     return Completion.#namesOf(node)
       .some((name) => name?.startsWith(Completion.#BREAKER_PREFIX));
+  }
+
+  /**
+   * Indicates whether a statement is an assignment, or the block which a
+   * definition after a statement begins, for the rest of the text's block. Such
+   * a block starts where its first definition does, and not at a `{`.
+   *
+   * @param {*} statement The statement.
+   * @returns {boolean} Whether it is.
+   */
+  static #isDefinition(statement) {
+    if (statement.kind !== 'block') {
+      return statement.kind === 'varSet';
+    }
+
+    const first = statement.vars[0] ?? statement.funcs[0] ?? null;
+
+    return (first !== null) && (first.span?.start === statement.span?.start);
   }
 
   /**

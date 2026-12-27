@@ -345,21 +345,22 @@ This implementation states exactly the FVJ1 floors as its guarantees: see
 [implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
 program can read them as `core:implementation`'s
 [`limits[@fvj1]`](../src/flan-system/skeletons/core/implementation.flan).
-On the host above, each is met with room to spare: a string of 2^24 code
-points outside the Basic Multilingual Plane reads from FVJ1 and writes back
-as FVJ1 in under a second and about 340 MiB; a byte sequence of 2^24 bytes,
-in under a second and about 180 MiB; an array of 2^24 holes, in a fraction of a
-second and no more memory than `fvi` starts with (about 65 MiB); an
-integer of 2^19 bits reads from an FVAL1 hex literal, writes as FVJ1, and
-reads back from FVJ1, each in a fraction of a second; and a value nested 512 levels
-deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
-alike (see [nesting depth](#nesting-depth)). Of the language's guarantees for
-Flan programs, each form measured reaches source nesting of 64 levels about
-twice over or more, a literal of 512 levels with expressions in it is
-evaluated with about three tenths of the stack to spare (see [depth on this
-engine](#depth-on-this-engine)), and the shapes tested reach recursion of 256
-calls from about 290 to about 1,120 calls deep, by the shape of the function's
-body (see [recursion depth](#recursion-depth)).
+On the host above, each is met with room to spare: a string of 2^24 code points
+outside the Basic Multilingual Plane reads from FVJ1 and writes back as FVJ1 in
+under a second and about 340 MiB; a byte sequence of 2^24 bytes, in under a
+second and about 180 MiB; an array of 2^24 holes, in a fraction of a second and
+no more memory than `fvi` starts with (about 65 MiB); an integer of 2^19 bits
+reads from an FVAL1 hex literal, writes as FVJ1, and reads back from FVJ1, each
+in a fraction of a second; and a value nested 512 levels deep, the guarantee for
+depth, reads and writes in FVAL1, FVJ1, and JSON alike (see [nesting
+depth](#nesting-depth)). Of the language's guarantees for Flan programs, source
+nesting is to reach 64 levels, and each form measured reaches about 100 or more
+(the fewest are for a member class in another, and for a `while` in a function,
+which is in the `while` around it), a literal of 512 levels with expressions in
+it is evaluated with about three tenths of the stack to spare (see [depth on
+this engine](#depth-on-this-engine)), and the shapes tested reach recursion of
+256 calls from about 290 to about 1,120 calls deep, by the shape of the
+function's body (see [recursion depth](#recursion-depth)).
 
 ### Depth on this engine
 
@@ -420,7 +421,7 @@ body (see [recursion depth](#recursion-depth)).
 | A Flan program: nested blocks, as in `{ => { => ... } }` | about 660 levels |
 | A Flan program: nested operators, as in `(1 + (1 + ...))` | about 630 levels |
 | A Flan program: nested `if`s, as in `if (true) { => if (true) { => ... } }` | about 510 levels |
-| A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 190 levels |
+| A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 160 levels |
 | A Flan program: nested `while`s which give values, as in `while (true) { break while (true) { break ... } }` | about 150 levels |
 | A Flan program: nested calls of functions which `return`, as in `(fn() { return (fn() { return ... })() })()` | about 190 levels |
 | A Flan program: nested optional keyword arguments, as in `(fn(a: ?x) => x)(a: ?(fn(a: ?x) => x)(a: ?...))` | about 140 levels |

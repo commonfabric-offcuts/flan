@@ -14,7 +14,28 @@ exit 1
 $ flan valueOnNextLine.flan
 --
 stderr:
-valueOnNextLine.flan:6:5: Unreachable statement: the statement before it cannot complete normally.
+valueOnNextLine.flan:6:5: Unreachable statement: a value for the `return` before it must begin on the same line as that `return`.
+--
+exit 1
+
+$ flan breakValueOnNextLine.flan
+--
+stderr:
+breakValueOnNextLine.flan:6:7: Unreachable statement: a value for the `break k` before it must begin on the same line as that `break k`.
+--
+exit 1
+
+$ flan afterSemicolon.flan
+--
+stderr:
+afterSemicolon.flan:5:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan definitionOnNextLine.flan
+--
+stderr:
+definitionOnNextLine.flan:5:3: Unreachable statement: the statement before it cannot complete normally.
 --
 exit 1
 
@@ -150,6 +171,15 @@ stderr:
 loopBreakFirst.flan:5:3: Cannot use `break` outside a loop.
 --
 exit 1
+
+$ flan forms.flan
+@program: (text):1:16: Unreachable statement: the statement before it cannot complete normally.
+@program: (text):1:27: Unreachable statement: the statement before it cannot complete normally.
+@topLevel: (text):1:16: Unreachable statement: the statement before it cannot complete normally.
+@topLevel: (text):1:27: Unreachable statement: the statement before it cannot complete normally.
+@expression: (text):1:16: Unreachable statement: the statement before it cannot complete normally.
+@expression: (text):1:27: Unreachable statement: the statement before it cannot complete normally.
+--
 
 #
 # What is not looked at that closely, or can complete normally.

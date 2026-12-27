@@ -1,0 +1,10 @@
+// So it is for a `break`.
+
+fn f(x) {
+  return block k {
+    break k // Its value is not the next line's.
+      [x, x]
+  }
+}
+
+=> f(1)

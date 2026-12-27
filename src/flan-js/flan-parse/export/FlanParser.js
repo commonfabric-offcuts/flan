@@ -670,7 +670,11 @@ export class FlanParser {
       new Completion(/** @type {*} */ (root)).firstUnreachable();
 
     if (unreachable !== null) {
-      throw FlanSyntaxError.unreachableStatement(locationOf(unreachable.span));
+      const { statement } = unreachable;
+
+      throw FlanSyntaxError.unreachableStatement(
+        parser.valueFormBefore(unreachable),
+        locationOf(/** @type {*} */ (statement).span));
     }
 
     const found = IgnoredResults.firstOf(/** @type {*} */ (root));

@@ -6053,8 +6053,9 @@ class Completion {
   let escapes = {}
   let held    = {}
 
-  // Where the first in the text of the unreachable statements which it has so
-  // far starts, if it has any.
+  // The first in the text of the unreachable statements which it has so far, if
+  // it has any: a record of where it `start`s; and, if it is an expression which
+  // is not its block's result, where the statement `before` it starts.
   let ?unreachable
 
   // What there is to do to visit it.
@@ -6097,9 +6098,11 @@ class Completion {
   its block which can't complete normally. A block's result counts as one of its
   statements.
 
-  * returns: Where it starts, if there is one.
+  * returns: A record of where it `start`s, if there is one; and, if it is an
+    expression which is not its block's result, where the statement `before` it
+    starts.
   ---
-  public firstUnreachable() :: ?Int {
+  public firstUnreachable() :: ?Record {
     unreachable = ?void
     find(program)
     return ?unreachable
@@ -6235,8 +6238,10 @@ class Completion {
     * payload: Its node's payload.
   ---
   fn visitBlock(payload :: Record) :: void {
-    const ?name = payload[@breakerName]
-    let isPast  = true
+    const ?name      = payload[@breakerName]
+    const statements = payload[@statements]
+    const all        = [...statements, ?payload[@result]]
+    let isPast       = true
 
     fn begin() :: void {
       steps.doNext([
@@ -6244,11 +6249,13 @@ class Completion {
           visitAll(
             [...(payload[@vars] ?? []), ...(payload[@funcs] ?? [])], true)
         },
-        ...[].concat(...[...payload[@statements], ?payload[@result]].map(
-          fn (-, node) => [
+        ...[].concat(...all.map(
+          fn (i, node) => [
             fn () {
               if (!isPast) {
-                noteUnreachable(node)
+                noteUnreachable(node, ?((i < statements.length)
+                  ? startOf(all[i - 1])
+                  : void))
               }
 
               visit(node)
@@ -6276,12 +6283,23 @@ class Completion {
 
   * args:
     * node: The statement's node.
+    * before: Where the statement before it starts, but for a block's result.
   ---
-  fn noteUnreachable(node :: Pickle) :: void {
+  fn noteUnreachable(node :: Pickle, before :: ?Int) :: void {
     const ?start = startOf(node)
 
-    if (start? && (!unreachable? || (start < unreachable))) {
-      unreachable = start
+    if (start? && (!unreachable? || (start < unreachable[@start]))) {
+      // A definition after a statement begins a block, which starts where it does.
+      const payload      = node.payload
+      const isBlock      = node.tag == @core.flan.ast.Block@1
+      const ?definition  = (isBlock
+        ? [...(payload[@vars] ?? []), ...(payload[@funcs] ?? [])][0]
+        : void)
+      const isDefinition = ((definition?
+        && ((startOf(definition) ?? -1) == start))
+        || (node.tag == @core.flan.ast.VarSet@1))
+
+      unreachable = { before: ?(isDefinition ? void : before), :start }
     }
   }
 
@@ -6458,17 +6476,29 @@ complete normally, so that it could never run.
 
 * args:
   * program: The program's node.
+  * lineEnded: The text of each `return` and `break` which a line break ended, so
+    that it has no value, with where it starts as its key.
 ---
-fn checkUnreachable(program :: Pickle) :: void {
-  const ?start = new Completion(program).firstUnreachable()
+fn checkUnreachable(program :: Pickle, lineEnded :: Record) :: void {
+  const ?found = new Completion(program).firstUnreachable()
 
-  if (start?) {
-    stop(
-      """
-        Unreachable statement: the statement before it cannot complete normally.
-        -""",
-      start)
+  if (!found?) {
+    return
   }
+
+  const ?before = found[@before]
+  const ?form   = before? ? lineEnded[`${before}`] : void
+
+  stop(
+    (form?
+      ? ```
+        Unreachable statement: a value for the `${form}` before it must begin \
+        on the same line as that `${form}`.
+        -```
+      : """
+        Unreachable statement: the statement before it cannot complete normally.
+        -"""),
+    found[@start])
 }
 
 ---
@@ -7309,6 +7339,10 @@ class Parser {
   let ?returning = void
   let hasReturn = false
 
+  // The text of each `return` and `break` so far which a line break ended (or the
+  // end of the text), so that it has no value, with where it starts as its key.
+  let lineEnded = {}
+
   // The index of the first token of the latest statement or member which may
   // define a function or a class, `at`, and the token of its `doc` comment, if
   // it has one.
@@ -7461,7 +7495,7 @@ class Parser {
     }
 
     checkLoopEscapes(program)
-    checkUnreachable(program)
+    checkUnreachable(program, lineEnded)
     checkResults(program)
     checkVoids(program)
 
@@ -9352,6 +9386,10 @@ class Parser {
         `Cannot use a $`=>$` after $`${shown}$`: write $`${shown} <value>$`.`,
         token[@start])
     } else if (isEscapeEnd(token)) {
+      if ((token[@kind] == @end) && (word != "continue")) {
+        lineEnded = { ...lineEnded, (`${start}`): shown }
+      }
+
       checkValue()
       finish([])
     } else if (word == "continue") {

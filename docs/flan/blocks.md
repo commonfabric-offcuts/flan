@@ -394,13 +394,15 @@ $ flan
 
 This finds a value which was meant for a `return` or a `break`, but which is on
 the next line. A line break after the word ends the `return`, so the value is a
-statement of its own:
+statement of its own. The message says so:
 
-```scala
-fn pair(x) {
-  return     // This returns `void`.
-    [x, x]   // This is unreachable.
-}
+```console
+$ flan
+> fn pair(x) {
+|   return
+|     [x, x]
+| }
+(entry #1):3:5: Unreachable statement: a value for the `return` before it must begin on the same line as that `return`.
 ```
 
 To turn off the rest of a function for a while, as when debugging, use
@@ -520,8 +522,14 @@ The syntax errors of blocks and control flow, each with where it is located. See
 * `Unreachable statement: the statement before it cannot complete normally.` --
   An [unreachable statement](#unreachable-statements). Located at the statement:
   for a declaration, at its first word, but not at an `unused` or `export`
-  before it; for a `=>`, at the value after it. Of several, the first in the
-  text is reported.
+  before it; for a `=>`, at the value after it; for an expression in
+  parentheses, inside them, as at the `1` of `return; (1)`. Of several, the first
+  in the text is reported.
+* ``Unreachable statement: a value for the `<form>` before it must begin on the
+  same line as that `<form>`.`` -- The same, where the statement before it is a
+  `return`, a `break`, or a named `break` (_form_ <code>break
+  <i>name</i></code>) which a line break ended, so that it has no value, and the
+  unreachable one is an expression. Located likewise.
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
   `break`, a named `break` (_form_ <code>break <i>name</i></code>), or a
   `return` followed directly by `=>`: its value follows it directly.

@@ -53,13 +53,23 @@ impl Escapes {
     }
 }
 
+/// An unreachable statement.
+#[derive(Clone, Copy)]
+pub(crate) struct Unreachable<'a> {
+    /// Its span.
+    pub(crate) span: &'a Span,
+    /// The statement before it, which can't complete normally, if this one is an expression, and
+    /// not its block's result.
+    pub(crate) before: Option<&'a CoreExpr>,
+}
+
 /// How the evaluation of something may end.
 struct Ending<'a> {
     /// Whether it can complete normally.
     completes: bool,
     escapes: Escapes,
-    /// Where the first in the text of the unreachable statements in it is, if it has any.
-    unreachable: Option<&'a Span>,
+    /// The first in the text of the unreachable statements in it, if it has any.
+    unreachable: Option<Unreachable<'a>>,
 }
 
 /// A step of [`Completion::ending_of`]. Those which "give" put whether something can complete
@@ -77,9 +87,12 @@ enum Work<'a> {
     Drop,
     /// Gives a fixed result.
     Give(bool),
-    /// Notes a statement with the given span as unreachable, if the result before it in its block,
-    /// which is left as it was, is `false`.
-    Reach(Option<&'a Span>),
+    /// Notes a statement as unreachable, if the result before it in its block, which is left as it
+    /// was, is `false`. It has the statement's span, and `before` as [`Unreachable`] does.
+    Reach {
+        span: Option<&'a Span>,
+        before: Option<&'a CoreExpr>,
+    },
     /// Takes two results, and gives whether both are `true`.
     Both,
     /// Takes two results, and gives whether either is `true`.
@@ -139,10 +152,10 @@ impl<'a> Completion<'a> {
         }
     }
 
-    /// Where the first unreachable statement is in the text which the tree was parsed from, if there
-    /// is one: a statement after one in its block which can't complete normally. A block's result
+    /// The first unreachable statement in the text which the tree was parsed from, if there is one:
+    /// a statement after one in its block which can't complete normally. A block's result
     /// counts as one of its statements.
-    pub(crate) fn first_unreachable(&self) -> Option<&'a Span> {
+    pub(crate) fn first_unreachable(&self) -> Option<Unreachable<'a>> {
         self.ending_of(vec![Work::Expr(self.root)]).unreachable
     }
 
@@ -197,7 +210,7 @@ impl<'a> Completion<'a> {
 
     /// How what the given steps visit may end. The steps give whether it can complete normally.
     fn ending_of<'b>(&self, mut stack: Vec<Work<'b>>) -> Ending<'b> {
-        let mut unreachable: Option<&'b Span> = None;
+        let mut unreachable: Option<Unreachable<'b>> = None;
         let mut results: Vec<bool> = Vec::new();
         // What each of the parts being visited, one within another, can escape to.
         let mut found: Vec<Escapes> = vec![Escapes::default()];
@@ -224,13 +237,13 @@ impl<'a> Completion<'a> {
                     results.pop();
                 }
                 Work::Give(result) => results.push(result),
-                Work::Reach(span) => {
-                    let start = span.and_then(|s| s.start);
-                    if results.last() == Some(&false)
-                        && start.is_some()
-                        && unreachable.is_none_or(|first| start < first.start)
+                Work::Reach { span, before } => {
+                    if let Some(span) = span
+                        && results.last() == Some(&false)
+                        && span.start.is_some()
+                        && unreachable.is_none_or(|first| span.start < first.span.start)
                     {
-                        unreachable = span;
+                        unreachable = Some(Unreachable { span, before });
                     }
                 }
                 Work::Both => {
@@ -403,19 +416,32 @@ fn push_block<'b>(b: &'b CoreBlock, stack: &mut Vec<Work<'b>>) {
     if let Some(ref result) = b.result {
         stack.push(Work::Both);
         stack.push(Work::Expr(result));
-        stack.push(Work::Reach(result.span()));
+        stack.push(Work::Reach {
+            span: result.span(),
+            before: None,
+        });
     }
-    for st in b.statements.iter().rev() {
+    for (i, st) in b.statements.iter().enumerate().rev() {
         stack.push(Work::Both);
         match st {
             CoreBlockStmt::Expr(e) => {
                 stack.push(Work::Expr(e));
-                stack.push(Work::Reach(e.span()));
+                let before = match i.checked_sub(1).map(|i| &b.statements[i]) {
+                    Some(CoreBlockStmt::Expr(before)) if !is_definition(e) => Some(before.as_ref()),
+                    _ => None,
+                };
+                stack.push(Work::Reach {
+                    span: e.span(),
+                    before,
+                });
             }
             CoreBlockStmt::VarSet(vs) => {
                 stack.push(Work::Give(true));
                 stack.push(Work::Part(&vs.expr));
-                stack.push(Work::Reach(vs.span.as_ref()));
+                stack.push(Work::Reach {
+                    span: vs.span.as_ref(),
+                    before: None,
+                });
             }
         }
     }
@@ -430,6 +456,19 @@ fn push_block<'b>(b: &'b CoreBlock, stack: &mut Vec<Work<'b>>) {
         stack.push(Work::Part(&v.expr));
         stack.extend(v.guard.iter().map(Work::Guard));
     }
+}
+
+/// Whether a statement is the block which a definition after a statement begins, for the rest of the
+/// text's block. Such a block starts where its first definition does, and not at a `{`.
+fn is_definition(statement: &CoreExpr) -> bool {
+    let CoreExpr::Block(b) = statement else {
+        return false;
+    };
+    let first = match b.vars.first() {
+        Some(v) => v.span.as_ref(),
+        None => b.funcs.first().and_then(CoreBlockDef::span),
+    };
+    first.is_some_and(|first| Some(first.start) == b.span.as_ref().map(|s| s.start))
 }
 
 /// Pushes the steps for the parts of a function.

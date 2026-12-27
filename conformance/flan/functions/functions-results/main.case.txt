@@ -234,8 +234,13 @@ $ flan returnsVoid.flan
 --
 
 $ flan returnNames.flan
-[1,2,3,4,5,6,8]
+[1,2,3,4,5,6,8,9]
+10
 --
+stderr:
+returnNames.flan:33:6-34: Cannot call an object which has no method `op ()`.
+--
+exit 1
 
 #
 # A function whose body does not use `return` takes no sequence number per
