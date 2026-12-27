@@ -13,7 +13,7 @@ The class of the data format [`debug`](../dataFormats.flan#debug), which writes
 the [`debug` form](../../../../../docs/formats/debug.md).
 
 A program imports the one object of this class: `import { debug } from
-core:dataFormats`. It is only written with, so it has nothing which reads or
+core:dataFormats`. It is only for writing, so it has no method which reads or
 parses.
 ---
 export final class DebugFormat extends DataFormat {

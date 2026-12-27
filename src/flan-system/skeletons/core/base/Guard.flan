@@ -12,14 +12,16 @@ a class which a program defines, if it has the methods `.accepts()` and
 
 ## Overview and semantics
 
-Every guard made by `core:guards` (other than a single non-`Guard` member
-unwrapped by `union()`) is an instance of `Guard`. Each call to a constructor
-allocates a fresh object with the vat's next `iota` sequence number, except
-`union()` when it has neither `name:` nor a locatable `span:` and returns a
-single remaining member or an argument union guard whose members already match
-the flattened, deduplicated result in order (so `union(u1)`, `union(u1, u1)`,
-`union(u1, Int, String)`, and `union(Int, u1)` all return `u1`, whereas two
-separate calls to `guards.union(Int, String)` produce two distinct objects).
+Each call of a function of `core:guards` makes a new `Guard`, whose `iota` takes
+the vat's next sequence number. The exception is a call of `union()` with
+neither a `name:` nor a locatable `span:`. It first replaces each argument which
+is itself a union with that union's members, and leaves out any member which is
+there already. If just one member is left, `union()` returns that member, which
+may be a class or another guard which is not a `Guard`. If an argument is a
+union with just the members which are left, in the same order, `union()` returns
+that argument. So where `u1` is `union(Int, String)`, each of `union(u1)`,
+`union(u1, u1)`, `union(u1, Int, String)`, and `union(Int, u1)` returns `u1`.
+But two calls of `union(Int, String)` make two distinct objects.
 
 Two guards which accept the same values are not equal, as no two objects are.
 The [name](#name) of each is chosen as `core:guards` [has

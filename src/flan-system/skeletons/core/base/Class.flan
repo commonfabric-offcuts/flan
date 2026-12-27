@@ -11,27 +11,27 @@ of them](../base.flan#the-class-tree).
 
 ## Overview and semantics
 
-Every value is of a **class**, which says what the value does, as its methods. A
-class is itself an [object](./Object.flan), so it
-has an [`iota`](./Iota.flan), is
-[equal](../../../../../docs/flan/comparing.md#equality) only to
-itself, and is of a class: its [metaclass](#metaclasses), a class of its own
-whose one instance it is, and which is of the class `Class`, the class of
+Every value is of a **class**, which has the value's methods. A class is itself
+an [object](./Object.flan). So it has an [`iota`](./Iota.flan), is
+[equal](../../../../../docs/flan/comparing.md#equality) only to itself, and is
+of a class, its [metaclass](#metaclasses). Each metaclass has just one instance,
+the class which it is for, and is itself of the class `Class`, the class of
 classes.
 
 Each data type's values are of one class, `Int` for `int`s and so on, and an
 `iota` is of the class `Iota`; an
 [object](./Object.flan) is of one of many
-classes, and has the type `object`, whatever its class. The
-[order](../../../../../docs/flan/comparing.md#order) of all values
-goes by class, objects' included.
+classes, and has the type `object`, whatever its class. In the
+[order](../../../../../docs/flan/comparing.md#order) of all values, two values
+of different classes are ordered by their classes, and that is so of two objects
+too.
 
-A class a program defines is directly under `Object`, or under another class a
-program defines, its superclass (see
-[subclasses](../../../../../docs/flan/classes.md#subclasses)), and is no
-built-in object: it has a name, its `iota` named after it, and its `iota` takes
-the next sequence number when the statement is evaluated, which makes a new
-class each time. Its objects' `iota`s are named after it too.
+The superclass of a class a program defines is `Object`, or another class a
+program defines (see
+[subclasses](../../../../../docs/flan/classes.md#subclasses)). Such a class is
+not a built-in object. Each evaluation of the class statement makes a new class,
+whose `iota` has the class's name, and takes the next sequence number. The
+`iota`s of the class's objects have its name too.
 
 The built-in classes are built-in objects shared by every
 [vat](../../../../../docs/flan/vats.md): each has a name, and
@@ -79,15 +79,15 @@ A class is a guard which accepts its own instances, as in `x :: Int`.
 
 ## Metaclasses
 
-Every class but a metaclass has a **metaclass**: a class whose one instance it
-is, which its `.class` gives. The metaclass of a class `C` is named
+Every class except a metaclass has a **metaclass**, which its `.class` gives: a
+class of which it is the only instance. The metaclass of a class `C` is named
 `metaclass C` (`.name` gives `@"metaclass C"`), with a prefix as other made
 names have one (`get x`, `op +`). As in Smalltalk-80 (which names it with a
-suffix instead, `C class`), its superclass is the metaclass of `C`'s superclass,
-and for `Any`, which has none, `Class`; so the metaclasses form a tree as their
-classes do, under `Class`. A metaclass is of the class `Class`, and has no
-metaclass of its own: so `Class.class` is `metaclass Class`, whose class is
-`Class`.
+suffix instead, `C class`), its superclass is the metaclass of `C`'s superclass.
+`Any` has no superclass, and the superclass of its metaclass is `Class`. So the
+metaclasses form a tree under `Class`, of the same shape as the tree of their
+classes. A metaclass is of the class `Class`, and has no metaclass of its own.
+So `Class.class` is `metaclass Class`, whose class is `Class`.
 
 ```
 Class
@@ -99,22 +99,23 @@ Class
 ```
 
 A subclass's metaclass is under its superclass's metaclass, as the subclass is
-under its superclass, so a subclass's class object has its superclass's static
-methods, those it defines replacing those of the same name. And as an object of
-a class has a part of each class over its own, a class a program defines, as the
-instance of its metaclass, has a part of each class over it defined by a
-program, each holding that class's static variables: a subclass has its own
-copies of its superclass's, made by the superclass's static constructor as the
-subclass is made (see [class
+under its superclass. So a subclass has its superclass's static methods, except
+for those which it replaces with its own of the same name. It also has its own
+copies of its superclass's static variables. An object of a class has a part for
+each class over its own, and in the same way, a class a program defines has a
+part for each class over it which a program defines. Each part holds that
+class's static variables, and that class's static constructor makes them when
+the subclass is made (see [class
 initialization](../../../../../docs/flan/initialization.md#class-initialization)).
 
 So a class is an instance of its metaclass, of the metaclasses above it, of
 `Class`, and of `Object` and `Any`, and of nothing else: `Int instanceof Class`
 and `Int instanceof Int.class` are `true`, and `Int instanceof Value` is
-`false`, as `Int` is an object. A class's own methods, the ones which [static
-methods](../../../../../docs/flan/classes.md#static-methods) define for a class
-a program defines, are its metaclass's. A metaclass makes no instance with
-`new`: its one instance already exists.
+`false`, as `Int` is an object. A class's own methods, which for a class a
+program defines are its [static
+methods](../../../../../docs/flan/classes.md#static-methods), are its
+metaclass's. `new` cannot make an instance of a metaclass, since its one
+instance already exists.
 
 The metaclass of a class a program defines is a class of the same kind, defined
 by the class's text: its instance variables are the class's static variables,
@@ -126,14 +127,14 @@ methods flattened from them, and its readiness, by the same rules (see
 [readiness](../../../../../docs/flan/initialization.md#readiness)).
 
 Each built-in class's metaclass is a built-in object, the same in every vat, as
-its class is. A class a program defines has its metaclass made with it, whose
-`iota` takes the sequence number after the class's. An anonymous [class
+its class is. The metaclass of a class a program defines is made with the class,
+and its `iota` takes the sequence number after the class's. An anonymous [class
 expression](../../../../../docs/flan/classes.md#class-expressions)'s class is
 named `(anonymous)`, and its metaclass `metaclass (anonymous)`; their `iota`s
 have no name, so their written forms show their sequence numbers. A [member
-class](../../../../../docs/flan/classes.md#member-classes) is named the name it
-is declared with, and one is made for each object of its outer class, each with
-an `iota` of its own.
+class](../../../../../docs/flan/classes.md#member-classes) has the name it is
+declared with. One is made for each object of its outer class, each with an
+`iota` of its own.
 
 ```console
 $ flan
@@ -160,12 +161,12 @@ true
 
 ## Construction
 
-A class's own methods are the class object's methods, as `.name` and
-`op instanceof from` are: its metaclass's, as an object's methods are its
-class's. `Class` has `.name`, `.superclass`, `op instanceof from`, `.accepts()`,
-and `.assertAccepts()`, which every class shares. Every class has `op new` too
-(its metaclass's own, for a class which makes instances, and otherwise
-`Class`'s), which [<code>new
+The methods of a class itself, such as `.name` and `op instanceof from`, are
+those of its metaclass, as an object's methods are those of its class. `Class`
+has `.name`, `.superclass`, `op instanceof from`, `.accepts()`, and
+`.assertAccepts()`, which every class shares. Every class has `op new` too (its
+metaclass's own, for a class which makes instances, and otherwise `Class`'s),
+which [<code>new
 <i>class</i>(<i>arguments</i>)</code>](../../../../../docs/flan/expressions.md#construction-new)
 calls to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
 other, which may be written out.
@@ -176,7 +177,7 @@ other, which may be written out.
 * `RewindableInputStream` makes a [rewindable input
   stream](./RewindableInputStream.flan)
   from the stream it wraps: `new RewindableInputStream(stream)`.
-* A class a program defines makes an object, of the arguments its constructor
+* A class a program defines makes an object, with the arguments its constructor
   takes (see [classes](../../../../../docs/flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an error,
   ``Cannot make an instance of class `<class>` with `new`.``: `Any`, `Value`,
@@ -186,7 +187,8 @@ other, which may be written out.
   rest); and the metaclasses.
 * A `new` of a value which is not a class is an error too, ``Cannot use `new`
   with <value>: it is not a class.``, as is an `instanceof` whose right-hand
-  side does not answer it (``Cannot use `instanceof` with …``).
+  side is neither a class nor a [forwarder](./Forwarder.flan) for one (``Cannot
+  use `instanceof` with …``).
 
 Each is a catchable
 [problem](../../../../../docs/flan/errors.md#runtime-errors),
@@ -215,8 +217,8 @@ A class a program defines is **ready** once its static initialization is
 complete; every built-in class always is. Until then, its static methods may not
 be called, but the methods every class has (`op new`, `op instanceof from`,
 `.accepts()`, `.assertAccepts()`, `.name`, and `.superclass`) and the methods
-every value has, but for `op as`, work, so `new` of the class in its own static
-initialization makes an object. See [class
+every value has, except for `op as`, can be called. So `new` of the class in its
+own static initialization makes an object. See [class
 readiness](../../../../../docs/flan/initialization.md#class-readiness).
 
 ## Output forms
@@ -308,7 +310,7 @@ export final class Class extends Object {
   Converts a value to the class, if the class has a conversion from it. This is
   the class's side of the [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  `as`, which calls it when the value's own `op as` gives no answer.
+  `as`, which calls it when the value's own `op as` produces `void`.
 
   By default, there is no conversion, and the result is always `void`. A [class
   which a program
@@ -331,7 +333,7 @@ export final class Class extends Object {
 
   * args:
     * value: The value to convert.
-  * returns: The converted value, or `void`, which is no answer.
+  * returns: The converted value, or `void` if there is no conversion.
   ---
   public "op as from"(unused value) {
     throw #core.DocSkeleton@1 {}

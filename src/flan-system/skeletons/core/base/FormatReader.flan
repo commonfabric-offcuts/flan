@@ -2,7 +2,7 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-What reads a series of values from an input, in one data format.
+An object which reads a series of values from an input, in one data format.
 
 A program makes one with a [data format](../dataFormats.flan)'s `.reader()`, of
 a [`RewindableInputStream`](./RewindableInputStream.flan), and calls its one
@@ -10,10 +10,9 @@ method until that produces `void`.
 
 ## Overview and semantics
 
-A reader's `iota` is of the vat that called `.reader()`, and across vats it
-crosses as a
-[`Forwarder`](../../../../../docs/flan/vats.md#what-crosses), as any
-object does.
+A reader's `iota` is of the vat that called `.reader()`. A reader crosses into
+another vat as a [`Forwarder`](../../../../../docs/flan/vats.md#what-crosses),
+as any object does.
 
 ## What a reader reads
 
@@ -29,12 +28,12 @@ object does.
   * `@newlineSeparated` and `@nullSeparated`: each `.read()` gives what lies
     before the next separator (or the end of the input), consumes the separator
     and nothing past it, and omits the separator from the string. The reader
-    remembers for itself that a string is owed (initially and after every
-    separator it reads), so an empty input yields one `""`, `a\nb\n` yields
-    `"a"`, `"b"`, `""`, and then `void`. For `@newlineSeparated`, it also
-    remembers when its last separator was `\r`, so it returns the preceding
-    string immediately without waiting for the next byte and skips a leading
-    `\n` on its next `.read()` if one follows.
+    keeps track of whether there is another string to give, as there is at the
+    start and after every separator it reads. So an empty input yields one `""`,
+    `a\nb\n` yields `"a"`, `"b"`, `""`, and then `void`. For
+    `@newlineSeparated`, it also remembers when its last separator was `\r`, so
+    it returns the preceding string immediately without waiting for the next
+    byte and skips a leading `\n` on its next `.read()` if one follows.
   * `@newlineTerminated` and `@nullTerminated`: each `.read()` gives what lies
     before the next terminator together with that terminator, or else the rest
     of the input, and `void` once nothing remains: an empty input yields no

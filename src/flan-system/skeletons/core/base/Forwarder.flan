@@ -4,18 +4,17 @@
 import { Class } from core:base
 
 ---
-What stands in one [vat](../../../../../docs/flan/vats.md) for
-an object of another, and passes on the calls made to it. The manual's section
-on [what crosses between
-vats](../../../../../docs/flan/vats.md#what-crosses) specifies it,
-with the objects which cross some other way.
+An object which stands in one [vat](../../../../../docs/flan/vats.md) for an
+object of another, and passes on the calls made to it. The manual's section on
+[what crosses between vats](../../../../../docs/flan/vats.md#what-crosses)
+specifies it, with the objects which cross some other way.
 
 A program gets one when an object, such as a function, comes to its vat from
 another one: in the grant, or as an argument or a result of a call. An object
-which crosses twice has the same forwarder both times, and one which crosses
-back is itself again.
+which crosses twice has the same forwarder both times. When a forwarder crosses
+back into its object's vat, it becomes the object itself there.
 
-A forwarder answers just these calls itself:
+A forwarder handles only these calls itself:
 
 * `.iota`, which is its own, with the name of the object's.
 * `.class`, which is `Forwarder`, whatever the object's class.
@@ -62,7 +61,7 @@ export final class Forwarder extends Object {
 
   * args:
     * target: The class to convert to.
-  * returns: The converted value, or `void`, which is no answer.
+  * returns: The converted value, or `void` if there is no conversion.
   ---
   public "op as"(unused target :: Class) {
     throw #core.DocSkeleton@1 {}
@@ -89,8 +88,8 @@ export final class Forwarder extends Object {
 
   * args:
     * value: The value to convert.
-  * returns: The converted value, or `void`, which is no answer. For an object
-    which is not a class, this is an error.
+  * returns: The converted value, or `void` if there is no conversion. For an
+    object which is not a class, this is an error.
   ---
   public "op as from"(unused value) {
     throw #core.DocSkeleton@1 {}

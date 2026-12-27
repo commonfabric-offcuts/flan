@@ -15,8 +15,8 @@ of [`core:tty`](../tty.flan), [`core:errors`](../errors.flan), and
 A function is an [object](./Object.flan), and
 `f(1, 2)` calls the function `f` with two arguments (see
 [calls](../../../../../docs/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
-It is a function by having the method `op ()`, which is what a call calls: an
-object without that method cannot be called, and calling one is a [runtime
+A call of a function calls its method `op ()`. An object without that method
+cannot be called, and calling one is a [runtime
 error](../../../../../docs/flan/errors.md#runtime-error-catalog). Its `iota` has
 the name which its [`.name`](#name) gives, as a `string`, or none for a function
 with no name.
@@ -32,8 +32,8 @@ optional, and a keyword rest argument, which takes the keyword arguments passed
 whose keywords the function does not declare, as a record; a call passing a
 keyword argument the function does not declare (with no keyword rest argument),
 or leaving out a required keyword argument, is a runtime error too. What a
-function accepts as each argument, and what it yields, is the function's own
-business, stated where the function is described. A call may produce
+function accepts as each argument, and what it yields, depends on the function,
+and is stated where the function is described. A call may produce
 [`void`](../../../../../docs/flan/evaluation.md#producing-void).
 
 ```console

@@ -18,17 +18,17 @@ core:dataFormats`.
 ## Reading Flan code
 
 <code>flanCode.readToEnd(<i>stream</i>)</code> reads the whole rest of the input
-as the text of a Flan program, a block without its braces as a [`flan` program
-file](../../../../../docs/tools/flan.md) is, and produces its
-[AST](../../../../../docs/flan/ast/README.md), the
-[`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md) the text parses to
-(its imports, and its body, a `Block`), as a value, with the spans of its nodes
-counted from where the read starts and its own span's `path` [the name of the
-stream's source](./InputStream.flan#the-name-of-the-source), which the nodes
-inside it inherit. `flanCode` has no `.reader()` method: a program is never one
-of a series. Text which is not a well-formed program is a [syntax
-error](../../../../../docs/flan/errors.md#syntax-errors), located in the input
-as a whole, as a value format's is.
+as the text of a Flan program, which is a block without its braces, as a [`flan`
+program file](../../../../../docs/tools/flan.md) is. It produces the program's
+[AST](../../../../../docs/flan/ast/README.md) as a value: a
+[`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md), which has the
+program's imports, and its body, a `Block`. The spans of the nodes are counted
+from where the read starts. The `path` of the program's own span is [the name of
+the stream's source](./InputStream.flan#the-name-of-the-source), and the nodes
+inside it inherit that. `flanCode` has no `.reader()` method, since a program is
+never one of a series. Text which is not a well-formed program is a [syntax
+error](../../../../../docs/flan/errors.md#syntax-errors), whose location is
+counted as it is for [every format](../dataFormats.flan#reading-to-the-end).
 
 The input is [read whole](../dataFormats.flan#reading-the-input-whole) before any
 of it is parsed. So any error of reading it, an invalid UTF-8 byte sequence
@@ -85,11 +85,11 @@ export final class FlanCodeFormat extends DataFormat {
     * itemName: The name which a top-level program has for the value it is run
       against, as `fvi` has `@it`. Without it, the program is run against no
       value. It is an error with any other form.
-    * prelude: Import statements, and nothing else, which the program is parsed
-      after, as if it began with them. The program's imports then include those
-      which it uses. The spans of these are places in this text, and have
-      `"(prelude)"` as their `path`, as the location of a syntax error in it
-      does.
+    * prelude: The text of import statements, and nothing else. The program is
+      parsed as if it began with them, and its imports then include those of
+      them which it uses. The spans of these are places in this text, and have
+      `"(prelude)"` as their `path`. So does the location of a syntax error in
+      this text.
   * returns: The program's AST.
   ---
   public parse(

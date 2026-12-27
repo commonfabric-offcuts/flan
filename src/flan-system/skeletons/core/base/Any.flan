@@ -12,8 +12,9 @@ of it. No value's own class is `Any`. [The class
 tree](../base.flan#the-class-tree) has the place of every built-in class.
 
 Its methods are the **universal methods**, which every value has. They give a
-value's class and its hash, and compare it with another value. An object of a class which a program defines has them too,
-and the class can define just one of them anew, `op as`.
+value's class and its hash, and compare it with another value. An object of a
+class which a program defines has them too, and the class can override just one
+of them, `op as`.
 
 **Comparing.** There are two ways to compare values, and a pair of methods for
 each:
@@ -33,11 +34,10 @@ specifies both ways, with how each operator uses these methods.
 ---
 export class Any {
   ---
-  The value's [class](./Class.flan), whose
-  methods are what the value does. That of a value of a data type is the type's,
-  such as `Int` for an `int`, and `Pickle` for every pickle, whatever its tag.
-  That of an `iota` is `Iota`, and that of a class is its
-  [metaclass](./Class.flan#metaclasses).
+  The value's [class](./Class.flan), which has the value's methods. For a value
+  of a data type, it is the type's class, such as `Int` for an `int`, and
+  `Pickle` for every pickle, whatever its tag. For an `iota`, it is `Iota`, and
+  for a class, it is the class's [metaclass](./Class.flan#metaclasses).
 
   ```console
   $ flan
@@ -110,9 +110,9 @@ export class Any {
   Tells how the value and another of its type stand in the
   [order](../../../../../docs/flan/comparing.md#order) of all values.
   The operators `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call this when their
-  two operands are of one type, and order two of different types themselves.
-  Where the value has parts, each is ordered with the other value's as those
-  operators order them.
+  two operands are of one type. If the types differ, the operators find the
+  order themselves, and do not call this. Where the value has parts, each is
+  ordered with the other value's as those operators order them.
 
   ```console
   $ flan
@@ -191,12 +191,13 @@ export class Any {
   Converts the value to a class, if the value's own class has a conversion to
   it. This is the value's side of the [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
-  `as`, which asks the class it converts to if this gives no answer, and which
-  needs neither for a value which is of that class already.
+  `as`. If this produces `void`, `as` calls the method `op as from` of the class
+  which it converts to. For a value which is of that class already, `as` calls
+  neither.
 
   By default, there is no conversion, and the result is always `void`. The
-  classes `Array`, `Blob`, `Float`, `Int`, `Record`, `String`, and `Symbol` each
-  have a method of their own, and a [class which a program
+  classes `Array`, `Blob`, `Char`, `Float`, `Int`, `Record`, `String`, and
+  `Symbol` each have a method of their own, and a [class which a program
   defines](../../../../../docs/flan/classes.md#getters-and-operators) may
   have one.
 
@@ -212,7 +213,7 @@ export class Any {
 
   * args:
     * target: The class to convert to.
-  * returns: The converted value, or `void`, which is no answer.
+  * returns: The converted value, or `void` if there is no conversion.
   ---
   public "op as"(unused target :: Class) {
     throw #core.DocSkeleton@1 {}

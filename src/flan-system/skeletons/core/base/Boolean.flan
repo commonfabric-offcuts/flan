@@ -8,9 +8,9 @@ A program writes one as `true` or `false`, or gets one from a
 [comparison](../../../../../docs/flan/operators.md#comparison-operators)
 or from a method which tells whether something is so.
 
-Only a `boolean` is a test: the [boolean
-operators](../../../../../docs/flan/operators.md#boolean-operators) `&&`
-and `||`, and the test of an `if`, take nothing else. Those are not methods.
+A test must be a `boolean`: the [boolean
+operators](../../../../../docs/flan/operators.md#boolean-operators) `&&` and
+`||`, and an `if`, accept no other value. The two operators are not methods.
 
 ## Overview and semantics
 

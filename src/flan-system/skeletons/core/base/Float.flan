@@ -33,10 +33,10 @@ comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
 compare two `float`s as IEEE 754 does, which differs for exactly those cases:
 `nan` is equal to no `float`, itself included, and is unordered with every
 `float`, neither before nor after it; and `-0.0` is equal to `0.0`. A
-[`quant`](./Quant.flan) with a `float` value is compared by the same rule; a
-`float` inside an array, a record, or a pickle is not, being compared as
-equality and the order compare it (so `[nan] == [nan]` is `true`). A `float`
-cannot be compared that way with an `int`: the two are of different types.
+[`quant`](./Quant.flan) with a `float` value is compared by the same rule. A
+`float` inside an array, a record, or a pickle is instead compared by equality
+and the order (so `[nan] == [nan]` is `true`). A `float` cannot be compared that
+way with an `int`: the two are of different types.
 
 Two `float`s are
 [ordered](../../../../../docs/flan/comparing.md#order) by number, with
@@ -277,9 +277,9 @@ call, and four which round. These rules are shared by several of them:
   is `-0.0`). Each result is exact, a power's included (see [exact
   results](#exact-results)).
 * **Rounding.** `.ceil()`, `.floor()`, `.round()`, and `.trunc()` each give a
-  whole number, which is still a `float`. `nan` and the infinities are
-  themselves, and a zero result keeps the value's sign, so `(-0.4).round()` is
-  `-0.0`.
+  whole number, which is still a `float`. For `nan` and the infinities, the
+  result is the value itself. A zero result keeps the value's sign, so
+  `(-0.4).round()` is `-0.0`.
 
 ```console
 $ flan
@@ -305,8 +305,8 @@ nan
   to `0.0`.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   values, their comparison (that of the intra-type comparisons), and
-  negation; and its recommended `pow`, correctly rounded, which `**` is but
-  for its special cases.
+  negation; and its recommended `pow`, correctly rounded, which `**` follows
+  except in its special cases.
 * Java's `Double.compareTo()`
   ([documentation](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/lang/Double.html#compareTo(java.lang.Double)),
   Java SE 27): the order of `float`s, with `-0.0` before `0.0` and `nan` after
@@ -484,8 +484,9 @@ export final class Float extends Value {
   * args:
     * other: The value to subtract.
   * returns: The difference, or the negation of the value if there is no
-    argument. Negation changes the sign and nothing else, so `0.0` and `-0.0`
-    are each the other's, as are the two infinities, and that of `nan` is `nan`.
+    argument. Negation changes only the sign. So `0.0` and `-0.0` are each the
+    negation of the other, as are the two infinities, and the negation of `nan`
+    is `nan`.
   ---
   public "op -"(unused other :: ?Float) :: Float {
     throw #core.DocSkeleton@1 {}
@@ -536,7 +537,7 @@ export final class Float extends Value {
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `Int`, the `int`, which is `0` for `-0.0`.
-    Otherwise `void`, which is no answer.
+    Otherwise `void`, since there is no conversion.
   ---
   public "op as"(unused target :: Class) :: ?Int {
     throw #core.DocSkeleton@1 {}

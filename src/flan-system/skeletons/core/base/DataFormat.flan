@@ -2,8 +2,8 @@
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 ---
-The class which every data format's class is under: a way of reading values from
-text, or of writing them as text.
+The class which every data format's class is under. A data format is a way of
+reading values from text, or of writing them as text.
 
 No object is of this class itself. A program imports the formats from
 [`core:dataFormats`](../dataFormats.flan), and has one more, its
@@ -11,22 +11,22 @@ No object is of this class itself. A program imports the formats from
 
 ## Overview and semantics
 
-A **data format** is a way of writing values as text (or of taking text as
-values), which a program reads values from an [input
-stream](./InputStream.flan) in, or
-prints them to an [output stream](./OutputStream.flan)
-in, or parses a value from a `string` or `blob` in. The streams themselves know
-no format: a stream reads and writes bytes and text, and a data format reads a
-value from a stream, or writes one to it, taking the stream as an argument.
+A **data format** is a way of writing values as text, or of reading text as
+values. A program uses one to read values from an [input
+stream](./InputStream.flan), to print them to an [output
+stream](./OutputStream.flan), or to parse a value from a `string` or `blob`. The
+streams themselves have no format: a stream reads and writes bytes and text, and
+a data format reads a value from a stream, or writes one to it, taking the
+stream as an argument.
 
 A data format is an [object](./Object.flan), whose `iota` is named as the format
-is. So it is [equal](../../../../../docs/flan/comparing.md#equality)
-only to itself, and the [`debug` form](../../../../../docs/formats/debug.md)
-alone writes it, as `#ValueFormat(json)`.
+is. So it is [equal](../../../../../docs/flan/comparing.md#equality) only to
+itself, and only the [`debug` form](../../../../../docs/formats/debug.md) can
+write it, as `#ValueFormat(json)`.
 
 The class of each is under this one, so <code><i>x</i> instanceof
-DataFormat</code> holds of every data format, and `:: DataFormat` is the guard
-for one. Those classes differ in their methods:
+DataFormat</code> is `true` for every data format, and `:: DataFormat` is the
+guard for one. Those classes differ in their methods:
 
 * [`ValueFormat`](./ValueFormat.flan) -- The formats which values are both read
   and written in: `fval1`, `fvj1`, `json`, and `jsonc`.
