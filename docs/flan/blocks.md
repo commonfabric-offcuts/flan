@@ -392,9 +392,10 @@ $ flan
 (entry #2):3:3: Unreachable statement: the statement before it cannot complete normally.
 ```
 
-This finds a value which was meant for a `return` or a `break`, but which is on
-the next line. A line break after the word ends the `return`, so the value is a
-statement of its own. The message says so:
+One mistake which this rule finds is a value which was meant for a `return` or a
+`break`, but which is on the next line. A line break after the word ends the
+`return`, so the value is a statement of its own. The message for that case has
+the cause:
 
 ```console
 $ flan
@@ -432,15 +433,15 @@ Java's (_The Java Language Specification_, [section
 
 A `break` in the body or the `catch` of a `try` whose `finally` cannot complete
 normally does not end anything, since the `finally` ends the `try` in some other
-way first. Where a [`breaker`](#named-blocks-and-break) is used as a value, it
-may be called at any time, so it counts as a `break`.
+way first. A [`breaker`](#named-blocks-and-break) which is used as a value may
+be called at any time, so that use counts as a `break`.
 
 Any other statement can complete normally:
 
-* The parser looks at no condition but the word `true` in `while (true)`. (Java
-  treats an `if` in the same way. For a `while`, it looks at any constant
-  expression, such as `1 == 1`, and the body of a `while (false)` is unreachable
-  in Java.)
+* The only condition which the parser looks at is that of a `while`, and only
+  for whether it is the word `true`. (Java does not look at that of an `if`
+  either. For a `while`, it looks at any constant expression, such as `1 == 1`,
+  and the body of a `while (false)` is unreachable in Java.)
 * It does not look for a `throw` or a `return` within an expression, as in
   `f(throw p)`.
 * It does not consider what a call does, as when a function always throws.

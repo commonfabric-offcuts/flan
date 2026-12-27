@@ -1,13 +1,13 @@
 Desugaring
 ==========
 
-Flan has a small **core**: the nodes of the [Flan AST](./ast/README.md). Every other
-form a program writes is defined by what it **desugars** to, a combination of
-core forms, and means what that combination means. This page collects those
-definitions in one place: for each form, the method it calls, or the core
-forms it is made of. The other pages of the manual state what each form does,
-and this one what each form is defined as. The exact nodes each form parses to
-are on the AST page's [from text to nodes](./ast/from-text.md).
+Flan has a small **core**: the nodes of the [Flan AST](./ast/README.md). Every
+other form a program writes is defined by what it **desugars** to, a combination
+of core forms, and means what that combination means. This page collects those
+definitions in one place: for each form, the method it calls, or the core forms
+it is made of. The other pages of the manual state what each form does, and this
+one what each form is defined as. The exact nodes each form parses to are on the
+AST page's [from text to nodes](./ast/from-text.md).
 
 ## The core
 
@@ -191,7 +191,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   [`IsVoid`](./ast/IsVoidAst.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)).
+  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-at-run-time)).
   An optional element, `[?x]`, is a spread of an array of its operand's value,
   or of an empty array. An optional entry, `{ k: ?x }`, is a call of `with` on
   the empty record, with its key, and with its operand as an optional argument.
@@ -289,10 +289,10 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
     if (c) { body } else { #ident("break break").break() } } } }
   ```
 
-  so `break` is `#ident("break break").break()`, <code>break
-  <i>value</i></code> is <code>#ident("break break").break(<i>value</i>)</code>,
-  and `continue` is `#ident("break continue").break()`, the words `break` and `continue` being reserved so that no `block` of
-  those names can be written directly.
+  so `break` is `#ident("break break").break()`, <code>break <i>value</i></code>
+  is <code>#ident("break break").break(<i>value</i>)</code>, and `continue` is
+  `#ident("break continue").break()`, the words `break` and `continue` being
+  reserved so that no `block` of those names can be written directly.
 * A [function](./functions.md#functions) (or a class's constructor or static
   block) whose body uses `return` binds a breaker under `break return` around
   its body, and `return v` is `#ident("break return").break(v)`.
@@ -328,9 +328,10 @@ fn f(x, ?y) {
 }
 ```
 
-A failed check throws whatever <code><i>Guard</i>.assertAccepts(<i>arg</i>)</code>
-throws (for a class, `NotAccepted`, located at the call site like an
-argument-count or missing-keyword error); nothing wraps or relabels it.
+A failed check throws whatever
+<code><i>Guard</i>.assertAccepts(<i>arg</i>)</code> throws (for a class,
+`NotAccepted`, located at the call site like an argument-count or
+missing-keyword error); nothing wraps or relabels it.
 
 ## Result guards
 
@@ -437,10 +438,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   neither an identifier nor a reserved word, so `#ident("this")` is another
   variable. A [class expression](./classes.md#class-expressions) is
   a `Class` node where it stands, with no `name` for an anonymous class.
-* The forms above call an object's methods by the names in their tables, as
-  for any value, so a class defines a getter or an operator's method by
-  naming a public method so (see
-  [getters and operators](./classes.md#getters-and-operators)).
+* The forms above call an object's methods by the names in their tables, as for
+  any value. So a class defines a getter or an operator's method with a public
+  method of that name (see [getters and
+  operators](./classes.md#getters-and-operators)).
 * The methods `new`, `as`, and `instanceof` call on the class, `op new`,
   `op as from`, and `op instanceof from`, are the class's own, not its
   objects'.
@@ -454,65 +455,58 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   a constructor argument) has as its initializer an empty block, which
   produces `void`, so it starts out holding `void`, as a local `let ?x` does;
   so does a `static let ?k`.
-* An argument of `constructor` named like an instance variable is renamed,
-  to a name the text does not write (`arg x` for `x`, or `arg x 2` if
-  the text writes `#ident("arg x")`, and so on; a keyword argument keeps its
-  keyword), and the instance variable is assigned from it at the start of the
-  constructor's body, before the initializers. (One with a guard is only assigned
-  where its declaration stands; see the next bullet.) So
-  `class P { const x; const y = 1; constructor(x) { <i>body</i> } }` has the
-  constructor that this would have, with _a_ standing for `arg x`:
+* An argument of `constructor` named like an instance variable is renamed, to a
+  name the text does not write (`arg x` for `x`, or `arg x 2` if the text writes
+  `#ident("arg x")`, and so on; a keyword argument keeps its keyword), and the
+  instance variable is assigned from it at the start of the constructor's body,
+  before the initializers. (One with a guard is only assigned where its
+  declaration stands; see the next bullet.) So <code>class P { const x; const y
+  = 1; constructor(x) { <i>body</i> } }</code> has the constructor that this
+  would have, with _a_ standing for `arg x`:
 
   <pre>
   constructor(<i>a</i>) { x = <i>a</i>; y = 1; super(); <i>body</i> }
   </pre>
-* A guard on a `const` or `let` instance or static variable stays on its
-  [`ClassVar`](./ast/ClassVarAst.md) node as `guard` (a `VarRef`) rather than
-  being rewritten away at parse time. Following the general
-  [evaluation order](./guards.md#when-a-guard-is-evaluated), each member's guard is
-  evaluated where its declaration stands in the initializer phase (in the class
-  body's scope, never shadowed by constructor arguments or locals in the AST
-  and following the initializer's name rules in text, and required to name an
-  [immutable binding](./guards.md#names-in-a-guard)): before its initializer if it
-  has one (checking right away before storing), before the assignment from a
-  constructor argument named like it, which is made at its declaration's
-  position, likewise, or
-  (for a `const` member assigned in the constructor body or static block) into
-  a hidden local of the constructor's frame checked when the assignment runs
-  (with no per-object or per-class storage). A guarded `let` member keeps its
-  evaluated guard in its slot so every assignment checks against it. A `void`
-  value skips the check for an optional member. Unguarded members incur no check
-  and no extra cost.
-* A [member class](./classes.md#member-classes) is a slot of each object,
-  an instance variable marked `memberClass`, and its making is an
-  assignment in the constructor, among the initializers in the text's
-  order: `class Inner { ... }` in the body is as `const Inner = class Inner
-  { ... }` would be, but under a member class's rules. A static member
-  class is likewise a slot among the static variables, and its making an
-  assignment in the static constructor, in the text's order among the static
-  initializers, before the static block. A method or static method declared `final` is an
-  ordinary method, whose name is in the class's `finalMethodNames` or
-  `staticFinalMethodNames`.
-* A class's static initialization, its static variables' initializers and
-  static member classes in the order of the class's text followed by its static
-  block (`static { ... }`) if it has one, is one function, the class's static
-  constructor, called when the class is made, and when each class under it
-  is, on that class's part (see [class
-  initialization](./initialization.md#class-initialization)): each initializer,
-  <code>static const K = <i>expression</i></code>, is the assignment <code>K =
-  <i>expression</i></code> there, and the static block is the block it is, run
-  after the initializers (see [static block](./classes.md#static-block)).
-* A [class-side reference](./classes.md#class-side-references),
-  `class.x` or `class.m(...)`, is the getter call or method call `x.y` or
-  `x.m(...)` would be, on a reference to the variable `#ident("class class")`
-  (bound, in an object's code, to the class), as is `C.x` or `C.m(...)` on the
-  class's name inside its body. Where the class object has no such method, the
+* A guard on a `const` or `let` instance or static variable is not desugared,
+  but stays on its [`ClassVar`](./ast/ClassVarAst.md) node as `guard`, a
+  `VarRef`, which has to name an [immutable
+  binding](./guards.md#names-in-a-guard). It is evaluated where the variable's
+  declaration stands among the initializers, by the rules for [instance
+  variables](./classes.md#instance-variables) and [static
+  variables](./classes.md#static-variables). A constructor argument named like
+  the variable is assigned to it at that point too.
+  [`ClassAst`](./ast/ClassAst.md) has how a guard is paired with the assignments
+  it checks.
+* A [member class](./classes.md#member-classes) is a slot of each object, an
+  instance variable marked `memberClass`, and its making is an assignment in the
+  constructor, among the initializers in the text's order: `class Inner { ... }`
+  in the body is as `const Inner = class Inner { ... }` would be, but under a
+  member class's rules. A static member class is likewise a slot among the
+  static variables, and its making an assignment in the static constructor, in
+  the text's order among the static initializers, before the static block.
+* A method or static method declared `final` is an ordinary method, whose name
+  is in the class's `finalMethodNames` or `staticFinalMethodNames`.
+* A class's static initialization is one function, the class's static
+  constructor. It has the static variables' initializers and the static member
+  classes, in the order of the class's text, and then the static block
+  (`static { ... }`), if the class has one. Each initializer, <code>static const
+  K = <i>expression</i></code>, is the assignment <code>K =
+  <i>expression</i></code> there, and the static block is the block it is (see
+  [static block](./classes.md#static-block)). The static constructor is called
+  when the class is made, and when each class under it is, on that class's part
+  (see [class initialization](./initialization.md#class-initialization)). Every
+  class has one, which does nothing if there is nothing to run.
+* A [class-side reference](./classes.md#class-side-references), `class.x` or
+  `class.m(...)`, is a getter call or a method call, as `x.y` or `x.m(...)` is,
+  on a reference to the variable `#ident("class class")` (bound, in an object's
+  code, to the class). So is `C.x` or `C.m(...)` on the class's name inside its
+  body. Where the class object has no such method, the
   call is resolved, from the class's body, to its private state instead:
   `class.x` is a [`StaticRef`](./ast/StaticRefAst.md) of the static variable
   or static helper function `x`, and `class.m(...)` the call of `op ()` on a
-  `StaticRef` of the static helper function `m`. The parser resolves these
-  once the class's body is complete (a getter which wins may come later in
-  it), so the AST says which each is.
+  `StaticRef` of the static helper function `m`. The parser resolves these once
+  the class's body is complete, since a getter of the same name, which would be
+  used instead, may come later in it. So the AST has which each is.
 * A class with no `extends` is one with `extends Object`: its
   superclass is the reference `Object`, found as any name is.
 * In a class's code, `super(args)` is a node of its own, a
@@ -535,19 +529,15 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   constructor(y) { x = 1; super(); <i>body</i> }
   </pre>
 
-  A class with no `constructor` has one which takes any arguments and
-  passes them all to `super(...)`, after the initializers. With _args_ and
-  _keywords_ standing for names the text does not write (`new args` and
-  `new keywords`, or the same with a number after them), `class B extends A { const x = 1 }` has the constructor that
-  this would have:
+  A class with no `constructor` has one which takes any arguments and passes
+  them all to `super(...)`, after the initializers. With _args_ and _keywords_
+  standing for names the text does not write (`new args` and `new keywords`, or
+  the same with a number after them), `class B extends A { const x = 1 }` has
+  the constructor that this would have:
 
   <pre>
   constructor(...<i>args</i>, ...: <i>keywords</i>) { x = 1; super(...<i>args</i>, ...: <i>keywords</i>) }
   </pre>
-
-  A class's static constructor runs its static variables' initializers and
-  static member classes in text order, then its static block if it has one;
-  every class has one, which does nothing if the class has neither.
 
 ## Programs and imports
 
@@ -570,7 +560,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
     arguments, positional and keyword (a call of `op ()` with a rest and a
-    keyword-rest argument's values, its message made as it runs), which
+    keyword-rest argument's values, its message made at run time), which
     gives the face.
   * Without one, the init function takes no arguments: it is <code>fn ()
     <i>body</i></code>, whose result is the face.

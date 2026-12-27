@@ -55,7 +55,7 @@ between two of its tokens (all of `1 /* c */ + 2`, and of `1 + 2 // c` only
 breaker, covers just the words which say which one it is (`return` of
 `return x`, and `break k` of `break k x`). An `Intrinsics` node, which has no
 text of its own, has no span, and nor has a call's `Message`, nor the message of
-a call whose message is made as it runs and the parts of that message which the
+a call whose message is made at run time and the parts of that message which the
 call's text has no stretch of (see [`Call`](./CallAst.md)); a message written
 alone, `#.m(...)`, covers its text. An expression in parentheses is its inner
 expression's node, whose span is the inner text, without the parentheses; a

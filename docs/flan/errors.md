@@ -86,7 +86,7 @@ What a message holds but does not quote is unchanged, but for the characters
 which are not graphic, which are in escapes there too. That is so of the path
 which its location begins with; the name of a source which it begins with (as a
 line which [`fvi`](../tools/fvi.md#errors-and-exit-status) writes for an error
-in reading or running against a source does: `stdin: ...`, <code>fvi:
+in reading or running against a source does: `(stdin): ...`, <code>fvi:
 <i>path</i>: ...</code>); a phrase which it includes (what an argument must be,
 say); and the compact `debug` form which is the message of a program's own
 problem (see [errors as values](#errors-as-values)). If such a phrase quotes
@@ -330,15 +330,15 @@ Four kinds of errors come later than that:
   reports the `2`, and `[...3, 1]` the `3`. Of several in one, the first is
   reported.
 * What is wrong with an [FVJ1](../formats/fvj1.md) value other than its JSON,
-  which is looked at once all of the value's JSON is read:
+  which is looked for once all of the value's JSON is read:
   `fvj1:[{"/a b": 2}, ]` reports the `]`, and `fvj1:[{"/a b": 2}]` the reserved
   key.
-* What is checked of a whole program: for instance, that each name used is
-  bound, that each name declared is used, that a `break` has a loop around it,
-  that no statement is [unreachable](./blocks.md#unreachable-statements), most
-  of the rules of a [class](./classes.md#errors)'s members and variables, and
-  that the word `void` is not where a value is required. These
-  are looked for once the program has no other syntax error.
+* What is checked of a whole program, once it has no other syntax error. That
+  includes that each name used is bound, and each name declared is used; that a
+  `break` has a loop around it; that no statement is
+  [unreachable](./blocks.md#unreachable-statements); that the word `void` is not
+  where a value is required; and most of the rules of a
+  [class](./classes.md#errors)'s members and variables.
 
 ### `Expected` and `Unexpected token`
 

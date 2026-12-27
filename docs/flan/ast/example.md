@@ -86,4 +86,4 @@ call of `concat` on the empty array, with `intrinsics.array(n)`,
 As `fvi`'s top-level program, the same text is a `Program` whose body is a
 `Function` of `emit result` and `it` whose `expr` is that `Block`, but with
 its statement a `Call` of `op ()` on the `VarRef` of `emit result`, its
-message made as it runs, emitting the array.
+message made at run time, emitting the array.

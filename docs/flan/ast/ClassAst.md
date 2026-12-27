@@ -15,70 +15,92 @@ type ClassAst = #core.flan.ast.Class@1 {
 ```
 
 `core.flan.ast.Class@1`: a [class](../classes.md). Among a block's `funcs` (see
-[`Block`](./BlockAst.md)) it is a class statement, and must have a `name`;
-anywhere an expression stands it is a [class
+[`Block`](./BlockAst.md)) it is a class statement, and must have a `name`.
+Anywhere an expression stands, it is a [class
 expression](../classes.md#class-expressions), whose `name` is absent for an
-anonymous class (whose name is `(anonymous)`). A class expression is evaluated
-where it stands, as a `Function` is: its `superclass` in the environment of the
-expression, its code in that environment with its name (`(anonymous)` for an
-anonymous class) bound to the class, and its static side made, and its
-`staticConstructor` called, then; it evaluates to the class. An anonymous
-class's `iota`, its metaclass's, and its objects' have no name. Unlike a
-function expression, a class's member `Function`s (its constructors, methods,
-and helper functions) bind no name of their own in their `expr`: a method's name
-is no variable, a helper function's is bound around the class's code with the
-other members' names, and a constructor binds no `(anonymous)`. For a class
-statement, evaluation makes a new class (an [identity-bearing
-object](../../../src/flan-system/skeletons/core/base/Class.flan), so it takes
-the next `iota` sequence number, named `name`), under the class `superclass`
-gives, and its
-[metaclass](../../../src/flan-system/skeletons/core/base/Class.flan#metaclasses)
-(taking the number after it, named `metaclass ` and then `name`), bound under
-`name` in the block. Once every definition of the block's `funcs` is bound, the
-class's parts are made, one of each class from the topmost one made by a class
-statement or expression down to this one (see [class
-initialization](../initialization.md#class-initialization)), each by that class:
-a scope inside the one that class's code runs in, in which `class this` is
-bound to this class, each of that class's `staticVars` to a variable of its own
-(this class's slot of it), and each of its `staticFuncs` made as a block's
-`funcs` are; each of its `staticMethods` made in that scope as a `Function`
-would be; and this class's static methods are those of the parts, each name's
-from the part of the class nearest this one which defines it. Once every class
-of the `funcs` is that far, class by class in the order of the `funcs`, each
-part's class's `staticConstructor` is made in that part's scope and called with
-no arguments, from the topmost part down. The class's `op new` makes an object
-of it: a new object (taking the next `iota` sequence number, named `name` too);
-a scope inside the one its objects' code runs in, in which `class this` is bound
-to the object (and `class class` to the class), each instance variable to a
-variable of its own (the object's slot of it), and each helper function made as
-a block's `funcs` are, so that they can call each other; each method made in
-that scope as a `Function` would be, bound to the object under its name; then
-`instanceConstructor` made in that scope and called with `new`'s arguments
-(which makes the object's member classes, each a `Class` assigned to its slot);
-and the object given.
+anonymous class (which is named `(anonymous)`).
 
-A class's superclass is what its `superclass` evaluates to when the class
-is made, in the block's scope as it is then: the block's `funcs` are made in order, and a `VarRef` of the name of
-one not yet made is an error. Its value is `Object` or a class of a `Class`
-which is not `final`. A `Super` or a `SuperConstruct` in the class's code refers
-to the superclass, which has no name there. Its objects' methods are
-the superclass's objects', and its own, which replace those of the same
-name; its static methods likewise, the superclass's bound to the class. A
-name in the `finalMethodNames` (or `staticFinalMethodNames`) of a class over
-it is an error among its `instanceMethods` (or `staticMethods`), found as it
-is made. An
-object of it is made with a part of each class of a `Class` from the
-topmost one down: each part's scope, slots, helper functions, and methods
-made as above, by its own class's code. Then the class's
-`instanceConstructor` runs. A `SuperConstruct` in it runs the superclass's
-`instanceConstructor` on the same object, in the superclass's part, with its
-arguments; for `Object`, it takes none and does nothing. Every
-`instanceConstructor` makes that call exactly once on every path. A `Call`
-on a `Super` calls the superclass's method its message names with `this`
-unchanged:
-one every value has, `this`'s own; otherwise, for an object, the one the
-superclass's objects have, in the object's part of the class which defines
-it, and for a class, the superclass's static method bound to the class.
+**The class.** Evaluation of a class statement makes a new class, under the
+class which `superclass` gives, and binds it under `name` in the block. The
+class is an [identity-bearing
+object](../../../src/flan-system/skeletons/core/base/Class.flan), so it takes
+the next `iota` sequence number, named `name`. Its
+[metaclass](../../../src/flan-system/skeletons/core/base/Class.flan#metaclasses)
+takes the number after it, named `metaclass ` and then `name`.
+
+A class expression is evaluated where it stands, as a `Function` is, and
+evaluates to the class. Its `superclass` is evaluated in the environment of the
+expression. Its code is in that environment, with its name (`(anonymous)` for an
+anonymous class) bound to the class. Its static side is made, and its
+`staticConstructor` called, then too. An anonymous class's `iota`, its
+metaclass's, and its objects' have no name.
+
+Unlike a function expression, a class's member `Function`s (its constructors,
+methods, and helper functions) bind no name of their own in their `expr`. A
+method's name is not a variable. A helper function's is bound around the class's
+code, with the other members' names. A constructor binds no `(anonymous)`.
+
+**The static side.** Once every definition of the block's `funcs` is bound, the
+class's parts are made. There is one of each class from the topmost one made by
+a class statement or expression down to this one (see [class
+initialization](../initialization.md#class-initialization)), which that class
+makes. A part is a scope inside the one that class's code runs in:
+
+* In it, `class this` is bound to this class, and each of that class's
+  `staticVars` to a variable of its own (this class's slot of it).
+* Each of that class's `staticFuncs` is made in it, as a block's `funcs` are.
+* Each of that class's `staticMethods` is made in it, as a `Function` would be.
+
+This class's static methods are those of the parts. The one of each name is from
+the part of the class nearest this one which defines it. Once every class of the
+`funcs` has its parts, the classes are initialized, in the order of the `funcs`:
+for each part, from the topmost down, the `staticConstructor` of the part's
+class is made in the part's scope, and called with no arguments.
+
+**An object.** The class's `op new` makes an object of the class, in these
+steps:
+
+1. It makes a new object, which takes the next `iota` sequence number, named
+   `name` too.
+2. It makes a scope inside the one the code of the class's objects runs in. In
+   it, `class this` is bound to the object, `class class` to the class, and each
+   instance variable to a variable of its own (the object's slot of it). Each
+   helper function is made in it as a block's `funcs` are, so that they can call
+   each other.
+3. It makes each method in that scope, as a `Function` would be, and binds it to
+   the object under its name.
+4. It makes `instanceConstructor` in that scope, and calls it with `new`'s
+   arguments. (That makes the object's member classes, each a `Class` assigned
+   to its slot.)
+5. It gives the object.
+
+**The superclass.** A class's superclass is what its `superclass` evaluates to
+when the class is made, in the block's scope as it is then. The block's `funcs`
+are made in order, and a `VarRef` of the name of one not yet made is an error.
+The value must be `Object`, or a class of a `Class` which is not `final`. A
+`Super` or a `SuperConstruct` in the class's code refers to the superclass,
+which has no name there.
+
+The methods of the class's objects are those of the superclass's objects, and
+its own, which replace those of the same name. Its static methods are likewise
+the superclass's, bound to the class, and its own. If a name in the
+`finalMethodNames` (or `staticFinalMethodNames`) of a class over it is among its
+`instanceMethods` (or `staticMethods`), that is an error, found as the class is
+made.
+
+An object of the class is made with a part of each class of a `Class`, from the
+topmost one down. Each part's scope, slots, helper functions, and methods are
+made as above, by its own class's code. Then the class's `instanceConstructor`
+runs. A `SuperConstruct` in it runs the superclass's `instanceConstructor` on
+the same object, in the superclass's part, with the arguments which the
+`SuperConstruct` has; for `Object`, it takes none and does nothing. Every
+`instanceConstructor` makes that call exactly once on every path.
+
+A `Call` on a `Super` calls the superclass's method which its message names,
+with `this` unchanged. For a method which every value has, that is `this`'s own.
+Otherwise, for an object, it is the one which the superclass's objects have, in
+the object's part of the class which defines it; and for a class, it is the
+superclass's static method, bound to the class.
 
 * `name`: the class's name.
 * `doc`: the text of the class statement's
@@ -96,13 +118,12 @@ it, and for a class, the superclass's static method bound to the class.
   `VarSet` of it there, as is the assignment an argument named like it makes
   in the text, and a member class's making is a `VarSet` of its slot whose
   `expr` is the `Class`), and calls `super(...)` exactly once on every path.
-  Its `expr` gives no value, as described below.
-  No argument of it, and nothing declared in it, has an instance variable's
-  name. What runs as a member class is made (its `superclass`, which may be
-  the `VarRef` of a member class made before it and nothing more, and its
-  `staticConstructor`) is under the constructor's rules, its own static
-  helper functions, `this`, and name included among what it may not use.
-  Every class has one.
+  Its `expr` gives no value, as described below. No argument of it, and nothing
+  declared in it, has an instance variable's name. What runs as a member class
+  is made, its `superclass` and its `staticConstructor`, is under the
+  constructor's rules. Those cover the member class's own static helper
+  functions, `this`, and name too. A `superclass` which is only the `VarRef` of
+  a member class made before it is always allowed. Every class has one.
 * `instanceMethods`: the public methods, each with a `name`. Not present if
   there are none.
 * `finalMethodNames`: the names of the `instanceMethods` declared `final`, which
@@ -113,12 +134,13 @@ it, and for a class, the superclass's static method bound to the class.
   among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
 * `staticConstructor`: the class's static initialization, with no `name`, no
-  `args`, and no `resultGuard`, whose `expr` gives no value, as described
-  below, and which assigns each of `staticVars` (a static variable's
-  initializer is a `VarSet` of it there, and a static member class's making a
-  `VarSet` of its slot whose `expr` is the `Class`, in text order, followed by the class's static block if it has one,
-  under the same rules as a member class's in `instanceConstructor`). Every
-  class has one; its `expr` is an empty `Block` if there is nothing to
+  `args`, and no `resultGuard`, whose `expr` gives no value, as described below.
+  It assigns each of `staticVars`: a static variable's initializer is a `VarSet`
+  of it there, and a static member class's making is a `VarSet` of its slot
+  whose `expr` is the `Class`. Those are in the order of the text, followed by
+  the class's static block if it has one. A static member class is under the
+  same rules as a member class in `instanceConstructor`. Every class has a
+  `staticConstructor`, whose `expr` is an empty `Block` if there is nothing to
   run.
 * `staticMethods`: the static methods, each with a `name`. Not present if
   there are none.
@@ -147,13 +169,13 @@ The `expr` of `instanceConstructor` and of `staticConstructor` gives no value:
 * Each use of `break return` which refers to that `Block` is a call of `break`
   with no arguments, as a `return` with no value is.
 
-When any `ClassVar` in `instanceVars` (or `staticVars`) has a `guard`,
-checking and evaluation pair each member's `guard` with `instanceConstructor`
-(or `staticConstructor`) according to whether its `expr` has the
-**initializer-phase shape**: an unnamed `Block` (no `breakerName`) with no
-`vars` and no `funcs`, whose `statements` are all `VarSet`s of that side's
-variables, and (for `instanceConstructor`) whose `result` is present
-(holding the constructor's body):
+When any `ClassVar` in `instanceVars` (or `staticVars`) has a `guard`, the time
+at which each `guard` is evaluated and checked depends on whether the `expr` of
+`instanceConstructor` (or `staticConstructor`) has the **initializer-phase
+shape**. That is an unnamed `Block` (no `breakerName`) with no `vars` and no
+`funcs`, whose `statements` are all `VarSet`s of that side's variables, and (for
+`instanceConstructor`) whose `result` is present (holding the constructor's
+body):
 
 * **With the initializer-phase shape:** on the instance side, any leading
   `VarSet`s in `statements` whose `expr` is a `VarRef` of one of the
@@ -191,33 +213,35 @@ part at the end of the static declaration phase (just before the static
 block), in `staticMethods`-then-`staticFuncs` order. Instance member names are
 not allowed in `instanceMethods` or `instanceFuncs` guards.
 
-In the code of `instanceConstructor`, `instanceMethods`, and
-`instanceFuncs`, these names are bound as described
-above: `class this` and `class class` (which `this` and `class` refer to; see
-[from text](./from-text.md)), the names in `instanceVars`, and the names in
-`instanceFuncs`. In the code of `staticConstructor`, `staticMethods`, and
-`staticFuncs`, these names are bound: `class this`, the names in `staticVars`,
-and the names in `staticFuncs`.
-A `VarRef` of `class class` may appear only as the `target` of a `Call`, and
-only in the first of those (the instance code); inside a class
-nested in this one's code, it refers to the nested class. So may a `Super`,
-in either, under the rules of [subclasses](../classes.md#subclasses), and
-a `SuperConstruct`, as a statement of `instanceConstructor`; inside a class
-nested in this one's code, each is the nested class's.
+The names which are bound in the class's code:
 
-A `Call` whose `target` is a `VarRef` of `class class`, or of the
-class's `name` where that refers to this class (no node between declares the
-name anew), is a [class-side
-reference](../classes.md#class-side-references) to a method of the class
-object, called as any call is. A read of the class's private static state is
-a [`StaticRef`](./StaticRefAst.md) whose `target` is such a `VarRef`, and a call of
-a static helper function is a `Call` of `op ()` on one: the
-parser writes these where its resolution of the text (see the
-[classes](../classes.md#class-side-references) page) reaches the class's
-state. A `StaticRef` names a static variable or static helper function of
-this class, one no getter of the class object answers to (one of
-`staticMethods`, or one every class has, named <code>get
-<i>x</i></code>), and stands only in this class's code (or, by its name, a
-class's inside it), not by `class` in its static code. The rules of the
-[classes](../classes.md) page hold of them as they do of a class statement's
-text (see [ASTs from data](./from-data.md)).
+* In its instance code (that of `instanceConstructor`, `instanceMethods`, and
+  `instanceFuncs`): `class this` and `class class` (which `this` and `class`
+  refer to; see [from text](./from-text.md)), the names in `instanceVars`, and
+  the names in `instanceFuncs`.
+* In its static code (that of `staticConstructor`, `staticMethods`, and
+  `staticFuncs`): `class this`, the names in `staticVars`, and the names in
+  `staticFuncs`.
+
+A `VarRef` of `class class` may appear only as the `target` of a `Call` or of a
+[`StaticRef`](./StaticRefAst.md), and only in the instance code. A `Super` may
+appear only as the `target` of a `Call`, in either code, by the rules of
+[subclasses](../classes.md#subclasses). A `SuperConstruct` may appear only as a
+statement of `instanceConstructor`. Inside a class nested in this one's code,
+each of these refers to the nested class.
+
+A `Call` whose `target` is a `VarRef` of `class class`, or of the class's `name`
+where that refers to this class (no node between declares the name anew), is a
+[class-side reference](../classes.md#class-side-references) to a method of the
+class object, called as any call is. A read of the class's private static state
+is a [`StaticRef`](./StaticRefAst.md) whose `target` is such a `VarRef`, and a
+call of a static helper function is a `Call` of `op ()` on one. The parser
+writes these where its resolution of the text (see the
+[classes](../classes.md#class-side-references) page) reaches the class's state.
+A `StaticRef` names a static variable or static helper function of this class,
+and the class object has no getter of that name (among `staticMethods`, or among
+those every class has, named <code>get <i>x</i></code>). It may appear only in
+this class's code, or if its `target` is the class's name, in that of a class
+inside it; and in the static code, only with that name. The rules of the
+[classes](../classes.md) page apply to these nodes as they do to a class
+statement's text (see [ASTs from data](./from-data.md)).
