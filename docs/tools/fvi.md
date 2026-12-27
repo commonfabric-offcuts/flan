@@ -228,9 +228,9 @@ already produced for earlier files, reported as
 Stdin is read once: when `fvi` has read it to its end, as a source, it closes
 it, so a second `-` is an error when it is reached, after any output already
 produced for the sources before it, reported as a read of a [closed
-stream](../../src/flan-system/skeletons/core/base/InputStream.flan) is: ``stdin:
-Cannot read from `stdin`: it is closed.`` The program's `stdin` is the same
-stdin, and is closed with it (see [Expressions](#expressions)).
+stream](../../src/flan-system/skeletons/core/base/InputStream.flan) is:
+``(stdin): Cannot read from `stdin`: it is closed.`` The program's `stdin` is
+the same stdin, and is closed with it (see [Expressions](#expressions)).
 
 ```console
 $ printf 'a\n' | fvi --read-format=string --write-format=compact --read-from=- --read-from=-
@@ -579,16 +579,17 @@ however it ends.
 
 A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
-program has it), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
-variable: `<name>`.``, naming the first such variable in the order written
-(and, for a few names, what to do instead; see the
-[error catalog](../flan/errors.md#runtime-error-catalog)), located where it
-first appears, and found before any input is read. (A declaration may give a name which is bound
-already, `it` included, for the statements after it.) Passing no expression argument is the same as just
-passing `it`, which is why the examples above simply echo their input back in
-canonical form. Flan itself (variables, literals, getter calls, method calls,
-bracket forms, and calls, and what each yields) is specified in the
-[Flan](../flan/README.md) page, and the methods of each type's class in the
+program has it), is a usage error, ``(program):<line>:<column>-<endColumn>:
+Unbound variable: `<name>`.``, naming the first such variable in the order
+written (and, for a few names, what to do instead; see the [error
+catalog](../flan/errors.md#runtime-error-catalog)), located where it first
+appears, and found before any input is read. (A declaration may give a name
+which is bound already, `it` included, for the statements after it.) Passing no
+expression argument is the same as just passing `it`, which is why the examples
+above simply echo their input back in canonical form. Flan itself (variables,
+literals, getter calls, method calls, bracket forms, and calls, and what each
+yields) is specified in the [Flan](../flan/README.md) page, and the methods of
+each type's class in the
 [reference](../../src/flan-system/skeletons/core/base.flan).
 
 For each value read, every expression of the list is evaluated in order and
