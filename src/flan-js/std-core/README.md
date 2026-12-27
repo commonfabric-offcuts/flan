@@ -17,15 +17,15 @@ a vat, so there is one, `FabricIntrinsics.INSTANCE`, which every vat binds as
 place to print to (such as the standard output): a value of type `object`
 whose `printStr()` and `writeBytes()` hand what a program writes to the
 print sink that whatever makes the stream supplies, and whose `close()`
-closes it. It knows no format: its plain method `writeValue()`, which no
-program reaches, is the internal writing interface through which a data
+closes it. It has no code for any format: its plain method `writeValue()`, which
+no program reaches, is the internal writing interface through which a data
 format's `write()` hands a value and its `PrintFormat` to the print sink. `FabricInputStream` is the
 input stream object, of class `InputStream`, a place to read bytes from (such
 as the standard input): its `readByte()`, `readBytes()`, `readSome()`, and
 `readAll()` read from the byte source that whatever makes the stream supplies,
-with one shared buffer and closed state across them. Plain `InputStream` knows
-no format, does not rewind, and does not count lines or columns.
-Both streams' `close()` makes later reads or writes errors.
+with one shared buffer and closed state across them. Plain `InputStream` has no
+code for any format, does not rewind, and does not count lines or columns. After
+either stream's `close()`, a read or a write is an error.
 `FabricRewindableInputStream` (of class `RewindableInputStream`, a built-in
 subclass of `InputStream`) wraps an input stream with an outer
 `RewindableState` so programs can place `FabricStreamMark` (`StreamMark`)

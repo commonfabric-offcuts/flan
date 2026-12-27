@@ -15,18 +15,18 @@ it back.
 
 ## Arrays and their holes
 
-A `FabricArray` can be 2^32 - 1 slots long and hold a handful of elements, so
-no operation on one costs in proportion to its length for its holes: a run of
-them is held as a count. The elements are held in small pieces, in a tree which
+A `FabricArray` can be 2^32 - 1 slots long and hold a handful of elements, so no
+operation on one takes longer in proportion to the number of its holes: a run of
+holes is held as a count. The elements are held in small pieces, in a tree which
 arrays made of one another share (see "Arrays" in the [implementation
 notes](../../../docs/development/implementation-notes.md#arrays)). Only
 `FabricArray` touches that storage (it is `#private`). Everything else visits an
 array through `items()`, a cursor over its elements and maximal runs of holes in
 order, or reads one index with `getElseNull()`, and builds one with
-`FabricArray.Builder`, which takes a run of holes as a count. What goes through
-all of an array uses the cursor, since each index by itself takes a walk down
-the tree. The constructor also takes a JS array with holes (absent indices),
-which it copies by its present indices.
+`FabricArray.Builder`, which takes a run of holes as a count. Code which goes
+through all of an array uses the cursor, since each index by itself takes a walk
+down the tree. The constructor also takes a JS array with holes (absent
+indices), which it copies by its present indices.
 
 ## Blobs and their buffers
 
@@ -41,7 +41,7 @@ copies out (`value`, `copyInto()`). Three named exceptions skip a copy.
 `FabricBlob._unsafe_adoptBuffer()` adopts a buffer its
 caller hands over, taking over the array's `ArrayBuffer` and so detaching the
 caller's array (and any other view of that `ArrayBuffer`), so the caller must
-have made the array itself, shared it with nothing, and be done with it; the
+have made the array itself, shared it with nothing, and never use it again; the
 readers use it for the arrays they decode into. `_unsafe_borrowPieces()` lends
 out the arrays that hold the bytes, uncopied, to a consumer that only reads them
 during the call and neither keeps nor exposes them (the hashers); a write to one

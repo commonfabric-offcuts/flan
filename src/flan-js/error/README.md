@@ -3,9 +3,9 @@
 
 The error classes: `FlanError` and its subclasses for syntax errors,
 errors in ASTs given as values, runtime errors, misuse of the library API,
-and library bugs. Every message is built by a static factory, on its class
-but for `FlanAstError`, whose factories live in `flan-ast`'s
-`FlanAstErrors`, beside the code which finds the problems.
+and library bugs. Every message is built by a static factory. The factories are
+on the error's own class, except for those of `FlanAstError`, which are in
+`flan-ast`'s `FlanAstErrors`, beside the code which finds the problems.
 
 ## References
 

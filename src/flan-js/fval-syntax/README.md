@@ -18,7 +18,7 @@ in `@this/codec-fval1` (`Fval1Parser`), and Flan's literals in
 package, except `ValueTokenizer`, the one for ordinary syntax, which a grammar
 whose tokens differ in some context extends (`BaseParser`'s
 `_impl_newTokenizer()`); they are built on `@this/lexer`. Every character and
-token goes through `CharStream` and the tokenizers, and the productions get for
+token goes through `CharStream` and the tokenizers, and the productions ask for
 a location only to make an error, which is how the `errors` read option
 (`located` or `minimal`; see `@this/lexer`) changes what errors carry without
 changing the grammar.

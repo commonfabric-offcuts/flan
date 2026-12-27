@@ -20,8 +20,8 @@ of their own, each described in one place:
   `StandardQuantUnit.forFvj1Tag()`).
 
 The FVJ1 codec (`@this/codec-fvj1`) and the `fid1` hasher (`@this/hash-fid1`)
-are its users, and the only ones: the data model does not depend on this
-package, and to it these tags and units are tags and units like any other.
+are its only users. The data model does not depend on this package, and treats
+these tags and units as it does any others.
 
 ## References
 

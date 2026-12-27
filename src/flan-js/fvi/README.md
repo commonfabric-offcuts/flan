@@ -11,7 +11,7 @@ shares with `flan` (the writes to stdout and stderr, the grants of a program,
 and so on) is in `@this/cli-common`.
 
 The manual's `docs/formats/style-demo.fval` is a value that exercises
-every span kind the stringifiers emit, for seeing a palette in situ:
+every span kind the stringifiers emit, for seeing a palette in use:
 `fvi --read-from=docs/formats/style-demo.fval`, and with `--tty='{
 paletteOverrides: { border: { background: "#eee" }, rightMargin: { background:
 "#ddd" } } }'` for the two kinds only the renderer adds.

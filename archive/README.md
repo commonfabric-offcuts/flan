@@ -1,8 +1,9 @@
 Archive
 =======
 
-Copies of files from other projects, kept here so that they stay at hand
-whatever becomes of them there. Nothing in this project is built from them.
+Copies of files from other projects, kept here so that they stay available even
+if they are changed or removed there. Nothing in this project is built from
+them.
 
 They are not to be edited: each is kept exactly as it was, byte for byte, its
 mistakes included. The project's checks of its own documentation leave them out.

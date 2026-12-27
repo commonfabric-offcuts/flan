@@ -24,15 +24,14 @@ its I/O as arguments, so the tools run in the browser tests too.
   its streams (`HostGrants`): its `stdin`, and the file opener of its
   `fileSystem`, each writing out the output the tool holds before each read.
 * The writes to stdout and stderr, each after the output the tool holds, and
-  what a write which fails means (`StandardStreams`): the end of the run, for
-  a reader gone, or else a runtime error.
-* Whether what was written to a terminal leaves off partway through a line,
-  which is ended before an error message (`PartialLine`).
-* The terminal background query's replies (`TerminalReply`, which says what
-  to send and parses what comes back) and `ColorMode`, which parses the
-  reply and judges a background light or dark (by `@this/std-tty`'s
-  `ColorLuma`). The query itself, which needs Node, is `@this/cli-node`'s
-  `TerminalQuery`.
+  what a write which fails means (`StandardStreams`): the end of the run, if the
+  reader is gone, or else a runtime error.
+* Whether what was written to a terminal stopped partway through a line, so that
+  the line can be ended before an error message (`PartialLine`).
+* The terminal background query's replies (`TerminalReply`, which has what to
+  send, and parses what comes back) and `ColorMode`, which parses the reply and
+  judges a background light or dark (by `@this/std-tty`'s `ColorLuma`). The
+  query itself, which needs Node, is `@this/cli-node`'s `TerminalQuery`.
 
 ## References
 
