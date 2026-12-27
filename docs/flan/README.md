@@ -27,13 +27,13 @@ These pages are the specification of Flan (see the [contents](#contents) below):
 its programs and expressions, how it extends FVAL1, how programs are evaluated,
 how they fail, and its grammar. What parsing a program produces is on the [Flan
 AST types](./ast/README.md) page, and what each form is made of, the methods it
-calls included, on the [desugaring](./desugaring.md) page. What it adds to the
+calls included, on the [desugaring](./desugaring.md) page. What Flan adds to the
 syntax of each type is on that type's page, under "Flan syntax", with the
 methods of its class: the page of the class in the
 [reference](../../src/flan-system/skeletons/core/base.flan). What a value is,
 and the types, are on the page on [values](./values.md), and the rules of the
-methods which several types have are on the page on
-[those](./shared-methods.md). What a program works with comes from its
+methods which several types have are on the page on [shared
+methods](./shared-methods.md). What a program works with comes from its
 [imports](./imports.md) and from [what it is given](./grant.md), and it runs in
 a [vat](./vats.md). How `fvi` evaluates a program against each value read is
 described in the [`fvi` manual](../tools/fvi.md#expressions), and how `flan`
@@ -200,11 +200,11 @@ of its operators, have precedents in other languages:
 * E's [`escape` expression](http://www.erights.org/elang/blocks/escapeExpr.html)
   (erights.org, "The 'escape' Expression"), <code>escape <i>hatch</i> {
   <i>body</i> }</code>: the form and meaning of Flan's [named
-  blocks](./blocks.md#named-blocks-and-break), a
-  body which an escape-hatch function bound for it exits with a value, and
-  which otherwise completes normally, the one primitive from which exits
-  such as `return`, `break`, and `continue` are made. Flan's form is written
-  <code>block <i>name</i> { ... }</code>. In E the hatch is the plain name,
-  called as a function; in Flan it is invoked as <code>break <i>name</i>
+  blocks](./blocks.md#named-blocks-and-break). Each is a body with an
+  escape-hatch function bound for it. A call of the function exits the body with
+  a value, and otherwise the body completes normally. Exits such as `return`,
+  `break`, and `continue` are all made from this one primitive. Flan's form is
+  written <code>block <i>name</i> { ... }</code>. In E the hatch is the plain
+  name, called as a function; in Flan it is invoked as <code>break <i>name</i>
   <i>value</i></code>, so that it does not look like a call, and <code>breaker
   <i>name</i></code> names it.

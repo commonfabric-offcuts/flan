@@ -35,12 +35,12 @@ one expression is wanted.
 * **An optional declaration**, <code>const ?<i>name</i> =
   <i>expression</i></code>, binds the name to `void` where the expression
   produces `void`, as an omitted [optional argument](./functions.md#functions)
-  is bound: a reference to it then produces
-  `void`, which is the usual error where a value is required, and takes
-  `??` (`x ?? 0`), the [presence test](./operators.md#the--operator) (`x?`), or
-  an [optional argument](./expressions.md#expressions) (`f(?x)`). The `?` marks
-  the name as one which may be `void`, as it does an argument's, and goes before
-  the guard of a declaration which has one (see [guards which allow
+  is bound: a reference to it then produces `void`. So the reference is an error
+  where a value is required, and is instead used with `??` (`x ?? 0`), in a
+  [presence test](./operators.md#the--operator) (`x?`), or as an [optional
+  argument](./expressions.md#expressions) (`f(?x)`). The `?` marks the name as
+  one which may be `void`, as it does an argument's, and goes before the guard
+  of a declaration which has one (see [guards which allow
   `void`](./guards.md#guards-which-allow-void)). Where the expression produces a
   value, the declaration is like any other.
 * **Scope.** The name is in scope in the statements after the declaration,
@@ -69,10 +69,10 @@ one expression is wanted.
   static) also take a guard, checked wherever the member is assigned (see
   [instance variables](./classes.md#instance-variables) and [static
   variables](./classes.md#static-variables)).
-* **Not in its own expression or guard.** The declaration's own guard and
-  expression may not use the name it declares, by a variable or by an
-  [assignment](#let-declarations-and-assignments), anywhere in it, a
-  function or class made in it included: that is a syntax error, whether or
+* **Not in its own expression or guard.** A declaration's guard and expression
+  may not use the name it declares, as a variable or in an
+  [assignment](#let-declarations-and-assignments), not even within a function or
+  a class which the expression makes. Such a use is a syntax error, whether or
   not a binding around the declaration has the name. A binding inside the
   expression which has the name hides it there, as anywhere: an argument, a
   declaration in a block, or a named function's own name, by which a
@@ -164,10 +164,10 @@ let <i>name</i> :: ?<i>Guard</i>
 <i>name</i> <i>op</i>= <i>expression</i>
 </pre>
 
-* **A `let` declaration** is a [`const` declaration](#const-declarations)
-  but for the word, with the same rules for its name, its expression, its
-  scope, and declaring a name once per sequence or block. What it binds the
-  name to is a variable holding the expression's value.
+* **A `let` declaration** has the form of a [`const`
+  declaration](#const-declarations), and the same rules for its name, its
+  expression, its scope, and declaring a name once per sequence or block. It
+  binds the name to a variable, which holds the expression's value.
 * **Guard.** A `let` declaration (`let x :: G = e`, `let x :: ?G = e`, or `let x
   :: ?G`, including `unused`) may carry a [guard](./guards.md) after its name,
   as a `const` does. When the declaration runs, the guard is evaluated once,
@@ -200,10 +200,9 @@ let <i>name</i> :: ?<i>Guard</i>
   included), is a syntax error, as is an assignment before the `let`
   which declares its name.
 * **An assignment is a statement.** It has no value, and stands only where
-  a statement does: an `=` inside an expression (`if (x = 1)`, `a = b = c`)
-  is a syntax error, as is one after a statement's expression which is no
-  variable's name alone (`x.y = 1`, `(x) = 1`), since only a variable is
-  assigned.
+  a statement does: an `=` inside an expression (`if (x = 1)`, `a = b = c`) is a
+  syntax error. So is an `=` after any expression other than a variable's name
+  by itself (`x.y = 1`, `(x) = 1`), since only a variable can be assigned.
 * **`void`.** A variable declared <code>let ?<i>name</i></code>, or with a
   guard, <code>let <i>name</i> :: ?<i>guard</i></code>, may hold `void`:
   its declaration's expression may produce `void`, as an
@@ -219,18 +218,18 @@ let <i>name</i> :: ?<i>Guard</i>
   variable which holds `void` produces `void`.
 * **Compound assignments.** For each
   [arithmetic](./operators.md#arithmetic-operators)
-  and [bitwise](./operators.md#bitwise-operators) operator, a compound
-  assignment
-  operator is it followed by `=`, as one token: `+=`, `-=`, `*=`, `/=`,
-  `%=`, `**=`, `<<=`, `>>=`, `&=`, `^=`, and `|=`. <code><i>name</i> <i>op</i>=
-  <i>expr</i></code> is <code><i>name</i> = <i>name</i> <i>op</i>
-  (<i>expr</i>)</code>: it gives the variable the operator's result with the
-  variable's value as the left operand and the expression's as the right, whole
-  (so `x *= a + b` multiplies by the sum), and the variable is read once. It is
-  an assignment in every other way: the same variables may be assigned, and it
-  is a statement. It is the operator's call, with the operator's rules, `void`
-  included: neither the variable's value nor the expression's may be `void`, and
-  no `?` follows the operator. There are no others (no `??=`, `&&=`, or `||=`).
+  and [bitwise](./operators.md#bitwise-operators) operator, the compound
+  assignment operator is that operator followed by `=`, as one token: `+=`,
+  `-=`, `*=`, `/=`, `%=`, `**=`, `<<=`, `>>=`, `&=`, `^=`, and `|=`.
+  <code><i>name</i> <i>op</i>= <i>expr</i></code> is <code><i>name</i> =
+  <i>name</i> <i>op</i> (<i>expr</i>)</code>: it gives the variable the
+  operator's result with the variable's value as the left operand and the
+  expression's as the right, whole (so `x *= a + b` multiplies by the sum), and
+  the variable is read once. It is an assignment in every other way: the same
+  variables may be assigned, and it is a statement. It is the operator's call,
+  with the operator's rules, `void` included: neither the variable's value nor
+  the expression's may be `void`, and no `?` follows the operator. There are no
+  others (no `??=`, `&&=`, or `||=`).
 * **Closures.** A [function](./functions.md#functions) made where a variable is
   in scope
   refers to the variable itself, not to the value it held when the
@@ -302,10 +301,10 @@ false
 
 ## Unused bindings
 
-Every name a program binds is read somewhere in its scope: one it never
-reads is an error, found when the program is parsed (or its AST is read),
-before anything is evaluated. An assignment is no read, so a `let` which is
-only ever assigned is unused too. The names which count:
+Every name a program binds must be read somewhere in its scope. A name which is
+never read is an error, found when the program is parsed (or its AST is read),
+before anything is evaluated. An assignment does not count as a read, so a `let`
+which is only ever assigned is unused too. The names which count:
 
 * `const` and `let` declarations, and function and class statements;
 * a function's arguments, and a `catch`'s name;
@@ -315,13 +314,13 @@ only ever assigned is unused too. The names which count:
   classes, and its helper functions (a static one is read through
   `class.<name>` or `C.<name>` too).
 
-A method is no binding: a message reaches it, by name, as the program runs.
-A function or a class is not read by its own code, however its name is written
-there, so one which only refers to itself is unused, a helper function or a
-member class included. A [module](./imports.md#modules)'s exported definitions,
-and a program's top-level function `main`, which its [vat](./vats.md) calls, are
-read by definition, as are the names a top-level program's run binds (`it`) and
-the prelude's.
+A method is not a binding, and this rule does not cover it: a call finds the
+method by its name, at run time. A function or a class is not read by its own
+code, however its name is written there, so one which only refers to itself is
+unused, a helper function or a member class included. A
+[module](./imports.md#modules)'s exported definitions, and a program's top-level
+function `main`, which its [vat](./vats.md) calls, always count as read, as do
+the names which a top-level program's run binds (`it`) and the prelude's.
 
 A binding which is unused on purpose is marked so, with the word `unused`
 before its definition: an argument which a caller's shape requires, say.
@@ -380,10 +379,10 @@ are reported.
   are visible in all of its body, before their declarations too. Located at the
   name.
 * `Cannot assign to an expression; only to a variable.` -- An `=`, or a
-  compound assignment operator such as `+=`, after an expression
-  statement's whole expression when that expression is no variable's name
-  alone (`x.y = 1`, `(x) += 1`, `1 = 1`, `a + b = 1`): only a variable is
-  assigned. Located at the operator.
+  compound assignment operator such as `+=`, after an expression statement's
+  whole expression, when that expression is anything other than a variable's
+  name by itself (`x.y = 1`, `(x) += 1`, `1 = 1`, `a + b = 1`). Located at the
+  operator.
 * ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
   may not hold `void`.`` -- An optional assignment, <code><i>name</i> =
   ?<i>operand</i></code>, to a variable declared <code>let <i>name</i></code>

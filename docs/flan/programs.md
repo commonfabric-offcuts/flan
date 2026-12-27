@@ -39,25 +39,25 @@ the expression in a position that [accepts
 
 Each expression statement's value is **emitted**, as the program's result for
 it: `fvi` writes it out. An expression which produces `void` emits nothing. A
-top-level program is a function: of the function it emits its results with, and,
-when it runs against a value (as `fvi` runs it against each value read), of that
-value, its argument `it`, which the program refers to as it does any variable.
-The statements are its body, a block, and each expression statement in it is a
-call of the emit function (see
-[desugaring](./desugaring.md#programs-and-imports)). The emit function's
-argument name is `emit result`, which no identifier can write, so a program
-refers to it only as `#ident("emit result")`, and then gets the natural result
-of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
-`5` would. An expression statement which produces `void` emits nothing.
+top-level program is a function. One argument is the function which it emits its
+results with, the emit function. When the program runs against a value (as `fvi`
+runs it against each value read), it has another, `it`, which is that value, and
+which the program refers to as it does any variable. The program's statements
+are the function's body, in which each expression statement is a call of the
+emit function (see [desugaring](./desugaring.md#programs-and-imports)). The emit
+function's argument name is `emit result`, which no identifier can write, so a
+program can refer to it only as `#ident("emit result")`. A program may call it:
+`#ident("emit result")(5)` emits `5`, as the statement `5` would. An expression
+statement which produces `void` emits nothing.
 
-A top-level program has one name of the **top-level form's prelude**: `exit`,
-its vat's [exit
+The **top-level form's prelude** gives a top-level program one name: `exit`, its
+vat's [exit
 breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker),
-`intrinsics.exit`, when it uses the name where nothing of its own binds it. Its
-body then begins with `const exit = intrinsics.exit`, which the program does not
-write. A program which binds `exit` itself refers to its own from there on: a
-declaration's name is in scope only after it, so a use of `exit` before the
-program's `const exit` is of the prelude's.
+`intrinsics.exit`. If the program uses `exit` where it has not bound the name
+itself, its body begins with `const exit = intrinsics.exit`, which the program
+does not write. A program which binds `exit` itself refers to its own from there
+on: a declaration's name is in scope only after it, so a use of `exit` before
+the program's `const exit` is of the prelude's.
 
 The rest of this section's rules hold for a top-level program and for the
 statements of a block alike; they are stated for an expression, and a
@@ -138,17 +138,17 @@ it[@b]
 
 ## Programs in vats
 
-A program
 [`vats.make`](../../src/flan-system/skeletons/core/base/Vats.flan#make) makes a
-vat of takes its vat's [grant](./grant.md#the-grant) through the
-names it uses free, and is initialized once, by `vat.init(...)`, which gives the
-vat's **face**, what the outside then calls. A program which declares a function
-`main` at its top level has its other top-level code run by `init`, and then
-`main` called with the arguments of `init`, its result the face. A program which
-declares `main` has no `=>` result of its own. The face of a [top-level
-program](#top-level-programs) runs it, [writing its
-results](./vats.md#top-level-programs) itself to a stream which
-`init` is given. Any other program is run by `init`, and its result is the face.
+vat from a program. The names which the program uses free refer to the entries
+of the vat's [grant](./grant.md#the-grant). Then `vat.init(...)` initializes the
+program, once, and returns the vat's **face**, which is what code outside the
+vat then calls. If the program declares a function `main` at its top level,
+`init` runs the program's other top-level code, and then calls `main` with the
+arguments which `init` was given. The result of `main` is the face, and such a
+program has no `=>` result of its own. If the program is a [top-level
+program](#top-level-programs), the face is an object which runs the program, and
+[writes its results](./vats.md#top-level-programs) to a stream which `init` is
+given. Otherwise, `init` runs the program, and the program's result is the face.
 
 ```console
 $ flan

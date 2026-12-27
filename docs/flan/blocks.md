@@ -136,16 +136,15 @@ if (<i>test</i>) <i>block</i> else if (<i>test</i>) <i>block</i> ...
 </pre>
 
 It evaluates the test, an expression in parentheses, which must produce a
-`boolean`: if it produces `void`, or a value of another class, that is a
-runtime error, located at the test, all of it, whatever it is (a block's
-whole text, not its `=>` statement's expression). If the test is `true`, the
-`if` evaluates the first block and produces what it produces; if `false`, the
-`else` block, and produces what that produces, or, with no `else`,
-`void`. Only the block the test chooses is evaluated. A block produces a
-value only through its `=>` statement (see [blocks](#blocks)), so an `if`
-which yields a value is written with one in each block:
-`if (c) { => 1 } else { => 2 }`. `else` may be followed by another `if`
-instead of a block, to choose among more than two.
+`boolean`: if it produces `void`, or a value of another class, that is a runtime
+error, located at the whole of the test (if it is a block, at the block, not at
+its `=>` statement's expression). If the test is `true`, the `if` evaluates the
+first block and produces what it produces; if `false`, the `else` block, and
+produces what that produces, or, with no `else`, `void`. Only the block the test
+chooses is evaluated. A block produces a value only through its `=>` statement
+(see [blocks](#blocks)), so an `if` which yields a value is written with one in
+each block: `if (c) { => 1 } else { => 2 }`. `else` may be followed by another
+`if` instead of a block, to choose among more than two.
 
 An `if` is a [keyword form](#keyword-forms): its blocks are blocks, never
 records, its `else` is on the line of the `}` before it (an `else` at the
@@ -189,15 +188,16 @@ value, which must be a value: an expression which produces none there is an
 error, as for any argument, `void` itself included. A value marked with a `?`,
 <code>break <i>name</i> ?<i>operand</i></code>, ends it with the operand's
 value, or with `void` where the operand produces `void`, and is in a position
-which [accepts `void`](./evaluation.md#producing-void). What the `block`
-produces by a `break` is up to that `break`: nothing which the `break` leaves
-has a say in it, a `=>` which must give a value included, and it is for what
-stands around the `block` to take `void` or not. If none is evaluated,
-the `block` produces what its block produces. A `break` ends whatever is being
-evaluated inside the block, however deeply: the rest of an array, a call's other
-arguments, an `if`, a `while`, an inner `block` (a `break` of an outer block
-ends the inner `block` too, which produces nothing). A runtime error in the
-block is not caught: it goes on out of the `block`.
+which [accepts `void`](./evaluation.md#producing-void). When a `break` ends a
+`block`, what the `block` produces depends only on that `break`. An unmarked
+`=>` in the block, which must give a value, does not apply then. Whether a
+`void` is accepted from the `block` depends on the position which the `block` is
+in. If no `break` is evaluated, the `block` produces what its block produces. A
+`break` ends whatever is being evaluated inside the block, however deeply: the
+rest of an array, a call's other arguments, an `if`, a `while`, an inner `block`
+(a `break` of an outer block ends the inner `block` too, which produces
+nothing). A runtime error in the block is not caught: it goes on out of the
+`block`.
 
 A `break` is named when the name of a `block` around it (in the text,
 through any functions between them) follows the word `break` directly;
@@ -228,16 +228,16 @@ is not an identifier, so the plain _name_ is not bound. `break`, `continue`, and
 `return` are made the same way, with breakers bound under `break break`, `break
 continue`, and `break return`. None of these names is an identifier, so no
 declaration or argument written with an identifier can take one. A program can
-still name one with `#ident()`, to refer to it or to declare it, and gets the
-result of what it wrote: in a function whose body declares `const #ident("break
+still name one with `#ident()`, to refer to it or to declare it, with the usual
+results: in a function whose body declares `const #ident("break
 return") = 5`, a later `return` calls `break` on `5`, which is the runtime error
 for an `int`, which has no such method. To have a breaker itself as a value, to
 pass it along, say, write <code>breaker <i>name</i></code>. Once the `block`
 which made a breaker has finished, a call of its `break` is a runtime error
 (worded for a `return`, `break`, or `continue` by that keyword; see
 [errors](./errors.md)). A breaker is an identity-bearing object, so each
-evaluation of a `block` whose breaker the program refers to so takes the next
-`iota` [sequence
+evaluation of a `block` whose breaker the program refers to that way takes the
+next `iota` [sequence
 number](../../src/flan-system/skeletons/core/base/Iota.flan#as-a-program-runs).
 
 A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
@@ -299,10 +299,11 @@ followed by a line break breaks with `void`, and the next line is a statement of
 its own. A `=>` directly after `break` is a syntax error.
 A `while` and these words are [keyword forms](#keyword-forms).
 
-A `while` is made of a [loop](./ast/LoopAst.md), which repeats forever, inside a
-[`block`](#named-blocks-and-break) which `break` ends, and around one which
-`continue` ends (see [desugaring](./desugaring.md#escapes-and-loops)). Since
-each time round evaluates the inner `block`, each has a new breaker (see
+A `while` is made of an outer [`block`](#named-blocks-and-break), which `break`
+ends; a [loop](./ast/LoopAst.md) in that, which repeats forever; and an inner
+`block` in the loop, which `continue` ends (see
+[desugaring](./desugaring.md#escapes-and-loops)). Since each time round
+evaluates the inner `block`, each has a new breaker (see
 [breakers](../../src/flan-system/skeletons/core/base/Breaker.flan)). To end an
 outer `while` from an inner one, name a `block` around it: there is no other
 syntax for it.
