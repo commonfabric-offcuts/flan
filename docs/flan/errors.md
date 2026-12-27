@@ -1131,7 +1131,7 @@ An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) ma
 hold an assignment the parser would reject, which fails when it is
 evaluated:
 
-* ``Cannot bind `<reference>`: it is not a `let` variable.`` -- A
+* ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
   [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or to `void`),
   as a `const`, an argument, a catch name, a function's name, an import, or
   the environment (`stdout`, say) binds one, rather than to a

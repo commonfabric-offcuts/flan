@@ -71,16 +71,16 @@ describe('assignments in a class\'s body', () => {
     ${'class A { public m() { x = 1; let x = 0 } }'}                 | ${'1:24: Cannot assign to undeclared variable `x`.'}
     ${'class A { public m() { fn g() { x = 1 }; let x = 0 } }'}      | ${'1:33: Cannot assign to undeclared variable `x`.'}
     ${'fn f() { class A { public m() { x = 1 } }; let x = 0 }'}      | ${'1:33: Cannot assign to undeclared variable `x`.'}
-    ${'const x = 0; class A { public m() { x = 1 } }'}               | ${'1:37: Cannot bind `const x`.'}
-    ${'let x = 0; class A { public m() { x = 1 }; fn x() => 1 }'}    | ${'1:35: Cannot bind function `x`.'}
+    ${'const x = 0; class A { public m() { x = 1 } }'}               | ${'1:37: Cannot assign to `const x`.'}
+    ${'let x = 0; class A { public m() { x = 1 }; fn x() => 1 }'}    | ${'1:35: Cannot assign to function `x`.'}
     ${'let ?x; class A { public m() { x = ?void }; let x = 0 }'}     | ${'1:36: Cannot assign with `?` to `x`'}
     ${'let x = 0; class A { public m() { x = ?void }; let y = 0 }'}  | ${'1:39: Cannot assign with `?` to `x`'}
     ${'class A { public m() { x = 1; y = 2 }; const y = 0 }'}        | ${'1:24: Cannot assign to undeclared variable `x`.'}
     ${'class A { public m() { x = 1 }; const x = 0 }'}               | ${'1:24: Cannot assign to instance variable `x` outside the constructor.'}
-    ${'class A { public m() { A = 1 } }'}                            | ${'1:24: Cannot bind class `A`.'}
+    ${'class A { public m() { A = 1 } }'}                            | ${'1:24: Cannot assign to class `A`.'}
     ${'class A { public m() { this = 1; y = 2 } }'}                   | ${'1:24: Cannot assign to undeclared variable `this`.'}
     ${'class A { public m() { this = 1 } }; +* 1'}                   | ${'1:24: Cannot assign to undeclared variable `this`.'}
-    ${'class A { public m(x) { x = 1 }; let x = 0 }'}                | ${'1:25: Cannot bind argument `x`.'}
+    ${'class A { public m(x) { x = 1 }; let x = 0 }'}                | ${'1:25: Cannot assign to argument `x`.'}
   `('refuses another\'s: $text', ({ text, message }) => {
     expect(() => FlanParser.parseBlock(text)).toThrow(message);
   });

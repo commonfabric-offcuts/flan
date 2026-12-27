@@ -105,10 +105,10 @@ export class IfExec {
   //
 
   /** @type {string} The test's name, for a type error. */
-  static #TEST_PART = 'if test';
+  static #TEST_PART = 'a test';
 
   /** @type {string} What the test's value is for, for the `void` error. */
-  static #TEST_USE = 'an if test';
+  static #TEST_USE = 'a test';
 
   static {
     Object.freeze(this);

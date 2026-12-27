@@ -531,7 +531,7 @@ exit 1
 $ flan --eval 'const c = 1; c = "'
 --
 stderr:
-(program):1:14: Cannot bind `const c`.
+(program):1:14: Cannot assign to `const c`.
 --
 exit 1
 

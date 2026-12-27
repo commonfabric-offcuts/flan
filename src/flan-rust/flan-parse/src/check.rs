@@ -3053,11 +3053,11 @@ mod tests {
             &empty,
         )
         .unwrap_err();
-        assert!(err.to_string().contains("Cannot bind `const c`"));
+        assert!(err.to_string().contains("Cannot assign to `const c`"));
 
         let err =
             parse_program("Int = 1", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
-        assert!(err.to_string().contains("Cannot bind import `Int`"));
+        assert!(err.to_string().contains("Cannot assign to import `Int`"));
 
         let err =
             parse_program("stdout = 1", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();

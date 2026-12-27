@@ -11,21 +11,21 @@
 $ fvi --no-read 'if (1) { => 2 }'
 --
 stderr:
-(program):1:5: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:5: A test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'if ("yes") { => 2 } else { => 3 }'
 --
 stderr:
-(program):1:5-9: If test must be a `Boolean`; got a value of class `String`.
+(program):1:5-9: A test must be a `Boolean`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'if (stdout.printStr("")) { => 2 }'
 --
 stderr:
-(program):1:5-23: Cannot use an expression which produces `void` as an if test.
+(program):1:5-23: Cannot use an expression which produces `void` as a test.
 --
 exit 1
 
@@ -38,35 +38,35 @@ exit 1
 $ fvi --no-read 'if ({ const v = @b; => v }) { => 2 }'
 --
 stderr:
-(program):1:5-26: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:5-26: A test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if ({ 1; const v = @b; => v }) { => 2 }'
 --
 stderr:
-(program):1:5-29: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:5-29: A test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if ((@b)) { => 2 }'
 --
 stderr:
-(program):1:6-7: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:6-7: A test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if (@b.name) { => 2 }'
 --
 stderr:
-(program):1:5-11: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:5-11: A test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'if ([@b].locate(@b)) { => 2 }'
 --
 stderr:
-(program):1:5-19: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:5-19: A test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
@@ -77,7 +77,7 @@ exit 1
 $ fvi --no-read 'if ([1][5]) { => 2 }'
 --
 stderr:
-(program):1:5-10: Cannot use an expression which produces `void` as an if test.
+(program):1:5-10: Cannot use an expression which produces `void` as a test.
 --
 exit 1
 

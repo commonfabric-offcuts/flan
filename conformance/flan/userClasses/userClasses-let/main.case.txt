@@ -48,7 +48,7 @@ exit 1
 $ flan --eval 'class A { public m() { x = 1 }; fn x() => 2; public get() => x }; new A().m()'
 --
 stderr:
-(program):1:24: Cannot bind function `x`.
+(program):1:24: Cannot assign to function `x`.
 --
 exit 1
 

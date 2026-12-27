@@ -2229,11 +2229,11 @@ impl<'a> Vm<'a> {
     /// Returns the `boolean` which `val`, a test at `span` in the current frame's code, must
     /// be.
     fn require_test(&self, val: Option<RuntimeValue>, span: &Span) -> Result<bool, EvalError> {
-        match val.ok_or_else(|| self.void_used("an if test", span))? {
+        match val.ok_or_else(|| self.void_used("a test", span))? {
             RuntimeValue::Data(Value::Boolean(b)) => Ok(b),
             other => Err(EvalError::Runtime(
                 problem_err(Problem::PartWrongClass {
-                    part: FlanStringAtom::from("if test"),
+                    part: FlanStringAtom::from("a test"),
                     expected: vec![FlanStringAtom::from("Boolean")],
                     class_name: FlanStringAtom::from(other.class_name().as_ref()),
                 })

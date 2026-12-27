@@ -340,7 +340,7 @@ true
 > false && ((1 / 0) == 1)
 false
 > true && 5
-(entry #5):1:9: If test must be a `Boolean`; got a value of class `Int`.
+(entry #5):1:9: A test must be a `Boolean`; got a value of class `Int`.
 ```
 
 `&&` binds tighter than `||`, and each joins from the left: `a || b && c`
@@ -367,7 +367,7 @@ $ flan
 > false ? [][9] : @fine
 @fine
 > 1 ? 2 : 3
-(entry #4):1:1: If test must be a `Boolean`; got a value of class `Int`.
+(entry #4):1:1: A test must be a `Boolean`; got a value of class `Int`.
 ```
 
 It binds loosest of all the operators: the test is a whole expression of any

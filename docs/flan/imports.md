@@ -70,7 +70,7 @@ $ flan
 > errors.messageOf.class == F
 true
 > json = 1
-(entry #5):1:1: Cannot bind import `json`.
+(entry #5):1:1: Cannot assign to import `json`.
 ```
 
 ## Sources

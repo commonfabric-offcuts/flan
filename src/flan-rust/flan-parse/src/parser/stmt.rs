@@ -760,13 +760,13 @@ impl<'a> Parser<'a> {
         ) {
             let msg = match kind {
                 None => format!("Cannot assign to undeclared variable `{shown}`."),
-                Some(DeclKind::Const) => format!("Cannot bind `const {shown}`."),
-                Some(DeclKind::Function) => format!("Cannot bind function `{shown}`."),
-                Some(DeclKind::Class) => format!("Cannot bind class `{shown}`."),
-                Some(DeclKind::Argument) => format!("Cannot bind argument `{shown}`."),
-                Some(DeclKind::Catch) => format!("Cannot bind catch name `{shown}`."),
+                Some(DeclKind::Const) => format!("Cannot assign to `const {shown}`."),
+                Some(DeclKind::Function) => format!("Cannot assign to function `{shown}`."),
+                Some(DeclKind::Class) => format!("Cannot assign to class `{shown}`."),
+                Some(DeclKind::Argument) => format!("Cannot assign to argument `{shown}`."),
+                Some(DeclKind::Catch) => format!("Cannot assign to catch name `{shown}`."),
                 Some(DeclKind::Import | DeclKind::Namespace) => {
-                    format!("Cannot bind import `{shown}`.")
+                    format!("Cannot assign to import `{shown}`.")
                 }
                 Some(
                     DeclKind::Let

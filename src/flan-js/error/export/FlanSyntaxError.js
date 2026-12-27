@@ -2148,7 +2148,7 @@ export class FlanSyntaxError extends FlanError {
       ? `\`const ${name}\``
       : `${kind} \`${name}\``;
 
-    return new FlanSyntaxError(`Cannot bind ${subject}.`, location);
+    return new FlanSyntaxError(`Cannot assign to ${subject}.`, location);
   }
 
   /**

@@ -2980,8 +2980,8 @@ mod tests {
                 "let x :: Int",
                 "Cannot declare `x` without a value: only `let x :: ?Int` may omit it.",
             ),
-            ("fn f(x) { x = 1 }", "Cannot bind argument `x`."),
-            ("fn f() { f = 1 }", "Cannot bind function `f`."),
+            ("fn f(x) { x = 1 }", "Cannot assign to argument `x`."),
+            ("fn f() { f = 1 }", "Cannot assign to function `f`."),
             (
                 "fn f(:-) => 1",
                 "Unexpected token `-`; expected an identifier.",
@@ -3167,7 +3167,7 @@ mod tests {
         assert!(
             assign_ns
                 .to_string()
-                .contains("Cannot bind import `fmts.json`."),
+                .contains("Cannot assign to import `fmts.json`."),
             "got: {assign_ns}"
         );
 

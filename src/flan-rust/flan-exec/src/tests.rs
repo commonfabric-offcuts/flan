@@ -138,7 +138,7 @@ fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
     let err = session.eval(src, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&err, Some(src), Some("p")),
-        "p:1:5-30: If test must be a `Boolean`; got a value of class `metaclass Object`."
+        "p:1:5-30: A test must be a `Boolean`; got a value of class `metaclass Object`."
     );
 
     let src2 = "\"a😀b\"[1.5]";
@@ -165,7 +165,7 @@ fn reports_exact_spans_for_block_results_non_ascii_and_not_a_class() {
     let err5 = session.eval(src5, Some("p"), ParseMode::Eval).unwrap_err();
     assert_eq!(
         session.format_error(&err5, Some(src5), Some("p")),
-        "p:1:2: If test must be a `Boolean`; got a value of class `Int`."
+        "p:1:2: A test must be a `Boolean`; got a value of class `Int`."
     );
     let src6 = "1 + @a ";
     let err6 = session.eval(src6, Some("p"), ParseMode::Eval).unwrap_err();
@@ -279,19 +279,19 @@ fn evaluates_deep_flat_chains() {
 fn if_and_boolean_test_errors_locate_whole_operand() {
     assert_eq!(
         eval_err_msg("{ 1; const v = @b; => v } || true", ParseMode::Eval),
-        "e:1:1-25: If test must be a `Boolean`; got a value of class `Symbol`."
+        "e:1:1-25: A test must be a `Boolean`; got a value of class `Symbol`."
     );
     assert_eq!(
         eval_err_msg("true && { 1; const v = @b; => v }", ParseMode::Eval),
-        "e:1:9-33: If test must be a `Boolean`; got a value of class `Symbol`."
+        "e:1:9-33: A test must be a `Boolean`; got a value of class `Symbol`."
     );
     assert_eq!(
         eval_err_msg("if ({ 1; const v = @b; => v }) { => 1 }", ParseMode::Eval),
-        "e:1:5-29: If test must be a `Boolean`; got a value of class `Symbol`."
+        "e:1:5-29: A test must be a `Boolean`; got a value of class `Symbol`."
     );
     assert_eq!(
         eval_err_msg("{ 1; =>? intrinsics.iota().name } || true", ParseMode::Eval),
-        "e:1:1-33: Cannot use an expression which produces `void` as an if test."
+        "e:1:1-33: Cannot use an expression which produces `void` as a test."
     );
     assert_eq!(
         eval_err_msg("1.\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"()", ParseMode::Eval),
@@ -3537,7 +3537,7 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
         .unwrap_err();
     assert_eq!(
         s.format_error(&err, None, Some("program")),
-        "Cannot bind `x`: it is not a `let` variable."
+        "Cannot assign to `x`: it is not a `let` variable."
     );
 
     // A class constructor without `resultOpt: true` still permits a `void`
@@ -7139,12 +7139,12 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
         "p@20+9: The value must be accepted by `Int`; got a value of class `String`."
     );
 
-    // C6: Span on unwrapped `"break return"` Block locates spanless If test inside it.
+    // C6: Span on unwrapped `"break return"` Block locates the spanless test inside it.
     assert_eq!(
         run_err(
             r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerName: @"break return", span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, name: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
         ),
-        "p@7+20: If test must be a `Boolean`; got a value of class `Message`."
+        "p@7+20: A test must be a `Boolean`; got a value of class `Message`."
     );
 
     // C7: Spanless Import of missing source or name locates at Program (not use

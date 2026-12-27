@@ -1384,7 +1384,7 @@ define_problems! {
             reference: String = "reference",
         },
         render: |f, out| {
-            out.push_str("Cannot bind `");
+            out.push_str("Cannot assign to `");
             out.push_str(&visible_of_string(f.reference));
             out.push_str("`: it is not a `let` variable.");
         },

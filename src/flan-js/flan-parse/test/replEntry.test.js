@@ -159,13 +159,13 @@ describe('FlanParser.parseReplEntry()', () => {
     ).statements[0]).toBeInstanceOf(VarSet);
 
     expect(() => FlanParser.parseReplEntry('a = 2', null, prior))
-      .toThrow(/Cannot bind `const a`\./);
+      .toThrow(/Cannot assign to `const a`\./);
     expect(() => FlanParser.parseReplEntry('f = 2', null, prior))
-      .toThrow(/Cannot bind function `f`\./);
+      .toThrow(/Cannot assign to function `f`\./);
     expect(() => FlanParser.parseReplEntry('K = 2', null, prior))
-      .toThrow(/Cannot bind class `K`\./);
+      .toThrow(/Cannot assign to class `K`\./);
     expect(() => FlanParser.parseReplEntry('m = 2', null, prior))
-      .toThrow(/Cannot bind import `m`\./);
+      .toThrow(/Cannot assign to import `m`\./);
   });
 
   test('enforces program redeclaration rules against prior session bindings', () => {
@@ -202,7 +202,7 @@ describe('FlanParser.parseReplEntry()', () => {
     expect(() => FlanParser.parseReplEntry('const String = 1'))
       .toThrow(/Cannot declare `String` twice\./);
     expect(() => FlanParser.parseReplEntry('String = 1'))
-      .toThrow(/Cannot bind import `String`\./);
+      .toThrow(/Cannot assign to import `String`\./);
   });
 
   test('still rejects duplicate declarations within one entry', () => {

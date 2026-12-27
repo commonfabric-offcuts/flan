@@ -1231,7 +1231,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   instance variable and a helper function or member class, or two helper
   functions or member classes, of one name; or a class's name declared
   twice in its scope. Located at the second.
-* ``Cannot bind argument `<name>`.`` -- an assignment in the
+* ``Cannot assign to argument `<name>`.`` -- an assignment in the
   constructor to an argument which is an instance variable (which the value
   passed has bound).
 * ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`

@@ -165,7 +165,7 @@ $ flan
 > (if (false) {} else { => 3 }).class.name
 @Int
 > if (1) { => 2 }
-(entry #8):1:5: If test must be a `Boolean`; got a value of class `Int`.
+(entry #8):1:5: A test must be a `Boolean`; got a value of class `Int`.
 ```
 
 ## Named blocks and `break`

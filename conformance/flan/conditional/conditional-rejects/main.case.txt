@@ -8,7 +8,7 @@
 $ fvi --no-read '1 ? 2 : 3'
 --
 stderr:
-(program):1:1: If test must be a `Boolean`; got a value of class `Int`.
+(program):1:1: A test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
@@ -22,7 +22,7 @@ exit 2
 $ fvi --no-read '{ 1; => @b } ? 1 : 2'
 --
 stderr:
-(program):1:1-12: If test must be a `Boolean`; got a value of class `Symbol`.
+(program):1:1-12: A test must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 
