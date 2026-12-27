@@ -46,7 +46,7 @@ model from another language and patching around the difference.
 
 ## Checks to run after writing
 
-Two shapes come easily to an agent and are hard to see while writing:
+Two mistakes are easy for an agent to make and hard to notice while writing:
 restating a rule on every page where it is relevant, and describing a change
 (what the code or text used to be, or a test that the old form is gone) rather
 than the result. Both are rules for everyone, each with a mechanical check
@@ -56,9 +56,9 @@ it is, not as it was](./README.md#the-project-as-it-is-not-as-it-was). An agent
 runs those checks over its own change before calling it done, rather than
 trusting a reread to catch them.
 
-A third shape which comes easily is prose which is compressed until it is hard
-to read, or which has a figure of speech where a technical term would do. The
-rules are [plain prose](../documentation-guidelines.md#plain-prose) and [word
+A third such mistake is prose which is compressed until it is hard to read, or
+which has a figure of speech where a technical term would do. The rules are
+[plain prose](../documentation-guidelines.md#plain-prose) and [word
 choice](../documentation-guidelines.md#word-choice). They cover commit messages
 and the descriptions of pull requests, too. An agent searches the lines which
 its change adds for these, and rewrites each sentence which has one, unless the
@@ -83,6 +83,6 @@ files](../building.md#example-expectation-files)).
 The dev scripts run with networking denied (see [no
 networking](../building.md#no-networking)). In a new checkout or worktree,
 `scripts/dev-install-deps` comes first, run directly, since it is the script
-that fetches. A script that fails for want of the network is reporting
-something missing or a rule broken: the answer is the install step or a fix,
-not `--unrestricted`.
+that fetches. If a script fails because it has no network, then either something
+is not installed, or the script breaks the rule. The remedy is the install step
+or a fix to the script, not `--unrestricted`.

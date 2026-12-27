@@ -36,15 +36,16 @@ bottom of the module. Integration tests, when there are any, go in a crate's
   Record storage uses `BTreeMap` so properties stay in canonical code-point key
   order.
 * Evaluation is plain recursion, on a stack which is given the size it needs. It
-  checks how much is left, and stops with an error of Flan's before the end. See
-  "The Rust evaluator" in the
-  [implementation notes](../implementation-notes.md#the-rust-evaluator), which
-  also has the rule for what to hold where the garbage collector could run.
+  checks how much of the stack is left, and stops with a Flan error before the
+  stack runs out. See "The Rust evaluator" in the [implementation
+  notes](../implementation-notes.md#the-rust-evaluator), which also has the rule
+  for what to hold where the garbage collector could run.
 * Other traversals of values, interchange-format readers, the Flan parser, static
   checker, compiler, writers, and recursive AST/value drops use explicit stacks
   rather than call-stack recursion, so deeply nested values and inputs cannot
   overflow the thread stack (including on a 1 MiB debug/WASM stack). They don't
-  check how much is left, and have only the last quarter of the evaluator's.
+  check how much stack is left. When the evaluator calls one, it can count on
+  only the last quarter of the evaluator's stack.
 
 ## Current scope
 
