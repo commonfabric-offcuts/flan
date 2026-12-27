@@ -21,7 +21,7 @@ use crate::builtins::lookup_source_binding;
 use crate::compile::{CompileEnv, compile_core_program};
 use crate::runtime_value::RuntimeValue;
 use crate::source::SourceEntry;
-use crate::system_modules::with_exports_record;
+use crate::system_modules::{OptionalExport, checked_exports_of, with_checked_exports};
 use crate::vat_crossing::end_all_children_of;
 use crate::vats::VatId;
 use crate::vm::Vm;
@@ -88,8 +88,11 @@ pub(super) struct ResolvedImports {
 /// A module which is loaded.
 struct LoadedModule {
     name: String,
-    /// The module's program, with the record of its exports as its result.
+    /// The module's program, which gives its exports (see
+    /// [`with_checked_exports`]).
     program: CoreProgram,
+    /// Those of its exports which may be `void`.
+    optionals: Vec<OptionalExport>,
     top_block_depth: usize,
     source_entry: Rc<SourceEntry>,
     imports: ResolvedImports,
@@ -245,6 +248,9 @@ impl Session {
             module: None,
         }];
 
+        // Where each module is in `under_way`.
+        let mut places: HashMap<String, usize> = HashMap::new();
+
         loop {
             let loading = under_way.last_mut().expect("the program, at least");
             let Some((source, span)) = loading.imports.get(loading.at).cloned() else {
@@ -252,6 +258,7 @@ impl Session {
                 let (Some(name), Some(module)) = (done.name, done.module) else {
                     return Ok(loaded);
                 };
+                places.remove(&name);
                 self.finish_module(name, module, &mut loaded)?;
                 continue;
             };
@@ -282,10 +289,7 @@ impl Session {
             if loaded.exports.contains_key(&name) {
                 continue;
             }
-            if let Some(at) = under_way
-                .iter()
-                .position(|l| l.name.as_deref() == Some(name.as_str()))
-            {
+            if let Some(&at) = places.get(&name) {
                 let names: Vec<String> = under_way[at..]
                     .iter()
                     .filter_map(|l| l.name.as_deref())
@@ -319,6 +323,7 @@ impl Session {
 
             let module_path = path_of(&name);
             let module = self.parse_module(&module_path, text)?;
+            places.insert(name.clone(), under_way.len());
             under_way.push(Loading {
                 imports: module_imports(&module.program, Some(&module_path)),
                 name: Some(name),
@@ -402,11 +407,12 @@ impl Session {
         }
 
         let exports: HashSet<FlanStringAtom> = program.exports.iter().cloned().collect();
-        with_exports_record(&mut program);
+        let optionals = with_checked_exports(&mut program);
         loaded.exports.insert(name.clone(), exports);
         loaded.modules.push(LoadedModule {
             name,
             program,
+            optionals,
             top_block_depth,
             source_entry,
             imports,
@@ -451,9 +457,22 @@ impl Session {
                 None,
                 self.interrupt_source.as_ref(),
             );
-            match result {
-                Ok(run) => {
-                    let record = run.value.expect("a record of exports is never void");
+            let record = result.and_then(|run| {
+                let value = run.value.expect("a record of exports is never void");
+                checked_exports_of(&module.optionals, value).map_err(|export| {
+                    let path = path_of(&module.name);
+                    let program_span = module.program.span.as_ref();
+                    load_error(
+                        attach_path(export.span.as_ref().or(program_span), Some(&path)),
+                        format!(
+                            "Cannot export `{}`: its value is `void`.",
+                            reference_text_of(&export.name)
+                        ),
+                    )
+                })
+            });
+            match record {
+                Ok(record) => {
                     self.vats
                         .get_mut(VatId::ROOT)
                         .expect("the root vat is always there")

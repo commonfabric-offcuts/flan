@@ -13,7 +13,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use flan_ast::core_ast::{CoreBlock, CoreCall, CoreExpr, CoreMessage, CoreProgram};
+use flan_ast::core_ast::{
+    CoreBlock, CoreCall, CoreExpr, CoreIf, CoreIsVoid, CoreMessage, CoreProgram,
+};
 use flan_data_model::{FabricRecord, FabricSymbol, Problem, Value};
 use flan_parse::{
     BindingInfo, BindingKind, CoreCheckOptions, ParseMode, ScopeBindings, check_core_program,
@@ -178,51 +180,159 @@ impl ModuleLibrary {
 }
 
 /// Makes a module's program into one whose result is the record of its exports
-/// (JS `ModulePrograms.withExportsRecord`). Each reference to a name has the span
-/// of the name's definition, to locate the error of one which is `void`.
+/// (JS `ModulePrograms.withExportsRecord`). An export which is `void` is an error
+/// of the call which makes that record.
 pub(crate) fn with_exports_record(program: &mut CoreProgram) {
-    let CoreExpr::Block(ref mut block) = *program.body else {
-        unreachable!("a module's body is a block");
-    };
+    let entries = program
+        .exports
+        .iter()
+        .map(|name| (name.clone(), CoreExpr::var_ref(name.clone(), None)))
+        .collect();
+    set_result(program, record_of(entries));
+}
 
-    let result = if program.exports.is_empty() {
-        CoreExpr::literal(Value::Record(FabricRecord::empty()), None)
-    } else {
-        let mut spans: HashMap<&FlanStringAtom, Option<Span>> = HashMap::new();
-        let mut next = Some(block.as_ref());
-        while let Some(b) = next {
-            for var in &b.vars {
-                spans.insert(&var.name, var.span.clone());
-            }
-            for func in &b.funcs {
-                if let Some(name) = func.name() {
-                    spans.insert(name, func.span().cloned());
-                }
-            }
-            next = b.nested_top_level_block();
-        }
+/// An export of a module which may be `void`: its name, and the span of its
+/// definition.
+pub(crate) struct OptionalExport {
+    pub(crate) name: FlanStringAtom,
+    pub(crate) span: Option<Span>,
+}
 
-        let mut args = Vec::with_capacity(program.exports.len() * 2);
-        for name in &program.exports {
-            let sym = FabricSymbol::new(name.clone()).expect("export name fits symbol");
-            args.push(CoreExpr::literal(Value::Symbol(sym), None));
-            args.push(CoreExpr::var_ref(
-                name.clone(),
-                spans.get(name).cloned().flatten(),
-            ));
-        }
-        CoreExpr::Call(Box::new(CoreCall {
-            target: Box::new(CoreExpr::Intrinsics),
-            message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
-                name: FlanStringAtom::from("record"),
-                args,
-                keywords: Vec::new(),
-                span: None,
-            }))),
+/// The key of the record of exports, in what a program which
+/// [`with_checked_exports`] makes gives.
+const EXPORTS_KEY: &str = "exports";
+
+/// The key of the record which says of each export that may be `void` whether it
+/// is, in what a program which [`with_checked_exports`] makes gives.
+const VOIDS_KEY: &str = "voids";
+
+/// Makes a module's program into one which gives the record of its exports, as
+/// [`with_exports_record`] does, but which causes no error for one which is
+/// `void` (JS `ModulePrograms.withCheckedExports`). Returns the exports which may
+/// be `void`, in order, with which [`checked_exports_of`] gets the record from
+/// what the program gives. If there are any, that is a record of two: the
+/// exports', with `null` for each `void`, and one which says of each of those
+/// which may be `void` whether it is.
+pub(crate) fn with_checked_exports(program: &mut CoreProgram) -> Vec<OptionalExport> {
+    let optionals = optional_exports_of(program);
+    if optionals.is_empty() {
+        with_exports_record(program);
+        return optionals;
+    }
+
+    let names: HashSet<&FlanStringAtom> = optionals.iter().map(|o| &o.name).collect();
+    let var_ref = |name: &FlanStringAtom| CoreExpr::var_ref(name.clone(), None);
+    let is_void = |name: &FlanStringAtom| {
+        CoreExpr::IsVoid(Box::new(CoreIsVoid {
+            expr: Box::new(var_ref(name)),
             span: None,
         }))
     };
+    let exports = program
+        .exports
+        .iter()
+        .map(|name| {
+            let value = if names.contains(name) {
+                CoreExpr::If(Box::new(CoreIf {
+                    test: Box::new(is_void(name)),
+                    then_branch: Box::new(CoreExpr::literal(Value::Null, None)),
+                    else_branch: Some(Box::new(var_ref(name))),
+                    span: None,
+                }))
+            } else {
+                var_ref(name)
+            };
+            (name.clone(), value)
+        })
+        .collect();
+    let voids = optionals
+        .iter()
+        .map(|o| (o.name.clone(), is_void(&o.name)))
+        .collect();
+    set_result(
+        program,
+        record_of(vec![
+            (FlanStringAtom::from(EXPORTS_KEY), record_of(exports)),
+            (FlanStringAtom::from(VOIDS_KEY), record_of(voids)),
+        ]),
+    );
+    optionals
+}
 
+/// Gets the record of a module's exports from what the program gives which
+/// [`with_checked_exports`] made of the module's, or the first of the exports
+/// which is `void` (JS `ModulePrograms.checkedExportsOf`).
+pub(crate) fn checked_exports_of(
+    optionals: &[OptionalExport],
+    value: RuntimeValue,
+) -> Result<RuntimeValue, &OptionalExport> {
+    if optionals.is_empty() {
+        return Ok(value);
+    }
+    let part = |key| {
+        lookup_source_binding(&value, &FlanStringAtom::from(key)).expect("a record of the two")
+    };
+    let voids = part(VOIDS_KEY);
+    let is_void = |export: &&OptionalExport| {
+        matches!(
+            lookup_source_binding(&voids, &export.name),
+            Some(RuntimeValue::Data(Value::Boolean(true)))
+        )
+    };
+    match optionals.iter().find(is_void) {
+        Some(export) => Err(export),
+        None => Ok(part(EXPORTS_KEY)),
+    }
+}
+
+/// Gets the exports of a module's program which may be `void`, in order.
+fn optional_exports_of(program: &CoreProgram) -> Vec<OptionalExport> {
+    let CoreExpr::Block(ref block) = *program.body else {
+        unreachable!("a module's body is a block");
+    };
+    let exports: HashSet<&FlanStringAtom> = program.exports.iter().collect();
+    let mut result = Vec::new();
+    let mut next = Some(block.as_ref());
+    while let Some(b) = next {
+        for var in b.vars.iter().filter(|v| v.opt && exports.contains(&v.name)) {
+            result.push(OptionalExport {
+                name: var.name.clone(),
+                span: var.span.clone(),
+            });
+        }
+        next = b.nested_top_level_block();
+    }
+    result
+}
+
+/// Makes the expression for a record, from the key and the value of each entry.
+fn record_of(entries: Vec<(FlanStringAtom, CoreExpr)>) -> CoreExpr {
+    if entries.is_empty() {
+        return CoreExpr::literal(Value::Record(FabricRecord::empty()), None);
+    }
+    let mut args = Vec::with_capacity(entries.len() * 2);
+    for (key, value) in entries {
+        let key = FabricSymbol::new(key).expect("an export's name fits a symbol");
+        args.push(CoreExpr::literal(Value::Symbol(key), None));
+        args.push(value);
+    }
+    CoreExpr::Call(Box::new(CoreCall {
+        target: Box::new(CoreExpr::Intrinsics),
+        message: Box::new(CoreExpr::Message(Box::new(CoreMessage {
+            name: FlanStringAtom::from("record"),
+            args,
+            keywords: Vec::new(),
+            span: None,
+        }))),
+        span: None,
+    }))
+}
+
+/// Gives a module's program a result, which its innermost top-level block has.
+fn set_result(program: &mut CoreProgram, result: CoreExpr) {
+    let CoreExpr::Block(ref mut block) = *program.body else {
+        unreachable!("a module's body is a block");
+    };
     let taken = std::mem::replace(
         block.as_mut(),
         CoreBlock {

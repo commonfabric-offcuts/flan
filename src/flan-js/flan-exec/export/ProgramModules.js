@@ -41,10 +41,12 @@ import { Vat } from '#x/Vat';
  * whole name, and the name of the module's export.
  */
 /**
- * @typedef {{ exports: ReadonlyArray<string>, prepared: PreparedExpression,
- *   bindings: ReadonlyArray<ModuleBinding> }} LoadedModule
- * A module which is loaded: the names which it exports, what gives the record
- * of them, and the bindings of its imports from other modules.
+ * @typedef {{ program: Program, exports: ReadonlyArray<string>,
+ *   prepared: PreparedExpression, bindings: ReadonlyArray<ModuleBinding> }}
+ *   LoadedModule
+ * A module which is loaded: its AST, the names which it exports, what gives the
+ * values of them (see `ModulePrograms.withCheckedExports()`), and the bindings
+ * of its imports from other modules.
  */
 /**
  * @typedef {{ name: ?string, program: Program, isModule: boolean,
@@ -157,8 +159,8 @@ export class ProgramModules {
     };
 
     for (const [name, module] of this.#modules) {
-      records.set(name, /** @type {FabricRecord} */ (module.prepared.evaluate(
-        bound(module, this.#vat.globalEnvironment))));
+      records.set(name, ModulePrograms.checkedExportsOf(module.program,
+        module.prepared.evaluate(bound(module, this.#vat.globalEnvironment))));
     }
 
     return this.#main.prepared.evaluateElseNull(
@@ -177,6 +179,9 @@ export class ProgramModules {
         this.#project?.name ?? null, this.#program, false)
     ];
 
+    /** @type {Map<string, number>} Where each module is in `underWay`. */
+    const places = new Map();
+
     // This is not recursion, so that a long chain of modules needs no more of
     // the engine's stack than a short one.
     for (;;) {
@@ -192,7 +197,10 @@ export class ProgramModules {
           return loaded;
         }
 
-        this.#modules.set(/** @type {string} */ (loading.name), loaded);
+        const finished = /** @type {string} */ (loading.name);
+
+        this.#modules.set(finished, loaded);
+        places.delete(finished);
         continue;
       }
 
@@ -201,7 +209,8 @@ export class ProgramModules {
       const name = this.#wholeNameOf(loading, node);
 
       if (!this.#modules.has(name)) {
-        ProgramModules.#checkNoCycle(underWay, node, name);
+        ProgramModules.#checkNoCycle(underWay, places, node, name);
+        places.set(name, underWay.length);
         underWay.push(this.#open(loading, node, name));
       }
     }
@@ -238,9 +247,10 @@ export class ProgramModules {
     const others = program.imports.filter((node) => !imports.includes(node));
 
     return Object.freeze({
+      program,
       exports:  program.exports,
       prepared: this.#vat.prepareProgram(isModule
-        ? ModulePrograms.withExportsRecord(program, others)
+        ? ModulePrograms.withCheckedExports(program, others)
         : Program.of(others, program.body, program.span, program.doc)),
       bindings: Object.freeze(bindings)
     });
@@ -361,14 +371,16 @@ export class ProgramModules {
    *
    * @param {ReadonlyArray<Loading>} underWay What is being loaded, each of
    *   which imports from the next, and the last from the module.
+   * @param {ReadonlyMap<string, number>} places Where each module is among
+   *   those, by its whole name.
    * @param {Import} node The import.
    * @param {string} name The module's whole name.
    * @throws {FlanRuntimeError} Thrown if it is.
    */
-  static #checkNoCycle(underWay, node, name) {
-    const at = underWay.findIndex((l) => l.isModule && (l.name === name));
+  static #checkNoCycle(underWay, places, node, name) {
+    const at = places.get(name);
 
-    if (at >= 0) {
+    if (at !== undefined) {
       const names  = [...underWay.slice(at).map((l) => l.name), name];
       const quoted = names.map((n) =>
         `\`${ProgramModules.pathOf(/** @type {string} */ (n))}\``);
