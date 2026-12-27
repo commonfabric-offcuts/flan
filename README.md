@@ -103,10 +103,10 @@ To build it and try it yourself, see the
   language, and of this implementation. It begins with a list of all of its
   pages.
 * [`src/flan-system`](./src/flan-system): Flan source which is part of the
-  implementation, whose doc comments are the manual's
+  implementation. Its doc comments are the manual's
   [reference](https://commonfabric-offcuts.github.io/flan/core/) to the
-  namespaces which a Flan program imports from, and the page of each type of the
-  data model, its class's.
+  namespaces which a Flan program imports from, and to the built-in classes,
+  including the class of each type of the data model.
 * [`src/examples`](./src/examples): programs written in Flan, which show what it
   can do.
 * [`src/vendor`](./src/vendor): data from elsewhere which the implementations
