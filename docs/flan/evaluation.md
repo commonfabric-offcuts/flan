@@ -47,8 +47,8 @@ Evaluation
 * Which methods a value has depends on its
   [class](../../src/flan-system/skeletons/core/base/Class.flan). For example,
   `.length` applies to every array, string, and `blob`, and to nothing else, and
-  `.displayWidth` applies only to strings; `()` applies to the objects which are
-  functions.
+  `.displayWidth` applies only to strings; `()` applies to the objects which
+  have the method `op ()`, such as functions.
 * A method call's or a call's arguments (each argument spread's expression,
   and each optional argument's operand, among them) and a bracket form's key
   are evaluated after the receiver,
@@ -237,24 +237,26 @@ absent tests for that (with `??` or `?`, where what it calls [produces
 * A variable which the environment does not bind. (A context may well check
   for this before evaluating anything, as `fvi` does, reporting it as its own
   kind of error; the runtime error is what the library itself reports.)
-* An attempt to access a key or index that doesn't exist on a value
-  (including if the value has no keys or indices), with the bracket form
-  `[key]`, except in a position which [accepts `void`](#producing-void),
-  where it produces `void` instead. Negative indices and array holes
-  count as nonexistent. A key of the wrong class is an error too:
-  a record's key is a `symbol`, or a `string` naming one, so `it[1]` on a
-  record is an error, and an index is an `int`, so `it["1"]` on an array is
-  an error.
+* An attempt to access a key or index that doesn't exist on a value, with the
+  bracket form `[key]`, except in a position which [accepts
+  `void`](#producing-void), where it produces `void` instead. If the value is of
+  a type which has no keys or indices, such as an `int`, it is an error in any
+  position. Negative indices and array holes count as nonexistent. A key of the
+  wrong class is an error too: a record's key is a `symbol`, or a `string`
+  naming one, so `it[1]` on a record is an error, and an index is an `int`, so
+  `it["1"]` on an array is an error.
 * A method call whose method the value's class does not have, whose argument
   count is wrong, or whose arguments are not what the method accepts.
 * A getter call whose getter the value's class does not have.
-* A call of a value which is not a function, or of a function with the wrong
-  number of arguments, or with arguments which are not what it accepts.
+* A call of a value which does not have the method `op ()`, or of a function
+  with the wrong number of arguments, or with arguments which are not what it
+  accepts.
 * An expression which [produces `void`](#producing-void), where a value is
   required.
 * An alternative of a [`void` wrangler](./operators.md#the-void-wrangler) whose
   own
-  evaluation fails, when it is evaluated. The error names the alternative.
+  evaluation fails, when it is evaluated. The error is located where it arises,
+  as in any expression.
 * A method call's or a call's argument, or a bracket form's key, whose own
   evaluation fails; and the arguments of a call with an argument spread,
   when they are not an `array` with no holes.

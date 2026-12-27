@@ -203,9 +203,8 @@ true
 (entry #9):1:8-14: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
-An error from the function, or from the second operand, names the call by
-the operator and the second operand, which follow the first operand as an
-argument list follows a function.
+An error in the comparison is located at the whole comparison. An error in the
+evaluation of an operand is located where it arises, as in any expression.
 
 ## Arithmetic operators
 
@@ -467,11 +466,11 @@ call it is):
 Every value has the method `op as` (see [universal
 methods](../../src/flan-system/skeletons/core/base/Any.flan)), and every class
 the method `op as from` (see
-[classes](../../src/flan-system/skeletons/core/base/Class.flan)), each giving no
-answer unless a data type's class, or a [class a program
-defines](./classes.md#getters-and-operators), has its own. So both are always
-called, as any method is, and a side without a conversion leaves it to the
-other.
+[classes](../../src/flan-system/skeletons/core/base/Class.flan)), each of which
+produces `void` unless a data type's class, or a [class a program
+defines](./classes.md#getters-and-operators), has its own. So either side can
+always be called, and one without a conversion leaves it to the other. If the
+value's side makes the conversion, the target's side is not called.
 
 `C` may also be a [forwarder](./vats.md#what-crosses) for a class of another
 vat. Then both of the methods which we call on `C` are cross-vat calls to its
