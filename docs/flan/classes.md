@@ -28,9 +28,7 @@ a member whose body is a block included (`public a() { ... } public b()
   <i>expression</i></code>; or a mutable one, the same with `let` in place
   of `const`.
 * The **constructor**, <code>constructor(<i>args</i>) <i>block</i></code>, at
-  most one; or `=>` and an expression in place of the block, as for a
-  method, which is rare: the expression is evaluated for its effect, and
-  its value is not used.
+  most one. It has no `=>` form, as it gives no value.
 * A **public method**, <code>public <i>name</i>(<i>args</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block. Its name
   is a [`memberName`](./grammar.md#productions), as a method call's is: an
@@ -316,12 +314,33 @@ class Range {
 }
 ```
 
+A `return` ends the constructor early. The assignments (and the call of
+`super(...)`, if the constructor makes it) must be done by then, as by the end
+of the body.
+
+```scala
+class Name {
+  const text
+  const words
+
+  constructor(text :: String) {
+    if (text == "") {
+      words = []
+      return
+    }
+
+    words = text.split(" ")
+  }
+}
+```
+
+A constructor gives no value: `new` gives the object. So a `return` in it has no
+value, its block does not end with a `=>`, and it takes no [result
+guard](./functions.md#result-guards) (including `:: void`).
+
 In what order the pieces of an object's initialization run, and what the
 constructor's code may use, are on the
-[initialization](./initialization.md#instance-initialization) page. The
-constructor has no `return`, takes no
-[result guard](./functions.md#result-guards) (including `:: void`), and gives
-no value: `new` gives the object.
+[initialization](./initialization.md#instance-initialization) page.
 
 ### Readiness
 
@@ -684,9 +703,10 @@ constructor assigns an instance variable, on every path through the block (see
 [static definite assignment](./initialization.md#static-definite-assignment)).
 Because every static initializer runs before the static block, a static
 initializer cannot use a static variable that the static block assigns (move
-such an initializer into the static block). The static block has no `return`,
-gives no value, and declares no name which is a static variable's. Until the
-static constructor returns, the class is not
+such an initializer into the static block). As a constructor does, the static
+block gives no value: a `return` in it ends it early and has no value, and it
+does not end with a `=>`. It declares no name which is a static variable's.
+Until the static constructor returns, the class is not
 [ready](./initialization.md#class-readiness): its static methods may not be
 called. An initializer or a static block which fails ends the evaluation of
 the run, as any statement's error does, and the class is never ready.
@@ -1215,17 +1235,22 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   class](#member-classes) with no name. Located at its first word.
 * ``Cannot define a class's constructor twice.`` -- a second
   `constructor`. Located at it.
-* ``Cannot use `return` in a constructor.`` -- a `return` in the
-  constructor's body (not counting the functions inside it). Located at
-  the word `constructor`.
+* ``Cannot use a `=>` in place of a constructor's block: write `{ ... }`.`` --
+  `constructor() => <expression>`. Located at the `=>`.
+* ``Cannot use a `=>` statement in a constructor: it gives no value.`` -- a `=>`
+  statement at the top of a constructor's block (`=> ?<expression>` included).
+  Located at the `=>`.
+* ``Cannot return a value from a constructor.`` -- a `return` with a value in a
+  constructor (`return void` and `return ?<expression>` included; the functions
+  inside the constructor not counted). Located at the word `return`.
 * ``Cannot put a result guard on a constructor.`` -- a
   [result guard](./functions.md#result-guards) on a class's constructor.
   Located at `::`.
 * ``Cannot define a class's static block twice.`` -- a second
   [static block](#static-block). Located at its `static`.
-* ``Cannot use `return` in a static block.`` -- a `return` in a [static
-  block](#static-block) (not counting the functions inside
-  it). Located at the block's `static`.
+* ``Cannot use a `=>` statement in a static block: it gives no value.`` and
+  ``Cannot return a value from a static block.`` -- the same in a [static
+  block](#static-block), and located likewise.
 * ``Cannot declare `<name>` twice.`` (the
   [declaration](./declarations.md) error) -- two instance variables, or an
   instance variable and a helper function or member class, or two helper

@@ -1,0 +1,267 @@
+// A constructor's and a static block's `return`, in each of the places where
+// it may be.
+
+let log = []
+
+fn note(x) {
+  log = [...log, x]
+  return x
+}
+
+class Base {
+  const made
+
+  constructor(x) { made = note(`Base ${x}`) }
+
+  public whatMade() => made
+}
+
+// The `return` is in an `if`, and what comes after is for the other way.
+class Early {
+  const x :: Int
+  const ?y
+  let z
+
+  constructor(given) {
+    z = 0
+
+    if (given == 0) {
+      x = note(10)
+      y = ?void
+      return
+    }
+
+    x = note(20)
+
+    if (given == 1) {
+      y = 21
+      z = 1
+      return
+    } else if (given == 2) {
+      y = 22
+    } else {
+      y = 23
+      return
+    }
+
+    z = 2
+  }
+
+  public get() => [x, ?y, z]
+}
+
+// The superclass's constructor is called once on each path.
+class Derived extends Base {
+  const x = note("x")
+  const y
+
+  constructor(given) {
+    if (given) {
+      super(1)
+      y = 1
+      return
+    }
+
+    y = 2
+    super(2)
+  }
+
+  public get() => [x, y, this.whatMade()]
+}
+
+// All of the variables are assigned by each `return`, so one may be anywhere.
+class Anywhere {
+  const x
+  let steps = 0
+
+  constructor(x, how) {
+    if (how == @declared) {
+      const n = if (x == 1) { return } else { => 5 }
+
+      steps = n
+      return
+    } else if (how == @block) {
+      block k {
+        steps = 1
+
+        if (x == 1) {
+          return
+        } else if (x == 2) {
+          break k
+        }
+
+        steps = 2
+      }
+    } else if (how == @loop) {
+      while (true) {
+        steps += 1
+
+        if (steps == x) {
+          return
+        }
+      }
+    } else if (how == @try) {
+      try {
+        steps = 1
+
+        if (x == 1) {
+          return
+        }
+
+        throw #Thrown@1(null)
+      } catch {
+        steps = 2
+        return
+      } finally {
+        note(`finally ${steps}`)
+      }
+    } else if (how == @finally) {
+      try {
+        throw #Thrown@1(null)
+      } finally {
+        // This stops the `throw`.
+        return
+      }
+    } else if (how == @function) {
+      // This `return` is the function's own.
+      const f = fn () { return x + 1 }
+
+      steps = f()
+    }
+
+    steps += 10
+  }
+
+  public get() => [x, steps]
+}
+
+// None of these blocks can be got past, so what is after each `if` is reached
+// only by the other way.
+class Endings {
+  const x
+
+  constructor(how) {
+    if (how == 0) {
+      x = 0
+
+      try { return } finally { note(@finally) }
+    }
+
+    if (how == 1) {
+      x = 1
+      while (true) { return }
+    }
+
+    if (how == 2) {
+      x = 2
+      block k { return }
+    }
+
+    if (how == 3) {
+      x = 3
+      try { throw #Thrown@1(null) } catch { return }
+    }
+
+    if (how == 4) {
+      x = 4
+      while (true) { while (true) { break }; return }
+    }
+
+    if (how == 5) {
+      x = 5
+      try { note(5) } finally { return }
+    }
+
+    if (how == 6) {
+      x = 6
+      block k { try { break k } finally { return } }
+    }
+
+    if (how == 7) {
+      x = 7
+      if (note(true)) { return } else { throw #Thrown@1(null) }
+    }
+
+    x = 8
+  }
+
+  public get() => x
+}
+
+// The `return` in the `try` is stopped by the `throw`, so no object lacks `x`.
+class Stopped {
+  const x
+
+  constructor(isStopped) {
+    if (isStopped) {
+      try { return } finally { throw #Stopped@1(null) }
+    }
+
+    x = 1
+  }
+
+  public get() => x
+}
+
+// A member class is made before the body, and used once all is assigned.
+class Outer {
+  class Inner {
+    public get() => x
+  }
+
+  const x
+  const inner
+
+  constructor(isEarly) {
+    if (isEarly) {
+      x = 1
+      inner = 0
+      return
+    }
+
+    inner = 1
+    x = 2
+  }
+
+  public get() => [inner, new Inner().get()]
+}
+
+fn staticOf(n) {
+  class Static {
+    static const x
+    static let y = 0
+
+    static {
+      if (n == 0) {
+        x = 0
+        return
+      }
+
+      x = 1
+      y = 1
+    }
+
+    static public get() => [x, y]
+  }
+
+  return Static.get()
+}
+
+fn show(what, ...items) {
+  stdout.printStr(`${what}: ${items}\n`)
+}
+
+show("early", ...[0, 1, 2, 3].map(fn (-, n) => new Early(n).get()))
+show("derived", new Derived(true).get(), new Derived(false).get())
+
+[@declared, @block, @loop, @try, @finally, @function].forEach(fn (-, how) {
+  show(how, ...[1, 2, 3].map(fn (-, x) => new Anywhere(x, how).get()))
+})
+
+show("endings",
+  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(fn (-, n) => new Endings(n).get()))
+show("stopped", new Stopped(false).get(),
+  try { => new Stopped(true) } catch (e) { => e.problem })
+show("member class", new Outer(true).get(), new Outer(false).get())
+show("static", staticOf(0), staticOf(1))
+show("log", ...log)

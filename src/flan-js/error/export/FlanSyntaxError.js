@@ -742,15 +742,63 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A `return` in a class's constructor, which gives no value, and which
-   * runs to its end so that every instance variable is assigned.
+   * A constructor with a `=>` and an expression where its block should be.
    *
-   * @param {object} location Where the constructor is.
+   * @param {object} location Where the `=>` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static returnInConstructor(location) {
+  static constructorArrow(location) {
     return new FlanSyntaxError(
-      'Cannot use `return` in a constructor.', location);
+      'Cannot use a `=>` in place of a constructor\'s block: write `{ ... }`.',
+      location);
+  }
+
+  /**
+   * A `=>` statement at the top of a constructor's block.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultInConstructor(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `=>` statement in a constructor: it gives no value.',
+      location);
+  }
+
+  /**
+   * A `=>` statement at the top of a class's static block.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultInStaticBlock(location) {
+    return new FlanSyntaxError(
+      'Cannot use a `=>` statement in a static block: it gives no value.',
+      location);
+  }
+
+  /**
+   * A `return` with a value (`return void` and `return ?x` included) in a
+   * class's constructor, which gives no value.
+   *
+   * @param {object} location Where the `return` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static returnValueInConstructor(location) {
+    return new FlanSyntaxError(
+      'Cannot return a value from a constructor.', location);
+  }
+
+  /**
+   * A `return` with a value (`return void` and `return ?x` included) in a
+   * class's static block, which gives no value.
+   *
+   * @param {object} location Where the `return` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static returnValueInStaticBlock(location) {
+    return new FlanSyntaxError(
+      'Cannot return a value from a static block.', location);
   }
 
   /**
@@ -939,18 +987,6 @@ export class FlanSyntaxError extends FlanError {
   static staticBlockTwice(location) {
     return new FlanSyntaxError(
       'Cannot define a class\'s static block twice.', location);
-  }
-
-  /**
-   * A `return` in a static block of a class's body, which would leave the
-   * class's static constructor early.
-   *
-   * @param {object} location Where the block's `static` is.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static returnInStaticBlock(location) {
-    return new FlanSyntaxError(
-      'Cannot use `return` in a static block.', location);
   }
 
   /**

@@ -16,9 +16,11 @@ use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
 use crate::class_checks::CLASS_METHOD_NAMES;
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
+use super::func::return_block_of;
+
 use super::{
-    BinderKind, ClassScope, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret,
-    ReturnContext, Step, Task, reference_text_of,
+    BinderKind, ClassScope, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, ResultKind,
+    Ret, ReturnContext, Step, Task, reference_text_of,
 };
 
 /// Active member being parsed inside a [`ParseFrame::ClassBody`].
@@ -357,15 +359,15 @@ impl<'a> Parser<'a> {
                 self.lexer
                     .restore_line_mode(saved_line_mode, open_brace_pos);
                 let ret_ctx = self.return_uses.pop().expect("balanced return context");
-                if ret_ctx.used {
-                    return Err(self.syn_msg(kw_pos, "Cannot use `return` in a static block."));
-                }
-                let block_expr = Expr::Block {
+                let mut block_expr = Expr::Block {
                     breaker: None,
                     statements: body.statements,
                     result: body.result,
                     span: self.span_from(open_brace_pos),
                 };
+                if ret_ctx.used {
+                    block_expr = return_block_of(block_expr);
+                }
                 let static_block_span = self.span_from(kw_pos);
                 state.static_block = Some((block_expr, static_block_span));
             }
@@ -750,9 +752,7 @@ impl<'a> Parser<'a> {
                             let saved_line_mode = self.lexer.save_line_mode();
                             self.return_uses.push(ReturnContext {
                                 used: false,
-                                result_kind: None,
-                                constructor_pos: None,
-                                static_block_pos: Some(member_start),
+                                result_kind: Some(ResultKind::StaticBlock),
                             });
                             self.this_allowed = true;
                             state.pending = ClassMemberPending::StaticBlock {
@@ -763,7 +763,7 @@ impl<'a> Parser<'a> {
                             stack.push(ParseFrame::ClassBody(Box::new(state)));
                             return Ok(Step::Call(Task::BlockBody {
                                 closer: Some("}"),
-                                result_kind: None,
+                                result_kind: Some(ResultKind::StaticBlock),
                             }));
                         }
                         Some("public") => {

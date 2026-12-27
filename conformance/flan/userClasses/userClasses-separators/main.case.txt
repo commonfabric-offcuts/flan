@@ -64,11 +64,18 @@ stderr:
 exit 2
 
 #
-# The constructor's body may be `=>` and an expression, as a method's may:
-# the expression is evaluated for its effect, and its value is not used.
+# A constructor's body is a block, and not a `=>` and an expression as a method's
+# may be.
 #
 
-$ fvi --no-read --write-format=compact 'class P { constructor(s) => ?stdout.printStr(s) }; new P("hi\n").class.name'
+$ fvi --no-read --write-format=compact 'class P { constructor(s) { stdout.printStr(s) } }; new P("hi\n").class.name'
 hi
 @P
 --
+
+$ fvi --no-read 'class P { constructor(s) => ?stdout.printStr(s) }; new P("hi\n").class.name'
+--
+stderr:
+(program):1:26: Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
+--
+exit 2

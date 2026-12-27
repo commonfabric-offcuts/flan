@@ -1,0 +1,16 @@
+// The end of the block is one more place where each is assigned.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+      return
+    }
+  }
+
+  public get() => x
+}
+
+=> new A(false).get()

@@ -329,10 +329,7 @@ module.exports = grammar({
     constructor_declaration: $ => seq(
       'constructor',
       field('args', $.arg_decls),
-      choice(
-        field('body', $.block),
-        seq('=>', field('body', $.result)),
-      ),
+      field('body', $.block),
       $._semicolon,
     ),
 

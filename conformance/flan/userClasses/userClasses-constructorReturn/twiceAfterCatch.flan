@@ -1,0 +1,20 @@
+// It is where a `catch` does not.
+
+fn use(value) => value
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      x = 1
+      try { return } catch { use(1) }
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

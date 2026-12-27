@@ -96,6 +96,7 @@ it, and for a class, the superclass's static method bound to the class.
   `VarSet` of it there, as is the assignment an argument named like it makes
   in the text, and a member class's making is a `VarSet` of its slot whose
   `expr` is the `Class`), and calls `super(...)` exactly once on every path.
+  Its `expr` gives no value, as described below.
   No argument of it, and nothing declared in it, has an instance variable's
   name. What runs as a member class is made (its `superclass`, which may be
   the `VarRef` of a member class made before it and nothing more, and its
@@ -112,10 +113,10 @@ it, and for a class, the superclass's static method bound to the class.
   among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
 * `staticConstructor`: the class's static initialization, with no `name`, no
-  `args`, and no `resultGuard`, which assigns each of `staticVars` (a
-  static variable's initializer is a `VarSet` of it there, and a static
-  member class's making a `VarSet` of its slot whose `expr` is the `Class`,
-  in text order, followed by the class's static block if it has one,
+  `args`, and no `resultGuard`, whose `expr` gives no value, as described
+  below, and which assigns each of `staticVars` (a static variable's
+  initializer is a `VarSet` of it there, and a static member class's making a
+  `VarSet` of its slot whose `expr` is the `Class`, in text order, followed by the class's static block if it has one,
   under the same rules as a member class's in `instanceConstructor`). Every
   class has one; its `expr` is an empty `Block` if there is nothing to
   run.
@@ -132,6 +133,19 @@ it, and for a class, the superclass's static method bound to the class.
 A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
 be in `staticFuncs`; a duplicate name is an error.
+
+The `expr` of `instanceConstructor` and of `staticConstructor` gives no value:
+
+* It is a `Block`. If that `Block` has a `result`, the `result` is a `Block` as
+  well, which holds more of the constructor's body, and the same is so of that
+  one's `result`, and so on. So none of them has a `result` which gives a value,
+  and each which has a `result` needs `resultOpt`.
+* Those `Block`s have no `breakerName`, except that one of them may have `break
+  return`. It is the `Block` which the constructor's `return`s end, as in any
+  `Function` (see [from text](./from-text.md)).
+* The `resultOpt` of the `Function` itself makes no difference.
+* Each use of `break return` which refers to that `Block` is a call of `break`
+  with no arguments, as a `return` with no value is.
 
 When any `ClassVar` in `instanceVars` (or `staticVars`) has a `guard`,
 checking and evaluation pair each member's `guard` with `instanceConstructor`

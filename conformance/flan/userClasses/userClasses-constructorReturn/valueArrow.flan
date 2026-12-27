@@ -1,0 +1,9 @@
+// Nor has it one after a `=>`.
+
+class A {
+  constructor(x) {
+    return => x
+  }
+}
+
+=> new A(1)

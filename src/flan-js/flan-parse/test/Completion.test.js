@@ -1,0 +1,138 @@
+import { FlanArgError } from '@this/error';
+import { Completion } from '@this/flan-ast';
+import { FlanParser } from '@this/flan-parse';
+
+/**
+ * Parses statements, as those of a block named `outer` in a function's body,
+ * and makes the analysis of the whole.
+ *
+ * @param {string} text The statements.
+ * @returns {{ completion: Completion, statements: Array<*> }} The analysis, and
+ *   the statements' nodes.
+ */
+function parse(text) {
+  const root = /** @type {*} */ (FlanParser.parseExpression(
+    `fn (a) { if (a) { return }; block outer { ${text} } }`));
+
+  return {
+    completion: new Completion(root),
+    statements: root.expr.result.statements[1].statements
+  };
+}
+
+describe('canComplete()', () => {
+  test.each`
+    text                                                  | expected
+    ${'a'}                                                | ${true}
+    ${'return'}                                           | ${false}
+    ${'return 1'}                                         | ${false}
+    ${'return ?a'}                                        | ${false}
+    ${'throw a'}                                          | ${false}
+    ${'break outer'}                                      | ${false}
+    ${'a(throw a)'}                                       | ${true}
+    ${'a(return)'}                                        | ${true}
+    ${'if (a) { return }'}                                | ${true}
+    ${'if (true) { return }'}                             | ${true}
+    ${'if (a) { return } else { 1 }'}                     | ${true}
+    ${'if (a) { return } else { throw a }'}               | ${false}
+    ${'if (a) { return } else if (a) { return }'}         | ${true}
+    ${'if (throw a) { 1 }'}                               | ${true}
+    ${'{ 1; return }'}                                    | ${false}
+    ${'{ 1 }'}                                            | ${true}
+    ${'block k { return }'}                               | ${false}
+    ${'block k { break k }'}                              | ${true}
+    ${'block k { if (a) { break k }; return }'}           | ${true}
+    ${'block k { break outer }'}                          | ${false}
+    ${'block k { block k2 { break k } }'}                 | ${true}
+    ${'block k { block k2 { if (a) { break k } }; return }'} | ${true}
+    ${'block k { fn () { break k }; return }'}            | ${true}
+    ${'block k { a(breaker k); return }'}                 | ${true}
+    ${'block k { a(if (a) { break k }); return }'}        | ${true}
+    ${'while (a) { return }'}                             | ${true}
+    ${'while (1 == 1) { return }'}                        | ${true}
+    ${'while (false) { 1 }'}                              | ${true}
+    ${'while (true) { 1 }'}                               | ${false}
+    ${'while (true) { return }'}                          | ${false}
+    ${'while (true) { continue }'}                        | ${false}
+    ${'while (true) { if (a) { break } }'}                | ${true}
+    ${'while (true) { while (true) { break } }'}          | ${false}
+    ${'while (true) { while (a) { 1 } }'}                 | ${false}
+    ${'while (true) { break outer }'}                     | ${false}
+    ${'block k { while (true) { break k } }'}             | ${true}
+    ${'try { return } catch { 1 }'}                       | ${true}
+    ${'try { 1 } catch { return }'}                       | ${true}
+    ${'try { return } catch { throw a }'}                 | ${false}
+    ${'try { return } finally { 1 }'}                     | ${false}
+    ${'try { 1 } finally { return }'}                     | ${false}
+    ${'try { 1 } catch { 1 } finally { throw a }'}        | ${false}
+    ${'block k { try { break k } finally { 1 } }'}        | ${true}
+    ${'block k { try { break k } finally { throw a } }'}  | ${false}
+    ${'block k { try { 1 } finally { break k } }'}        | ${true}
+    ${'while (true) { try { break } finally { continue } }'} | ${false}
+    ${'block k { try { a(breaker k) } finally { throw a } }'} | ${true}
+    ${'block k { try { fn () { break k } } finally { throw a } }'} | ${true}
+    ${'block k { try { try { break k } finally { 1 } } finally { throw a } }'} | ${false}
+    ${'block k { try { 1 } catch { break k } finally { throw a } }'} | ${false}
+    ${'fn () { return }'}                                 | ${true}
+    ${'block k { fn (#ident("break k")) { break k }; return }'} | ${false}
+    ${'{ const #ident("break outer") = a; break outer }'} | ${true}
+    ${'{ fn (unused #ident("break outer")) => 1; break outer }'} | ${false}
+    ${'{ fn #ident("break outer")() => 1; break outer }'} | ${true}
+    ${'{ (fn #ident("break outer")() => 1)(); break outer }'} | ${false}
+    ${'{ a(fn (x :: #ident("break outer")) => x); break outer }'} | ${false}
+    ${'{ class #ident("break outer") {}; break outer }'} | ${true}
+    ${'{ class { unused const #ident("break outer") = 1 }; break outer }'} | ${false}
+    ${'block k { if (a) { break k }; unused const #ident("break k") = 1; return }'} | ${true}
+    ${'block k { const #ident("break k") = 1; a(breaker k); return }'} | ${false}
+    ${'block k { unused const #ident("break k") = 1; block k { break k }; return }'} | ${false}
+    ${'while (true) { fn (unused #ident("break break")) => 1; break }'} | ${true}
+    ${'block k { a(fn (unused #ident("break k") :: #ident("break k")) => 1); return }'} | ${true}
+    ${'block k { a(fn #ident("break k")() { break k }); return }'} | ${false}
+    ${'try { return } catch (#ident("break outer")) { break outer }'} | ${true}
+    ${'try { return } catch (unused #ident("break k")) { break outer }'} | ${false}
+    ${'block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }'} | ${true}
+  `('returns $expected for: $text', ({ text, expected }) => {
+    const { completion, statements } = parse(text);
+
+    expect(statements).toHaveLength(1);
+    expect(completion.canComplete(statements[0])).toBe(expected);
+  });
+
+  test('returns `true` for a call on a name which no block binds', () => {
+    const { completion, statements } =
+      parse('a; #ident("break other").break()');
+
+    expect(completion.canComplete(statements[1])).toBe(true);
+  });
+});
+
+describe('canEscapeTo()', () => {
+  test.each`
+    text                                        | expected
+    ${'a'}                                      | ${false}
+    ${'return'}                                 | ${true}
+    ${'a(return)'}                              | ${true}
+    ${'break outer'}                            | ${false}
+    ${'if (a) { while (a) { return } }'}        | ${true}
+    ${'fn () { return }'}                       | ${false}
+    ${'class { constructor() { return } }'}     | ${false}
+    ${'try { return } finally { 1 }'}           | ${true}
+    ${'try { return } finally { throw a }'}     | ${false}
+    ${'try { 1 } finally { return }'}           | ${true}
+    ${'fn () { #ident("break return").break() }'} | ${true}
+    ${'{ fn (unused #ident("break return")) => 1; return }'} | ${true}
+    ${'{ const #ident("break return") = 1; return }'} | ${false}
+    ${'fn (#ident("break return")) { #ident("break return").break() }'} | ${false}
+    ${'fn (x) { a(x, fn () { #ident("break return").break() }) }'} | ${true}
+  `('returns $expected of the breaker of `return` for: $text',
+    ({ text, expected }) => {
+      const { completion, statements } = parse(text);
+
+      expect(completion.canEscapeTo(statements[0], 'break return'))
+        .toBe(expected);
+    });
+});
+
+test('needs a node', () => {
+  expect(() => new Completion(/** @type {*} */ (5))).toThrow(FlanArgError);
+});

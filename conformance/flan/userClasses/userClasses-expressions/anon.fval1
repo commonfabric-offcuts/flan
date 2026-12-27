@@ -7,8 +7,12 @@ fval1: #core.flan.ast.Program@1 {
             superclass: #core.flan.ast.VarRef@1 { name: @Object },
             instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
               args: [],
-              expr: #core.flan.ast.SuperConstruct@1 {
-                args: #core.flan.ast.Literal@1 { value: [] }
+              expr: #core.flan.ast.Block@1 {
+                statements: [
+                  #core.flan.ast.SuperConstruct@1 {
+                    args: #core.flan.ast.Literal@1 { value: [] }
+                  }
+                ]
               }
             },
             staticConstructor: #core.flan.ast.Function@1 { resultOpt: true,

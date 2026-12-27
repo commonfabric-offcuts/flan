@@ -1,0 +1,17 @@
+// So it is by one in the test of an `if`.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z ?? { return }) {
+      z.class
+    }
+
+    x = 1
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

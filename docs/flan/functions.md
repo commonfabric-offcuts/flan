@@ -277,9 +277,11 @@ A `return`'s value follows it as a `break`'s does (see
 [`while`](./blocks.md#while)), so a `return` followed by a line break returns
 `void`, as in JS. A `return` refers to the innermost function written around it,
 never to one which only calls the function it is in; with no function around it,
-it is a syntax error. Each call of a function whose body uses `return` makes the
-[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan) which `return`
-invokes. A call of any other function makes none.
+it is a syntax error. (A class's [constructor](./classes.md#the-constructor) and
+[static block](./classes.md#static-block) count as functions here, but a
+`return` in one has no value.) Each call of a function whose body uses `return`
+makes the [breaker](../../src/flan-system/skeletons/core/base/Breaker.flan)
+which `return` invokes. A call of any other function makes none.
 
 ```console
 $ flan

@@ -1,0 +1,25 @@
+// Nor is it here, as the `break` skips it.
+
+class A {
+  const x
+
+  constructor(z, w) {
+    if (z) {
+      x = 1
+
+      block k {
+        if (w) {
+          break k
+        }
+
+        return
+      }
+    }
+
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true, true).get()

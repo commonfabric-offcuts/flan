@@ -1,0 +1,14 @@
+// What is after a `return` assigns nothing.
+
+class A {
+  const x
+
+  constructor() {
+    return
+    x = 1
+  }
+
+  public get() => x
+}
+
+=> new A().get()

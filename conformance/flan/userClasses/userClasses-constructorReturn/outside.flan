@@ -1,0 +1,11 @@
+// An initializer is no part of the constructor's block, so it has no `return`.
+
+class A {
+  const x = { return }
+
+  constructor() { return }
+
+  public get() => x
+}
+
+=> new A().get()

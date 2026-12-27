@@ -1,0 +1,17 @@
+// Each instance variable is assigned by each `return`.
+
+class A {
+  const x
+
+  constructor(z) {
+    if (z) {
+      return
+    }
+
+    x = 1
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

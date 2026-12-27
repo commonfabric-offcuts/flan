@@ -1,0 +1,17 @@
+// So it is by one in the value of a `break`.
+
+fn use(value) => value
+
+class A {
+  const x
+
+  constructor(z) {
+    use(block k { break k ({ return }) })
+    use(z)
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

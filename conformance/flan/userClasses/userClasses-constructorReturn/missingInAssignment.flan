@@ -1,0 +1,13 @@
+// So it is by one in the value to assign.
+
+class A {
+  const x
+
+  constructor(z) {
+    x = z ?? { return }
+  }
+
+  public get() => x
+}
+
+=> new A(1).get()

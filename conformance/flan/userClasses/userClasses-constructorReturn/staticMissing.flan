@@ -1,0 +1,17 @@
+// Each static variable is assigned by each `return`.
+
+class A {
+  static const x
+
+  static {
+    if (1 == 1) {
+      return
+    }
+
+    x = 1
+  }
+
+  static public get() => x
+}
+
+=> A.get()

@@ -1,0 +1,16 @@
+// So it is by one in a block in the test of an `if`.
+
+fn use(value) => value
+
+class A {
+  const x
+
+  constructor(z) {
+    if ({ return }) { use(z) }
+    x = 2
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

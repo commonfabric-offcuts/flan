@@ -174,25 +174,28 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   `constructor`, its `args` are a rest argument and a keyword rest argument, and
   its `expr` (after the initializers' `VarSet`s, as above) is a `Block` whose
   one statement is the `SuperConstruct` with references to those as its `args`
-  and `keywords`: it passes all of `new`'s arguments to `super(...)`. The parser
-  makes up the names of these arguments, and of a renamed one: `new args`, `new
-  keywords`, and <code>arg <i>name</i></code>. Each has a space in it, so only
-  `#ident(...)` can write it; where the text writes one that way, the made-up
-  name is the same followed by a space and the first number from 2 which the
-  text does not write (`new args 2`), so that none hides or is hidden by a name
-  of the text. Its `staticConstructor` is a `Function` with no `name` and no
-  `args` whose `expr` is a `Block` whose `statements` are a `VarSet` of each
-  static variable with an initializer (with `opt` for one which may hold `void`)
-  and each static member class, in the order of the text, and whose `result` is
-  the class's static block, <code>static { <i>statements</i> }</code> (with
-  `resultOpt` set), when it has one -- even when `statements` is empty, so that
-  static initializers and the static block stay structurally distinct -- or with
-  no `result` when it has no static block (an empty `Block` when it has
-  neither). `this` is a `VarRef` of `class this`, and a class-side reference,
+  and `keywords`: it passes all of `new`'s arguments to `super(...)`. If _block_
+  uses `return`, then in all of these its place is taken by the `Block` which
+  the `return`s end, with _block_ as its `result`, as in any function's `expr`.
+  The parser makes up the names of these arguments, and of a renamed one:
+  `new args`, `new keywords`, and <code>arg <i>name</i></code>. Each has a space
+  in it, so only `#ident(...)` can write it; where the text writes one that way,
+  the made-up name is the same followed by a space and the first number from 2
+  which the text does not write (`new args 2`), so that none hides or is hidden
+  by a name of the text. Its `staticConstructor` is a `Function` with no `name`
+  and no `args` whose `expr` is a `Block` whose `statements` are a `VarSet` of
+  each static variable with an initializer (with `opt` for one which may hold
+  `void`) and each static member class, in the order of the text, and whose
+  `result` is the class's static block,
+  <code>static { <i>statements</i> }</code> (with `resultOpt` set; and if it
+  uses `return`, inside the `Block` which the `return`s end, as a function's
+  body is), when it has one -- even when `statements` is empty, so that static
+  initializers and the static block stay structurally distinct -- or with no
+  `result` when it has no static block (an empty `Block` when it has neither).
+  `this` is a `VarRef` of `class this`, and a class-side reference,
   <code>class.<i>name</i></code> or <code>class.<i>name</i>(<i>args</i>)</code>,
   the getter call or method call on a `VarRef` of `class class` (spanning the
-  word)
-  that <code><i>x</i>.<i>name</i></code> or
+  word) that <code><i>x</i>.<i>name</i></code> or
   <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
   body is complete, one which reaches its static state (by `class`, or by the
   class's name) is a `StaticRef`, or the `Call` of `op ()` on one, as above.

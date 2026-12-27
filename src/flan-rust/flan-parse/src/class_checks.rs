@@ -9,14 +9,15 @@
 use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
-    CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreClass, CoreClassVar, CoreExpr,
-    CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
+    CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
+    CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
 };
 use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
 use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
+use crate::completion::Completion;
 use crate::parser::reference_text_of;
 
 /// Names of methods every `Object` has (cannot be defined by a user class),
@@ -116,7 +117,7 @@ fn static_ref_text(target: &CoreExpr, name: &FlanStringAtom) -> String {
     format!("{shown}.{}", name_text_of_atom(name))
 }
 
-fn call_method_name_of(message: &CoreExpr) -> Option<&FlanStringAtom> {
+pub(crate) fn call_method_name_of(message: &CoreExpr) -> Option<&FlanStringAtom> {
     match message {
         CoreExpr::Message(m) => Some(&m.name),
         CoreExpr::Literal(lit) => match &lit.value {
@@ -278,11 +279,36 @@ impl VarBits {
     }
 }
 
+/// What a constructor (or static constructor) has assigned at a point in it.
 #[derive(Clone)]
 struct AssignState {
+    /// What's assigned on every path to the point.
     assigned: VarBits,
+    /// What's assigned on some path to it.
     maybe: VarBits,
+    /// Whether no path reaches it, as each has ended (by a `throw` or a `return`) or never does.
     done: bool,
+}
+
+impl AssignState {
+    fn new(bit_count: usize) -> Self {
+        Self {
+            assigned: VarBits::new(bit_count),
+            maybe: VarBits::new(bit_count),
+            done: false,
+        }
+    }
+
+    /// Sets this to what's so where the paths to it and to `other` meet, either of which may be
+    /// `done`.
+    fn merge(&mut self, other: Self) {
+        if self.done {
+            *self = other;
+        } else if !other.done {
+            self.assigned.intersect_with(&other.assigned);
+            self.maybe.union_with(&other.maybe);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -324,6 +350,10 @@ enum ScopeBinding {
     Local,
     /// `class`, of the innermost active class.
     ClassWord,
+    /// The breaker which the `return`s of a constructor or static constructor call.
+    ReturnBreaker {
+        class_idx: usize,
+    },
     ClassOwnName {
         class_idx: usize,
     },
@@ -391,6 +421,12 @@ struct ActiveClass<'a> {
     static_getter_names: HashSet<FlanStringAtom>,
     part: ClassPart,
     assign_state: AssignState,
+    /// What the constructor's text so far assigns, whether or not on a path to the point.
+    ever: VarBits,
+    /// The block which the constructor's `return`s end, if it has one.
+    return_block: Option<*const CoreBlock>,
+    /// Within that block, what's so at all of the `return`s so far (with `done` if there are none).
+    exits: Option<AssignState>,
     guarded: VarBits,
     making_var_idx: Option<usize>,
     member_of: Option<usize>,
@@ -452,7 +488,9 @@ impl<'a> ActiveClass<'a> {
 
 struct Checker<'a> {
     built_in_classes: &'a [&'a str],
+    completion: Completion<'a>,
     class_name: FlanStringAtom,
+    return_breaker: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
     errors: Vec<Option<(u8, CoreCheckProblem)>>,
@@ -460,10 +498,12 @@ struct Checker<'a> {
 }
 
 impl<'a> Checker<'a> {
-    fn new(built_in_classes: &'a [&'a str]) -> Self {
+    fn new(built_in_classes: &'a [&'a str], completion: Completion<'a>) -> Self {
         Self {
             built_in_classes,
+            completion,
             class_name: FlanStringAtom::from(CLASS_NAME),
+            return_breaker: FlanStringAtom::from("break return"),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
             errors: Vec::new(),
@@ -908,6 +948,9 @@ impl<'a> Checker<'a> {
 
         match top {
             ScopeBinding::Local => {}
+            ScopeBinding::ReturnBreaker { class_idx } => {
+                self.on_return_value(class_idx, span, target);
+            }
             ScopeBinding::ClassWord => {
                 let class_id = self
                     .active_classes
@@ -1006,6 +1049,122 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+        }
+    }
+
+    /// Notes a `return` with a value in a constructor, or a use of what it calls other than by one
+    /// with none.
+    fn on_return_value(&mut self, class_idx: usize, span: Option<&Span>, target: NodePtr) {
+        let cls = &self.active_classes[class_idx];
+        if cls.is_exempting || cls.assign_state.done {
+            return;
+        }
+        let what = if cls.part.is_static() {
+            "static block"
+        } else {
+            "constructor"
+        };
+        let (class_id, phase) = (cls.class_id, cls.ctor_phase());
+        self.record_err(
+            class_id,
+            phase,
+            span,
+            target,
+            format!("Cannot return a value from a {what}."),
+        );
+    }
+
+    /// Whether a call is a `return` of a constructor, if so giving the class.
+    fn returning_class_of(&self, call: &CoreCall) -> Option<usize> {
+        match call.target.as_ref() {
+            CoreExpr::VarRef(v) if v.name == self.return_breaker => match self.scope.top(&v.name) {
+                Some(ScopeBinding::ReturnBreaker { class_idx }) => Some(class_idx),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// Notes what's so at a `return` of a constructor, if an expression in it which assigns nothing
+    /// has one.
+    fn note_exits(&mut self, class_idx: usize, expr: &CoreExpr) {
+        if self.active_classes[class_idx].exits.is_some()
+            && self.completion.can_escape_to(expr, &self.return_breaker)
+        {
+            self.note_exit(class_idx);
+        }
+    }
+
+    /// Notes what's so at a `return` of a constructor, as of now.
+    fn note_exit(&mut self, class_idx: usize) {
+        let cls = &mut self.active_classes[class_idx];
+        if let Some(ref mut exits) = cls.exits {
+            exits.merge(cls.assign_state.clone());
+        }
+    }
+
+    /// Notes that a constructor assigns the variable with the given index, or calls `super(...)`.
+    fn note_assigned(&mut self, class_idx: usize, idx: usize) {
+        let cls = &mut self.active_classes[class_idx];
+        cls.assign_state.assigned.insert(idx);
+        cls.assign_state.maybe.insert(idx);
+        cls.ever.insert(idx);
+    }
+
+    /// Begins the checks of a constructor or static constructor, and checks that it gives no value:
+    /// that it's a block with no result, but for a result which is a block that has none in turn,
+    /// holding more of the body. One of those may be the block which the body's `return`s end.
+    fn start_ctor(&mut self, class_idx: usize, ctor: &CoreFunction, bit_count: usize) {
+        let mut return_block: Option<*const CoreBlock> = None;
+        let mut at = ctor.expr.as_ref();
+        let mut here = opt_span_or(
+            at.span(),
+            opt_span_or(
+                ctor.span.as_ref(),
+                self.active_classes[class_idx].node.span.as_ref(),
+            ),
+        );
+        let result = loop {
+            let CoreExpr::Block(b) = at else {
+                break Some(at);
+            };
+            if let Some(ref name) = b.breaker_name {
+                if return_block.is_some() || *name != self.return_breaker {
+                    break Some(at);
+                }
+                return_block = Some(b.as_ref());
+            }
+            match b.result {
+                None => break None,
+                Some(ref result) => {
+                    at = result;
+                    here = opt_span_or(at.span(), here);
+                }
+            }
+        };
+
+        let cls = &mut self.active_classes[class_idx];
+        cls.assign_state = AssignState::new(bit_count);
+        cls.ever = VarBits::new(bit_count);
+        cls.return_block = return_block;
+        cls.exits = None;
+        cls.guarded = VarBits::new(cls.ctor_var_count());
+        cls.making_var_idx = None;
+
+        if let Some(result) = result {
+            let what = if cls.part.is_static() {
+                "static block"
+            } else {
+                "constructor"
+            };
+            let (class_id, phase) = (cls.class_id, cls.ctor_phase());
+            self.record_err(
+                class_id,
+                phase,
+                here,
+                NodePtr::Expr(result),
+                format!("Cannot use a `=>` statement in a {what}: it gives no value."),
+            );
         }
     }
 
@@ -1649,7 +1808,7 @@ impl<'a> Checker<'a> {
         };
 
         for (idx, v) in vars.iter().enumerate() {
-            if !cls.assign_state.maybe.contains(idx) {
+            if !cls.ever.contains(idx) {
                 let vspan = opt_span_or(v.span.as_ref(), node.span.as_ref());
                 let msg = match (is_static, v.member_class) {
                     (false, true) => format!(
@@ -1705,7 +1864,7 @@ impl<'a> Checker<'a> {
         if !is_static {
             let super_idx = vars.len();
             if !cls.assign_state.assigned.contains(super_idx) {
-                let msg = if cls.assign_state.maybe.contains(super_idx) {
+                let msg = if cls.ever.contains(super_idx) {
                     "The constructor does not call `super(...)` on every path."
                 } else {
                     "The constructor does not call `super(...)`."
@@ -1912,6 +2071,16 @@ fn has_static_member_fn_guards(
     false
 }
 
+/// Whether the message of a call of the breaker of `return` is that of one with no value.
+fn is_bare_return(message: &CoreExpr) -> bool {
+    match message {
+        CoreExpr::Message(m) => {
+            m.name.as_ascii() == Some("break") && m.args.is_empty() && m.keywords.is_empty()
+        }
+        _ => false,
+    }
+}
+
 /// Mirrors JS `ClassRefs.hasInitPhase`.
 pub(crate) fn has_init_phase(
     expr: &CoreExpr,
@@ -1935,21 +2104,6 @@ pub(crate) fn has_init_phase(
     })
 }
 
-fn merge_if_states(then_state: AssignState, else_state: &mut AssignState) {
-    if then_state.done && else_state.done {
-        else_state.done = true;
-    } else if then_state.done {
-        else_state.done = false;
-    } else if else_state.done {
-        else_state.assigned = then_state.assigned;
-        else_state.done = false;
-    } else {
-        else_state.assigned.intersect_with(&then_state.assigned);
-        else_state.done = false;
-    }
-    else_state.maybe.union_with(&then_state.maybe);
-}
-
 /// Checks every `class` in a [`CoreNode`].
 pub(crate) fn check_core_classes_node(
     root: &CoreNode,
@@ -1957,12 +2111,12 @@ pub(crate) fn check_core_classes_node(
 ) -> Result<(), CoreCheckProblem> {
     match root {
         CoreNode::Program(p) => check_core_classes(p, built_in_classes),
-        CoreNode::Expr(e) => check_core_classes_in_expr(e, e.span(), built_in_classes),
+        CoreNode::Expr(e) => check_core_classes_in_expr(e, e.span(), Vec::new(), built_in_classes),
         CoreNode::VarDef(v) => {
-            check_core_classes_in_expr(&v.expr, v.span.as_ref(), built_in_classes)
+            check_core_classes_in_expr(&v.expr, v.span.as_ref(), Vec::new(), built_in_classes)
         }
         CoreNode::VarSet(vs) => {
-            check_core_classes_in_expr(&vs.expr, vs.span.as_ref(), built_in_classes)
+            check_core_classes_in_expr(&vs.expr, vs.span.as_ref(), Vec::new(), built_in_classes)
         }
         CoreNode::Import(_)
         | CoreNode::Arg(_)
@@ -1979,13 +2133,20 @@ pub(crate) fn check_core_classes(
     program: &CoreProgram,
     built_in_classes: &[&str],
 ) -> Result<(), CoreCheckProblem> {
-    check_core_classes_in_expr(&program.body, program.span.as_ref(), built_in_classes)
+    let imported = program.imports.iter().flat_map(|i| &i.bindings);
+    check_core_classes_in_expr(
+        &program.body,
+        program.span.as_ref(),
+        imported.map(|b| &b.name).collect(),
+        built_in_classes,
+    )
 }
 
-/// Checks every `class` in a standalone [`CoreExpr`].
-pub(crate) fn check_core_classes_in_expr(
+/// Checks every `class` in a [`CoreExpr`], in which the names `imported` are declared.
+fn check_core_classes_in_expr(
     root: &CoreExpr,
     root_span: Option<&Span>,
+    imported: Vec<&FlanStringAtom>,
     built_in_classes: &[&str],
 ) -> Result<(), CoreCheckProblem> {
     enum Frame<'a> {
@@ -2080,7 +2241,12 @@ pub(crate) fn check_core_classes_in_expr(
             target: NodePtr,
             here: Option<&'a Span>,
         },
-        CtorThrowDone {
+        /// Marks that no path goes on from here.
+        CtorPathDone {
+            class_idx: usize,
+        },
+        /// Ends the block which the constructor's `return`s end.
+        CtorReturnBlockEnd {
             class_idx: usize,
         },
         CtorIfAfterTest {
@@ -2101,7 +2267,7 @@ pub(crate) fn check_core_classes_in_expr(
         },
     }
 
-    let mut checker = Checker::new(built_in_classes);
+    let mut checker = Checker::new(built_in_classes, Completion::new(root, imported));
     let mut stack: Vec<Frame<'_>> = vec![Frame::Expr(root, root_span)];
 
     fn push_ctor_assign<'a>(
@@ -2114,11 +2280,13 @@ pub(crate) fn check_core_classes_in_expr(
         let here = opt_span_or(a.span.as_ref(), outer_span);
         checker.on_assign(a, outer_span, Some(class_idx));
 
-        let cls = &checker.active_classes[class_idx];
-        if cls.assign_state.done {
+        if checker.active_classes[class_idx].assign_state.done {
             stack.push(Frame::Expr(&a.expr, here));
             return;
         }
+        checker.note_exits(class_idx, &a.expr);
+
+        let cls = &checker.active_classes[class_idx];
 
         let matched = match checker.scope.top(&a.name) {
             Some(ScopeBinding::ClassMember {
@@ -2411,11 +2579,10 @@ pub(crate) fn check_core_classes_in_expr(
                     static_func_names,
                     static_getter_names,
                     part: ClassPart::None,
-                    assign_state: AssignState {
-                        assigned: VarBits::new(ivar_count + 1),
-                        maybe: VarBits::new(ivar_count + 1),
-                        done: false,
-                    },
+                    assign_state: AssignState::new(ivar_count + 1),
+                    ever: VarBits::new(ivar_count + 1),
+                    return_block: None,
+                    exits: None,
                     guarded: VarBits::new(ivar_count),
                     making_var_idx: None,
                     member_of: member_of.map(|(p, _)| p),
@@ -2598,15 +2765,7 @@ pub(crate) fn check_core_classes_in_expr(
                         let cls = &checker.active_classes[class_idx];
                         let class_id = cls.class_id;
                         let node = cls.node;
-                        let ivar_count = node.instance_vars.len();
-                        let cls_mut = &mut checker.active_classes[class_idx];
-                        cls_mut.assign_state = AssignState {
-                            assigned: VarBits::new(ivar_count + 1),
-                            maybe: VarBits::new(ivar_count + 1),
-                            done: false,
-                        };
-                        cls_mut.guarded = VarBits::new(ivar_count);
-                        cls_mut.making_var_idx = None;
+                        checker.start_ctor(class_idx, fn_def, node.instance_vars.len() + 1);
 
                         let mut param_shadow_err: Option<(Option<Span>, NodePtr, String)> = None;
                         for p in &fn_def.args {
@@ -2708,15 +2867,7 @@ pub(crate) fn check_core_classes_in_expr(
                         if !node.has_statics() {
                             continue;
                         }
-                        let svar_count = node.static_vars.len();
-                        let cls_mut = &mut checker.active_classes[class_idx];
-                        cls_mut.assign_state = AssignState {
-                            assigned: VarBits::new(svar_count),
-                            maybe: VarBits::new(svar_count),
-                            done: false,
-                        };
-                        cls_mut.guarded = VarBits::new(svar_count);
-                        cls_mut.making_var_idx = None;
+                        checker.start_ctor(class_idx, fn_def, node.static_vars.len());
 
                         stack.push(Frame::FinishCtor {
                             class_idx,
@@ -2800,8 +2951,7 @@ pub(crate) fn check_core_classes_in_expr(
                     let parent = &mut checker.active_classes[parent_idx];
                     parent.making_var_idx = None;
                     if !parent.assign_state.done {
-                        parent.assign_state.assigned.insert(var_idx);
-                        parent.assign_state.maybe.insert(var_idx);
+                        checker.note_assigned(parent_idx, var_idx);
                     }
                 }
             }
@@ -2929,8 +3079,7 @@ pub(crate) fn check_core_classes_in_expr(
                     let ivar = &cls.ctor_vars()[var_idx];
                     let opt_err = assign.opt && !ivar.opt;
                     let twice_err = cls.assign_state.maybe.contains(var_idx) && !ivar.mutable;
-                    cls.assign_state.assigned.insert(var_idx);
-                    cls.assign_state.maybe.insert(var_idx);
+                    checker.note_assigned(class_idx, var_idx);
                     if opt_err {
                         checker.record_err(
                             class_id,
@@ -2966,8 +3115,7 @@ pub(crate) fn check_core_classes_in_expr(
                     let super_idx = cls.node.instance_vars.len();
                     let twice = cls.assign_state.maybe.contains(super_idx);
                     let class_id = cls.class_id;
-                    cls.assign_state.assigned.insert(super_idx);
-                    cls.assign_state.maybe.insert(super_idx);
+                    checker.note_assigned(class_idx, super_idx);
                     if twice {
                         checker.record_err(
                             class_id,
@@ -2979,8 +3127,14 @@ pub(crate) fn check_core_classes_in_expr(
                     }
                 }
             }
-            Frame::CtorThrowDone { class_idx } => {
+            Frame::CtorPathDone { class_idx } => {
                 checker.active_classes[class_idx].assign_state.done = true;
+            }
+            Frame::CtorReturnBlockEnd { class_idx } => {
+                let cls = &mut checker.active_classes[class_idx];
+                if let Some(exits) = cls.exits.take() {
+                    cls.assign_state.merge(exits);
+                }
             }
             Frame::CtorIfAfterTest {
                 class_idx,
@@ -3022,20 +3176,18 @@ pub(crate) fn check_core_classes_in_expr(
                         outer_span: here,
                     });
                 } else {
-                    merge_if_states(
-                        then_state,
-                        &mut checker.active_classes[class_idx].assign_state,
-                    );
+                    checker.active_classes[class_idx]
+                        .assign_state
+                        .merge(then_state);
                 }
             }
             Frame::CtorIfMerge {
                 class_idx,
                 then_state,
             } => {
-                merge_if_states(
-                    then_state,
-                    &mut checker.active_classes[class_idx].assign_state,
-                );
+                checker.active_classes[class_idx]
+                    .assign_state
+                    .merge(then_state);
             }
             Frame::CtorBlockStep {
                 class_idx,
@@ -3095,13 +3247,22 @@ pub(crate) fn check_core_classes_in_expr(
                     continue;
                 }
                 match node {
-                    CoreExpr::Block(b) => {
-                        if b.breaker_name.is_some() {
-                            stack.push(Frame::Expr(node, outer_span));
-                            continue;
-                        }
+                    CoreExpr::Block(b)
+                        if b.breaker_name.is_none()
+                            || checker.active_classes[class_idx].return_block
+                                == Some(b.as_ref()) =>
+                    {
                         let mark = checker.scope.mark();
                         stack.push(Frame::RestoreScope(mark));
+                        if let Some(ref name) = b.breaker_name {
+                            stack.push(Frame::CtorReturnBlockEnd { class_idx });
+                            checker
+                                .scope
+                                .push(name.clone(), ScopeBinding::ReturnBreaker { class_idx });
+                            let mut exits = checker.active_classes[class_idx].assign_state.clone();
+                            exits.done = true;
+                            checker.active_classes[class_idx].exits = Some(exits);
+                        }
 
                         // Check member-name collisions for all declarations in
                         // the block; each variable enters scope only after its
@@ -3191,6 +3352,13 @@ pub(crate) fn check_core_classes_in_expr(
                             });
                         }
                         for f in b.funcs.iter().rev() {
+                            if checker.active_classes[class_idx].exits.is_some()
+                                && checker
+                                    .completion
+                                    .can_def_escape_to(f, &checker.return_breaker)
+                            {
+                                checker.note_exit(class_idx);
+                            }
                             stack.push(Frame::BlockDef(f, here));
                         }
                         for f in &b.funcs {
@@ -3199,6 +3367,7 @@ pub(crate) fn check_core_classes_in_expr(
                             }
                         }
                         for v in b.vars.iter().rev() {
+                            checker.note_exits(class_idx, &v.expr);
                             let vspan = opt_span_or(v.span.as_ref(), here);
                             stack.push(Frame::ShadowLocal(v.name.clone()));
                             stack.push(Frame::Expr(&v.expr, vspan));
@@ -3215,12 +3384,14 @@ pub(crate) fn check_core_classes_in_expr(
                             target: NodePtr::Expr(node),
                             here,
                         });
+                        checker.note_exits(class_idx, node);
                         if let Some(ref kw) = sc.keywords {
                             stack.push(Frame::Expr(kw, here));
                         }
                         stack.push(Frame::Expr(&sc.args, here));
                     }
                     CoreExpr::If(i) => {
+                        checker.note_exits(class_idx, &i.test);
                         stack.push(Frame::CtorIfAfterTest {
                             class_idx,
                             then_branch: &i.then_branch,
@@ -3229,11 +3400,12 @@ pub(crate) fn check_core_classes_in_expr(
                         });
                         stack.push(Frame::Expr(&i.test, here));
                     }
-                    CoreExpr::Throw(_) => {
-                        stack.push(Frame::CtorThrowDone { class_idx });
-                        stack.push(Frame::Expr(node, outer_span));
-                    }
                     _ => {
+                        // A part which assigns nothing.
+                        checker.note_exits(class_idx, node);
+                        if !checker.completion.can_complete(node) {
+                            stack.push(Frame::CtorPathDone { class_idx });
+                        }
                         stack.push(Frame::Expr(node, outer_span));
                     }
                 }
@@ -3325,7 +3497,16 @@ pub(crate) fn check_core_classes_in_expr(
                         }
                     }
                     CoreExpr::Call(c) => {
-                        if matches!(c.target.as_ref(), CoreExpr::Super(_)) {
+                        if let Some(class_idx) = checker.returning_class_of(c) {
+                            if !is_bare_return(&c.message) {
+                                checker.on_return_value(
+                                    class_idx,
+                                    opt_span_or(c.span.as_ref(), here),
+                                    NodePtr::Expr(expr),
+                                );
+                                stack.push(Frame::Expr(&c.message, here));
+                            }
+                        } else if matches!(c.target.as_ref(), CoreExpr::Super(_)) {
                             // `super` as call target is claimed by the call.
                             stack.push(Frame::Expr(&c.message, here));
                         } else if checker.is_class_word(&c.target) {

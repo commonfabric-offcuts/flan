@@ -549,6 +549,32 @@ const LOOP_BREAK = @"break break"
 const LOOP_CONTINUE = @"break continue"
 
 ---
+The name of what a `return` calls, which a block around the function's body
+binds.
+---
+const RETURN_BREAKER = @"break return"
+
+---
+The messages for a `=>` statement at the top of a function's block, and for a
+`return` with a value, where there may be none. Their keys are the kinds of
+`guard` which a `Parser` has for `returning`.
+---
+const RESULT_REFUSALS = {
+  constructor: """
+    Cannot use a `=>` statement in a constructor: it gives no value.
+    -""",
+  staticBlock: """
+    Cannot use a `=>` statement in a static block: it gives no value.
+    -""",
+  void:        "Cannot give a result in this function."
+}
+const RETURN_REFUSALS = {
+  constructor: "Cannot return a value from a constructor.",
+  staticBlock: "Cannot return a value from a static block.",
+  void:        "Cannot return a value from this function."
+}
+
+---
 The base of the name of the argument which stands for a constructor's argument
 named like an instance variable, before that name; and those of the arguments of
 the constructor of a class which has none in the text. Like `OPT_VALUE_NAME`,
@@ -661,6 +687,44 @@ class ListBuilder {
   * returns: The items, in order.
   ---
   public build() :: Array => [].concat(...stretches, latest)
+}
+
+---
+What there is to do, in steps, each of which may put more of them before the
+rest. With it, what would be recursion is not, since a program can count on only
+so many calls within calls.
+---
+class Steps {
+  // What is next: a record of the `step`, a function, and of what is `after` it,
+  // likewise.
+  let ?todo
+
+  ---
+  Puts what is to be done next before the rest.
+
+  * args:
+    * steps: Functions of no arguments, in order.
+  ---
+  public doNext(steps :: Array) :: void {
+    let i = steps.length
+
+    while (i != 0) {
+      i   -= 1
+      todo = { after: ?todo, step: steps[i] }
+    }
+  }
+
+  ---
+  Does all that there is to do.
+  ---
+  public run() :: void {
+    while (todo?) {
+      const step = todo[@step]
+
+      todo = ?todo[@after]
+      step()
+    }
+  }
 }
 
 ---
@@ -3696,6 +3760,22 @@ fn instanceConstructorNode(
 }
 
 ---
+Makes the block which the body of a function, or a static block, is in where it
+has a `return`, which ends that block.
+
+* args:
+  * body: The body's node.
+* returns: The block's node.
+---
+fn returnBlockNode(body :: Pickle) :: Pickle => #core.flan.ast.Block@1 {
+  breakerName: RETURN_BREAKER,
+  result:      body,
+  resultOpt:   true,
+  span:        body.payload[@span],
+  statements:  []
+}
+
+---
 Makes the constructor of a class's static side. It assigns the variables with
 initializers, and then does what the text's static block does.
 
@@ -4095,7 +4175,8 @@ Gets what the declarations of a block have in them, and what they bind.
 * args:
   * item: The block's item.
 * returns: A record of the `items` of the nodes in the declarations, and the
-  `scope` which its statements and result are in.
+  `scope` which its statements and result are in. The block's breaker is
+  `@breaker` in that, and what a declaration binds is `true`.
 ---
 fn declaredIn(item :: Record) :: Record {
   const payload = item[@node].payload
@@ -4106,7 +4187,7 @@ fn declaredIn(item :: Record) :: Record {
   let scope     = item[@scope]
 
   if (name?) {
-    scope = { ...scope, (name): true }
+    scope = { ...scope, (name): @breaker }
   }
 
   // Each variable is bound for what comes after it.
@@ -4411,7 +4492,7 @@ fn checkResults(program :: Pickle) :: void {
 
     if (text == LOOP_BREAK.string) {
       return { construct: @while }
-    } else if ((text == LOOP_CONTINUE.string) || (text == "break return")
+    } else if ((text == LOOP_CONTINUE.string) || (text == RETURN_BREAKER.string)
         || !text.startsWithSeq("break ")) {
       return { construct: @block }
     }
@@ -4543,7 +4624,11 @@ fn checkResults(program :: Pickle) :: void {
     } else if (tag == @core.flan.ast.Call@1) {
       checkBreak(item)
     } else if (tag == @core.flan.ast.Function@1) {
-      return partsOf(item).map(fn (-, part) => { ...part, isBody: true })
+      // A constructor or a static one, the only member with no name, gives no
+      // value.
+      const isBody = !(item[@isMember] ?? false) || payload[@name]?
+
+      return partsOf(item).map(fn (-, part) => { ...part, :isBody })
     } else if (tag == @core.flan.ast.If@1) {
       const scope  = item[@scope]
       const shared = sharedOf(item)
@@ -4736,15 +4821,7 @@ fn checkVoids(program :: Pickle) :: void {
       })
 
       if (payload[@result]? && !payload[@resultOpt]?) {
-        // The parser makes a block for a constructor which does not call
-        // `super()`, and begins it with such a call, which has no span.
-        const ?opening = payload[@statements][0]
-        const isMadeUp = (opening?
-          && (opening.tag == @core.flan.ast.SuperConstruct@1)
-          && !opening.payload[@span]?)
-
-        check(payload[@result],
-          `the result of this ${isMadeUp ? "constructor" : "block"}`, noResult)
+        check(payload[@result], "the result of this block", noResult)
       }
     } else if (tag == @core.flan.ast.VarSet@1) {
       if (!payload[@opt]?) {
@@ -5462,6 +5539,9 @@ class ClassChecker {
   const start     :: Int
   const nameAfter :: Function
 
+  // The analysis of which statements of the program can complete normally.
+  const completion :: Completion
+
   // What each side has which its code names: for each name, the words for what
   // it is of.
   let objectWords = {}
@@ -5473,8 +5553,9 @@ class ClassChecker {
     * start: Where the class starts.
     * nameAfter: A function which gives where the name is which is declared by
       what starts at a position.
+    * completion: The analysis of which statements of the program can complete normally.
   ---
-  constructor(own, start, nameAfter) {}
+  constructor(own, start, nameAfter, completion) {}
 
   ---
   Checks the class, but not those in it.
@@ -5512,8 +5593,8 @@ class ClassChecker {
     checkAssignments()
     checkFunctionGuards()
 
-    new AssignmentChecker(own, start, false, nameAfter).check()
-    new AssignmentChecker(own, start, true, nameAfter).check()
+    new AssignmentChecker(own, start, false, nameAfter, completion).check()
+    new AssignmentChecker(own, start, true, nameAfter, completion).check()
   }
 
   ---
@@ -5946,6 +6027,359 @@ class ClassChecker {
 }
 
 ---
+Finds which statements of a program can complete normally: that is, after which
+of them the next one can run. It goes by the form of the code.
+
+A `throw`, a `return`, a `break`, and a `continue` can't complete normally; nor
+can an `if` neither of whose blocks can; nor a `try` whose `finally` can't, or
+whose block can't, nor its handler's if it has one; nor a block with a statement
+which can't, unless something in it can escape to its end; nor a `while (true)`
+which nothing in it can escape from. Any other statement can, whatever is in it.
+---
+class Completion {
+  // The program's node.
+  const program :: Pickle
+
+  // The references which are to blocks' breakers, as the keys of a record, once
+  // they are needed.
+  let ?breakerRefs
+
+  // Whether what was visited last can complete normally.
+  let completes = true
+
+  // What the breakers are for whose blocks' ends something in what is being
+  // visited can escape to, by their names; and those of them which it can hold
+  // on to, and call later.
+  let escapes = {}
+  let held    = {}
+
+  // What there is to do to visit it.
+  const steps = new Steps()
+
+  ---
+  * args:
+    * program: The program's node.
+  ---
+  constructor(program) {}
+
+  ---
+  Tells whether a statement can complete normally.
+
+  * args:
+    * node: The statement's node.
+  * returns: Whether it can.
+  ---
+  public canComplete(node :: Pickle) :: Boolean {
+    find(node)
+    return completes
+  }
+
+  ---
+  Tells whether something in a node can escape to the end of the block around it
+  which binds a breaker.
+
+  * args:
+    * node: The node.
+    * name: The breaker's name.
+  * returns: Whether something can.
+  ---
+  public canEscapeTo(node :: Pickle, name :: Symbol) :: Boolean {
+    find(node)
+    return escapes[name]?
+  }
+
+  ---
+  Finds whether a node can complete normally, and what it can escape to.
+
+  * args:
+    * node: The node.
+  ---
+  fn find(node :: Pickle) :: void {
+    escapes = {}
+    held    = {}
+    visit(node)
+    steps.run()
+  }
+
+  ---
+  Begins the visit of a node, the rest of which is in steps.
+
+  * args:
+    * node: The node.
+  ---
+  fn visit(node :: Pickle) :: void {
+    const tag     = node.tag
+    const payload = node.payload
+
+    // Visits what is in the node, which can complete normally or not whatever
+    // that can.
+    fn visitParts(canComplete :: Boolean) :: void {
+      visitAll(
+        partsOf({ :node, scope: {} }).map(fn (-, item) => item[@node]),
+        canComplete)
+    }
+
+    completes = true
+
+    if (tag == @core.flan.ast.Block@1) {
+      visitBlock(payload)
+    } else if (tag == @core.flan.ast.If@1) {
+      let thenCompletes = true
+
+      steps.doNext([
+        fn () { visit(payload[@test]) },
+        fn () { visit(payload[@then]) },
+        fn () {
+          thenCompletes = completes || !payload[@else]?
+        },
+        ?(payload[@else]? ? (fn () { visit(payload[@else]) }) : void),
+        fn () { completes = thenCompletes || completes }
+      ])
+    } else if (tag == @core.flan.ast.Loop@1) {
+      const ?endless = endlessBlockOf(payload[@expr])
+
+      steps.doNext([
+        fn () { visit(endless ?? payload[@expr]) },
+        fn () {
+          escapes   = escapes.without(LOOP_CONTINUE)
+          held      = held.without(LOOP_CONTINUE)
+          completes = false
+        }
+      ])
+    } else if (tag == @core.flan.ast.Try@1) {
+      visitTry(payload)
+    } else if (tag == @core.flan.ast.Throw@1) {
+      visitParts(false)
+    } else if ((tag == @core.flan.ast.Call@1) && isEscape(payload)) {
+      escapes = { ...escapes, (payload[@target].payload[@name]): true }
+      steps.doNext([
+        fn () { visit(payload[@message]) }, fn () { completes = false }
+      ])
+    } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(node)) {
+      escapes = { ...escapes, (payload[@name]): true }
+      held    = { ...held, (payload[@name]): true }
+    } else if ((tag == @core.flan.ast.Class@1)
+        || (tag == @core.flan.ast.Function@1)) {
+      // Its code runs later, if it does.
+      visitApart(fn () { visitParts(true) }, fn () { held = escapes })
+    } else {
+      visitParts(true)
+    }
+  }
+
+  ---
+  Visits some nodes, for what they escape to.
+
+  * args:
+    * nodes: The nodes.
+    * canComplete: Whether what they are in can complete normally.
+  ---
+  fn visitAll(nodes :: Array, canComplete :: Boolean) :: void {
+    steps.doNext([
+      ...nodes.map(fn (-, node) => fn () { visit(node) }),
+      fn () { completes = canComplete }
+    ])
+  }
+
+  ---
+  Visits something with nothing noted so far of what is escaped to, and then
+  puts that back, with what is noted.
+
+  * args:
+    * begin: What begins the visit.
+    * end: What is done at its end, to change what is noted.
+  ---
+  fn visitApart(begin :: Function, end :: Function) :: void {
+    const outerEscapes = escapes
+    const outerHeld    = held
+
+    escapes = {}
+    held    = {}
+    steps.doNext([
+      begin,
+      end,
+      fn () {
+        escapes = { ...outerEscapes, ...escapes }
+        held    = { ...outerHeld, ...held }
+      }
+    ])
+  }
+
+  ---
+  Begins the visit of a block.
+
+  * args:
+    * payload: Its node's payload.
+  ---
+  fn visitBlock(payload :: Record) :: void {
+    const ?name = payload[@breakerName]
+    let isPast  = true
+
+    fn begin() :: void {
+      steps.doNext([
+        fn () {
+          visitAll(
+            [...(payload[@vars] ?? []), ...(payload[@funcs] ?? [])], true)
+        },
+        ...[].concat(...[...payload[@statements], ?payload[@result]].map(
+          fn (-, node) => [
+            fn () { visit(node) }, fn () { isPast = isPast && completes }
+          ])),
+        fn () { completes = isPast }
+      ])
+    }
+
+    if (!name?) {
+      begin()
+      return
+    }
+
+    visitApart(begin, fn () {
+      completes = isPast || escapes[name]?
+      escapes   = escapes.without(name)
+      held      = held.without(name)
+    })
+  }
+
+  ---
+  Begins the visit of a `try`.
+
+  * args:
+    * payload: Its node's payload.
+  ---
+  fn visitTry(payload :: Record) :: void {
+    let isBodyPast = true
+
+    fn visitRest() :: void {
+      steps.doNext([
+        fn () { visit(payload[@body]) },
+        fn () {
+          isBodyPast = completes
+          completes  = false
+        },
+        ?(payload[@handler]? ? (fn () { visit(payload[@handler]) }) : void),
+        fn () { completes = isBodyPast || completes }
+      ])
+    }
+
+    if (!payload[@finally]?) {
+      visitRest()
+      return
+    }
+
+    steps.doNext([
+      fn () { visit(payload[@finally]) },
+      fn () {
+        if (completes) {
+          visitRest()
+        } else {
+          // No escape gets past the `finally` as it is made.
+          visitApart(visitRest, fn () {
+            escapes   = held
+            completes = false
+          })
+        }
+      }
+    ])
+  }
+
+  ---
+  Gets the block of a `while (true)`, whose loop does not end by its test.
+
+  * args:
+    * inner: The node of what the loop repeats.
+  * returns: The block's node, or `void` if it is any other loop.
+  ---
+  fn endlessBlockOf(inner :: Pickle) :: ?Pickle {
+    // Only a `while` has a loop in the text.
+    const branches = inner.payload[@statements][0].payload
+    const test     = branches[@test]
+
+    return ?((isLiteral(test) && (test.payload[@value] :==: true))
+      ? branches[@then]
+      : void)
+  }
+
+  ---
+  Tells whether a call is an escape: a call of a breaker's `break`.
+
+  * args:
+    * payload: The call's node's payload.
+  * returns: Whether it is.
+  ---
+  fn isEscape(payload :: Record) :: Boolean {
+    const target  = payload[@target]
+    const message = payload[@message]
+    const ?name   = ((message.tag == @core.flan.ast.Message@1)
+      ? message.payload[@name]
+      : madeName(message))
+
+    return (name? && (name == @break) && (target.tag == @core.flan.ast.VarRef@1)
+      && isBreaker(target))
+  }
+
+  ---
+  Tells whether a reference is to a block's breaker.
+
+  * args:
+    * ref: The reference's node.
+  * returns: Whether it is.
+  ---
+  fn isBreaker(ref :: Pickle) :: Boolean {
+    const name   = ref.payload[@name]
+    const ?start = startOf(ref)
+
+    if (!name.string.startsWithSeq("break ")) {
+      return false
+    } else if (!start?) {
+      // It is the one which the parser makes to end a `while` by its test.
+      return true
+    } else if (!breakerRefs?) {
+      breakerRefs = findBreakerRefs()
+    }
+
+    return breakerRefs[refKey(name, start)]?
+  }
+
+  ---
+  Finds the references which are to blocks' breakers.
+
+  * returns: A record with a key for each, as `refKey()` makes it.
+  ---
+  fn findBreakerRefs() :: Record {
+    let found = {}
+
+    walk({ node: program, scope: {} }, fn (item) {
+      const node = item[@node]
+
+      if (node.tag == @core.flan.ast.VarRef@1) {
+        const name   = node.payload[@name]
+        const ?start = startOf(node)
+
+        if (start? && ((item[@scope][name] ?? true) :==: @breaker)) {
+          found = { ...found, (refKey(name, start)): true }
+        }
+      }
+
+      return partsOf(item)
+    })
+
+    return found
+  }
+
+  ---
+  Makes the key which stands for a reference in a record.
+
+  * args:
+    * name: The name it has.
+    * start: Where it starts.
+  * returns: The key.
+  ---
+  fn refKey(name :: Symbol, start :: Int) :: Symbol => (
+    `${start} ${name.string}` as Symbol)
+}
+
+---
 Checks what the constructor of one side of a class assigns: each of the side's
 variables, on every way through it, and only once if it is a `const`; and that
 it uses none before that. The order is that in which it runs.
@@ -5958,6 +6392,9 @@ class AssignmentChecker {
   const isStatic  :: Boolean
   const nameAfter :: Function
 
+  // The analysis of which statements of the program can complete normally.
+  const completion :: Completion
+
   // The side's variables and member classes, in order, and the payload of each
   // by its name.
   let vars       = []
@@ -5967,22 +6404,27 @@ class AssignmentChecker {
   // name.
   let helperWords = {}
 
-  // What is assigned by now: on every way to here, and on some, each a record
-  // with the names as its keys, and with `superCalled` for the superclass's
-  // constructor; the names of the variables whose guards are found; and whether
-  // there is no way to here.
+  // What is assigned by now: on every way to here, on some, and anywhere before
+  // here in the text, each a record with the names as its keys, and with
+  // `superCalled` for the superclass's constructor; the names of the variables
+  // whose guards are found; and whether there is no way to here.
   let assigned = {}
   let maybe    = {}
+  let ever     = {}
   let guarded  = {}
   let isDone   = false
+
+  // In a block which the constructor's `return`s end, what is so at those which
+  // are before here: a record of what is `assigned` and `maybe`, and that it
+  // `isDone` if there are none.
+  let ?exits
 
   // What stands for the superclass's constructor among those names: one which
   // none of the variables has.
   let superCalled = @"super(...)"
 
-  // What there is to do, the next first: a record of the `step`, a function,
-  // and of what is `after` it, likewise.
-  let ?todo
+  // What there is to do.
+  const steps = new Steps()
 
   ---
   * args:
@@ -5991,8 +6433,9 @@ class AssignmentChecker {
     * isStatic: Whether it is the static side.
     * nameAfter: A function which gives where the name is which is declared by
       what starts at a position.
+    * completion: The analysis of which statements of the program can complete normally.
   ---
-  constructor(own, start, isStatic, nameAfter) {}
+  constructor(own, start, isStatic, nameAfter, completion) {}
 
   ---
   Checks the constructor.
@@ -6042,29 +6485,8 @@ class AssignmentChecker {
       }
     })
 
-    doNext([...stepsOf(maker, locals, here), fn () { finish(here) }])
-
-    while (todo?) {
-      const step = todo[@step]
-
-      todo = ?todo[@after]
-      step()
-    }
-  }
-
-  ---
-  Puts what is to be done next before the rest.
-
-  * args:
-    * steps: Functions of no arguments, in order.
-  ---
-  fn doNext(steps :: Array) :: void {
-    let i = steps.length
-
-    while (i != 0) {
-      i   -= 1
-      todo = { after: ?todo, step: steps[i] }
-    }
+    steps.doNext([...stepsOf(maker, locals, here), fn () { finish(here) }])
+    steps.run()
   }
 
   ---
@@ -6199,7 +6621,7 @@ class AssignmentChecker {
       const name  = var.payload[@name]
       const shown = shownName(name.string)
 
-      if (!maybe[name]?) {
+      if (!ever[name]?) {
         stop(
           ```
             ${isStatic ? "Static" : "Instance"} variable `${shown}` has no \
@@ -6219,7 +6641,11 @@ class AssignmentChecker {
     })
 
     if (!isStatic && !assigned[superCalled]?) {
-      stop("The constructor does not call `super(...)` on every path.", here)
+      stop(
+        (ever[superCalled]?
+          ? "The constructor does not call `super(...)` on every path."
+          : "The constructor does not call `super(...)`."),
+        here)
     }
   }
 
@@ -6245,10 +6671,18 @@ class AssignmentChecker {
     const ownVars = payload[@vars] ?? []
     const funcs   = payload[@funcs] ?? []
     const ?result = payload[@result]
+    const ?name   = payload[@breakerName]
     let inner     = scope
 
-    if (payload[@breakerName]?) {
-      checkUses(node, scope, here)
+    if (name? && (name == RETURN_BREAKER) && !exits?) {
+      // What is so after it is what is so on every way to its end.
+      exits = { assigned: {}, isDone: true, maybe: {} }
+      steps.doNext([fn () {
+        meet(exits)
+        exits = ?void
+      }])
+    } else if (name?) {
+      checkPart(node, scope, here)
       return
     }
 
@@ -6265,16 +6699,12 @@ class AssignmentChecker {
     inner = withNames(inner, funcs)
     funcs.forEach(fn (-, func) { checkUses(func, inner, here) })
 
-    doNext([
+    steps.doNext([
       ...payload[@statements].map(
         fn (-, statement) => fn () { checkStatement(statement, inner, here) }),
       ?(result?
         ? (fn () {
-          if (result.tag == @core.flan.ast.Block@1) {
-            analyze(result, inner, here)
-          } else {
-            checkUses(result, inner, here)
-          }
+          analyze(result, inner, here)
         })
         : void)
     ])
@@ -6318,9 +6748,41 @@ class AssignmentChecker {
     } else if (tag == @core.flan.ast.Block@1) {
       analyze(node, scope, here)
     } else {
-      checkUses(node, scope, here)
-      isDone = tag == @core.flan.ast.Throw@1
+      checkPart(node, scope, here)
     }
+  }
+
+  ---
+  Checks a part of the constructor's code which assigns nothing, and notes
+  whether it can be got past.
+
+  * args:
+    * node: The part's node.
+    * scope: What is bound where it is, but for the variables.
+    * around: Where what is around it starts.
+  ---
+  fn checkPart(node :: Pickle, scope :: Record, around :: Int) :: void {
+    checkUses(node, scope, around)
+    isDone = !completion.canComplete(node)
+  }
+
+  ---
+  Notes that another way leads to here.
+
+  * args:
+    * way: What is so at the end of it: a record of what is `assigned` and
+      `maybe`, and whether it `isDone`, that is, there is no such way.
+  ---
+  fn meet(way :: Record) :: void {
+    if (way[@isDone]) {
+      return
+    }
+
+    assigned = (isDone
+      ? way[@assigned]
+      : assigned.filter(fn (name, -) => way[@assigned][name]?))
+    maybe    = isDone ? way[@maybe] : { ...way[@maybe], ...maybe }
+    isDone   = false
   }
 
   ---
@@ -6343,7 +6805,7 @@ class AssignmentChecker {
     const maybeBefore = maybe
     let first         = {}
 
-    doNext([
+    steps.doNext([
       fn () { analyze(then, scope, here) },
       fn () {
         first    = { :assigned, :isDone, :maybe }
@@ -6352,16 +6814,7 @@ class AssignmentChecker {
         isDone   = false
       },
       ?(other? ? (fn () { analyze(other, scope, here) }) : void),
-      fn () {
-        maybe = { ...first[@maybe], ...maybe }
-
-        if (isDone) {
-          assigned = first[@isDone] ? before : first[@assigned]
-          isDone   = first[@isDone]
-        } else if (!first[@isDone]) {
-          assigned = assigned.filter(fn (name, -) => first[@assigned][name]?)
-        }
-      }
+      fn () { meet(first) }
     ])
   }
 
@@ -6405,6 +6858,7 @@ class AssignmentChecker {
   fn noteAssigned(name :: Symbol) :: void {
     assigned = { ...assigned, (name): true }
     maybe    = { ...maybe, (name): true }
+    ever     = { ...ever, (name): true }
   }
 
   ---
@@ -6500,7 +6954,8 @@ class AssignmentChecker {
   ---
   Checks that a part of the constructor uses nothing which there is not yet, and
   has no assignment of a variable, nor a `super(...)`, as it is no statement of
-  the constructor.
+  the constructor; and that a `return` in it has no value. Notes what is so at
+  one, which is what is so before the part.
 
   * args:
     * node: The part's node.
@@ -6532,6 +6987,22 @@ class AssignmentChecker {
       const payload = part.payload
       const bound   = item[@scope]
       const at      = startOf(part, item[@start])
+
+      if (exits? && !bound[RETURN_BREAKER]?) {
+        const target = ((tag == @core.flan.ast.Call@1)
+          ? payload[@target]
+          : part)
+
+        if ((target.tag == @core.flan.ast.VarRef@1)
+            && (target.payload[@name] == RETURN_BREAKER)) {
+          if ((target :==: part) || !isBareBreak(payload[@message])) {
+            stop(
+              RETURN_REFUSALS[isStatic ? @staticBlock : @constructor], at)
+          }
+
+          return []
+        }
+      }
 
       if ((tag == @core.flan.ast.SuperConstruct@1) && !isStatic
           && !item[@isNested]?) {
@@ -6590,7 +7061,29 @@ class AssignmentChecker {
 
       return partsOf(item)
     })
+
+    if (exits? && completion.canEscapeTo(node, RETURN_BREAKER)) {
+      exits = (exits[@isDone]
+        ? { :assigned, isDone: false, :maybe }
+        : {
+          assigned: assigned.filter(fn (name, -) => exits[@assigned][name]?),
+          isDone:   false,
+          maybe:    { ...exits[@maybe], ...maybe }
+        })
+    }
   }
+
+  ---
+  Tells whether the message of a call of a breaker is that of one with no value.
+
+  * args:
+    * message: The message's node.
+  * returns: Whether it is.
+  ---
+  fn isBareBreak(message :: Pickle) :: Boolean => (
+    (message.tag == @core.flan.ast.Message@1)
+      && (message.payload[@name] == @break)
+      && (message.payload[@args].length == 0) && !message.payload[@keywords]?)
 
   ---
   Tells whether what a `StaticRef` is of is this class.
@@ -6667,11 +7160,16 @@ well-formed otherwise, but for those of the names of constructors' arguments.
     what starts at a position.
 ---
 fn checkClasses(program :: Pickle, nameAfter :: Function) :: void {
+  const completion = new Completion(program)
+
   walk({ node: program, scope: {} }, fn (item) {
     const node = item[@node]
 
     if (node.tag == @core.flan.ast.Class@1) {
-      new ClassChecker(node.payload, startOf(node), nameAfter).check()
+      const checker = new ClassChecker(
+        node.payload, startOf(node), nameAfter, completion)
+
+      checker.check()
     }
 
     return partsOf(item)
@@ -6715,8 +7213,8 @@ class Parser {
 
   // What a `return` is held to here, if this is in a function: a record of what
   // kind of `guard` the result has, `@none`, `@always`, `@optional`, or
-  // `@void`; and, where there may be no `return`, the `refusal` to stop with,
-  // and at what `start`. And whether the function has a `return` so far.
+  // `@void`; or, where there is no result and so no guard, `@constructor` or
+  // `@staticBlock`. And whether the function has a `return` so far.
   let ?returning = void
   let hasReturn = false
 
@@ -7705,9 +8203,8 @@ class Parser {
       `parseStatement()` gives it; the nodes of the `imports` before them; the
       node of the `result`, if there is one, and whether it is marked with a
       `?`, `isOpt`; and whether there is a `;` among them, `hasSeparator`.
-    * guard: What the result guard of the function whose body they are holds
-      its result to, one of the kinds which `returning` has. By default, there
-      is none.
+    * guard: What the result of the function whose body they are is held to,
+      one of the kinds which `returning` has. By default, it is `@none`.
   ---
   fn parseStatements(
     closer     :: String,
@@ -7793,8 +8290,8 @@ class Parser {
             tokens[at][@start])
         } else if (isUnused) {
           stop(UNUSED_MISPLACED, start)
-        } else if ((guard ?? @none) == @void) {
-          stop("Cannot give a result in this function.", start)
+        } else if (RESULT_REFUSALS[guard ?? @none]?) {
+          stop(RESULT_REFUSALS[guard], start)
         }
 
         parseLast()
@@ -8578,8 +9075,8 @@ class Parser {
     * then: What to do with its node.
     * start: Where the block starts, if it is not at its `{`.
     * breakerName: The name its breaker is bound to, if it has one.
-    * guard: What the result guard of the function whose body it is holds its
-      result to, as for `parseStatements()`. By default, there is none.
+    * guard: What the result of the function whose body it is is held to, as
+      for `parseStatements()`. By default, it is `@none`.
   ---
   fn parseBlock(
     place        :: Record,
@@ -8733,8 +9230,6 @@ class Parser {
     } else if (word == "return") {
       if (!returning?) {
         stop("Cannot use `return` outside a function.", start)
-      } else if (returning[@refusal]?) {
-        stop(returning[@refusal], returning[@start])
       }
 
       hasReturn = true
@@ -8760,7 +9255,7 @@ class Parser {
       }
     }
 
-    if ((word != "continue") && (text == "=>")) {
+    if ((word != "continue") && (text == "=>") && !RETURN_REFUSALS[guard]?) {
       stop(
         `Cannot use a $`=>$` after $`${shown}$`: write $`${shown} <value>$`.`,
         token[@start])
@@ -8769,8 +9264,8 @@ class Parser {
       finish([])
     } else if (word == "continue") {
       stop("Cannot give a value to `continue`.", token[@start])
-    } else if (guard == @void) {
-      stop("Cannot return a value from this function.", start)
+    } else if (RETURN_REFUSALS[guard]?) {
+      stop(RETURN_REFUSALS[guard], start)
     } else if (text == "?") {
       at += 1
       parseMarkedResult(place, fn (node) {
@@ -9017,7 +9512,7 @@ class Parser {
         core.flan.ast.OptionalGuard@1: @optional,
         core.flan.ast.VoidGuard@1:     @void
       }[resultGuard.tag] ?? @always)
-      : @none)
+      : makesObject ? @constructor : @none)
     const token        = peek(place)
     const isBlock      = token[@text] == "{"
 
@@ -9043,16 +9538,7 @@ class Parser {
         parts.checkReturns("a function whose body is `void`")
       }
 
-      // A `return` ends a block around the body.
-      const expr = (hasReturn
-        ? #core.flan.ast.Block@1 {
-          breakerName: @"break return",
-          result:      body,
-          resultOpt:   true,
-          span:        body.payload[@span],
-          statements:  []
-        }
-        : body)
+      const expr = hasReturn ? returnBlockNode(body) : body
 
       returning = ?outerReturning
       hasReturn = outerReturn
@@ -9079,13 +9565,7 @@ class Parser {
         declare(arg.payload[@name], @argument)
       }
     })
-    returning = {
-      guard:   kind,
-      refusal: ?(makesObject
-        ? "Cannot use `return` in a constructor."
-        : void),
-      :start
-    }
+    returning = { guard: kind }
     hasReturn = false
 
     if (isBlock) {
@@ -9093,7 +9573,13 @@ class Parser {
     } else if (token[@text] != "=>") {
       fail(token, "`{` or `=>`")
     } else if (kind == @void) {
-      stop("Cannot give a result in this function.", token[@start])
+      stop(RESULT_REFUSALS[@void], token[@start])
+    } else if (makesObject) {
+      stop(
+        """
+          Cannot use a `=>` in place of a constructor's block: write `{ ... }`.
+          -""",
+        token[@start])
     } else {
       at += 1
       parseResult(place, fn (result) {
@@ -9836,15 +10322,18 @@ class Parser {
       }
 
       const ?outerReturning = returning
+      const outerReturn     = hasReturn
 
-      returning = {
-        guard: @none, refusal: "Cannot use `return` in a static block.", :start
-      }
+      returning = { guard: @staticBlock }
+      hasReturn = false
       parseBlock(line, fn (code) {
+        const whole = hasReturn ? returnBlockNode(code) : code
+
         returning = ?outerReturning
-        side[@body].add({ block: code, span: spanFrom(start) })
+        hasReturn = outerReturn
+        side[@body].add({ block: whole, span: spanFrom(start) })
         go(then, null)
-      })
+      }, guard: @staticBlock)
     } else if (!isStatic && (word == "constructor") && isConstructorAhead()) {
       checkUnmarked()
 

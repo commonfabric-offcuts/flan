@@ -36,14 +36,19 @@ import { ThrowArgRules } from '#p/ThrowArgRules';
  *   to `void`.
  */
 /**
- * @typedef {{ used: boolean, resultKind: ?ResultGuard['kind'],
- *   refusal: ?(() => FlanSyntaxError) }} ReturnUses
- *   Whether a function's body uses `return`, and the kind of the function's
- *   result guard (`null` for none), which says what a `return` in it may be:
- *   with a `varRef` (`:: Name`), not one without a value; and with a
- *   `voidGuard` (`:: void`), not one with a value. Where the body is of code
- *   in which there may be no `return` at all, `refusal` makes the error for one
- *   (`null` for any other).
+ * @typedef {?ResultGuard['kind']|'constructor'|'staticBlock'} ResultKind
+ *   The rule for what a function's body may give as its result: the kind of the
+ *   function's result guard, or `null` for none; or `constructor` or
+ *   `staticBlock`, for a class's constructor or static block, neither of which
+ *   has a result guard. With a `varRef` (`:: Name`), the body must give a
+ *   value. With a `voidGuard` (`:: void`), and in a constructor or static
+ *   block, it must give none.
+ */
+
+/**
+ * @typedef {{ used: boolean, resultKind: ResultKind }} ReturnUses
+ *   Whether a function's body (or a static block) uses `return`, and the rule
+ *   for what a `return` in it may give.
  */
 
 /**
@@ -890,9 +895,10 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {?string} closer The closing delimiter, `}`, or `null` for a
    *   block without braces, which the end of the text ends.
-   * @param {?string} [resultKind] For a function's body block, the kind of the
-   *   function's result guard, which may forbid a `=>` statement at the top of
-   *   the block, or one of `void`; or `null` (the default) for no such guard.
+   * @param {ResultKind} [resultKind] For a function's body block or a static
+   *   block, the rule for what it may give, which may forbid a `=>` statement
+   *   at the top of the block, or one of `void`; or `null` (the default) for no
+   *   such rule.
    * @returns {ParsedBody} The statements, the result, and whether a `;`
    *   ended any statement.
    */
@@ -1005,6 +1011,10 @@ export class LanguageParser extends LanguageValueParser {
             throw FlanSyntaxError.moduleResult(first.location);
           } else if (resultKind === 'voidGuard') {
             throw FlanSyntaxError.resultInVoidFunction(first.location);
+          } else if (resultKind === 'constructor') {
+            throw FlanSyntaxError.resultInConstructor(first.location);
+          } else if (resultKind === 'staticBlock') {
+            throw FlanSyntaxError.resultInStaticBlock(first.location);
           }
 
           this._prot_endAtLineBreaks();
@@ -1218,8 +1228,8 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @override
    * @param {Token} open The `{`.
-   * @param {?string} [resultKind] The kind of the result guard of the function
-   *   whose body this is, if any (see {@link #parseBlockBody}).
+   * @param {ResultKind} [resultKind] The rule for what the block may give, for
+   *   a function's body or a static block (see {@link #parseBlockBody}).
    * @returns {Block} The block.
    */
   _impl_parseBlockRest(open, resultKind = null) {
@@ -3258,27 +3268,32 @@ export class LanguageParser extends LanguageValueParser {
    *   break ends it.
    * @param {?string} closer What closing delimiter ends the expression.
    * @param {boolean} commaEnds Whether a `,` ends the expression too.
-   * @param {?Token} [voidReturn] The word of a `return` in a function whose
-   *   result guard is `void`, where a value is an error; or `null` (the
-   *   default) for any other form.
+   * @param {?(() => ?FlanSyntaxError)} [refusal] What makes the error for a
+   *   value, or `null` if there may be one; or `null` (the default) for a form
+   *   which may always have one.
    * @returns {?(FlanExpression|OptItem)} The value's expression, the
    *   marked one as an optional item, or `null` for none.
    */
-  #breakValueAfter(form, inList, closer, commaEnds, voidReturn = null) {
+  #breakValueAfter(form, inList, closer, commaEnds, refusal = null) {
     if (inList) {
       this._prot_endAtLineBreaks();
     }
 
     const next = this._prot_peek();
 
-    const marked = next.isPunctuation('?');
+    const marked  = next.isPunctuation('?');
+    const isArrow = next.isPunctuation(LanguageParser.#RESULT_ARROW);
 
-    if (next.isPunctuation(LanguageParser.#RESULT_ARROW)) {
-      throw FlanSyntaxError.escapeValueArrow(form, next.location);
-    } else if (!marked && LanguageParser.#endsEscapeForm(next)) {
+    if (!marked && !isArrow && LanguageParser.#endsEscapeForm(next)) {
       return null;
-    } else if (voidReturn !== null) {
-      throw FlanSyntaxError.returnValueInVoidFunction(voidReturn.location);
+    }
+
+    const error = refusal?.() ?? null;
+
+    if (error !== null) {
+      throw error;
+    } else if (isArrow) {
+      throw FlanSyntaxError.escapeValueArrow(form, next.location);
     }
 
     this.#nesting++;
@@ -3576,7 +3591,10 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    const resultKind   = resultGuard?.kind ?? null;
+    /** @type {ResultKind} */
+    const resultKind   = isConstructor
+      ? 'constructor'
+      : (resultGuard?.kind ?? null);
     const isVoidResult = (resultKind === 'voidGuard');
 
     if (isVoidResult) {
@@ -3588,13 +3606,7 @@ export class LanguageParser extends LanguageValueParser {
 
     let usesReturn;
 
-    this.#returnUses.push({
-      used:    false,
-      resultKind,
-      refusal: isConstructor
-        ? () => FlanSyntaxError.returnInConstructor(keyword.location)
-        : null
-    });
+    this.#returnUses.push({ used: false, resultKind });
 
     // The declared arguments (but for a placeholder, which binds nothing),
     // and the function's own name (`(anonymous)` for an anonymous one), are
@@ -3623,6 +3635,8 @@ export class LanguageParser extends LanguageValueParser {
       } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
         if (isVoidResult) {
           throw FlanSyntaxError.resultInVoidFunction(token.location);
+        } else if (isConstructor) {
+          throw FlanSyntaxError.constructorArrow(token.location);
         }
 
         if (inList) {
@@ -3664,8 +3678,7 @@ export class LanguageParser extends LanguageValueParser {
       // The body uses `return`: it is evaluated within a block which binds
       // the breaker `return` invokes. A body which does not use it has no
       // such block, and so no breaker made for each call.
-      expr = Block.of([], expr, expr.span,
-        Block.breakerNameOf(FunctionNode.RETURN_KEYWORD), [], [], true);
+      expr = LanguageParser.#returnBlockOf(expr);
     }
 
     if (inList) {
@@ -4008,7 +4021,7 @@ export class LanguageParser extends LanguageValueParser {
               throw FlanSyntaxError.staticBlockTwice(token.location);
             }
 
-            staticBlock     = this.#parseStaticBlockRest(token, next);
+            staticBlock     = this.#parseStaticBlockRest(next);
             staticBlockSpan = this.#spanOf(token.position);
           } else if (nextWord === Class.PUBLIC_KEYWORD) {
             unmarked();
@@ -4844,23 +4857,24 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses a static block of a class's body, after its `static` and its
    * `{`: statements, as a block's, through the `}`, in which `this` (the
-   * class) may be used. A `return` in it, which would leave the class's
-   * static constructor early, is a syntax error.
+   * class) may be used. As in a constructor's body, a `return` in it has no
+   * value, and it has no `=>` statement.
    *
-   * @param {Token} keyword The word `static`.
    * @param {Token} open The `{`, just read.
-   * @returns {FlanExpression} The block.
+   * @returns {FlanExpression} The block, in the one which its `return`s end if
+   *   it has any.
    */
-  #parseStaticBlockRest(keyword, open) {
-    this.#returnUses.push({
-      used:       false,
-      resultKind: null,
-      refusal:    () => FlanSyntaxError.returnInStaticBlock(keyword.location)
-    });
+  #parseStaticBlockRest(open) {
+    /** @type {ReturnUses} */
+    const uses = { used: false, resultKind: 'staticBlock' };
+
+    this.#returnUses.push(uses);
     this.#thisAllowed = true;
 
     try {
-      return this._impl_parseBlockRest(open);
+      const block = this._impl_parseBlockRest(open, uses.resultKind);
+
+      return uses.used ? LanguageParser.#returnBlockOf(block) : block;
     } finally {
       this.#thisAllowed = false;
       this.#returnUses.pop();
@@ -5396,15 +5410,11 @@ export class LanguageParser extends LanguageValueParser {
 
     const entry = uses[uses.length - 1];
 
-    if (entry.refusal !== null) {
-      throw entry.refusal();
-    }
-
     entry.used = true;
 
     const targetSpan = this.#spanOf(keyword.position);
     const value      = this.#breakValueAfter(word, inList, closer, commaEnds,
-      (entry.resultKind === 'voidGuard') ? keyword : null);
+      () => LanguageParser.#returnValueError(entry.resultKind, keyword));
 
     if (entry.resultKind === 'varRef') {
       const expr = /** @type {?FlanExpression} */ (
@@ -7150,6 +7160,47 @@ export class LanguageParser extends LanguageValueParser {
   static #POWER_OPERATOR = '**';
 
   /**
+   * Makes the block which the body of a function (or a static block) is in
+   * where it uses `return`: one which binds the breaker that `return` invokes,
+   * with the body as its result.
+   *
+   * @param {FlanExpression} body The body.
+   * @returns {Block} The block.
+   */
+  static #returnBlockOf(body) {
+    return Block.of([], body, body.span,
+      Block.breakerNameOf(FunctionNode.RETURN_KEYWORD), [], [], true);
+  }
+
+  /**
+   * Makes the error for a `return` with a value, where there may be none.
+   *
+   * @param {ResultKind} resultKind The rule for what the function may give.
+   * @param {Token} keyword The word `return`.
+   * @returns {?FlanSyntaxError} The error, or `null` where there may be a
+   *   value.
+   */
+  static #returnValueError(resultKind, keyword) {
+    switch (resultKind) {
+      case 'constructor': {
+        return FlanSyntaxError.returnValueInConstructor(keyword.location);
+      }
+
+      case 'staticBlock': {
+        return FlanSyntaxError.returnValueInStaticBlock(keyword.location);
+      }
+
+      case 'voidGuard': {
+        return FlanSyntaxError.returnValueInVoidFunction(keyword.location);
+      }
+
+      default: {
+        return null;
+      }
+    }
+  }
+
+  /**
    * Tells why a function's body always produces `void`, if the parse can
    * tell that it does: it is a block with no `=>` result and no `return`,
    * which does not plainly throw (see {@link #alwaysExits}), or it is `void`
@@ -7213,7 +7264,7 @@ export class LanguageParser extends LanguageValueParser {
    * block, given the function's result guard: one which states that every call
    * gives a value is not met by `void`.
    *
-   * @param {?string} resultKind The guard's kind, or `null` for none.
+   * @param {ResultKind} resultKind The rule for what the function may give.
    * @param {FlanExpression} result The result.
    * @param {Token} arrow The `=>`.
    * @throws {FlanSyntaxError} Thrown if the result cannot meet the guard.

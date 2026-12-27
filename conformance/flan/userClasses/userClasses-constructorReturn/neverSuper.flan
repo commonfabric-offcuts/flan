@@ -1,0 +1,12 @@
+// What is after a `return` does not call `super(...)`.
+
+class A {}
+
+class B extends A {
+  constructor() {
+    return
+    super()
+  }
+}
+
+=> new B()

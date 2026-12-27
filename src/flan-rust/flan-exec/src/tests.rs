@@ -7616,7 +7616,7 @@ class Copy {
 
 class Made {
   const f = make(1)
-  constructor(-) => [fn () => 0]
+  constructor(-) { [fn () => 0] }
   public "get f"() => f()
 }
 

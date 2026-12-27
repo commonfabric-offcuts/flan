@@ -362,23 +362,25 @@ enum BinderKind {
     RestArgument,
 }
 
+/// The rule for what a function's body may give as its result.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum ResultGuardKind {
+enum ResultKind {
+    /// A result guard which is a name: always a value.
     Guard,
+    /// A result guard with a `?`: a value or `void`.
     Optional,
+    /// A result guard `void`: no value.
     Void,
+    /// That it's a class's constructor: no value.
+    Constructor,
+    /// That it's a class's static block: no value.
+    StaticBlock,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct ReturnContext {
     used: bool,
-    result_kind: Option<ResultGuardKind>,
-    /// Where a class's constructor starts, if this is one's, in which there may
-    /// be no `return` at all.
-    constructor_pos: Option<usize>,
-    /// Where a class's static block starts, if this is one's, in which there
-    /// may be no `return` at all.
-    static_block_pos: Option<usize>,
+    result_kind: Option<ResultKind>,
 }
 
 struct ParsedBody {
@@ -493,7 +495,7 @@ enum ValueItem {
 enum Task {
     BlockBody {
         closer: Option<&'static str>,
-        result_kind: Option<ResultGuardKind>,
+        result_kind: Option<ResultKind>,
     },
     Expr {
         in_list: bool,
@@ -795,7 +797,7 @@ struct BinaryOpInfo {
 enum ParseFrame {
     BlockBody {
         closer: Option<&'static str>,
-        result_kind: Option<ResultGuardKind>,
+        result_kind: Option<ResultKind>,
         at_top: bool,
         statements: Vec<Statement>,
         separated: bool,

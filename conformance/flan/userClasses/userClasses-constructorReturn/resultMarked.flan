@@ -1,0 +1,9 @@
+// Nor has it a marked one.
+
+class A {
+  constructor(x) {
+    => ?x
+  }
+}
+
+=> new A(1)

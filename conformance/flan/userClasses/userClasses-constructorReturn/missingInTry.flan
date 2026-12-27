@@ -1,0 +1,21 @@
+// So it is by one in a `try`, where the `finally` comes to its end.
+
+class A {
+  let x
+
+  constructor(z) {
+    try {
+      if (z) {
+        return
+      }
+    } finally {
+      z.class
+    }
+
+    x = 1
+  }
+
+  public get() => x
+}
+
+=> new A(true).get()

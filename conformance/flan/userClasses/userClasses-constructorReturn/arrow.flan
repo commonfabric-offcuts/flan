@@ -1,0 +1,7 @@
+// A constructor has a block, and no `=>` in place of it.
+
+class A {
+  constructor() => 5
+}
+
+=> new A()
