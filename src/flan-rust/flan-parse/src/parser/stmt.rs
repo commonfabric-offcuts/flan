@@ -1291,8 +1291,8 @@ impl<'a> Parser<'a> {
         )
     }
 
-    /// A `return` with no value, or with `void` for one, in a function whose result guard
-    /// says that each call gives a value.
+    /// A `return` with no value, or with `void` for one, in a function whose result guard requires
+    /// a value.
     fn bare_return_with_guard(&self, kw_pos: usize) -> ParseError {
         self.syn_msg(
             kw_pos,
@@ -1301,7 +1301,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Checks a function's `=>` result, of its body or at the top of its body block, by the
-    /// function's result guard: `void` can't meet one which says that each call gives a value.
+    /// function's result guard: the result can't be `void` if the guard requires a value.
     pub(super) fn check_result_value(
         &self,
         result_kind: Option<ResultKind>,

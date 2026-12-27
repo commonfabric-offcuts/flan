@@ -450,7 +450,7 @@ impl SyntaxError {
         Self::new(format!("Code point out of range: `{text}`."), location)
     }
 
-    /// A `char` whose string or symbol, as `type_name` says, isn't one code point.
+    /// A `char` whose string or symbol (`type_name` is which) isn't one code point.
     #[doc(hidden)]
     pub fn char_wrong_length(type_name: &str, length: usize, location: SyntaxLocation) -> Self {
         Self::new(

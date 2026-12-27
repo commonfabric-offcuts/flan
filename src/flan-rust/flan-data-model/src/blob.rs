@@ -300,8 +300,8 @@ mod tests {
         }
     }
 
-    /// Checks that a `blob` does all that one made at once of `bytes` does, by itself and
-    /// with each of `others`, which come with their bytes too.
+    /// Checks that a `blob` behaves just as one made at once of `bytes` does, by itself and with
+    /// each of `others`, each given with its bytes.
     fn check(blob: &FabricBlob, bytes: &[u8], others: &[(&FabricBlob, &[u8])]) {
         assert_eq!(blob.len(), bytes.len());
         assert_eq!(blob.is_empty(), bytes.is_empty());

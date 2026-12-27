@@ -450,7 +450,7 @@ pub(crate) enum MemberGuardMode {
 
 /// Which kind of variable an assignment targets, for one of a class's variable by the class's
 /// constructor, and [`Self::Local`] for any other. It controls the wording of the error for
-/// `void`, and says whether the assignment may give such a variable its first value.
+/// `void`, and whether the assignment may give such a variable its first value.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum MemberVarKind {
     Local,
@@ -632,9 +632,9 @@ pub(crate) enum CompiledExpr {
         base: ConstIdx,
         steps: Vec<RecordChainStep>,
     },
-    /// Evaluates `expr`, and gives an error of it which has no span its own. It
-    /// stands for a part of the AST which is fused with the one around it
-    /// (`Message`, `Call(@message)`, `Call(@array)`).
+    /// Evaluates `expr`, and gives this node's own span to an error from it
+    /// which has none. This node stands for a part of the AST which is fused
+    /// with the one around it (`Message`, `Call(@message)`, `Call(@array)`).
     SpanWrap {
         expr: ExprId,
         span: Span,
@@ -716,7 +716,7 @@ pub(crate) struct CompiledTry {
     pub(crate) handler: Option<ExprId>,
     pub(crate) finally_block: Option<ExprId>,
     pub(crate) span: Span,
-    /// Its span, or if it has none, that of the nearest thing around which does.
+    /// Its span, or if it has none, that of the nearest thing around it which has one.
     pub(crate) enclosing_span: Span,
 }
 
@@ -735,7 +735,7 @@ pub(crate) struct CompiledGet {
     pub(crate) target: ExprId,
     /// What it gets: `x`, for the method `get x`.
     pub(crate) name: FlanStringAtom,
-    /// The method's name in full, by which a user's class has it.
+    /// The method's full name, under which a user's class has it.
     pub(crate) method_name: FlanStringAtom,
     pub(crate) span: Span,
 }

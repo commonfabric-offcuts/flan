@@ -1268,7 +1268,8 @@ fn running_out_of_stack_is_seen_the_same_however_it_comes() {
                 "{what}"
             );
 
-            // In a vat, it ends that one, and is an error of the call into it.
+            // In a vat, it ends only that vat, and the call into the vat is an
+            // error.
             let src = format!(
                 r#"
 import {{ flanCode }} from core:dataFormats
@@ -1299,14 +1300,14 @@ const problems = [1, 2].map(fn (-, -) => try {{ => f() }} catch (e) {{ => e.prob
 
 /// Holds how many bytes of the machine's stack a call of a Flan function takes, for each shape of
 /// recursion in the table under "Recursion depth" of `docs/limits.md`, and some more. How deeply
-/// Flan can nest on a given stack rests on these. On WASM, where the host may give just 2 MiB,
-/// it's all that lets the manual's guarantee be kept.
+/// Flan can nest on a given stack depends on these. On WASM, where the host may give just 2 MiB,
+/// nothing else makes sure that the manual's guarantee holds.
 ///
 /// **When this fails**, look first for a method of the evaluator which the compiler has come to
-/// merge into another, so that each call takes the stack of both. That can come of a small change
-/// somewhere else. `#[inline(never)]` keeps two apart, and what a method needs only now and then
-/// is better off in one of its own. If it's a new compiler, or what's new is worth its bytes in
-/// every call, write what's measured here instead: the test shows it with `--nocapture`.
+/// merge into another, so that each call takes the stack of both. A small change somewhere else can
+/// cause that. `#[inline(never)]` keeps two apart, and what a method needs only now and then is
+/// better off in one of its own. If it's a new compiler, or what's new is worth its bytes in every
+/// call, write what's measured here instead: the test shows it with `--nocapture`.
 #[test]
 fn calls_take_no_more_of_the_stack_than_they_should() {
     /// What each may take beyond what's written here. A method which is merged into another adds
@@ -2958,7 +2959,7 @@ fn templates_enforce_max_string_length_utf16_bound() {
         pairs
     }];
 
-    // Text of ASCII which is as long as may be, but for one code unit or none.
+    // ASCII text which is as long as a text may be, or one code unit shorter.
     let mut long = flan_util::FlanString::from("a".repeat(max / 16));
     for _ in 0..4 {
         long = long.join(&long);

@@ -86,8 +86,8 @@ pub fn pair_element_keys(
 ///
 /// With longer ones, finding an element by its index takes fewer steps, and so does
 /// going through all of an array; with shorter ones, there is less to copy for each
-/// array made of another. In whole Flan programs, any from 16 to 64 does about as
-/// well as another. At 128, what is copied begins to tell.
+/// array made of another. In whole Flan programs, any limit from 16 to 64 does about as well as
+/// another. At 128, the copying takes a noticeable part of the time.
 pub const MAX_PIECE: usize = 32;
 
 /// A piece of an array. A run of elements next to a run of holes is always a piece
@@ -821,8 +821,9 @@ mod tests {
 
     #[test]
     fn drops_deep_nesting_on_1mib_stack() {
-        // Each array holds the last one, and is of many pieces, with a hole on either
-        // side of it, on one side, or on none; or holds it in some other container.
+        // Each array holds the one made before it, directly or in some other container. Each is of
+        // many pieces, and has a hole on both sides of the one it holds, on one side, or on
+        // neither.
         const LEN: usize = 3 * MAX_PIECE;
         std::thread::Builder::new()
             .stack_size(1024 * 1024)

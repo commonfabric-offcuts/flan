@@ -782,8 +782,9 @@ enum OpCluster {
     Arithmetic,
     Bitwise,
     Coercion,
-    /// The `::` of a guard check, which is no operator, but which the parser
-    /// takes for one in a cluster by itself, so that it mixes with no other.
+    /// The `::` of a guard check. It is not an operator, but the parser treats
+    /// it as one in a cluster by itself, so that it can't be mixed with any
+    /// other.
     GuardCheck,
 }
 
@@ -1487,8 +1488,8 @@ impl<'a> Parser<'a> {
         Ok(Some(format!("{}:", token.text(self.src()))))
     }
 
-    /// Makes the reference for a name, which goes on with a `.<name>` if it is a
-    /// namespace's, unless it is a shorthand's, which takes a name alone.
+    /// Makes the reference for a name. If the name is a namespace's, a `.<name>` after it is part
+    /// of the reference, except in a shorthand, which is only a name.
     fn reference_of(
         &mut self,
         name: FlanStringAtom,
@@ -2634,8 +2635,9 @@ mod tests {
             "test:1:13: Unexpected token `-1`; expected hex digits or `]`."
         );
 
-        // Text which is no token, met in looking ahead, is reported once it is
-        // read, after anything wrong with what is before it.
+        // Text which is not a token, and is found in looking ahead, is reported
+        // only when it is read. So an error in what is before it is reported
+        // first.
         for (text, expected) in [
             ("f(a, foo@T@1e)", "test:1:6: Not an identifier: `foo@T`."),
             ("f(a, foo @1e)", "test:1:11: Invalid symbol: `@1e`."),

@@ -299,8 +299,8 @@ impl AssignState {
         }
     }
 
-    /// Sets this to what's so where the paths to it and to `other` meet, either of which may be
-    /// `done`.
+    /// Sets this to the state at the point where the path which has this state and the one which
+    /// has `other` join. Either may be `done`.
     fn merge(&mut self, other: Self) {
         if self.done {
             *self = other;

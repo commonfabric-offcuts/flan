@@ -1622,8 +1622,8 @@ mod unix {
         }
     }
 
-    /// `SIGINT`, held back for as long as this lives, but for within [`Self::select`]. So
-    /// one which arrives after a check of `SIGINT_RECEIVED` ends the wait which follows.
+    /// `SIGINT`, which is blocked for as long as this lives, except within [`Self::select`]. So one
+    /// which arrives after a check of `SIGINT_RECEIVED` ends the wait which follows.
     struct HeldSigint {
         /// The signal mask from before.
         mask: libc::sigset_t,

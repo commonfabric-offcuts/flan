@@ -237,7 +237,8 @@ fn char_from_int(value: &BigInt) -> Result<RuntimeValue, RuntimeError> {
     }
 }
 
-/// Makes the answer of `op as` to `Char`, given the `char` if the value is one.
+/// Makes the result of `op as` for the class `Char`, given the `char` if the
+/// value converts to one.
 fn as_char(
     class_name: &str,
     converted: Option<FabricChar>,
@@ -253,7 +254,7 @@ fn as_char(
     }
 }
 
-/// Returns the subject of a sentence which says what is wrong with an `int`: the number in
+/// Returns the subject of a sentence which states what is wrong with an `int`: the number in
 /// backticks, or `it` for one which doesn't fit in 64 bits. Such a number can have more than
 /// 100,000 digits, and no reader needs all of them.
 fn int_or_it(value: &BigInt) -> String {

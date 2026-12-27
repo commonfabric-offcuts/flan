@@ -119,7 +119,7 @@ pub enum FlanTokenKind {
     TemplateOpen(TemplateOpener),
     /// A doc comment (`--- ... ---`).
     DocComment(Box<DocCommentData>),
-    /// Text which is no token, met in looking ahead (see
+    /// Text which is not a token, found in looking ahead (see
     /// [`StatementLexer::peek_token`]), with its syntax error.
     Malformed(Box<SyntaxError>),
 }

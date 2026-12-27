@@ -75,7 +75,8 @@ impl PendingFailure {
         matches!(self, Self::EndedVat(_) | Self::RootFatal(_))
     }
 
-    /// Returns what the garbage collector has to be told of while this failure waits.
+    /// Returns the value, if any, which has to be kept from the garbage collector while this
+    /// failure waits.
     fn held_value(&self) -> Option<RuntimeValue> {
         match self {
             Self::Error(e) => Some(RuntimeValue::Error(e.clone())),

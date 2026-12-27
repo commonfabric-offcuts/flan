@@ -7,9 +7,9 @@ use std::process::ExitCode;
 /// `flan-cmd`'s does.
 ///
 /// * On macOS, this is the main thread, which the linker has given such a stack.
-/// * On WASM, which has no threads, the stack is what the WASM host gives. It says how much that
-///   is by the environment variable `FLAN_WASM_STACK`, in bytes; if it doesn't, it's taken to be
-///   no more than `wasmtime` gives by itself.
+/// * On WASM, which has no threads, the stack is what the WASM host gives. The host states how much
+///   that is in the environment variable `FLAN_WASM_STACK`, in bytes. If it doesn't, the stack is
+///   taken to be no more than `wasmtime` gives by default.
 /// * Elsewhere, it's a thread of its own. The main thread only waits for it, and leaves it all of
 ///   the process's signals.
 pub fn run_cli(work: fn() -> u8) -> ExitCode {

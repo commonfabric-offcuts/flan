@@ -3738,7 +3738,8 @@ const go = fn (what, n) => ({
                 ("kidDown", 511),
                 ("downAfter", 507),
                 ("read", 510),
-                // This one ends at the 4096 frames which all vats have.
+                // This one ends at the limit of 4096 frames for all vats
+                // together.
                 ("through", 475),
             ] {
                 for (n, fits) in [(most, true), (most + 1, false)] {

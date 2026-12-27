@@ -555,7 +555,7 @@ fn cluster_width(cluster: &str, raw_wtf8: Option<&[u8]>) -> usize {
         return 1;
     }
 
-    // The width by the visible characters alone: none, if there are none; two,
+    // The width from only the visible characters: none, if there are none; two,
     // if one is wide, or attaches to one before it; and otherwise one.
     let mut width = 0usize;
     let mut jamo = 0usize;

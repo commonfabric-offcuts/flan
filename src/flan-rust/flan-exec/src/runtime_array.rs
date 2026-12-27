@@ -917,8 +917,8 @@ mod tests {
 
     #[test]
     fn makes_every_short_array_out_of_others() {
-        // Each slot stands for a run of them. By the length of a run, what two or three make
-        // is one piece or isn't.
+        // Each slot stands for a run of them. Whether two or three of the slots are put into one
+        // piece depends on the length of the runs.
         let kinds = [Slot::Hole, Slot::Data(1), Slot::Object(1)];
         for run in [1, MAX_PIECE / 2] {
             let mut all = Vec::new();
@@ -1064,8 +1064,8 @@ mod tests {
 
     #[test]
     fn what_two_arrays_share_at_different_places_is_not_passed_over() {
-        // The elements of each are the same, but for where the hole among them is. The arrays
-        // are of data alone in one case.
+        // The arrays of each case differ only in where the hole is. In one case, the arrays are all
+        // data.
         let cases = [
             (Slot::Data(1), Slot::Data(2)),
             (Slot::Data(1), Slot::Object(2)),

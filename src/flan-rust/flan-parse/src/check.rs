@@ -389,8 +389,8 @@ impl<V: Copy> UndoScopeMap<V> {
 
 /// Pushes child expressions of non-scoping compound [`CoreExpr`] onto `stack`
 /// in reverse order so popping visits them left-to-right. The guard of a
-/// `GuardCheck` is a name, and no [`CoreExpr`], so a walk which has to do with
-/// names sees to it first.
+/// `GuardCheck` is a name, and not a [`CoreExpr`], so this leaves it out, and a
+/// walk which handles names has to visit it before calling this.
 pub(crate) fn push_core_expr_children<'a, T>(
     expr: &'a CoreExpr,
     stack: &mut Vec<T>,
@@ -1260,7 +1260,7 @@ fn check_core_unreachable(program: &CoreProgram, source: &str) -> Result<(), Cor
 }
 
 /// Gets the text of a `return` or a `break` which has no value because a line break ended it, if a
-/// statement is one, but for the spelling of a name.
+/// statement is one. (A name in it may be written in another way than in the source.)
 fn line_ended_escape_of(statement: &CoreExpr, source: &str) -> Option<String> {
     let CoreExpr::Call(call) = statement else {
         return None;
@@ -1269,8 +1269,8 @@ fn line_ended_escape_of(statement: &CoreExpr, source: &str) -> Option<String> {
         return None;
     };
     let span = call.span.as_ref()?;
-    // One with a value goes on past the words which say what it leaves, as does a call of `break`
-    // which the program writes out.
+    // One with a value is longer than the words which name what it exits. So is a call of `break`
+    // which the program writes out as a call.
     let words = target.span.as_ref()?;
     if (words.start, words.length) != (span.start, span.length) {
         return None;
@@ -1318,18 +1318,18 @@ fn is_at_line_end(text: impl Iterator<Item = char>) -> bool {
 struct PlainVoid<'a> {
     /// What the value is for.
     use_desc: &'static str,
-    /// What follows the rest of the message, to say what to write instead.
+    /// What follows the rest of the message, to state what to write instead.
     hint: Cow<'static, str>,
     span: &'a Span,
 }
 
-/// What [`check_core_plain_voids`] has found, and what it knows of what it has yet to visit.
+/// What [`check_core_plain_voids`] has found, and what it has noted about what it has yet to visit.
 #[derive(Default)]
 struct PlainVoids<'a> {
     /// The first in the text of what's been found.
     first: Option<PlainVoid<'a>>,
-    /// The calls which make the records of templates' holes, whose values are for the interpolator
-    /// to judge.
+    /// The calls which make the records of templates' holes. The interpolator checks the values of
+    /// those, and this doesn't.
     holes: HashSet<*const CoreCall>,
 }
 
