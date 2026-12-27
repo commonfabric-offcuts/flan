@@ -1,6 +1,6 @@
 import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
-  Call, ClassChecks, FlanAst, FreeVariables, IgnoredResults, Import,
+  Call, ClassChecks, Completion, FlanAst, FreeVariables, IgnoredResults, Import,
   LoopBreaks, OwnDeclarationUses, PlainVoids, Program, UniversalPrelude,
   UnusedBindings, VarDef, VarRef
 } from '@this/flan-ast';
@@ -627,16 +627,15 @@ export class FlanParser {
 
   /**
    * Finishes the root of a parse: checks that every unnamed `break` and
-   * `continue` in it has a loop in its function to refer to (see
-   * `LoopBreaks`), that no stated result in it goes nowhere (see
-   * `IgnoredResults`), that no `void` in it is written where a value is
-   * required (see `PlainVoids`), that its classes keep their rules (see
-   * `ClassChecks`), that no declaration in it uses its own name in its
-   * expression (see `OwnDeclarationUses`), and that every binding in it is
-   * used, or marked `unused` and not used (see `UnusedBindings`), each a
-   * syntax error located where the problem is; and
-   * gives it the source's path, if there is one, which the nodes inside it
-   * inherit.
+   * `continue` in it has a loop in its function to refer to (see `LoopBreaks`),
+   * that no statement in it is unreachable (see `Completion`), that no stated
+   * result in it goes nowhere (see `IgnoredResults`), that no `void` in it is
+   * written where a value is required (see `PlainVoids`), that its classes keep
+   * their rules (see `ClassChecks`), that no declaration in it uses its own
+   * name in its expression (see `OwnDeclarationUses`), and that every binding
+   * in it is used, or marked `unused` and not used (see `UnusedBindings`), each
+   * a syntax error located where the problem is; and gives it the source's
+   * path, if there is one, which the nodes inside it inherit.
    *
    * @template {ParseRoot} T
    * @param {LanguageParser} parser The parser which made it.
@@ -665,6 +664,13 @@ export class FlanParser {
     if (loopProblem !== null) {
       throw FlanSyntaxError.loopBreak(LoopBreaks.messageOf(loopProblem),
         locationOf(loopProblem.span));
+    }
+
+    const unreachable =
+      new Completion(/** @type {*} */ (root)).firstUnreachable();
+
+    if (unreachable !== null) {
+      throw FlanSyntaxError.unreachableStatement(locationOf(unreachable.span));
     }
 
     const found = IgnoredResults.firstOf(/** @type {*} */ (root));

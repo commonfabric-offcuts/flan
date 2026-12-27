@@ -1,0 +1,13 @@
+// After a `try` whose body and `catch` do not.
+
+fn f(x) {
+  try {
+    return x.y
+  } catch {
+    return 1
+  }
+
+  return 3
+}
+
+=> f(true)

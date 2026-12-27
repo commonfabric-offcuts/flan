@@ -1,0 +1,85 @@
+// Statements after others which look as if they never complete normally, but which
+// are not looked at that closely, or which do.
+
+fn afterIfTrue(x) {
+  // This leaves a way to turn off the rest of a function.
+  if (true) { return x }
+  return 1
+}
+
+fn neverRun(x) {
+  if (false) { x.class }
+  while (false) { x.class }
+  return x
+}
+
+fn afterOneArm(x) {
+  if (x) { return 1 }
+  if (x) { 2 } else { return 3 }
+  return 4
+}
+
+fn afterTest(x) {
+  // Only the word `true` is known to be so.
+  while (1 == 1) { if (x) { break } else { return 5 } }
+  return 6
+}
+
+fn afterBreak(given) {
+  let x = given
+
+  while (true) { if (x) { break }; x = true }
+  block k { break k }
+  block k { while (true) { break k } }
+  return 7
+}
+
+fn afterTry(x) {
+  try { return x.nothing() } catch { x.class }
+  try { x.class } catch { return 8 }
+  block k { try { break k } finally { x.class } }
+  return 9
+}
+
+fn inExpression(x) {
+  [1].forEach(fn (-, y) { if (x) { return }; return y })
+  const y = x ? 10 : (return 11)
+  const z = [if (x) { => y } else { return 12 }]
+
+  return z
+}
+
+fn heldBreaker(x) {
+  let ?later
+
+  block k {
+    try {
+      later = breaker k
+      if (!x) { throw #a@1(1) }
+    } catch {
+      return 13
+    }
+
+    later.break()
+  }
+
+  return 14
+}
+
+// A function which ends its caller, by a call which nothing is known of.
+fn stopper(x) {
+  fn stop() { #ident("break return").break(15) }
+
+  if (!x) { return 16 }
+  stop()
+  return 17
+}
+
+const functions = [
+  afterIfTrue, neverRun, afterOneArm, afterTest, afterBreak, afterTry,
+  inExpression, heldBreaker, stopper
+]
+
+[true, false].forEach(fn (-, x) {
+  stdout.printStr(`${functions.map(fn (-, f) => f(x))}\n`)
+})

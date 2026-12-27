@@ -1,6 +1,6 @@
 import { debug } from core:dataFormats
 
 (fn () {
-  return
+  if (true) { return }
   debug.write(stdout, @unreached)
 })() ?? debug.write(stdout, @none)

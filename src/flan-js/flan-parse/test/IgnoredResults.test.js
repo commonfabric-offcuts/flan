@@ -73,7 +73,7 @@ describe('a stated result which is used is not an error', () => {
     ${'an `if` as an argument'}                   | ${() => program('f(if (c) { => 1 })\n=> 3')}
     ${'a named block as a result'}                | ${() => program('=> block k { break k 1 }')}
     ${'a `while` as a result'}                    | ${() => program('=> while (c) { break 1 }')}
-    ${'a valueless `break` and `continue`'}       | ${() => program('while (c) { continue; break }\n=> 3')}
+    ${'a valueless `break` and `continue`'}       | ${() => program('while (c) { if (c) { continue }; break }\n=> 3')}
     ${'`break k`'}                                | ${() => program('block k { break k }\n=> 3')}
     ${'a `return` in an `if` statement'}          | ${() => program('fn f() { if (c) { return 1 }; return 2 }\n=> f()')}
     ${'a top-level program\'s statements'}        | ${() => topLevel('if (c) { => 1 }\nblock k { break k 2 }\nwhile (c) { break 3 }')}

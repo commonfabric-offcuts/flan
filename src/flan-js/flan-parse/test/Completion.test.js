@@ -1,5 +1,6 @@
+import { FabricBoolean } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { Completion } from '@this/flan-ast';
+import { Block, Completion, Literal, Throw } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -12,11 +13,11 @@ import { FlanParser } from '@this/flan-parse';
  */
 function parse(text) {
   const root = /** @type {*} */ (FlanParser.parseExpression(
-    `fn (a) { block outer { ${text} }; if (a) { return } }`));
+    `fn (a) { if (a) { return }; block outer { ${text} } }`));
 
   return {
     completion: new Completion(root),
-    statements: root.expr.result.statements[0].statements
+    statements: root.expr.result.statements[1].statements
   };
 }
 
@@ -38,13 +39,13 @@ describe('canComplete()', () => {
     ${'if (a) { return } else if (a) { return }'}         | ${true}
     ${'if (throw a) { 1 }'}                               | ${true}
     ${'{ 1; return }'}                                    | ${false}
-    ${'{ return; 1 }'}                                    | ${false}
     ${'{ 1 }'}                                            | ${true}
     ${'block k { return }'}                               | ${false}
     ${'block k { break k }'}                              | ${true}
     ${'block k { if (a) { break k }; return }'}           | ${true}
     ${'block k { break outer }'}                          | ${false}
-    ${'block k { block k2 { break k }; 1 }'}              | ${true}
+    ${'block k { block k2 { break k } }'}                 | ${true}
+    ${'block k { block k2 { if (a) { break k } }; return }'} | ${true}
     ${'block k { fn () { break k }; return }'}            | ${true}
     ${'block k { a(breaker k); return }'}                 | ${true}
     ${'block k { a(if (a) { break k }); return }'}        | ${true}
@@ -112,6 +113,51 @@ describe('canEscapeTo()', () => {
       expect(completion.canEscapeTo(statements[0], 'break return'))
         .toBe(expected);
     });
+});
+
+describe('firstUnreachable()', () => {
+  test('returns `null` where there is none', () => {
+    expect(parse('if (a) { return }; 1').completion.firstUnreachable())
+      .toBeNull();
+  });
+
+  // The parser has a syntax error for one, so a tree which has one comes only
+  // from its parts.
+  test('returns the first in the order of the text', () => {
+    const at    = (start) => ({ start, length: 1 });
+    const lit   = (start) => Literal.of(FabricBoolean.TRUE, at(start));
+    const stop  = (start) => Throw.of(lit(start), null, at(start));
+    const first = lit(3);
+    const inner = Block.of([stop(2), first, lit(4)], null, at(1));
+
+    expect(new Completion(Block.of([inner, lit(5)], lit(6), at(0)))
+      .firstUnreachable()).toBe(first);
+    expect(new Completion(Block.of([stop(1)], first, at(0)))
+      .firstUnreachable()).toBe(first);
+    expect(new Completion(Block.of([stop(1)], null, at(0)))
+      .firstUnreachable()).toBeNull();
+  });
+
+  test.each`
+    text                                   | column
+    ${'return; a'}                         | ${9}
+    ${'return; unused const b = 1'}        | ${16}
+    ${'return; fn b() => 1; b()'}          | ${9}
+    ${'let b = 1; return; b = 2'}          | ${20}
+    ${'return; => ?a'}                     | ${13}
+    ${'a; { a; return a; a.b }'}           | ${19}
+    ${'while (true) { a }; a'}             | ${21}
+    ${'a(fn () { return; a }); return; a'} | ${19}
+  `('the parser reports it: $text', ({ text, column }) => {
+    expect(() => FlanParser.parseExpression(`fn () {\n${text} }`))
+      .toThrow(`2:${column}: Unreachable statement: the statement before it `
+        + 'cannot complete normally.');
+  });
+
+  test('the parser reports it at the top level of a module', () => {
+    expect(() => FlanParser.parseModule('throw #a@1(1)\nexport const x = 1'))
+      .toThrow('2:8: Unreachable statement: ');
+  });
 });
 
 test('needs a node', () => {

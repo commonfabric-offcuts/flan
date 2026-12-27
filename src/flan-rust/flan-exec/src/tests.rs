@@ -3403,7 +3403,7 @@ fn escape_with_no_value_leaves_results_which_need_one() {
         "=> (block k { => try { => (break k) } catch { => 1 } }) ?? @none",
         "=> (block k { => try { => { break k } } catch { => 1 } }) ?? @none",
         "=> (block k { => try { => (break k ?void) } catch { => 1 } }) ?? @none",
-        "=> (block k { => try { (break k); => 1 } catch { => 1 } }) ?? @none",
+        "=> (block k { => try { if (true) { (break k) }; => 1 } catch { => 1 } }) ?? @none",
         "=> (while (true) { [1, (break)] }) ?? @none",
         "fn f() { => try { => (return) } catch { => 1 } }; => f() ?? @none",
         "fn f() { => { => [1, (return)] } }; => f() ?? @none",

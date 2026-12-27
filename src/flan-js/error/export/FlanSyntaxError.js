@@ -663,6 +663,19 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A statement which can never run, since one before it in its block cannot
+   * complete normally, as the AST analysis `Completion` finds it.
+   *
+   * @param {object} location Where the statement is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static unreachableStatement(location) {
+    return new FlanSyntaxError(
+      'Unreachable statement: the statement before it cannot complete '
+      + 'normally.', location);
+  }
+
+  /**
    * The word `void` where a value is required, as the AST analysis
    * `PlainVoids` finds it (which composes the message, by what the value is
    * for; see the manual's errors page).

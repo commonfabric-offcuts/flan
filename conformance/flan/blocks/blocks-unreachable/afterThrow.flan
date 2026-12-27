@@ -1,0 +1,4 @@
+// At the top level of a program, after a `throw`.
+
+throw #a@1(1)
+stdout.printStr("unreachable\n")

@@ -1,0 +1,198 @@
+#
+# A statement is unreachable if one before it in its block cannot complete
+# normally. That is a syntax error, located at the statement, and none of the
+# program runs.
+#
+
+$ flan afterReturn.flan
+--
+stderr:
+afterReturn.flan:5:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan valueOnNextLine.flan
+--
+stderr:
+valueOnNextLine.flan:6:5: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan definition.flan
+--
+stderr:
+definition.flan:7:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan variable.flan
+--
+stderr:
+variable.flan:7:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterBreak.flan
+--
+stderr:
+afterBreak.flan:7:24: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterContinue.flan
+--
+stderr:
+afterContinue.flan:8:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterNamedBreak.flan
+--
+stderr:
+afterNamedBreak.flan:8:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterThrow.flan
+--
+stderr:
+afterThrow.flan:4:1: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan result.flan
+--
+stderr:
+result.flan:5:6: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterIf.flan
+--
+stderr:
+afterIf.flan:12:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterConditional.flan
+--
+stderr:
+afterConditional.flan:5:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterBlock.flan
+--
+stderr:
+afterBlock.flan:5:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterWhile.flan
+--
+stderr:
+afterWhile.flan:11:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterTry.flan
+--
+stderr:
+afterTry.flan:10:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan afterFinally.flan
+--
+stderr:
+afterFinally.flan:10:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan stoppedBreak.flan
+--
+stderr:
+stoppedBreak.flan:12:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan inClass.flan
+--
+stderr:
+inClass.flan:6:5: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan inArgument.flan
+--
+stderr:
+inArgument.flan:5:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan firstOfTwo.flan
+--
+stderr:
+firstOfTwo.flan:7:5: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan beforeOthers.flan
+--
+stderr:
+beforeOthers.flan:11:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan loopBreakFirst.flan
+--
+stderr:
+loopBreakFirst.flan:5:3: Cannot use `break` outside a loop.
+--
+exit 1
+
+#
+# What is not looked at that closely, or can complete normally.
+#
+
+$ flan reachable.flan
+[true,true,1,6,7,9,[10],14,15]
+[false,false,3,5,7,9,11,13,16]
+--
+
+#
+# The statements of a top-level program, and those of one within its statements.
+#
+
+$ fvi --no-read '1; throw #a@1(1); 2'
+--
+stderr:
+(program):1:19: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 2
+
+$ fvi --no-read 'const x = 1; if (x == 1) { throw #a@1(1) } else { throw #a@1(2) }; const y = 2'
+--
+stderr:
+(program):1:68: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 2
+
+$ fvi --no-read '1; { throw #a@1(1); 2 }; 3'
+--
+stderr:
+(program):1:21: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'try { throw #a@1(1) } catch { 1 }; 2'
+2
+--
+
+#
+# An unreachable statement in an AST given as data is no error. It never runs.
+#
+
+$ flan unreachable.fval1
+reached
+--

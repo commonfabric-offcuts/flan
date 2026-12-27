@@ -1,0 +1,13 @@
+// After a `try` whose `finally` does not, whatever its body does.
+
+fn f(x) {
+  try {
+    x.class
+  } finally {
+    return 1
+  }
+
+  return 3
+}
+
+=> f(true)

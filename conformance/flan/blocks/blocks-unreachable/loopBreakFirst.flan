@@ -1,0 +1,8 @@
+// But for a `break` with no loop around it.
+
+fn f(x) {
+  return x
+  break
+}
+
+=> f(true)

@@ -1,0 +1,8 @@
+// After a block which does not.
+
+fn f(x) {
+  { x.class; return x }
+  return 3
+}
+
+=> f(true)

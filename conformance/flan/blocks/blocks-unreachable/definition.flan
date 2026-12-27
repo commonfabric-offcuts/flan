@@ -1,0 +1,10 @@
+// A definition is a statement too, though a function is one which JavaScript would
+// have made before the `return`.
+
+fn f() {
+  return g()
+
+  fn g() => 1
+}
+
+=> f()

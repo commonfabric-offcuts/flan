@@ -197,13 +197,15 @@ describe('while', () => {
 
   test('`break` and `continue` are calls of `break` on the breakers', () => {
     const node = FlanParser.parseExpression(
-      'while (c) { continue; break 2 }');
+      'while (c) { if (c) { continue } else { break 2 } }');
     const body = /** @type {Block} */ (
       /** @type {If} */ (/** @type {Block} */ (
         /** @type {Loop} */ (/** @type {Block} */ (node).statements[0]).expr)
         .statements[0])
         .then);
-    const [cont, brk] = /** @type {Array<Call>} */ (body.statements);
+    const inner = /** @type {*} */ (body.statements[0]);
+    const cont  = /** @type {Call} */ (inner.then.statements[0]);
+    const brk   = /** @type {Call} */ (inner.else.statements[0]);
 
     expect(/** @type {VarRef} */ (cont.target).name).toBe('break continue');
     expect(cont.args).toEqual([]);
@@ -249,7 +251,7 @@ describe('while', () => {
     const { printed, sink } = makeSink();
 
     run('block done { while (true) { stdout.printStr("x"); '
-      + 'break done; continue } }', sink);
+      + 'if (true) { break done }; continue } }', sink);
     expect(printed).toEqual(['x']);
   });
 
@@ -294,7 +296,9 @@ describe('while', () => {
   });
 
   test('a line break after `break` ends it, with `void`', () => {
-    expect(run('while (true) {\n  break\n  5\n}')).toBe(null);
+    expect(run('while (true) {\n  break\n}')).toBe(null);
+    expect(() => run('while (true) {\n  break\n  5\n}'))
+      .toThrow('3:3: Unreachable statement: ');
   });
 
   test('a `while` is an operand only in parentheses', () => {

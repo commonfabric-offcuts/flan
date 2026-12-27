@@ -1,0 +1,8 @@
+// A statement after a `return`.
+
+fn f(x) {
+  return x
+  x.class
+}
+
+=> f(1)

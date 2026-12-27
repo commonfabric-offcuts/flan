@@ -255,8 +255,10 @@ describe('a block with a breaker', () => {
       expect(valueCount('block k { break k if (true) { => 1 } }'))
         .toBe(1);
       expect(valueCount('block k { break k void ?? 1 }')).toBe(1);
-      expect(valueCount('block k { break k; 1 }')).toBe(0);
-      expect(valueCount('block k {\n  break k\n  1\n}')).toBe(0);
+      expect(valueCount('block k { break k; }')).toBe(0);
+      expect(valueCount('block k {\n  break k\n}')).toBe(0);
+      expect(() => valueCount('block k {\n  break k\n  1\n}'))
+        .toThrow('3:3: Unreachable statement: ');
     });
 
     test('`escape` and `escaper` are not reserved; `breaker` is', () => {
@@ -306,8 +308,8 @@ describe('a block with a breaker', () => {
     });
 
     test('produces the escaped value, or `void`', () => {
-      expect(run('block k { break k 2; => 3 }')).toBe(2n);
-      expect(run('block k { break k; => ?3 }')).toBeNull();
+      expect(run('block k { if (true) { break k 2 }; => 3 }')).toBe(2n);
+      expect(run('block k { if (true) { break k }; => ?3 }')).toBeNull();
     });
 
     test('breaks from nested forms and to an outer block', () => {

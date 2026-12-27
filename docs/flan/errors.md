@@ -334,8 +334,9 @@ Four kinds of errors come later than that:
   key.
 * What is checked of a whole program: for instance, that each name used is
   bound, that each name declared is used, that a `break` has a loop around it,
-  and most of the rules of a [class](./classes.md#errors)'s members and
-  variables, and that the word `void` is not where a value is required. These
+  that no statement is [unreachable](./blocks.md#unreachable-statements), most
+  of the rules of a [class](./classes.md#errors)'s members and variables, and
+  that the word `void` is not where a value is required. These
   are looked for once the program has no other syntax error.
 
 ### `Expected` and `Unexpected token`

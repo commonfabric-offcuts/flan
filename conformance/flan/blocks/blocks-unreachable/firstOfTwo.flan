@@ -1,0 +1,13 @@
+// Of several, the first in the text is the one reported: here, the one in the
+// block before the other.
+
+fn f(x) {
+  {
+    return x
+    x.class
+  }
+
+  return 3
+}
+
+=> f(true)

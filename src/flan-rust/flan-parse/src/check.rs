@@ -16,6 +16,7 @@ use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span, is_identifier, position_of};
 
 use crate::class_checks::check_core_classes;
+use crate::completion::Completion;
 use crate::lexer::{FlanTokenKind, StatementLexer};
 use crate::parser::{ParseError, reference_text_of};
 
@@ -168,6 +169,7 @@ pub fn check_core_syntax(
         Ok(())
     };
     if let Err(problem) = check_core_loop_breaks(program)
+        .and_then(|()| check_core_unreachable(program))
         .and_then(|()| check_core_ignored_results(program))
         .and_then(|()| check_core_plain_voids(program))
         .and_then(|()| deferred_problem(&program.deferred_class_problem))
@@ -1235,6 +1237,19 @@ fn check_core_ignored_results_impl(
         }
     }
     Ok(())
+}
+
+/// Checks that no statement is unreachable (see [`Completion`]). This is only for a program which
+/// was parsed from text.
+fn check_core_unreachable(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+    match Completion::of(program).first_unreachable() {
+        None => Ok(()),
+        Some(span) => Err(make_problem(
+            "Unreachable statement: the statement before it cannot complete normally.",
+            Some(span),
+            None,
+        )),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -3870,6 +3885,11 @@ export class Box {
                 "=> 1",
                 ParseMode::Module,
                 "Cannot use a `=>` statement at a module's top level: a module gives what it exports.",
+            ),
+            (
+                "throw #a@1(1)\nexport const x = 1",
+                ParseMode::Module,
+                "mod.flan:2:8: Unreachable statement: ",
             ),
         ] {
             let err = check_mode(src, mode).unwrap_err().to_string();

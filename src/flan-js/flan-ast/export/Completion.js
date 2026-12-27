@@ -3,6 +3,8 @@ import { FlanArgError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
+import { Call } from '#x/Call';
+import { Function as FunctionNode } from '#x/Function';
 import { Loop } from '#x/Loop';
 
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
@@ -51,6 +53,10 @@ import { Loop } from '#x/Loop';
  * variable with a breaker's name (by `#ident(...)`), and a call of `break` on
  * that may do anything, so a name which any declaration in the tree has, or
  * which no block in it binds, is not taken as a breaker's.
+ *
+ * In the tree of a top-level program, each statement which is an expression is
+ * the argument of a call which emits its value. This treats such a call as the
+ * statement itself.
  */
 export class Completion {
   /** @type {FlanNode} The tree's root. */
@@ -61,6 +67,12 @@ export class Completion {
    * or `null` before they are needed.
    */
   #breakers = null;
+
+  /**
+   * @type {?FlanNode} The first in the text of the unreachable statements found
+   * so far, or `null` for none.
+   */
+  #unreachable = null;
 
   /**
    * Constructs an instance.
@@ -101,7 +113,11 @@ export class Completion {
       }
 
       case 'call': {
-        return !this.#isEscape(node);
+        const emitted = Completion.#emittedOf(node);
+
+        return (emitted === null)
+          ? !this.#isEscape(node)
+          : this.canComplete(emitted);
       }
 
       case 'throw': {
@@ -124,6 +140,21 @@ export class Completion {
    */
   canEscapeTo(node, breakerName) {
     return this.#endingOf(node).escapes.has(breakerName);
+  }
+
+  /**
+   * Finds the first unreachable statement in the text which the tree was parsed
+   * from. A statement is unreachable if one before it in its block cannot
+   * complete normally. A block's result counts as one of its statements.
+   *
+   * @returns {?FlanNode} The statement's node, or `null` if there is none. For
+   *   a definition, this is the block which it begins.
+   */
+  firstUnreachable() {
+    this.#unreachable = null;
+    this.#endingOf(this.#root);
+
+    return this.#unreachable;
   }
 
   /**
@@ -174,7 +205,11 @@ export class Completion {
       }
 
       case 'call': {
-        if (this.#isEscape(node)) {
+        const emitted = Completion.#emittedOf(node);
+
+        if (emitted !== null) {
+          return add(emitted);
+        } else if (this.#isEscape(node)) {
           add(node.message);
           escapes.add(node.target.name);
           return false;
@@ -189,7 +224,18 @@ export class Completion {
         // Its code runs later, if it does.
         const later = new Set();
 
-        this.#addParts(node, later, later);
+        if (node.kind === 'class') {
+          this.#addParts(node, later, later);
+        } else {
+          const guards = node.args.map((/** @type {*} */ a) => a.guard);
+
+          for (const part of [...guards, node.resultGuardRef, node.expr]) {
+            if (part !== null) {
+              this.#addEscapes(part, later, later);
+            }
+          }
+        }
+
         Completion.#addAll(escapes, later);
         Completion.#addAll(held, later);
         return true;
@@ -263,6 +309,7 @@ export class Completion {
 
   /**
    * Does what {@link #addEscapes} does, for a block, as if it had no breaker.
+   * Also notes the block's first unreachable statement, if it has one.
    *
    * @param {Block} block The block.
    * @param {Set<string>} escapes What can be escaped to, added to.
@@ -271,6 +318,7 @@ export class Completion {
    */
   #addBlock(block, escapes, held) {
     const { funcs, result, statements, vars } = block;
+    const all       = (result === null) ? statements : [...statements, result];
     let   completes = true;
 
     for (const part of [...vars.flatMap((v) => [v.guard, v.expr]), ...funcs]) {
@@ -279,17 +327,22 @@ export class Completion {
       }
     }
 
-    for (const part of statements) {
+    for (const part of all) {
+      if (!completes) {
+        this.#noteUnreachable(part);
+      }
+
       completes = this.#addEscapes(part, escapes, held) && completes;
     }
 
-    return ((result === null) || this.#addEscapes(result, escapes, held))
-      && completes;
+    return completes;
   }
 
   /**
    * Adds what the parts of a node can escape to and hold on to (see
-   * {@link #addEscapes}).
+   * {@link #addEscapes}). This is one walk through all of the parts which need
+   * nothing more than that, so that it uses no more of the stack than any other
+   * walk does.
    *
    * @param {FlanNode} node The node.
    * @param {Set<string>} escapes What can be escaped to, added to.
@@ -297,7 +350,12 @@ export class Completion {
    */
   #addParts(node, escapes, held) {
     AstWalk.firstOf(node, null, null, null, (part) => {
-      if (part === node) {
+      const isPlain = (part === node)
+        || ((part.kind === 'call')
+          ? ((Completion.#emittedOf(part) === null) && !this.#isEscape(part))
+          : !Completion.#KINDS_WITH_RULES.has(part.kind));
+
+      if (isPlain) {
         return null;
       }
 
@@ -319,6 +377,20 @@ export class Completion {
   }
 
   /**
+   * Notes an unreachable statement, if it comes before any other found.
+   *
+   * @param {*} node The statement.
+   */
+  #noteUnreachable(node) {
+    const start = node.span?.start ?? null;
+    const first = /** @type {*} */ (this.#unreachable);
+
+    if ((start !== null) && ((first === null) || (start < first.span.start))) {
+      this.#unreachable = node;
+    }
+  }
+
+  /**
    * Indicates whether a name is a breaker's everywhere in the tree.
    *
    * @param {string} name The name.
@@ -337,6 +409,15 @@ export class Completion {
   //
   // Static members
   //
+
+  /**
+   * @type {ReadonlySet<string>} The kinds of nodes, other than calls, which
+   * {@link #addEscapes} does more with than to add what their parts can escape
+   * to, whatever they are in.
+   */
+  static #KINDS_WITH_RULES = new Set([
+    'block', 'class', 'function', 'if', 'loop', 'try', 'varRef'
+  ]);
 
   /** @type {string} What the name of each breaker begins with. */
   static #BREAKER_PREFIX = Block.breakerNameOf('');
@@ -423,6 +504,30 @@ export class Completion {
     }
 
     return bound;
+  }
+
+  /**
+   * Gets the statement whose value a call emits, if the call is one which the
+   * parser makes of a statement of a top-level program: a call of the program's
+   * emit function, whose optional argument is the statement.
+   *
+   * @param {*} call The call.
+   * @returns {?FlanNode} The statement, or `null` if it is any other call.
+   */
+  static #emittedOf(call) {
+    if ((call.target.kind !== 'varRef')
+        || (call.target.name !== FunctionNode.EMIT_NAME)
+        || (call.name !== Call.CALL_METHOD) || (call.args !== null)) {
+      return null;
+    }
+
+    // The arguments are an array which is made of the statement's value, by a
+    // block which declares a variable with that value.
+    const block = call.message.args?.[1];
+
+    return ((block?.kind === 'block') && (block.vars.length === 1))
+      ? block.vars[0].expr
+      : null;
   }
 
   /**

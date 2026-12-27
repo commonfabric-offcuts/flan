@@ -1,0 +1,11 @@
+// So is that of a variable, wherever the first use of it is.
+
+fn f() {
+  return 1
+
+  // The error is at the `const`.
+  const x = 2
+  return x
+}
+
+=> f()

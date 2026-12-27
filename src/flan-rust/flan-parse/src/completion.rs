@@ -6,13 +6,14 @@ use std::collections::HashSet;
 
 use flan_ast::core_ast::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
-    CoreFunction, CoreIf, CoreLoop, CoreTry, CoreVarRef,
+    CoreFunction, CoreIf, CoreLoop, CoreProgram, CoreTry, CoreVarRef,
 };
 use flan_data_model::Value;
-use flan_util::FlanStringAtom;
+use flan_util::{FlanStringAtom, Span};
 
 use crate::check::push_core_expr_children;
 use crate::class_checks::call_method_name_of;
+use crate::vat_mains::EMIT_NAME;
 
 /// What the name of each breaker begins with.
 const BREAKER_PREFIX: &str = "break ";
@@ -52,6 +53,15 @@ impl Escapes {
     }
 }
 
+/// How the evaluation of something may end.
+struct Ending<'a> {
+    /// Whether it can complete normally.
+    completes: bool,
+    escapes: Escapes,
+    /// Where the first in the text of the unreachable statements in it is, if it has any.
+    unreachable: Option<&'a Span>,
+}
+
 /// A step of [`Completion::ending_of`]. Those which "give" put whether something can complete
 /// normally on the stack of such results; the others leave it as it was.
 enum Work<'a> {
@@ -67,8 +77,11 @@ enum Work<'a> {
     Drop,
     /// Gives a fixed result.
     Give(bool),
-    /// Takes as many results, and gives whether all are `true`.
-    All(usize),
+    /// Notes a statement with the given span as unreachable, if the result before it in its block,
+    /// which is left as it was, is `false`.
+    Reach(Option<&'a Span>),
+    /// Takes two results, and gives whether both are `true`.
+    Both,
     /// Takes two results, and gives whether either is `true`.
     Either,
     /// Ends the block which binds a breaker. Takes its result, and gives another.
@@ -105,23 +118,39 @@ impl<'a> Completion<'a> {
         }
     }
 
+    /// Makes the analysis of a program's tree.
+    pub(crate) fn of(program: &'a CoreProgram) -> Self {
+        let imported = program.imports.iter().flat_map(|i| &i.bindings);
+        Self::new(&program.body, imported.map(|b| &b.name).collect())
+    }
+
     /// Whether a statement can complete normally.
     pub(crate) fn can_complete(&self, statement: &CoreExpr) -> bool {
         match statement {
             CoreExpr::Block(_) | CoreExpr::If(_) | CoreExpr::Loop(_) | CoreExpr::Try(_) => {
-                self.ending_of(vec![Work::Expr(statement)]).0
+                self.ending_of(vec![Work::Expr(statement)]).completes
             }
-            CoreExpr::Call(c) => self.escape_of(c).is_none(),
+            CoreExpr::Call(c) => match emitted_of(c) {
+                None => self.escape_of(c).is_none(),
+                Some(emitted) => self.can_complete(emitted),
+            },
             CoreExpr::Throw(_) => false,
             _ => true,
         }
+    }
+
+    /// Where the first unreachable statement is in the text which the tree was parsed from, if there
+    /// is one: a statement after one in its block which can't complete normally. A block's result
+    /// counts as one of its statements.
+    pub(crate) fn first_unreachable(&self) -> Option<&'a Span> {
+        self.ending_of(vec![Work::Expr(self.root)]).unreachable
     }
 
     /// Whether something in an expression can escape to the end of the block around it which binds
     /// a breaker.
     pub(crate) fn can_escape_to(&self, expr: &CoreExpr, breaker_name: &FlanStringAtom) -> bool {
         self.ending_of(vec![Work::Expr(expr)])
-            .1
+            .escapes
             .to
             .contains(breaker_name)
     }
@@ -138,7 +167,7 @@ impl<'a> Completion<'a> {
             CoreBlockDef::Function(f) => Work::Function(f),
         };
         self.ending_of(vec![Work::Give(true), work])
-            .1
+            .escapes
             .to
             .contains(breaker_name)
     }
@@ -166,9 +195,9 @@ impl<'a> Completion<'a> {
                 .contains(name)
     }
 
-    /// How what the given steps visit may end: whether it can complete normally, which the steps
-    /// give, and what it can escape to.
-    fn ending_of(&self, mut stack: Vec<Work<'_>>) -> (bool, Escapes) {
+    /// How what the given steps visit may end. The steps give whether it can complete normally.
+    fn ending_of<'b>(&self, mut stack: Vec<Work<'b>>) -> Ending<'b> {
+        let mut unreachable: Option<&'b Span> = None;
         let mut results: Vec<bool> = Vec::new();
         // What each of the parts being visited, one within another, can escape to.
         let mut found: Vec<Escapes> = vec![Escapes::default()];
@@ -195,9 +224,19 @@ impl<'a> Completion<'a> {
                     results.pop();
                 }
                 Work::Give(result) => results.push(result),
-                Work::All(count) => {
-                    let all = results.drain(results.len() - count..).all(|r| r);
-                    results.push(all);
+                Work::Reach(span) => {
+                    let start = span.and_then(|s| s.start);
+                    if results.last() == Some(&false)
+                        && start.is_some()
+                        && unreachable.is_none_or(|first| start < first.start)
+                    {
+                        unreachable = span;
+                    }
+                }
+                Work::Both => {
+                    let second = take(&mut results);
+                    let first = take(&mut results);
+                    results.push(first && second);
                 }
                 Work::Either => {
                     let second = take(&mut results);
@@ -242,7 +281,11 @@ impl<'a> Completion<'a> {
             }
         }
 
-        (take(&mut results), end_part(&mut found))
+        Ending {
+            completes: take(&mut results),
+            escapes: end_part(&mut found),
+            unreachable,
+        }
     }
 
     /// Takes the steps for an expression, which end by giving its result.
@@ -256,7 +299,9 @@ impl<'a> Completion<'a> {
                 push_block(b, stack);
             }
             CoreExpr::Call(c) => {
-                if let Some(name) = self.escape_of(c) {
+                if let Some(emitted) = emitted_of(c) {
+                    stack.push(Work::Expr(emitted));
+                } else if let Some(name) = self.escape_of(c) {
                     top(found).to.insert(name.clone());
                     stack.push(Work::Give(false));
                     stack.push(Work::Part(&c.message));
@@ -355,21 +400,26 @@ fn end_part(found: &mut Vec<Escapes>) -> Escapes {
 /// Pushes the steps for what's in a block, which give whether all of its statements can complete
 /// normally.
 fn push_block<'b>(b: &'b CoreBlock, stack: &mut Vec<Work<'b>>) {
-    stack.push(Work::All(
-        b.statements.len() + usize::from(b.result.is_some()),
-    ));
     if let Some(ref result) = b.result {
+        stack.push(Work::Both);
         stack.push(Work::Expr(result));
+        stack.push(Work::Reach(result.span()));
     }
     for st in b.statements.iter().rev() {
+        stack.push(Work::Both);
         match st {
-            CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
+            CoreBlockStmt::Expr(e) => {
+                stack.push(Work::Expr(e));
+                stack.push(Work::Reach(e.span()));
+            }
             CoreBlockStmt::VarSet(vs) => {
                 stack.push(Work::Give(true));
                 stack.push(Work::Part(&vs.expr));
+                stack.push(Work::Reach(vs.span.as_ref()));
             }
         }
     }
+    stack.push(Work::Give(true));
     for def in &b.funcs {
         stack.push(match def {
             CoreBlockDef::Class(c) => Work::Class(c),
@@ -413,6 +463,32 @@ fn functions_of(c: &CoreClass) -> impl Iterator<Item = &CoreFunction> {
     .chain(&c.instance_funcs)
     .chain(&c.static_methods)
     .chain(&c.static_funcs)
+}
+
+/// The statement whose value a call emits, if it's one which the parser makes of a statement of a
+/// top-level program: a call of the program's emit function, whose optional argument is the
+/// statement.
+fn emitted_of(call: &CoreCall) -> Option<&CoreExpr> {
+    let CoreExpr::VarRef(target) = call.target.as_ref() else {
+        return None;
+    };
+    if target.name.as_ascii() != Some(EMIT_NAME)
+        || call_method_name_of(&call.message)?.as_ascii() != Some("op ()")
+    {
+        return None;
+    }
+    // The arguments are an array which is made of the statement's value, by a block which declares a
+    // variable with that value.
+    let CoreExpr::Call(made) = call.message.as_ref() else {
+        return None;
+    };
+    let CoreExpr::Message(message) = made.message.as_ref() else {
+        return None;
+    };
+    match message.args.get(1) {
+        Some(CoreExpr::Block(block)) if block.vars.len() == 1 => Some(&block.vars[0].expr),
+        _ => None,
+    }
 }
 
 /// The block of a `while (true)`, from its loop, if it's one: a `while` whose test is the literal

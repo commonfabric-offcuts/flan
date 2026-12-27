@@ -429,6 +429,20 @@ Flan's `-` binds nothing, so nothing can read it.
 
 Defined in: [Unused bindings](./declarations.md#unused-bindings).
 
+### An unreachable statement is an error
+
+JavaScript allows a statement after a `return`, a `throw`, or the like, where it
+could never run, and tools may warn of it. In Flan, it is a syntax error. A
+function statement after a `return` is one of these. JavaScript hoists it, so
+that the code before it can call it, and Flan does not (see [no
+hoisting](#no-hoisting)).
+
+Why: such a statement is a mistake, or is left over from an edit. One such
+mistake is common in JavaScript: a value on the line after its `return`, which
+is not returned.
+
+Defined in: [Unreachable statements](./blocks.md#unreachable-statements).
+
 ### Named blocks in place of labels
 
 JavaScript labels a statement to `break` out of it. Flan's named

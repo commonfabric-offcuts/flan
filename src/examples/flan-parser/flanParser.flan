@@ -6052,6 +6052,10 @@ class Completion {
   let escapes = {}
   let held    = {}
 
+  // Where the first in the text of the unreachable statements which it has so
+  // far starts, if it has any.
+  let ?unreachable
+
   // What there is to do to visit it.
   const steps = new Steps()
 
@@ -6088,6 +6092,19 @@ class Completion {
   }
 
   ---
+  Finds the first unreachable statement in the program's text: one after one in
+  its block which can't complete normally. A block's result counts as one of its
+  statements.
+
+  * returns: Where it starts, if there is one.
+  ---
+  public firstUnreachable() :: ?Int {
+    unreachable = ?void
+    find(program)
+    return ?unreachable
+  }
+
+  ---
   Finds whether a node can complete normally, and what it can escape to.
 
   * args:
@@ -6107,8 +6124,14 @@ class Completion {
     * node: The node.
   ---
   fn visit(node :: Pickle) :: void {
-    const tag     = node.tag
-    const payload = node.payload
+    const tag      = node.tag
+    const payload  = node.payload
+    const ?emitted = emittedOf(node)
+
+    if (emitted?) {
+      visit(emitted)
+      return
+    }
 
     // Visits what is in the node, which can complete normally or not whatever
     // that can.
@@ -6222,7 +6245,14 @@ class Completion {
         },
         ...[].concat(...[...payload[@statements], ?payload[@result]].map(
           fn (-, node) => [
-            fn () { visit(node) }, fn () { isPast = isPast && completes }
+            fn () {
+              if (!isPast) {
+                noteUnreachable(node)
+              }
+
+              visit(node)
+            },
+            fn () { isPast = isPast && completes }
           ])),
         fn () { completes = isPast }
       ])
@@ -6238,6 +6268,49 @@ class Completion {
       escapes   = escapes.without(name)
       held      = held.without(name)
     })
+  }
+
+  ---
+  Notes an unreachable statement, if it comes before any other found.
+
+  * args:
+    * node: The statement's node.
+  ---
+  fn noteUnreachable(node :: Pickle) :: void {
+    const ?start = startOf(node)
+
+    if (start? && (!unreachable? || (start < unreachable))) {
+      unreachable = start
+    }
+  }
+
+  ---
+  Gets the statement whose value a call emits, if it is one which the parser
+  makes of a statement of a top-level program.
+
+  * args:
+    * node: The node.
+  * returns: The statement's node, or `void` if it is anything else.
+  ---
+  fn emittedOf(node :: Pickle) :: ?Pickle {
+    const payload = node.payload
+
+    if ((node.tag != @core.flan.ast.Call@1)
+        || (payload[@target].tag != @core.flan.ast.VarRef@1)
+        || (payload[@target].payload[@name].string != EMIT_NAME)
+        || (payload[@message].tag != @core.flan.ast.Call@1)) {
+      return
+    }
+
+    // The arguments are an array which is made of the statement's value, by a
+    // block which declares a variable with that value.
+    const made  = payload[@message].payload[@message].payload[@args]
+    const ?args = made[1]
+
+    if (args? && (args.tag == @core.flan.ast.Block@1)
+        && args.payload[@vars]?) {
+      return args.payload[@vars][0].payload[@expr]
+    }
   }
 
   ---
@@ -6380,6 +6453,25 @@ class Completion {
     })
 
     return bound.filter(fn (name, -) => !declared[name]?)
+  }
+}
+
+---
+Checks that no statement of a program is after one in its block which cannot
+complete normally, so that it could never run.
+
+* args:
+  * program: The program's node.
+---
+fn checkUnreachable(program :: Pickle) :: void {
+  const ?start = new Completion(program).firstUnreachable()
+
+  if (start?) {
+    stop(
+      """
+        Unreachable statement: the statement before it cannot complete normally.
+        -""",
+      start)
   }
 }
 
@@ -6645,11 +6737,7 @@ class AssignmentChecker {
     })
 
     if (!isStatic && !assigned[superCalled]?) {
-      stop(
-        (ever[superCalled]?
-          ? "The constructor does not call `super(...)` on every path."
-          : "The constructor does not call `super(...)`."),
-        here)
+      stop("The constructor does not call `super(...)` on every path.", here)
     }
   }
 
@@ -7374,6 +7462,7 @@ class Parser {
     }
 
     checkLoopEscapes(program)
+    checkUnreachable(program)
     checkResults(program)
     checkVoids(program)
 
