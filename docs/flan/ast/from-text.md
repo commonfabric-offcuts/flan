@@ -208,7 +208,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
   word), whose `args` and `keywords` are the expressions which a call of the
   same arguments would have if its message were made at run time (see
-  [`Call`](./CallAst.md#calls-whose-message-is-made-as-they-run)), and
+  [`Call`](./CallAst.md#calls-whose-message-is-made-at-run-time)), and
   <code>super.<i>name</i></code> and <code>super.<i>name</i>(<i>args</i>)</code>
   the getter call and method call on a `Super` (spanning the word).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
@@ -298,7 +298,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   its positional arguments, and then, if it has keyword arguments, the node of
   those, each made from the arguments as a call's message made at run time has
   them (see [calls whose message is made at run
-  time](./CallAst.md#calls-whose-message-is-made-as-they-run)), with the
+  time](./CallAst.md#calls-whose-message-is-made-at-run-time)), with the
   argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
   intrinsics."infix as"(xs, intrinsics.Array))`.
 * <code><i>target</i>(&#42;<i>message</i>)</code> is a `Call` whose
@@ -337,7 +337,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   call with an argument written with `...` or `?`, or with a keyword argument
   written with `?` (`k: ?e`, `:?k`), a computed keyword (`(k): e`), or a keyword
   spread (`...: e`), has a message made at run time, as in [calls whose message
-  is made at run time](./CallAst.md#calls-whose-message-is-made-as-they-run). A
+  is made at run time](./CallAst.md#calls-whose-message-is-made-at-run-time). A
   bracket form's `Call` names `op []`, wherever the form stands. A slice form's
   `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start and the
   end as its `args`, the start alone where no end is written, and a `Literal` of
@@ -374,7 +374,7 @@ which is as long as it can be. A piece of one of these kinds makes an array:
 | runs of holes counted by a number                   | a `Literal` of the array of them               |
 | a run of holes counted by an expression, `hole * e` | `intrinsics.emptyArray(e)`                     |
 | a spread, `...e`                                    | `intrinsics."infix as"(e, intrinsics.Array)`   |
-| an optional element, `?e`                           | the `Block` of an [optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run) of `e` |
+| an optional element, `?e`                           | the `Block` of an [optional argument](./CallAst.md#calls-whose-message-is-made-at-run-time) of `e` |
 
 And a piece of one of these kinds, each of indexed entries, which come last in a
 literal, is a call on the array so far:
@@ -405,7 +405,7 @@ spread's conversion.
 An `int` literal index is a `Literal`, and a parenthesized one the expression in
 its parentheses. An indexed entry with an optional value is a `Call` of `with`
 whose arguments are its index and its value as an [optional
-argument](./CallAst.md#calls-whose-message-is-made-as-they-run), so `with` of
+argument](./CallAst.md#calls-whose-message-is-made-at-run-time), so `with` of
 the index alone, which sets nothing, where the value produces `void`.
 
 A spread's piece is its operand converted to an array by the intrinsics
@@ -473,7 +473,7 @@ in parentheses are all literals, such as `{ a: (1) }`, is a `Literal`
 itself.
 
 An optional entry's arguments are the key and `e` as an [optional
-argument](./CallAst.md#calls-whose-message-is-made-as-they-run): <code>with(@k,
+argument](./CallAst.md#calls-whose-message-is-made-at-run-time): <code>with(@k,
 <i>the value</i>)</code> where `e` produces a value, and `with(@k)`, the key
 alone, where it produces `void`, which records' `with` takes as setting nothing.
 So an omitted entry removes nothing: an earlier entry or spread's property of

@@ -483,9 +483,9 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 The first non-option command-line argument is a top-level program, its
 statements one per line or separated by `;` (see [top-level
-programs](../flan/programs.md#top-level-programs)), to run against each value that was read; the arguments after
-it are the program's [arguments](#arguments). (With `--load-from`, the
-program comes from a file instead; see
+programs](../flan/programs.md#top-level-programs)), to run against each value
+that was read; the arguments after it are the program's [arguments](#arguments).
+(With `--load-from`, the program comes from a file instead; see
 [below](#loading-the-program-from-a-file).) The program is written in
 [Flan](../flan/README.md): its literals are FVAL1's, plus the tags FVAL1
 cannot carry, so a program can make a value that no FVAL1 input can. Each

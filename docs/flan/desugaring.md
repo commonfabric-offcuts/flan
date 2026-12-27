@@ -191,7 +191,7 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   [`IsVoid`](./ast/IsVoidAst.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)).
+  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-at-run-time)).
   An optional element, `[?x]`, is a spread of an array of its operand's value,
   or of an empty array. An optional entry, `{ k: ?x }`, is a call of `with` on
   the empty record, with its key, and with its operand as an optional argument.

@@ -68,7 +68,7 @@ Evaluation
   the same items would be made. (An optional argument is the spread of an array
   of its value, or of an empty array.) Once the whole array is evaluated, we
   check that it has no holes (see [Flan AST
-  types](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). Keyword
+  types](./ast/CallAst.md#calls-whose-message-is-made-at-run-time)). Keyword
   arguments are evaluated after all the positional ones, left to right as
   written, and together make a record, as the record literal of the same entries
   would (an optional keyword argument being an optional entry, and a keyword

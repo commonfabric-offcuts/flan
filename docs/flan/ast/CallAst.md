@@ -72,7 +72,7 @@ intrinsics.Char)`. An array or record literal with an expression in it is calls
 too, as in [arrays](./from-text.md#arrays). A chain of forms nests: in `t.a[1]`,
 the `Call` of `@"op []"` has as its `target` the `Call` of `@"get a"`.
 
-## Calls whose message is made as they run
+## Calls whose message is made at run time
 
 The shape of some method calls and calls is decided only at run time. Those are
 the ones with an [argument spread](../expressions.md#expressions) or an optional
