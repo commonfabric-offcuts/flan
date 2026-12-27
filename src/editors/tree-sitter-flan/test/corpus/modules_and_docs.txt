@@ -73,3 +73,53 @@ export fn add(a, b) => a + b
         (binary_expression
           left: (identifier)
           right: (identifier))))))
+
+==================|||
+A project, and modules by name
+==================|||
+
+---
+File doc comment.
+---
+
+project { root: ".." }
+import { Tokenizer } from project:parser.tokenizer
+import n from this:if.project; n.x
+{ project: 1 }.project
+
+---|||
+
+(source_file
+  (doc_comment)
+  (project_statement
+    record: (record_literal
+      (record_property
+        key: (record_key
+          (property_identifier))
+        value: (string
+          (string_content)))))
+  (import_statement
+    (import_binding
+      name: (identifier))
+    source: (import_source
+      scheme: (module_scheme)
+      path: (module_path)))
+  (import_statement
+    namespace: (identifier)
+    source: (import_source
+      scheme: (module_scheme)
+      path: (module_path)))
+  (expression_statement
+    (member_expression
+      object: (identifier)
+      property: (member_name
+        (member_identifier))))
+  (expression_statement
+    (member_expression
+      object: (record_literal
+        (record_property
+          key: (record_key
+            (property_identifier))
+          value: (int_literal)))
+      property: (member_name
+        (member_identifier)))))

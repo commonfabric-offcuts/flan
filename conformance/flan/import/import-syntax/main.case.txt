@@ -537,3 +537,236 @@ $ flan --debug-ast --eval 'import fmts from core:dataFormats; => [fmts.json, fmt
   }
 }
 --
+
+#
+# The path of a source is identifiers joined by `.`, any of which may be a
+# reserved word, for a source of any scheme.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a.b.c; a'
+"core:a.b.c"
+--
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from project:parser.tokenizer; a'
+"project:parser.tokenizer"
+--
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from this:if.class.project; a'
+"this:if.class.project"
+--
+
+#
+# Nothing comes between the parts of one, and each `.` has a name after it.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a. b; a'
+--
+stderr:
+(text):1:27: Unexpected token `b`; expected an identifier right after the `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a .b; a'
+--
+stderr:
+(text):1:26: Unexpected token `.`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a..b; a'
+--
+stderr:
+(text):1:25: Unexpected token `..`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a.; a'
+--
+stderr:
+(text):1:26: Unexpected token `;`; expected an identifier right after the `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:.a; a'
+--
+stderr:
+(text):1:24: Unexpected token `.`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a.1; a'
+--
+stderr:
+(text):1:26: Unexpected token `1`; expected an identifier right after the `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a/b; a'
+--
+stderr:
+(text):1:25: Cannot use `/` in a module's name; its parts are joined by `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a."b"; a'
+--
+stderr:
+(text):1:26: Unexpected token `"b"`; expected an identifier right after the `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a.#ident("b"); a'
+--
+stderr:
+(text):1:26: Unexpected token `#`; expected an identifier right after the `.`.
+--
+exit 1
+
+#
+# The schemes of a program's own modules, `project:` and `this:`, have no root,
+# so a source of one has a path. Located at the source.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from project:; a'
+--
+stderr:
+(text):1:19: Expected a module's name right after `project:`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from this:; a'
+--
+stderr:
+(text):1:19: Expected a module's name right after `this:`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from project: a; a'
+--
+stderr:
+(text):1:19: Expected a module's name right after `project:`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from core:a.b@1; a'
+--
+stderr:
+(text):1:26: Unexpected token `b@1`; expected an identifier right after the `.`.
+--
+exit 1
+
+#
+# The parts of a path are not joined by `/`, whatever the scheme is.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from project:parser/tokenizer; a'
+--
+stderr:
+(text):1:33: Cannot use `/` in a module's name; its parts are joined by `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import a from core:a.b/c; a.b'
+--
+stderr:
+(text):1:23: Cannot use `/` in a module's name; its parts are joined by `.`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@imports][0].payload[@source]' \
+  'import { a } from project:b /c; a'
+--
+stderr:
+(text):1:29: Unexpected token `/`; expected end of statement.
+--
+exit 1
+
+#
+# So it is for the `source` of an `Import` read from data.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "this:", namespace: @a }], body: #core.flan.ast.Block@1 { statements: [] } }'
+--
+stderr:
+(program): At `imports[0].source`: Expected an import source, `<scheme>:<path>`; got `this:`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:a..b", namespace: @a }], body: #core.flan.ast.Block@1 { statements: [] } }'
+--
+stderr:
+(program): At `imports[0].source`: Expected an import source, `<scheme>:<path>`; got `core:a..b`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:a.", namespace: @a }], body: #core.flan.ast.Block@1 { statements: [] } }'
+--
+stderr:
+(program): At `imports[0].source`: Expected an import source, `<scheme>:<path>`; got `core:a.`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "project:a$b", namespace: @a }], body: #core.flan.ast.Block@1 { statements: [] } }'
+--
+stderr:
+(program): At `imports[0].source`: Expected an import source, `<scheme>:<path>`; got `project:a$b`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "a`\n", namespace: @a }], body: #core.flan.ast.Block@1 { statements: [] } }'
+--
+stderr:
+(program): At `imports[0].source`: Expected an import source, `<scheme>:<path>`; got `a`\n`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: 1, namespace: @a }], body: #core.flan.ast.Block@1 { statements: [] } }'
+--
+stderr:
+(program): At `imports[0].source`: Expected a `string` source, `<scheme>:<path>`; got a value of class `Int`.
+--
+exit 1
+
+#
+# No context has a source of these yet, whether or not the program declares a
+# project.
+#
+
+$ flan --eval 'import { a } from project:b.c; a'
+--
+stderr:
+(program):1:1-29: Cannot import from `project:b.c`: no such source.
+--
+exit 1
+
+$ flan --eval 'import a from this:b; a.c'
+--
+stderr:
+(program):1:1-20: Cannot import from `this:b`: no such source.
+--
+exit 1
+
+$ flan declares.flan
+--
+stderr:
+declares.flan:2:1-24: Cannot import from `this:b`: no such source.
+--
+exit 1

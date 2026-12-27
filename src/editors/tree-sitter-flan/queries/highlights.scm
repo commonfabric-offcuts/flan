@@ -204,6 +204,7 @@
 
 ; Keywords
 [
+  "project"
   "import"
   "export"
   "unused"

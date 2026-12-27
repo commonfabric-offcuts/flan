@@ -332,7 +332,8 @@ $ find . -name '*.txt' -print0 | fvi --read-format=string:null-terminated
 `whole-file` reads) as the text of a Flan program, a block without its
 braces as a [`flan` program file](./flan.md) is, and makes its
 [AST](../flan/ast/README.md) the one value to process: the `Program` node the
-text parses to (its imports, and its body, a `Block`), with spans whose
+text parses to (its imports, its body, a `Block`, and, if the text [declares
+one](../flan/imports.md#declaring-a-project), its `project`), with spans whose
 `path` is the source's name. A program which is not well-formed is a syntax
 error in the input, located there.
 
@@ -633,7 +634,9 @@ of them included. The file is read as UTF-8, and its text is a Flan
 top-level program exactly as an expression argument would be, with comments and
 line breaks as Flan allows; with `--no-read`, it satisfies the need for an
 expression. It combines with `--read-value`, `--read-from`, and
-`--arg-format` as an expression argument does. A program file takes the
+`--arg-format` as an expression argument does. So, though it is in a file, it
+cannot [declare a project](../flan/imports.md#declaring-a-project), which only a
+program that [`flan`](./flan.md#the-program) runs can. A program file takes the
 suffix `.flan` by convention; `fvi` does not check it.
 
 <!-- examples: skip: reads files the page does not provide -->

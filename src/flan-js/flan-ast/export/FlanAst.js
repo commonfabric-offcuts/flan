@@ -3,6 +3,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstReader } from '#p/AstReader';
+import { FlanAstErrors } from '#p/FlanAstErrors';
 import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
@@ -18,6 +19,7 @@ import { Loop } from '#x/Loop';
 import { Message } from '#x/Message';
 import { OptionalGuard } from '#x/OptionalGuard';
 import { Program } from '#x/Program';
+import { Project } from '#x/Project';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
@@ -53,6 +55,21 @@ export class FlanAst {
 
   /** @type {string} The tag namespace of the Flan AST types. */
   static NAMESPACE = AstPayload.NAMESPACE;
+
+  /**
+   * Checks that a program which cannot declare a project has no declaration of
+   * one.
+   *
+   * @param {import('#x/Program').Program} program The program.
+   * @param {import('#x/Project').NotInProject} where The kind of program.
+   * @throws {import('@this/error').FlanAstError} Thrown if it has one.
+   */
+  static checkNoProject(program, where) {
+    if (program.project !== null) {
+      throw FlanAstErrors.project(FlanAstErrors.pathText(['project']),
+        Project.notAllowedMessageOf(where));
+    }
+  }
 
   /**
    * Reads a value as an expression AST: as {@link FlanAst.fromValue} does,
@@ -462,7 +479,7 @@ export class FlanAst {
       case 'program': {
         return Program.of(/** @type {*} */ (mapAll(node.imports)),
           /** @type {*} */ (map(node.body)), span, node.doc,
-          [...node.exports]);
+          [...node.exports], node.project);
       }
 
       case 'intrinsics': {

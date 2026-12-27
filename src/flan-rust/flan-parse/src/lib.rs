@@ -14,7 +14,7 @@ mod parser;
 mod vat_mains;
 
 pub use ast_from_value::{
-    check_core_node_for_ast, expr_from_value, node_from_value, program_from_value,
+    check_core_node_for_ast, check_no_project, expr_from_value, node_from_value, program_from_value,
 };
 pub use check::{
     BindingError, BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,

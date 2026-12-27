@@ -2319,6 +2319,79 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An import's source of a scheme which has only modules by name, `project:`
+   * or `this:`, with no name after the `:`.
+   *
+   * @param {string} scheme The scheme.
+   * @param {object} location Where the source is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static importNoModuleName(scheme, location) {
+    return new FlanSyntaxError(
+      `Expected a module's name right after \`${scheme}:\`.`, location);
+  }
+
+  /**
+   * A `/` after a name in an import's source, as if the source were a path.
+   *
+   * @param {object} location Where the `/` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static importSlash(location) {
+    return new FlanSyntaxError(
+      'Cannot use `/` in a module\'s name; its parts are joined by `.`.',
+      location);
+  }
+
+  /**
+   * A `project` anywhere but at the top of a program, before its imports.
+   *
+   * @param {object} location Where the `project` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static projectNotAtTop(location) {
+    return new FlanSyntaxError(
+      'Cannot use `project` except at the top of a program, before its '
+        + 'imports.',
+      location);
+  }
+
+  /**
+   * A declaration of a project whose record is not a literal.
+   *
+   * @param {object} location Where the record is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static projectNotLiteral(location) {
+    return new FlanSyntaxError(
+      'A project\'s record must be a literal, with nothing in it to evaluate.',
+      location);
+  }
+
+  /**
+   * A declaration of a project in a program which cannot have one, or one whose
+   * record has a problem, as `@this/flan-ast`'s `Project` finds it (which
+   * composes the message).
+   *
+   * @param {string} message The message.
+   * @param {object} location Where the declaration, or its record, is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static projectProblem(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
+   * A second declaration of a project.
+   *
+   * @param {object} location Where the second `project` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static projectTwice(location) {
+    return new FlanSyntaxError('Cannot declare a project twice.', location);
+  }
+
+  /**
    * The name of a namespace import (`import <namespace> from <source>`) used
    * as a value: a namespace is no value, and its name is written only before
    * a `.` and the name of one of its bindings.

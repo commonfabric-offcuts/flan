@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value};
-use flan_util::{FlanStringAtom, Span, content_of, content_of_string};
+use flan_util::{FlanStringAtom, Span, content_of, content_of_string, is_identifier};
 
 use crate::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
@@ -21,7 +21,7 @@ use crate::core_ast::{
     CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, NodeKind, NodeSpec, Want,
     normalize_span,
 };
-use crate::{CLASS_NAME, THIS_NAME, reference_text_of};
+use crate::{CLASS_NAME, NotInProject, Project, THIS_NAME, reference_text_of};
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
 const MAX_SAFE_SPAN_INT: u64 = 9_007_199_254_740_991;
@@ -90,24 +90,25 @@ pub fn universal_prelude_imports_of_used(
     }
 }
 
-/// Returns `true` if `s` is a valid import source `<scheme>:<path>`, matching
-/// JS `Import.isSource` (`/^[A-Za-z_$][A-Za-z0-9_$]*:(?:[A-Za-z_$][A-Za-z0-9_$]*)?$/`).
+/// Returns whether `scheme` is one of a program's own modules, a source of which
+/// always has a path: `project` or `this`.
+pub fn is_module_scheme(scheme: &str) -> bool {
+    matches!(scheme, "project" | "this")
+}
+
+/// Returns whether `s` is an import source, `<scheme>:<path>`: the scheme an
+/// identifier, and the path identifiers joined by `.`, or empty, but for the
+/// schemes which need one (see [`is_module_scheme`]).
 pub fn is_import_source(s: &str) -> bool {
     let Some((scheme, path)) = s.split_once(':') else {
         return false;
     };
-    is_ascii_ident(scheme) && (path.is_empty() || is_ascii_ident(path))
-}
-
-fn is_ascii_ident(s: &str) -> bool {
-    let mut bytes = s.bytes();
-    let Some(first) = bytes.next() else {
-        return false;
-    };
-    if !(first.is_ascii_alphabetic() || first == b'_' || first == b'$') {
-        return false;
-    }
-    bytes.all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+    is_identifier(scheme)
+        && if path.is_empty() {
+            !is_module_scheme(scheme)
+        } else {
+            path.split('.').all(is_identifier)
+        }
 }
 
 /// One step in a path from an AST root to a node or field.
@@ -1044,6 +1045,25 @@ impl Reader {
         Ok(names)
     }
 
+    fn read_project(&mut self, rec: &FabricRecord) -> Result<Option<Project>, AstError> {
+        let Some(value) = rec_get(rec, "project") else {
+            return Ok(None);
+        };
+        self.push_static("project");
+        let result = match value {
+            Value::Record(record) => Project::from_record(record)
+                .map(Some)
+                .map_err(|message| AstError::at_path(self.cur_path(), message)),
+            _ => Err(err_field_form(
+                self.cur_path(),
+                "a `record`",
+                &got_value(value),
+            )),
+        };
+        self.pop_steps(1);
+        result
+    }
+
     fn read_program_exports(
         &mut self,
         rec: &FabricRecord,
@@ -1346,18 +1366,26 @@ impl Reader {
             NodeKind::Import => {
                 let source_val = rec_get(rec, "source").expect("required");
                 let source = match source_val {
-                    Value::String(s) => Some(s.to_atom()),
-                    _ => None,
+                    Value::String(s) => Ok(s.to_atom()),
+                    _ => Err((
+                        "a `string` source, `<scheme>:<path>`",
+                        got_value(source_val),
+                    )),
                 };
-                let source = match source {
-                    Some(s) if s.as_ascii().is_some_and(is_import_source) => s,
-                    _ => {
+                let source = match source.and_then(|s| {
+                    if s.as_ascii().is_some_and(is_import_source) {
+                        Ok(s)
+                    } else {
+                        Err((
+                            "an import source, `<scheme>:<path>`",
+                            format!("`{}`", content_of_string(&s)),
+                        ))
+                    }
+                }) {
+                    Ok(source) => source,
+                    Err((expected, got)) => {
                         self.push_static("source");
-                        let err = err_field_form(
-                            self.cur_path(),
-                            "a `string` source, `<scheme>:<path>`",
-                            &got_value(source_val),
-                        );
+                        let err = err_field_form(self.cur_path(), expected, &got);
                         self.pop_steps(1);
                         return Err(err);
                     }
@@ -1849,6 +1877,7 @@ impl Reader {
                 self.advance_class_instance_ctor(rec, span, name, Vec::new(), stack)
             }
             NodeKind::Program => {
+                self.read_project(rec)?;
                 if let Some(imp_val) = rec_get(rec, "imports") {
                     self.push_static("imports");
                     let arr = match self.check_array_at_cur(
@@ -4394,10 +4423,18 @@ impl Reader {
         all_imports.extend(imports);
 
         let exports = self.read_program_exports(rec, &body)?;
+        let project = self.read_project(rec)?;
+        if project.is_some() && !exports.is_empty() {
+            self.push_static("project");
+            let err = AstError::at_path(self.cur_path(), NotInProject::Module.message());
+            self.pop_steps(1);
+            return Err(err);
+        }
         let doc = self.read_opt_string_field(rec, "doc")?;
 
         Ok(NextAction::Finished(CoreNode::Program(Box::new(
             CoreProgram {
+                project,
                 imports: all_imports,
                 body: Box::new(body),
                 exports,
@@ -5417,6 +5454,7 @@ mod tests {
                     }));
                 }
                 let prog = CoreProgram {
+                    project: None,
                     imports: Vec::new(),
                     body: Box::new(expr),
                     exports: Vec::new(),
@@ -5455,12 +5493,28 @@ mod tests {
     fn validates_import_sources() {
         assert!(is_import_source("core:"));
         assert!(is_import_source("core:base"));
-        assert!(is_import_source("a_1$:_b2$"));
+        assert!(is_import_source("a_1:_b2"));
         assert!(!is_import_source("core"));
         assert!(!is_import_source(":base"));
         assert!(!is_import_source("1core:base"));
         assert!(!is_import_source("core:1base"));
         assert!(!is_import_source("core:a:b"));
+        assert!(is_import_source("core:a.b"));
+        assert!(is_import_source("project:parser.tokenizer"));
+        assert!(is_import_source("this:if._c.class"));
+        for wrong in [
+            "core:a.",
+            "core:.a",
+            "core:a..b",
+            "core:a.1",
+            "a.b:c",
+            "project:a$b",
+            "a$:b",
+        ] {
+            assert!(!is_import_source(wrong), "{wrong}");
+        }
+        assert!(!is_import_source("project:"));
+        assert!(!is_import_source("this:"));
     }
 
     #[test]

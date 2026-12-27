@@ -19,6 +19,7 @@ import { MalformedGenerator } from './MalformedGenerator.js';
 import { MalformedProgramGenerator } from './MalformedProgramGenerator.js';
 import { NestingGenerator } from './NestingGenerator.js';
 import { PickleGenerator } from './PickleGenerator.js';
+import { ProjectGenerator } from './ProjectGenerator.js';
 import { QuantGenerator } from './QuantGenerator.js';
 import { RecordGenerator } from './RecordGenerator.js';
 import { ScalarGenerator } from './ScalarGenerator.js';
@@ -68,6 +69,7 @@ export class Generators {
     new GuardGenerator(),
     new GrantOutputGenerator(),
     new HashingGenerator(),
+    new ProjectGenerator(),
     new MalformedProgramGenerator()
   ]);
 

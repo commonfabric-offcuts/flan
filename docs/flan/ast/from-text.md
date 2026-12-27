@@ -19,6 +19,10 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   `Program`'s span covers its imports and its body; the body's covers its
   statements alone. The source's path, if it has one, is in the `Program`'s span
   alone, and the nodes inside it inherit it.
+* The [declaration of a program's
+  project](../imports.md#declaring-a-project), <code>project { root:
+  <i>string</i> }</code>, is no node: its record, as a value, is the `project`
+  of the `Program`, whose span covers the declaration too.
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's

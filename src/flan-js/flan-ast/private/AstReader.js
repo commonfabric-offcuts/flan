@@ -29,6 +29,7 @@ import { Message } from '#x/Message';
 import { OptionalGuard } from '#x/OptionalGuard';
 import { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 import { Program } from '#x/Program';
+import { Project } from '#x/Project';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
@@ -111,7 +112,7 @@ export class AstReader {
     ['Message',      AstReader.#type('message', 'name args keywords?')],
     ['OptionalGuard', AstReader.#type('optionalGuard', 'guard')],
     ['Program',      AstReader.#type('program',
-      'imports? body exports? doc?')],
+      'project? imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
     ['Super',        AstReader.#type('super', '')],
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
@@ -1112,8 +1113,13 @@ export class AstReader {
       case 'Import': {
         const sourceValue = req('source');
 
-        if (!(sourceValue instanceof FabricString)
-            || !Import.isSource(sourceValue.text)) {
+        if ((sourceValue instanceof FabricString)
+            && !Import.isSource(sourceValue.text)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(at('source')),
+            'an import source, `<scheme>:<path>`',
+            `\`${MessageText.contentOf(sourceValue.text)}\``);
+        } else if (!(sourceValue instanceof FabricString)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(at('source')),
             'a `string` source, `<scheme>:<path>`',
@@ -1210,6 +1216,9 @@ export class AstReader {
       }
 
       case 'Program': {
+        const project = (get('project') === null)
+          ? null
+          : AstReader.#project(req('project'), at('project'));
         const imports = AstReader.#nodes(get('imports'), at('imports'),
           'import', 'a non-empty `array` of `Import`s (or no such field)',
           true);
@@ -1276,8 +1285,13 @@ export class AstReader {
         const exports   = AstReader.#exports(get('exports'), at('exports'),
           body);
 
+        if ((project !== null) && (exports.length !== 0)) {
+          throw FlanAstErrors.project(FlanAstErrors.pathText(at('project')),
+            Project.notAllowedMessageOf('module'));
+        }
+
         return Program.of([...universal, ...imports], body, span, doc(),
-          exports);
+          exports, project);
       }
 
       case 'Literal': {
@@ -1457,6 +1471,28 @@ export class AstReader {
 
     return elements.map((e, i) => AstReader.#node(e, AstReader.#step(path, i),
       want));
+  }
+
+  /**
+   * Reads a `Program`'s `project`, the record of its declaration.
+   *
+   * @param {BaseFabricValue} value The field's value.
+   * @param {?Array<string|number>} path Where.
+   * @returns {Project} The project.
+   */
+  static #project(value, path) {
+    if (!(value instanceof FabricRecord)) {
+      throw FlanAstErrors.fieldForm(
+        FlanAstErrors.pathText(path), 'a `record`', AstReader.#got(value));
+    }
+
+    const problem = Project.problemOf(value);
+
+    if (problem !== null) {
+      throw FlanAstErrors.project(FlanAstErrors.pathText(path), problem);
+    }
+
+    return Project.fromRecord(value);
   }
 
   /**

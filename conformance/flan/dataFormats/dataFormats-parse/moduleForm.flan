@@ -1,0 +1,20 @@
+import { flanCode } from core:dataFormats
+
+const text    = """
+  export const width = 6
+  const height = 7
+  export fn area(scale) => ns.twice(width * height * scale)
+  export class Box {}
+  """
+const program = flanCode.parse(
+  text, form: @module, path: "box", prelude: "import ns from core:nowhere")
+const payload = program.payload
+
+vats.make(flanCode.parse(
+  "export fn f() => 1; stdout.printStr(\"Ran.\\n\")", form: @module
+), grant: { :stdout }).init()
+
+=> [
+  payload[@exports], payload[@span][@path],
+  payload[@imports][1].payload[@bindings]
+]

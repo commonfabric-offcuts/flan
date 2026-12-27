@@ -6,8 +6,8 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
-  IsVoid, Literal, Loop, Message, OptionalGuard, Program, ReservedWords,
-  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
+  IsVoid, Literal, Loop, Message, OptionalGuard, Program, Project,
+  ReservedWords, StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
   UnusedBindings, VarDef, VarRef, VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
@@ -29,6 +29,10 @@ import { ThrowArgRules } from '#p/ThrowArgRules';
 /** @typedef {import('#p/WithoutItem').WithoutItem} WithoutItem */
 /** @typedef {import('#p/DocCommentTokenizer').DocComment} DocComment */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
+/**
+ * @typedef {Parameters<typeof Project.notAllowedMessageOf>[0]} NotInProject
+ *   A kind of program which cannot declare a project.
+ */
 /** @typedef {VarRef|OptionalGuard|VoidGuard} ResultGuard */
 /**
  * @typedef {{ guard: ?VarRef, opt: boolean }} BindingGuard The guard of an
@@ -187,6 +191,36 @@ export class LanguageParser extends LanguageValueParser {
    * @type {boolean}
    */
   #importsOpen = false;
+
+  /**
+   * Whether the declaration of a project may come next: from {@link
+   * #openProject} until the program's first statement which is not one.
+   *
+   * @type {boolean}
+   */
+  #projectOpen = false;
+
+  /**
+   * The kind of program which the text is, if it is one which cannot declare a
+   * project, or `null`; from {@link #openProject}.
+   *
+   * @type {?NotInProject}
+   */
+  #notInProject = null;
+
+  /**
+   * The project which the program declares, or `null` for none so far.
+   *
+   * @type {?Project}
+   */
+  #project = null;
+
+  /**
+   * The span of the declaration of the project, or `null` for none so far.
+   *
+   * @type {?TextSpan}
+   */
+  #projectSpan = null;
 
   /**
    * Whether the text is a module's, whose top-level `const`, function, and
@@ -417,6 +451,22 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * @returns {?Project} The project which the program declares, as far as the
+   * parse has read, or `null` for none.
+   */
+  get project() {
+    return this.#project;
+  }
+
+  /**
+   * @returns {?TextSpan} The span of the declaration of the project, or `null`
+   * for none.
+   */
+  get projectSpan() {
+    return this.#projectSpan;
+  }
+
+  /**
    * The first of the constructors' arguments which is marked `unused` but
    * assigns an instance variable, as a syntax error at it, or `null` if there
    * is none. As `UnusedBindings`'s are, this rule is for whoever parses the
@@ -507,6 +557,10 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       return this.#parseImportRest(first);
+    } else if (this.#isProjectStart(first)) {
+      throw (docToken === null)
+        ? this.#projectNotAllowed(first, this.#outerScopes.length === 0)
+        : FlanSyntaxError.docCommentNotExpected(docToken.location);
     }
 
     this.#importsOpen = false;
@@ -685,6 +739,20 @@ export class LanguageParser extends LanguageValueParser {
     for (const [name, kind] of this.#preludeDeclared) {
       this.#declared.set(name, kind);
     }
+  }
+
+  /**
+   * Notes that the text is a whole program, whose top may begin with the
+   * declaration of its project (see {@link #project}), or that it is one which
+   * cannot declare a project. Without this, a `project` anywhere is a syntax
+   * error.
+   *
+   * @param {?NotInProject} notInProject The kind of program, if it is one which
+   *   cannot declare a project, or `null` if it can.
+   */
+  openProject(notInProject) {
+    this.#projectOpen  = (notInProject === null);
+    this.#notInProject = notInProject;
   }
 
   /**
@@ -1006,6 +1074,7 @@ export class LanguageParser extends LanguageValueParser {
           first    = this.#nextAfterDoc(docToken);
 
           if (this.#isImportStart(first)
+              || this.#isProjectStart(first)
               || first.isPunctuation(LanguageParser.#RESULT_ARROW)
               || first.isPunctuation('?')) {
             throw FlanSyntaxError.docCommentNotExpected(docToken.location);
@@ -1014,6 +1083,15 @@ export class LanguageParser extends LanguageValueParser {
 
         if (atTop) {
           this.#atProgramStart = false;
+        }
+
+        if (this.#isProjectStart(first)) {
+          // As with an import's, its `;` is not counted in `separated`.
+          this.#parseProjectRest(first, atTop);
+          this._prot_consumePunctuation(';');
+          continue;
+        } else if (atTop) {
+          this.#projectOpen = false;
         }
 
         if (this.#isImportStart(first)) {
@@ -1677,10 +1755,10 @@ export class LanguageParser extends LanguageValueParser {
    * and each `<key>` a `memberName`, see {@link #memberNameFrom}), through
    * its source, at the top of a program (see
    * {@link #openImports}). Each name is declared, as a `const` would declare
-   * it, from the statement after the import on. The source is three tokens
-   * with nothing between them: the scheme, an identifier; the `:`; and the
-   * path, an identifier, or nothing (so that `core:` at the end of a line is
-   * a source with no path, and the line after it a statement of its own).
+   * it, from the statement after the import on. The source is tokens with
+   * nothing between them (see {@link #parseImportSource}), so that `core:` at
+   * the end of a line is a source with no path, and the line after it a
+   * statement of its own.
    * What follows the source must end the statement: a `;`, a line break, or
    * the end of the text.
    *
@@ -1868,8 +1946,10 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses an import's source, after its `from`: `<scheme>:<path>`, three
-   * tokens with nothing between them (see {@link #parseImportRest}).
+   * Parses an import's source, after its `from`: `<scheme>:<path>`, tokens with
+   * nothing between them, the scheme an identifier, and the path identifiers
+   * joined by `.`, or nothing. A scheme of a program's own modules (see
+   * `Import.isModuleScheme()`) must have a path.
    *
    * @returns {string} The source.
    */
@@ -1893,6 +1973,10 @@ export class LanguageParser extends LanguageValueParser {
     const path = this._prot_peek();
 
     if ((path.kind !== 'word') || (path.position !== (colon.position + 1))) {
+      if (Import.isModuleScheme(scheme.text)) {
+        throw FlanSyntaxError.importNoModuleName(scheme.text, scheme.location);
+      }
+
       return `${scheme.text}:`;
     } else if (!LanguageParser.#isIdentifier(path)) {
       throw this._prot_mismatch(path, what);
@@ -1900,7 +1984,125 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_next();
 
-    return `${scheme.text}:${path.text}`;
+    let source = `${scheme.text}:${path.text}`;
+    let end    = path.position + path.text.length;
+
+    for (;;) {
+      const dot = this._prot_peek();
+
+      if (dot.isPunctuation('/') && (dot.position === end)) {
+        throw FlanSyntaxError.importSlash(dot.location);
+      } else if (!dot.isPunctuation('.') || (dot.position !== end)) {
+        return source;
+      }
+
+      this._prot_next();
+
+      const part = this._prot_peek();
+
+      if ((part.kind !== 'word') || (part.position !== (end + 1))
+          || !LanguageParser.#isIdentifier(part)) {
+        throw this._prot_mismatch(part, 'an identifier right after the `.`');
+      }
+
+      this._prot_next();
+      source = `${source}.${part.text}`;
+      end    = part.position + part.text.length;
+    }
+  }
+
+  /**
+   * Parses the declaration of a program's project, after its `project`: its
+   * record, `{ root: <string> }`, a literal; and notes the project (see {@link
+   * #project}). It must come before the program's imports, at most once, and in
+   * a program which can declare a project (see {@link #openProject}). What
+   * follows the record must end the statement.
+   *
+   * @param {Token} keyword The `project`.
+   * @param {boolean} atTop Whether it begins a statement of a program's top.
+   */
+  #parseProjectRest(keyword, atTop) {
+    if (!(atTop && this.#projectOpen) || (this.#project !== null)) {
+      throw this.#projectNotAllowed(keyword, atTop);
+    }
+
+    const open     = this._prot_expectPunctuation('{');
+    const lineMode = this._prot_saveLineMode();
+    const value    = /** @type {BaseFabricValue|NodeBox} */ (
+      this._prot_valueFrom(open));
+    const node     = (value instanceof NodeBox) ? value.node : null;
+    const record   = (node instanceof Literal) ? node.value : value;
+
+    if (!(record instanceof FabricRecord)) {
+      // The wrong keys come first, if the text shows what every key is.
+      const keys    = this._prot_lastRecordKeysElseNull();
+      const problem = (keys === null) ? null : Project.keyProblemOf(keys);
+
+      throw (problem === null)
+        ? FlanSyntaxError.projectNotLiteral(open.location)
+        : FlanSyntaxError.projectProblem(problem, open.location);
+    }
+
+    const problem = Project.problemOf(record);
+
+    if (problem !== null) {
+      throw FlanSyntaxError.projectProblem(problem, open.location);
+    }
+
+    this._prot_restoreLineMode(lineMode, open.position);
+
+    const end = this._prot_peek();
+
+    if ((end.kind !== 'end') && !end.isPunctuation(';')) {
+      throw this._prot_mismatch(end, 'end of statement');
+    }
+
+    this.#project     = Project.fromRecord(record);
+    this.#projectSpan = this.#spanOf(keyword.position);
+  }
+
+  /**
+   * Makes the error for a `project` where the declaration of a project may not
+   * be.
+   *
+   * @param {Token} keyword The `project`.
+   * @param {boolean} atTop Whether it begins a statement of a program's top.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #projectNotAllowed(keyword, atTop) {
+    if (atTop && this.#isPrelude) {
+      return FlanSyntaxError.preludeNotImports(keyword.location);
+    } else if (atTop && (this.#notInProject !== null)) {
+      return FlanSyntaxError.projectProblem(
+        Project.notAllowedMessageOf(this.#notInProject), keyword.location);
+    } else if (atTop && (this.#project !== null)) {
+      return FlanSyntaxError.projectTwice(keyword.location);
+    }
+
+    return FlanSyntaxError.projectNotAtTop(keyword.location);
+  }
+
+  /**
+   * Tells whether a token, just read, begins the declaration of a project,
+   * whether or not one may be there: the word `project`, with a `{` after it.
+   * Without that, it is a reserved word where a variable is meant.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it does.
+   */
+  #isProjectStart(token) {
+    return (token.kind === 'word') && (token.text === Project.KEYWORD)
+      && this._prot_lookAhead(() => {
+        try {
+          return this._prot_next().isPunctuation('{');
+        } catch (e) {
+          // Text that does not tokenize is no `{`.
+          if (e instanceof FlanSyntaxError) {
+            return false;
+          }
+          throw e;
+        }
+      });
   }
 
   /**
@@ -5969,6 +6171,9 @@ export class LanguageParser extends LanguageValueParser {
           // An import begins a statement at a program's top; anywhere an
           // operand is expected, it is misplaced.
           throw FlanSyntaxError.importNotAtTop(token.location);
+        } else if (this.#isProjectStart(token)) {
+          // So is the declaration of a project.
+          throw FlanSyntaxError.projectNotAtTop(token.location);
         } else if (token.text === Class.THIS_KEYWORD) {
           if (!this.#thisAllowed) {
             throw FlanSyntaxError.thisNotAllowed(token.location);

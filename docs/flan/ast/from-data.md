@@ -25,7 +25,9 @@ other means. Before it is evaluated, the value is checked against the
   writes it.
 * The rules which span fields hold: no name defined twice in a block's
   `vars` and `funcs`, nor in a program's `imports` (a namespace's name
-  among them); an `Import`'s `source` of the form
+  among them); a `Program`'s `project` a record of the form which its text would
+  have to have (see [declaring a project](../imports.md#declaring-a-project)),
+  and not present if it has `exports`; an `Import`'s `source` of the form
   <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `name`
   twice, and at least one unless it has a `namespace`; no reference, in a
   `Program`'s `body`, to one of its namespace imports' names, which are no
@@ -102,7 +104,10 @@ page lists them, and the first problem is a
 [Flan AST error](../errors.md#flan-ast-errors), whose message says where in
 the tree it is. A value which passes is read as nodes equal to it: an AST
 written in a format and read back is the AST it was, spans included, and is
-evaluated as the parse it came from would be. For a program to run, the root
+evaluated as the parse it came from would be. A `Program` with a `project` is
+an error wherever a program's text with a declaration of one would be
+(``At `project`: Cannot declare a project in a program read from stdin: ...``).
+For a program to run, the root
 must be a `Program` (a bare `Block`, say, is the error ``At the root:
 Expected a `Program`; got a `Block`.``); `flan`
 [runs](../../tools/flan.md#running-an-ast) a file of FVAL1 text which

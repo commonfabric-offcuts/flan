@@ -360,3 +360,56 @@ stderr:
 p:1:1: Invalid UTF-8 byte sequence at byte 0.
 --
 exit 1
+
+#
+# Of the form `@module`, the text is a module's: its definitions may be written
+# with `export`, whose names are the AST's `exports`, and it has no `=>`
+# statement at its top level. A prelude's imports are as with any other form.
+# Run as a program, it exports nothing to anything.
+#
+
+$ flan --eval "$(cat moduleForm.flan)"
+Ran.
+[
+  [
+    @width,
+    @area,
+    @Box
+  ],
+  "box",
+  [
+    {
+      key: @twice,
+      name: @ns.twice
+    }
+  ]
+]
+--
+
+$ flan --eval 'dataFormats.flanCode.parse("export let x = 1", form: @module)'
+--
+stderr:
+(text):1:1: Cannot export a `let`: an import binds a `const`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("export const x = 1; => x", form: @module)'
+--
+stderr:
+(text):1:21: Cannot use a `=>` statement at a module's top level: a module gives what it exports.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("1", form: @module, itemName: @it)'
+--
+stderr:
+(program):1:1-61: Keyword argument `form` must be `@topLevel` with `itemName`; got `@module`.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("1", form: @package)'
+--
+stderr:
+(program):1:1-47: Keyword argument `form` must be `@program`, `@topLevel`, `@expression`, or `@module`; got `@package`.
+--
+exit 1

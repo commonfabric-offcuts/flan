@@ -110,6 +110,12 @@ export class LanguageValueParser extends BaseValueParser {
    */
   #holeRuns = new WeakMap();
 
+  /**
+   * @type {Array<*>} The entries of the record literal read last which isn't a
+   * literal value, as {@link #_impl_construct} takes them.
+   */
+  #lastRecordParts = [];
+
   /** @type {LiteralChecker} The checker of the literals this reads. */
   #literalChecker = new LiteralChecker((span) => ((span === null)
     ? this._prot_stream.locationAt(this._prot_stream.position)
@@ -352,6 +358,7 @@ export class LanguageValueParser extends BaseValueParser {
 
       case 'record': {
         this.#literalChecker.checkRecord(parts);
+        this.#lastRecordParts = parts;
         return new NodeBox(this.#recordNodeOf(parts, positions, span));
       }
 
@@ -883,6 +890,42 @@ export class LanguageValueParser extends BaseValueParser {
    */
   _prot_spanOf(start, end = this._prot_stream.position) {
     return this.#sourceText.spanOf(start, end);
+  }
+
+  /**
+   * Gets the keys of the record literal which was read last, of those which
+   * aren't literal values. A record in another is read before it.
+   *
+   * @returns {?Array<string>} The keys, in the order of the text, or `null` if
+   *   the text doesn't show what they all are: if there is a spread, or a key
+   *   which isn't a literal symbol.
+   */
+  _prot_lastRecordKeysElseNull() {
+    const keys = [];
+
+    for (const part of this.#lastRecordParts) {
+      if (part instanceof SpreadItem) {
+        return null;
+      }
+
+      const [key] = part;
+
+      if (typeof key === 'string') {
+        keys.push(key);
+        continue;
+      }
+
+      const node  = LanguageValueParser.#nodeOf(key, null);
+      const value = (node instanceof Literal) ? node.value : null;
+
+      if (!(value instanceof FabricSymbol)) {
+        return null;
+      }
+
+      keys.push(value.string);
+    }
+
+    return keys;
   }
 
   /**

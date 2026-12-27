@@ -7,15 +7,15 @@ use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use flan_ast::ImportDecl;
 use flan_ast::core_ast::{AstError, CoreProgram, core_program_to_value};
+use flan_ast::{ImportDecl, NotInProject};
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
     BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions, ParseError,
-    ParseMode, ScopeBindings, check_core_program, check_core_unbound, command_line_prelude_imports,
-    declares_main, first_use_span, lower_program, lower_repl_program, parse_program,
-    program_from_value, reference_text_of,
+    ParseMode, ScopeBindings, check_core_program, check_core_unbound, check_no_project,
+    command_line_prelude_imports, declares_main, first_use_span, lower_program, lower_repl_program,
+    parse_program, program_from_value, reference_text_of,
 };
 use flan_util::{FlanStringAtom, SOURCE_STDIN, Span, name_text_of_atom, visible_of};
 
@@ -1008,13 +1008,23 @@ impl Session {
         // `FlanRunner` recognizes serialized FVAL1 AST programs via
         // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
         // whitespace such as U+00A0) in Program and Eval modes (not REPL).
-        if matches!(mode, ParseMode::Program | ParseMode::Eval) && is_fval1_ast_source(source) {
+        if matches!(
+            mode,
+            ParseMode::Program | ParseMode::Stdin | ParseMode::Eval
+        ) && is_fval1_ast_source(source)
+        {
             let val = parse_value(source, path)
                 .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
-            let program = program_from_value(&val).map_err(|error| EvalError::Ast {
-                path: path.map(str::to_string),
-                error,
-            })?;
+            let program = program_from_value(&val)
+                .and_then(|program| match mode {
+                    ParseMode::Stdin => check_no_project(program, NotInProject::Stdin),
+                    ParseMode::Eval => check_no_project(program, NotInProject::Eval),
+                    _ => Ok(program),
+                })
+                .map_err(|error| EvalError::Ast {
+                    path: path.map(str::to_string),
+                    error,
+                })?;
             let ast_path = program.span.as_ref().and_then(|s| s.path.as_deref());
             let empty = HashMap::new();
             if let Err(err) = check_core_unbound(&program, &empty, &self.grants_scope, &empty) {
@@ -1025,10 +1035,10 @@ impl Session {
 
         let is_repl = mode == ParseMode::Repl;
         let prelude_scope = match mode {
-            ParseMode::Program | ParseMode::Module | ParseMode::TopLevel => {
+            ParseMode::Program | ParseMode::Stdin | ParseMode::Module | ParseMode::TopLevel => {
                 &self.universal_prelude_scope
             }
-            ParseMode::Eval | ParseMode::Repl => &self.cli_prelude_scope,
+            ParseMode::Eval | ParseMode::Expression | ParseMode::Repl => &self.cli_prelude_scope,
         };
         let empty = HashMap::new();
         let top_scope = if is_repl {
@@ -1040,7 +1050,7 @@ impl Session {
         let program = parse_program(source, path, mode, prelude_scope, top_scope)?;
 
         let extra_prelude = match mode {
-            ParseMode::Eval => command_line_prelude_imports(),
+            ParseMode::Eval | ParseMode::Expression => command_line_prelude_imports(),
             ParseMode::Repl => {
                 let mut ex = Vec::new();
                 for &(ns, src) in COMMAND_LINE_PRELUDE_NAMESPACES {
@@ -1075,7 +1085,9 @@ impl Session {
                 }
                 ex
             }
-            ParseMode::Program | ParseMode::Module | ParseMode::TopLevel => Vec::new(),
+            ParseMode::Program | ParseMode::Stdin | ParseMode::Module | ParseMode::TopLevel => {
+                Vec::new()
+            }
         };
 
         let lowered = lower_repl_program(&program, &extra_prelude);

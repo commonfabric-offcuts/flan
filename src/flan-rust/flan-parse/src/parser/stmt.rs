@@ -3,16 +3,17 @@
 
 use flan_ast::{
     AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, ImportBinding,
-    ImportDecl, LetDecl, Statement,
+    ImportDecl, LetDecl, Project, RecordEntry, RecordKey, Statement, core_ast::is_module_scheme,
 };
+use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, is_identifier};
 
-use crate::lexer::{FlanToken, FlanTokenKind};
+use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
 use super::expr::{is_assignment_operator, is_binary_operator, is_signed_start};
 use super::{
     BinderKind, BlockPending, DeclKind, DeferredAssignment, ParseError, ParseFrame, ParseMode,
-    ParsedBody, Parser, PrimaryResult, ResultKind, Ret, Step, Task, is_reserved_word,
+    ParsedBody, Parser, PrimaryResult, ResultKind, Ret, Step, Task, ValueItem, is_reserved_word,
     reference_text_of,
 };
 
@@ -46,6 +47,17 @@ impl<'a> Parser<'a> {
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
         match pending {
+            BlockPending::Project {
+                keyword_pos,
+                open_pos,
+                saved_line_mode,
+            } => {
+                let Ret::Value(item) = ret else {
+                    unreachable!();
+                };
+                self.finish_project(keyword_pos, open_pos, saved_line_mode, item)?;
+                self.advance_block_body(closer, result_kind, at_top, statements, separated, stack)
+            }
             BlockPending::Result { arrow_pos, opt } => {
                 let Ret::Expr(res_pe) = ret else {
                     unreachable!();
@@ -476,6 +488,7 @@ impl<'a> Parser<'a> {
                 first = self.next_after_doc(doc_pos)?;
                 let is_top_level_stmt = at_top && self.mode == ParseMode::TopLevel;
                 if first.is_word(self.src(), "import")
+                    || self.is_project_start(&first)
                     || (!is_top_level_stmt && (first.is_punct("=>") || first.is_punct("?")))
                 {
                     return Err(self.doc_comment_not_expected(doc_pos));
@@ -485,6 +498,37 @@ impl<'a> Parser<'a> {
 
             if at_top {
                 self.at_program_start = false;
+            }
+
+            if self.is_project_start(&first) {
+                if !(at_top && self.project_open)
+                    || self.is_prelude
+                    || self.not_in_project.is_some()
+                    || self.project.is_some()
+                {
+                    return Err(self.project_not_allowed(first.pos, at_top));
+                }
+                let open = self.expect_punct("{", None)?;
+                let saved_line_mode = self.lexer.save_line_mode();
+                stack.push(ParseFrame::BlockBody {
+                    closer,
+                    result_kind,
+                    at_top,
+                    statements,
+                    separated,
+                    pending: BlockPending::Project {
+                        keyword_pos: first.pos,
+                        open_pos: open.pos,
+                        saved_line_mode,
+                    },
+                });
+                return Ok(Step::Call(Task::Value {
+                    token: open,
+                    position: None,
+                    parent_depth: 0,
+                }));
+            } else if at_top {
+                self.project_open = false;
             }
 
             if first.is_word(self.src(), "import") {
@@ -1195,6 +1239,76 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Finishes the declaration of a project, whose record has been read: checks
+    /// the record, and that what follows it ends the statement.
+    fn finish_project(
+        &mut self,
+        keyword_pos: usize,
+        open_pos: usize,
+        saved_line_mode: LineModeState,
+        item: ValueItem,
+    ) -> Result<(), ParseError> {
+        let (value, key_problem) = match item {
+            ValueItem::Lit(value) => (Some(value), None),
+            ValueItem::Expr { expr, .. } => match expr.literal_value() {
+                // The wrong keys come first, if the text shows what every key
+                // is.
+                None => (
+                    None,
+                    literal_keys(&expr).and_then(|keys| Project::key_problem(keys.iter())),
+                ),
+                value => (value, None),
+            },
+            ValueItem::Optional(_) => (None, None),
+        };
+        let Some(Value::Record(record)) = value else {
+            return Err(self.syn_msg(
+                open_pos,
+                key_problem.unwrap_or_else(|| {
+                    "A project's record must be a literal, with nothing in it to evaluate."
+                        .to_string()
+                }),
+            ));
+        };
+        let project =
+            Project::from_record(&record).map_err(|message| self.syn_msg(open_pos, message))?;
+
+        self.lexer.restore_line_mode(saved_line_mode, open_pos);
+
+        let end = self.lexer.peek_token();
+        if end.kind != FlanTokenKind::End && !end.is_punct(";") {
+            return Err(self.mismatch(&end, "end of statement"));
+        }
+
+        self.project = Some((project, self.span_from(keyword_pos)));
+        self.consume_punct(";")?;
+        Ok(())
+    }
+
+    /// Tells whether a token, just read, begins the declaration of a project,
+    /// whether or not one may be there: the word `project`, with a `{` after it.
+    /// Without that, it is a reserved word where a variable is meant.
+    pub(super) fn is_project_start(&mut self, token: &FlanToken) -> bool {
+        token.is_word(self.src(), "project") && self.lexer.peek_token().is_punct("{")
+    }
+
+    /// Makes the error for a `project` where the declaration of a project may
+    /// not be.
+    pub(super) fn project_not_allowed(&self, pos: usize, at_top: bool) -> ParseError {
+        if at_top && self.is_prelude {
+            self.syn_msg(pos, "A prelude has import statements only.")
+        } else if at_top && let Some(kind) = self.not_in_project {
+            self.syn_msg(pos, kind.message())
+        } else if at_top && self.project.is_some() {
+            self.syn_msg(pos, "Cannot declare a project twice.")
+        } else {
+            self.syn_msg(
+                pos,
+                "Cannot use `project` except at the top of a program, before its imports.",
+            )
+        }
+    }
+
     fn parse_import_source(&mut self) -> Result<FlanStringAtom, ParseError> {
         let what = "an import source, `<scheme>:<path>`";
         let scheme = self.lexer.next_token()?;
@@ -1216,6 +1330,13 @@ impl<'a> Parser<'a> {
 
         let path = self.lexer.peek_token();
         if !matches!(path.kind, FlanTokenKind::Word { .. }) || path.pos != colon.end {
+            let scheme_text = scheme.text(self.src());
+            if is_module_scheme(scheme_text) {
+                return Err(self.syn_msg(
+                    scheme.pos,
+                    format!("Expected a module's name right after `{scheme_text}:`."),
+                ));
+            }
             return Ok(FlanStringAtom::from(format!(
                 "{}:",
                 scheme.text(self.src())
@@ -1229,11 +1350,34 @@ impl<'a> Parser<'a> {
             return Err(self.mismatch(&path, what));
         }
         self.lexer.next_token()?;
-        Ok(FlanStringAtom::from(format!(
-            "{}:{}",
-            scheme.text(self.src()),
-            path.text(self.src())
-        )))
+
+        let mut end = path.end;
+        loop {
+            let dot = self.lexer.peek_token();
+            if dot.is_punct("/") && dot.pos == end {
+                return Err(self.syn_msg(
+                    dot.pos,
+                    "Cannot use `/` in a module's name; its parts are joined by `.`.",
+                ));
+            }
+            if !dot.is_punct(".") || dot.pos != end {
+                return Ok(FlanStringAtom::from(&self.src()[scheme.pos..end]));
+            }
+            self.lexer.next_token()?;
+
+            let part = self.lexer.peek_token();
+            let is_name = match part.kind {
+                FlanTokenKind::Word { is_identifier: id } => {
+                    id || is_identifier(part.text(self.src()))
+                }
+                _ => false,
+            };
+            if !is_name || part.pos != dot.end {
+                return Err(self.mismatch(&part, "an identifier right after the `.`"));
+            }
+            self.lexer.next_token()?;
+            end = part.end;
+        }
     }
 
     pub(super) fn start_return(
@@ -1450,6 +1594,28 @@ impl<'a> Parser<'a> {
             bare_form: Some((kw_word, kw_pos)),
         })))
     }
+}
+
+/// Gets the keys of a record literal, in the order of the text, or `None` if the
+/// text doesn't show what they all are: if there is a spread, or a key which
+/// isn't a literal symbol.
+fn literal_keys(record: &Expr) -> Option<Vec<FlanStringAtom>> {
+    let Expr::Record { entries, .. } = record else {
+        return None;
+    };
+    entries
+        .iter()
+        .map(|entry| match entry {
+            RecordEntry::Pair(pair) => match &pair.key {
+                RecordKey::Static(key) => Some(key.clone()),
+                RecordKey::Computed(key) => match key.literal_value()? {
+                    Value::Symbol(key) => Some(key.into_atom()),
+                    _ => None,
+                },
+            },
+            RecordEntry::Spread { .. } => None,
+        })
+        .collect()
 }
 
 pub(super) fn ends_escape_form(token: &FlanToken, src: &str) -> bool {

@@ -25,6 +25,12 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
+ * @typedef {Parameters<
+ *   typeof import('@this/flan-ast').Project.notAllowedMessageOf>[0]}
+ *   NotInProject
+ * A kind of program which cannot declare a project.
+ */
+/**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
  *   |Loop|FlanFunction|Class|IsVoid|GuardCheck|Try|Throw|Super
  *   |SuperConstruct|StaticRef} FlanExpression
@@ -128,6 +134,7 @@ export class FlanParser {
     const statements = [];
 
     parser.openImports((itemName === null) ? [] : [itemName], whole);
+    parser.openProject('topLevel');
     parser.skipToStatement();
 
     for (;;) {
@@ -194,17 +201,20 @@ export class FlanParser {
 
   /**
    * Parses the text of a program as `flan` runs one, per the manual's page on
-   * programs: its imports, if it has any, and then a block without its braces
-   * (see {@link #parseBlock}), the program's body. Its prelude is the universal
-   * one (see {@link #preludeOf}).
+   * programs: the declaration of its project, if it has one, then its imports,
+   * if it has any, and then a block without its braces (see {@link
+   * #parseBlock}), the program's body. Its prelude is the universal one (see
+   * {@link #preludeOf}).
    *
    * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @param {{ origin?: object, docs?: boolean }} [options] The read and
-   *   parse options: `origin`, the line and column the text starts at, as
-   *   an input stream gives it for text after earlier reads (see
-   *   `CharStream.optionsFrom()`); and `docs` (see the class header).
+   * @param {{ origin?: object, docs?: boolean, isStdin?: boolean }} [options]
+   *   The read and parse options: `origin`, the line and column the text starts
+   *   at, as an input stream gives it for text after earlier reads (see
+   *   `CharStream.optionsFrom()`); `docs` (see the class header); and
+   *   `isStdin`, whether the program to run is read from stdin, and so cannot
+   *   declare a project (`false` by default).
    * @param {Array<Import>} [prelude] The imports of a prelude, before the
    *   program's own (see {@link #parseImports}); none by default.
    * @returns {Program} The parsed program, whose body is a `Block`.
@@ -212,10 +222,17 @@ export class FlanParser {
    *   valid program.
    */
   static parseProgram(source, path = null, options = {}, prelude = []) {
-    const parser = FlanParser.#parserOf(source, path, options);
+    const { isStdin = false, ...parseOptions } = options ?? {};
+
+    if (typeof isStdin !== 'boolean') {
+      throw FlanArgError.mustBe('isStdin', 'boolean');
+    }
+
+    const parser = FlanParser.#parserOf(source, path, parseOptions);
     const whole  = FlanParser.#preludeOf(prelude);
 
     parser.openImports([], whole);
+    parser.openProject(isStdin ? 'stdin' : null);
 
     const parsed = parser.parseBlockBody(null);
     const body   = FlanParser.#blockOf(parser, parsed);
@@ -223,7 +240,7 @@ export class FlanParser {
     return FlanParser.#rooted(parser,
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, parsed.imports, body),
-        parsed.imports, body, parser.fileDoc),
+        parsed.imports, body, parser),
       path);
   }
 
@@ -247,11 +264,13 @@ export class FlanParser {
    * @param {{ origin?: object, docs?: boolean,
    *   builtIns?: ReadonlyArray<string> }} [options] The read and parse
    *   options (see {@link #parseProgram}), and `builtIns` (none, by default).
+   * @param {ReadonlyArray<Import>} [prelude] The imports of a prelude, before
+   *   the module's own (see {@link #parseImports}); none by default.
    * @returns {Program} The parsed module.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid module.
    */
-  static parseModule(source, path = null, options = {}) {
+  static parseModule(source, path = null, options = {}, prelude = []) {
     const { builtIns = [], ...parseOptions } = options ?? {};
 
     if (!(Array.isArray(builtIns)
@@ -260,9 +279,10 @@ export class FlanParser {
     }
 
     const parser = FlanParser.#parserOf(source, path, parseOptions);
-    const whole  = FlanParser.#preludeOf([], builtIns);
+    const whole  = FlanParser.#preludeOf(prelude, builtIns);
 
     parser.openImports([], whole, builtIns);
+    parser.openProject('module');
     parser.openModule();
 
     const parsed = parser.parseBlockBody(null);
@@ -271,7 +291,7 @@ export class FlanParser {
     return FlanParser.#rooted(parser,
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, parsed.imports, body),
-        parsed.imports, body, parser.fileDoc, parsed.exports),
+        parsed.imports, body, parser, parsed.exports),
       path, {}, builtIns);
   }
 
@@ -327,7 +347,8 @@ export class FlanParser {
    *   valid program.
    */
   static parseEvalProgram(source, path = null, prelude = [], options = {}) {
-    return FlanParser.#evalProgramOf(source, path, prelude, options).program;
+    return FlanParser.#evalProgramOf(
+      source, path, prelude, options, 'eval').program;
   }
 
   /**
@@ -348,7 +369,7 @@ export class FlanParser {
    */
   static parseExpressionProgram(source, path = null, prelude = []) {
     const { isExpression, program } =
-      FlanParser.#evalProgramOf(source, path, prelude, {});
+      FlanParser.#evalProgramOf(source, path, prelude, {}, 'expression');
 
     return isExpression ? program : null;
   }
@@ -387,6 +408,7 @@ export class FlanParser {
     const whole  = FlanParser.#preludeOf(prelude);
 
     parser.openImports([], whole);
+    parser.openProject('session');
     parser.openRepl(priorBindings);
 
     const parsed = parser.parseBlockBody(null);
@@ -418,7 +440,7 @@ export class FlanParser {
     const program = FlanParser.#rooted(parser,
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, imports, body), imports, body,
-        parser.fileDoc),
+        parser),
       path, {
         allowUnusedTopBlocks: (topBlocks.size === 0) ? null : topBlocks,
         allowUnusedImports:   true
@@ -458,14 +480,17 @@ export class FlanParser {
    * @param {?string} path The source's designation, or `null` for none.
    * @param {ReadonlyArray<Import>} prelude The given prelude's imports.
    * @param {{ docs?: boolean }} options The parse options.
+   * @param {NotInProject} notInProject The kind of program it is, which cannot
+   *   declare a project.
    * @returns {{ program: Program, isExpression: boolean }} The program, and
    *   whether it is one of an expression, rather than of statements.
    */
-  static #evalProgramOf(source, path, prelude, options) {
+  static #evalProgramOf(source, path, prelude, options, notInProject) {
     const parser = FlanParser.#parserOf(source, path, options);
     const whole  = FlanParser.#preludeOf(prelude);
 
     parser.openImports([], whole);
+    parser.openProject(notInProject);
 
     const parsed = parser.parseBlockBody(null);
     const { imports, statements, result, separated } = parsed;
@@ -479,7 +504,7 @@ export class FlanParser {
     const program      = FlanParser.#rooted(parser,
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, imports, body), imports, body,
-        parser.fileDoc),
+        parser),
       path);
 
     return { isExpression, program };
@@ -570,23 +595,25 @@ export class FlanParser {
   }
 
   /**
-   * Makes the program for parsed imports and a body, whose span covers the
-   * imports the text wrote and the body.
+   * Makes the program for parsed imports and a body, with the file's doc
+   * comment and the project which the parser has read. Its span covers the
+   * declaration of the project, the imports the text wrote, and the body.
    *
    * @param {Array<Import>} imports The imports, a prelude's included.
    * @param {Array<Import>} written The imports the text wrote.
    * @param {FlanExpression} body The body.
-   * @param {?string} doc The text of the file's doc comment, or `null` for
-   *   none.
+   * @param {LanguageParser} parser The parser which parsed it.
    * @param {Array<string>} [exports] The names a module exports; none by
    *   default.
    * @returns {Program} The program.
    */
-  static #programOf(imports, written, body, doc, exports = []) {
-    const parts = (body.span === null) ? written : [...written, body];
+  static #programOf(imports, written, body, parser, exports = []) {
+    const { fileDoc, project, projectSpan } = parser;
+    const parts = [{ span: projectSpan }, ...written, body]
+      .filter((part) => part.span !== null);
 
-    return Program.of(imports, body, FlanParser.#spanCovering(parts), doc,
-      exports);
+    return Program.of(imports, body, FlanParser.#spanCovering(parts), fileDoc,
+      exports, project);
   }
 
   /**

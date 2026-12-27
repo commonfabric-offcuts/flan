@@ -1,0 +1,46 @@
+fval1:
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 25,
+      start: 70
+    },
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              span: {
+                length: 8,
+                start: 86
+              },
+              value: """
+                Ran.
+                """
+            }
+          ],
+          name: @printStr
+        },
+        span: {
+          length: 25,
+          start: 70
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout,
+          span: {
+            length: 6,
+            start: 70
+          }
+        }
+      }
+    ]
+  },
+  project: {
+    root: "."
+  },
+  span: {
+    length: 48,
+    path: "declares.flan",
+    start: 47
+  }
+}

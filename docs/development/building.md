@@ -2238,7 +2238,10 @@ With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
   with doc comments, and small changes to them), `guards` (what `core:guards`
   makes, and guards on declarations, functions, classes, and expressions),
   `grant-output` (output by `debugger`, `terminal`, and `printStr()`'s
-  `style:`), `hashing` (each hash algorithm, of values of every type), and
+  `style:`), `hashing` (each hash algorithm, of values of every type),
+  `projects` (programs which declare projects, and import from sources of every
+  form, with small changes to them, and parses of such texts in each of
+  `flanCode.parse()`'s forms), and
   `malformed-programs` (programs of the others with a token or two changed, and
   programs with two errors, so that which one is reported is compared).
 * A program is run in three modes, `eval` (as the argument of `--eval`),

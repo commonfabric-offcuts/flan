@@ -421,9 +421,13 @@ _what_ is one of the following, each used in the situation it describes:
     nothing between them (`1 2`), or a `,` between them. Always the
     `Unexpected token` form. (A stray `=` or compound assignment operator
     has errors of its own, below.)
+  * ``an import source, `<scheme>:<path>` ``, `` `:` right after the scheme ``, or
+    ``an identifier right after the `.` `` -- in the source of an
+    [import](./imports.md#imports), whose tokens have nothing between them.
   * `end of statement`, or `` end of statement or `}` `` in a block or a class's
     body -- after a statement or a member which no operator may go on with, when
-    something follows it on its line: an [import](./imports.md#imports), a `let`
+    something follows it on its line: an [import](./imports.md#imports), the
+    [declaration of a project](./imports.md#declaring-a-project), a `let`
     with no value (`let ?x 1`), a class's member, and a statement which ends
     with a [guard check](./guards.md#guard-checks) (`x :: Int y`). Always the
     `Unexpected token` form.
@@ -457,6 +461,8 @@ _what_ is one of the following, each used in the situation it describes:
     [class](./classes.md)'s body after `fn`, where a helper function's name
     is required.
   * `` `=` `` -- after the name in a declaration.
+  * `` `{` `` -- where a block, or a class's body, is required, such as after
+    `try`, after the condition of an `if`, or after a class's name.
   * `` `class` `` -- after `final`, which begins a class statement only.
   * ``a class member (`const`, `let`, `constructor`, `public`, `fn`,
     `class`, `final`, or `static`) or `}` `` -- in a [class](./classes.md)'s
@@ -842,11 +848,11 @@ keyword:
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
   one of the kinds of argument for an `Arg`'s `kind`; a
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
-  `source`, and a non-empty array of binding records `{ key, name }` for its
-  `bindings` (which a namespace import, one with a `symbol` `namespace`, may
-  leave out); a span record,
-  a `string` for its `path`, and a non-negative `int` for its `start` and
-  `length`.
+  `source` (or, for a `string` which is no source, ``an import source,
+  `<scheme>:<path>`; got `<string>`.``), and a non-empty array of binding
+  records `{ key, name }` for its `bindings` (which a namespace import, one with
+  a `symbol` `namespace`, may leave out); a span record, a `string` for its
+  `path`, and a non-negative `int` for its `start` and `length`.
 * `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
   or `length` past 2^53 - 1 (see [spans](./ast/spans.md)), located at the
   field.
@@ -854,6 +860,11 @@ keyword:
   (a namespace import's name among them), `vars`, and `funcs` with one
   name, two of an `Import`'s `bindings` with one `name`, or two of a
   function's arguments; located at the second.
+* A record in a `Program`'s `project` which is not of the form which the
+  [declaration of a project](./imports.md#declaring-a-project) has, or a
+  `project` in a program which cannot declare one, with the message the syntax
+  error for the same program's text has (see [imports](./imports.md#errors));
+  located at the `project`.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.

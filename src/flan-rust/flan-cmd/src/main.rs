@@ -19,6 +19,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use flan::ast::NotInProject;
 use flan::ast::core_ast::core_program_to_value;
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{InterruptSource, StreamWriteError, is_fval1_ast_source};
@@ -26,8 +27,9 @@ use flan::fval1::{
     FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
 };
 use flan::parse::{
-    CoreCheckOptions, ParseError, ParseOptions, check_core_syntax, command_line_prelude_imports,
-    lower_program, parse_program_with_options, prelude_scope_bindings, program_from_value,
+    CoreCheckOptions, ParseError, ParseOptions, check_core_syntax, check_no_project,
+    command_line_prelude_imports, lower_program, parse_program_with_options,
+    prelude_scope_bindings, program_from_value,
 };
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, TtyOptions};
 use flan::util::{SOURCE_PROGRAM, SOURCE_STDIN, source_entry, visible_of};
@@ -361,6 +363,16 @@ fn render_ast_value(
     Ok(rendered)
 }
 
+/// Gets the mode in which to parse the program at a path as given on the command
+/// line, `-` being stdin.
+fn mode_of_path(path: &str) -> ParseMode {
+    if path == "-" {
+        ParseMode::Stdin
+    } else {
+        ParseMode::Program
+    }
+}
+
 fn run_debug_ast(
     input: &str,
     evaluate: bool,
@@ -396,7 +408,16 @@ fn run_debug_ast(
                 };
             }
         };
-        match program_from_value(&val) {
+        let program = program_from_value(&val).and_then(|program| {
+            if evaluate {
+                check_no_project(program, NotInProject::Eval)
+            } else if input == "-" {
+                check_no_project(program, NotInProject::Stdin)
+            } else {
+                Ok(program)
+            }
+        });
+        match program {
             Ok(p) => p,
             Err(e) => {
                 let msg = format!("{}: {}", visible_of(&source_path), e.message);
@@ -417,7 +438,7 @@ fn run_debug_ast(
         let mode = if evaluate {
             ParseMode::Eval
         } else {
-            ParseMode::Program
+            mode_of_path(input)
         };
         let opts = ParseOptions {
             keep_docs: docs,
@@ -534,7 +555,10 @@ fn run_batch(
     print_result: bool,
     streams: &StandardStreams,
 ) -> u8 {
-    let is_ast = matches!(mode, ParseMode::Program | ParseMode::Eval) && is_fval1_ast_source(text);
+    let is_ast = matches!(
+        mode,
+        ParseMode::Program | ParseMode::Stdin | ParseMode::Eval
+    ) && is_fval1_ast_source(text);
     let err_source = (!is_ast).then_some(text);
     let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
@@ -1509,7 +1533,7 @@ fn run() -> u8 {
                         styles.as_ref(),
                         &text,
                         &source_path,
-                        ParseMode::Program,
+                        mode_of_path(&path),
                         false,
                         &streams,
                     )

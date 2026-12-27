@@ -1,0 +1,7 @@
+---
+A program which declares its project.
+---
+
+project { root: "." }
+
+stdout.printStr("Ran.\n")
