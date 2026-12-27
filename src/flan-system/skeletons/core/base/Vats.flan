@@ -18,19 +18,19 @@ grants it, and `fvi` does not. A program which makes a vat may grant its own
 These are errors which the caller of [`.make()`](#make) can catch, and they are
 found in this order:
 
-* A program given which is not one, or which declares `main` and has a result
-  of its own.
-* An unbound variable, the first name which the program uses free and which
-  its grant has no entry for (see
+* A `program` which is not one, or which declares `main` and has a result of its
+  own.
+* An unbound variable, which is a name that the program uses free and its grant
+  has no entry for. The first one is reported (see
   [`UnboundVariable`](../../../../../docs/flan/errors.md#unboundvariable)).
-* An import of what is not there (see
-  [`ImportNoName`](../../../../../docs/flan/errors.md#importnoname) and its
-  kin).
+* An import of a source or a name which does not exist (see
+  [`ImportNoName`](../../../../../docs/flan/errors.md#importnoname) and the
+  similar errors there).
 
-The last two are located in the given program, not the caller's, by the fact
-`span` of their problems, a record as a stack frame's `span` is, which
-`core:errors`' `locationOf()` gives by lines and columns with the program's
-text.
+The last two are located in the given program, not the caller's. The problem of
+each has the fact `span`, a record like the `span` of a stack frame. Given that
+and the program's text, `core:errors`' `locationOf()` gives the location by
+lines and columns.
 
 Here a program which declares `main` has an unbound variable, and then a
 top-level program uses a name which its grant lacks. Each is located in the text
@@ -67,13 +67,12 @@ $ flan
 export final class Vats extends Object {
   ---
   Makes a vat of a program, granting it what its free names are to be bound to.
-  It runs none of the program, which is for the vat's
-  [`.init()`](./Vat.flan#init).
+  It does not run the program: the vat's [`.init()`](./Vat.flan#init) does.
 
   A program which a vat cannot be made of is an error of this call, such as one
-  with an import of what is not there, or one which uses free a name which the
-  grant has no entry for. The section on [its errors](#errors-of-make) has how
-  to find where in the program it is.
+  with an import of something which does not exist, or one which uses free a
+  name which the grant has no entry for. The section on [its
+  errors](#errors-of-make) has how to find where in the program it is.
 
   ```console
   $ flan

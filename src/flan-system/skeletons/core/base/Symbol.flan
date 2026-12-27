@@ -131,11 +131,10 @@ $ flan
 @sym.string
 ```
 
-A symbol is what a
-[part](../../../../../docs/flan/expressions.md#expressions) at the tag
-position of a
-[pickle](./Pickle.flan#flan-syntax) or a [hash](./Hash.flan#flan-syntax) takes,
-and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
+The value of a [part](../../../../../docs/flan/expressions.md#expressions) at
+the tag position of a [pickle](./Pickle.flan#flan-syntax) or a
+[hash](./Hash.flan#flan-syntax) must be a symbol, whose string is the tag:
+`#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 ## What the methods share
 
@@ -158,8 +157,8 @@ use `.string` and then access the resulting string.
 ---
 export final class Symbol extends Value {
   ---
-  Converts the symbol to its string, the same as [`.string`](#string), or to the
-  [`char`](./Char.flan) which is the whole of that. The [coercion
+  Converts the symbol to its string, the same as [`.string`](#string), or, if
+  that is just one code point, to the [`char`](./Char.flan) of it. The [coercion
   operator](../../../../../docs/flan/operators.md#the-coercion-operator-as)
   calls this, as `x as String` and `x as Char`. Either converts back with
   `as Symbol`: see [`String`](./String.flan#coercion-operator-x-as-c) and
@@ -188,7 +187,7 @@ export final class Symbol extends Value {
   * args:
     * target: The class to convert to.
   * returns: Where `target` is `String`, the symbol's string. Where it is
-    `Char`, the one code point. Otherwise `void`, which is no answer.
+    `Char`, the one code point. Otherwise `void`, since there is no conversion.
   ---
   public "op as"(unused target :: Class) :: ?CharOrString {
     throw #core.DocSkeleton@1 {}
@@ -198,8 +197,8 @@ export final class Symbol extends Value {
   The symbol's string (its "key string"), which is its name as text. A symbol
   has no `.length` or bracket form of its own, and this string has both.
 
-  In a literal, a `.` which a name follows is part of the symbol, so one in
-  front of `.string` goes in parentheses.
+  In a symbol literal, a `.` followed by a name is part of the symbol, so a
+  literal before `.string` needs parentheses.
 
   ```console
   $ flan

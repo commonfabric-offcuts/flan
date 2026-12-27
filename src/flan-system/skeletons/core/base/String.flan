@@ -10,8 +10,8 @@ const Ints      = arrayOf(Int)
 const Strings   = arrayOf(String)
 
 ---
-What can be called: a value with the method `op ()`. No class or union of them
-is that, so this is a type which is described.
+Anything which can be called: a value with the method `op ()`. No class or union
+of classes states that, so the type is given only by this description.
 ---
 const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
 
@@ -46,7 +46,7 @@ beginning of another is before it.
 
 The [intra-type
 comparisons](../../../../../docs/flan/comparing.md#the-intra-type-comparisons)
-compare any two strings, as they are equal and ordered.
+compare any two strings just as equality and the order do.
 
 ### Split surrogate pairs
 
@@ -57,11 +57,11 @@ which UTF-16 encodes as those two, so `"\u{d83d, de00}"` has a length of 2, and
 is not equal to `"😀"`.
 
 Two halves can come to be side by side wherever strings are joined, and joining
-them changes neither: escapes in a row, a line of a multi-line string and the
-next, which a `\` at its end joins to it, an array's elements joined by [`as
-String`](./Array.flan#coercion-operator-x-as-c), a
-[template](../../../../../docs/flan/templates.md)'s pieces and holes, the
-results of [`.map()`](#map), and what [`.append()`](#append) and
+them changes neither. That is so of escapes in a row, of a line of a multi-line
+string which a `\` at its end joins to the next, of an array's elements joined
+by [`as String`](./Array.flan#coercion-operator-x-as-c), of a
+[template](../../../../../docs/flan/templates.md)'s pieces and holes, of the
+results of [`.map()`](#map), and of what [`.append()`](#append) and
 [`.concat()`](#concat) join.
 
 ```console
@@ -74,14 +74,15 @@ $ flan
 false
 ```
 
-A string with a split surrogate pair is no JavaScript string, and so is none of
-`labs`' strings, since there the two halves are the pair. So what is defined in
-terms of those refuses it, wherever in a value it is, a symbol, a record key, or
-any other name included: writing it as
-[FVJ1](../../../../../docs/formats/fvj1.md#writing) or
-[JSON](../../../../../docs/formats/json.md#writing), and hashing it with
-[`fid1`](../../../../../docs/formats/hashing.md#the-fid1-algorithm), are
-errors. FVAL1 writes it and reads it back, and
+No JavaScript string, and so none of `labs`' strings, has a split surrogate
+pair, since there the two halves are the pair.
+[FVJ1](../../../../../docs/formats/fvj1.md#writing),
+[JSON](../../../../../docs/formats/json.md#writing), and the
+[`fid1`](../../../../../docs/formats/hashing.md#the-fid1-algorithm) hash are
+defined in terms of those strings. So it is an error to write a string with a
+split surrogate pair as FVJ1 or JSON, or to hash it with `fid1`, wherever in a
+value it is, a symbol, a record key, or any other name included. FVAL1 writes it
+and reads it back, and
 [`flan`](../../../../../docs/formats/hashing.md#the-flan-algorithm) hashes it.
 
 ```console
@@ -345,14 +346,14 @@ its text is never a value position: a string has no interpolation, and a `(`
 inside the quotes is just a character. Flan's interpolation is the
 [template](../../../../../docs/flan/templates.md#templates), written in
 backticks, whose text is raw and whose holes hold expressions
-(`` `n is ${n}` ``): an expression whose value is a `string`, not a literal, and
-not written where a string literal is required. No format writes a `string` as a
-template.
+(`` `n is ${n}` ``). A template is an expression whose value is a `string`, and
+is not a literal, so it cannot be used where a string literal is required. No
+format writes a `string` as a template.
 
-Flan uses the string syntax in places of its own, each time with the
-string's content as what is meant: a quoted member name after a `.`
-(`it."length"` is `it.length`), and a quoted tag of a
-[pickle](./Pickle.flan#flan-syntax) or a [hash](./Hash.flan#flan-syntax).
+Flan also uses the string syntax to write a name, which is the string's content:
+a quoted member name after a `.` (`it."length"` is `it.length`), and a quoted
+tag of a [pickle](./Pickle.flan#flan-syntax) or a
+[hash](./Hash.flan#flan-syntax).
 
 After an expression, `[start..end]` and `[start..!end]` are the
 [slice
@@ -527,21 +528,20 @@ string has the ones on this page.
 A string's elements are its code points, each a [`char`](./Char.flan) (an
 unpaired surrogate included), and indexed from zero counting code points, so
 that a method never splits a surrogate pair. An element is not a string of one
-code point, since a string is what is made of the elements: `s[0]` is of another
-type than `s`, as `a[0]` of an array is, and what takes a `char` is never given
-text of some other length. So a string of one code point is an error where an
-element is wanted, and is not converted. The [search
+code point: `s[0]` is of another type than `s`. So a method which takes an
+element cannot be given text of some other length, and it is an error to give it
+a string of one code point, which is not converted. The [search
 methods](../../../../../docs/flan/shared-methods.md#the-search-methods)
 (`locate` and the rest), the [joining
 methods](../../../../../docs/flan/shared-methods.md#the-joining-methods)
 (`append` and `concat`), and the
 [slices](../../../../../docs/flan/shared-methods.md#slices) are those of the
-array-like types, whose overview gives `from:`, the clamping of a slice's ends,
-and the edge cases. The search methods compare code points, so a search never
-matches part of a surrogate pair: half of a pair is not found in a string
-holding the whole pair, though an unpaired surrogate is found where it stands
-alone. An item to look for or to add that is not a `char`, and a sequence that
-is not a `string`, are errors.
+array-like types. Those sections of the manual have the rules for `from:`, for
+the clamping of a slice's ends, and for the edge cases. The search methods
+compare code points, so a search never matches part of a surrogate pair: half of
+a pair is not found in a string holding the whole pair, though an unpaired
+surrogate is found where it stands alone. An item to look for or to add that is
+not a `char`, and a sequence that is not a `string`, are errors.
 
 ```console
 $ flan
@@ -682,7 +682,7 @@ export final class String extends Value {
 
   * args:
     * string: The other string.
-  * returns: Whether it does, which is always so of `""`.
+  * returns: Whether it does, which is always `true` for `""`.
   ---
   public endsWithSeq(unused string :: String) :: Boolean {
     throw #core.DocSkeleton@1 {}
@@ -760,8 +760,8 @@ export final class String extends Value {
 
   * args:
     * item: The code point.
-    * from: The index to start from, not negative; by default, `0`. One past the
-      length is the length.
+    * from: The index to start from, not negative; by default, `0`. One which is
+      greater than the length is taken as the length.
   * returns: The index of the first occurrence at or after `from`, or `void` if
     there is none.
   ---
@@ -783,7 +783,7 @@ export final class String extends Value {
   * args:
     * item: The code point.
     * from: The index to search backward from, not negative; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The index of the last occurrence at or before `from`, or `void` if
     there is none.
   ---
@@ -805,7 +805,7 @@ export final class String extends Value {
   * args:
     * string: The string to find. An empty one is found at `from`.
     * from: The index to search backward from, not negative; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The index at which the last occurrence starts, of those which start
     at or before `from`, or `void` if there is none.
   ---
@@ -829,8 +829,8 @@ export final class String extends Value {
 
   * args:
     * string: The string to find. An empty one is found at `from`.
-    * from: The index to start from, not negative; by default, `0`. One past the
-      length is the length.
+    * from: The index to start from, not negative; by default, `0`. One which is
+      greater than the length is taken as the length.
   * returns: The index at which the first occurrence starts, of those which
     start at or after `from`, or `void` if there is none.
   ---
@@ -895,7 +895,7 @@ export final class String extends Value {
     * start: The index of the slice's first code point, not negative. At or past
       the length, the slice is empty.
     * end: The index after its last one, not less than `start`; by default, the
-      length. One past the length is the length.
+      length. One which is greater than the length is taken as the length.
   * returns: The string of the code points from `start` up to, but not
     including, `end`. A slice of the whole string is the string itself.
   ---
@@ -920,7 +920,7 @@ export final class String extends Value {
     * start: The index of the slice's first code point, not negative. At or past
       the length, the slice is empty.
     * end: The index of its last one, not less than `start`; by default, the
-      last of the string. One past that is the same.
+      last of the string. One which is greater is taken as that.
   * returns: The string of the code points from `start` through `end`. A slice
     of the whole string is the string itself.
   ---
@@ -973,7 +973,8 @@ export final class String extends Value {
     * target: The class to convert to.
   * returns: Where `target` is `Array`, the code points, in order, each a
     `char`. Where it is `Symbol`, the symbol whose string is this one. Where it
-    is `Char`, the one code point. Otherwise `void`, which is no answer.
+    is `Char`, the one code point. Otherwise `void`, since there is no
+    conversion.
   ---
   public "op as"(unused target :: Class) :: ?Converted {
     throw #core.DocSkeleton@1 {}
@@ -1056,7 +1057,7 @@ export final class String extends Value {
 
   * args:
     * string: The other string.
-  * returns: Whether it does, which is always so of `""`.
+  * returns: Whether it does, which is always `true` for `""`.
   ---
   public startsWithSeq(unused string :: String) :: Boolean {
     throw #core.DocSkeleton@1 {}

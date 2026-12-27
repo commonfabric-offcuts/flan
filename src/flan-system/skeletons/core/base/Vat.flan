@@ -6,10 +6,10 @@ import { arrayOf } from core:guards
 const Vats = arrayOf(Vat)
 
 ---
-A vat, as the program which made it has it. A vat runs another program, with
-identities of its own, and with only the capabilities which it is granted. The
-program which has the `Vat` is its **controller**. The manual's page on [making
-vats](../../../../../docs/flan/vats.md) specifies it.
+The object by which a program controls a vat which it made. A vat runs another
+program, with identities of its own, and with only the capabilities which it is
+granted. The program which has the `Vat` is its **controller**. The manual's
+page on [making vats](../../../../../docs/flan/vats.md) specifies it.
 
 A program makes one with [`vats.make()`](./Vats.flan#make), which grants it what
 it is to have, and then initializes it, once, with [`.init()`](#init). That
@@ -22,9 +22,9 @@ and to reach the vats which it made.
 Through [`.children`](#children), a controller reaches the whole tree of vats
 beneath it, much as a POSIX process manages its children, and it has full power
 over every one: it can end each one, not only watch it. That is no more than it
-could arrange anyway: it could grant the vat it makes a `vats` of its own
-making, one which hands it every vat made through it, and hold exactly this
-power. `.children` makes that power plain rather than hard to get.
+could arrange without `.children`. It could grant the vat it makes a `vats` of
+its own making, one which hands it every vat made through it, and have exactly
+the same power. With `.children`, that power is easy to see, and to use.
 
 ## Ending
 
@@ -38,20 +38,20 @@ However a vat ends, it releases what it holds: the files it opened are closed,
 and the vats it made (the vats it controls) end too, with the problem
 `EndedByController`, and so on at any depth; they stay listed as its
 `.children`, ended. A vat which never ends holds its files until the process
-ends; its controller can end it to release them. An ended vat keeps only what
-reporting it takes (why it ended, and its children), and a forwarder in another
-vat for one of its objects lets go of the object, as a call through it raises
-`VatEnded` anyway. An ended vat stays listed among its maker's children until
-its controller reaps it ([`.reap()`](#reap)), as a POSIX process reaps a child.
-Nothing reaps one by itself, so a long-lived controller making many short-lived
-vats keeps a growing list unless it reaps them.
+ends; its controller can end it to release them. An ended vat keeps only what is
+needed to report on it (why it ended, and its children). A forwarder in another
+vat for one of its objects no longer keeps the object, since a call through it
+raises `VatEnded` anyway. An ended vat stays listed among its maker's children
+until its controller reaps it ([`.reap()`](#reap)), as a POSIX process reaps a
+child. Nothing reaps one by itself, so a long-lived controller making many
+short-lived vats keeps a growing list unless it reaps them.
 ---
 export final class Vat extends Object {
   ---
   The vats which this vat made, in the order made, as `Vat`s of the controller's
   own. Each may be controlled as this one is, so that the controller reaches the
-  whole tree of vats beneath it, whatever state each is in. It is the same
-  object for a child each time.
+  whole tree of vats beneath it, whatever state each is in. A child is the same
+  `Vat` object each time.
 
   An ended child is among them until the controller drops it, with
   [`.reap()`](#reap). A vat which was not granted `vats` has no children.
@@ -133,15 +133,16 @@ export final class Vat extends Object {
 
   ---
   Initializes the vat: runs its program's initialization, with the arguments.
-  Which arguments it takes is a matter of the program. One which declares `main`
-  has `main` called with them. A [top-level
+  Which arguments it takes depends on the program. One which declares `main` has
+  `main` called with them. A [top-level
   program](../../../../../docs/flan/vats.md#top-level-programs) takes
   the keyword arguments `resultFile`, `format`, and, optionally, `print`. Any
   other program takes none. The manual's section on [initialization and the
   face](../../../../../docs/flan/vats.md#initialization-and-the-face)
-  has what the initialization is for each. The vat which calls this [takes no
-  calls](../../../../../docs/flan/vats.md#runs-are-synchronous) until it is done,
-  from this vat included.
+  has what the initialization is for each. Until this is done, the vat which
+  calls it [takes no
+  calls](../../../../../docs/flan/vats.md#runs-are-synchronous), not even from
+  this vat.
 
   It may be called once. A second call is the error
   [`VatAlreadyInitialized`](../../../../../docs/flan/errors.md#vatalreadyinitialized).
