@@ -89,7 +89,7 @@ describe('boolean operators', () => {
       expect(node.span?.length).toBe(6);
     });
 
-    test('takes an `instanceof` as an operand as it stands', () => {
+    test('takes an `instanceof` as an operand without parentheses', () => {
       const node = FlanAst.withoutSpans(
         FlanParser.parseExpression('a instanceof b && c || d == e'));
       const t    = Literal.of(FabricBoolean.TRUE);

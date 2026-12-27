@@ -87,7 +87,7 @@ const run = (text, bindings = {}) =>
     Fval1Stringifier.COMPACT);
 
 describe('parsing', () => {
-  test('a literal with no parts is a value, as it always was', () => {
+  test('a literal with no parts is a value', () => {
     for (const text of ['[1, [2], { a: 3 }]', '#Abc@1 [1]', '#Abc@1(1)',
       '#Abc@1(@s)', '#Abc@1([1, { a: 2 }])', '#Abc@1(#Def@1(1))',
       '#base64 [fid1: AQ]', '[hole * 2, 1]', '{ a: 1, b: 2 }',
@@ -407,7 +407,7 @@ describe('free variables', () => {
   });
 });
 
-describe('expressions written as they stand at value positions', () => {
+describe('expressions without parentheses at value positions', () => {
   const bindings = { x: '[7, 8]', s: '"abc"', n: '2', r: '{ a: 1 }', k: '"a"' };
 
   test.each`

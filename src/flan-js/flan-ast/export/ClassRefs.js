@@ -16,9 +16,9 @@ import { Class } from '#x/Class';
  * A reference to a class in its own code (see {@link ClassRefs}): whether
  * it is written with `class` (rather than the class's name); what it
  * reaches; and the member's name (for a `method`, the method's whole name,
- * as the call names it, or `null` where the call's message is decided only
- * as it runs; for the rest, the static variable's or static helper
- * function's name, or the name no member has).
+ * as the call names it, or `null` where the call's message is decided only at
+ * run time; for the rest, the static variable's or static helper function's
+ * name, or the name no member has).
  */
 
 /**
@@ -260,8 +260,8 @@ export class ClassRefs {
       const method         = n.name;
 
       if (method === null) {
-        // A message decided only as the call runs, which may name any of
-        // the class object's methods, and nothing else.
+        // A message decided only at run time, which may name any of the class
+        // object's methods, and nothing else.
         return { viaKeyword, kind: 'method', member: null };
       }
 

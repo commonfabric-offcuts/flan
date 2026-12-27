@@ -1821,9 +1821,9 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A getter call, a method call, a bracket form, or a call whose receiver
-   * is an object which does not have the method the form calls. Which
-   * methods an object has is a matter of the object and not of its type, so
-   * the message names the object, if it has a name, and the method.
+   * is an object which does not have the method the form calls. Which methods
+   * an object has depends on the object and not on its type, so the message
+   * names the object, if it has a name, and the method.
    *
    * @param {string} kind What was applied: `getter`, `method`, `bracket`,
    *   `slice`, or `call`.

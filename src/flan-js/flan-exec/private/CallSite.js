@@ -72,8 +72,8 @@ export class CallSite {
 
   /**
    * @returns {boolean} Whether the call is a program's outermost one, which its
-   * desugaring makes (see `VatMains`): what makes it is none of the program's
-   * text, and has no frame in a stack.
+   * desugaring makes (see `VatMains`): what makes it is not a part of the
+   * program's text, and has no frame in a stack.
    */
   get isOutermost() {
     return this.#isOutermost;

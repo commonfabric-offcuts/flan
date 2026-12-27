@@ -133,7 +133,8 @@ export class TextPiece {
    */
   static indexOf(piece, wanted, from) {
     if (typeof piece === 'string') {
-      // Of what has a surrogate, there is none.
+      // This piece has no surrogate, so if what is wanted has one, we find
+      // none.
       return piece.indexOf(wanted.text, from);
     }
 
@@ -236,8 +237,8 @@ export class TextPiece {
   }
 
   /**
-   * Gets a count which the code units of the text of a tree of pieces are no
-   * more than. It is their count, unless there is an unpaired trail surrogate.
+   * Gets an upper bound on the count of the code units of the text of a tree of
+   * pieces. It is their count, unless there is an unpaired trail surrogate.
    *
    * @param {*} tree The tree.
    * @returns {number} The count.

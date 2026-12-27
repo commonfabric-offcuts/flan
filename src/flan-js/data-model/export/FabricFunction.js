@@ -196,8 +196,8 @@ export class FabricFunction extends FabricObject {
   /**
    * Applies the model method `op ()`, which a call `f(...)` calls: calls
    * this function with the arguments. It takes any number of arguments
-   * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
-   * a matter of the function, which checks the count itself; and any keyword
+   * (see `BaseFabricValue._prot_variadic()`), since how many a call takes
+   * depends on the function, which checks the count itself; and any keyword
    * arguments (see `BaseFabricValue._prot_keywordArgs()`), which the function
    * checks itself too. It does what {@link #call} does, written out rather than
    * calling it, so that a call takes one engine stack frame fewer: see the

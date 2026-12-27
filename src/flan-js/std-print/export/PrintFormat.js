@@ -439,9 +439,9 @@ export class PrintFormat {
   static NO_LIMIT_NAME = 'none';
 
   /**
-   * @type {number} The output width which is no limit, and the width when
-   * the options give none: `Infinity`, which is the renderer's value for it
-   * (`AnsiRenderer.UNLIMITED_WIDTH`). At it, the text is not laid out.
+   * @type {number} The output width which means that there is no limit, and the
+   * width when the options give none: `Infinity`, which is the renderer's value
+   * for it (`AnsiRenderer.UNLIMITED_WIDTH`). At it, the text is not laid out.
    */
   static UNLIMITED_WIDTH = Infinity;
 
@@ -477,24 +477,24 @@ export class PrintFormat {
    * Makes an instance from an options record: that of a data format's
    * `write()`, as the manual's page on data formats defines it, given the
    * format, which the record then may not name; or, with no format given,
-   * a record which may name it, as `fvi`'s `--tty` and `--write-format`
-   * options come to. Every key is optional: with no `format` (where it may
-   * be given), the format is `debug`; with no `layout`, the layout is the
-   * indented one (and `fvj1` has none); with no `indent`, the indented
-   * layout has {@link PrintFormat.DEFAULT_INDENT} spaces per level (and
-   * `indent` is an error with the compact layout, and for `fvj1`, which have
-   * no indentation); with no `prefixed`, there is no
-   * prefix (and only `fval1` and `jsonc` take `prefixed`: for the others it
-   * is an error, whatever its value, as `layout` is for `fvj1`); with no
+   * a record which may name it, as the one made from `fvi`'s `--tty` and
+   * `--write-format` options does. Every key is optional: with no `format`
+   * (where it may be given), the format is `debug`; with no `layout`, the
+   * layout is the indented one (and `fvj1` has none); with no `indent`, the
+   * indented layout has {@link PrintFormat.DEFAULT_INDENT} spaces per level
+   * (and `indent` is an error with the compact layout, and for `fvj1`, which
+   * have no indentation); with no `prefixed`, there is no prefix (and only
+   * `fval1` and `jsonc` take `prefixed`: for the others it is an error,
+   * whatever its value, as `layout` is for `fvj1`); with no
    * `incrementalWrites`, the text is made whole and then written; with no
    * `width`, or with `width: @none`, the text is not laid out; with no
    * `maxDepth`, `maxItems`, `maxLength`, `maxText`, or `maxLines`, which only
    * `debug` takes (and the last, only with the indented layout), the text is
    * cut short past the layout's default limits, and with one which is `@none`,
-   * it is not; and with no `palette`, the output
-   * is plain. With a `palette`, the output is styled by it. What these values
-   * name (a well-formed palette, a width in range) is checked where the value
-   * is rendered: see {@link PrintStyle}.
+   * it is not; and with no `palette`, the output is plain. With a `palette`,
+   * the output is styled by it. What these values name (a well-formed palette,
+   * a width in range) is checked where the value is rendered: see
+   * {@link PrintStyle}.
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @param {?string} format The format, one of {@link PrintFormat.FORMATS},
@@ -767,7 +767,7 @@ export class PrintFormat {
   /**
    * Gets the number which the option of a limit gives: a positive `int`, or
    * `Infinity` for the symbol {@link PrintFormat.NO_LIMIT_NAME}. An `int` which
-   * is not a safe integer is past the size of anything, so it comes to
+   * is not a safe integer is past the size of anything, so it becomes
    * `Infinity` too.
    *
    * @param {string} key The option's key.

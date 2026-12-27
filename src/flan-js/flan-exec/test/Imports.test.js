@@ -386,7 +386,7 @@ describe('the intrinsics, as an evaluation option', () => {
       .evaluate(coreVat.globalEnvironment)).getElseNull(1))
       .toBe(coreVat.intrinsics);
 
-    // The universal prelude's `intrinsics` is no import of the program's.
+    // The universal prelude's `intrinsics` is not an import of the program's.
     expect(block.imports.some((n) => n.bindings.some(
       (b) => (b.name === 'intrinsics')))).toBe(false);
   });

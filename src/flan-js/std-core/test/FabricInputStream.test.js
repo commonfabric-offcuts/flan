@@ -966,7 +966,7 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(closes).toBe(0);
   });
 
-  test('is closed once its source comes to say it is `closed`, bytes held or not', () => {
+  test('is closed once its source is `closed`, bytes held or not', () => {
     const source = { ...sourceOver([1, 2, 3]).source, closed: false };
     const stream = new FabricInputStream(new FabricIota(-5n, 'in'), source);
 

@@ -12,7 +12,7 @@ import { FlanRunner } from '#p/FlanRunner';
  * as `Fvi` does, so that the conformance tests run it in-process.
  *
  * Exit status: 0 on success; 1 if the program cannot be read or parsed, binds
- * no variable it uses, or fails as it runs; 2 for a usage error; 141 if a
+ * no variable it uses, or fails at run time; 2 for a usage error; 141 if a
  * write finds the reader of stdout or stderr gone.
  */
 export class FlanCmd {

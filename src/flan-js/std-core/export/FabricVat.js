@@ -179,8 +179,8 @@ export class FabricVat extends FabricObject {
    * Applies the model method `init`: runs the vat's initialization, once, with
    * the arguments given, and gives the vat's face. It takes any number of
    * arguments (see `BaseFabricValue._prot_variadic()`) and any keyword
-   * arguments (see `BaseFabricValue._prot_keywordArgs()`), since which it
-   * takes is a matter of the vat's program.
+   * arguments (see `BaseFabricValue._prot_keywordArgs()`), since which it takes
+   * depends on the vat's program.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword

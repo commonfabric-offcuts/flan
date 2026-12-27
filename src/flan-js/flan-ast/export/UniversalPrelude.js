@@ -8,13 +8,13 @@ import { Import } from '#x/Import';
  * by their names. A parse of a program gives the program these imports
  * first, before any other prelude's and its own, as `FlanParser` does; and
  * reading a program from data supplies those its body uses free (see
- * `AstReader`). The other is `intrinsics`, which is no import: it is bound
- * directly to the intrinsics the program is prepared with, a vat's own in a
- * vat (whose `iota()` makes that vat's `iota`s), around the program's body
- * (see `Translator`), so that no `core:` source holds anything of a vat's.
- * Like every prelude's, the names are immutable: the program may not
- * declare one again at its top (that is the usual error, with nothing
- * renamed), and its AST has the imports it uses.
+ * `AstReader`). The other is `intrinsics`, which is not an import: it is bound
+ * directly to the intrinsics the program is prepared with, a vat's own in a vat
+ * (whose `iota()` makes that vat's `iota`s), around the program's body (see
+ * `Translator`), so that no `core:` source holds anything of a vat's. Like
+ * every prelude's, the names are immutable: the program may not declare one
+ * again at its top (that is the usual error, with nothing renamed), and its AST
+ * has the imports it uses.
  */
 export class UniversalPrelude {
   // @defaultConstructor

@@ -311,7 +311,7 @@ describe('keyword rest arguments and keyword spreads', () => {
     expect(elementsOf(result)).toStrictEqual([1, 2]);
   });
 
-  test('a call with a keyword spread has a message made as it runs', () => {
+  test('a call with a keyword spread has a message made at run time', () => {
     for (const text of ['f(...: r)', 'f(k: 1, ...: r)']) {
       expect(/** @type {Call} */ (FlanParser.parseExpression(text))
         .staticMessage).toBeNull();

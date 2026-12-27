@@ -14,7 +14,7 @@ import { FlanInternalError } from '@this/error';
 export class IntfObjectWalk {
   /**
    * @returns {ReadonlySet<BaseFabricValue>} The `iota`s and objects which the
-   * text comes to more than once, to be written with a label.
+   * text reaches more than once, to be written with a label.
    */
   get repeated() {
     throw FlanInternalError.abstractMethod('repeated');

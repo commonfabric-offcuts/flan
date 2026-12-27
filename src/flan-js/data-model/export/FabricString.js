@@ -59,7 +59,7 @@ export class FabricString extends BaseFabricValue {
    * those but never into the long one, so that each would be taken apart from
    * its start. So when this string is looked into, it tells the one here, which
    * is then looked into itself when it is next joined, and from there on shares
-   * its tree. A program which only writes what it makes never comes to that.
+   * its tree. In a program which only writes what it makes, that never happens.
    *
    * It is the nearest such string, however many joins there were since. It is
    * dropped once it has been told. That may never be, so a string is kept from
@@ -585,7 +585,7 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * Indicates whether this string has been looked into, for unit tests: whether
-   * it is held as what goes by index needs it.
+   * it is held in the form which finding a code point by its index needs.
    *
    * @returns {boolean} `true` iff so.
    */
@@ -848,9 +848,9 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * @returns {*} The tree of the code points, for what goes by index: the JS
-   * string which this instance is held as, if there is no surrogate in it, or
-   * else a tree which it is held as from then on.
+   * @returns {*} The tree of the code points, for finding one by its index: the
+   * JS string which this instance is held as, if there is no surrogate in it,
+   * or else a tree which it is held as from then on.
    */
   get #tree() {
     if (this.#status !== FabricString.#SETTLED) {
@@ -861,7 +861,7 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * Gets what a search for this string goes by.
+   * Gets the form of this string which a search for it uses.
    *
    * @returns {WantedText} It. The first code point means nothing for an empty
    *   string.
@@ -1049,8 +1049,8 @@ export class FabricString extends BaseFabricValue {
    * held to the bound on strings (`StringUtil.MAX_LENGTH`) as the parts are
    * added.
    *
-   * What it makes is of the parts' trees if most of it has been looked at, and
-   * otherwise of their texts, uncounted and unread.
+   * It makes the text of the parts' trees if most of it has been looked into,
+   * and otherwise of the parts' texts, which it neither counts nor reads.
    *
    * An instance is a stateful handle, not a piece of data, so it is not frozen.
    */
@@ -1058,7 +1058,7 @@ export class FabricString extends BaseFabricValue {
     /** @type {Array<string|FabricString>} The parts, up to {@link #text}. */
     #parts = [];
 
-    /** @type {number} A length which the text so far is no longer than. */
+    /** @type {number} An upper bound on the length of the text so far. */
     #lengthBound = 0;
 
     /** @type {number} The length of the parts which have been looked into. */
@@ -1108,7 +1108,7 @@ export class FabricString extends BaseFabricValue {
       }
 
       if (this.#lengthBound > StringUtil.MAX_LENGTH) {
-        // Nearly every string is far shorter, and never comes to this.
+        // Nearly every string is far shorter, and does not need this.
         this.#addNearBound(parts);
         return;
       }

@@ -647,7 +647,7 @@ export class LanguageParser extends LanguageValueParser {
    * at its top before anything it writes, as its own imports are: so the
    * program may not declare their names again, and may refer to their
    * namespaces' bindings (see {@link #importsWithRefs}). So is the universal
-   * prelude's `intrinsics`, which is no import (see `UniversalPrelude`).
+   * prelude's `intrinsics`, which is not an import (see `UniversalPrelude`).
    *
    * @param {ReadonlyArray<string>} [boundInside] The names the program binds
    *   inside its imports' scope, around its statements, which an import may
@@ -2504,7 +2504,7 @@ export class LanguageParser extends LanguageValueParser {
   #callNodeOf(target, name, args, argSpans, argsStart, start) {
     // Keyword arguments come after all the positional ones. A call whose
     // shape is known as written has a `Message` node, with its keyword
-    // arguments as pairs; any other has a message made as it runs, whose
+    // arguments as pairs; any other has a message made at run time, whose
     // arguments and keyword arguments are each one expression.
     const keywords   = /** @type {Array<KeywordItem>} */ (
       args.filter((arg) => (arg instanceof KeywordItem)));
@@ -2555,15 +2555,15 @@ export class LanguageParser extends LanguageValueParser {
    * bitwise ones, or of `as`, makes calls by their precedence
    * ({@link #parseLeveled}). The conjuncts, the comparison operators
    * (`instanceof` among them), are the operators which may stand in another
-   * cluster's chain: their forms are operands of `&&` and `||` as they
-   * stand, as {@link #BINARY_OPERATORS} marks them (see
+   * cluster's chain: their forms are operands of `&&` and `||` without
+   * parentheses, as {@link #BINARY_OPERATORS} marks them (see
    * {@link #isConjunct}).
    *
    * A prefix operator's form is in no cluster, and may be an operand of a
-   * comparison as it stands. Before a `??`, though, it must be in
+   * comparison without parentheses. Before a `??`, though, it must be in
    * parentheses: `!a ?? b` would be `(!a) ?? b`, whose alternative is never
-   * used (the form produces a value or fails), where `!(a ?? b)` is what
-   * was most likely meant. So we take it as mixing the two operators.
+   * used (the form produces a value or fails), where `!(a ?? b)` is what was
+   * most likely meant. So we take it as mixing the two operators.
    *
    * The `::` of a guard check is taken for a binary operator of a cluster by
    * itself ({@link #parseGuardCheckRest}), so that it mixes with no other.
@@ -4477,8 +4477,8 @@ export class LanguageParser extends LanguageValueParser {
       const count           = args.length - keywords.length;
       const argsSpan        = this.#spanOf(call.position);
 
-      // Its arguments and keyword arguments are each one expression, as
-      // those of a message made as it runs are.
+      // Its arguments and keyword arguments are each one expression, as those
+      // of a message made at run time are.
       return SuperConstruct.of(
         (count === 0)
           ? Literal.of(new FabricArray([]), argsSpan)
@@ -5737,7 +5737,7 @@ export class LanguageParser extends LanguageValueParser {
    * name here: after a `.` (and after `class.` and `super.`), a public
    * method's name, the key of a keyword argument (passed or declared), and
    * the key of an import's binding. No such name is a
-   * variable, so a reserved word is no matter there.
+   * variable, so a reserved word is allowed there.
    *
    * @param {Token} token The token.
    * @returns {string} The name.
@@ -6566,12 +6566,12 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Gets the arguments' expression of a call with a spread or an optional
-   * argument among its arguments, whose message is made as it runs: the one
+   * argument among its arguments, whose message is made at run time: the one
    * spread's operand, if the arguments are just that spread, and otherwise the
    * expression an array literal with the same items desugars to (see
-   * `_prot_arrayNodeOf()`), with the argument list's span. An optional
-   * argument is, as an item, the spread of an array of its operand's value,
-   * or of none (see {@link #optArrayOf}).
+   * `_prot_arrayNodeOf()`), with the argument list's span. An optional argument
+   * is, as an item, the spread of an array of its operand's value, or of none
+   * (see {@link #optArrayOf}).
    *
    * @param {Array<FlanExpression|SpreadItem|OptItem>} args The
    *   arguments.
@@ -6923,18 +6923,17 @@ export class LanguageParser extends LanguageValueParser {
    * call, and for an arithmetic or bitwise operator, and `as`, its precedence
    * level within its cluster (the higher binding tighter) and whether it
    * joins from the right (`**` alone), and whether it is a **conjunct**: an
-   * operator whose form may be an operand of `&&` and `||` as it stands
-   * (each comparison operator, and `instanceof`). An expression has
-   * operators of one cluster only (see {@link #parseOperatorChain}), but
-   * that a conjunct may be an operand's operator in a boolean chain (see
-   * {@link #isConjunct}). The clusters are the `void` wrangler, which
-   * is `??` alone; the comparison operators, `instanceof` among them; the
-   * boolean operators `&&` and `||`, which make `If`s; the arithmetic
-   * operators; the bitwise operators; the coercion operator `as` alone; and
-   * the `::` of a guard check alone, which is no operator, but is read as one.
-   * Each comparison, arithmetic, bitwise, and coercion operator is defined
-   * as a call of the intrinsics object's method named `infix ` and then the
-   * operator.
+   * operator whose form may be an operand of `&&` and `||` without parentheses
+   * (each comparison operator, and `instanceof`). An expression has operators
+   * of one cluster only (see {@link #parseOperatorChain}), but that a conjunct
+   * may be an operand's operator in a boolean chain (see {@link #isConjunct}).
+   * The clusters are the `void` wrangler, which is `??` alone; the comparison
+   * operators, `instanceof` among them; the boolean operators `&&` and `||`,
+   * which make `If`s; the arithmetic operators; the bitwise operators; the
+   * coercion operator `as` alone; and the `::` of a guard check alone, which is
+   * no operator, but is read as one. Each comparison, arithmetic, bitwise, and
+   * coercion operator is defined as a call of the intrinsics object's method
+   * named `infix ` and then the operator.
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
@@ -7478,7 +7477,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Indicates whether a binary operator is a conjunct, whose form may be an
-   * operand of `&&` and `||` as it stands, as {@link #BINARY_OPERATORS}
+   * operand of `&&` and `||` without parentheses, as {@link #BINARY_OPERATORS}
    * marks it: each comparison operator, `instanceof` among them.
    *
    * @param {?string} operator The operator, or `null` for none.
@@ -7905,7 +7904,7 @@ export class LanguageParser extends LanguageValueParser {
    * shape known as written: no spread, optional argument, optional keyword
    * argument, computed keyword, or keyword spread. A call or a message of
    * such arguments has a {@link Message} node; any other's shape is decided
-   * only as it runs.
+   * only at run time.
    *
    * @param {Array<FlanExpression|SpreadItem|OptItem|KeywordItem>} args The
    *   arguments.

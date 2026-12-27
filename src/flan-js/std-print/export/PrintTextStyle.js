@@ -3,11 +3,11 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 /**
  * How printed text is styled, per the manual's page on `OutputStream` ("The
- * style of a printed string"): one style for the whole of the text. This is
- * what the options record of a stream's `printStr()` comes to when it gives a
- * style, as given: each of the style's colors is exactly the color to write,
- * and nothing here is detected from where the output goes. An instance holds
- * the style with its type checked, and no more: whether the style record is
+ * style of a printed string"): one style for the whole of the text. The options
+ * record of a stream's `printStr()` is converted to this when it gives a style,
+ * as given: each of the style's colors is exactly the color to write, and
+ * nothing here is detected from where the output goes. An instance holds the
+ * style with its type checked, and no more: whether the style record is
  * well-formed is for what renders by it to say (`ValueFormatter`, which reads
  * it as a `@this/std-tty` `Style`).
  */

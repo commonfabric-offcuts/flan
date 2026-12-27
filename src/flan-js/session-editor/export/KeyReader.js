@@ -68,7 +68,7 @@ export class KeyReader {
   /**
    * Takes what is held of an escape sequence as typed.
    *
-   * @returns {Array<KeyEvent>} The keys it comes to.
+   * @returns {Array<KeyEvent>} The keys it stands for.
    */
   flush() {
     const held = this.#held;
@@ -84,7 +84,7 @@ export class KeyReader {
    * Reads some input.
    *
    * @param {string} text The input.
-   * @returns {Array<KeyEvent>} The keys it comes to, in order.
+   * @returns {Array<KeyEvent>} The keys it stands for, in order.
    */
   read(text) {
     const all = this.#held + text;
@@ -110,7 +110,7 @@ export class KeyReader {
    * Reads input which has nothing held before it.
    *
    * @param {string} text The input.
-   * @returns {Array<KeyEvent>} The keys it comes to.
+   * @returns {Array<KeyEvent>} The keys it stands for.
    */
   #read(text) {
     const events = [];

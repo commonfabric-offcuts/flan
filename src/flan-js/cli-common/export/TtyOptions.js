@@ -74,10 +74,10 @@ export class TtyOptions {
   /**
    * Determines whether the output is treated as a terminal: it is when it is
    * one, unless these options say to treat it as not one (which `--tty=none`
-   * says and no record does). This is the one determination which everything
-   * that depends on the output being a terminal goes by: the width, the
-   * color, and the line which an error message starts on. This is the
-   * `ttyPolicy` module's `isTerminal()`.
+   * says and no record does). Everything that depends on the output being a
+   * terminal uses this one determination: the width, the color, and the line
+   * which an error message starts on. This is the `ttyPolicy` module's
+   * `isTerminal()`.
    *
    * @param {{ isTTY: boolean }} facts Whether the output is a terminal.
    * @returns {boolean} `true` iff it is treated as one.
@@ -102,11 +102,12 @@ export class TtyOptions {
    * Resolves these options and the facts about an output into the palette
    * a value printed there is styled by: when the output is colored, the
    * whole palette, as {@link #printOptions} describes it, and otherwise none.
-   * With the width ({@link #widthFor}), this is what both a tool's own output
-   * and the defaults of a program's streams come to. It does not check that a
-   * palette naming `border` has a width to draw it at ({@link #checkStyling}):
-   * such a palette is an error for a tool's own output, and a stream's defaults
-   * leave the `border` out. This is the `ttyOptions` module's `paletteOf()`.
+   * Both the style of a tool's own output and the defaults of a program's
+   * streams are this and the width ({@link #widthFor}). It does not check that
+   * a palette naming `border` has a width to draw it at
+   * ({@link #checkStyling}): such a palette is an error for a tool's own
+   * output, and a stream's defaults leave the `border` out. This is the
+   * `ttyOptions` module's `paletteOf()`.
    *
    * @param {{ isTTY: boolean, env: object,
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts

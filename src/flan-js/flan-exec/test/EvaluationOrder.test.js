@@ -9,7 +9,7 @@ import { Translator } from '#p/Translator';
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
 
-/** The translator used to evaluate expressions directly against a frame. */
+/** The translator, for evaluating expressions directly against a frame. */
 const translator = new Translator(ImportSources.CORE);
 
 /**

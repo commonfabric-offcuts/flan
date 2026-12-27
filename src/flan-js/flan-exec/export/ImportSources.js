@@ -141,7 +141,7 @@ export class ImportSources {
    * @returns {FabricRecord} The host's grant: what a vat made from this
    * resolution is granted (its standard streams, its terminal, and the
    * run's inputs, say), by name, which the vat adds what it makes itself
-   * to (see `Vat#grant`). It is no import source: a program gets it only as
+   * to (see `Vat#grant`). It is not an import source: a program gets it only as
    * its vat hands it over (see the manual's page on `vats`).
    */
   get grant() {

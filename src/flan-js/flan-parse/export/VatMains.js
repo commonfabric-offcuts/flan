@@ -401,7 +401,7 @@ export class VatMains {
    * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The program's span, for a function whose code is
-   *   the program's; or `null` (the default) for one which is none of the
+   *   the program's; or `null` (the default) for one which is not a part of the
    *   program's text.
    * @returns {FunctionNode} The function.
    */

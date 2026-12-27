@@ -9,7 +9,7 @@ import { FabricRecord } from '@this/data-model';
 /**
  * The walk made of a value which is being written in the `debug` form, before
  * the first `iota` or object in it is written: it finds which of them the text
- * comes to more than once, which are the ones it labels, and, for a text which
+ * reaches more than once, which are the ones it labels, and, for a text which
  * shows the state of objects, the state of each. An instance is what one walk
  * found.
  *
@@ -73,7 +73,7 @@ export class ObjectWalk {
 
   /**
    * @type {Array<BaseFabricValue>} The values still to be visited, as a stack:
-   * the one the text comes to next is at the end.
+   * the one which the text reaches next is at the end.
    */
   #pending = [];
 
@@ -110,7 +110,7 @@ export class ObjectWalk {
 
   /**
    * @returns {ReadonlySet<BaseFabricValue>} The `iota`s and objects which the
-   * text comes to more than once.
+   * text reaches more than once.
    */
   get repeated() {
     return this.#repeated;
@@ -239,7 +239,7 @@ export class ObjectWalk {
   }
 
   /**
-   * Visits a value which the text comes to.
+   * Visits a value which the text reaches.
    *
    * @param {BaseFabricValue} value The value.
    * @param {number} depth The depth it is at.

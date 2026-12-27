@@ -66,7 +66,7 @@ describe('parsing `new`', () => {
     expect(node.args.length).toBe(2);
   });
 
-  test('a `new` with a spread or optional argument has a message made as it runs', () => {
+  test('a `new` with a spread or optional argument has a message made at run time', () => {
     for (const text of ['new C(...xs)', 'new C(a, k: ?b)']) {
       const node = /** @type {Call} */ (FlanParser.parseExpression(text));
 

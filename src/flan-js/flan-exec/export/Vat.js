@@ -37,18 +37,18 @@ import { ImportSources } from '#x/ImportSources';
  *
  * A vat is handed one thing: its host's import resolution (an {@link
  * ImportSources}, as `StandardImports.of()` makes one), which depends on no
- * vat: the `core:` sources, the intrinsics, the host's facilities, and any
- * data or mock entries in `imports.grant` (no import source). From it the vat
- * constructs its own copy of the host's intrinsics, its own exit breaker, and
- * its own built-in objects (`BuiltIns.makeObjects()`), minting every `iota`
- * from its own `IotaFactory` in that order, before any program runs. It adds
- * the `core:` sources written in Flan too, each source's system Flan module
- * evaluated in the vat the first time one of its programs imports the source
- * (or a module imports what the module makes), so that what a module makes is
- * the vat's own, though numbered outside its sequence (see `SystemIotas`); and,
- * in a vat of system Flan (`ImportSources.SYSTEM`), the `sys:` sources, the
- * implementation's internal modules, likewise (which any vat's modules may
- * import).
+ * vat: the `core:` sources, the intrinsics, the host's facilities, and any data
+ * or mock entries in `imports.grant` (which is not an import source). From it
+ * the vat constructs its own copy of the host's intrinsics, its own exit
+ * breaker, and its own built-in objects (`BuiltIns.makeObjects()`), minting
+ * every `iota` from its own `IotaFactory` in that order, before any program
+ * runs. It adds the `core:` sources written in Flan too, each source's system
+ * Flan module evaluated in the vat the first time one of its programs imports
+ * the source (or a module imports what the module makes), so that what a module
+ * makes is the vat's own, though numbered outside its sequence (see
+ * `SystemIotas`); and, in a vat of system Flan (`ImportSources.SYSTEM`), the
+ * `sys:` sources, the implementation's internal modules, likewise (which any
+ * vat's modules may import).
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
@@ -177,8 +177,8 @@ export class Vat {
   /**
    * @returns {FabricRecord} This vat's grant: what its host grants it (its
    * streams, its terminal, the run's inputs), with what it makes itself
-   * from its host's facilities (`fileSystem` and `vats`), by name. It is
-   * no import source: a host hands it to the program the vat runs (see the
+   * from its host's facilities (`fileSystem` and `vats`), by name. It is not an
+   * import source: a host hands it to the program the vat runs (see the
    * manual's page on `vats`).
    */
   get grant() {

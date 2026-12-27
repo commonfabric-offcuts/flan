@@ -2110,7 +2110,7 @@ export class ClassChecks {
   /**
    * Gets the text of a class's reference to itself, as an error shows it:
    * `<target>.<name>`, the name without `get ` for a getter call, or
-   * `<target>(*...)` for a message made as it runs.
+   * `<target>(*...)` for a message made at run time.
    *
    * @param {*} node The reference's node, a `Call`.
    * @param {import('#x/ClassRefs').ClassRef} ref The reference.

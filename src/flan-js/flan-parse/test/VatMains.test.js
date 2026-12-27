@@ -119,7 +119,7 @@ describe('VatMains.programOf()', () => {
       expect(body).toStrictEqual(topLevel);
       expect(body.span).not.toBeNull();
 
-      // The desugaring's own functions are none of the program's text.
+      // The desugaring's own functions are not a part of the program's text.
       for (const fn of [init, emit]) {
         expect(fn).toBeInstanceOf(FunctionNode);
         expect(fn.span).toBeNull();

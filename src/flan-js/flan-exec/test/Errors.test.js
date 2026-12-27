@@ -215,7 +215,7 @@ describe('evaluation', () => {
     expect(result.tag.string).toBe(`core.problem.${name}@1`);
   });
 
-  test('a `catch` catches an unbound variable met as the program runs', () => {
+  test('a `catch` catches an unbound variable found at run time', () => {
     const vat    = new Vat(ImportSources.CORE);
     const node   = FlanParser.parseExpression(
       'try { => nope } catch (e) { => e.problem }');

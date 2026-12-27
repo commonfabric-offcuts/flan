@@ -12,15 +12,14 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
- * The executable form of a `Call` whose message is made as it runs and
+ * The executable form of a `Call` whose message is made at run time and
  * applied, `<target>(*<message>)` (one whose message is a `Message` node is a
- * `CallExec`, and one whose message is made by the intrinsics object's
- * method `message` with a literal name an `ApplyExec`): the target is
- * evaluated, then the message, which must be a `message`; then the method
- * the message names is looked up on the target's value, the receiver, and
- * called with the message's arguments, as any call's method is (see
- * `MethodCaller`). One of the internal objects that `Translator` makes from
- * a parsed program or expression.
+ * `CallExec`, and one whose message is made by the intrinsics object's method
+ * `message` with a literal name an `ApplyExec`): the target is evaluated, then
+ * the message, which must be a `message`; then the method the message names is
+ * looked up on the target's value, the receiver, and called with the message's
+ * arguments, as any call's method is (see `MethodCaller`). One of the internal
+ * objects that `Translator` makes from a parsed program or expression.
  */
 export class SendExec {
   /** @type {ExpressionExec} The target, translated. */

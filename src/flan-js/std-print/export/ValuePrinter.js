@@ -10,14 +10,13 @@ import { ValueFormatter } from '#x/ValueFormatter';
 /** @typedef {import('@this/std-tty').AnsiRenderer} AnsiRenderer */
 
 /**
- * The printing of values in one `PrintFormat`: what a stream's
- * `write()` comes to once its options are a format. An instance is made
- * from the format, whose style and width it checks and turns into a renderer
- * (`ValueFormatter.rendererFor()`), once; it then prints any number of
- * values ({@link #print}), each either made whole and then written
- * ({@link #textOf}) or written a piece at a time as it is made
- * ({@link #writeTo}), as the format's `incrementalWrites` says. The two ways
- * make the same text.
+ * The printing of values in one `PrintFormat`: what a stream's `write()` does
+ * once its options are converted to a format. An instance is made from the
+ * format, whose style and width it checks and turns into a renderer
+ * (`ValueFormatter.rendererFor()`), once; it then prints any number of values
+ * ({@link #print}), each either made whole and then written ({@link #textOf})
+ * or written a piece at a time as it is made ({@link #writeTo}), as the
+ * format's `incrementalWrites` says. The two ways make the same text.
  *
  * This is the one path by which a value becomes printed text: a stream's
  * print sink prints with it, and so does a host which writes values of its

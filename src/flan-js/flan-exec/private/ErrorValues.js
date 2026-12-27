@@ -22,13 +22,13 @@ import { Frames } from '#p/Frames';
  * manual's errors as values): a runtime error which is a catalogued problem
  * becomes an `Error`, its problem the pickle of the problem's facts and its
  * stack captured where it is made, which is in the function the problem
- * arose in (on the way out of it) or at the `try` it reaches first. So does
- * a syntax error raised as the program runs (a data format's `parse` or
- * `read`), as the problem `NotWellFormed`, its first frame the call which
- * raised it. An error which ends the run (see {@link #endsRun}) becomes
- * no `Error`: it passes through every `try`. Its stack is captured all the
- * same, where an `Error`'s would be, for the vat's controller to see in
- * the `VatEnded` error's cause (see {@link #endingStackOf}).
+ * arose in (on the way out of it) or at the `try` it reaches first. So does a
+ * syntax error raised at run time (a data format's `parse` or `read`), as the
+ * problem `NotWellFormed`, its first frame the call which raised it. An error
+ * which ends the run (see {@link #endsRun}) becomes no `Error`: it passes
+ * through every `try`. Its stack is captured all the same, where an `Error`'s
+ * would be, for the vat's controller to see in the `VatEnded` error's cause
+ * (see {@link #endingStackOf}).
  *
  * It is also where an `Error` is made on purpose ({@link #makeError}): by
  * `new Error(...)` (the class's `op new`, registered with `FabricClass`
@@ -275,11 +275,11 @@ export class ErrorValues {
   }
 
   /**
-   * Gets the carrier of a new `Error` for a syntax error raised as the
-   * program runs: its problem `NotWellFormed`, of the syntax error's facts,
-   * and its stack's first frame the call which raised it, which the error
-   * carries (see `FlanSyntaxError#callSpan`): what the program has called
-   * since, as in a `finally` on the error's way, is no part of the stack.
+   * Gets the carrier of a new `Error` for a syntax error raised at run time:
+   * its problem `NotWellFormed`, of the syntax error's facts, and its stack's
+   * first frame the call which raised it, which the error carries (see
+   * `FlanSyntaxError#callSpan`): what the program has called since, as in a
+   * `finally` on the error's way, is no part of the stack.
    *
    * @param {FlanSyntaxError} error The syntax error.
    * @param {IotaFactory} iotaFactory The factory of the vat's identities.

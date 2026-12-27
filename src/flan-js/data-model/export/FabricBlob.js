@@ -576,8 +576,8 @@ export class FabricBlob extends BaseFabricValue {
    * copies. **Unsafe**, just as {@link #_unsafe_borrowBuffer} is, whose comment
    * states what a caller may do with them.
    *
-   * @returns {Array<Uint8Array>} The arrays, in order: one of none, if there
-   *   are no bytes. Each is to be read during the caller's call only.
+   * @returns {Array<Uint8Array>} The arrays, in order: just an empty one, if
+   *   there are no bytes. Each is to be read during the caller's call only.
    */
   _unsafe_borrowPieces() {
     return this.#pieces();
@@ -664,8 +664,8 @@ export class FabricBlob extends BaseFabricValue {
   /**
    * Gets the pieces which hold the bytes.
    *
-   * @returns {Array<Uint8Array>} The pieces, in order, only to be read: one of
-   *   none, if there are no bytes.
+   * @returns {Array<Uint8Array>} The pieces, in order, only to be read: just an
+   *   empty one, if there are no bytes.
    */
   #pieces() {
     const tree = this.#tree;

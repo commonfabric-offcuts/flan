@@ -579,7 +579,7 @@ describe('FabricString in pieces', () => {
     const last  = parts.filter((part) => (part.length <= 1));
     const text  = (part) => (typeof part === 'string') ? part : part.text;
 
-    // What building a text of the parts, two at a time, comes to.
+    // The expected text, made by joining the parts two at a time.
     const expectedOf = (steps, max) => {
       let result = '';
 

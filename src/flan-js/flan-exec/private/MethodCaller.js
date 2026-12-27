@@ -376,11 +376,11 @@ export class MethodCaller {
       : this.#name;
 
     if (typeName === 'object') {
-      // Which methods an object has is a matter of the object, not of its
-      // type, so we name the object and the method it lacks (the catalog
-      // writes the name: as a getter call or a method call writes it, and as
-      // the method's own name for a slice form, `op [..]` or `op [..!]`).
-      // The bracket and call forms name no method.
+      // Which methods an object has depends on the object, not on its type, so
+      // we name the object and the method it lacks (the catalog writes the
+      // name: as a getter call or a method call writes it, and as the method's
+      // own name for a slice form, `op [..]` or `op [..!]`). The bracket and
+      // call forms name no method.
       const lacked = ((form === 'bracket') || (form === 'call')) ? null : name;
 
       return FlanRuntimeError.objectLacksMethod(

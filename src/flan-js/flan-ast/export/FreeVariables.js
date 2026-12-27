@@ -268,7 +268,7 @@ export class FreeVariables {
 
       case 'program': {
         // The names the imports bind are bound in the body, and so is the
-        // universal prelude's `intrinsics`, which is no import.
+        // universal prelude's `intrinsics`, which is not an import.
         const inner = new FreeVariables();
         /** @type {Set<string|symbol>} */
         const bound = new Set(

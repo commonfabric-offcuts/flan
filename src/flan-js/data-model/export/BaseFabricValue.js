@@ -713,11 +713,10 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the position a search method of an array-like type (`locate` and
-   * its kin) starts from, given its keyword arguments: the keyword argument
-   * `from`, an `int` which may not be negative and is clamped to `length`
-   * (one past the end is the length), or the given default if there is
-   * none.
+   * Gets the position a search method of an array-like type (`locate` and the
+   * others) starts from, given its keyword arguments: the keyword argument
+   * `from`, an `int` which may not be negative, and is taken as `length` if it
+   * is greater than that; or the given default if there is none.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>|undefined} keywords The
    *   keyword arguments, or `null` or `undefined` for none.
@@ -990,13 +989,13 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the keys of a set which what is given it does not take (the keywords
-   * of a call which its callee does not take, or the keys of a record which
-   * are none of those it may have), for the error which reports them: every
-   * one of them, not only the first which a check finds, in key order (that
-   * of a record's keys), so that the error is the same whatever the order of
-   * the keys given, and however a call gives them. Only the code which makes
-   * that error calls this, once a check has found a key which is not taken.
+   * Gets the keys of a set which are not allowed there (the keywords of a call
+   * which its callee does not take, or the keys of a record which it may not
+   * have), for the error which reports them: every one of them, not only the
+   * first which a check finds, in key order (that of a record's keys), so that
+   * the error is the same whatever the order of the keys given, and however a
+   * call gives them. Only the code which makes that error calls this, once a
+   * check has found a key which is not taken.
    *
    * @param {Iterable<string>} keys The keys given, each once.
    * @param {?(key: string) => boolean} [takes] Whether a key is taken, or
@@ -1013,7 +1012,7 @@ export class BaseFabricValue {
   }
 
   /**
-   * Gets the keys of a record which are none of those it may have, as
+   * Gets the keys of a record which it may not have, as
    * {@link BaseFabricValue.keysNotTaken} does, or `null` if there are none. A
    * reader of a record of options calls this before it checks any of the
    * values, so that the keys are what is reported whatever is wrong with a

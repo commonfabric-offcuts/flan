@@ -267,7 +267,7 @@ describe('FabricOutputStream', () => {
       .toThrow(closed);
   });
 
-  test('is closed once its print sink comes to say it is `closed`', () => {
+  test('is closed once its print sink is `closed`', () => {
     let   closes = 0;
     const sink   = { ...QUIET_SINK, close: () => { closes++; }, closed: false };
     const stream = new FabricOutputStream(new FabricIota(-7n, 'out'), sink);

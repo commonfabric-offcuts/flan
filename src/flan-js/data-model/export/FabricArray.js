@@ -1425,8 +1425,8 @@ export class FabricArray extends BaseFabricValue {
     const to     = from + run.length;
 
     if (Array.isArray(run)) {
-      // Elements in place of others in one piece leave each piece as long as it
-      // is.
+      // Where the elements replaced are all in one piece, no piece changes its
+      // length.
       const { piece, start } = Trees.pieceAt(tree, from);
 
       if (Array.isArray(piece) && (to <= (start + piece.length))) {

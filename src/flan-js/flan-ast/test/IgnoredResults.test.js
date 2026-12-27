@@ -230,7 +230,7 @@ describe('firstOf()', () => {
         { kind: 'break', construct: 'namedBlock', name: 'k' });
     });
 
-    test('as a call whose message is made as it runs, as `break k ?v` is', () => {
+    test('as a call whose message is made at run time, as `break k ?v` is', () => {
       const node = block([
         block([Call.applyOf(ref('break k'), 'break', ref('args'))], null,
           'break k')
