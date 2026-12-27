@@ -5,9 +5,9 @@ Flan has a small **core**: the nodes of the [Flan AST](./ast/README.md). Every o
 form a program writes is defined by what it **desugars** to, a combination of
 core forms, and means what that combination means. This page collects those
 definitions in one place: for each form, the method it calls, or the core
-forms it is made of. The other pages of the manual say what each form does;
-this one says what each form is. The exact nodes each form parses to are on
-the AST page's [from text to nodes](./ast/from-text.md).
+forms it is made of. The other pages of the manual state what each form does,
+and this one what each form is defined as. The exact nodes each form parses to
+are on the AST page's [from text to nodes](./ast/from-text.md).
 
 ## The core
 
@@ -106,10 +106,10 @@ it:
 * The bracket form, the slice forms, the call, and the four prefix operators
   (below) are the **operator forms**: the forms whose method is named for the
   form's operator, where a getter call's and a method call's is named by the
-  name written after the `.`. The method of an operator form is named `op`,
-  one space, and the operator with nothing inside it, which is how such
-  methods are named and not a rule that derives a name from a form: the name
-  of each operator form's method is the one stated here.
+  name written after the `.`. The method of an operator form is named `op`, one
+  space, and the operator with nothing inside it. That describes the names, and
+  is not a rule for making one from a form: the name of each operator form's
+  method is the one stated here.
 
 Where a value's class lacks the method, each of the forms defined as a method
 call reports that in its own words (see the
@@ -156,13 +156,13 @@ on the AST page).
   of the same operator with the second, and that method is its class's (see
   [`Int`](../../src/flan-system/skeletons/core/base/Int.flan#operators) and
   [`Float`](../../src/flan-system/skeletons/core/base/Float.flan#operators)).
-* A comparison's method answers from one of the first value's methods
-  `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has (see [what
-  an operator does](./comparing.md#what-an-operator-does)).
-* `as` asks the value's side first and the class's side second, by
-  [the coercion protocol](./operators.md#the-coercion-operator-as).
-* `instanceof` is answered by `C`'s method `op instanceof from`, a class's
-  own.
+* A comparison's method gets its result by calling one of the first value's
+  methods `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which every value has
+  (see [what an operator does](./comparing.md#what-an-operator-does)).
+* `as` calls the method of the value's side, and then, if that has no
+  conversion, the method of the class's side, by [the coercion
+  protocol](./operators.md#the-coercion-operator-as).
+* `instanceof` calls `C`'s method `op instanceof from`, which is a class's own.
 
 A [compound assignment](./declarations.md#let-declarations-and-assignments),
 <code><i>name</i> <i>op</i>= <i>expr</i></code>, is the assignment of the
@@ -191,13 +191,13 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   [`IsVoid`](./ast/IsVoidAst.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). An optional element, `[?x]`, is a
-  spread of an array of its operand's value or of none; an optional entry,
-  `{ k: ?x }`, is a `with`, on the empty record, of its key and of its operand
-  as an optional argument, which is `with` of the key alone where `x` produces
-  `void`; and
-  an indexed entry with an optional value, `[(i): ?x]`, is the same with
-  arrays' `with` (see [arrays](./ast/from-text.md#arrays) and
+  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)).
+  An optional element, `[?x]`, is a spread of an array of its operand's value,
+  or of an empty array. An optional entry, `{ k: ?x }`, is a call of `with` on
+  the empty record, with its key, and with its operand as an optional argument.
+  So where `x` produces `void`, the call has only the key. An indexed entry with
+  an optional value, `[(i): ?x]`, is the same with arrays' `with` (see
+  [arrays](./ast/from-text.md#arrays) and
   [records](./ast/from-text.md#records)).
 * A marked result (`=> ?x`) is its operand itself, with the block's or the
   function's `resultOpt` set (see [`Block`](./ast/BlockAst.md) and
@@ -562,10 +562,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   expression statement _expr_ is a call of the emit function with the
   optional argument <code>?<i>expr</i></code>. The [AST
   page](./ast/from-text.md) gives the shape.
-* A program a [vat](./vats.md) is made of is one whose body is
-  the vat's **init function**, which `vat.init(...)` calls with the arguments it
-  is given, and which gives the vat's **face**. The names which the program uses
-  free stay free, and are bound to the vat's
+* When a [vat](./vats.md) is made from a program, the program's body becomes the
+  vat's **init function**. `vat.init(...)` calls that function with the
+  arguments which `init` is given, and the result is the vat's **face**. The
+  names which the program uses free stay free, and are bound to the vat's
   [grant](./grant.md#the-grant).
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
@@ -591,8 +591,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   not of the function.
 
   The names it adds (such as `vat args`, `vat keywords`, and, for a
-  top-level program, `vatResultFile` and `VatFace`) are none the program
-  uses: a number is added to one which is. What the desugaring adds
-  is code like the program's own, but for the numbers of the `iota`s of what it
-  makes, which are none of the vat's sequence (see [sequence
+  top-level program, `vatResultFile` and `VatFace`) are never names which the
+  program uses. Where the program uses such a name, the desugaring adds a number
+  to its own. What the desugaring adds is code like the program's own, but for
+  the numbers of the `iota`s of what it makes, which are none of the vat's
+  sequence (see [sequence
   numbers](../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)).

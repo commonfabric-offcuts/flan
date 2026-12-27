@@ -42,9 +42,10 @@ refer to them by name:
 * **Object capabilities.** Flan and its runtime are founded on the E language
   and the object-capability model (see the [references](./README.md#references)
   of the Flan chapter): a program has the authority it is handed, and no other.
-* **Everything is a method call.** Every access form and operator is a
-  call of a method of its operand, as in Smalltalk (see the same
-  references, and [desugaring](./desugaring.md)).
+* **Everything is a method call.** Every access form calls a method of its
+  operand, and so does every operator but the few which decide whether an
+  operand is evaluated or has a value, as in Smalltalk (see the same references,
+  and [desugaring](./desugaring.md)).
 
 ## Values and the data model
 
@@ -89,8 +90,9 @@ is written with [`as`](./operators.md#the-coercion-operator-as), and is exact or
 an error: a lossy one is written out, as `x.round() as Int`.
 
 Why: a `float` may carry error from its own computation, so an `int` and a
-`float` that look alike may not be the same number, and mixing them is
-made loud rather than quietly right or wrong ("death before confusion").
+`float` that look alike may not be the same number, and mixing them is an error,
+rather than a result which may be wrong with no sign of it ("death before
+confusion").
 
 Defined in: [`int`](../../src/flan-system/skeletons/core/base/Int.flan),
 [`float`](../../src/flan-system/skeletons/core/base/Float.flan), [Arithmetic
@@ -105,8 +107,8 @@ power rounded to the nearest `float`, as its other arithmetic operators
 round theirs, with JavaScript's special cases.
 
 Why: evaluation in a vat is the same in every implementation (see
-[determinism](./vats.md#determinism)), which an operator whose
-results each implementation approximates in its own way could not be.
+[determinism](./vats.md#determinism)). It would not be if each implementation
+approximated the results of an operator in its own way.
 
 Defined in: [Exact
 results](../../src/flan-system/skeletons/core/base/Float.flan#exact-results).
@@ -213,10 +215,10 @@ and so does a function that returns nothing. Where a value is required
 (an argument, an element, an operand, a declaration's value), an
 expression that produces `void` is a runtime error.
 
-Why: "death before confusion." Since `void` is never stored, a lookup can
-be lenient without an absence going unnoticed: it cannot surface somewhere
-else later. Accepting or producing a possible `void` is always an explicit
-act, written where it happens.
+Why: "death before confusion." Since `void` is never stored, an absent value
+cannot go unnoticed and then cause an error somewhere else later. So a lookup
+can produce `void`, and not be an error by itself. Accepting or producing a
+possible `void` is always an explicit act, written where it happens.
 
 Defined in: [Producing `void`](./evaluation.md#producing-void).
 
@@ -234,9 +236,8 @@ that `x?` produces, and is written `(x?).y`.
 
 Why: accepting `void` is an explicit act, written where it is done, as
 above. JavaScript's `?.`, where the value before it is `null` or
-`undefined`, skips the whole rest of its chain, so that one mark decides
-what becomes of every link after it, out of sight of them; Flan has no
-lookalike of it.
+`undefined`, skips the whole rest of its chain. So one mark affects every link
+after it, and nothing at those links shows that. Flan has no such operator.
 
 Defined in: [Producing `void`](./evaluation.md#producing-void), [the `?`
 operator](./operators.md#the--operator), [void
@@ -346,15 +347,15 @@ In JavaScript, a block and an `if` are statements. In Flan, a
 [block](./blocks.md#blocks) is an expression, whose value is given by a
 last statement `=> value`; `if`, `while`, `try`, and named blocks are
 expressions too, so `const v = if (c) { => 1 } else { => 2 }` needs no
-conditional operator. `{}` is always the empty record. A `=>` (or a
-`break` with a value) whose value goes nowhere is a syntax error, since it
-can only be a mistake.
+conditional operator. `{}` is always the empty record. A `=>` (or a `break` with
+a value) whose value is not used is a syntax error, since it can only be a
+mistake.
 
 Why: the result is stated, with `=>`, rather than being the value of the
 last statement, so that a call made at the end of a block for its effect
-does not leak its value out of the block. A stated result which goes
-nowhere can only be a mistake, so it is an error where it is written
-("death before confusion").
+does not leak its value out of the block. A stated result which is not used can
+only be a mistake, so it is an error where it is written ("death before
+confusion").
 
 Defined in: [Blocks](./blocks.md#blocks), [`if`](./blocks.md#if).
 
@@ -450,11 +451,13 @@ Defined in: [Named blocks and `break`](./blocks.md#named-blocks-and-break),
 
 ### Operators are method calls
 
-JavaScript's operators are built in, and a class cannot define them. In
-Flan, every operator, and every access form, is a call of a method of its
-operand: `a + b` calls `a`'s method `op +`, `a.size` calls `get size`, and
-`f(x)` calls `op ()`. A class defines its own operators, getters, and
-calls by defining those methods.
+JavaScript's operators are built in, and a class cannot define them. In Flan,
+every access form, and nearly every operator, calls a method of its operand:
+`a + b` calls `a`'s method `op +`, `a.size` calls `get size`, and `f(x)` calls
+`op ()`. The exceptions are `&&`, `||`, and `?:`, each of which is an `if`, and
+`??` and the `?` test, which are about `void`. A class defines its own
+arithmetic, bitwise, and prefix operators, conversions, getters, and calls by
+defining those methods. It cannot define the comparisons.
 
 Why: everything is a method call. Getters, methods, and operators are one
 mechanism, so a class defines any of them the same way, and anything with
@@ -545,8 +548,8 @@ Defined in: [Bitwise operators](./operators.md#bitwise-operators).
 TypeScript's `x as T` asserts a type, and changes nothing at run time;
 JavaScript converts values implicitly, wherever an operator wants another
 type. Flan converts nothing implicitly, and `x as C` is a conversion, by a
-protocol in which the value's side (its method `op as`) and the class's
-side (`op as from`) may each answer: `5 as Float` is `5.0`. A class a
+protocol in which either the value's side (its method `op as`) or the class's
+side (`op as from`) may make the conversion: `5 as Float` is `5.0`. A class a
 program defines takes part by defining either method. Converting between
 text and numbers is not coercion, and `as` does not do it. What states that a
 value is of a class already, as TypeScript's `as` does, is a [guard
@@ -677,7 +680,7 @@ not held, passed, or taken apart (short of a function which makes it).
 Flan's [`message`](../../src/flan-system/skeletons/core/base/Message.flan) is
 a method call with its target taken away, `#.round(2, mode: @half)`, as data,
 and <code><i>target</i>(&#42;<i>message</i>)</code> applies one: it is written
-as the call it is, with a `*` before the message, as C writes the following of a
+as a call, with a `*` before the message, as C writes a dereference of a
 pointer.
 
 Why: so that a call can be held, passed, compared, and taken apart, as any
@@ -772,9 +775,9 @@ when `new` returns it, and a call of its methods before then ends the run.
 The parser checks that each constant instance variable is assigned exactly
 once on every path.
 
-Why: "death before confusion." An object which is not yet whole is never
-used as if it were: what the parser can rule out, it rules out, and what
-only running can show ends the run.
+Why: "death before confusion." An object which is not yet whole is never used as
+if it were. A use which the parser can find is a syntax error, and one which is
+found only at run time ends the run.
 
 Defined in: [The constructor](./classes.md#the-constructor),
 [Subclasses](./classes.md#subclasses),
@@ -802,10 +805,9 @@ Defined in: [Class initialization](./initialization.md#class-initialization).
 
 In JavaScript, a constructor assigns each field from its arguments,
 `this.x = x`. In Flan, a constructor argument named like an instance
-variable binds it, so `constructor(x, y) {}` makes a `Point` of its
-arguments, a form CoffeeScript's `constructor: (@x, @y) ->` and
-TypeScript's parameter properties, `constructor(public x: number)`,
-precede.
+variable binds it, so `constructor(x, y) {}` makes a `Point` of its arguments.
+CoffeeScript's `constructor: (@x, @y) ->` and TypeScript's parameter properties,
+`constructor(public x: number)`, are precedents for this.
 
 Why: an instance variable's bare name then means the same thing everywhere
 in its class, never `this.x`, and the common case, a constructor which
@@ -836,12 +838,11 @@ Defined in: [Final methods](./classes.md#final-methods),
 A JavaScript program has globals (`console`, `fetch`, `process`) and can
 import any module, the file system's included. A Flan program's global
 environment binds no names: it imports what it uses from the `core:`
-sources, which convey no authority, and it has its vat's capabilities
-(`stdout`, `stdin`, `fileSystem`, `vats`, and the like) only as its vat is
-handed them, through the names it uses free. No import reaches a
-capability. Every program has a small universal prelude (the classes of
-the data types, `Error`, `Function`, and `intrinsics`), as Java has
-`java.lang`.
+sources, which convey no authority, and it has its vat's capabilities (`stdout`,
+`stdin`, `fileSystem`, `vats`, and the like) only if its vat is granted them,
+through the names it uses free. No import reaches a capability. Every program
+has a small universal prelude (the classes of the data types, `Error`,
+`Function`, and `intrinsics`), as Java has `java.lang`.
 
 Why: object capabilities. A program has the authority it is handed and no
 other, so what it can do is decided by whoever runs it, who may hand it a
@@ -861,20 +862,19 @@ to an object that shows a value with its objects' private state:
 `debugger.inspect(value)`, named after Node.js's `util.inspect()`, gives it
 as a `string`.
 
-Why: object capabilities. An object's state is its own, so a value which
-reveals it is authority, which a program has only as it is granted it.
+Why: object capabilities. An object's state is its own, so a value which reveals
+it is authority, which a program has only if it is granted it.
 
 Defined in:
 [`debugger`](../../src/flan-system/skeletons/core/base/Debugger.flan).
 
 ### Imports are at the top of a program
 
-A JavaScript `import` is hoisted, and `import()` loads a module as the
-program runs. Flan's imports come only at the top of a program, and every
-one is resolved before anything is evaluated. A binding is renamed as
-destructuring writes it, `import { json: j } from core:dataFormats`, not
-with `as`; and a source is written <code><i>scheme</i>:<i>path</i></code>,
-such as `core:base`.
+A JavaScript `import` is hoisted, and `import()` loads a module at run time.
+Flan's imports come only at the top of a program, and every one is resolved
+before anything is evaluated. A binding is renamed as destructuring writes it,
+`import { json: j } from core:dataFormats`, not with `as`; and a source is
+written <code><i>scheme</i>:<i>path</i></code>, such as `core:base`.
 
 Why: every import is known before anything runs, written where a reader
 sees it, with no hoisting. `as` is Flan's [coercion

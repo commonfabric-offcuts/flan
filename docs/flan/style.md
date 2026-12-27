@@ -17,8 +17,7 @@ them.
 * **One statement per line, and no `;` at the end of a line.** A line break
   outside every delimiter ends a statement (see
   [top-level programs](./programs.md#top-level-programs)), so a `;` there adds
-  nothing. Avoiding semicolons unless necessary is the rule that goes with
-  that design of Flan's.
+  nothing. So write one only where it is necessary.
 * **A `;` is for statements that share a line,** and it is necessary only
   there: a one-liner on a command line (`fvi`, `flan --eval`), or a short
   block written on one line, `{ found = xs[i]; break }`.
@@ -297,17 +296,17 @@ $ flan
   `=> total`. Flan is functional at heart, but it aims to be familiar to
   readers of JS, whose style is the C family's procedural one.
 * **A result chosen among the parts of a construct is a `return` in each part.**
-  Where a function's body ends with a construct whose parts give its value with
-  `=>`, as an `if`'s blocks do, and a `try`'s body and its `catch`, each part
-  gives the function's result with `return` instead, and the construct is a
-  statement: not the value of a `=>`, nor of a `return`. For an `if`, that is an
-  `if` whose block returns for each case but the last, and then a `return` of
-  the last one, as the JS code in this project does; or one `return` of a
-  [conditional](./operators.md#the-conditional-operator) when the choice fits on
-  a line (`return (n > 0) ? n : 0`). For a `try`, it is a `return` in its body
-  and one in its `catch`. Not one `if` with a `=>` in each block: an `if`
-  statement whose blocks end with `=>` would give its value to nothing, which is
-  a [syntax error](./blocks.md#blocks).
+  The parts of some constructs can each give a value with `=>`, as an `if`'s
+  blocks can, and a `try`'s body and its `catch`. Where a function's body ends
+  with such a construct, write it as a statement, with a `return` of the
+  function's result in each part, and not as the value of a `=>` or a `return`.
+  For an `if`, write a block with a `return` for each case but the last, and
+  then a `return` of the last one, as the JS code in this project does. When the
+  choice fits on a line, write one `return` of a
+  [conditional](./operators.md#the-conditional-operator) instead
+  (`return (n > 0) ? n : 0`). For a `try`, write a `return` in its body and one
+  in its `catch`. An `if` statement whose blocks end with `=>` is a [syntax
+  error](./blocks.md#blocks), since its value would not be used.
 * **A body which is one expression keeps its `=>`:** `fn half(n) => n / 2`
   has no block, so nothing here applies to it. One which is such a
   construct follows the rule above: an `if` is a conditional when the choice
@@ -447,8 +446,8 @@ These rules are provisional, as errors as values are new.
 * **Catch narrowly:** a `try` around the one call which may fail, and a
   handler which looks at `e.problem` and throws `e` again when it is not one
   it handles.
-* **Use `finally` to undo what the body did,** not to give a value: its value
-  goes nowhere.
+* **Use `finally` to undo what the body did,** not to give a value: its value is
+  never used.
 
 ## Records and arrays
 
@@ -470,8 +469,8 @@ These rules are provisional, as errors as values are new.
   [converts its operand](./operators.md#spreads-and-as).
 * **Entries are in key order** where order carries no meaning, as a record
   is written out; one entry per line may line up its values in a column.
-* **No trailing comma:** it is a syntax error, in every list (``Cannot end
-  a list with `,`.``).
+* **No trailing comma:** it is a syntax error, in every list
+  (`Trailing comma not allowed.`).
 
 ```console
 $ flan
@@ -497,8 +496,9 @@ $ flan
   rather than a chain of concatenations.
 * **A multi-line string or template ends with a `-` only where its last
   newline would make a difference,** such as in a text which is compared
-  exactly with one that has no newline at its end. A program's text, for
-  one, means the same with it, so its block ends without a `-`.
+  exactly with one that has no newline at its end. For example, a program's text
+  means the same with or without that newline, so a multi-line string which
+  holds one ends without a `-`.
 
 ```console
 $ flan

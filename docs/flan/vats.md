@@ -15,10 +15,10 @@ the library makes a vat (`Vat`) and evaluates in environments made from the
 vat's global environment. A program granted [`vats`](#making-a-vat) makes vats
 of its own, each running another program.
 
-An object means something only in its own vat. Nothing tells the objects of
-two vats apart, or says which vat an object is of: two vats give the same
-sequence numbers to unrelated objects. Keeping vats apart, and identifying
-one durably, is the business of whatever runs them.
+An object means something only in its own vat. Nothing about an object shows
+which vat it is of: two vats give the same sequence numbers to unrelated
+objects. Whatever runs the vats has to tell them apart, and to identify one
+durably.
 
 ## Making a vat
 
@@ -29,18 +29,18 @@ call it. It is an object of the class
 it where the evaluating context grants it: [`flan`](../tools/flan.md) does, and
 `fvi` does not. A program which is not granted it cannot make vats.
 
-A vat made this way is one program, fixed when the vat is made, and so is its
-[**grant**](./grant.md#the-grant), what it is given: a record of capabilities
-and data, to whose entries the program's free names are bound. The program is
-given as its AST, which
+A vat made this way has one program, and one [**grant**](./grant.md#the-grant),
+both fixed when the vat is made. The grant is what the vat is given: a record of
+capabilities and data, to whose entries the program's free names are bound. The
+program is given as its AST, which
 [`.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
 of `dataFormats.flanCode` makes of its text. Making the vat, with
 <code>vats.make(<i>program</i>, grant: <i>grant</i>)</code> (see
 [`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make)), runs
-none of the program's code. Initializing it,
-[`vat.init(...)`](../../src/flan-system/skeletons/core/base/Vat.flan#init),
-once, runs the program's initialization, which gives the vat's **face**: what
-the outside then calls.
+none of the program's code. The vat is then initialized, once, with
+[`vat.init(...)`](../../src/flan-system/skeletons/core/base/Vat.flan#init). That
+runs the program's initialization, and returns the vat's **face**, which is what
+code outside the vat then calls.
 
 The grant crosses into the vat, and the face out of it, as values cross between
 vats ([below](#what-crosses)): an object (a function included) as a forwarder,
@@ -71,21 +71,21 @@ $ flan
 
 What `init` does, and which arguments it takes, depends on the program's kind:
 
-* A program which declares a function `main` at its top level has its
-  other top-level code run by `vat.init(...)`, and then `main` called with
-  the arguments `init` was given, positional and keyword, its result the face.
-  A program which declares `main` has no `=>` result of its own.
-* A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
-  one) has as its face an object which runs it, writing its results itself, as
-  the keyword arguments of `init` say: see [below](#top-level-programs).
+* For a program which declares a function `main` at its top level, `init` runs
+  its other top-level code, and then calls `main` with the arguments which
+  `init` was given, positional and keyword. The result of `main` is the face.
+  Such a program has no `=>` result of its own.
+* For a top-level program (one parsed with `form: @topLevel`, as `fvi` runs
+  one), the face is an object which runs it and writes its results, as the
+  keyword arguments of `init` specify: see [below](#top-level-programs).
 * Any other program is run by `init`, which takes no arguments, and its result
   is the face.
 
 The arguments cross into the vat as values cross between vats
 ([below](#what-crosses)). For a program without `main`, arguments which `init`
 does not take, or one which it lacks, are an error of the call of `init`,
-located there, with the message which any method's call has. As any error of an
-initialization does, it ends the vat; it does so before any of the program runs.
+located there, with the message which any method's call has. Like any error of
+an initialization, it ends the vat, though none of the program has run.
 
 ```console
 $ flan
@@ -121,17 +121,17 @@ Its `init` takes these keyword arguments, and nothing else:
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
-These are for the writing alone, and the program cannot reach them: a name of
-theirs which it uses free is the grant's entry, as any other is. The face is an
-object with one method, [`.run()`](#run).
+These are only for the writing, and the program cannot reach them. If it uses
+one of their names free, that is the grant's entry, as for any other name. The
+face is an object with one method, [`.run()`](#run).
 
 The emit function, `#ident("emit result")`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the
-program writes itself come out in the order they are made. An error which
-a statement raises and does not catch ends the run, the results written
-before it staying written; the error reaches `run`'s caller, catchable as
-any error of a vat's, and the vat lives on for the next run. An error in
-writing a result is the writing's, located by none of the program's text.
+program writes itself come out in the order they are made. An error which a
+statement raises and does not catch ends the run. The results written before it
+stay written. The caller of `run` can catch the error, as it can any error of a
+vat's, and the vat can be run again. An error in writing a result has no
+location in the program's text.
 
 The emit function, the face, and the face's class are made by the program's
 [desugaring](./desugaring.md#programs-and-imports), and are the vat's
@@ -226,15 +226,15 @@ for it there is the receiving vat's own:
   or a breaker (an exit breaker among them), crosses as a **forwarder**: an
   object of the receiving vat, of the class
   [`Forwarder`](../../src/flan-system/skeletons/core/base/Forwarder.flan),
-  whose `iota` is a fresh one of that vat's own, named as the object's is. It
-  answers the methods every object has itself (`iota`, `class`, `==`, and the
-  rest) but `op as`, which an object may define as its own; and every other
-  method call, a call of it included, is a **cross-vat call** (so is an
-  operator's call of one of its methods: `f + 1`, `f as C`, `x as f`, and `x
-  instanceof f`): the object's method, called in the object's own vat,
-  synchronously, its arguments crossing into that vat and its result back, as
-  here. An `iota` the method makes is of the object's vat. So a forwarder for a
-  function is a
+  whose `iota` is a fresh one of that vat's own, named as the object's is. The
+  methods which every object has (`iota`, `class`, `==`, and the rest) are the
+  forwarder's own, except for `op as`, which an object may define. A call of any
+  other method is a **cross-vat call**, and so is a call of the forwarder, and
+  an operator's call of one of its methods (`f + 1`, `f as C`, `x as f`, and
+  `x instanceof f`). Such a call calls the object's method in the object's own
+  vat, synchronously. Its arguments cross into that vat, and its result crosses
+  back, as this section states. An `iota` the method makes is of the object's
+  vat. So a forwarder for a function is a
   [callable](../../src/flan-system/skeletons/core/base/Function.flan#callables)
   like the function, which a built-in method that calls what it is given (`[1,
   2].map(f)`) calls across the vats in the same way.
@@ -258,14 +258,13 @@ $ flan
 "40, @Forwarder"
 ```
 
-An error a cross-vat call raises is made again in the calling vat, as a
-vat's own call's errors are ([below](#errors)), and one which ends the
-object's vat ends it: the call, and every later one into that vat, raises
-`VatEnded`. While a vat waits on a cross-vat call, it [takes none
-itself](#runs-are-synchronous). An exit breaker passed to another vat is a
-forwarder there, and a `break` through the forwarder ends the vat whose `exit`
-it is. So a vat which passes its own `exit` lets the receiver end it, once it is
-not waiting.
+An error which a cross-vat call raises is made again in the calling vat (see
+[below](#errors)). If the error ends the object's vat, the call raises
+`VatEnded`, and so does every later call into that vat. While a vat waits on a
+cross-vat call, it [takes none itself](#runs-are-synchronous). An exit breaker
+passed to another vat is a forwarder there, and a `break` through the forwarder
+ends the vat whose `exit` it is. So a vat which passes its own `exit` lets the
+receiver end it, once it is not waiting.
 
 ## Errors
 
@@ -293,9 +292,9 @@ Once there is a vat:
   is `VatEnded`.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](./errors.md#errors-which-end-the-run) (one past
-  the implementation's limits, say), or meets a failure of the engine (such
-  as running out of stack). The call raises a catchable `VatEnded` error in
-  the calling vat, and so does every later call: <code>The vat has ended:
+  the implementation's limits, say), or has a failure of the engine (such as
+  running out of stack). The call raises a catchable `VatEnded` error in the
+  calling vat, and so does every later call: <code>The vat has ended:
   <i>reason</i></code>, whose `cause` is an `Error` of the problem which
   ended it (`Exited { status }` for `exit`,
   [`EngineFailure`](./errors.md#enginefailure) for a failure of the
@@ -310,20 +309,20 @@ Once there is a vat:
   `Ctrl-C` ends a vat which it stops in the middle of a call (the problem
   [`EndedByInterrupt`](./errors.md#endedbyinterrupt)).
 
-What is uncatchable in a vat is catchable in the vat which called it: the
-erroring vat ends, and its caller observes that.
+An error which no code in its own vat can catch can be caught in the vat which
+called it. The first vat ends, and the call raises `VatEnded`.
 
 A vat may end while it waits on a call into another, if its controller runs in
 the meantime, and ends it, or ends itself. Once a vat has ended, none of its
 code runs again, nor any code of the vats which it made, at any depth, which end
 with it: no `catch`, no `finally`, and nothing which would follow the call that
-the code was in the middle of. So what observes the ending is the nearest caller
-which has not itself ended, whose call raises `VatEnded`. The code which called
-`.end()` goes on, if its own vat has not ended, though what it gives then goes
-nowhere, if its caller has.
+the code was in the middle of. So the nearest caller which has not itself ended
+observes the ending: its call raises `VatEnded`. The code which called `.end()`
+goes on, if its own vat has not ended. If the vat of that code's caller has
+ended, its result is not used.
 
 The page of [`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan#ending)
-has what becomes of a vat which has ended.
+describes a vat which has ended.
 
 ## Runs are synchronous
 
@@ -333,13 +332,12 @@ Later, calls between vats are to be eventual sends, giving promises, as in E; a
 synchronous run is the first step there. It stands for a send whose sender then
 waits for the promise to be resolved, and does nothing else until it is.
 
-So a vat which is waiting on a call which it made into another takes no call.
-One into it, whatever makes it, is the error
-[`VatBlocked`](./errors.md#vatblocked) in the vat which makes it. None of the
-waiting vat's code runs, and nothing in it changes. What a forwarder [answers
-itself](#what-crosses) is no call into the vat. The vat in which `flan` runs a
-program, or a session's entries, is like any other here. A host is not a vat, and
-is never blocked.
+So a vat which is waiting on a call which it made into another takes no call. A
+call into it, from any vat, is the error [`VatBlocked`](./errors.md#vatblocked)
+in the calling vat. None of the waiting vat's code runs, and nothing in it
+changes. A call of one of a forwarder's [own methods](#what-crosses) is not a
+call into the vat. The vat in which `flan` runs a program, or a session's
+entries, is like any other here. A host is not a vat, and is never blocked.
 
 ```console
 $ flan
@@ -391,10 +389,10 @@ New releases come over time, and a release may change the behavior which is
 specified, as by providing a newer [version of
 Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version),
 so that one program, given the same input, can behave differently under two
-releases, as each specifies. So evaluation in step and replay both rest on
-giving what is in effect the same vat the same release: in parallel, every
-implementation which evaluates the vat in step is of the one release, and in
-series, a replay is of the release of the run which it replays.
+releases, as each specifies. So evaluation in step and replay both need one
+release throughout. Every implementation which evaluates a vat in step must be
+of the same release, and a replay must be of the release of the run which it
+replays.
 
 What comes into a vat from outside it is its **input**, which may differ from
 one run, and from one implementation, to another. That is no divergence, and a
@@ -426,14 +424,13 @@ otherwise, which is the problem
 which ends the process. An error past one of the implementation's [own
 limits](../limits.md#limits-of-this-implementation) (its bound on strings,
 say) is a failure of the same kind. Each is outside the specification by
-definition: where one implementation fails, another need not. What keeps the
-vat in which one happens from observing that divergence is the rule that no
-code in a vat can catch such a failure: it ends the run at once (or, in a vat
-which a program made, that vat), and no `catch` or `finally` in the vat runs
-on its way out (see [errors which end the
-run](./errors.md#errors-which-end-the-run)). Without that rule, a
-program could catch the failure and go on, and its behavior could turn on
-where one implementation's limits fall.
+definition: where one implementation fails, another need not. But the vat in
+which a failure happens never observes that divergence, since no code in a vat
+can catch such a failure. It ends the run at once (or, in a vat which a program
+made, that vat), and no `catch` or `finally` in the vat runs on its way out (see
+[errors which end the run](./errors.md#errors-which-end-the-run)). Without that
+rule, a program could catch the failure and go on, and its behavior could depend
+on one implementation's limits.
 
 A child which a vat makes may be run entirely inside its maker, or run by the
 system for it. What a vat observes of another vat's failure is one of three
@@ -469,9 +466,9 @@ These are gaps in the specification, which it has yet to close:
   time it is evaluated, the keyword arguments of messages which have none, the
   records which `intrinsics.record()` makes of no arguments, and a value which
   crosses into another vat, and what it is there. A [comparison past the
-  limit](./comparing.md#comparisons-past-the-limit) on depth of such
-  values is an error, which ends the run, or not, as they are the same value or
-  not, and so whether the code after it runs is not specified either.
+  limit](./comparing.md#comparisons-past-the-limit) on depth of such values is
+  an error, which ends the run, unless they are the same value. So whether the
+  code after it runs is not specified either.
 
 An interactive session departs from all of this on purpose: after a failure
 which ends the run, it goes on in the same vat, which may keep traces of the
