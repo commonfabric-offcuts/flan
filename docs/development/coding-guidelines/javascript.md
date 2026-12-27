@@ -51,11 +51,11 @@ Every file has a header comment stating what it is for, except four kinds:
 
 * A file that defines a single thing: one class or one function, with the
   imports and the private helpers that serve it. That declaration's own doc
-  comment is the file's documentation, and what a header would state goes
-  there instead, so far as it is contract. A second export, or module-level code
-  that does more than serve the one, and the file has a header again. A
-  benchmark file (<code><i>Subject</i>.bench.js</code>) is a set of cases, and
-  has one.
+  comment is the file's documentation, and what a header would state goes there
+  instead, so far as it is part of the definition's contract. If the file has a
+  second export, or module-level code that does more than serve the one
+  definition, it does have a header. A benchmark file
+  (<code><i>Subject</i>.bench.js</code>) is a set of cases, and has one.
 * A unit test file (<code><i>Subject</i>.test.js</code>), whose name and
   `describe()`s state what it tests. One that does something its name would not
   suggest (runs the conformance cases through the library, checks two read modes
@@ -127,7 +127,7 @@ as <code>#x/<i>Name</i></code> (exported) or <code>#p/<i>Name</i></code>
 (private), and another package only by its entry point,
 <code>@this/<i>pkg</i></code>. The implementation's packages import a class
 from the package which defines it, not through the umbrella, so that each
-package's dependencies are the ones it has; the one class they take from
+package's declared dependencies are its real ones; the one class they take from
 `@this/flan` is its own, `Flan`. A test (or a benchmark, under `bench/`) may
 also import its own package's entry point and privates, and any other package's
 entry point. The dependency checker (`src/tester/lint/check-deps.js`, run by
@@ -151,10 +151,10 @@ classes register their type names with `BaseFabricValue` from their own
 static blocks.
 
 `@this` is the development-time umbrella. A library distribution renames it by
-rewriting package names and import specifiers mechanically; nothing else in
-the source depends on the spelling. The build (`scripts/dev-build`) assembles
-a tree as <code>out/<i>tree</i>/node&#95;modules/@this/<i>pkg</i>/</code>, so
-Node resolves `@this/*` the ordinary way; see `docs/development/building.md`.
+rewriting package names and import specifiers mechanically; nothing else in the
+source depends on the name. The build (`scripts/dev-build`) assembles a tree as
+<code>out/<i>tree</i>/node&#95;modules/@this/<i>pkg</i>/</code>, so Node
+resolves `@this/*` the ordinary way; see `docs/development/building.md`.
 
 ## Runtime neutrality
 
@@ -369,12 +369,12 @@ The linter checks the order of the sections and the markers (the local rule
 order within a section. It does not check a class declared inside a function,
 such as a fixture in a test.
 
-Every class ends with that `static` block, which freezes the class itself (not
-its prototype or instances): no one can add, remove, or replace static members
-after definition. It goes last so that it runs after every other static
-initializer. The linter flags any library class without such a block; a block
-in the wrong place reports itself, since a static initializer that runs after
-the freeze throws.
+Every class ends with the `static` block shown above, which freezes the class
+itself (not its prototype or instances): no one can add, remove, or replace
+static members after definition. It goes last so that it runs after every other
+static initializer. The linter reports any library class without such a block.
+A block in the wrong place causes an error in any case, since a static
+initializer that runs after the freeze throws.
 
 ## Object-oriented style first
 
@@ -393,9 +393,9 @@ is private to its package, and the package offers the operation through static
 methods of an exported class, so that no public constructor takes internal
 state: `Fvj1Stringifier.stringify()` makes an instance of the private
 `Fvj1Writer`, one per write. A class exported for other packages to use
-directly is a different matter, public API documented as such: `Fval1Writer`
-is the FVAL1 layout over a sink, which `@this/codec-debug` writes with, given
-its own way of writing a tag.
+directly is a different matter, public API documented as such: `Fval1Writer`,
+which writes the FVAL1 layout to a sink, is used by `@this/codec-debug` too,
+with its own way of writing a tag.
 
 ## Class naming
 
@@ -426,8 +426,8 @@ a transient made on a hot path, such as the lexer's `Token`, where the freeze
 itself measurably costs: the constructor then carries a comment, where the
 `Object.freeze(this)` would sit, saying why, and the class's interface stays
 as-if frozen (private fields, getters only), so its state cannot be changed
-through the class; only `Object.isFrozen()` and adding a property from
-outside could tell, and the code does neither.
+through the class; only `Object.isFrozen()`, or adding a property from outside,
+could show the difference, and the code does neither.
 
 ## Member naming
 
@@ -437,19 +437,19 @@ outside could tell, and the code does neither.
   abstract or with a default implementation, for subclasses to override. Called
   only by the defining base class. Members _not_ so marked are effectively
   `final`.
-* <code>&#95;model&#95;<i>name</i>()</code>: a type's table of Flan's methods,
-  as the manual defines them. A value class defines one method member per method
-  its type has, named `_model_` and then the method's name, and declaring
-  exactly the arguments Flan's method takes, since the runtime takes the arity
-  from the function's `length`. A Flan optional argument is a JS argument with
-  a default of `null`, declared to the base class with `_prot_optArgs()`;
-  a Flan rest argument is one JS argument, an array of all the positional
-  arguments, declared with `_prot_variadic()`, and never a JS rest argument,
-  since each of those takes room on the engine's stack, and a program may give
-  a million of them; keyword arguments, which the member receives as a `Map`
-  after its positional arguments, are declared with `_prot_keywordArgs()` and
-  taken by a last argument with a default of `null`; and a member returns `null`
-  when its method produces `void`. The kinds of
+* <code>&#95;model&#95;<i>name</i>()</code>: a member which defines one of a
+  type's Flan methods, as the manual specifies it. A value class defines one
+  such member for each method its type has, named `_model_` and then the
+  method's name, and declaring exactly the arguments the Flan method takes,
+  since the runtime takes the arity from the function's `length`. A Flan
+  optional argument is a JS argument with a default of `null`, declared to the
+  base class with `_prot_optArgs()`; a Flan rest argument is one JS argument, an
+  array of all the positional arguments, declared with `_prot_variadic()`, and
+  never a JS rest argument, since each of those takes room on the engine's
+  stack, and a program may give a million of them; keyword arguments, which the
+  member receives as a `Map` after its positional arguments, are declared with
+  `_prot_keywordArgs()` and taken by a last argument with a default of `null`;
+  and a member returns `null` when its method produces `void`. The kinds of
   `object` are subclasses of `FabricObject`, each defining its kind's
   methods, and all of the one type. A method's name is any text, so most of these members
   have computed names: the method `get length`, which the getter call
@@ -457,31 +457,31 @@ outside could tell, and the code does neither.
   form calls, is `['_model_op []'](key)`, on the types that have it; the
   method `hash` is `_model_hash(algorithm)`; and the method `op ()`, which a
   call calls, is `['_model_op ()'](args, keywords)`, which checks the arguments
-  itself, since which it takes depends on the function. `BaseFabricValue` defines
-  only `['_model_get class']()`, `_model_hash()`, `['_model_op :==:']()`,
-  `['_model_op :<=>:']()`, `['_model_op ==']()`, `['_model_op <=>']()`, and
-  `['_model_op as']()`, which every value has; the last is a default
-  (`BaseFabricValue.isDefaultMethod()`), which a type, or a class a program
-  defines, may override, as `FabricClass`'s `['_model_op as from']()` is
-  for every class.
-  Every one of these members yields a `FabricValue`. There is no other list
-  of the names anywhere: the language runtime finds a method by looking the
-  like-named member up on the value, so a class's definitions _are_ the table
-  of its type's methods, and it reports a member a value lacks as a runtime
-  error. The language runtime is the only code that reads these members on a
-  value other than `this`; the linter checks. Plain-named members on the
-  value classes are the implementation API, and may return host-language
-  values (a JS `number` for `length`, a `string` for `tag`, and so on).
+  itself, since the function determines which arguments it takes.
+  `BaseFabricValue` defines only `['_model_get class']()`, `_model_hash()`,
+  `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
+  `['_model_op <=>']()`, and `['_model_op as']()`, which every value has; the
+  last is a default (`BaseFabricValue.isDefaultMethod()`), which a type, or a
+  class a program defines, may override, as `FabricClass`'s
+  `['_model_op as from']()` is for every class. Every one of these members
+  yields a `FabricValue`. There is no other list of the names anywhere: the
+  language runtime finds a method by looking the like-named member up on the
+  value, so a class's definitions _are_ the table of its type's methods, and it
+  reports a member a value lacks as a runtime error. The language runtime is the
+  only code that reads these members on a value other than `this`; the linter
+  checks. Plain-named members on the value classes are the implementation API,
+  and may return host-language values (a JS `number` for `length`, a `string`
+  for `tag`, and so on).
 * <code>&#95;prot&#95;<i>name</i>()</code>: defined by a base class for
   subclasses to call; neither overridden nor used outside the class hierarchy.
   Effectively `protected final`.
 * <code>&#95;testing&#95;<i>name</i>()</code>: exists only to let unit tests
   break encapsulation. Only test files may call it, and the linter checks.
-* <code>&#95;unsafe&#95;<i>name</i>()</code>: skips a copy that keeps an
-  immutable value safe, on a promise its caller must keep: lending out what the
-  value holds, to a caller that only reads it and neither keeps nor exposes it
-  (`FabricBlob._unsafe_borrowBuffer()`), or taking over what the caller hands
-  in, which the caller must never use again
+* <code>&#95;unsafe&#95;<i>name</i>()</code>: skips a copy that would keep an
+  immutable value safe, and relies on its caller to follow a rule instead.
+  Either it returns the storage which the value holds, which the caller may only
+  read, and neither keeps nor exposes (`FabricBlob._unsafe_borrowBuffer()`), or
+  it takes over what the caller passes in, which the caller must never use again
   (`FabricBlob._unsafe_adoptBuffer()`). Only the files listed in
   `src/eslint.config.mjs` (`unsafeAccessFiles`) may use it, and the linter
   checks, so that each new use is a deliberate one.

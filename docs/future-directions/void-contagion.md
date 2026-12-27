@@ -1,11 +1,10 @@
 Void contagion
 ==============
 
-"Void contagion" is a `void` mooting the expression it is in: the whole
-expression evaluates to `void`. In its general form it applies nearly
-everywhere: in a call `foo(x, y, z)`, a `y` that produced `void` would
-stop the call before `z` is evaluated, and the whole call would produce
-`void`.
+With "void contagion", a `void` in an expression makes the whole expression
+produce `void`. In its general form it applies nearly everywhere: in a call
+`foo(x, y, z)`, a `y` that produced `void` would stop the call before `z` is
+evaluated, and the whole call would produce `void`.
 
 Flan has no void contagion. A `void` is accepted only where a position
 [accepts `void`](../flan/evaluation.md#producing-void), explicitly, and is
@@ -37,8 +36,7 @@ where it applies, never a general rule. And accepting a `void` *result* (as
 Open: whether Flan should have an opt-in form of void contagion at all, and
 how it is written. The current thinking is a marked form of parentheses
 meaning "void contagion within", for example (not a settled spelling)
-`?(foo(x, y, z))`: inside it, a `void` anywhere moots the whole
-parenthesized expression, which produces `void`. So `?(x[a][b]) ?? d` would
-give `d` for a missing `a` too. Much is left to define, notably the inner
-boundaries where the contagion loses force (nested functions, and likely
-blocks, among others).
+`?(foo(x, y, z))`: inside it, a `void` anywhere makes the whole parenthesized
+expression produce `void`. So `?(x[a][b]) ?? d` would give `d` for a missing `a`
+too. Much is left to define, notably the inner boundaries where the contagion
+stops (nested functions, and likely blocks, among others).

@@ -29,7 +29,7 @@ An operator costs more because its first operand is an argument, inside a
 alone. Long literals and argument lists are seldom a problem: nearly all of
 their items are the arguments of one call.
 
-What would show that it is worth doing is a real program which meets one of
+What would show that it is worth doing is a real program which reaches one of
 these limits. When this was looked into, over about 650 of this project's Flan
 files, the longest run of calls was 6, and nine out of ten were a single call.
 Generated code is the likeliest to change that. A second reason would be an
@@ -64,8 +64,8 @@ Chain { base: VarRef @a, calls: [
   always be a `Chain`, and a lone one always a `Call`. Reading an AST would
   reject the nested form, since an AST has [one way to be
   written](../flan/ast/from-data.md), and what is read is equal to what was
-  given: taking the nested form as it is would break the first, and rewriting it
-  the second.
+  given: accepting the nested form as it is would break the first of these
+  rules, and rewriting it would break the second.
 * **Spans.** The `Chain`'s own [span](../flan/ast/spans.md) covers all of the
   text, and its last call has none. The nodes inside it then inherit its path.
 * **Names.** A record's keys are written in order, so with the names `base` and
@@ -75,7 +75,8 @@ These would be chains: getter, method, bracket, and slice forms, calls, prefix
 operators, and every binary operator but `**`. These would not:
 
 * `a ** b ** c`, which groups from the right. Each operand is evaluated before
-  the first call is made, which a list of calls on a value so far cannot say.
+  the first call is made, which a list of calls on a value so far cannot
+  express.
 * `&&`, `||`, conditionals, and `else if`, which are `If`s, and not calls. Each
   link is two levels, so about 250 fit.
 

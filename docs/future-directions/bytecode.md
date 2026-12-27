@@ -15,8 +15,8 @@ The reasons, most important first:
 * Deeper recursion. [Recursion depth](../limits.md#recursion-depth) is
   guaranteed to 256 calls, set to what the JS platform allows today: each
   Flan call costs a JS stack frame per node between a function's body and
-  its recursive call. A bytecode would no longer ride on the host's stack,
-  and the guarantee could rise toward 1000.
+  its recursive call. With a bytecode, a Flan call would not use the host's
+  stack, and the guarantee could rise toward 1000.
 
 Decided so far:
 

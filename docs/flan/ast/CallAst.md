@@ -20,19 +20,19 @@ The target is evaluated, then the message; then the method the message names
 is looked up on the target's value and called with the message's arguments,
 the keywords checked against those the method takes. A message which is not a
 `message` is a runtime error, located at `message`: ``Message to apply must be
-a `Message`; got a value of class `<class>`.`` This is what
-[applying a
+a `Message`; got a value of class `<class>`.`` [Applying a
 message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message),
-<code><i>target</i>(&#42;<i>message</i>)</code>, is, with the message's own node
-as `message`.
+<code><i>target</i>(&#42;<i>message</i>)</code>, is a `Call` with the message's
+own node as its `message`.
 
 ## Calls whose shape is known as written
 
 Each [form](../expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-which applies to a value is a `Call` whose `message` is a `Message` node with
-no span of its own, of the name the form is defined as calling and its
-arguments, which the call evaluates as it calls the method (it need make no
-message), each argument with the error a call's argument gives:
+which applies to a value is a `Call` whose `message` is a `Message` node with no
+span of its own. That node has the name of the method which the form is defined
+as calling, and the form's arguments. The call evaluates the arguments as it
+calls the method, and does not need to make a message. An argument which
+produces `void` is the error of a call's argument. The names and arguments are:
 
 | Form            | `name`             | `args`              |
 |:----------------|:-------------------|:--------------------|
@@ -74,19 +74,20 @@ the `Call` of `@"op []"` has as its `target` the `Call` of `@"get a"`.
 
 ## Calls whose message is made as they run
 
-A method call or a call whose shape is decided only as it runs, one with an
-[argument spread](../expressions.md#expressions) or an optional argument among
-its positional arguments, or with an optional or computed [keyword
-argument](../functions.md#keyword-arguments) (`k: ?e`, `:?k`, `(k): e`) or a
-keyword spread (`...: e`), is a `Call` whose `message` is the call of the
-intrinsics object's method
-[`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message):
-a `Call` whose `target` is an `Intrinsics` node, and whose message is a
-`Message` node of the name `message` whose `args` are a `Literal` of the name
-the form is defined as calling (as above), the positional arguments' expression,
-and, if the call has keyword arguments, the keyword arguments' expression, none
-of them with a span of its own. The positional arguments' expression is the
-spread's conversion, `intrinsics."infix as"(e, intrinsics.Array)` (see
+The shape of some method calls and calls is decided only at run time. Those are
+the ones with an [argument spread](../expressions.md#expressions) or an optional
+argument among their positional arguments, or with an optional or computed
+[keyword argument](../functions.md#keyword-arguments) (`k: ?e`, `:?k`, `(k): e`)
+or a keyword spread (`...: e`). Each is a `Call` whose `message` is a call of
+the intrinsics object's method
+[`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message).
+That call is a `Call` whose `target` is an `Intrinsics` node, and whose message
+is a `Message` node with the name `message`. The first of its `args` is a
+`Literal` of the name which the form is defined as calling (as above). None of
+these nodes has a span of its own. The other `args` are the positional
+arguments' expression, and, if the call has keyword arguments, the keyword
+arguments' expression. The positional arguments' expression is the spread's
+conversion, `intrinsics."infix as"(e, intrinsics.Array)` (see
 [Arrays](./from-text.md#arrays)), if the arguments are just one spread, `...e`,
 and otherwise the node an [array literal](./from-text.md#arrays) of the same
 items is, with the argument list's span, from its `(` through its `)`:
@@ -98,13 +99,13 @@ items is, with the argument list's span, from its `(` through its `)`:
 | `t.m(a, ...xs, 2)`  | `@m`        | `[].concat(intrinsics.array(a), xs, [2])` |
 | `t.m(1, b, ...xs)`  | `@m`        | `[].concat(intrinsics.array(1, b), xs)`  |
 
-An [optional argument](../expressions.md#expressions), `?` and an operand,
-is, as an item, the spread of an array of the operand's value, or of no
-elements, which is a `Block` that binds the operand's value with an optional
-[`VarDef`](./VarDefAst.md) of the name `opt value` (or, if the text writes that
-name as `#ident("opt value")`, `opt value 2`, and so on) and produces, by an
-`If` on an `IsVoid` of it, an empty array or an array of it. So `f(a, ?b)`
-has the positional arguments
+As an item, an [optional argument](../expressions.md#expressions), `?` and an
+operand, is the spread of an array which has the operand's value, or which is
+empty. That array is the result of a `Block`. The `Block` binds the operand's
+value with an optional [`VarDef`](./VarDefAst.md) of the name `opt value` (or,
+if the text writes that name as `#ident("opt value")`, `opt value 2`, and so
+on). Its result is an `If` on an `IsVoid` of that name, which produces an empty
+array or an array of the value. So `f(a, ?b)` has the positional arguments
 `[].concat(intrinsics.array(a), Block { statements: [VarDef { name:
 @"opt value", expr: b, opt: true }], result: If { test: IsVoid {
 expr: VarRef @"opt value" }, then: [], else: intrinsics.array(VarRef
@@ -123,13 +124,13 @@ positional arguments. So `f(1, k: x, j: ?y)` has the positional arguments
 `{}.overlay(intrinsics.record(@k, x), {}.with(@j, ?y))`, as `{ k: x, j: ?y }`
 is, and `f(...: r, k: x)` has the keyword arguments of `{ ...r, k: x }`.
 
-Such a call is what making its message and applying it is, and reports what
-the method `message` reports: positional arguments which are not an `array`,
-or have a hole, are a runtime error (``Arguments must be an `Array`; got a
-value of class `<class>`.``, ``Arguments must not have holes; index <index> is
-a hole.``), located at the positional arguments' expression, as are keyword
-arguments which are not a `record` (``Keyword arguments must be a `Record`;
-got a value of class `<class>`.``), located at the keyword arguments'
-expression. An empty record of keyword arguments is as none. For a function,
-a message of the name `op ()` calls it with the spread arguments: `f(...xs)`
-calls `f` with the elements of `xs`.
+Such a call does just what making its message, and then applying it, does. So
+its errors are those of the method `message`. Positional arguments which are not
+an `array`, or have a hole, are a runtime error (``Arguments must be an `Array`;
+got a value of class `<class>`.``, ``Arguments must not have holes; index
+<index> is a hole.``), located at the positional arguments' expression. Keyword
+arguments which are not a `record` are one too (``Keyword arguments must be a
+`Record`; got a value of class `<class>`.``), located at the keyword arguments'
+expression. An empty record of keyword arguments is the same as none. For a
+function, a message of the name `op ()` calls it with the spread arguments:
+`f(...xs)` calls `f` with the elements of `xs`.

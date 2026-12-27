@@ -69,7 +69,7 @@ a reserved key in an object that has other keys (`{"/object":{"a":1},"b":2}`,
 `{"/quote":1,"a":1}`), `/hole` anywhere but directly inside an array or with a
 count that is not a positive integer, and `/object` over anything but an object.
 
-The two escapes compose, and each is read on its own terms where it appears:
+The two escapes can be nested, and each has its own meaning wherever it appears:
 inside `/object` the inner object's keys are literal but its values are read
 normally, so a value `{"/quote":...}` there is a quote, and `{"/Bytes@1":...}`
 there is a `blob`; inside `/quote` nothing is a form, so `{"/object":{...}}`
@@ -81,11 +81,11 @@ syntax error, since `/x.y` is not a type tag, while
 `{"/Link@1":{"/object":{"/x.y":1}}}` is a pickle whose payload has the key
 `/x.y`.
 
-The standard types and their states, exactly as the wire format defines them,
-`Message@1` among them, which it reserves for a message. Eleven of them stand
-for a type of this data model: four of those are the forms
-of a [`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) under
-the [standard quant
+These are the standard types and their states, exactly as the wire format
+defines them. (It reserves `Message@1` for a message.) Eleven of them stand for
+a type of this data model: four of those are the forms of a
+[`quant`](../../src/flan-system/skeletons/core/base/Quant.flan) under the
+[standard quant
 units](../../src/flan-system/skeletons/core/base/Quant.flan#overview-and-semantics).
 The other two are the [standard pickle
 tags](../flan/standard-pickle-tags.md), which read as a pickle under the
@@ -133,15 +133,15 @@ tag, its payload made from the state:
   `pickle` under the tag, with the state, read as any pickle's, as its payload:
   a record of `string`s.
 
-The state of a standard type is no level of
-[nesting](../limits.md#nesting-depth), and neither is the value read from one, a
-`quant` included, but for a message: a `Message@1` is a level, and its `args`
-and `keywords` are levels within it, as a message and its arguments are in FVAL1
-and as the wire format counts them ([section
+Neither the state of a standard type nor the value which is read from it, a
+`quant` included, is a level of [nesting](../limits.md#nesting-depth). The
+exception is a message: a `Message@1` is a level, and its `args` and `keywords`
+are levels within it, as a message and its arguments are in FVAL1 and as the
+wire format counts them ([section
 12](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees)).
 The state of a `KeyPair@1` or `Unavailable@1` is read as any pickle's payload
 is, so that the pickle and its record are two levels, in FVJ1 as in FVAL1, and
-each key of a key pair, a `Bytes@1`, is none.
+each key of a key pair, a `Bytes@1`, is not a level.
 
 A state of the wrong shape (a string where an object is required, a number where
 a string is), with a missing or extra property, or with a value outside its
@@ -161,8 +161,8 @@ characters are counted in code points, as a string's length is:
   four.
   `AQ==` and `AQI=` are accepted (and read the same as `AQ` and `AQI`); `AA=`,
   `AAA==`, `AAAA=`, and `==` are syntax errors.
-* The characters before any padding never number one more than a multiple of
-  four.
+* The number of characters before any padding is never one more than a multiple
+  of four.
 * The standard base64 characters `+` and `/` are syntax errors, as is any other
   character outside the alphabet, whitespace included (`AQ I`).
 * The bits the characters carry past the last whole byte must be zero, as RFC
@@ -216,13 +216,13 @@ holds each, by the names `arrayLength`, `recordProperties`, `stringLength`,
 `blobLength`, `symbolLength` (for both kinds of key), `nestingDepth`, and
 `intBits` (in bits), in the order of the table.
 
-Past a guarantee the implementation may still handle the value, and the manual
-promises nothing either way, except for depth: a value nested deeper is a syntax
-error as it is read and a runtime error as it is written (see [nesting
-depth](../limits.md#nesting-depth)); and for a key, a symbol's or a record's,
-whose figure is the format's limit as well as its floor, so that every
-implementation refuses a longer one. A record's keys are symbols here, so the
-one limit of a
+Past a guarantee, the implementation may still handle the value, and the manual
+promises nothing either way, with two exceptions. One is depth: a value nested
+deeper is a syntax error when it is read, and a runtime error when it is written
+(see [nesting depth](../limits.md#nesting-depth)). The other is the length of a
+key, a symbol's or a record's. That figure is the format's limit as well as its
+floor, so a longer key is an error in every implementation. A record's keys are
+symbols here, so the one limit of a
 [symbol](../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)
 holds for both.
 
@@ -300,9 +300,9 @@ Writing any other pickle, hash, or `quant` (or a value containing one) is a
 [`char`](../../src/flan-system/skeletons/core/base/Char.flan), which the wire
 format has no type for. So `#EpochDay@1(7)`, a pickle, is an error to write,
 since FVJ1's `EpochDay@1` is the form of `#quant(epochDay: 7)`, and FVJ1 never
-reads a pickle under that tag. A pickle FVAL1 can write, FVJ1 can too if it can
-write the payload, but for those cases: `#com.example.Widget@2(1.0)` is written
-as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.0)` as
+reads a pickle under that tag. Apart from those cases, FVJ1 can write any pickle
+which FVAL1 can, if it can write the payload: `#com.example.Widget@2(1.0)` is
+written as `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.0)` as
 `fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule
 is an error: one with no version, such as `widget`, the special forms' names,
 and `com.example.Draft`, and one which only the quoted syntax can write. The

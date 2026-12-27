@@ -26,10 +26,10 @@ no value.
 If the target variable's [`VarDef`](./VarDefAst.md) carries a `guard`, every
 non-`void` value produced by `expr` is checked with
 <code><i>Guard</i>.assertAccepts(<i>value</i>)</code> before the variable is
-updated (skipping `void` when both the variable and the `VarSet` are optional;
-the other combinations keep their existing `void` errors).
-A failed check throws what `assertAccepts` throws, located at the `VarSet`,
-leaving the variable's previous value unchanged.
+updated. A `void` is not checked when both the variable and the `VarSet` are
+optional. Otherwise, it is an error, as above. A failed check throws what
+`assertAccepts` throws, located at the `VarSet`, leaving the variable's previous
+value unchanged.
 
 A compound assignment, <code><i>name</i> <i>op</i>= <i>expr</i></code>, is a
 `VarSet` whose `expr` is the operator's `Call` (as for the operator anywhere),

@@ -9,16 +9,16 @@ type TryAst = #core.flan.ast.Try@1 {
 ```
 
 `core.flan.ast.Try@1`: a
-[`try`](../try-and-throw.md#errors-as-values-try-and-throw),
-which evaluates its `body` and produces what it produces; if the body throws
-an `Error` and there is a `handler`, which evaluates the handler instead,
-with the error bound to `catchArg`'s name, if there is one, and produces what the
-handler produces. The `finally` expression, if there is one, is evaluated on
-every way out, and what it produces goes nowhere. Breakers pass through.
+[`try`](../try-and-throw.md#errors-as-values-try-and-throw), which evaluates its
+`body` and produces what that produces. If the body throws an `Error` and there
+is a `handler`, the `Try` then evaluates the handler, with the error bound to
+`catchArg`'s name, if there is one, and produces what the handler produces. The
+`finally` expression, if there is one, is evaluated on every way out, and what
+it produces is not used. Breakers pass through.
 
 * `body`: the body.
 * `catchArg`: the catch name, an [argument declaration](./ArgAst.md) of kind
-  `@required` with a `name` (no placeholder), no `doc`, and no `type`, which
+  `@required` with a `name` (no placeholder), no `doc`, and no `guard`, which
   the caught error is bound to in the handler, and which may be marked `unused`
   (`catch (unused e)`). Not present for a
   `catch` with no name, or with no `handler`.

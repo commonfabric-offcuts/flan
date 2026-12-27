@@ -5,10 +5,9 @@ Each form of the [grammar](../grammar.md#grammar) parses to nodes as follows.
 The [desugaring](../desugaring.md) page collects the same transformations by the
 methods and intrinsics each form calls. In the shapes written out below,
 <code>Call { target: <i>t</i>, name: <i>n</i>, args: <i>a</i> }</code> stands
-for the `Call` whose `message` is the [`Message`](./MessageAst.md)
-<code>{ name: <i>n</i>, args: <i>a</i> }</code>, as the form of a call whose
-shape is known as written has it, and a call written
-<code><i>t</i>.<i>n</i>(<i>a</i>)</code> for the same.
+for the `Call` whose `message` is the [`Message`](./MessageAst.md) <code>{ name:
+<i>n</i>, args: <i>a</i> }</code>, as in a call whose shape is known as written.
+A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
 
 * A program parses to a `Program`: its imports (below), and its body. A program
   `flan` runs has a `Block` as its body, made as a block's are (below), and with
@@ -74,12 +73,12 @@ shape is known as written has it, and a call written
   prelude's](../imports.md#the-command-line-prelude), or the one which
   [`flanCode.parse()`](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan)
   is given, are the first of the `imports`: those of them the program refers to.
-  They have no span, but that those of a `prelude` which `flanCode.parse()` is
-  given have spans in its own text, whose `path` is `"(prelude)"`.
-  Reading a `Program` from data supplies the universal prelude's imports its
-  body uses free and its own imports do not declare, and a declaration at its
-  top of one of the names an import binds (its own or the universal prelude's)
-  is an error, as in text.
+  They have no span, except that those of a `prelude` which `flanCode.parse()`
+  is given have spans in its own text, whose `path` is `"(prelude)"`. Reading a
+  `Program` from data supplies the universal prelude's imports its body uses
+  free and its own imports do not declare, and a declaration at its top of one
+  of the names an import binds (its own or the universal prelude's) is an error,
+  as in text.
 * A block is a `Block` whose `vars` are its leading `const` and `let`
   declarations, whose `funcs` are the function and class statements right
   after those, whose `statements` are the statements after those (expressions
@@ -87,15 +86,14 @@ shape is known as written has it, and a call written
   A declaration after a statement, or a `const` or `let` after a function
   statement, begins a `Block` nested in it, which has all the rest (that
   declaration onward, and the `=>` statement's expression as its own
-  `result`), and so on. The nested `Block` is as the text is: where the
-  block has a `=>` statement, it is the outer one's `result`, and the outer
-  one has the `resultOpt` the `=>` was written with; where the block has
-  none, it is the outer one's last statement, so that no `result` is made
-  which the text does not state. Each nested `Block`'s span runs from its
-  first definition to the end of the outer one's. The nesting gives each
-  definition the scope it has in the text: a `const` or `let` is in scope
-  from the next statement on, and a run of adjacent function statements
-  for the whole run and what follows it. So
+  `result`), and so on. If the block has a `=>` statement, the nested `Block` is
+  the outer one's `result`, and the outer one has `resultOpt` if the `=>` was
+  written with a `?`. If the block has none, the nested `Block` is the outer
+  one's last statement, so that the AST has no `result` which the text does not
+  state. Each nested `Block`'s span runs from its first definition to the end of
+  the outer one's. The nesting gives each definition the scope it has in the
+  text: a `const` or `let` is in scope from the next statement on, and a run of
+  adjacent function statements for the whole run and what follows it. So
   `{ const a = 1; f(a); fn g() => a; => g() }` is:
 
   ```json5
