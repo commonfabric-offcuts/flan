@@ -14,23 +14,23 @@ whose value is a new function (an [identity-bearing
 object](../../../src/flan-system/skeletons/core/base/Function.flan), so it takes
 the next `iota` sequence number, named after `name` if there is one) closing
 over the environment the node is evaluated in. A call of the function evaluates
-`expr` in a scope inside that environment, in which each declared argument is
-bound (a `required` one to the positional value passed in its place; an `opt`
-one to the positional value passed in its place if the call gives one, and
-otherwise to `void`, so that a `VarRef` of it produces `void`; a `rest` one to
-an array of the positional values passed after those; a `keyword` one to the
-value passed under its `key`; an `optKeyword` one to that if the call gives it,
-and otherwise to `void`; and a `keywordRest` one to a record of the keyword
-arguments of no `key` among its `args`, empty if there are none; a placeholder,
-with no `name`, takes what one of its kind takes and is bound to nothing), and
-so is the function itself, under its `name`, or `(anonymous)` if it has none
-(but for a class's member, see [`Class`](./ClassAst.md), and for a top-level
-program's function, see [`Program`](./ProgramAst.md), which bind no name of
-their own); it produces what `expr` produces, a value or, with `resultOpt`,
-`void`. A call with too few positional arguments, or with too many and no `rest`
-argument, is a runtime error, as is one with a keyword argument of no `key`
-among its `args` (with no `keywordRest` argument), or without one which a
-`keyword` argument requires.
+`expr` in a scope inside that environment, and produces what `expr` produces, a
+value or, with `resultOpt`, `void`. In that scope, each declared argument is
+bound by its `kind`. A `required` one is bound to the positional value passed in
+its place, and so is an `opt` one, if the call gives a value there. A `rest` one
+is bound to an array of the positional values passed after those. A `keyword`
+one is bound to the value passed under its `key`, and so is an `optKeyword` one,
+if the call gives it. A `VarRef` of an `opt` or an `optKeyword` one which the
+call does not give produces `void`. A `keywordRest` one is bound to a record of
+the keyword arguments of no `key` among its `args`, empty if there are none. A
+placeholder, with no `name`, takes what one of its kind takes, and binds
+nothing. The function itself is bound in that scope too, under its `name`, or
+`(anonymous)` if it has none. The exceptions are a class's member (see
+[`Class`](./ClassAst.md)) and a top-level program's function (see
+[`Program`](./ProgramAst.md)), which bind no name of their own. A call with too
+few positional arguments, or with too many and no `rest` argument, is a runtime
+error, as is one with a keyword argument of no `key` among its `args` (with no
+`keywordRest` argument), or without one which a `keyword` argument requires.
 
 * `name`: the function's name.
 * `args`: the [argument declarations](./ArgAst.md). The `required` ones come
@@ -69,12 +69,12 @@ among its `args` (with no `keywordRest` argument), or without one which a
   <code>=> ?<i>operand</i></code> may, and as one with a block does (its
   block saying what it produces). Without it, a call whose `expr` produces
   `void` is a runtime error, ``Cannot use an expression which produces `void`
-  as the result of this function.``, located at `expr`. But where `expr` is the
+  as the result of this function.``, located at `expr`. Where `expr` is the
   `Block` which a `return` ends (with the `breakerName` `break return`, no
-  definitions or statements, and `resultOpt`), that is so of what the `Block`'s
-  result produces, and what its breaker is given may be no value.
-  Where `resultGuard` is a `VarRef` or an `OptionalGuard`, that alone says
-  whether a call may produce `void`.
+  definitions or statements, and `resultOpt`), this rule is about what the
+  `Block`'s result produces, and not about what its breaker is given, which may
+  be no value. Where `resultGuard` is a `VarRef` or an `OptionalGuard`, only
+  that determines whether a call may produce `void`.
 * `unused`: `true` for a function statement, or a class's helper
   function, marked [unused](../declarations.md#unused-bindings), whose name
   nothing reads; only a `Function` with a `name` may have it.

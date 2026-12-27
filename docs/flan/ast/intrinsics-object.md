@@ -9,8 +9,8 @@ object](../../../src/flan-system/skeletons/core/base/Intrinsics.flan), whose
 itself: it is evaluated to it without any lookup, so what an environment binds,
 the name `intrinsics` included, has no bearing on what those forms do. Which
 intrinsics object it is is an option of evaluation, which whatever prepares the
-program gives (the standard set, for `fvi` and `flan`), bound once when the
-program is prepared. The methods the forms call are the AST's **intrinsics**:
+program gives (for `fvi` and `flan`, the vat's own), bound once when the program
+is prepared. The methods the forms call are the AST's **intrinsics**:
 
 * `infix :==:`, `infix :!=:`: the [inter-type equality
   comparisons](../comparing.md#equality).

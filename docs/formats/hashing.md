@@ -9,9 +9,8 @@ text looked like, and a hash depends on nothing but the value. Flan defines
 three hash algorithms: `fid1`, which hashes every value which the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model has too, and
 also a [`char`](#chars); `flan`, which hashes every value; and `sha256`, which
-hashes a
-[`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) value's content
-alone.
+hashes only the content of a
+[`blob`](../../src/flan-system/skeletons/core/base/Blob.flan) value.
 
 ```console
 $ flan
@@ -135,12 +134,12 @@ Details the table abbreviates:
 
 The format's cycle references ([section
 4.19](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#419-cycles))
-and refusals ([section
+and rejected values ([section
 8](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#8-rejected-values))
 do not arise: a value in this language is a tree.
 
-But for a [`char`](#chars), `fid1` hashes data which `labs` can represent, and
-so refuses two things. A string or a name with a [split surrogate
+Apart from a [`char`](#chars), `fid1` hashes only data which `labs` can
+represent. So two things are errors. A string or a name with a [split surrogate
 pair](../../src/flan-system/skeletons/core/base/String.flan#split-surrogate-pairs),
 anywhere in the value, is a runtime error (see [stream
 conventions](#stream-conventions)). And an [identity-bearing
@@ -348,8 +347,8 @@ What follows from the definition:
   object is of, and for as long as that vat runs: another vat, or another run,
   gives the same number, and so the same hash, to an unrelated object.
 * **An object and its `iota` hash differently,** as the two are different
-  values. Every object is encoded the same way, a function like any other:
-  the stream does not say what class an object is of.
+  values. Every object is encoded the same way, a function like any other: the
+  stream does not state what class an object is of.
 * **The algorithm has no version, and no promise across versions.** The stream
   may change from one release to the next: the bytes `80` and `81` are ones the
   hash byte format leaves unassigned, and they change if it assigns them. Every
@@ -405,8 +404,8 @@ $ flan
   of
   [`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
   the hashing rules; and `base/content-hash`, the SHA-256 digest primitive.
-* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
-  the digest of both algorithms.
+* [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256, the
+  digest of all three algorithms.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.
 * [WTF-8](https://wtf-8.codeberg.page/): the encoding of strings with
   unpaired surrogates in the stream, and, as the encoding on which it is based,
