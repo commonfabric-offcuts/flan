@@ -431,6 +431,13 @@ and to give it on the first reading.
 * **The case itself, not its complement.** State the case which the code or the
   reader depends on: "returns `undefined` for everything other than a record",
   not "returns a length for a record alone".
+* **A change, stated as a change.** The title and the summary of a commit or a
+  pull request state how the system differs after it: what it starts or stops
+  accepting, doing, or requiring. They name the syntax or the function concerned
+  as it is written in code. "Stop accepting `void` as a possible `export`
+  value", not "Export no optional declaration", which reads as an account of
+  something that the code does, or fails to do. Verbs which show a change are,
+  for example, "add", "remove", "stop", "allow", "disallow", and "rename".
 * **A clear referent.** Where "it", "this", or "that" could refer to more than
   one thing in the sentence or the one before, repeat the noun.
 * **A term before its use.** A term which only this project uses, or only the
