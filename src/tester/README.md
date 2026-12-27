@@ -339,10 +339,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     base64 digits). Those which make programs are `CallGenerator.js`,
     `FunctionGenerator.js`, `ControlGenerator.js` (over `ControlProgram.js`,
     which writes one program), `CollectionGenerator.js`,
-    `CharProgramGenerator.js`, `ClassGenerator.js`, and
-    `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values
-    which programs have in them). A new generator is a subclass added to
-    `Generators.VALUES` or `Generators.PROGRAMS`.
+    `CharProgramGenerator.js`, `TextGenerator.js`, `ClassGenerator.js`,
+    `DocCommentGenerator.js`, `GuardGenerator.js`, `GrantOutputGenerator.js`,
+    `HashingGenerator.js`, and `MalformedProgramGenerator.js`, with
+    `ProgramValues.js` (the values which programs have in them). A new generator
+    is a subclass added to `Generators.VALUES` or `Generators.PROGRAMS`.
   * `compare-sessions.js` (Node): a program of its own, which compares the
     interactive sessions of two builds of `flan`, over generated keys, by the
     conformance harness's `session`. `scripts/dev-check-rust --sessions` wraps
@@ -357,9 +358,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     (identical, explained, or the class of the difference), `Difference.js` (an
     unexplained one, in full), and `Minimizer.js` (the search for a small input
     which shows one).
-  * `examples/`: example `--expect` files: for a change to two standard
-    pickle tags, with the `--map` file it was run with, and for others,
-    one with the `--programs` file it was run with.
+  * `examples/`: the `--expect` files of recent changes, each with the
+    `--programs` or `--map` file it was run with. The directory is there only
+    while it holds one (see "Example expectation files" in
+    `docs/development/building.md`).
   * The output: `DiffReport.js` (the counts and the report's lines),
     `DifferenceFiles.js` (`--out`; Node), and `DiffOptions.js` (the
     arguments).

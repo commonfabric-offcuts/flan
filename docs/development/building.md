@@ -2233,9 +2233,14 @@ With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
   them), `control` (nested blocks, loops, `try`s, `throw`s, and imports),
   `collections` (templates, spreads, slices, and the collections' methods),
   `char-programs` (`char`s with every operator, conversions, and templates),
-  `texts` (each way of making text of text, with split surrogate pairs), and
-  `malformed-programs` (programs of the others with a token or two changed,
-  and programs with two errors, so that which one is reported is compared).
+  `texts` (each way of making text of text, with split surrogate pairs),
+  `classes` (classes of every form, and uses of them), `doc-comments` (programs
+  with doc comments, and small changes to them), `guards` (what `core:guards`
+  makes, and guards on declarations, functions, classes, and expressions),
+  `grant-output` (output by `debugger`, `terminal`, and `printStr()`'s
+  `style:`), `hashing` (each hash algorithm, of values of every type), and
+  `malformed-programs` (programs of the others with a token or two changed, and
+  programs with two errors, so that which one is reported is compared).
 * A program is run in three modes, `eval` (as the argument of `--eval`),
   `stdin`, and `file`. A value's text is run in one, `data-formats`: a program
   which holds the text reads it, and writes the value with each data format.
