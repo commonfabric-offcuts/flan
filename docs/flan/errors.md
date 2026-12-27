@@ -5,9 +5,9 @@ Three kinds of error are part of the formats and Flan: a **syntax error**,
 reported when text does not parse as a value or as a program; an **AST
 error**, reported when a value given as a program's AST is not one; and a
 **runtime error**, reported when a program cannot be evaluated, or a value
-cannot be written in a format. This page specifies them, for all of them,
-since FVAL1 and Flan share one syntax, and the formats and Flan one data
-model: when each error arises, where it is located, and the exact text of
+cannot be written in a format. This page specifies all of them together, since
+FVAL1 and Flan share one syntax, and the formats and Flan share one data model.
+It states when each error arises, where it is located, and the exact text of
 every message. It has the [syntax errors](#syntax-errors) of FVAL1 and Flan,
 which share one catalog; the [Flan AST errors](#flan-ast-errors); the
 [syntax errors of JSON](#json-syntax-errors)
@@ -30,18 +30,19 @@ Flan, and this page does not specify them.
 
 ## Quoting in messages
 
-A message quotes what it is about between backticks, in one of two forms, by
-what it is. In either, every character which is not graphic is in a `\u{...}`
-escape, so that no message holds such a character as itself, and every message
-can be printed. A character is not graphic if its Unicode general category is
-one of the other characters (`C`: a control, format, surrogate, private-use, or
-unassigned code point), a line separator or a paragraph separator (`Zl`, `Zp`),
-or a space separator (`Zs`) other than the space itself, `U+0020`. So a tab, an
-escape character, `U+009B` (a C1 control), `U+00A0`, `U+2028`, `U+E000`,
-`U+FEFF`, and an unpaired surrogate are not graphic, and `é` and `😀` are. The
-escape has the code point in minimal lower case hex, one escape holding each run
-of such characters, their code points separated by `,` (`\u{9b,2028}`), as a
-string literal may write it. The categories are those of the [version of
+A message quotes what it is about between backticks, in one of two forms, which
+depends on what is quoted. In either, every character which is not graphic is in
+a `\u{...}` escape, so that no message holds such a character as itself, and
+every message can be printed. A character is not graphic if its Unicode general
+category is one of the other characters (`C`: a control, format, surrogate,
+private-use, or unassigned code point), a line separator or a paragraph
+separator (`Zl`, `Zp`), or a space separator (`Zs`) other than the space itself,
+`U+0020`. So a tab, an escape character, `U+009B` (a C1 control), `U+00A0`,
+`U+2028`, `U+E000`, `U+FEFF`, and an unpaired surrogate are not graphic, and `é`
+and `😀` are. The escape has the code point in minimal lower case hex, one escape
+holding each run of such characters, their code points separated by `,`
+(`\u{9b,2028}`), as a string literal may write it. The categories are those of
+the [version of
 Unicode](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
 which the release provides.
 
@@ -81,19 +82,19 @@ The two forms:
   and a keyword given twice is ``Cannot give the keyword argument `\e\u{9b}a`
   twice.`` in a message of FVAL1 and in a program alike.
 
-What a message holds but does not quote follows the same rule: the path its
-location begins with, the name of a source which it begins with (as a line
-which [`fvi`](../tools/fvi.md#errors-and-exit-status) writes for an error in
-reading or running against a source does: `stdin: ...`, <code>fvi:
-<i>path</i>: ...</code>), a phrase it reads as is (what an argument must be,
-say), and the compact `debug` form which is the message of a program's own
-problem (see [errors as values](#errors-as-values)) are as they are, but for
-the characters which are not graphic. What such a phrase quotes is in one of the
-two forms, as what the message quotes is: a key in a problem's `why`, say, is as
-a string, so that a palette record with a key of `a`, a newline, and `b` is
-``Argument 1 of `resolvePalette()` must be a palette record: Unknown span kind:
-`a\nb`.`` A number which a message holds for a value, quoted or not, is written
-in the canonical output syntax of the value's type,
+What a message holds but does not quote is unchanged, but for the characters
+which are not graphic, which are in escapes there too. That is so of the path
+which its location begins with; the name of a source which it begins with (as a
+line which [`fvi`](../tools/fvi.md#errors-and-exit-status) writes for an error
+in reading or running against a source does: `stdin: ...`, <code>fvi:
+<i>path</i>: ...</code>); a phrase which it includes (what an argument must be,
+say); and the compact `debug` form which is the message of a program's own
+problem (see [errors as values](#errors-as-values)). If such a phrase quotes
+something, that is in one of the two forms: a key in a problem's `why`, say, is
+as a string. So the message for a palette record with a key of `a`, a newline,
+and `b` is ``Argument 1 of `resolvePalette()` must be a palette record: Unknown
+span kind: `a\nb`.`` A number which a message holds for a value, quoted or not,
+is written in the canonical output syntax of the value's type,
 [`int`](../../src/flan-system/skeletons/core/base/Int.flan#canonical-output-syntax)
 or
 [`float`](../../src/flan-system/skeletons/core/base/Float.flan#canonical-output-syntax):
@@ -101,11 +102,11 @@ an `int` exactly, whatever its size, so that a `width` of `9007199254740993` is
 ``Print option `width` must be an integer from 50 through 10000, or `@none`;
 got 9007199254740993.``
 
-A message changes the case of ASCII letters alone, so that, unlike what it
-escapes, its text depends on no Unicode data. A format's name, which a message
-writes in capitals (`FVAL1` for `@fval1`), has each lowercase ASCII letter (`a`
-through `z`) capitalized, and every other character as it is; and where a
-message begins with what it holds, as one of
+Where a message changes the case of a letter, it does so only for an ASCII
+letter. So that change, unlike the escapes, does not depend on Unicode data. A
+format's name, which a message writes in capitals (`FVAL1` for `@fval1`), has
+each lowercase ASCII letter (`a` through `z`) capitalized, and every other
+character as it is; and where a message begins with what it holds, as one of
 [`PartWrongClass`](#partwrongclass) begins with its `part`, the first character
 is capitalized if it is a lowercase ASCII letter, and is otherwise as it is. So
 a `part` of `"ß"` begins its message as itself: ``ß must be a `String`; got a
@@ -136,9 +137,9 @@ Its problem is `core.problem.NotWellFormed@1 { formatName?, message, path?,
 line?, column? }`: `formatName` the format's name (`@fval1`, `@flanCode`,
 ...), `message` the text from the catalog below, and `path`, `line`, and
 `column` where in the text it is, as the message gives them (each absent
-where the message has no such part). Its message is the syntax error's, location and all, and it is
-reported uncaught by that message alone, as it always was, not at a place in
-the program; its stack has the call which raised it.
+where the message has no such part). Its message is that of the syntax error,
+with its location. If nothing catches it, the report is only that message, with
+no location in the program. Its stack has the call which raised it.
 
 ```console
 $ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
@@ -873,10 +874,9 @@ keyword:
 * ``A `Literal` cannot hold a value of class `<class>`.`` -- a literal whose
   value is, or holds at any depth, an `object` or an `iota`, which have
   identity and so are never data written as itself; located at that value.
-* A stated result which goes nowhere (see
-  [ASTs from data](./ast/from-data.md)), with the message the syntax
-  error for the same program's text has (``Cannot use a `=>` statement in
-  an `if` whose value is not used.`` and the rest, in
+* A stated result which is not used (see [ASTs from data](./ast/from-data.md)),
+  with the message the syntax error for the same program's text has (``Cannot
+  use a `=>` statement in an `if` whose value is not used.`` and the rest, in
   [blocks](./blocks.md#errors)); located at the `Block`'s `result`, or at
   the `Call` of `break`.
 * A rule of a `Class` broken (see [classes](./classes.md#errors)), with the
@@ -1039,19 +1039,18 @@ against `[1]` each report ``Index must be an `Int`; got a value of class
 `(program):1:27-32`, and `(program):1:11-16`.
 
 An error which a built-in method or function finds, such as an argument which it
-does not take, is located at the call of it, all of its text, and not at the
-argument (its stack [begins in the
-built-in](./try-and-throw.md#frames-of-what-is-built-in)). The message says
-which argument it is, by number, in the callee's own terms: ``Argument 1 of
-`.hash()` must be …``. The number is among the arguments which the callee is
-given. So an optional argument which produces `void` is not counted, and each
-element of a spread is: `{}.with(?void, 1, 2)` reports its argument 1, which is
-the `1`, at all of its text.
+does not take, is located at the whole of the call, and not at the argument (its
+stack [begins in the built-in](./try-and-throw.md#frames-of-what-is-built-in)).
+The message says which argument it is, by number, in the callee's own terms:
+``Argument 1 of `.hash()` must be …``. The number is among the arguments which
+the callee is given. So an optional argument which produces `void` is not
+counted, and each element of a spread is: `{}.with(?void, 1, 2)` reports its
+argument 1, which is the `1`, at the whole call.
 
-The same goes for each form which means a call of a built-in method:
+The same is so of each form which is defined as a call of a built-in method:
 
 * An operator or a slice: `[1][2..1]` and `1 as 7` each report their error at
-  all of their text.
+  the whole form.
 * A [template](./templates.md), whose message says which hole it is about, by
   number from 1, where nothing else in it does: ``Template hole 2: directive
   `quote` needs a `String`; …``.
@@ -1353,41 +1352,39 @@ a use of a class's variable [before it is
 assigned](./initialization.md#uses-before-assignment), and a `throw` of what
 cannot be thrown. Once one is raised, the run ends at once, running as little of
 the program as possible: no `Error` is made of it, no `catch` catches it, and no
-`finally` runs on its way out. Uncaught, each is reported as before. In a vat a
-program made, such an error ends the vat, and the vat which called it can catch
-that, as a [`VatEnded`](./vats.md#errors) error whose cause is an `Error` of the
-problem.
+`finally` runs on its way out. The error is reported as any other runtime error
+is. In a vat which a program made, it ends the vat instead, and the vat which
+called it can catch that, as a [`VatEnded`](./vats.md#errors) error whose cause
+is an `Error` of the problem.
 
 What is past a stated limit is outside what is promised, and so is a failure of
-the engine (below). A program which could catch either could make its behavior
-turn on where one implementation's limits fall, and so observe a divergence from
-the specified behavior. That no code in a vat can catch one is the rule which
-keeps the vat in which one happens from observing that divergence (see
-[determinism](./vats.md#determinism)). The runtime errors past
-the limits are those of the problems [`IntTooLarge`](#inttoolarge),
+the engine (below). If a program could catch either, its behavior could depend
+on one implementation's limits, and so diverge from the specified behavior.
+Since no code in a vat can catch one, the vat in which it happens never observes
+that divergence (see [determinism](./vats.md#determinism)). The runtime errors
+past the limits are those of the problems [`IntTooLarge`](#inttoolarge),
 [`TextTooLong`](#texttoolong), [`ArrayTooLong`](#arraytoolong),
 [`BlobTooLong`](#blobtoolong), [`ComparedTooDeep`](#comparedtoodeep),
 [`WrittenTooDeep`](#writtentoodeep), and [`WrittenTooLong`](#writtentoolong),
 each with the field `max`, the limit, an `int`.
 
 An object which is not ready may outlive the construction which failed to
-finish it, and no code which is handed an object should have to defend
-against one; so a use of it is the problem
-[`ObjectNotReady`](#objectnotready), which ends the run. So does a read of a
-class's variable which the class's initialization hasn't assigned yet, or an
-assignment of it by other code, the problem
+finish it, and code which is given an object should not have to check for that.
+So a use of it is the problem [`ObjectNotReady`](#objectnotready), which ends
+the run. So does a read of a class's variable which the class's initialization
+hasn't assigned yet, or an assignment of it by other code, the problem
 [`VariableNotAssigned`](#variablenotassigned).
 
-A `throw` whose value, or keyword argument, is not what a `throw` takes is
-a mistake in the program's text rather than a condition it could handle,
-so it is no `Error` a `catch` could mistake for the one meant: the problems
-[`ThrowWrongValue`](#throwwrongvalue),
+A `throw` whose value, or keyword argument, is not what a `throw` takes is a
+mistake in the program's text, and not a condition which it could handle. If it
+made an `Error`, a `catch` could mistake that for the one which was meant. So
+the problems [`ThrowWrongValue`](#throwwrongvalue),
 [`ThrowCauseNotError`](#throwcausenoterror),
 [`ThrowStackNotArray`](#throwstacknotarray),
 [`ThrowStackNotWellFormed`](#throwstacknotwellformed), and
-[`ThrowKeywordUnknown`](#throwkeywordunknown) end the run. In a vat a
-program made, such a `throw` ends the vat, and its controller sees
-`VatEnded`, whose cause is an `Error` of that problem.
+[`ThrowKeywordUnknown`](#throwkeywordunknown) end the run instead. In a vat a
+program made, such a `throw` ends the vat, and its controller sees `VatEnded`,
+whose cause is an `Error` of that problem.
 
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,
@@ -1403,11 +1400,11 @@ The limits themselves are values a program can read, in
 ### The problems of options and I/O
 
 The errors of options (print options, `--tty`, and keyword arguments), of
-streams and files, and of reading share some fields. The field `subject` says what the options are of, as the
-message words it: `@print` (`Print option`), `@keyword` (`Keyword
-argument`), or another name (`@tty`, `The tty option`). The field `why`
-holds what a host said went wrong, its error code alone (`EIO`, `ENOENT`):
-its wording is the host's, not the catalog's.
+streams and files, and of reading share some fields. The field `subject` states
+which kind of options they are, as the message words it: `@print`
+(`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
+`The tty option`). The field `why` holds what a host said went wrong, its error
+code alone (`EIO`, `ENOENT`): its wording is the host's, not the catalog's.
 
 Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
@@ -1586,9 +1583,9 @@ read fails partway, as with an I/O error, is reported at the input, as
 host's error code alone, such as `EIO`; a file an option names (`--load-from`,
 <code>--tty=@<i>path</i></code>) is reported the same way, as that option's
 usage error (<code>fvi: --load-from: <i>path</i>: Cannot read:
-<i>code</i>.</code>). A message with a position to cite has no `fvi:` before it;
-`fvi:` begins only those with nothing to locate, such as a usage error in the
-options or a file that cannot be opened (<code>fvi: <i>path</i>: Cannot open
-file: <i>code</i>.</code>, with the host's error code alone, such as `ENOENT`,
-or `Cannot open file.` if the host gives none). See the [`fvi`
+<i>code</i>.</code>). A message which has a location does not begin with `fvi:`.
+Only one which has none does, such as a usage error in the options or a file
+that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
+<i>code</i>.</code>, with the host's error code alone, such as `ENOENT`, or
+`Cannot open file.` if the host gives none). See the [`fvi`
 manual](../tools/fvi.md).
