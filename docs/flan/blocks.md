@@ -442,7 +442,8 @@ The syntax errors of blocks and control flow, each with where it is located. See
 * ``Cannot use a `=>` after `<form>`: write `<form> <value>`.`` -- A
   `break`, a named `break` (_form_ <code>break <i>name</i></code>), or a
   `return` followed directly by `=>`: its value follows it directly.
-  Located at the `=>`.
+  Located at the `=>`. (Where a `return` may have no value, the error is that of
+  a `return` with one.)
 * ``Cannot use `<name>` as both a block's name and a variable's name where
   both are in scope.`` -- A [`block`](#named-blocks-and-break) named as a
   variable in scope around it is, or a variable (declared by a statement,
