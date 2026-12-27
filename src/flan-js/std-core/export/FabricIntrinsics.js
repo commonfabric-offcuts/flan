@@ -261,7 +261,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix :==:'](a, b) {
     return FabricBoolean.from(a.equals(b));
@@ -273,7 +273,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix :!=:'](a, b) {
     return FabricBoolean.from(!a.equals(b));
@@ -285,7 +285,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix =='](a, b) {
     return FabricBoolean.from(a.equalsIntraType(b));
@@ -297,7 +297,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix !='](a, b) {
     return FabricBoolean.from(!a.equalsIntraType(b));
@@ -309,7 +309,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix :<:'](a, b) {
     return FabricBoolean.from(a.compare(b) < 0);
@@ -321,7 +321,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix :<=:'](a, b) {
     return FabricBoolean.from(a.compare(b) <= 0);
@@ -333,7 +333,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix :>:'](a, b) {
     return FabricBoolean.from(a.compare(b) > 0);
@@ -345,7 +345,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix :>=:'](a, b) {
     return FabricBoolean.from(a.compare(b) >= 0);
@@ -357,7 +357,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {?FabricSymbol} The answer: `@less`, `@equal`, or `@more`.
+   * @returns {?FabricSymbol} The result: `@less`, `@equal`, or `@more`.
    */
   ['_model_infix :<=>:'](a, b) {
     return FabricIntrinsics.#orderSymbolElseNull(a.compare(b));
@@ -369,7 +369,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix <'](a, b) {
     return FabricBoolean.from(a.compareIntraType(b) < 0);
@@ -381,7 +381,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix <='](a, b) {
     return FabricBoolean.from(a.compareIntraType(b) <= 0);
@@ -393,7 +393,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix >'](a, b) {
     return FabricBoolean.from(a.compareIntraType(b) > 0);
@@ -405,7 +405,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_infix >='](a, b) {
     return FabricBoolean.from(a.compareIntraType(b) >= 0);
@@ -417,7 +417,7 @@ export class FabricIntrinsics extends FabricObject {
    *
    * @param {BaseFabricValue} a The first value.
    * @param {BaseFabricValue} b The second value.
-   * @returns {?FabricSymbol} The answer: `@less`, `@equal`, or `@more`, or
+   * @returns {?FabricSymbol} The result: `@less`, `@equal`, or `@more`, or
    *   `void` (`null`) if the two are unordered.
    */
   ['_model_infix <=>'](a, b) {
@@ -587,15 +587,14 @@ export class FabricIntrinsics extends FabricObject {
    * The method `infix instanceof`, which the instance-test operator calls
    * (`x instanceof C` is `intrinsics."infix instanceof"(x, C)`): whether the
    * value is an instance of the class, as the right-hand side's method
-   * `op instanceof from` says: a class answers by its own model method, and
-   * a forwarder by a cross-vat call (see `FabricForwarder`); no object's
-   * class may define a method of that name. Any value may be tested; a
-   * right-hand side which does not answer is an error, as for a `new` of
-   * it.
+   * `op instanceof from` determines: for a class, its own model method, and for
+   * a forwarder, a cross-vat call (see `FabricForwarder`); no object's class
+   * may define a method of that name. Any value may be tested; a right-hand
+   * side without that method is an error, as for a `new` of it.
    *
    * @param {BaseFabricValue} value The value to test.
    * @param {BaseFabricValue} cls The class.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `cls` has no method
    *   `op instanceof from`.
    */
@@ -972,13 +971,13 @@ export class FabricIntrinsics extends FabricObject {
   }
 
   /**
-   * Gets the symbol for a comparison's answer, as the trinary and quaternary
+   * Gets the symbol for a comparison's result, as the trinary and quaternary
    * compares produce it.
    *
    * @param {number} order `-1`, `0`, or `1` if the first value is before the
    *   second, equal to it, or after it, or `NaN` if the two are unordered.
-   * @returns {?FabricSymbol} The answer's symbol, or `null` (`void`) for
-   *   an unordered pair.
+   * @returns {?FabricSymbol} The result's symbol, or `null` (`void`) for an
+   *   unordered pair.
    */
   static #orderSymbolElseNull(order) {
     return Number.isNaN(order)

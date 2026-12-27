@@ -25,7 +25,7 @@ const sequencesTo = (length) => (length === 0)
  */
 const textOf = (points) => FlanText.ofPoints(Uint32Array.from(points));
 
-test('knows how long the text of a tree is, and what it is no longer than', () => {
+test('gives the length of a tree\'s text, and a bound on it', () => {
   for (const points of sequencesTo(4)) {
     const text  = textOf(points);
     const count = 2 ** Math.max(points.length - 1, 0);

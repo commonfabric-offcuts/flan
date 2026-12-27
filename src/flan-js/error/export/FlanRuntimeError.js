@@ -383,7 +383,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} className The name of the value's class.
    * @param {string} toClassName The name of the class it was to be
    *   converted to.
-   * @param {string} why Why not, as a clause which says what the value is:
+   * @param {string} why Why not, as a clause which states what the value is:
    *   `` `1.5` is not integral ``, and so on.
    * @returns {FlanRuntimeError} The error.
    */
@@ -409,7 +409,8 @@ export class FlanRuntimeError extends FlanError {
    * arguments with the method argument errors' factories (which word the call
    * as `.<name>()`), so that its errors word the call as `<name>()`, as a call
    * of the function is written. Any other runtime error of the function's own
-   * keeps its words. Either says that it is the function's ({@link #callee}).
+   * keeps its words. Either error records that it is the function's
+   * ({@link #callee}).
    *
    * @param {*} error The error.
    * @param {string} name The function's name, which is the method's.
@@ -1186,8 +1187,8 @@ export class FlanRuntimeError extends FlanError {
    * does with an I/O error.
    *
    * @param {?string} objectName The stream's name, or `null` if it has none.
-   * @param {string} problem What the source said went wrong: for a host's
-   *   input, its error code, such as `EIO`.
+   * @param {string} problem What the source gave as the reason: for a
+   *   host's input, its error code, such as `EIO`.
    * @returns {FlanRuntimeError} The error.
    */
   static inputReadFailed(objectName, problem) {
@@ -1260,8 +1261,8 @@ export class FlanRuntimeError extends FlanError {
    * host's output does with an I/O error.
    *
    * @param {?string} objectName The stream's name, or `null` if it has none.
-   * @param {string} problem What the output said went wrong: for a host's
-   *   output, its error code, such as `ENOSPC`.
+   * @param {string} problem What the output gave as the reason: for a
+   *   host's output, its error code, such as `ENOSPC`.
    * @returns {FlanRuntimeError} The error.
    */
   static outputWriteFailed(objectName, problem) {
@@ -1274,8 +1275,8 @@ export class FlanRuntimeError extends FlanError {
    * file, an option file) which the input failed, as a host's input does
    * with an I/O error. The tool names the input before the message.
    *
-   * @param {string} problem What the input said went wrong: for a host's
-   *   input, its error code, such as `EIO`.
+   * @param {string} problem What the input gave as the reason: for a
+   *   host's input, its error code, such as `EIO`.
    * @returns {FlanRuntimeError} The error.
    */
   static cannotRead(problem) {
@@ -1286,8 +1287,8 @@ export class FlanRuntimeError extends FlanError {
    * A file which a command-line tool cannot open, to read or to write. The
    * tool names the file before the message.
    *
-   * @param {?string} [problem] What the host said went wrong: its error code,
-   *   such as `ENOENT`; or `null` if it gave none.
+   * @param {?string} [problem] What the host gave as the reason: its error
+   *   code, such as `ENOENT`; or `null` if it gave none.
    * @returns {FlanRuntimeError} The error.
    */
   static cannotOpenFile(problem = null) {
@@ -1498,11 +1499,11 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A call of a breaker's `break` after the evaluation which made it has
-   * finished, so there is no evaluation left for it to end. The wording
-   * follows the name the breaker is bound to, and that alone: a `return`
-   * names its function call, a `break` or `continue` its loop (whichever
-   * form made it), `exit` (a vat's exit breaker) the program, and any other
-   * breaker its `block` (which a named `break` ends).
+   * finished, so there is no evaluation left for it to end. The wording depends
+   * only on the name the breaker is bound to: a `return` names its function
+   * call, a `break` or `continue` its loop (whichever form made it), `exit` (a
+   * vat's exit breaker) the program, and any other breaker its `block` (which a
+   * named `break` ends).
    *
    * @param {?string} [breakerName] The name the breaker is bound to (e.g.
    *   `break return`), or `null` (the default) if unknown.
@@ -1631,8 +1632,8 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A method argument of the right type which is not a value the method
-   * takes in that place, such as a `symbol` which names no mode where a
-   * mode is wanted.
+   * takes in that place, such as a `symbol` which names no mode where a mode is
+   * expected.
    *
    * @param {string} name The method's bare name, without the dot (the
    *   message quotes it if it is not an identifier).
@@ -1685,9 +1686,9 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A value which is not a class where an operator wants one: a `new`
-   * (`new <class>(<args>)`, a call of the method `op new`) of it, or the
-   * right of an `instanceof`.
+   * A value which is not a class where an operator needs one: a `new`
+   * (`new <class>(<args>)`, a call of the method `op new`) of it, or the right
+   * of an `instanceof`.
    *
    * @param {string} className The name of the value's class.
    * @param {string} operator The operator: `new` or `instanceof`.
@@ -1767,8 +1768,8 @@ export class FlanRuntimeError extends FlanError {
    * A class statement whose superclass (what its `extends` expression gives)
    * is a class which no class may extend: one declared `final`, a built-in
    * class (all but `Object` are final), or a metaclass; or `Value`, `Any`,
-   * `DataFormat`, or `InputStream`, which are sealed (their subclasses are the
-   * built-in ones alone).
+   * `DataFormat`, or `InputStream`, which are sealed (only built-in classes are
+   * under them).
    *
    * @param {string} className The superclass's name.
    * @param {boolean} [sealed] Whether the class is sealed, not final;

@@ -123,7 +123,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * bytes come from a terminal. Readable whether or not closed.
    *
    * @override
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_get isTerminal']() {
     return this.#rewindState.isTerminal

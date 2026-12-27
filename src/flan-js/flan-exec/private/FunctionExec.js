@@ -169,7 +169,7 @@ export class FunctionExec {
 
   /**
    * @type {boolean} Whether a call of a function with a result guard may
-   * produce `void`, which the guard is not asked about.
+   * produce `void`, in which case the guard is not called.
    */
   #resultGuardOpt;
 

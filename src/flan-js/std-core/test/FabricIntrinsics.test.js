@@ -87,13 +87,13 @@ const methodOf = (name) => {
 
 /**
  * A class whose method `op as from` converts an `int` to one of its objects,
- * and gives no answer (`void`) for anything else; or, for a `string`,
- * answers wrongly, with the `string` itself.
+ * and gives no answer (`void`) for anything else, but for a `string`, for which
+ * it wrongly returns the `string` itself.
  */
 class ThingClass extends FabricClass {
   /**
    * @param {BaseFabricValue} value The value.
-   * @returns {?BaseFabricValue} The answer.
+   * @returns {?BaseFabricValue} The result.
    */
   ['_model_op as from'](value) {
     if (value instanceof FabricInt) {
@@ -140,13 +140,13 @@ const ONE = new FabricInt(1n);
 const TWO = new FabricInt(2n);
 
 /**
- * Makes a forwarder whose cross-vat calls are recorded and answered by a
- * function, as the object it stands for would answer them.
+ * Makes a forwarder whose cross-vat calls are recorded and passed to a
+ * function, which gives their results in place of the object it stands for.
  *
  * @param {Array<*>} calls Where each call goes, as its method's name, its
  *   positional arguments, and its count of keyword arguments.
  * @param {(name: string, args: ReadonlyArray<BaseFabricValue>) =>
- *   ?BaseFabricValue} answer What answers each call.
+ *   ?BaseFabricValue} answer What gives the result of each call.
  * @returns {FabricForwarder} The forwarder.
  */
 const forwarderOf = (calls, answer) => new FabricForwarder(
@@ -373,7 +373,7 @@ describe('FabricIntrinsics', () => {
         .toThrow('Cannot convert a value of class `Thing` to class `Int`.');
     });
 
-    test('an answer not of the target is an error', () => {
+    test('a result which is not of the target is an error', () => {
       expect(() => as(new FabricString('x'), THING_CLASS)).toThrow(
         'The method `"op as from"` converting to class `Thing` produced'
           + ' a value of class `String`.');
@@ -711,7 +711,7 @@ describe('FabricIntrinsics', () => {
         .toBe(expected[i]);
     });
 
-    // The quaternary compare says the same: a symbol, or `void`.
+    // The quaternary compare has the same results: a symbol, or `void`.
     const [lt, le, gt, ge] = expected;
     let   want     = null;
 
@@ -1006,7 +1006,7 @@ describe('FabricIntrinsics', () => {
   describe('the instance-test method `infix instanceof`', () => {
     const instanceOf = methodOf('infix instanceof');
 
-    test('asks the class, for any value', () => {
+    test('calls the class\'s method, for any value', () => {
       expect(instanceOf(ONE, INT_CLASS)).toBe(FabricBoolean.TRUE);
       expect(instanceOf(ONE, FabricClass.VALUE)).toBe(FabricBoolean.TRUE);
       expect(instanceOf(ONE, FabricClass.OBJECT)).toBe(FabricBoolean.FALSE);
@@ -1024,7 +1024,7 @@ describe('FabricIntrinsics', () => {
       expect(calls).toStrictEqual([['op instanceof from', [ONE], 0]]);
     });
 
-    test('the right-hand side must answer `op instanceof from`', () => {
+    test('the right-hand side must have the method `op instanceof from`', () => {
       expect(() => instanceOf(ONE, TWO)).toThrow(
         'Cannot use `instanceof` with a value of class `Int`: it is not a'
           + ' class.');
@@ -1086,14 +1086,14 @@ describe('FabricIntrinsics', () => {
       expect(textOf('`${"\u{4e00}", minWidth: 3}|`')).toBe('\u{4e00} |');
     });
 
-    test('renders a hole with no value, which asked for that, as nothing', () => {
+    test('renders as nothing a hole which is marked as possibly `void` and has no value', () => {
       expect(textOf('`[${?void}]`')).toBe('[]');
       expect(() => evaluate(newVat(), '`[${void}]`')).toThrow(
         'Cannot use an expression which produces `void` as a method'
           + ' argument.');
     });
 
-    test('rejects a keyword or a width it does not take', () => {
+    test('throws for a keyword or a width it does not take', () => {
       const vat = newVat();
 
       expect(() => evaluate(vat, '`${1, foo: 1}`')).toThrow(
@@ -1117,7 +1117,7 @@ describe('FabricIntrinsics', () => {
         + ' { value: "x", name: @quote })')).toBe('"x"');
     });
 
-    test('rejects an unknown directive, or a keyword or value it does not take', () => {
+    test('throws for an unknown directive, or a keyword or value it does not take', () => {
       const vat = newVat();
 
       expect(() => evaluate(vat, '`$nope{1}`')).toThrow(
@@ -1164,7 +1164,7 @@ describe('FabricIntrinsics', () => {
       expect(textOf('`[${?void, array: { sep: "," }}]`')).toBe('[]');
     });
 
-    test('rejects an `array` which is not as it must be', () => {
+    test('throws for an `array` option which is not valid', () => {
       const vat  = newVat();
       const cannot = 'Cannot use keyword argument `array`: ';
 
@@ -1193,7 +1193,7 @@ describe('FabricIntrinsics', () => {
         .toThrow(`${cannot}it has an unknown key, \`x\`.`);
     });
 
-    test('rejects text longer than a string may be, before making it', () => {
+    test('throws for text longer than a string may be, before making it', () => {
       const vat = newVat();
 
       StringUtil._testing_withMaxLength(10, () => {
@@ -1217,7 +1217,7 @@ describe('FabricIntrinsics', () => {
       expect(textOf('`a\\n${1}\\t`')).toBe('a\n1\t');
     });
 
-    test('rejects pieces and holes no template makes', () => {
+    test('throws for pieces and holes which no template makes', () => {
       const vat = newVat();
 
       expect(() => evaluate(vat, 'intrinsics.interpolate(["a\\\\q"])'))

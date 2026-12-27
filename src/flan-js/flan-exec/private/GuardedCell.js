@@ -93,7 +93,7 @@ export class GuardedCell {
   }
 
   /**
-   * Rejects direct unchecked writes; callers must go through
+   * Throws for a direct write, which would not be checked; callers must use
    * {@link #setChecked}.
    *
    * @param {?BaseFabricValue} value_unused Unused.

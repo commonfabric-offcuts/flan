@@ -363,12 +363,12 @@ export class Vat {
   }
 
   /**
-   * Gets the problem of an error a host met outside any program's
-   * evaluation (one of its own reading, say), as the `Error` a program
-   * would have been given for it has it: the system problem's pickle,
-   * `core.problem.<name>@1`, its payload a record of the problem's facts;
-   * for a syntax error, `NotWellFormed`, of the syntax error's facts. So a
-   * host can render it as it renders one which reached it as an `Error`.
+   * Gets the problem of an error which a host encountered outside any program's
+   * evaluation (one of its own reading, say): the one which an `Error` made for
+   * it for a program would have. That is the system problem's pickle,
+   * `core.problem.<name>@1`, its payload a record of the problem's facts; for a
+   * syntax error, `NotWellFormed`, of the syntax error's facts. So a host can
+   * render it as it renders one which reached it as an `Error`.
    *
    * @param {*} error The error.
    * @returns {?FabricPickle} The problem, or `null` if the error is neither

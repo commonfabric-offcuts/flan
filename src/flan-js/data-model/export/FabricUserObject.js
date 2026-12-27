@@ -72,7 +72,7 @@ class OwnTable {
 
   /**
    * Gets the method `super.<name>` calls: that of the superclass's part
-   * which defines the method, as the superclass's method table says.
+   * which defines the method, by the superclass's method table.
    *
    * @param {FabricClass} superclass The superclass.
    * @param {string} name The method's name.
@@ -195,9 +195,8 @@ class NotReadyTable {
  * which raises that error, one per class; once ready, the object's own. So
  * readiness costs one field write per object, and no check per call. The
  * methods every value has (`get class`, the comparisons, and the like) are
- * the JS class's own members, found before the table, so a reference to an
- * object which is not ready may still be compared, hashed, and asked its
- * class.
+ * the JS class's own members, found before the table, so all of those work on
+ * an object which is not ready.
  */
 export class FabricUserObject extends FabricObject {
   /** @type {FabricUserClass} The class. */

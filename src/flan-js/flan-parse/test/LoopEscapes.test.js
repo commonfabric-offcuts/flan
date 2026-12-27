@@ -10,7 +10,7 @@ describe('an unnamed `break` or `continue`', () => {
     ${'while (c) { (fn () => fn () { break })() }'}         | ${'Cannot use `break` here: no loop encloses it in this function.'}
     ${'(fn () { break })()'}                                | ${'Cannot use `break` outside a loop.'}
     ${'(fn () { continue })()'}                             | ${'Cannot use `continue` outside a loop.'}
-  `('is refused out of its function: $text', ({ text, message }) => {
+  `('throws out of its function: $text', ({ text, message }) => {
     expect(() => FlanParser.parseExpression(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });

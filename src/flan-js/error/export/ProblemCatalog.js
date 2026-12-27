@@ -14,8 +14,8 @@ import { SpanText } from '#x/SpanText';
  * @typedef {(
  *   'int'|'symbol'|'string'|'symbols'|'strings'|'boolean'|'span'
  * )} FactKind
- * The kind of one field of a problem's payload, which says what Flan value
- * the field is and what plain JS value stands for it as a fact:
+ * The kind of one field of a problem's payload, which determines what Flan
+ * value the field is and what plain JS value stands for it as a fact:
  *
  * * `int`: an `int`; as a fact, a `number` or `bigint`. A count, an index,
  *   a position, or a bound.
@@ -75,10 +75,9 @@ import { SpanText } from '#x/SpanText';
  * The catalog of the system's problems (see the manual's errors as values):
  * for each problem name, the fields of its payload, and the template which
  * renders a problem of that name, from its facts, as the message the errors
- * catalog gives. It is the one place each converted message's wording lives:
- * the factory which raises a problem composes its message here, and
- * `core:errors`' `messageOf()` renders a problem value here too, so the two
- * cannot differ.
+ * catalog gives. The wording of each converted message is only here: the
+ * factory which raises a problem composes its message here, and `core:errors`'
+ * `messageOf()` renders a problem value here too, so the two cannot differ.
  *
  * Every runtime error the system raises is converted, those past this
  * implementation's limits included, which end the run (see {@link
@@ -243,12 +242,12 @@ export class ProblemCatalog {
   }
 
   /**
-   * Indicates whether a problem ends the run: it says a value or text is
-   * past one of this implementation's limits, which is outside the
-   * contract, or that an object was used before its construction
-   * completed, which no use site should have to defend against; so a `try`
-   * in the vat which raised it does not catch it (see the manual's errors as
-   * values, "What can be caught").
+   * Indicates whether a problem ends the run: it is that a value or text is
+   * past one of this implementation's limits, which is outside the contract, or
+   * that an object was used before its construction completed, which no use
+   * site should have to defend against; so a `try` in the vat which raised it
+   * does not catch it (see the manual's errors as values, "What can be
+   * caught").
    *
    * @param {string} name The problem's name.
    * @returns {boolean} `true` if it does.
@@ -363,10 +362,10 @@ export class ProblemCatalog {
     const text    = (s) => MessageText.contentOf(s);
     const shown   = (s) => MessageText.visibleOf(s);
 
-    // A message changes the case of ASCII letters alone, so that no message
-    // depends on Unicode's data: a text in capitals (`upper`), and a text
-    // which begins a message, its first character capitalized if it is a
-    // lower-case ASCII letter (`capital`).
+    // A message changes the case of only ASCII letters, so that no message
+    // depends on Unicode's data: a text in capitals (`upper`), and a text which
+    // begins a message, its first character capitalized if it is a lower-case
+    // ASCII letter (`capital`).
     const upper   = (s) => s.replace(/[a-z]+/g, (run) => run.toUpperCase());
     const capital = (s) => s.replace(/^[a-z]/, (c) => c.toUpperCase());
 
@@ -393,9 +392,9 @@ export class ProblemCatalog {
     // than one: `keyword argument` for one, `keyword arguments` for two.
     const plural = (word, items) => `${word}${(items.length === 1) ? '' : 's'}`;
 
-    // What an option message says of its option: its start (`Print
-    // option`), its noun (`print option`), and the word for what the options
-    // are of (`print `), by the problem's `subject`.
+    // The words for the option in a message about one: its start
+    // (`Print option`), its noun (`print option`), and the word for what the
+    // options are of (`print `), by the problem's `subject`.
     const optStart = (f) => ProblemCatalog.#optionStart(f.subject);
     const optNoun  = (f) => ProblemCatalog.#optionNoun(f.subject);
     const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
@@ -597,7 +596,7 @@ export class ProblemCatalog {
 
       // An error the engine raised, not the language: what ends the vat it
       // arose in, as seen by the vat that called it.
-      // `kind` is `stackOverflow`, which says no more, or `other`, with the
+      // `kind` is `stackOverflow`, with nothing more, or `other`, with the
       // engine's own `message`.
       ['EngineFailure', 'kind:symbol message?:string+',
         (f) => {

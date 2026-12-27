@@ -30,8 +30,8 @@ import { SystemIotas } from '@this/data-model';
  * constructors, are ones which no program can reach, in any code, so a plan
  * does not cover them.
  *
- * The plan of a desugared program also says which call in it is the outermost
- * one, by which the desugaring runs the program's own code
+ * The plan of a desugared program also records which call in it is the
+ * outermost one, by which the desugaring runs the program's own code
  * ({@link #isOutermostCall}), and which functions in it are none of the
  * program's text ({@link #isUnlocated}).
  */

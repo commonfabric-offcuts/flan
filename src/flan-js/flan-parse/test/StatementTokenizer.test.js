@@ -303,7 +303,7 @@ describe('StatementTokenizer', () => {
     expect(tokenizer.next().kind).toBe('end');
   });
 
-  test('reads a template\'s opener as one token, with what it says', () => {
+  test('reads a template\'s opener as one token, with its parts as the value', () => {
     const stream    = new CharStream('x = ```$$\nrest');
     const tokenizer = new StatementTokenizer(stream);
 

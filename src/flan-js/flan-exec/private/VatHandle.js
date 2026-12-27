@@ -47,8 +47,8 @@ export class VatHandle {
   #vat;
 
   /**
-   * @type {?Program} The program it was made of, as given, which says what
-   * its initialization takes, or `null` once initialized (or once ended).
+   * @type {?Program} The program it was made of, as given, which determines
+   * what its initialization takes, or `null` once initialized (or once ended).
    */
   #program;
 
@@ -67,7 +67,9 @@ export class VatHandle {
   /** @type {IotaFactory} The factory of the making vat's identities. */
   #callerIotas;
 
-  /** @type {VatSide} The vat, as crossing between vats knows it. */
+  /**
+   * @type {VatSide} The vat, as the code for crossing between vats holds it.
+   */
   #side;
 
   /**

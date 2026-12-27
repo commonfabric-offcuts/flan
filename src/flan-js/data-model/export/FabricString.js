@@ -32,10 +32,10 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * it, but for whether it has been looked into.
  *
  * A string made of others is made of their trees, if most of it has been looked
- * into, and otherwise of their texts. So a program which makes a long text by
- * steps, and asks something of it at each, has all but the newest of it looked
- * into just once. The same goes for one which makes many texts of one long one:
- * see {@link #base}.
+ * into, and otherwise of their texts. So if a program makes a long text by
+ * steps, and at each step calls a method which needs its code points, all but
+ * the newest part of the text is looked into just once. So it is, too, if a
+ * program makes many texts from one long one: see {@link #base}.
  */
 export class FabricString extends BaseFabricValue {
   /**
@@ -99,7 +99,7 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * @returns {number} The length, in code points. A short text's are counted in
-   * the JS string, since what asks for a length may well index nothing.
+   * the JS string, since a caller which gets a length may well index nothing.
    */
   get length() {
     if (this.#status !== FabricString.#SETTLED) {
@@ -330,7 +330,7 @@ export class FabricString extends BaseFabricValue {
    * given `char`.
    *
    * @param {BaseFabricValue} item The code point, a `char`.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `item` is not a `char`.
    */
   _model_endsWith(item) {
@@ -343,7 +343,7 @@ export class FabricString extends BaseFabricValue {
    * pair). Every string ends with the empty string.
    *
    * @param {BaseFabricValue} seq The string to look for.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not a `string`.
    */
   _model_endsWithSeq(seq) {
@@ -464,7 +464,7 @@ export class FabricString extends BaseFabricValue {
    * given `char`.
    *
    * @param {BaseFabricValue} item The code point, a `char`.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `item` is not a `char`.
    */
   _model_startsWith(item) {
@@ -477,7 +477,7 @@ export class FabricString extends BaseFabricValue {
    * surrogate pair). Every string starts with the empty string.
    *
    * @param {BaseFabricValue} seq The string to look for.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    * @throws {FlanRuntimeError} Thrown if `seq` is not a `string`.
    */
   _model_startsWithSeq(seq) {
@@ -640,7 +640,7 @@ export class FabricString extends BaseFabricValue {
    * Indicates whether this string ends with another.
    *
    * @param {FabricString} seq The other.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   #endsWith(seq) {
     const tree   = this.#tree;
@@ -840,7 +840,7 @@ export class FabricString extends BaseFabricValue {
    * Indicates whether this string starts with another.
    *
    * @param {FabricString} seq The other.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   #startsWith(seq) {
     return FabricBoolean.from(
@@ -1183,8 +1183,8 @@ export class FabricString extends BaseFabricValue {
     }
 
     /**
-     * @returns {TextBuilder} The text so far, which is what this builds from
-     *   when it is first asked for.
+     * @returns {TextBuilder} The text so far, which is made from the parts the
+     *   first time this is read.
      */
     get #textSoFar() {
       this.#text ??= Builder.#textBuilderOf(this.#parts);

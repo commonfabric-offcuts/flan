@@ -90,7 +90,7 @@ export class FabricStreamMark extends FabricObject {
    * Applies the model method `get isLive`: whether this mark has not been
    * released or invalidated and its stream is still open.
    *
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_get isLive']() {
     return FabricBoolean.from(this.#mark.isLive);

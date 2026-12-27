@@ -164,7 +164,7 @@ describe('LanguageValueParser', () => {
     ${'#hash(1)'}         | ${'1:6: Unexpected token `(`; expected `[`.'}
     ${'#quant [x: 1]'}    | ${'1:8: Cannot use a `[` after `#quant`: write `#quant(<unit>: <value>)`.'}
     ${'#quant'}           | ${'1:7: Expected `(`.'}
-  `('refuses a `quant` or a `#hash[...]` which is not whole: $text', ({ text, message }) => {
+  `('throws for a `quant` or a `#hash[...]` which is not whole: $text', ({ text, message }) => {
     expect(() => parse(text)).toThrow(message);
     expect(() => parse(text)).toThrow(FlanSyntaxError);
   });

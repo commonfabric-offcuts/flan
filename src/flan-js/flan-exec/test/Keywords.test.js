@@ -226,7 +226,7 @@ describe('keyword arguments', () => {
     [[{ name: 'v', kind: 'keyword', key: 'k' },
       { name: 'w', kind: 'keyword', key: 'k' }]],
     [[{ name: 'r', kind: 'rest' }, { name: 's', kind: 'rest' }]]
-  ])('a `Function` node rejects argument declarations %j', (argDecls) => {
+  ])('a `Function` node throws for argument declarations %j', (argDecls) => {
     expect(() => Function.of(null, argsOf(argDecls), VarRef.of('a')))
       .toThrow(FlanArgError);
   });
@@ -252,7 +252,7 @@ describe('`FabricFunction` keyword arguments', () => {
     expect(got[1].size).toBe(0);
   });
 
-  test('a function declaring no keyword arguments rejects keywords', () => {
+  test('a function declaring no keyword arguments throws for keywords', () => {
     const f = new FabricFunction(iota, 0, () => new FabricInt(0n));
 
     expect(f.keywords).toStrictEqual([]);
@@ -261,7 +261,7 @@ describe('`FabricFunction` keyword arguments', () => {
     expect(f.call([], new Map())).toStrictEqual(new FabricInt(0n));
   });
 
-  test('rejects bad keyword argument declarations', () => {
+  test('throws for bad keyword argument declarations', () => {
     expect(() => new FabricFunction(iota, 0, () => null, false, 0,
       /** @type {*} */ ([{ key: 'k' }]))).toThrow(FlanArgError);
     expect(() => new FabricFunction(iota, 0, () => null, false, 0,
@@ -334,7 +334,7 @@ describe('keyword rest arguments and keyword spreads', () => {
     [[{ name: 'r', kind: 'keywordRest' }, { name: 's', kind: 'keywordRest' }]],
     [[{ name: 'r', kind: 'keywordRest', key: 'k' }]],
     [[{ name: 'r', kind: 'keywordRest' }, { name: 'a', kind: 'required' }]]
-  ])('a `Function` node rejects argument declarations %j', (argDecls) => {
+  ])('a `Function` node throws for argument declarations %j', (argDecls) => {
     expect(() => Function.of(null, argsOf(argDecls), VarRef.of('a')))
       .toThrow(FlanArgError);
   });
@@ -344,7 +344,7 @@ describe('keyword rest arguments and keyword spreads', () => {
     ['fn f(...: r, ...: s) => 1', 'Unexpected token `...`; expected `)`.'],
     ['fn f(a, ...: a) => 1', 'Cannot declare `a` twice.'],
     ['f(...: r, 1)', 'Cannot put a positional argument after a keyword argument.']
-  ])('rejects %s', (text, message) => {
+  ])('throws for %s', (text, message) => {
     expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),
       FlanSyntaxError)).toMatch(message);
   });
@@ -366,7 +366,7 @@ describe('keyword rest arguments and keyword spreads', () => {
       /** @type {*} */ ('yes'))).toThrow(FlanArgError);
   });
 
-  test('a function without a keyword rest rejects a spread\'s extra keyword',
+  test('a function without a keyword rest throws for a spread\'s extra keyword',
     () => {
       expect(messageOf(() => run('fn f(k: x) => x; => f(...: { k: 1, z: 2 })'),
         FlanRuntimeError))

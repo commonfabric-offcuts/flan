@@ -20,19 +20,19 @@ import { FlanArgError } from '@this/error';
  * one vat, for an object of another, which a value crossing between vats
  * holds in its place. It is an object of the vat holding it, with an `iota`
  * of that vat's own (named as the object it stands for is), and of the
- * class `Forwarder`. It answers the methods every object
- * has itself (its `iota`, its class, equality, and the rest), but for the
- * defaults which a class a program defines may override (`op as`, and for
- * a class, `op as from`); every other method call, a call of it included,
- * is a **cross-vat call**: the method of the object it stands for, called
- * in that object's vat (see {@link #forward}). Its own members for `op as`,
- * `op as from`, and `op instanceof from` make that call, so that the
- * coercion and instance-test operators send those methods to it as they do
- * to any value, and so does its {@link #callerElseNull}, for `op ()`, so
- * that a built-in method calls one it is given (as `map` calls its
- * function) as it calls any value. Those members are defaults (see
- * `BaseFabricValue.isDefaultMethod()`), whose place the object's own method
- * takes in a call by name, so that it is what checks the arguments.
+ * class `Forwarder`. It has methods of its own for those every object has (its
+ * `iota`, its class, equality, and the rest), but for the defaults which a
+ * class a program defines may override (`op as`, and for a class,
+ * `op as from`); every other method call, a call of it included, is a
+ * **cross-vat call**: the method of the object it stands for, called in that
+ * object's vat (see {@link #forward}). Its own members for `op as`,
+ * `op as from`, and `op instanceof from` make that call, so that the coercion
+ * and instance-test operators send those methods to it as they do to any value,
+ * and so does its {@link #callerElseNull}, for `op ()`, so that a built-in
+ * method calls one it is given (as `map` calls its function) as it calls any
+ * value. Those members are defaults (see `BaseFabricValue.isDefaultMethod()`),
+ * whose place the object's own method takes in a call by name, so that it is
+ * what checks the arguments.
  *
  * The object it stands for is held not here but by crossing (`VatSides`, in
  * `@this/flan-exec`), which lets go of it once that object's vat has ended,
@@ -40,8 +40,8 @@ import { FlanArgError } from '@this/error';
  */
 export class FabricForwarder extends FabricObject {
   /**
-   * @type {*} The vat the object this stands for is of, as the vats' side
-   * of crossing knows it; opaque here.
+   * @type {*} The vat which the object this stands for is of, as the code for
+   * crossing between vats holds it; opaque here.
    */
   #originSide;
 
@@ -58,8 +58,8 @@ export class FabricForwarder extends FabricObject {
    * Constructs an instance.
    *
    * @param {FabricIota} iota The forwarder's `iota`, of the vat holding it.
-   * @param {*} originSide The vat the object it stands for is of, as
-   *   crossing knows it.
+   * @param {*} originSide The vat which the object it stands for is of, as the
+   *   code for crossing between vats holds it.
    * @param {ForwardFunction} forward What makes a cross-vat call.
    * @param {?string} [sourceName] The source name of the input stream it stands
    *   for (see {@link FabricInputStream#sourceName}), or `null` if it stands
@@ -98,7 +98,7 @@ export class FabricForwarder extends FabricObject {
   /**
    * Gets what calls this forwarder, as a call of it does: a cross-vat call
    * of the method `op ()` of the object it stands for (see {@link #forward}),
-   * which that object answers or not in its own vat.
+   * which throws there if that object has no such method.
    *
    * @override
    * @returns {Caller} What calls it.
@@ -125,7 +125,7 @@ export class FabricForwarder extends FabricObject {
    * The model method `op as`, by a cross-vat call (see the class comment).
    *
    * @param {BaseFabricValue} cls The class to convert to.
-   * @returns {?BaseFabricValue} The answer, or `null` for `void`.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
   ['_model_op as'](cls) {
     return this.#forward('op as', [cls], FabricForwarder.#NO_KEYWORDS);
@@ -136,7 +136,7 @@ export class FabricForwarder extends FabricObject {
    * comment).
    *
    * @param {BaseFabricValue} value The value to convert.
-   * @returns {?BaseFabricValue} The answer, or `null` for `void`.
+   * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
   ['_model_op as from'](value) {
     return this.#forward('op as from', [value], FabricForwarder.#NO_KEYWORDS);
@@ -147,7 +147,7 @@ export class FabricForwarder extends FabricObject {
    * class comment).
    *
    * @param {BaseFabricValue} value The value to test.
-   * @returns {?BaseFabricValue} The answer.
+   * @returns {?BaseFabricValue} The result.
    */
   ['_model_op instanceof from'](value) {
     return this.#forward('op instanceof from', [value],

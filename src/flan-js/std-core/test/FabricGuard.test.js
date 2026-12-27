@@ -323,7 +323,7 @@ describe('FabricGuard', () => {
       + 'got `void`.');
   });
 
-  test('rejects an oversized `name:` or `span:` location eagerly with `SymbolTooLong`', () => {
+  test('throws `SymbolTooLong` at once for a `name:` or `span:` location which is too long', () => {
     const factory = new IotaFactory();
     const tooLong = 'x'.repeat(FabricSymbol.MAX_LENGTH + 1);
 

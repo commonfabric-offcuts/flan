@@ -177,7 +177,7 @@ describe('coerce()', () => {
     });
   });
 
-  test('each side answers only for its own targets', () => {
+  test('each side converts only to its own targets', () => {
     expect(new FabricString('a')['_model_op as'](cls('blob'))).toBeNull();
     expect(new FabricString('a')['_model_op as'](sym('symbol'))).toBeNull();
     expect(sym('a')['_model_op as'](cls('array'))).toBeNull();

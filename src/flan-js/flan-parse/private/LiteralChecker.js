@@ -321,7 +321,7 @@ export class LiteralChecker {
    *
    * @param {*} node The expression, or anything else, which passes, an
    *   {@link OptItem} among them.
-   * @param {string} use What an error says the place is.
+   * @param {string} use What the place is, as an error's message has it.
    */
   #checkNotVoid(node, use) {
     // `void` is the empty block, with no breaker.

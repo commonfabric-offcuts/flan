@@ -70,7 +70,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
  * It checks a value tree against the manual's page on Flan AST types and
  * rebuilds it as typed nodes, depth first in each node's field order (the
  * order that page lists them), reporting the first problem found as a
- * `FlanAstError` whose message says where in the tree it is.
+ * `FlanAstError` whose message states where in the tree it is.
  */
 export class AstReader {
   // @defaultConstructor
@@ -243,12 +243,11 @@ export class AstReader {
   /**
    * Checks a tree read whole, as a program's text is checked when parsed:
    * that every unnamed `break` and `continue` in it has a loop in its
-   * function to refer to (see {@link LoopBreaks}), that no stated result in
-   * it goes nowhere (see {@link IgnoredResults}), that its classes keep
-   * their rules (see {@link ClassChecks}), that no declaration in it uses
-   * its own name in its expression (see {@link OwnDeclarationUses}), and
-   * that every binding in it is used, or marked `unused` and not used (see
-   * {@link UnusedBindings}).
+   * function to refer to (see {@link LoopBreaks}), that no stated result in it
+   * is unused (see {@link IgnoredResults}), that its classes keep their rules
+   * (see {@link ClassChecks}), that no declaration in it uses its own name in
+   * its expression (see {@link OwnDeclarationUses}), and that every binding in
+   * it is used, or marked `unused` and not used (see {@link UnusedBindings}).
    *
    * @param {FlanNode} root The tree's root.
    * @returns {FlanNode} The root.

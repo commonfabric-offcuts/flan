@@ -83,21 +83,21 @@ describe('Block', () => {
       expect(block.result).toBeNull();
     });
 
-    test('rejects two declarations of one name', () => {
+    test('throws for two declarations of one name', () => {
       const def = VarDef.of('a', Literal.of(new FabricInt(1n)));
 
       expect(() => Block.of([], null, null, null, [def, def]))
         .toThrow(FlanArgError);
     });
 
-    test('rejects a result which is not an expression', () => {
+    test('throws for a result which is not an expression', () => {
       const def = VarDef.of('a', Literal.of(new FabricInt(1n)));
 
       // @ts-expect-error: a declaration for a result, on purpose
       expect(() => Block.of([], def)).toThrow(FlanArgError);
     });
 
-    test('rejects a non-array of statements', () => {
+    test('throws for a non-array of statements', () => {
       // @ts-expect-error: not an array, on purpose
       expect(() => Block.of(null)).toThrow(FlanArgError);
     });
@@ -161,22 +161,22 @@ describe('Block', () => {
       expect(run('{ a: { => 2 } }["a"]')).toBe(2n);
     });
 
-    test('rejects a `=>` statement which is not last', () => {
+    test('throws for a `=>` statement which is not last', () => {
       expect(() => FlanParser.parseExpression('{ => 1; 2 }'))
         .toThrow('Cannot use a `=>` statement except as the last of a block.');
     });
 
-    test('rejects a `=>` statement outside a block', () => {
+    test('throws for a `=>` statement outside a block', () => {
       expect(() => FlanParser.parseTopLevelProgram('1; => 2'))
         .toThrow('Cannot use a `=>` statement outside a block.');
     });
 
-    test('rejects a missing `}`', () => {
+    test('throws for a missing `}`', () => {
       expect(() => FlanParser.parseExpression('{ 1'))
         .toThrow('Expected `}`.');
     });
 
-    test('rejects two declarations of one name in a block', () => {
+    test('throws for two declarations of one name in a block', () => {
       expect(() => FlanParser.parseExpression('{ const a = 1; const a = 2 }'))
         .toThrow(FlanSyntaxError);
     });

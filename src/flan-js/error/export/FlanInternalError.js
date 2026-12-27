@@ -127,8 +127,8 @@ export class FlanInternalError extends FlanError {
   }
 
   /**
-   * A string with a split surrogate pair, asked for as a JS string where the
-   * code was to have checked that it has one.
+   * A string with a split surrogate pair, needed as a JS string, where the code
+   * should have checked for such a pair first.
    *
    * @returns {FlanInternalError} The error.
    */

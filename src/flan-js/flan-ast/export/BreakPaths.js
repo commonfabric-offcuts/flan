@@ -28,8 +28,8 @@ import { Block } from '#x/Block';
  * `break`, with at most one argument and no keyword arguments, on a
  * reference to the breaker's name which no declaration inside the block
  * hides. Each node on the path from just inside the block to such a call, the
- * call included, is noted as one whose value may be a breaking value, so
- * that what evaluates it checks for one there; nothing else need.
+ * call included, is noted as one whose value may be a breaking value, so that
+ * its evaluation checks for one; the evaluation of any other node need not.
  */
 export class BreakPaths {
   /**

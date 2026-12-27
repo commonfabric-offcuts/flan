@@ -134,7 +134,7 @@ describe('the AST nodes', () => {
     expect([...FreeVariables.of(inHandlerOnly)]).toEqual([]);
   });
 
-  test('a `finally`\'s stated result goes nowhere', () => {
+  test('a `finally`\'s stated result is reported as never used', () => {
     const node = Try.of(ONE, null, null, Block.of([], ONE));
     const found = IgnoredResults.firstOf(node);
 
@@ -158,7 +158,7 @@ describe('parsing', () => {
     ${'throw { #a@1(1), ...: x, (x): 1, b: 2 }'} | ${/use `b`, `\(...\):`, and `...:` in/}
     ${'1 + throw #a@1(1)'}                       | ${/Cannot use a `throw` as an operand/}
     ${'try { 1 } catch (e) { e = 2 }'}           | ${/Cannot assign to catch name `e`/}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     const error = thrown(() => FlanParser.parseEvalProgram(text, 'program'));
 
     expect(error).toBeInstanceOf(FlanSyntaxError);

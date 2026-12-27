@@ -5,8 +5,8 @@ const ONE = new FabricInt(1n);
 const TWO = new FabricInt(2n);
 
 /**
- * Makes a forwarder whose cross-vat calls are recorded, and each answered by
- * the doubled second argument.
+ * Makes a forwarder whose cross-vat calls are recorded, and each return the
+ * doubled second argument.
  *
  * @param {Array<Array<*>>} calls Where to record each call: the method's
  *   name, the positional arguments, and the count of keyword arguments.

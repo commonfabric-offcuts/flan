@@ -20,20 +20,20 @@ export class Coercion {
   //
 
   /**
-   * @type {string} The name of a class's method which says whether a value
-   * is an instance of it.
+   * @type {string} The name of a class's method which determines whether a
+   * value is an instance of it.
    */
   static #INSTANCEOF_FROM = 'op instanceof from';
 
   /**
    * Converts a value to a class, as `value as cls` does. The target is a
    * class (a `Class` object): a data type's class (`Float`, `Array`) means
-   * that type, and any other class its instances. It may also be a
-   * forwarder, which answers for the class it stands for by cross-vat calls
-   * (see `FabricForwarder`). The protocol, in order:
+   * that type, and any other class its instances. It may also be a forwarder,
+   * which calls the methods of the class it stands for by cross-vat calls (see
+   * `FabricForwarder`). The protocol, in order:
    *
    * 1. A value which is already an instance of the class (of it or a class
-   *    under it), as the class's method `op instanceof from` says, is the
+   *    under it), as the class's method `op instanceof from` determines, is the
    *    result itself.
    * 2. The value's own side: its method `op as`, which every value has,
    *    with the class. A result other than `void` is the answer; `void` is
@@ -123,8 +123,8 @@ export class Coercion {
   }
 
   /**
-   * Tells whether a value is an instance of a coercion's target, as the
-   * target's method `op instanceof from` says.
+   * Tells whether a value is an instance of a coercion's target, by the
+   * target's method `op instanceof from`.
    *
    * @param {BaseFabricValue} value The value.
    * @param {FabricClass|FabricForwarder} target The target.
@@ -132,7 +132,7 @@ export class Coercion {
    */
   static #isInstance(value, target) {
     if (target instanceof FabricClass) {
-      // A class's own method, which no class overrides, asked directly.
+      // A class's own method, which no class overrides, called directly.
       return target.isInstance(value);
     }
 

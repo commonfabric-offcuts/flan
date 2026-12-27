@@ -41,7 +41,7 @@ export class ReplSession {
    * @type {Map<string, string>} Session declared binding kinds by name, as
    * `FlanParser.parseReplEntry()` takes them (`const`, `let`, `let?`,
    * `function`, `class`, `import`, or `namespace`). Grants and the automatic
-   * `_` binding live in `#env` alone until declared by an entry.
+   * `_` binding are only in `#env` until an entry declares them.
    */
   #bindingKinds = new Map();
 

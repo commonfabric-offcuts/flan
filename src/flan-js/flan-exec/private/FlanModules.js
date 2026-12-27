@@ -252,9 +252,9 @@ export class FlanModules {
    * @param {string} path The source's path, or `''` for the naked scheme.
    * @param {?FabricRecord} builtIn The source's built-in record, or `null`
    *   if it has none.
-   * @returns {?SourceRecord} The record, or `null` if the source has no
-   *   module (and so is the built-in record alone, if any), and is not the
-   *   naked `core:`.
+   * @returns {?SourceRecord} The record, or `null` if the source has no module
+   *   (and so has only the built-in record, if any), and is not the naked
+   *   `core:`.
    * @throws {FlanInternalError} Thrown if a module fails to load.
    */
   #recordElseNull(scheme, path, builtIn) {
@@ -595,10 +595,10 @@ export class FlanModules {
    * binding of a member which the source's built-in record (if any) does
    * not have, from a source of either scheme which has a module; and each
    * binding of the name of a source which has a module, from the naked
-   * `core:`, which binds the source's record. A module's imports from its
-   * own source are kept, and so are of its built-in members alone; any
-   * other import is kept, too, so that one of a source which is not there
-   * is the error it is anywhere.
+   * `core:`, which binds the source's record. A module's imports from its own
+   * source are kept, and so import only its built-in members. Any other import
+   * is kept, too, so that one from a source which does not exist causes the
+   * same error as it does anywhere else.
    *
    * @param {ModuleLibrary} library The library the module is from.
    * @param {string} scheme The module's scheme.

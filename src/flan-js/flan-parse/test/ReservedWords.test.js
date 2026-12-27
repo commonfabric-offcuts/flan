@@ -2,7 +2,7 @@ import { ReservedWords } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
 describe('the parser\'s reserved words', () => {
-  test.each(ReservedWords.WORDS)('the parser refuses `%s` as a name', (word) => {
+  test.each(ReservedWords.WORDS)('the parser throws for `%s` as a name', (word) => {
     expect(() => FlanParser.parseExpression(`fn (${word}) => 1`)).toThrow();
   });
 

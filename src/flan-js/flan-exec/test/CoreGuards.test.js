@@ -189,7 +189,7 @@ describe('`core:guards` in Flan', () => {
     ]));
   });
 
-  test('`union` and `arrayOf` work with user-defined guard objects and reject non-boolean `.accepts()`', () => {
+  test('`union` and `arrayOf` work with user-defined guard objects and throw for a non-boolean result of `.accepts()`', () => {
     const result = run(`
       import { arrayOf, union } from core:guards
 
@@ -314,7 +314,7 @@ describe('`core:guards` in Flan', () => {
       'Keyword argument `name` must be a `Symbol` or a `String`; got a value of class `Int`.');
   });
 
-  test('`union` and `arrayOf` reject non-guard arguments', () => {
+  test('`union` and `arrayOf` throw for non-guard arguments', () => {
     expect(() => run(`
       import { union } from core:guards
       => union(Int, 42)

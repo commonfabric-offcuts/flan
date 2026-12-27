@@ -41,13 +41,13 @@ export class Trees {
    * Constructs an instance.
    *
    * @param {{ joinedElseNull: (piece: *, after: *) => *, partOf: (piece: *,
-   *   from: number, to: number) => *, countOf: (piece: *) => number }} kind
-   *   What there is to know of the kind of piece: `joinedElseNull` makes one
-   *   piece of two, or gives `null` if that would be too large (and where it
-   *   is, so is what any longer piece would make in place of either); `partOf`
-   *   makes a piece of some items of one, those from one index up to but not
-   *   including another; and `countOf` gets the number of a piece's items which
-   *   count for {@link #sizeOf}.
+   *   from: number, to: number) => *, countOf: (piece: *) => number }} kind The
+   *   operations on the kind of piece: `joinedElseNull` makes one piece of two,
+   *   or gives `null` if that would be too large (and where it is, so is what
+   *   any longer piece would make in place of either); `partOf` makes a piece
+   *   of some items of one, those from one index up to but not including
+   *   another; and `countOf` gets the number of a piece's items which count for
+   *   {@link #sizeOf}.
    */
   constructor(kind) {
     this.#joinedElseNull = kind.joinedElseNull;
@@ -75,8 +75,9 @@ export class Trees {
       return tree;
     }
 
-    // The pieces which meet may make one. It takes no other piece in: each of
-    // the two was too large already to be one with the piece on its other side.
+    // The two pieces at the join may make one. No other piece can be part of
+    // it: each of the two was already too large to be one with the piece on its
+    // other side.
     const last  = Trees.#lastOf(tree);
     const first = Trees.#firstOf(after);
     const piece = this.#joinedElseNull(last, first);
@@ -157,7 +158,7 @@ export class Trees {
     const after  = this.slice(right, 0, to - mid);
 
     // Each is cut at its other end, if at all. So unless one is a single piece,
-    // the pieces which meet are as they were, and too large to be one.
+    // the pieces at the join are as they were, and too large to be one.
     return ((before instanceof TreePair) && (after instanceof TreePair))
       ? this.#link(before, after)
       : this.join(before, after);
@@ -214,7 +215,7 @@ export class Trees {
   }
 
   /**
-   * Makes a tree of two of any heights, whose pieces which meet are too large
+   * Makes a tree of two of any heights, whose pieces at the join are too large
    * to be one. It goes down the near side of the taller one to a part which is
    * about as low as the other, joins the two there, and balances each node on
    * the way back up.
@@ -297,8 +298,8 @@ export class Trees {
   }
 
   /**
-   * Finds the first place, at or after an index, where some items are which the
-   * caller knows.
+   * Finds the first place, at or after an index, of a run of items which the
+   * caller has.
    *
    * @param {*} tree The tree.
    * @param {number} count How many they are. Where there are none of them, the

@@ -180,7 +180,7 @@ describe('FabricInt', () => {
       });
     });
 
-    test('`op **` refuses a power past `MAX_BITS` without computing it', () => {
+    test('`op **` throws for a power past `MAX_BITS`, without computing it', () => {
       const huge = new FabricInt(1n << 100n);
 
       expect(() => new FabricInt(2n)['_model_op **'](huge))
@@ -234,7 +234,7 @@ describe('FabricInt', () => {
             + ' `Float`.');
     });
 
-    test('a shift past `MAX_BITS` is refused without computing it', () => {
+    test('a shift past `MAX_BITS` throws, without computing it', () => {
       const huge = new FabricInt(1n << 100n);
 
       expect(() => new FabricInt(1n)['_model_op <<'](huge))
@@ -353,7 +353,7 @@ describe('FabricInt', () => {
     ${(2n ** 53n) + 1n}  | ${'`9007199254740993`'}
     ${-(2n ** 53n) - 1n} | ${'`-9007199254740993`'}
     ${2n ** 1024n}       | ${'it'}
-    `('refuses `$value`, which a `float` does not hold exactly', ({ value, what }) => {
+    `('throws for `$value`, which a `float` does not hold exactly', ({ value, what }) => {
       expect(() => /** @type {*} */ (new FabricInt(value))['_model_op as'](FLOAT))
         .toThrow('Cannot convert a value of class `Int` to class `Float`: '
           + `${what} is too large to be exact.`);

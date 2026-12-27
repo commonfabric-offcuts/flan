@@ -308,7 +308,7 @@ describe('FlanAst.fromValue()', () => {
   });
 });
 
-describe('stated results which go nowhere', () => {
+describe('stated results which are not used', () => {
   const ifWith = (result) => node('If', {
     test: ref('c'), then: node('Block', { statements: [], result })
   });
@@ -358,7 +358,7 @@ describe('a result which may produce `void`, as `resultOpt`', () => {
       .resultOpt).toBe(true);
   });
 
-  test('rejects it on a block with no result', () => {
+  test('throws for it on a block with no result', () => {
     expect(errorOf(node('Block', { statements: [], resultOpt: true })))
       .toMatch(/resultOpt/);
   });
@@ -369,7 +369,7 @@ describe('FlanAst.expressionFromValue()', () => {
     expect(FlanAst.expressionFromValue(lit(1)).kind).toBe('literal');
   });
 
-  test('rejects a root which is not an expression', () => {
+  test('throws for a root which is not an expression', () => {
     expect(errorOf(node('VarSet', { name: '@x', expr: lit(1) }),
       (x) => FlanAst.expressionFromValue(x)))
       .toBe('At the root: Expected an expression; got a `VarSet`.');
@@ -413,7 +413,7 @@ describe('doc comments\' text, as `doc` fields', () => {
     ${'a `Function`\'s'} | ${node('Function', { args: [], expr: lit(1), doc: true })}          | ${'At `doc`: Expected a `string`; got `true`.'}
     ${'a `Function`\'s `resultDoc`'} | ${node('Function', { args: [], expr: lit(1), resultDoc: 1 })} | ${'At `resultDoc`: Expected a `string`; got a value of class `Int`.'}
     ${'an argument\'s'} | ${node('Function', { args: [node('Arg', { kind: '@required', name: '@a', doc: '@d' })], expr: lit(1) })} | ${'At `args[0].doc`: Expected a `string`; got a value of class `Symbol`.'}
-  `('rejects $label which is not a `string`', ({ value, message }) => {
+  `('throws for $label which is not a `string`', ({ value, message }) => {
     expect(errorOf(value)).toBe(message);
   });
 });

@@ -206,7 +206,7 @@ describe('result guards', () => {
       '[#core.problem.NotAccepted@1{className:@String,guardName:@Int},2,@f]');
   });
 
-  test('rejects `void` results at runtime', () => {
+  test('throws for `void` results at run time', () => {
     const voidMsg = 'Cannot return `void` from this function.';
 
     expect(errorOf('fn f(x) :: Int { if (x) { return 1 } }\n=> f(false)')
@@ -238,7 +238,7 @@ describe('result guards', () => {
       .toBe('#core.problem.VoidResult@1{}');
   });
 
-  test('rejects parse-time `void` bodies and bare `return`, allowing only definite throws', () => {
+  test('throws at parse time for `void` bodies and bare `return`, and allows only definite throws', () => {
     const noResultMsg = 'Cannot give a result guard to a function whose body '
       + 'has no result.';
 
@@ -346,7 +346,7 @@ describe('result guards', () => {
       .toBe('[1,2,13,10,@escaped,[1,2,13,10]]');
   });
 
-  test('rejects a locally captured `let` binding as a result guard', () => {
+  test('throws for a locally captured `let` binding as a result guard', () => {
     const err = errorOf(`
       fn mk(G0) {
         let G = G0
@@ -402,7 +402,7 @@ describe('result guards', () => {
     expect(voidErr.span).toStrictEqual(exprSpan);
   });
 
-  test('rejects a top-level program whose `Function` has a `resultGuard`', () => {
+  test('throws for a top-level program whose `Function` has a `resultGuard`', () => {
     const vat     = new Vat(ImportSources.CORE);
     const parsed  = FlanParser.parseTopLevelProgram('1', 'p');
     const func    = /** @type {FunctionNode} */ (parsed.body);
@@ -412,7 +412,7 @@ describe('result guards', () => {
     expect(() => vat.prepareTopLevelProgram(guarded)).toThrow(FlanArgError);
   });
 
-  test('rejects a result guard on a constructor', () => {
+  test('throws for a result guard on a constructor', () => {
     expect(() => FlanParser.parseProgram(
       'class C { constructor() :: Int {} }'
     )).toThrow('Cannot put a result guard on a constructor.');
@@ -563,7 +563,7 @@ describe('result guards', () => {
     ['namespace ref', 'import base from core:base\nfn f() :: base.Int => 1'],
     ['line break before `::`', 'fn f()\n:: Int => 1'],
     ['line break after `::`', 'fn f() ::\nInt => 1']
-  ])('rejects invalid syntax: %s', (label_unused, text) => {
+  ])('throws for invalid syntax: %s', (label_unused, text) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
   });
 });
@@ -644,7 +644,7 @@ describe('`:: void` result guards', () => {
       .toBe('[22,7]');
   });
 
-  test('rejects arrow bodies and final `=>` in `:: void` functions', () => {
+  test('throws for arrow bodies and final `=>` in `:: void` functions', () => {
     const msg = 'Cannot give a result in this function.';
 
     for (const src of [
@@ -666,7 +666,7 @@ describe('`:: void` result guards', () => {
     }
   });
 
-  test('rejects `return` with any expression in `:: void` functions', () => {
+  test('throws for `return` with any expression in `:: void` functions', () => {
     const msg = 'Cannot return a value from this function.';
 
     for (const src of [
@@ -682,7 +682,7 @@ describe('`:: void` result guards', () => {
     }
   });
 
-  test('rejects `:: void` on constructors and arguments', () => {
+  test('throws for `:: void` on constructors and arguments', () => {
     expect(() => FlanParser.parseProgram(
       'class C { constructor() :: void {} }'
     )).toThrow('Cannot put a result guard on a constructor.');
@@ -900,7 +900,7 @@ describe('`:: ?<guard>` result guards', () => {
     ['a compound guard', 'fn f() :: ?Int | String {}', 'Unexpected token `|`; expected `{` or `=>`.'],
     ['a line break after `?`', 'fn f() :: ?\nInt => 1', 'Expected an identifier.'],
     ['a constructor', 'class C { constructor() :: ?Int {} }', 'Cannot put a result guard on a constructor.']
-  ])('rejects invalid syntax: %s', (label_unused, text, message) => {
+  ])('throws for invalid syntax: %s', (label_unused, text, message) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(message);
   });
 

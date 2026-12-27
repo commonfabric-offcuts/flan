@@ -230,8 +230,9 @@ export class Frames {
   /**
    * Gets the frames of the built-ins which an error arose in, where a call's
    * own method or function found it: that of the method, or of the function if
-   * the error says that it is a function's. A function which another built-in
-   * called (as `map` calls the one it is given) has none, only the other.
+   * the error records that it is a function's. A function which another
+   * built-in called (as `map` calls the one it is given) has none, only the
+   * other.
    *
    * @param {CallSite} at The site which is recorded.
    * @param {?{ name: string, source: string }} callee The built-in function, or

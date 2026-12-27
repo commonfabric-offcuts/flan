@@ -25,7 +25,7 @@ const topLevel = (/** @type {string} */ text) =>
 const evalProg = (/** @type {string} */ text) =>
   FlanParser.parseEvalProgram(text, 'p');
 
-describe('a stated result which goes nowhere is a syntax error', () => {
+describe('a stated result which is not used is a syntax error', () => {
   test.each`
     label                                     | text                                                    | message
     ${'an `if` statement'}                    | ${'if (c) { => 1 } else { => 2 }\n=> 3'}               | ${'p:1:13: Cannot use a `=>` statement in an `if` whose value is not used.'}

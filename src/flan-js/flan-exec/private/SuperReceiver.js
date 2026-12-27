@@ -63,8 +63,8 @@ export class SuperReceiver {
 
     if ((self instanceof FabricUserObject)
         || (self instanceof FabricUserClass)) {
-      // Through the object's or class's own current table, so that one
-      // which is not ready is refused (see `FabricUserObject` and
+      // Through the object's or class's own current table, so that a use of one
+      // which is not ready throws (see `FabricUserObject` and
       // `FabricUserClass`).
       return self.superMethodElseNull(superclass, name);
     }

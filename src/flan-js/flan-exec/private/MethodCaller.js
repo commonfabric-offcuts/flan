@@ -76,8 +76,8 @@ export class MethodCaller {
   }
 
   /**
-   * Calls the method on the receiver. This is the one place which finds a
-   * method, and which knows how each kind takes its arguments:
+   * Calls the method on the receiver. Only this finds the method for a call,
+   * and passes the arguments as the method's kind takes them:
    *
    * * A user-defined class's method takes them as `FabricFunction.call()` does,
    *   and checks them itself. Where the receiver's member is a default (see
@@ -216,7 +216,7 @@ export class MethodCaller {
 
   /**
    * Checks that a member of the model protocol takes a count of arguments: its
-   * declared arity, or up to as many more as its class says are optional.
+   * declared arity, or up to as many more as its class declares optional.
    *
    * @param {Function} member The member, which doesn't take any number of them.
    * @param {number} count How many arguments it is to be called with.
@@ -285,8 +285,9 @@ export class MethodCaller {
         || (receiver instanceof FabricUserClass)) {
       return receiver.methodElseNull(this.#name);
     } else if (receiver instanceof FabricForwarder) {
-      // A forwarder answers every method but those every object has with a
-      // cross-vat call, which the method of the object it stands for checks.
+      // A forwarder makes a cross-vat call for every method but those every
+      // object has, and the method of the object it stands for checks the
+      // arguments.
       const forwarder = receiver;
       const name      = this.#name;
 
@@ -456,10 +457,10 @@ export class MethodCaller {
   static #MEMBER_PREFIX = '_model_';
 
   /**
-   * Gets what an argument of a call of the method of the given name is for,
-   * as the error for one which produces `void` says, in the words of the
-   * form the name is the sugar for (`a method argument`, `a bracket key`,
-   * `a call argument`, `a slice bound`). For an error being made only.
+   * Gets what an argument of a call of the method of the given name is for, as
+   * the error for one which produces `void` has it, by the form the name is the
+   * sugar for (`a method argument`, `a bracket key`, `a call argument`,
+   * `a slice bound`). For an error being made only.
    *
    * @param {string} name The method's name.
    * @returns {string} What the argument is for, with its article.
@@ -471,8 +472,8 @@ export class MethodCaller {
 
   /**
    * Gets what the value of an escape (`break <value>`, `return <value>`, or
-   * `break <name> <value>`, each a call of a breaker's `break`) is for,
-   * as the error for one which produces `void` says. For an error being made
+   * `break <name> <value>`, each a call of a breaker's `break`) is for, in the
+   * words of the error for one which produces `void`. For an error being made
    * only.
    *
    * @returns {string} What the value is for.
@@ -482,9 +483,10 @@ export class MethodCaller {
   }
 
   /**
-   * Gets what a call's arguments, as one value, are for, as the error for
-   * their expression producing `void` says (`the arguments of a method
-   * call`, `the keyword arguments of a call`). For an error being made only.
+   * Gets what a call's arguments, as one value, are for, in the words of the
+   * error for their expression producing `void`
+   * (`the arguments of a method call`, `the keyword arguments of a call`). For
+   * an error being made only.
    *
    * @param {string} name The method's name.
    * @param {boolean} keywords Whether it is the keyword arguments.

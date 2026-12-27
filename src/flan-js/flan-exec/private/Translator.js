@@ -830,8 +830,8 @@ export class Translator {
       resultDeferStatic = resolved.deferStatic;
     }
 
-    // Where the result must be a value, that's asked of what the body gives,
-    // and not of a `return`, which leaves the block around the body.
+    // Where the result must be a value, that applies to what the body gives,
+    // and not to a `return`, which leaves the block around the body.
     const resultOpt = node.resultOpt || isConstructor;
     const isLeft    = !resultOpt && (resultGuard === null)
       && Translator.#isReturnBlock(node.expr);

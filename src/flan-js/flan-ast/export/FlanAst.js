@@ -88,10 +88,10 @@ export class FlanAst {
    * checks the value tree (pickles tagged in {@link FlanAst.NAMESPACE},
    * whose payloads are records of the types' fields) and rebuilds it as
    * typed nodes, equal to it as values. The first problem found, depth
-   * first in each node's field order, is reported as a `FlanAstError`
-   * whose message says where in the tree it is (``At `<path>`: ``, the path
-   * being fields and array indexes from the root, e.g.
-   * `statements[1].args[0]`, or `At the root: `).
+   * first in each node's field order, is reported as a `FlanAstError` whose
+   * message states where in the tree it is (``At `<path>`: ``, the path being
+   * fields and array indexes from the root, e.g. `statements[1].args[0]`, or
+   * `At the root: `).
    *
    * @param {import('@this/data-model').BaseFabricValue} value The value.
    * @returns {FlanNode} The tree, as typed nodes.
@@ -135,8 +135,8 @@ export class FlanAst {
 
   /**
    * Gets the span which locates each node of a tree, as {@link #nearestSpanOf}
-   * gets one. It is for the nodes which have none of their own, which a parse
-   * leaves few of, so a caller makes this once it has met one.
+   * gets one. It is for the nodes which have no span of their own. A parse
+   * makes few of those, so a caller calls this only once it has found one.
    *
    * @param {FlanNode} root The tree's root.
    * @returns {ReadonlyMap<object, ?FlanSpan>} The span of each node, or `null`

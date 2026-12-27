@@ -114,14 +114,14 @@ describe('boolean operators', () => {
     ${'a || b as c'}           | ${'||` with `as'}
     ${'a as b instanceof c'}   | ${'as` with `instanceof'}
     ${'a instanceof b as c'}   | ${'instanceof` with `as'}
-    `('rejects $text, mixing clusters', ({ text, mixed }) => {
+    `('throws for $text, mixing clusters', ({ text, mixed }) => {
       const message = messageOf(
         () => FlanParser.parseExpression(text), FlanSyntaxError);
 
       expect(message).toContain(`Cannot mix \`${mixed}\``);
     });
 
-    test('rejects chained comparisons inside a boolean chain', () => {
+    test('throws for chained comparisons inside a boolean chain', () => {
       const message = messageOf(
         () => FlanParser.parseExpression('1 == 1 == true && false'),
         FlanSyntaxError);
@@ -136,7 +136,7 @@ describe('boolean operators', () => {
     ${'a instanceof b == c'}
     ${'a == b instanceof c'}
     ${'a && b instanceof c < d'}
-    `('rejects $text, chaining `instanceof`, a comparison', ({ text }) => {
+    `('throws for $text, chaining `instanceof`, a comparison', ({ text }) => {
       const message = messageOf(
         () => FlanParser.parseExpression(text), FlanSyntaxError);
 
@@ -179,7 +179,7 @@ describe('boolean operators', () => {
     ${'true && 5'}  | ${'A test must be a `Boolean`; got a value of class `Int`.'}
     ${'5 || true'}  | ${'A test must be a `Boolean`; got a value of class `Int`.'}
     ${'false || x'} | ${'A test must be a `Boolean`; got a value of class `Int`.'}
-    `('rejects a non-boolean operand in $text', ({ text, message }) => {
+    `('throws for a non-boolean operand in $text', ({ text, message }) => {
       expect(messageOf(() => run(text), FlanRuntimeError))
         .toContain(message);
     });

@@ -40,11 +40,10 @@ import { Vat } from '#x/Vat';
  *   call, and is made again, as an `Error` of the calling vat, of the same
  *   problem and stack (and cause, made again too).
  * * The new vat ends, and every later call of it raises the same
- *   `VatEnded` error, when its program calls `exit`, raises an error which
- *   ends the run, or meets an engine failure (an error which is no
- *   `FlanError`, such as a stack overflow's `RangeError`), or an internal
- *   error. The `VatEnded` error's cause is an `Error` of the problem which
- *   ended it.
+ *   `VatEnded` error, when its program calls `exit`, raises an error which ends
+ *   the run, or has an engine failure (an error which is no `FlanError`, such
+ *   as a stack overflow's `RangeError`), or an internal error. The `VatEnded`
+ *   error's cause is an `Error` of the problem which ended it.
  */
 export class VatMaker {
   /** @type {ImportSources} The resolution the vats are made of. */

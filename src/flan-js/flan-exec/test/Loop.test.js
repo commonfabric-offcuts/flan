@@ -111,7 +111,7 @@ describe('Loop', () => {
       expect(FlanAst.isExpression(node)).toBe(true);
     });
 
-    test('rejects an expression that is not an expression node', () => {
+    test('throws for an expression that is not an expression node', () => {
       // @ts-expect-error: Deliberately not an expression.
       expect(() => Loop.of(123)).toThrow(FlanArgError);
     });
@@ -236,12 +236,12 @@ describe('while', () => {
     expect(thenOf('while (true) { break ?void }').staticMessage).toBeNull();
   });
 
-  test('rejects `break ?void` where the `while`\'s value is not used', () => {
+  test('throws for `break ?void` where the `while`\'s value is not used', () => {
     expect(() => run('{ while (true) { break ?void }; => 1 }')).toThrow(
       'Cannot `break` with a value out of a `while` whose value is not used.');
   });
 
-  test('rejects a `break` whose value produces `void`', () => {
+  test('throws for a `break` whose value produces `void`', () => {
     expect(() => run('while (true) { break [][0] }')).toThrow(
       'Cannot use an expression which produces `void` as the value of a '
         + '`break` or `return`.');

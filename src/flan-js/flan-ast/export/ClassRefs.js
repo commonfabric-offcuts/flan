@@ -57,15 +57,15 @@ import { Class } from '#x/Class';
  *   calls the static helper function `m`.
  * * A call of an operator's method (`op ...`) is that call, as written.
  * * Anything else is the call as written, of a method the class object may
- *   have: it may inherit static methods (which its body does not show) from
- *   its superclass, whose value only evaluation says, so a call which
+ *   have: it may inherit static methods (which its body does not show) from its
+ *   superclass, which is not known until it is evaluated, so a call which
  *   reaches no method is an error only when it is made.
  *
  * So a getter the class defines wins over its state of the same name. The
  * parser resolves a class's references here once its body is parsed, and
  * writes each which reaches the class's state as a `StaticRef` (see
- * {@link #stateRefsOf}), so the AST says what each is; `ClassChecks` uses
- * the same resolution for the rules of where `class` may be written.
+ * {@link #stateRefsOf}), so the AST has what each is; `ClassChecks` uses the
+ * same resolution for the rules of where `class` may be written.
  */
 export class ClassRefs {
   // @defaultConstructor

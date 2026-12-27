@@ -93,7 +93,7 @@ describe('ReplSession', () => {
     expect(evalEntry(session, 'm ?? @void')).toEqual(new FabricSymbol('void'));
   });
 
-  test('rejects using a `let` from an earlier entry as a guard (`MutableGuard`)', () => {
+  test('throws for using a `let` from an earlier entry as a guard (`MutableGuard`)', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     evalEntry(session, 'let G = Int');
@@ -105,7 +105,7 @@ describe('ReplSession', () => {
     expect(evalEntry(session, 'x')).toEqual(new FabricInt(1n));
   });
 
-  test('supports functions, mutual recursion in one entry, and rejects redeclaring `fn`', () => {
+  test('supports functions, mutual recursion in one entry, and throws for a second declaration of an `fn`', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     evalEntry(session, 'fn f() => 1\nfn g() => f()');
@@ -732,7 +732,7 @@ describe('ReplSession checkpoints', () => {
           'Cannot read from this rewindable stream of `fwd.txt`: a read of it'
           + ' was stopped. Make a new one.');
 
-        // (b) failure inside child vat ends child vat; later reads refuse.
+        // (b) failure inside child vat ends child vat; later reads throw.
         evalEntry(session,
           'const cv2 = vats.make(flanCode.parse('
           + '"import { RewindableInputStream } from core:base\\n'
@@ -745,7 +745,8 @@ describe('ReplSession checkpoints', () => {
         expect(() => evalEntry(session, 'fwdR2.read()'))
           .toThrow('The vat has ended');
 
-        // 6. `stdin` wrapper interrupted: wrapper/reader close; `stdin` lives.
+        // 6. `stdin` wrapper interrupted: wrapper/reader close; `stdin` stays
+        // open.
         evalEntry(session, 'const sIn = new RewindableInputStream(stdin)');
         evalEntry(session, 'const rIn = string.reader(sIn)');
         expect(evalEntry(session, 'rIn.read()'))

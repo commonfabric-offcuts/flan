@@ -81,8 +81,8 @@ export class TemplateRenderer {
 
   /**
    * Interpolates: the text of a template, from its literal pieces and the
-   * records of its holes. An error which is only about a hole says which
-   * hole it is, by number, since its location is the whole template's.
+   * records of its holes. The message of an error which is only about a hole
+   * has the hole's number, since its location is the whole template's.
    *
    * @param {BaseFabricValue} pieces The literal pieces, an `array` of
    *   `string`s, one more than the holes.
@@ -161,7 +161,7 @@ export class TemplateRenderer {
    * syntax error words it.
    *
    * @param {{ kind: string, char?: string, hex?: string }} error What
-   *   `StringEscapes.cook()` says of it.
+   *   `StringEscapes.cook()` reports of it.
    * @returns {string} The words, a sentence.
    */
   static #escapeWhy(error) {

@@ -177,8 +177,8 @@ export class FlanParser {
    *   locations; `null` if it has none.
    * @returns {Array<Import>} The imports, in order. Each has the path in its
    *   span, as the program which has them is of another text.
-   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not
-   *   import statements alone.
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text has anything
+   *   but import statements.
    */
   static parseImports(source, path = null) {
     const parser = FlanParser.#parserOf(source, path, {});
@@ -239,8 +239,8 @@ export class FlanParser {
    * a declaration skeleton does: the names of what it declares. The universal
    * prelude of the module lacks those names, so that the module can declare
    * them, and the classes so named may have the methods which no other class
-   * may define (see `ClassChecks.firstOf()`). It is the library's alone: no
-   * program can ask for it.
+   * may define (see `ClassChecks.firstOf()`). Only the implementation uses it:
+   * no program can.
    *
    * @param {string} source The text.
    * @param {?string} [path] The source's designation, for error locations;
@@ -495,7 +495,7 @@ export class FlanParser {
    * @param {FlanFunction} body The program's body.
    * @param {ReadonlyArray<Import>} imports The program's imports, the
    *   prelude's and its own.
-   * @returns {boolean} The answer.
+   * @returns {boolean} The result.
    */
   static #usesExit(body, imports) {
     const name = FlanParser.#EXIT_NAME;
@@ -511,10 +511,10 @@ export class FlanParser {
   /**
    * Gets a parsed program's imports, whole (see
    * `LanguageParser#importsWithRefs`): the prelude's, of those the program
-   * uses, and then its own. The prelude makes its names available, as
-   * imports the program does not write; of those, the program's AST has the
-   * ones the program refers to, which are the ones it has: an import of a
-   * name it never refers to binds nothing it sees.
+   * uses, and then its own. The prelude makes its names available as imports
+   * which the program does not write. The program's AST has only those of them
+   * whose names the program refers to, since any other would have no effect on
+   * it.
    *
    * @param {LanguageParser} parser The parser which parsed it.
    * @param {ReadonlyArray<Import>} prelude The prelude's imports.
@@ -629,7 +629,7 @@ export class FlanParser {
    * Finishes the root of a parse: checks that every unnamed `break` and
    * `continue` in it has a loop in its function to refer to (see `LoopBreaks`),
    * that no statement in it is unreachable (see `Completion`), that no stated
-   * result in it goes nowhere (see `IgnoredResults`), that no `void` in it is
+   * result in it is unused (see `IgnoredResults`), that no `void` in it is
    * written where a value is required (see `PlainVoids`), that its classes keep
    * their rules (see `ClassChecks`), that no declaration in it uses its own
    * name in its expression (see `OwnDeclarationUses`), and that every binding

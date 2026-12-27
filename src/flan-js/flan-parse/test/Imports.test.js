@@ -36,7 +36,7 @@ describe('imports in a program as `flan` runs one', () => {
     expect(imp.bindings.map((b) => b.name)).toStrictEqual(['a', 'c']);
   });
 
-  test('rejects a trailing comma inside the braces, at the comma', () => {
+  test('throws for a trailing comma inside the braces, at the comma', () => {
     expect(() => importsOf('import {\n  a,\n  b: c,\n} from cap:\n=> a'))
       .toThrow('3:7: Trailing comma not allowed.');
   });
@@ -87,17 +87,17 @@ describe('imports in a program as `flan` runs one', () => {
     ${'import { a } from cap :x\n=> 1'}          | ${'1:23: Unexpected token `:`; expected `:` right after the scheme.'}
     ${'import { a } from cap: x\n=> 1'}          | ${'1:24: Unexpected token `x`; expected end of statement.'}
     ${'import { a } from cap:x y\n=> 1'}         | ${'1:25: Unexpected token `y`; expected end of statement.'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseProgram(text)).toThrow(message);
   });
 
-  test('refuses `import` as a name: it is a reserved word', () => {
+  test('throws for `import` as a name: it is a reserved word', () => {
     expect(() => FlanParser.parseProgram('const import = 1\n=> 1'))
       .toThrow('Cannot declare `import`: it is a reserved word.');
   });
 
-  test('refuses `import` where an operand is wanted', () => {
+  test('throws for `import` where an operand is expected', () => {
     expect(() => FlanParser.parseProgram('=> 1 + import'))
       .toThrow('Cannot use `import` except at the top of a program');
   });
@@ -131,7 +131,7 @@ describe('imports in a top-level program', () => {
     expect(program.body).toBeInstanceOf(FunctionNode);
   });
 
-  test('rejects an import of the name of the value it runs against', () => {
+  test('throws for an import of the name of the value it runs against', () => {
     expect(() => FlanParser.parseTopLevelProgram(
       'import { stdout: it } from cap:\nit', null, 'it'))
       .toThrow('1:18: Cannot declare `it` twice.');
@@ -144,20 +144,20 @@ describe('imports in a top-level program', () => {
     expect(program.importedNames).toStrictEqual(['it']);
   });
 
-  test('rejects one after a statement', () => {
+  test('throws for one after a statement', () => {
     expect(() => FlanParser.parseTopLevelProgram('1; import { a } from cap:'))
       .toThrow('1:4: Cannot use `import` except at the top of a program, '
         + 'before its other statements.');
   });
 
-  test('rejects one inside a function', () => {
+  test('throws for one inside a function', () => {
     expect(() => FlanParser.parseTopLevelProgram(
       'fn f() { import { a } from cap: }; 1'))
       .toThrow('1:10: Cannot use `import` except at the top of a program, '
         + 'before its other statements.');
   });
 
-  test('rejects a program of imports alone, whose imports are unused', () => {
+  test('throws for a program of only imports, which are unused', () => {
     expect(() => FlanParser.parseTopLevelProgram('import { a } from cap:'))
       .toThrow('1:1: Unused import `a`');
   });
@@ -183,13 +183,13 @@ describe('imports elsewhere', () => {
     expect(program.body).toBeInstanceOf(Block);
   });
 
-  test('rejects one in a block without braces alone', () => {
+  test('throws for one in the text of a block without braces', () => {
     expect(() => FlanParser.parseBlock('import { a } from cap:\n=> a'))
       .toThrow('1:1: Cannot use `import` except at the top of a program, '
         + 'before its other statements.');
   });
 
-  test('rejects one in a lone expression', () => {
+  test('throws for one in a lone expression', () => {
     expect(() => FlanParser.parseExpression('{ import { a } from cap:; a }'))
       .toThrow('1:3: Cannot use `import` except at the top of a program, '
         + 'before its other statements.');
@@ -229,7 +229,7 @@ describe('namespace imports', () => {
     expect(/** @type {VarRef} */ (program.body).name).toBe('ns.a b');
   });
 
-  test('rejects a namespace no reference names, which binds nothing', () => {
+  test('throws for a namespace which no reference names', () => {
     expect(() => importsOf('import ns from core:tty\n=> 1'))
       .toThrow('1:1: Unused import `ns`: use it, or remove it.');
   });
@@ -267,7 +267,7 @@ describe('namespace imports', () => {
     ${'class C { public m() => ns.a; static class ns {} }'}    | ${44}
     ${'class C { const x = ns.a; const ns = 1 }'}              | ${33}
     ${'class C { class D { public m() => ns.a }; const ns = 1 }'} | ${49}
-  `('rejects a later declaration which would hide it: $text', ({ text, at }) => {
+  `('throws for a later declaration which would hide it: $text', ({ text, at }) => {
     expect(() => FlanParser.parseProgram(`import ns from core:base\n${text}`))
       .toThrow(`2:${at}: Cannot declare \`ns\`: it is used above as a namespace.`);
   });
@@ -286,12 +286,12 @@ describe('namespace imports', () => {
     ${'import ns core:base\n=> 1'}                    | ${'1:11: Unexpected token `core`; expected `from`.'}
     ${'import ns from core:base x\n=> 1'}             | ${'1:26: Unexpected token `x`; expected end of statement.'}
     ${'1; import ns from core:base'}                  | ${'1:4: Cannot use `import` except at the top of a program'}
-  `('rejects $text', ({ text, message }) => {
+  `('throws for $text', ({ text, message }) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
     expect(() => FlanParser.parseProgram(text)).toThrow(message);
   });
 
-  test('rejects one named for the value a top-level program runs against', () => {
+  test('throws for one named for the value a top-level program runs against', () => {
     expect(() => FlanParser.parseTopLevelProgram('import it from core:base; 1',
       null, 'it')).toThrow('Cannot declare `it` twice.');
   });

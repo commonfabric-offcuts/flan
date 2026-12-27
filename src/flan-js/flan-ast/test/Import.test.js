@@ -75,7 +75,7 @@ describe('Import', () => {
     ${'1x:'}
     ${'core:a.b'}
     ${''}
-  `('rejects the source $source', ({ source }) => {
+  `('throws for the source $source', ({ source }) => {
     expect(Import.isSource(source)).toBe(false);
     expect(() => importOf(source, 'x')).toThrow(FlanArgError);
   });
@@ -86,7 +86,7 @@ describe('Import', () => {
     ${'a name twice'}     | ${[{ key: 'a', name: 'x' }, { key: 'b', name: 'x' }]}
     ${'a key not string'} | ${[{ key: 1, name: 'x' }]}
     ${'not an array'}     | ${'x'}
-  `('rejects $what', ({ bindings }) => {
+  `('throws for $what', ({ bindings }) => {
     expect(() => Import.of('core:', bindings)).toThrow(FlanArgError);
   });
 
@@ -131,7 +131,7 @@ describe('Program', () => {
     expect(FlanAst.isExpression(Program.of([], VarRef.of('a')))).toBe(false);
   });
 
-  test('rejects two imports of one name', () => {
+  test('throws for two imports of one name', () => {
     expect(() => Program.of([importOf('cap:', 'a'), importOf('core:', 'a')],
       VarRef.of('a'))).toThrow(FlanArgError);
   });
@@ -142,7 +142,7 @@ describe('Program', () => {
     ${'a non-array'}        | ${null}                  | ${VarRef.of('a')}
     ${'no body'}            | ${[]}                    | ${null}
     ${'a program as body'}  | ${[]}                    | ${Program.of([], VarRef.of('a'))}
-  `('rejects $what', ({ imports, body }) => {
+  `('throws for $what', ({ imports, body }) => {
     expect(() => Program.of(imports, body)).toThrow(FlanArgError);
   });
 
@@ -234,7 +234,7 @@ describe('reading an AST with imports', () => {
     ${'a name twice'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a }, { key: @b, name: @a }] }], body: ' + BODY + ' }'}
     ${'a name in two imports'} | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + ', ' + IMPORT + '], body: ' + BODY + ' }'}
     ${'an import as a statement'} | ${'#core.flan.ast.Block@1 { statements: [' + IMPORT + '] }'}
-  `('rejects $what', ({ text }) => {
+  `('throws for $what', ({ text }) => {
     expect(() => read(text)).toThrow(FlanAstError);
   });
 
@@ -243,7 +243,7 @@ describe('reading an AST with imports', () => {
     ${'a nested program'}      | ${'#core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Program@1 { body: ' + BODY + ' } }'} | ${'At `result`: Expected an expression; got a `Program`.'}
     ${'a block with imports'}  | ${'#core.flan.ast.Block@1 { imports: [' + IMPORT + '], statements: [] }'} | ${'At the root: Unexpected field `imports` in a `Block`.'}
     ${'a name in two imports'} | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + ', ' + IMPORT + '], body: ' + BODY + ' }'} | ${'At `imports[1]`: Cannot declare `out` twice.'}
-  `('says where $what is wrong', ({ text, message }) => {
+  `('gives the place where $what is wrong', ({ text, message }) => {
     expect(() => read(text)).toThrow(message);
   });
 
@@ -270,7 +270,7 @@ describe('reading a program\'s AST', () => {
     what              | text                                                  | message
     ${'a bare block'} | ${'#core.flan.ast.Block@1 { statements: [] }'}        | ${'At the root: Expected a `Program`; got a `Block`.'}
     ${'an expression'} | ${BODY}                                              | ${'At the root: Expected a `Program`; got a `VarRef`.'}
-  `('rejects $what', ({ text, message }) => {
+  `('throws for $what', ({ text, message }) => {
     expect(() => FlanAst.programFromValue(Fval1Parser.parseOne(text)))
       .toThrow(message);
   });
@@ -320,7 +320,7 @@ describe('namespace imports', () => {
     expect(FreeVariables.of(program)).toStrictEqual([]);
   });
 
-  test('rejects a program declaring a name twice, namespaces included', () => {
+  test('throws for a program declaring a name twice, namespaces included', () => {
     expect(() => Program.of(
       [Import.namespaceOf('core:base', 'a'), importOf('cap:', 'a')],
       VarRef.of('x'))).toThrow(FlanArgError);
@@ -348,7 +348,7 @@ describe('namespace imports', () => {
     ${'a namespace as a value'}   | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { name: @ns } }'} | ${'At `body`: Cannot use namespace `ns` as a value; name one of its bindings, `ns.<name>`.'}
     ${'a namespace named twice'}  | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + ', ' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[1]`: Cannot declare `ns` twice.'}
     ${'a namespace not a symbol'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", namespace: "ns" }], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[0].namespace`'}
-  `('says where $what is wrong', ({ text, message }) => {
+  `('gives the place where $what is wrong', ({ text, message }) => {
     expect(() => read(text)).toThrow(FlanAstError);
     expect(() => read(text)).toThrow(message);
   });

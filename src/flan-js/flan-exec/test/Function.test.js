@@ -144,7 +144,7 @@ describe('Function', () => {
       ['an optional argument after a rest one', [
         { name: 'a', kind: 'rest' }, { name: 'b', kind: 'opt' }]],
       ['an unknown kind', [{ name: 'a', kind: 'maybe' }]]
-    ])('rejects argument declarations that are %s', (label_unused, argDecls) => {
+    ])('throws for argument declarations that are %s', (label_unused, argDecls) => {
       expect(() => Function.of(null,
         Array.isArray(argDecls)
           ? argsOf(argDecls)
@@ -228,7 +228,7 @@ describe('Function', () => {
       ['fn () {}.x', 'Cannot use a `fn` as an operand without parentheses.'],
       ['fn () { break }', 'Cannot use `break` outside a loop.'],
       ['fn () { continue }', 'Cannot use `continue` outside a loop.']
-    ])('rejects `%s`', (text, message) => {
+    ])('throws for `%s`', (text, message) => {
       expect(messageOf(() => FlanParser.parseExpression(text),
         FlanSyntaxError)).toContain(message);
     });
@@ -406,7 +406,7 @@ describe('Function', () => {
         'Function takes 0 through 3 arguments; got 4.'],
       ['(fn g(-, ?-, ...r) => r)()',
         'Function `g` takes at least 1 argument; got 0.']
-    ])('rejects the wrong count: `%s`', (text, message) => {
+    ])('throws for the wrong count: `%s`', (text, message) => {
       expect(messageOf(() => evaluate(text), FlanRuntimeError))
         .toContain(message);
     });
@@ -468,7 +468,7 @@ describe('Function', () => {
           'Cannot use a `=>` after `return`: write `return <value>`.'],
         ['fn () { return.class }',
           'Cannot use a `return` as an operand without parentheses.']
-      ])('rejects `%s`', (text, message) => {
+      ])('throws for `%s`', (text, message) => {
         expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),
           FlanSyntaxError)).toContain(message);
       });
@@ -519,7 +519,7 @@ describe('Function', () => {
       ['f(?)', 'Unexpected token `)`; expected an expression.'],
       ['f(?...a)', 'Unexpected token `...`; expected an expression.'],
       ['f(?a b)', 'Unexpected token `b`; expected `,` or `)`.']
-    ])('rejects `%s`', (text, message) => {
+    ])('throws for `%s`', (text, message) => {
       expect(messageOf(() => FlanParser.parseExpression(text),
         FlanSyntaxError)).toContain(message);
     });

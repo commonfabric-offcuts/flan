@@ -292,7 +292,7 @@ describe('firstOf()', () => {
     });
   });
 
-  test('rejects what is not a node', () => {
+  test('throws for what is not a node', () => {
     // @ts-expect-error: a string for a node, on purpose
     expect(() => IgnoredResults.firstOf('x')).toThrow(FlanArgError);
   });

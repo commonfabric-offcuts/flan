@@ -32,7 +32,7 @@ import { GuardedCell } from '#p/GuardedCell';
  * * In the referenced class's objects' code, it is the class of the object
  *   `this` is there (the class itself, or one under it). The read is
  *   **guarded**: it goes through that class's current static table, which
- *   refuses it, with the error which ends the run, until the class is ready.
+ *   throws the error which ends the run, until the class is ready.
  * * In the code of a class inside the referenced one, it is the referenced
  *   class itself, guarded likewise.
  */

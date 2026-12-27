@@ -10,8 +10,8 @@ import { Trees } from '#p/Trees';
  */
 
 /**
- * What there is to know of the pieces of a string whose code points are held as
- * a tree (see `Trees`). A piece is one of two things:
+ * The operations on the pieces of a string whose code points are held as a tree
+ * (see `Trees`). A piece is one of two things:
  *
  * * A JS string with no surrogate in it, however long, so that each code unit
  *   is a code point.
@@ -24,8 +24,8 @@ import { Trees } from '#p/Trees';
  * with a few is long JS strings with short runs between them.
  *
  * The items which count for `Trees.sizeOf()` are those of `PointRun.extra`. So
- * a tree knows what its text's length is, or is no more than, without making
- * it.
+ * the length of a tree's text, or a bound on it, can be found from the tree,
+ * without making the text.
  */
 export class TextPiece {
   // @defaultConstructor
@@ -193,8 +193,8 @@ export class TextPiece {
 
   /**
    * Counts the code units of the text of a tree of pieces, in the form which
-   * `FlanText` defines, without making it. It goes through all of the tree;
-   * what asks only whether it is within some bound tries
+   * `FlanText` defines, without making it. It goes through all of the tree; a
+   * caller which needs only whether the count is within some bound tries
    * {@link #textLengthBound} first.
    *
    * @param {*} tree The tree.
@@ -375,9 +375,9 @@ export class TextPiece {
 
   /**
    * Makes a piece of a part of one, for {@link #TREES}. For a JS string, see
-   * {@link #partOfString}. Of a run, it is a view
-   * of it, or a copy, as {@link SliceSharing} says, or a JS string if it would
-   * be a copy and has no surrogate in it.
+   * {@link #partOfString}. Of a run, it is a view or a copy of it, as
+   * {@link SliceSharing} determines, or a JS string if it would be a copy and
+   * has no surrogate in it.
    *
    * @param {string|PointRun} piece The piece.
    * @param {number} from The index in it to start at.

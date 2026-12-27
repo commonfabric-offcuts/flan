@@ -164,7 +164,7 @@ export class FabricGuard extends FabricObject {
    * accepts the item.
    *
    * @param {BaseFabricValue} item The item.
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   _model_accepts(item) {
     return FabricBoolean.from(this.accepts(item));

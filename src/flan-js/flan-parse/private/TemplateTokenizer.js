@@ -4,13 +4,12 @@ import { StringEscapes } from '@this/text-syntax';
 
 /**
  * @typedef {{ count: number, marker: number, multiLine: boolean,
- *   empty: boolean }} TemplateOpener
- * What a template's opening delimiter says: how many backticks it has; the
- * length of its declared hole marker (a multi-line template's run of `$`
- * after its backticks), or `0` for none, in which case the default marker
- * (a lone `$`, with `$$` for a literal `$`) applies; whether it is
- * multi-line (three or more backticks); and whether it is the whole of an
- * empty single-line template (two backticks).
+ *   empty: boolean }} TemplateOpener The parts of a template's opening
+ * delimiter: how many backticks it has; the length of its declared hole marker
+ * (a multi-line template's run of `$` after its backticks), or `0` for none, in
+ * which case the default marker (a lone `$`, with `$$` for a literal `$`)
+ * applies; whether it is multi-line (three or more backticks); and whether it
+ * is the whole of an empty single-line template (two backticks).
  */
 /**
  * @typedef {{ opener: TemplateOpener, atLineStart: boolean,
@@ -67,7 +66,7 @@ export class TemplateTokenizer extends BaseTokenizer {
    * backtick: the backticks, and for a multi-line template its declared hole
    * marker, if any, and the line break that ends the opener line.
    *
-   * @returns {TemplateOpener} What the opener says.
+   * @returns {TemplateOpener} The parts of the opener.
    * @throws {FlanSyntaxError} Thrown if a multi-line template's opener
    *   line holds anything else, or a declared hole marker is a single `$`.
    */
@@ -137,8 +136,8 @@ export class TemplateTokenizer extends BaseTokenizer {
    * @param {Array<string>} pieces The literal text, as read: a piece before
    *   each hole, and one after the last.
    * @param {TemplateState} state The template's finished reading.
-   * @param {{ dash: boolean, indentation: string, at: number }} close What
-   *   the closing line says.
+   * @param {{ dash: boolean, indentation: string, at: number }} close The parts
+   *   of the closing line.
    * @throws {FlanSyntaxError} Thrown if a content line does not begin
    *   with the closing line's indentation, or a `-` closes a template with no
    *   lines, or one whose last line ends with a backslash.
@@ -553,7 +552,7 @@ export class TemplateTokenizer extends BaseTokenizer {
    * Makes the syntax error of an invalid escape, with a string's message.
    *
    * @param {{ kind: string, char?: string, hex?: string }} error What
-   *   `StringEscapes.cook()` says of it.
+   *   `StringEscapes.cook()` reports of it.
    * @param {*} location Where it is: its backslash.
    * @returns {FlanSyntaxError} The error.
    */

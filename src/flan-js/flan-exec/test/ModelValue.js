@@ -8,10 +8,10 @@ import {
 
 /**
  * A value as the class `ComparisonModel` has it, beside the value of the
- * implementation which it stands for. The two are made together, so that no
- * getter or method of the implementation says what the model's holds. Two of
- * the model's are the same object just when the implementation's are the same
- * value, in the manual's sense.
+ * implementation which it stands for. The two are made together, so that what
+ * the model's holds never comes from a getter or method of the implementation.
+ * Two of the model's are the same object just when the implementation's are the
+ * same value, in the manual's sense.
  */
 export class ModelValue {
   /** @type {string} The name of the type's class, or `Object` for an object. */

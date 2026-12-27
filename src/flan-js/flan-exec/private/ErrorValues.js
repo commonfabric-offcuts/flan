@@ -153,10 +153,10 @@ export class ErrorValues {
 
   /**
    * Indicates whether an error ends the run: a runtime error whose problem
-   * the catalog says does (see `ProblemCatalog.endsRun()`), or a syntax
-   * error about text past one of the implementation's limits. Such an error
-   * is past a stated limit, outside the contract, so no `try` in the vat
-   * catches it, and no `Error` is made of it.
+   * does, by the catalog (see `ProblemCatalog.endsRun()`), or a syntax error
+   * about text past one of the implementation's limits. Such an error is past a
+   * stated limit, outside the contract, so no `try` in the vat catches it, and
+   * no `Error` is made of it.
    *
    * @param {*} error The error.
    * @returns {boolean} `true` if it ends the run.
@@ -218,11 +218,11 @@ export class ErrorValues {
 
   /**
    * Makes a system problem's pickle: `core.problem.<name>@1`, its payload a
-   * record of its facts, each field made the Flan value its kind says (see
-   * the catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a
-   * `string` a `string`, `symbols` an array of symbols, a `boolean` a
-   * `boolean`, and a `span` a record as a stack frame's `span` is. A fact
-   * which is absent (`null` or left out) is left out of the payload.
+   * record of its facts, each field made a Flan value by its kind (see the
+   * catalog's `FactKind`): an `int` an `int`, a `symbol` a `symbol`, a `string`
+   * a `string`, `symbols` an array of symbols, a `boolean` a `boolean`, and a
+   * `span` a record as a stack frame's `span` is. A fact which is absent
+   * (`null` or left out) is left out of the payload.
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.
@@ -419,8 +419,8 @@ export class ErrorValues {
   }
 
   /**
-   * Describes a value as a message says what it got: its type, or the class
-   * of an object.
+   * Describes a value as it reads after "got" in a message: its type, or the
+   * class of an object.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {string} The description.

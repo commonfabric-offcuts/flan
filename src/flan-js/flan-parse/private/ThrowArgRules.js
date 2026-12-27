@@ -9,9 +9,10 @@ import { ArgRules } from '#p/ArgRules';
 /**
  * What a braced `throw` allows: its problem first, a plain value, and then the
  * keyword arguments `cause` and `stack`. The error for any other keyword names
- * every such one of the `throw`, so it is not thrown where the first is met:
- * the parser reads on, to find the others, and throws it at the end, or in
- * place of any other error it meets first (see {@link #keywordError}).
+ * every such keyword of the `throw`. So the parser does not throw it at the
+ * first one: it reads on, to find the others, and throws the error at the end,
+ * or in place of any other error it finds before then (see
+ * {@link #keywordError}).
  */
 export class ThrowArgRules extends ArgRules {
   /** @type {Token} The word `throw`. */

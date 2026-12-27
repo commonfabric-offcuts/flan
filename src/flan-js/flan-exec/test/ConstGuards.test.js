@@ -235,7 +235,7 @@ describe('`const` guards', () => {
     }
   });
 
-  test('rejects `:: void`, reserved words, and line breaks', () => {
+  test('throws for `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'const x :: void = 1\n=> x',
       '=> { const x :: void = 1; => x }'

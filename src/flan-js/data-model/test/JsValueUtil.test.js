@@ -44,7 +44,7 @@ describe('JsValueUtil.toFabric()', () => {
     ${[undefined]}
     ${{ a: null }}
     ${new Map()}
-  `('rejects $value', ({ value }) => {
+  `('throws for $value', ({ value }) => {
     expect(() => JsValueUtil.toFabric(value)).toThrow(FlanArgError);
   });
 });

@@ -38,11 +38,11 @@ import { FlanError } from '#x/FlanError';
  * carries `null`.
  *
  * A syntax error raised by a data format a program calls (its `parse` or
- * `read`) also says which format it is of ({@link #formatName}), as the
- * format adds it ({@link FlanSyntaxError.withFormat}); a program can catch
- * such an error, as the problem `core.problem.NotWellFormed@1` (see the
- * manual's errors as values). Where the text is wrong is not where the program
- * was, so the error carries that apart from its location ({@link #callSpan}).
+ * `read`) also has the name of the format ({@link #formatName}), as the format
+ * adds it ({@link FlanSyntaxError.withFormat}); a program can catch such an
+ * error, as the problem `core.problem.NotWellFormed@1` (see the manual's errors
+ * as values). Where the text is wrong is not where the program was, so the
+ * error carries that apart from its location ({@link #callSpan}).
  */
 export class FlanSyntaxError extends FlanError {
   /** @type {?string} The path (or other designation) of the source, if any. */
@@ -608,8 +608,8 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An `=`, or a compound assignment operator such as `+=`, after an
-   * expression statement's whole expression, when that expression is no
-   * variable's name alone: only a variable is assigned, so `x.y = 1`,
+   * expression statement's whole expression, when that expression is anything
+   * but a variable's name: only a variable is assigned, so `x.y = 1`,
    * `(x) += 1`, and `1 = 1` are errors.
    *
    * @param {object} location Where the operator is.
@@ -648,10 +648,10 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A stated result which goes nowhere: a `=>` statement, or a `break` with a
-   * value, which gives the value of a construct whose value is discarded,
-   * as the AST analysis `IgnoredResults` finds it (which composes the
-   * message, by the construct; see the manual's errors page).
+   * A stated result which is not used: a `=>` statement, or a `break` with a
+   * value, which gives the value of a construct whose value is discarded, as
+   * the AST analysis `IgnoredResults` finds it (which composes the message, by
+   * the construct; see the manual's errors page).
    *
    * @param {string} message The message, as `IgnoredResults.messageOf()`
    *   composes it.
@@ -696,8 +696,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A class's word (`public`, `static`, or `extends`) where the parser wants
-   * an operand, where it begins nothing: `public` and `static` begin members
+   * A class's word (`public`, `static`, or `extends`) where the parser expects
+   * an operand, which none of them begins: `public` and `static` begin members
    * of a class's body only, and `extends` follows `class` or a class's name.
    * (There, `class` and `final` begin a class expression.)
    *
@@ -1828,8 +1828,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A line of a doc comment's `* args:` and `* returns:` section indented
-   * with a tab where its indentation says what the line is.
+   * A line of a doc comment's `* args:` and `* returns:` section indented with
+   * a tab where its indentation determines what the line is.
    *
    * @param {object} location Where (the tab).
    * @returns {FlanSyntaxError} The error.
@@ -2498,8 +2498,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A token which follows something complete, where nothing may follow it:
-   * text after the one value or the one expression which was wanted.
+   * A token which follows something complete, where nothing may follow it: text
+   * after the one value or the one expression which was expected.
    *
    * @param {string} tokenText The token's source text.
    * @param {string} what What is complete, with its article: `the value` or

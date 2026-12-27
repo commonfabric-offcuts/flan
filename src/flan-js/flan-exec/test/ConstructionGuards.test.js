@@ -136,7 +136,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       .toBe('[1,@core.problem.VoidUsed@1]');
   });
 
-  test('rejects forward guard references outside a run', () => {
+  test('throws for forward guard references outside a run', () => {
     for (const src of [
       'unused const f = fn (x :: T) => x\nunused const T = Int\n=> 1',
       'unused fn f(x :: T) => x\nunused const T = Int\n=> 1',
@@ -533,7 +533,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       });
     });
 
-  test('rejects instance members and static members in instance method and helper guards',
+  test('throws for instance members and static members in instance method and helper guards',
     () => {
       /** @type {ReadonlyArray<[string, RegExp]>} */
       const badInstanceGuards = [
@@ -565,7 +565,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       }
     });
 
-  test('rejects static helper functions in static method and static helper guards',
+  test('throws for static helper functions in static method and static helper guards',
     () => {
       /** @type {ReadonlyArray<[string, RegExp]>} */
       const badStaticHelperGuards = [

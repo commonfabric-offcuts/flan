@@ -74,7 +74,7 @@ describe('Arg', () => {
     ${'a guard which is no VarRef'}  | ${() => Arg.of('x', 'required', { guard: /** @type {*} */ (Literal.of(/** @type {*} */ (null))) })}
     ${'a documented placeholder'}    | ${() => Arg.of(null, 'required', { doc: 'D.\n' })}
     ${'an unused placeholder'}       | ${() => Arg.of(null, 'required', { unused: true })}
-  `('rejects $what', ({ make }) => {
+  `('throws for $what', ({ make }) => {
     expect(make).toThrow(FlanArgError);
   });
 
@@ -132,7 +132,7 @@ describe('ClassVar', () => {
     ${'a guard which is no VarRef'}      | ${() => ClassVar.of('x', { guard: /** @type {*} */ ('Int') })}
     ${'a guard on a member class'}       | ${() => ClassVar.of('I', { memberClass: true, guard: VarRef.of('Int') })}
     ${'a doc which is no string'}        | ${() => ClassVar.of('x', { doc: /** @type {*} */ (1) })}
-  `('rejects $what', ({ make }) => {
+  `('throws for $what', ({ make }) => {
     expect(make).toThrow(FlanArgError);
   });
 

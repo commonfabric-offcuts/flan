@@ -162,7 +162,7 @@ describe('FabricString', () => {
     ${'_model_endsWith'}
     ${'_model_locate'}
     ${'_model_locateLast'}
-  `('$method rejects an item which is not a `char`', ({ method }) => {
+  `('$method throws for an item which is not a `char`', ({ method }) => {
     const s = new FabricString('abc');
 
     for (const item of [new FabricString('a'), FabricInt.from(97)]) {
@@ -179,7 +179,7 @@ describe('FabricString', () => {
     ${'_model_locateSeq'}
     ${'_model_locateLastSeq'}
     ${'_model_split'}
-  `('$method rejects a non-string argument', ({ method }) => {
+  `('$method throws for a non-string argument', ({ method }) => {
     const s = new FabricString('abc');
 
     expect(() => s[method](FabricInt.from(1))).toThrow(FlanRuntimeError);
@@ -730,7 +730,7 @@ describe('FabricString in pieces', () => {
         expect(long._testing_isSettled()).toBe(true);
       });
 
-    test('lets go of it once it is told, and leaves one which knows already',
+    test('drops its base once it is looked into, and when the base already has been',
       () => {
         const long = new FabricString('\u{1f600}'.repeat(2000));
 
@@ -1086,7 +1086,7 @@ describe('FabricString `keys` and `forEach`', () => {
     }
   });
 
-  test('`forEach` rejects an argument that cannot be called', () => {
+  test('`forEach` throws for an argument that cannot be called', () => {
     expect(() => new FabricString('a')._model_forEach(FabricInt.from(5)))
       .toThrow('Argument 1 of `.forEach()` must be a value which can be called; got a'
         + ' value of class `Int`.');
@@ -1151,7 +1151,7 @@ describe('the model method `map`', () => {
     ${'`void`'}              | ${null}                       | ${'`void`'}
     ${'an `int`'}            | ${FabricInt.from(97)}         | ${'a value of class `Int`'}
     ${'a `string`'}          | ${new FabricString('x')}      | ${'a value of class `String`'}
-  `('rejects a result of $label', ({ result, got }) => {
+  `('throws for a result of $label', ({ result, got }) => {
     expect(() => new FabricString('a')._model_map(fn(() => result))).toThrow(
       new FlanRuntimeError('The result of the function given to `.map()`'
         + ` must be a \`Char\`; got ${got}.`));

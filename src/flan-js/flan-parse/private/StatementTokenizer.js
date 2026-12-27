@@ -31,14 +31,14 @@ import { TemplateTokenizer } from '#p/TemplateTokenizer';
  * token that ends an operand ({@link #_impl_next}); the ordinary tokenizer
  * reads every sign as the start of a number token. A backtick begins a
  * template: the token is a `templateOpen` of its opening delimiter (see
- * {@link TemplateTokenizer}), whose value is what the opener says; the
+ * {@link TemplateTokenizer}), whose value is the parts of the opener; the
  * parser then reads the template's text and holes, and calls
  * {@link #markOperandEnd} after its close, as it does after a digits form's
- * `]`, which a tokenizer of its own reads. A run of three or more `-`
- * begins a doc comment, wherever it is: the token is a `docComment`, whose
- * value is the doc comment as read (see {@link DocCommentTokenizer}), so a
- * run of dashes is never a sign or a minus; the parser accepts the token
- * only where a doc comment may be.
+ * `]`, which a tokenizer of its own reads. A run of three or more `-` begins a
+ * doc comment, wherever it is: the token is a `docComment`, whose value is the
+ * doc comment as read (see {@link DocCommentTokenizer}), so a run of dashes is
+ * never a sign or a minus; the parser accepts the token only where a doc
+ * comment may be.
  */
 export class StatementTokenizer extends ValueTokenizer {
   /**

@@ -40,8 +40,8 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  * `FileSystem`, through which a program opens files, by path, to read or to
  * write, each one an input or output stream. It is a capability the host
  * hands a program, as it hands it `stdin` and `stdout`: a program which is
- * not given one cannot open files. Where the files are, and how a path is
- * resolved, is the host's, through the file opener it supplies.
+ * not given one cannot open files. The host determines where the files are, and
+ * how a path is resolved, by the file opener it supplies.
  *
  * Each stream it opens is new, with the next `iota` of its vat, named by the
  * path it was opened with. It keeps those streams, so that the host can
@@ -135,8 +135,8 @@ export class FabricFileSystem extends FabricObject {
 
   /**
    * Applies the model method `openRead`: opens a file to read. Like a stream
-   * opened to write, it is never a terminal: whatever the opener says about
-   * that is not passed on.
+   * opened to write, it is never a terminal: whatever the opener gives for that
+   * is not passed on.
    *
    * @param {BaseFabricValue} path The path, a `string` value.
    * @returns {FabricInputStream} The stream.
@@ -313,11 +313,11 @@ export class FabricFileSystem extends FabricObject {
   }
 
   /**
-   * Gets the error a write to a file which failed is reported as, as a read
-   * which fails is reported: one the writer threw as a `FlanError`, as it
-   * is; and any other, as `` Cannot write to `<path>`: <why>. ``, with what
-   * the writer's error says (for a host's file, its error code alone). A
-   * failure of the engine is not one of the writing, and goes on as it is.
+   * Gets the error to report for a write to a file which failed, made as for a
+   * read which fails: one the writer threw as a `FlanError`, as it is; and any
+   * other, as `` Cannot write to `<path>`: <why>. ``, with the reason from the
+   * writer's error (for a host's file, only its error code). A failure of the
+   * engine is not one of the writing, and goes on as it is.
    *
    * @param {string} name The file's path, the stream's name.
    * @param {*} error What the write threw.

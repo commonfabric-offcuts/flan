@@ -83,7 +83,7 @@ describe('Program `exports`', () => {
     ${['x']}       | ${'is not defined at the program\'s top level'}
     ${['c']}       | ${'is a `let`, which cannot be exported'}
     ${['a', 'a']}  | ${'is exported twice'}
-  `('rejects $exports', ({ exports, problem }) => {
+  `('throws for $exports', ({ exports, problem }) => {
     expect(Program.exportProblemOf(body, exports)?.problem).toBe(problem);
     expect(() => Program.of([], body, null, null, exports))
       .toThrow(FlanArgError);

@@ -20,11 +20,11 @@ import { OutputStreamState } from '#p/OutputStreamState';
  * `object`, of the class which has the methods `printStr`, `writeBytes`, and
  * `close`, and the getters `isTerminal` and `columns`, the host's facts
  * about where the output goes. Where the output goes is its print sink,
- * which whatever made the stream supplied. The stream knows no format:
- * writing a value is the business of a data format (see
- * `FabricDataFormat`), whose `write` takes the stream as its argument and
- * writes through the plain method {@link #writeValue}, the internal writing
- * interface, which no program reaches.
+ * which whatever made the stream supplied. The stream has no format of its own:
+ * a data format (see `FabricDataFormat`) writes a value, by its `write`, which
+ * takes the stream as its argument and writes through the plain method
+ * {@link #writeValue}, the internal writing interface, which no program
+ * reaches.
  *
  * Its print sink and closed state live in a shared {@link OutputStreamState},
  * so that a stream remade in another vat via {@link #remake} writes through
@@ -55,8 +55,8 @@ export class FabricOutputStream extends FabricObject {
 
   /**
    * @returns {boolean} Whether the stream is closed: by the program (or the
-   * host, at the end of a program), or by whatever made its sink, which
-   * says so through the sink's `closed`.
+   * host, at the end of a program), or by whatever made its sink, for which the
+   * sink's `closed` is `true`.
    */
   get closed() {
     return this.#state.closed;
@@ -127,10 +127,10 @@ export class FabricOutputStream extends FabricObject {
 
   /**
    * Applies the model method `get isTerminal`: whether the stream's output
-   * goes to a terminal, as the host gives it (`false` if the host says
-   * nothing). Reading it is fine on a closed stream.
+   * goes to a terminal, as the host gives it (`false` if the host does not give
+   * it). Reading it is fine on a closed stream.
    *
-   * @returns {FabricBoolean} The answer.
+   * @returns {FabricBoolean} The result.
    */
   ['_model_get isTerminal']() {
     return (this.#state.sink.isTerminal === true)

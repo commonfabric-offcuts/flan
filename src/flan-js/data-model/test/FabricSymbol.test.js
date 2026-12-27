@@ -34,7 +34,7 @@ describe('constructor', () => {
     expect(sym.string.length).toBe(MAX * 2);
   });
 
-  test('refuses a string past the limit, a catchable `SymbolTooLong`', () => {
+  test('throws for a string past the limit, a catchable `SymbolTooLong`', () => {
     const make = () => new FabricSymbol('a'.repeat(MAX + 1));
 
     expect(make).toThrow(FlanRuntimeError);

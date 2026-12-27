@@ -52,7 +52,7 @@ const keysOf = (count) => Array.from({ length: count },
   (_unused, i) => `k${String(i).padStart(String(count).length, '0')}`);
 
 describe('constructor', () => {
-  test('takes a key at a symbol\'s limit, and refuses one past it', () => {
+  test('takes a key at a symbol\'s limit, and throws for one past it', () => {
     const max = FabricSymbol.MAX_LENGTH;
 
     expect(new FabricRecord([['a'.repeat(max), int(1)]]).size).toBe(1);
@@ -441,7 +441,7 @@ describe('the model method `map`', () => {
       .toBe(record);
   });
 
-  test('rejects an argument that cannot be called', () => {
+  test('throws for an argument that cannot be called', () => {
     expect(() => record._model_map(new FabricString('f'))).toThrow(
       'Argument 1 of `.map()` must be a value which can be called; got a'
         + ' value of class `String`.');
@@ -495,13 +495,13 @@ describe('the model method `filter`', () => {
     expect(record._model_filter(fn(() => FabricBoolean.TRUE))).toBe(record);
   });
 
-  test('rejects a `void` result', () => {
+  test('throws for a `void` result', () => {
     expect(() => record._model_filter(fn(() => null))).toThrow(
       new FlanRuntimeError('The result of the function given to'
         + ' `.filter()` must be a `Boolean`; got `void`.'));
   });
 
-  test('rejects an argument that cannot be called', () => {
+  test('throws for an argument that cannot be called', () => {
     expect(() => record._model_filter(new FabricString('f'))).toThrow(
       'Argument 1 of `.filter()` must be a value which can be called; got a'
         + ' value of class `String`.');

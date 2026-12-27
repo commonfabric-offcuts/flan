@@ -68,8 +68,8 @@ import { Function as FunctionNode } from '#x/Function';
  *   renames an argument of the text's `constructor` named like an instance
  *   variable, and assigns the variable from it first thing; no argument of
  *   this function has an instance variable's name.
- * * Its methods (`instanceMethods`), each a named `Function`: what its objects
- *   answer to, by name.
+ * * Its methods (`instanceMethods`), each a named `Function`: the methods of
+ *   its objects, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
  *   functions bound to each object, which the class's code calls by name.
  * * The names of its methods declared `final` (`finalMethodNames`), which no
