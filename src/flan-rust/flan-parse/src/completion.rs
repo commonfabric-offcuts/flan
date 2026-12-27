@@ -716,6 +716,14 @@ mod tests {
                 true,
             ),
             (
+                r#"block k { a(fn (unused #ident("break k") :: #ident("break k")) => 1); return }"#,
+                true,
+            ),
+            (
+                r#"block k { a(fn #ident("break k")() { break k }); return }"#,
+                false,
+            ),
+            (
                 r#"try { return } catch (#ident("break outer")) { break outer }"#,
                 true,
             ),

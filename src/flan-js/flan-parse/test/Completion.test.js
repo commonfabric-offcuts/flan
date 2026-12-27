@@ -86,6 +86,8 @@ describe('canComplete()', () => {
     ${'block k { const #ident("break k") = 1; a(breaker k); return }'} | ${false}
     ${'block k { unused const #ident("break k") = 1; block k { break k }; return }'} | ${false}
     ${'while (true) { fn (unused #ident("break break")) => 1; break }'} | ${true}
+    ${'block k { a(fn (unused #ident("break k") :: #ident("break k")) => 1); return }'} | ${true}
+    ${'block k { a(fn #ident("break k")() { break k }); return }'} | ${false}
     ${'try { return } catch (#ident("break outer")) { break outer }'} | ${true}
     ${'try { return } catch (unused #ident("break k")) { break outer }'} | ${false}
     ${'block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }'} | ${true}
