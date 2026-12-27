@@ -46,7 +46,7 @@ export class BreakPaths {
 
   /**
    * @type {boolean} Whether the breaker is referred to other than by those
-   * calls and the calls in tail position.
+   * calls and the calls in tail position, or assigned to, which is an error.
    */
   #needsBreaker;
 
@@ -98,8 +98,8 @@ export class BreakPaths {
 
   /**
    * @returns {boolean} Whether the breaker is referred to other than by
-   * those calls and the calls in tail position: if not, no breaker need be
-   * made.
+   * those calls and the calls in tail position, or assigned to: if not, no
+   * breaker need be made.
    */
   get needsBreaker() {
     return this.#needsBreaker;
@@ -144,14 +144,22 @@ export class BreakPaths {
     // The references which are the targets of calls of `break`.
     /** @type {Set<FlanNode>} */
     const breaking = new Set();
+    // Whether something assigns to it, as no parse gives but an AST may. The
+    // error for that is of a name which is bound.
+    let   isAssigned = false;
     const contents = Block.of([...block.statements], block.result,
       block.span, null, [...block.vars], [...block.funcs]);
 
     AstWalk.firstOf(contents, null, new Set(), null,
       (node, path_unused, shadow) => {
-        if ((node.kind === 'varRef') && (node.name === name)
+        if (((node.kind === 'varRef') || (node.kind === 'varSet'))
+            && (node.name === name)
             && !(/** @type {Set<string>} */ (shadow).has(name))) {
-          refs.add(node);
+          if (node.kind === 'varSet') {
+            isAssigned = true;
+          } else {
+            refs.add(node);
+          }
         } else if ((node.kind === 'call')
             && (BreakPaths.#methodNameElseNull(node) === 'break')) {
           breaking.add(node.target);
@@ -197,7 +205,7 @@ export class BreakPaths {
     // found here and the calls in tail position.
     /** @type {Set<FlanNode>} */
     const targets      = new Set([...calls, ...tailCalls].map((c) => c.target));
-    const needsBreaker = [...refs].some((r) => !targets.has(r));
+    const needsBreaker = isAssigned || [...refs].some((r) => !targets.has(r));
     const isReachable  = [...refs].some((r) => !breaking.has(r));
 
     return new BreakPaths(calls, onPath, needsBreaker, isReachable);

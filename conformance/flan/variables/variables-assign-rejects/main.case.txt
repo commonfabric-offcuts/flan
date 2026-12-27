@@ -63,8 +63,8 @@ exit 1
 
 #
 # An AST made otherwise than by parsing may hold such an assignment, which
-# is a runtime error: a `const`, an argument, a catch name, an import, and a
-# name the environment binds are each bound once.
+# is a runtime error: a `const`, an argument, a catch name, an import, a name the
+# environment binds, and a block's breaker are each bound once.
 #
 
 $ flan const.fval1
@@ -99,6 +99,13 @@ $ flan environment.fval1
 --
 stderr:
 Cannot assign to `stdout`: it is not a `let` variable.
+--
+exit 1
+
+$ flan breaker.fval1
+--
+stderr:
+Cannot assign to `k`: it is not a `let` variable.
 --
 exit 1
 

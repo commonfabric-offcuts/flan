@@ -8,6 +8,7 @@ import { Literal } from '#x/Literal';
 import { TailBreaks } from '#x/TailBreaks';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
+import { VarSet } from '#x/VarSet';
 
 /**
  * The body of the function a text writes, which binds its breaker under
@@ -99,6 +100,22 @@ describe('BreakPaths.of()', () => {
 
     expect(paths?.calls.size).toBe(0);
     expect(paths?.needsBreaker).toBe(false);
+  });
+
+  test('keeps the breaker for an assignment to it, though none can reach it', () => {
+    const body  = Block.of([VarSet.of('break k', lit(1))], null, null,
+      'break k');
+    const paths = pathsOf(body);
+
+    expect(paths?.needsBreaker).toBe(true);
+    expect(paths?.isReachable).toBe(false);
+
+    // Not for one to a variable which hides it.
+    const inner = Block.of([VarSet.of('break k', lit(1))], null, null, null,
+      [VarDef.of('break k', lit(0), null, false, true)]);
+
+    expect(pathsOf(Block.of([inner], null, null, 'break k'))?.needsBreaker)
+      .toBe(false);
   });
 
   test('takes no call whose name a declaration inside hides', () => {
