@@ -1,0 +1,43 @@
+import { debug, flanCode } from core:dataFormats
+
+const child = "\n\n=> fn () => [1][@x]"
+const fails = vats.make(flanCode.parse(child, path: "samePathSeen.flan")).init()
+
+---
+Gets an error which has crossed from the other vat.
+
+* returns: The error.
+---
+fn crossed() :: Error {
+  try {
+    fails()
+  } catch (e) {
+    return e
+  }
+
+  throw #my.NoError@1 {}
+}
+
+const isCrossed = args[0] == "crossed"
+const first     = isCrossed ? intrinsics.iota() : crossed()
+
+// Either is the second thing which is made here, so they have the same number.
+const error = (isCrossed
+  ? crossed()
+  : new Error(first.problem, stack: first.stack))
+const like  = new Error(error.problem, stack: error.stack)
+
+debug.write(stdout, error)
+debugger.format.write(stdout, error)
+debug.write(stdout, [
+  error.iota.sequence,
+  error.hash(@flan),
+  error.class,
+  error.problem,
+  error.stack,
+  error == like,
+  error :==: like,
+  error < like,
+  error.problem :==: like.problem,
+  error.stack :==: like.stack
+])

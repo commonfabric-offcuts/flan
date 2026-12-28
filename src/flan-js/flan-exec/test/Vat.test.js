@@ -1,14 +1,16 @@
 import {
-  FabricFunction, FabricInt, FabricIota, FabricRecord
+  FabricFunction, FabricInt, FabricIota, FabricPickle, FabricRecord,
+  FabricSymbol
 } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import {
   ImportSources, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { BuiltIns, FabricDebugger } from '@this/std-builtins';
 import {
-  FabricBreaker, FabricInputStream, FabricIntrinsics, FabricOutputStream
+  FabricBreaker, FabricError, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream
 } from '@this/std-core';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
@@ -306,6 +308,29 @@ describe('Vat', () => {
       .toBe(true);
     expect(evaluate(vat, 'intrinsics.iota()').equals(evaluate(vat, 'intrinsics.iota()')))
       .toBe(false);
+  });
+});
+
+describe('Vat#hasStackOf()', () => {
+  const problem = new FabricPickle(
+    new FabricSymbol('my.Oops@1'), new FabricInt(1n));
+  const first   = new Vat(ImportSources.CORE);
+  const second  = new Vat(ImportSources.CORE);
+  const errorOf = (/** @type {?Vat} */ stackVat) => new FabricError(
+    first.makeIota(), problem, null, [],
+    stackVat?.globalEnvironment.iotaFactory ?? null).carrier;
+
+  test('is so of an error whose stack is of the vat', () => {
+    expect(first.hasStackOf(errorOf(null))).toBe(true);
+    expect(first.hasStackOf(errorOf(first))).toBe(true);
+    expect(first.hasStackOf(errorOf(second))).toBe(false);
+    expect(second.hasStackOf(errorOf(second))).toBe(true);
+  });
+
+  test('is so of anything thrown which has no `Error`', () => {
+    expect(first.hasStackOf(FlanRuntimeError.unboundVariable('x'))).toBe(true);
+    expect(first.hasStackOf(new RangeError('x'))).toBe(true);
+    expect(first.hasStackOf(null)).toBe(true);
   });
 });
 

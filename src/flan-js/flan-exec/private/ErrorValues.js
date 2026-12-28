@@ -267,8 +267,9 @@ export class ErrorValues {
       result = result.cause;
     }
 
-    for (const { iota, error: { problem, stack } } of again.reverse()) {
-      result = new FabricError(iota, problem, result, stack);
+    for (const { iota, error: { problem, stack, stackVat } }
+      of again.reverse()) {
+      result = new FabricError(iota, problem, result, stack, stackVat);
     }
 
     return /** @type {FabricError} */ (result);

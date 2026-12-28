@@ -1,0 +1,80 @@
+import { flanCode } from core:dataFormats
+
+---
+Makes and initializes a vat of a program's text, with the path which this
+program has, so that the path of a location does not say which it is in.
+
+* args:
+  * text: The text.
+* returns: The vat's face.
+---
+fn faceOf(text :: String) :: Any => (
+  vats.make(flanCode.parse(text, path: "samePath.flan")).init()
+)
+
+---
+Calls a function which fails.
+
+* args:
+  * func: The function.
+* returns: The error.
+---
+fn errorOf(func :: Any) :: Error {
+  try {
+    func()
+  } catch (e) {
+    return e
+  }
+
+  throw #my.NoError@1 {}
+}
+
+// Each of these which fails does so at `@14+7` of its own text.
+const failing = faceOf("\n\n=> fn () => [1][@x]")
+const ending  = faceOf("\n\n=> fn () => 1 << 600000")
+const calling = faceOf("=> fn (f) => f()")
+const raising = faceOf("=> fn (e) { throw e }")
+const keeping = faceOf(
+  "let ?held; => [fn (e) { held = e }, fn () { throw held }]"
+)
+
+---
+Fails in this program.
+---
+fn failHere() :: void {
+  [1][@y]
+}
+
+const kinds = {
+  // An error of another vat's code. A call into this one is an error of the vat
+  // which makes it, as this one is waiting.
+  blocked:      fn () { calling(failHere) },
+  cause:        fn () { throw errorOf(ending).cause },
+  raised:       fn () { raising(errorOf(failing)) },
+  rethrown:     fn () { throw errorOf(failing) },
+  throughThird: fn () { calling(failing) },
+  uncaught:     failing,
+
+  // The same, held by a third vat as the one which it is of ends.
+  outlives:     fn () {
+    const child = vats.make(flanCode.parse(
+      "\n\n=> fn () => [1][@x]",
+      path: "samePath.flan"
+    ))
+
+    keeping[0](errorOf(child.init()))
+    child.end()
+    keeping[1]()
+  },
+
+  // An error of this program's code.
+  ended:        fn () { ending() },
+  own:          failHere,
+  ownRaised:    fn () { raising(errorOf(failHere)) },
+
+  // An error of this program's code, by a stack which it gives. That is one of
+  // another vat's, and nothing says so.
+  copied:       fn () { throw { #my.P@1 {}, stack: errorOf(failing).stack } }
+}
+
+kinds[args[0] as Symbol]()

@@ -7216,6 +7216,52 @@ fn error_in_a_made_ast_with_no_path_is_not_located_in_the_making_program() {
 }
 
 #[test]
+fn error_of_another_vat_is_not_located_in_a_text_with_the_same_path() {
+    let report = |rest: &str| {
+        let src = format!(
+            "import {{ flanCode }} from core:dataFormats\n\
+             fn faceOf(text) => vats.make(flanCode.parse(text, path: \"program\")).init()\n\
+             fn errorOf(f) {{ try {{ f() }} catch (e) {{ return e }}; throw #my.No@1 {{}} }}\n\
+             const fails = faceOf(\"\\n\\n=> fn () => [1][@x]\")\n\
+             [errorOf, fails] // So that each is used, whatever comes next.\n\
+             {rest}"
+        );
+        let (mut sess, _) = new_session();
+        let err = sess
+            .eval(&src, Some("program"), ParseMode::Program)
+            .unwrap_err();
+        let whole = sess.format_error(&err, Some(&src), Some("program"));
+        let (location, _) = whole.split_once(": ").expect("it has a location");
+        location.to_string()
+    };
+
+    // One whose problem is data gets to the host otherwise than one whose problem has an
+    // object in it.
+    assert_eq!(report("fails()"), "program@14+7");
+    assert_eq!(report("throw errorOf(fails)"), "program@14+7");
+    assert_eq!(
+        report("faceOf(\"=> fn (e) { throw #my.P@1 { :e } }\")(1)"),
+        "program@12+20"
+    );
+    assert_eq!(
+        report("faceOf(\"=> fn (e) { throw #my.P@1 { f: fn () => e } }\")(1)"),
+        "program@12+31"
+    );
+    assert_eq!(
+        report("throw errorOf(faceOf(\"\\n=> fn () => 1 << 600000\")).cause"),
+        "program@13+11"
+    );
+
+    // One of the program's own is located by lines, even when another vat throws it.
+    assert_eq!(report("throw #my.P@1 {}"), "program:6:1-16");
+    assert_eq!(
+        report("faceOf(\"=> fn (e) { throw e }\")(errorOf(fn () => [1][@y]))"),
+        "program:6:50-56"
+    );
+    assert_eq!(report("throw #my.P@1 { f: fn () => 1 }"), "program:6:1-31");
+}
+
+#[test]
 fn fused_wrapper_spans_preserved_on_spanless_asts() {
     let run_err = |src: &str| {
         let (mut sess, _) = new_session();

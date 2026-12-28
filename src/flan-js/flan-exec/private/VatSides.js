@@ -791,7 +791,8 @@ export class VatSides {
         : VatSides.remade(object.cause, from, to);
 
       local = new FabricError(errorIota, problem, cause,
-        /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)));
+        /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)),
+        object.stackVat ?? from.iotaFactory);
     } else if ((object instanceof FabricOutputStream)
         || ((object instanceof FabricInputStream)
             && !(object instanceof FabricRewindableInputStream))) {

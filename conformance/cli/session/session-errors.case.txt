@@ -49,6 +49,24 @@ $ session flan --tty=none -- \
 >
 --
 
+# An error of another vat's program is not in an entry even if its path is that of
+# one: here, that of an entry whose function can still fail, which is in the entry.
+
+$ session flan --tty=none -- \
+  'const text = "\n\n=> fn () => [1][@x]"; fn mine() => [1][@y]' Enter \
+  'const ast = dataFormats.flanCode.parse(text, path: "(entry #1)")' Enter \
+  'const theirs = vats.make(ast).init()' Enter \
+  'theirs()' Enter 'mine()' Enter Ctrl-D
+> const text = "\n\n=> fn () => [1][@x]"; fn mine() => [1][@y]
+> const ast = dataFormats.flanCode.parse(text, path: "(entry #1)")
+> const theirs = vats.make(ast).init()
+> theirs()
+(entry #1)@14+7: Index must be an `Int`; got a value of class `Symbol`.
+> mine()
+(entry #1):1:54-60: Index must be an `Int`; got a value of class `Symbol`.
+>
+--
+
 # An entry whose error ends the run leaves a class's variable as it was. An
 # assignment which came too early is such an error, and is one however often it is
 # tried.

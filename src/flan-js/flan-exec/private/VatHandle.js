@@ -487,7 +487,8 @@ export class VatHandle {
     const { name, facts } = ending;
     const stack  = Frames.captureInBuiltIn();
     const cause  = new FabricError(SystemIotas.INTERNAL.makeIota(),
-      ErrorValues.problemValueOf(name, facts), null, ending.stack ?? []);
+      ErrorValues.problemValueOf(name, facts), null, ending.stack ?? [],
+      this.#side.iotaFactory);
     const reason = ProblemCatalog.messageOf(name, facts) ?? name;
 
     return new FabricError(SystemIotas.INTERNAL.makeIota(),
