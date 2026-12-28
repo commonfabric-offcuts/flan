@@ -197,7 +197,7 @@ export class FabricFloat extends BaseFabricValue {
    * intrinsics object's `infix as`): given the class `Int`, this value as an
    * `int`, exactly, so only a finite, integral value converts (a lossy
    * conversion is spelled out, as `x.round() as Int`); and given
-   * anything else, `void`, which is no answer (the coercion goes on to the
+   * anything else, `void`, which is not an answer (the coercion goes on to the
    * target's side).
    *
    * @param {BaseFabricValue} cls What to convert to.

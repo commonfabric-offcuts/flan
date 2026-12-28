@@ -23,7 +23,7 @@ $ fvi --no-read --load-from=calls.flan --write-format=compact
 --
 
 #
-# A helper function is no method.
+# A helper function is not a method.
 #
 
 $ flan --eval 'class C { unused fn h() => 1 }; => new C().h()'

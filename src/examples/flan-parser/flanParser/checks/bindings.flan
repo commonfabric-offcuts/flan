@@ -253,7 +253,7 @@ export fn checkBindings(program :: Pickle) :: void {
     const shared  = sharedOf(item)
     const outer   = item[@scope]
     const isTop   = item[@isTop] ?? false
-    // A helper function's name in its own code is no use of it.
+    // A helper function's name in its own code does not count as a use of it.
     const scope   = (((item[@isMember] ?? false) && !item[@isHelper]?)
       ? outer
       : { ...outer, (payload[@name] ?? ANONYMOUS_NAME): true })

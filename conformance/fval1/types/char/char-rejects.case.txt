@@ -133,7 +133,7 @@ stderr:
 exit 1
 
 #
-# A number which is no code point.
+# A number which is not a code point.
 #
 
 reject-12.fval:
@@ -181,7 +181,7 @@ stderr:
 exit 1
 
 #
-# What is no string, symbol, or `int`, or is not just one.
+# Something other than one string, symbol, or `int`.
 #
 
 reject-16.fval:
@@ -421,7 +421,7 @@ stderr:
 exit 1
 
 #
-# A `char` is no record key, and no symbol's string.
+# A `char` can't be a record key, or the string of a symbol.
 #
 
 reject-37.fval:

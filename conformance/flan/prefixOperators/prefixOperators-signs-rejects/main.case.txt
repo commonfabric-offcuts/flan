@@ -115,7 +115,7 @@ exit 2
 
 #
 # A prefix operator's form directly before a `??` needs parentheses; a
-# literal with a sign is no operator's form.
+# literal with a sign is not an operator's form.
 #
 
 $ fvi --no-read -- '-it ?? 1'
@@ -337,7 +337,7 @@ stderr:
 exit 1
 
 #
-# The data formats: a sign apart from a number is no token of FVAL1.
+# The data formats: a sign apart from a number is not a token of FVAL1.
 #
 
 $ fvi < operator.fval

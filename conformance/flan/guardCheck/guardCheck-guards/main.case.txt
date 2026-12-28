@@ -84,7 +84,7 @@ Asked of 20.
 --
 
 #
-# What is no guard has no `.assertAccepts()`.
+# Something which is not a guard has no `.assertAccepts()`.
 #
 
 $ flan --eval 'const G = 1; => 2 :: G'

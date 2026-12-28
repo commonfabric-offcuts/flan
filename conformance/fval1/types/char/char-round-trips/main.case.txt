@@ -11,7 +11,7 @@ $ fvi --write-format=compact < chars.fval
 -- < chars.fval
 
 #
-# Inside other values, a `char` is no level of its own.
+# Inside other values, a `char` does not count as a level of its own.
 #
 
 $ fvi --write-format=compact < indented.fval

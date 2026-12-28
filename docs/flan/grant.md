@@ -47,10 +47,10 @@ program is, so what the program declares hides an entry of the same name.
   name](./expressions.md#expressions). An entry whose key is not a free name of
   the program is allowed, and the program cannot reach its value.
 
-There is no other way to reach what a vat is granted: it is in no import source
-(there is no `cap:`), and no import gives a capability. A vat's exit breaker is
-not granted, and neither is a way to make an `iota`: every vat has its own of
-both, in its intrinsics,
+There is no other way to reach what a vat is granted: it is not in any import
+source (there is no `cap:`), and no import gives a capability. A vat's exit
+breaker is not granted, and neither is a way to make an `iota`: every vat has
+its own of both, in its intrinsics,
 [`intrinsics.exit`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit),
 which ends that vat, and
 [`intrinsics.iota()`](../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota).
@@ -181,13 +181,13 @@ Each is data, written and hashed as any value of its type is.
 variables of the process, which are bytes:
 
 * Each argument, and each variable's name and value, is decoded as UTF-8. Bytes
-  which are not well-formed UTF-8 are no error there, unlike in text read from
-  a file or stdin: each maximal subpart of an ill-formed sequence becomes one
-  `U+FFFD` (the replacement character), as the Unicode Standard recommends (see
-  the [references](#references)). So the byte `ff`, which begins no character,
-  is one `U+FFFD`, and so is `e2 82`, a character's encoding cut short; `c0 80`,
-  an overlong form, and `ed a0 80`, which would encode a surrogate, are one for
-  each of their bytes.
+  which are not well-formed UTF-8 are not an error there, unlike in text read
+  from a file or stdin: each maximal subpart of an ill-formed sequence becomes
+  one `U+FFFD` (the replacement character), as the Unicode Standard recommends
+  (see the [references](#references)). So the byte `ff`, which begins no
+  character, is one `U+FFFD`, and so is `e2 82`, a character's encoding cut
+  short; `c0 80`, an overlong form, and `ed a0 80`, which would encode a
+  surrogate, are one for each of their bytes.
 * What `fvi` and `flan` read from their arguments, they read from that text: an
   option and its value, a program, an argument which `fvi`'s
   [`--arg-format`](../tools/fvi.md#arguments) parses, and a path, which then

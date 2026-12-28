@@ -517,7 +517,7 @@ from.
   * text: The string.
 * returns: `{ name }` for a standard color, `{ index }` for an `xterm<N>`
   index, or `{ rgb }` (an array of the three components) for an RGB value;
-  or an empty record if the string is none of those.
+  or an empty record if the string is not any of those.
 ---
 fn colorOf(text :: String) :: Record {
   if (NAMES.locate(text)?) {

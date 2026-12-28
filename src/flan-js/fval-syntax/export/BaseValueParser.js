@@ -246,8 +246,8 @@ export class BaseValueParser extends BaseParser {
 
   /**
    * Gets the fewest elements and holes which an array's item may add to it, for
-   * an item which is no value: a part or a computed value. This default returns
-   * `1`.
+   * an item which is not a value: a part or a computed value. This default
+   * returns `1`.
    *
    * @param {*} item_unused The item.
    * @returns {number} The fewest.
@@ -1508,8 +1508,8 @@ export class BaseValueParser extends BaseParser {
    * Parses the rest of a digits form, `#<base>[<content>]`, after its base,
    * `0x` (hex) or `base64`: a `blob` value, or a `hash` value if the content
    * begins with a tag and a `:`. Whitespace and comments may come between the
-   * base and the `[`. The form is not a container, and is no level of
-   * nesting.
+   * base and the `[`. The form is not a container, and does not count as a
+   * level of nesting.
    *
    * Telling a hash from bytes takes no more lookahead than one token, and
    * reads no text twice: the content's first token is read by the base's
@@ -1578,7 +1578,8 @@ export class BaseValueParser extends BaseParser {
    * its `#` and the word: the `(` (after any whitespace and comments), what the
    * grammar admits after that (see {@link #_impl_parseSecond}) or, in a grammar
    * which admits nothing more, a string or a symbol of one code point or an
-   * `int` which is one; and the `)`. The form is no level of nesting.
+   * `int` which is one; and the `)`. The form does not count as a level of
+   * nesting.
    *
    * @param {Token} hash The `#` token.
    * @returns {FabricChar|object} The value, or the computed value.
@@ -1665,7 +1666,8 @@ export class BaseValueParser extends BaseParser {
    * for what holds a sequence, as a hash holds bytes; a `quant` is just its
    * two parts.) The unit or the tag is read as a pickle's tag is, in a tag's
    * place: the concrete grammar checks it ({@link #_impl_checkTag}), or reads
-   * the part in its place if it admits one. The form is no level of nesting.
+   * the part in its place if it admits one. The form does not count as a level
+   * of nesting.
    *
    * @param {Token} hash The `#` token.
    * @param {string} type The type: `quant` or `hash`.

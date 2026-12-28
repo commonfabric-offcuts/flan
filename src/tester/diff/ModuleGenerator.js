@@ -130,7 +130,7 @@ export class ModuleGenerator extends BaseGenerator {
     Object.freeze([['.flan', 'flanCode'], ['.fval1', 'flanAst']]);
 
   /**
-   * @type {ReadonlyArray<string>} Texts of files which are no module's AST.
+   * @type {ReadonlyArray<string>} Texts of files which are not a module's AST.
    */
   static #BAD_ASTS = Object.freeze([
     '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] },'

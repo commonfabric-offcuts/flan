@@ -50,7 +50,7 @@ export class FabricForwarder extends FabricObject {
 
   /**
    * @type {?string} The source name of the stream this stands for, or `null`
-   * if it is no input stream.
+   * if it is not an input stream.
    */
   #sourceName;
 

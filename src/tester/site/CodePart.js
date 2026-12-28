@@ -86,8 +86,8 @@ export class CodePart {
   /**
    * Makes the parts of a session at a shell. An entry of an interactive
    * session of `flan` is Flan, and so is the program in single quotes after a
-   * command's `--eval`. The rest of a command is in no language, nor is what a
-   * command writes.
+   * command's `--eval`. The rest of a command is not in any language, and
+   * neither is what a command writes.
    *
    * @param {ReadonlyArray<string>} lines The session's lines.
    * @param {ReadonlyArray<{ at: number, text: string,

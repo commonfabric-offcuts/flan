@@ -227,8 +227,8 @@ export class Project {
 
   /**
    * Gets what is wrong with the `suffixes` of a declaration's record, if
-   * anything: first a key which is no suffix, and then a value which is no
-   * form.
+   * anything: first a key which is not a suffix, and then a value which is not
+   * a form.
    *
    * @param {BaseFabricValue} suffixes The `suffixes`.
    * @returns {?string} The message, or `null` if nothing is wrong.

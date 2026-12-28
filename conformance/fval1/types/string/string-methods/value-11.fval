@@ -8,7 +8,7 @@
 "1\u{20e3}"            // A keycap without its variation selector: two.
 "0\u{fe0f}"            // A digit with emoji presentation, no RGI emoji: one.
 "\u{1f1fa, 1f1f8}"     // A flag: two.
-"\u{1f1fa, 1f1fa}"     // A pair of regional indicators which is no flag: one.
+"\u{1f1fa, 1f1fa}"     // A pair of regional indicators, but not a flag: one.
 "\u{1f1fa}"            // A regional indicator alone: one.
 "\u{1f44d, 1f3fd}"     // An emoji with a skin tone modifier: two.
 "a\u{1f3fb}"           // A letter and a skin tone, a swatch by itself: three.

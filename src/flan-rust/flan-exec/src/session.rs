@@ -132,7 +132,7 @@ pub enum EvalError {
         error: AstError,
     },
     /// Error found while a program's modules are loaded, before anything is
-    /// evaluated. No program can catch it, so it is no catalogued problem.
+    /// evaluated. No program can catch it, so it is not a catalogued problem.
     Load(Box<LoadError>),
     /// Runtime error raised during evaluation.
     Runtime(RuntimeError),

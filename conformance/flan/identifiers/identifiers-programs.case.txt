@@ -125,9 +125,9 @@ $ fvi --no-read --write-format=compact '#quant(a_b: 1).unit; #base64[_: AQ].tag'
 --
 
 #
-# A `#` followed by an identifier is no form Flan has, `_` or not: neither a
-# pickle (its tag is written quoted) nor, when the word only begins with
-# `base64` or `quant`, a `blob`, `hash`, or `quant` value. The `debug` form
+# A `#` followed by an identifier is not a form which Flan has, `_` or not:
+# neither a pickle (its tag is written quoted) nor, when the word only begins
+# with `base64` or `quant`, a `blob`, `hash`, or `quant` value. The `debug` form
 # writes such a tag quoted, and one with a prefix as it is.
 #
 

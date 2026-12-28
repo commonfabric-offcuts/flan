@@ -12,7 +12,7 @@ fn show(tty, facts) :: void {
 show({ width: 60 }, { columns: 200, isTerminal: true })
 show({ width: 60 }, { isTerminal: false })
 
-// No limit given is no limit, on a terminal too.
+// `@none` means no limit, on a terminal too.
 show({ width: @none }, { columns: 80, isTerminal: true })
 
 // A terminal's column count, in range.

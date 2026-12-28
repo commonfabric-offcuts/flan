@@ -17,7 +17,7 @@ import { FabricUserClass, FabricUserObject } from '@this/data-model';
  * `MethodCaller` calls on `this` itself, and `super(<args>)` is the
  * superclass's construction, which `SuperTargetExec`'s caller handles.)
  *
- * It is no value of a program's: one is made for each call on `super`, as
+ * It is not a value of a program's: one is made for each call on `super`, as
  * its receiver, and is gone once the call is made.
  */
 export class SuperReceiver {

@@ -53,7 +53,7 @@ export class StyleDemo {
    *
    * @param {DocNode} block The block.
    * @returns {?string} The demo's path, relative to the project directory, or
-   *   `null` if it is no demo.
+   *   `null` if it is not a demo.
    */
   static pathOf(block) {
     const [link, ...rest] = block.children;

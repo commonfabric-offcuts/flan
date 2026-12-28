@@ -127,7 +127,7 @@ would catch it at the first. And where the prints come to less than that, and no
 read or write to `stderr` follows them, the program catches nothing: the failure
 is found as the run ends, and reported with no location, with status 1.
 
-A write which finds the reader gone (the host's `EPIPE`) is no shortfall: it
+A write which finds the reader gone (the host's `EPIPE`) is not a shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call
 found it.
 

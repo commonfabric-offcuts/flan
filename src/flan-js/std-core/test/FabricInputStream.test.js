@@ -306,7 +306,7 @@ const streamOfText = (text, chunk = Infinity) =>
 /**
  * Reads a value from a stream, as a data format's `read()` does, with options
  * written as FVAL1, and gives it as compact FVAL1. The options' key `format`
- * (a symbol), which is no read option, names the data format (FVAL1 with
+ * (a symbol), which is not a read option, names the data format (FVAL1 with
  * none), and is taken out of the options the format's `read()` gets.
  *
  * @param {FabricInputStream} stream The stream.

@@ -13,7 +13,7 @@ show({ color: @ansi16 }, { isTerminal: false })
 show({ color: @xterm256 }, { isTerminal: true })
 show({ color: @rgb }, { isTerminal: false })
 
-// `@none` is no color, whatever the facts.
+// `@none` means no color, whatever the facts.
 show({ color: @none }, { env: { COLORTERM: "truecolor" }, isTerminal: true })
 
 // `@auto` (or absent), not a terminal or treated as not one: no color.

@@ -41,7 +41,7 @@ export class CliTool {
    * Reports an error whose message begins with its location (a syntax error
    * in a program or in an argument's value, or a variable the program does
    * not bind) with the status a usage error has, but without the tool's
-   * name before it and without the pointer to `--help`, which is no help
+   * name before it and without the pointer to `--help`, which does not help
    * with it.
    *
    * @param {object} io The I/O environment.

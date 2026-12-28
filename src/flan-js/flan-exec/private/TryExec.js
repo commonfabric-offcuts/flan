@@ -13,7 +13,7 @@ import { ErrorValues } from '#p/ErrorValues';
  * becomes one here) and there is a handler, to evaluate the handler with the
  * error stored in the catch slot, if any; and on every way out, to evaluate the
  * `finally` expression, if any, and discard its value. Anything else thrown (a
- * breaker's signal, an error which is no `Error`) passes through.
+ * breaker's signal, an error which is not an `Error`) passes through.
  *
  * A breaking value (see `BreakSignal`) which the body or the handler gives
  * is what the `try` produces, the `finally` expression evaluated first. One

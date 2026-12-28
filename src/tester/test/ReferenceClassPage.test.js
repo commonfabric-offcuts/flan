@@ -136,7 +136,7 @@ test('a class whose doc has sections has them before its methods', () => {
 describe('what a class\'s page begins with', () => {
   const startOf = (facts) => pageOf(classOf('C', [], facts));
 
-  test('is no import for a class of the prelude', () => {
+  test('is not an import for a class of the prelude', () => {
     const html = startOf({ isInPrelude: true });
 
     expect(html).toContain('. Included in the '

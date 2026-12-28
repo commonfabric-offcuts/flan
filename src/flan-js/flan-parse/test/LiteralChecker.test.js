@@ -70,7 +70,7 @@ describe('a literal form whose literal parts are valid', () => {
     '[...#0x[01]]', '{ a: 1, ("a"): 2 }', '{ a: ?void }',
     '{ ...[{ key: @a, value: 1 }] }', 'f(...[1])',
     '[block k {}]', '`$quote{1}`'
-  ])('is no syntax error: `%s`', (text) => {
+  ])('is not a syntax error: `%s`', (text) => {
     expect(() => parse(text)).not.toThrow();
   });
 });

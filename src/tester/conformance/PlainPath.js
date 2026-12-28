@@ -45,7 +45,7 @@ export class PlainPath {
    * @param {string} path The path.
    * @returns {string} The path. One which leads out of the current directory,
    * or
-   *   is absolute, stays as it is, since it is no file's.
+   *   is absolute, stays as it is, since it is not a file's.
    */
   static of(path) {
     /** @type {Array<string>} */

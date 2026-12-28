@@ -31,7 +31,7 @@ $ fvi --no-read --write-format=compact 'fn f(...: r) => r; f(); f(a: 1); fn g(x,
 #
 # A keyword spread gives a record's entries as keyword arguments. It may come
 # anywhere among the keyword arguments, and a keyword given more than once
-# that way is no error: a later one replaces an earlier one, as in a record
+# that way is not an error: a later one replaces an earlier one, as in a record
 # literal.
 #
 

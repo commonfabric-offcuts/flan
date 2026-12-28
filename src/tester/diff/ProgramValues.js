@@ -30,8 +30,8 @@ export class ProgramValues {
   static CLASS_NAMES = Object.freeze(Object.keys(ProgramValues.BY_CLASS));
 
   /**
-   * @type {ReadonlyArray<string>} Every value, and some which are of no class
-   * above.
+   * @type {ReadonlyArray<string>} Every value, and some which are not of any
+   * class above.
    */
   static ALL = Object.freeze([
     ...Object.values(ProgramValues.BY_CLASS).flat(),

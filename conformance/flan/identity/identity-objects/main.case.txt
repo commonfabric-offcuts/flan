@@ -21,7 +21,7 @@ true
 #
 # The name is the `iota`'s: each built-in object's `iota` has one, and an `iota`
 # that `intrinsics.iota()` makes has none, for which `.name` produces `void`. A
-# name says what an `iota` is of and is no part of its identity: the sequence
+# name says what an `iota` is of and is not part of its identity: the sequence
 # number is as it would be, and the count is not affected.
 #
 

@@ -1,4 +1,4 @@
-// Nor has it one after a `=>`.
+// It can't have one after a `=>` either.
 
 class A {
   constructor(x) {

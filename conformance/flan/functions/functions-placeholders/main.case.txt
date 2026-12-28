@@ -4,7 +4,7 @@
 # marked `unused`. Its forms: `-` (any number of times), `?-`, `...-`,
 # `k: -`, `k: ?-`, and `...: -` (or `...:-`); in any function, a method and
 # a constructor included. A placeholder is never `unused`;
-# `-` is no call argument, no catch name, and no shorthand keyword argument.
+# `-` can't be a call argument, a catch name, or a shorthand keyword argument.
 #
 # Style departure: a function is bound with `const` (`const f = fn ...`)
 # where a function expression is what a case shows, rather than written as a

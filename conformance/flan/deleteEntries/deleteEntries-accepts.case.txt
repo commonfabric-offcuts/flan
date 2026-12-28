@@ -125,7 +125,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# `void` is no `delete`: an optional entry whose operand produces `void`,
+# `void` is not a `delete`: an optional entry whose operand produces `void`,
 # `?void` included, adds nothing and removes nothing, and `void` may begin a
 # larger expression.
 #

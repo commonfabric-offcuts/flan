@@ -284,8 +284,8 @@ usage error in either of these cases:
   writes, are colored and have an unlimited width, as where they do not go to a
   terminal and no width is given.
 
-It is no error for what a program prints to its streams. A value printed there
-at an unlimited width is printed without the border.
+It is not an error for what a program prints to its streams. A value printed
+there at an unlimited width is printed without the border.
 
 ## References
 

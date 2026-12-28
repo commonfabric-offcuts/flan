@@ -312,7 +312,7 @@ export class LanguageParser extends LanguageValueParser {
    * expression it begins (an `if`, a `block`, a `while`, a `fn`, a `break`, a
    * `continue`, a `return`, a `throw`, or a `try`) parsed where it stands bare
    * (not in parentheses), with the token of its first word, already read.
-   * Such a form is no operand: nothing may follow it in the expression, and
+   * Such a form is not an operand: nothing may follow it in the expression, and
    * no operator may take it as an operand, but in parentheses (see
    * {@link #parseOperand}). The token is kept rather than its word and
    * location, which an error works out from it only when one is made (see
@@ -1404,8 +1404,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an optional element, after its `?`, as a spread entry of the
-   * array of its operand's value or of none (see {@link #optArrayOf});
-   * and otherwise a spread entry as the base class does.
+   * array which holds its operand's value or is empty (see {@link
+   * #optArrayOf}); and otherwise a spread entry as the base class does.
    *
    * @override
    * @param {Token} token The token.
@@ -1590,7 +1590,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?Token} docToken The doc comment before it, or `null` for none.
    * @returns {FlanStatement} The statement.
    * @throws {FlanSyntaxError} Thrown if there is a doc comment and the
-   *   statement is no function statement.
+   *   statement is not a function statement.
    */
   #documented(statement, docToken) {
     if (docToken === null) {
@@ -1683,7 +1683,7 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Token} docToken The doc comment, just read.
    * @returns {Token} The statement's first token.
-   * @throws {FlanSyntaxError} Thrown if what follows it is nothing a doc
+   * @throws {FlanSyntaxError} Thrown if what follows it is not something a doc
    *   comment documents: another doc comment.
    */
   #nextAfterDoc(docToken) {
@@ -1880,7 +1880,7 @@ export class LanguageParser extends LanguageValueParser {
    * <scheme>:<path>`, through its source, as {@link #parseImportRest} parses
    * an import of names. The namespace's name is declared, from the
    * statement after the import on, as a namespace: a reference to it is
-   * `<namespace>.<name>`, and the name alone is no value (see {@link
+   * `<namespace>.<name>`, and the name alone is not a value (see {@link
    * #namespaceRefOf}). The import's bindings are those its references make,
    * which it gets once the whole program is parsed (see {@link
    * #importsWithRefs}).
@@ -1936,7 +1936,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {VarRef} The reference.
    */
   #referenceOf(name, position, token, isShorthand = false) {
-    // Most names are no namespace's, which one lookup tells, before the
+    // Most names are not a namespace's, which one lookup tells, before the
     // walk of the scopes which tells whether a nearer declaration hides one.
     if (!this.#namespaces.has(name)
         || (this.#declarationOf(name)
@@ -2267,7 +2267,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {FlanStatement} statement The statement.
    * @param {Token} marked The word `unused`.
    * @returns {FlanStatement} The statement, marked.
-   * @throws {FlanSyntaxError} Thrown if the statement is no definition.
+   * @throws {FlanSyntaxError} Thrown if the statement is not a definition.
    */
   #markedUnused(statement, marked) {
     if (statement.kind === 'varDef') {
@@ -2893,7 +2893,7 @@ export class LanguageParser extends LanguageValueParser {
    * parentheses, as {@link #BINARY_OPERATORS} marks them (see
    * {@link #isConjunct}).
    *
-   * A prefix operator's form is in no cluster, and may be an operand of a
+   * A prefix operator's form is not in any cluster, and may be an operand of a
    * comparison without parentheses. Before a `??`, though, it must be in
    * parentheses: `!a ?? b` would be `(!a) ?? b`, whose alternative is never
    * used (the form produces a value or fails), where `!(a ?? b)` is what was
@@ -2974,7 +2974,7 @@ export class LanguageParser extends LanguageValueParser {
    * Checks that an operand which is the left operand of a comparison or of
    * `as` is not a prefix operator's form without parentheses (`!a == b`,
    * `-x as Int`), which is a mixing of the two operators, as with `??`. A
-   * presence test (`a? == b`) is no prefix operator, and stands.
+   * presence test (`a? == b`) is not a prefix operator, and stands.
    *
    * @param {ParsedExpression & { operator: ?string }} operand The left
    *   operand, with the operator after it.
@@ -3350,8 +3350,8 @@ export class LanguageParser extends LanguageValueParser {
    * `else` part is a whole expression too, so that conditionals join from
    * the right (`a ? b : c ? d : e` is `a ? b : (c ? d : e)`). As an operand
    * of an operator, a conditional goes in parentheses. A keyword form (an
-   * `if`, say) is none of its three parts except in parentheses, as it is
-   * no operator's operand. The node's span covers all three parts.
+   * `if`, say) can't be any of its three parts except in parentheses, as it
+   * can't be an operator's operand. The node's span covers all three parts.
    *
    * @param {ParsedExpression} test The expression read so far.
    * @param {boolean} inList Whether the expression is one of a list.
@@ -3765,7 +3765,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} commaEnds Whether a `,` ends the expression too, for an
    *   expression after `=>`.
    * @param {boolean} [bindsName] Whether a named function's name is bound in
-   *   its body (`true`, the default): not a method's, whose name is no
+   *   its body (`true`, the default): not a method's, whose name is not a
    *   variable.
    * @param {?{ name: string, token: Token }} [memberName] A public method's
    *   name, already read (see {@link #memberNameFrom}), with its token; or
@@ -4597,7 +4597,7 @@ export class LanguageParser extends LanguageValueParser {
         inits([], body, varSpan ?? classSpan), classSpan, null, true);
     }
 
-    // A member class's slot is no argument's to assign.
+    // An argument can't assign a member class's slot.
     const ivars      = new Map(vars.filter((v) => !v.memberClass)
       .map((v) => [v.name, v]));
     const initByName = new Map(varInit.map((st) => [st.name, st]));
@@ -6019,8 +6019,8 @@ export class LanguageParser extends LanguageValueParser {
       } else {
         const catchName = /** @type {string} */ (catchArg.name);
 
-        // The catch name is in scope in the handler (and is no variable an
-        // assignment may change).
+        // The catch name is in scope in the handler (and is not a variable
+        // which an assignment may change).
         this.#outerScopes.push(this.#declared);
         this.#declared = new Map(
           [[catchName, LanguageParser.#CATCH_DECLARATION]]);
@@ -6329,8 +6329,8 @@ export class LanguageParser extends LanguageValueParser {
         } else if (LanguageValueParser.RESERVED_WORDS.includes(token.text)
             || Intrinsics.WORD_OPERATORS.includes(token.text)) {
           // A word the value syntax reads (`true` and the rest), or one of
-          // the operators written as words (`as`, `instanceof`), which are no
-          // operand.
+          // the operators written as words (`as`, `instanceof`), which are not
+          // operands.
           break;
         }
 
@@ -6907,8 +6907,8 @@ export class LanguageParser extends LanguageValueParser {
    * spread's operand, if the arguments are just that spread, and otherwise the
    * expression an array literal with the same items desugars to (see
    * `_prot_arrayNodeOf()`), with the argument list's span. An optional argument
-   * is, as an item, the spread of an array of its operand's value, or of none
-   * (see {@link #optArrayOf}).
+   * is, as an item, the spread of an array which holds its operand's value or
+   * is empty (see {@link #optArrayOf}).
    *
    * @param {Array<FlanExpression|SpreadItem|OptItem>} args The
    *   arguments.
@@ -7268,9 +7268,9 @@ export class LanguageParser extends LanguageValueParser {
    * operators, `instanceof` among them; the boolean operators `&&` and `||`,
    * which make `If`s; the arithmetic operators; the bitwise operators; the
    * coercion operator `as` alone; and the `::` of a guard check alone, which is
-   * no operator, but is read as one. Each comparison, arithmetic, bitwise, and
-   * coercion operator is defined as a call of the intrinsics object's method
-   * named `infix ` and then the operator.
+   * not an operator, but is read as one. Each comparison, arithmetic, bitwise,
+   * and coercion operator is defined as a call of the intrinsics object's
+   * method named `infix ` and then the operator.
    */
   static #BINARY_OPERATORS = new Map([
     [VoidWrangler.OPERATOR, { cluster: 'voidWrangler', methodName: null }],
@@ -7627,7 +7627,7 @@ export class LanguageParser extends LanguageValueParser {
    *   `null` for nothing.
    * @param {Token} first The assignment's first token.
    * @param {?Token} mark The `?` after its `=`, or `null` for none.
-   * @throws {FlanSyntaxError} Thrown if the name is no variable's, or if the
+   * @throws {FlanSyntaxError} Thrown if the name is not a variable's, or if the
    *   assignment is of what may be `void` and the variable may not hold it.
    */
   static #checkAssignable(text, kind, first, mark) {
@@ -7718,9 +7718,9 @@ export class LanguageParser extends LanguageValueParser {
    * name), ends the form with `void`: the end (of the text, or a line
    * break which ends a statement), one of {@link #VALUE_ENDERS}, or what
    * can only follow an operand (a `.`, or a binary operator which is not
-   * also a prefix operator), so that the form's being no operand is the
-   * error there. (A `?` there begins a value marked with `?`; see
-   * {@link #breakValueAfter}.)
+   * also a prefix operator), so that the error there is that the form is not an
+   * operand. (A `?` there begins a value marked with `?`; see {@link
+   * #breakValueAfter}.)
    *
    * @param {Token} token The token.
    * @returns {boolean} `true` iff so.

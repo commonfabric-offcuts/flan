@@ -1,7 +1,7 @@
 #
 # Every name a program binds must be read somewhere in its scope, unless
 # its definition is marked `unused`; and a definition so marked must not
-# be read. An assignment is no read. Each kind of binding, unused:
+# be read. An assignment is not a read. Each kind of binding, unused:
 #
 
 $ flan --eval 'const a = 1; => 2'
@@ -170,7 +170,7 @@ stderr:
 exit 1
 
 #
-# Marked `unused`, each is no error: the mark comes first, before the
+# Marked `unused`, none of them is an error: the mark comes first, before the
 # definition, a declared argument of any form, a catch name, or a class's
 # member.
 #
@@ -200,7 +200,7 @@ $ flan --eval "$(cat markedMembers.flan)"
 
 #
 # A class's static variable or static helper function is read through
-# `class.<name>` too; a method is no binding, and a top-level program's
+# `class.<name>` too; a method is not a binding, and a top-level program's
 # `it` is its run's.
 #
 

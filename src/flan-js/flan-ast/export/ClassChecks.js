@@ -66,9 +66,9 @@ import { VarRef } from '#x/VarRef';
  * checks of a class's text, and the AST reader of a class given as data,
  * through one place. In brief:
  *
- * * A method's name is no instance variable's, no other method's, and none
- *   of the methods every object has; a helper function's is no instance
- *   variable's.
+ * * A method's name can't be that of an instance variable, another method, or
+ *   one of the methods every object has; a helper function's can't be that of
+ *   an instance variable.
  * * A method named for a getter (`get <name>`) declares no arguments; one
  *   named for an operator (`op <operator>`) is one of the operators a class
  *   may define for its objects, declaring the arguments that operator passes
@@ -93,12 +93,11 @@ import { VarRef } from '#x/VarRef';
  *   `=>`, and a `return` in it has nothing after it.
  * * Nothing outside the constructor assigns a `const` instance variable, the
  *   own code of a member class included, though the constructor has it in it.
- * * A static method's name is no static variable's, no static helper
- *   function's, no other static method's, and none of the methods every
- *   class has; the static methods
- *   named for getters and operators follow the same rules as an object's,
- *   but for `op as from`, which a class may define (and which takes one
- *   argument).
+ * * A static method's name can't be that of a static variable, a static helper
+ *   function, another static method, or one of the methods every class has; the
+ *   static methods named for getters and operators follow the same rules as an
+ *   object's, but for `op as from`, which a class may define (and which takes
+ *   one argument).
  * * Every static variable is assigned exactly once by the class's static
  *   constructor (its static variables' initializers and its static member
  *   classes' making, in the order of the class's text, followed by its static

@@ -75,7 +75,7 @@ show([1, "two", [3]], [4, 5], [0])
 show("añ🎉", "de", "-")
 show(#0x[010203], #0x[0405], #0x[00])
 
-// A hole is no element to append, and is one of what `concat` takes.
+// A hole can't be appended, and is one of what `concat` takes.
 const holed = [1, hole, 3]
 
 stdout.printStr(`${[rotated(holed, 1), joinedWith([hole], [holed, holed])]}\n`)

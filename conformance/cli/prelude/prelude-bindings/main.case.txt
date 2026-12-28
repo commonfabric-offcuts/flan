@@ -6,9 +6,9 @@
 # name. Being imports, their names may not be declared or imported again, and
 # those the program uses are in its AST. A program from a file, or given as
 # an AST, has none (only the universal prelude, which every program has: see
-# `prelude-universal`). What its vat grants (`stdout` and the rest) is no
-# prelude: every program uses those names free, from a command line, a file,
-# or an AST alike.
+# `prelude-universal`). What its vat grants (`stdout` and the rest) is not part
+# of a prelude: every program uses those names free, from a command line, a
+# file, or an AST alike.
 #
 
 #
@@ -74,7 +74,7 @@ $ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@lo
 --
 
 #
-# A namespace is no value: its name is written only before a `.` and the
+# A namespace is not a value: its name is written only before a `.` and the
 # name of one of its bindings, which must be one its source has.
 #
 $ fvi --no-read 'dataFormats'
@@ -110,7 +110,7 @@ exit 2
 
 #
 # The prelude's names are the program's imports: declaring or importing one
-# of them again is an error, as it is for any import. (A granted name is no
+# of them again is an error, as it is for any import. (A granted name is not an
 # import: a program may declare it itself, and then it is the program's.)
 #
 $ fvi --no-read 'const stdout = 1; stdout'

@@ -516,7 +516,8 @@ export class FabricBlob extends BaseFabricValue {
   /**
    * The method `op as`, a blob's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the blob as an `array` of its bytes, each
-   * an `int`, as `[i]` and `forEach` give them. Any other target is no answer.
+   * an `int`, as `[i]` and `forEach` give them. For any other target, there is
+   * no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.

@@ -128,10 +128,10 @@ A placeholder is not marked `unused` (it binds nothing to be unused) and has no
 entry in its function's [doc comment](./doc-comments.md#arguments-and-result);
 it may still carry an [argument guard](#argument-guards) (`- ::
 Int`, `k: - :: ?String`), checking the value passed without binding it. The
-shorthand `:-` (or `:?-`) is no keyword argument declaration, since it names no
-keyword. `-` is a placeholder only in an argument list a function declares: a
+shorthand `:-` (or `:?-`) is not a keyword argument declaration, since it names
+no keyword. `-` is a placeholder only in an argument list a function declares: a
 `catch`, which binds a name or none (`catch { ... }`), has none, and an
-argument passed in a call (`f(-, x)`) is no placeholder.
+argument passed in a call (`f(-, x)`) is not a placeholder.
 
 The placeholder is how a function expression says that it does not read an
 argument its caller passes it, such as the index or key that `forEach`,
@@ -208,8 +208,8 @@ expression in parentheses produces, a `symbol`, or a `string` naming the
 keyword, as a [record
 literal](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)'s
 computed key does. Since the keyword is known only at run time, a computed
-keyword may give a keyword which another keyword argument gives too, which is no
-error: as with the spreads below, a later one replaces an earlier one.
+keyword may give a keyword which another keyword argument gives too, which is
+not an error: as with the spreads below, a later one replaces an earlier one.
 
 ```console
 $ flan
@@ -228,7 +228,7 @@ Among the keyword arguments, a **keyword spread**, <code>...:
 <i>expression</i></code>, gives the entries of the record the expression
 produces as keyword arguments, each entry's key the keyword. Spreads and the
 other keyword arguments may come in any order, and a keyword given more than
-once that way is no error: as in a [record
+once that way is not an error: as in a [record
 literal](../../src/flan-system/skeletons/core/base/Record.flan), a later one
 replaces an earlier one. A value which is not a record is converted to one by
 [`as`](./operators.md#spreads-and-as), as a record literal's spread is, and one
@@ -523,7 +523,7 @@ produce `void` (see [guards which allow
 `void`](./guards.md#guards-which-allow-void)). Every value which the function
 returns is checked as with a [named result guard](#named-result-guards), by a
 guard which is evaluated at the same time and whose name resolves by the same
-rules; and `void` is not checked, so producing it is no error:
+rules; and `void` is not checked, so producing it is not an error:
 
 * A bare `return` is allowed, and so is a body with no result at all.
 * An `=>` body needs no `?` of its own to produce `void`. The one in the result
@@ -708,7 +708,7 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   of the function -- are not exempt.) Located at the block's `{`.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
-  as a name (a computed keyword is no error), or such an FVAL1
+  as a name (a computed keyword is not an error), or such an FVAL1
   [message](../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax),
   whose arguments are a call's. Located at the second one.
 * ``Cannot mark the placeholder argument `-` `unused`: it binds nothing.``

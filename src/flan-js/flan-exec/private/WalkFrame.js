@@ -136,7 +136,7 @@ export class WalkFrame {
    * parts of anything else.
    *
    * @param {BaseFabricValue} value The value.
-   * @returns {*} What goes through its parts, or `null` if it is no
+   * @returns {*} What goes through its parts, or `null` if it is not a
    *   container.
    */
   static cursorElseNull(value) {

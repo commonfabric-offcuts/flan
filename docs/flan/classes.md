@@ -505,7 +505,7 @@ its static code, itself). It may have any members a class has, an `extends`
 (evaluated as the member class is made), and `final` before it.
 
 Each object has its own member class: two objects' `Inner`s are different
-classes, so an object made by one object's `Inner` is no `instanceof` the
+classes, so an object made by one object's `Inner` is not an instance of the
 other's. Its name is the name it is declared with.
 
 The constructor makes each member class where the text has it, among the
@@ -1025,7 +1025,7 @@ subclass. See [class initialization](./initialization.md#class-initialization).
 lexical: it reaches the class whose body it is written in, never a subclass, and
 reads that class's part of the class the code runs for (in the objects' code,
 the object's class). `this.class` is the object's class. Inside a subclass's
-body, its superclass's name is no class-side reference, and
+body, its superclass's name is not a class-side reference, and
 <code><i>Superclass</i>.<i>x</i></code> is the getter call it is anywhere.
 <code><i>object</i> instanceof <i>class</i></code> is `true` of the object's
 class and every class over it, and a subclass's `.superclass` is its superclass.

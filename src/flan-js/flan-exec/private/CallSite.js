@@ -19,7 +19,7 @@ export class CallSite {
 
   /**
    * @type {?string} The name of the method which is called, or `null` if what
-   * is called is no method (a class's static constructor).
+   * is called is not a method (a class's static constructor).
    */
   #name;
 
@@ -40,7 +40,7 @@ export class CallSite {
    *
    * @param {?FlanSpan} span The span of the call, or `null` for none.
    * @param {?string} [name] The name of the method which is called, or `null`
-   *   (the default) if what is called is no method.
+   *   (the default) if what is called is not a method.
    * @param {ReadonlyArray<RawFrame>} [builtIns] The frames of the built-in
    *   methods which the call is made by; none by default.
    * @param {?CallSite} [written] The site of the call as written, or `null`

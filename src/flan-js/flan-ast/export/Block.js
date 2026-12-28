@@ -42,7 +42,7 @@ import { AstPayload } from '#p/AstPayload';
  *
  * A result written `=> ?<operand>` may produce `void` (`resultOpt`); any other
  * must produce a value, and is a runtime error where it produces `void`. What
- * the block's breaker is given is not its result, and may be no value.
+ * the block's breaker is given is not its result, and need not be a value.
  *
  * As a value, it is the pickle
  * `core.flan.ast.Block@1 { breakerName, vars, funcs, statements, result,
@@ -263,10 +263,10 @@ export class Block extends FabricPickle {
 
   /**
    * Gets the name the syntax binds a breaker to, for the name written after
-   * `block` (or `break`, or `breaker`): `break <name>`, which is no
+   * `block` (or `break`, or `breaker`): `break <name>`, which is not an
    * identifier, so the plain name is not bound. The loop and function forms
-   * bind theirs the same way: `break break`, `break continue`, and `break
-   * return`.
+   * bind theirs the same way: `break break`, `break continue`, and
+   * `break return`.
    *
    * @param {string} name The name as written.
    * @returns {string} The bound name.

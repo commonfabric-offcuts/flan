@@ -127,7 +127,7 @@ An option's description is a record:
 | `short` | Its short name, a one-character `string` for <code>-<i>x</i></code>, neither `-` nor `=`. |
 | `takes` | What it takes, if it takes a value: a `string` naming the value as a message reads it (`"a path"`, in ``` `--out` needs a path.```). An option with no `takes` is a **flag**, which takes none. |
 | `optional` | `true` if its value may be left off, the option then given with no value. Only with `takes`; `false` by default. |
-| `empty` | `true` if an empty value (`--name=`) is a value: otherwise, it is no value. Only with `takes`; `false` by default. |
+| `empty` | `true` if an empty value (`--name=`) is a value: otherwise, it is as if there were none. Only with `takes`; `false` by default. |
 | `choices` | The values it takes, a non-empty array of `string`s: any other is an error. Only with `takes`; any value by default. |
 | `repeat` | What it means for it to be given more than once: `@error` (the default), an error; `@last`, the last value counts; or `@all`, every one counts. |
 | `stops` | `true` if it ends the parsing where it is reached (see [options which stop the parsing](#options-which-stop-the-parsing)); `false` by default. |

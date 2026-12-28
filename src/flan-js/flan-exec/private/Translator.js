@@ -509,8 +509,8 @@ export class Translator {
             span, target);
         }
 
-        // A parse gives a call's message no span, so it is no part for an
-        // error to be located at.
+        // A parse gives a call's message no span, so an error can't be located
+        // at it.
         const partOf = (/** @type {FlanExpression} */ part) =>
           ((message.span === null)
             ? this.#translateExpression(part, inner, scope)
@@ -2148,7 +2148,7 @@ export class Translator {
   /**
    * Translates a block with a breaker. Where the block's result must produce a
    * value, that is checked inside of the breaker: a `break` out of the block
-   * with no value is no result.
+   * with no value does not count as a result.
    *
    * @param {Block} node The block.
    * @param {?FlanSpan} span Its span.

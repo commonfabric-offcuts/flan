@@ -182,8 +182,8 @@ export class BaseFabricValue {
   }
 
   /**
-   * Checks that this value, which is no object, converts to a type which has
-   * no conversions of its own to make, such as `array` or `record`, as the
+   * Checks that this value, which is not an object, converts to a type which
+   * has no conversions of its own to make, such as `array` or `record`, as the
    * coercion operator does it (`x as Array`).
    *
    * @param {string} typeName The type's name.
@@ -1085,7 +1085,7 @@ export class BaseFabricValue {
    * the data types' `op as` methods read a class target.
    *
    * @param {*} cls The class, or any value.
-   * @returns {?string} The type name, or `null` if `cls` is no such class.
+   * @returns {?string} The type name, or `null` if `cls` is not such a class.
    */
   static typeNameOfClassElseNull(cls) {
     return BaseFabricValue.#typeNamesByClass.get(cls) ?? null;

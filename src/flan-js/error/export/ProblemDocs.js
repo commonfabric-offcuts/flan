@@ -335,7 +335,7 @@ export class ProblemDocs {
         doc:
           'A `+` or a `-` of a '
           + '[`char`](../../src/flan-system/skeletons/core/base/Char.flan) and '
-          + 'an `int` whose result would be no code point. _value_ is the '
+          + 'an `int` whose result would not be a code point. _value_ is the '
           + 'number which it would be.'
       }],
 
@@ -1413,9 +1413,9 @@ export class ProblemDocs {
       ['VatInitFailed', {
         doc:
           'What ends a [vat](./vats.md) whose `init()` raised an '
-          + 'error: its initialization did not complete, so it is in no state '
-          + 'to run. The `init()` raises the error itself; later calls of the '
-          + 'vat raise `VatEnded`.'
+          + 'error: its initialization did not complete, so it cannot run. The '
+          + '`init()` raises the error itself; later calls of the vat raise '
+          + '`VatEnded`.'
       }],
 
       ['VatNotEnded', {

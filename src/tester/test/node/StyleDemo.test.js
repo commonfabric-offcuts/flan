@@ -33,7 +33,7 @@ describe('pathOf()', () => {
   test.each`
     what                            | block
     ${'a file not in the manual'}   | ${paragraphOf('src/x.flan')}
-    ${'a file which is no demo'}    | ${paragraphOf('docs/flan/x.md')}
+    ${'a file, not a demo'}         | ${paragraphOf('docs/flan/x.md')}
     ${'a link with an anchor'}      | ${paragraphOf('docs/flan/x.fval', 'y')}
     ${'a paragraph with more in it'} | ${paragraphOf('docs/flan/x.fval', null, [DocNode.text('.')])}
     ${'a page\'s link'}             | ${new DocNode('paragraph', {}, [new DocNode('link', { page: 'x.html', anchor: null }, [])])}

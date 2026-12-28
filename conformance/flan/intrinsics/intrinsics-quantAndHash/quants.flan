@@ -16,7 +16,7 @@ const pairs = [
 
 pairs.map(fn (-, pair) => pair[0] :==: pair[1])
 
-// An `Int` is not a `Float`, nor is one zero the other.
+// An `Int` is not a `Float`, and one zero is not the other.
 intrinsics.quantFrom(@m, 7) :==: #quant(m: 7.0)
 intrinsics.quantFrom(@m, 0.0) :==: #quant(m: -0.0)
 

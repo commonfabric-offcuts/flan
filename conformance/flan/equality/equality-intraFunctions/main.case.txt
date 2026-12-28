@@ -169,8 +169,8 @@ stderr:
 exit 1
 
 #
-# `op !=` is no value's method: only the intrinsics object's `infix !=` is.
-# (The operators which call the two intrinsics are in
+# `op !=` is not a method of any value: only the intrinsics object's `infix !=`
+# is. (The operators which call the two intrinsics are in
 # `equality-intraOperators`.)
 #
 

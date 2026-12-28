@@ -188,8 +188,8 @@ impl Project {
 }
 
 /// Reads the `suffixes` of a declaration's record, or gives the message for what
-/// is wrong with them: first a key which is no suffix, and then a value which is
-/// no form.
+/// is wrong with them: first a key which is not a suffix, and then a value
+/// which is not a form.
 fn suffixes_of(value: &Value) -> Result<Suffixes, String> {
     let what = "A project's `suffixes` must";
     let Value::Record(record) = value else {

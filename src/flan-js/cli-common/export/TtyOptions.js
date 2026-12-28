@@ -60,10 +60,10 @@ export class TtyOptions {
    *
    * @param {{ isTTY: boolean, columns: ?number, env: object }} facts The
    *   facts (see {@link #printOptions}).
-   * @throws {FlanRuntimeError} Thrown if the output is colored, its
-   *   width is no limit, and an override names `border`, which is so only
-   *   where the output is not a terminal and no width is given
-   *   ({@link TtyOptions.fromValue} refuses an override with `border` beside
+   * @throws {FlanRuntimeError} Thrown if the output is colored, its width is
+   *   unlimited, and an override names `border`, which is so only where the
+   *   output is not a terminal and no width is given ({@link
+   *   TtyOptions.fromValue} refuses an override with `border` beside
    *   `width: @none`).
    */
   checkStyling(facts) {
@@ -152,10 +152,10 @@ export class TtyOptions {
    *   reports one; the environment variables; and a function which asks the
    *   terminal for its background color.
    * @returns {FabricRecord} The options record.
-   * @throws {FlanRuntimeError} Thrown if the palette names `border` and
-   *   the width is no limit, which is so only where the output is not a
-   *   terminal and no width is given ({@link TtyOptions.fromValue} refuses an
-   *   override with `border` beside `width: @none`).
+   * @throws {FlanRuntimeError} Thrown if the palette names `border` and the
+   *   width is unlimited, which is so only where the output is not a terminal
+   *   and no width is given ({@link TtyOptions.fromValue} refuses an override
+   *   with `border` beside `width: @none`).
    */
   printOptions(facts) {
     this.checkStyling(facts);

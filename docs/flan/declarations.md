@@ -372,7 +372,7 @@ are reported.
   `<name>`.``, ``Cannot assign to catch name `<name>`.``, ``Cannot assign to
   function `<name>`.``, ``Cannot assign to class `<name>`.``, ``Cannot assign to
   import `<name>`.``, and ``Cannot assign to undeclared variable `<name>`.`` --
-  An [assignment](#let-declarations-and-assignments) to a name which is no
+  An [assignment](#let-declarations-and-assignments) to a name which is not a
   `let`'s variable where the assignment is: a `const`, an argument, a catch
   name, a function's name, a class's name, an [import](./imports.md#imports)'s
   name, or a name which no `let` visible there declares (one never declared, one

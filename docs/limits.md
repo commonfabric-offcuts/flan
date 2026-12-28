@@ -199,16 +199,16 @@ vat cannot observe where an implementation's limits fall (see
   is a level deeper than the literal it is written in where it is an element
   of that one or a record's value, or where it begins one (the `[0]` of
   `[[0].length]`), and where it is a pickle's payload in `[...]` or `{...}`.
-  Any other element or value is an expression, which is no level and does not
-  end the count around it: `[x, [x, …]]` has a level for each of its arrays,
-  as `[0, [0, …]]` does. A literal anywhere inside such an expression
-  (`[([…])]`, `[[0] + […]]`, `[x.f([…])]`), or in a pickle's parenthesized
-  payload (`#T@1([…])`), is counted from its own first level, as one outside
-  every literal is. A message, which in FVAL1 text is a level and its
-  arguments another, is an expression in a program, and so no level. A
-  literal of more than 512 levels is the same syntax error, `Nesting too deep:
-  more than 512 levels.`, located at the token where the level past the limit
-  begins.
+  Any other element or value is an expression, which does not count as a level
+  and does not end the count around it: `[x, [x, …]]` has a level for each of
+  its arrays, as `[0, [0, …]]` does. A literal anywhere inside such an
+  expression (`[([…])]`, `[[0] + […]]`, `[x.f([…])]`), or in a pickle's
+  parenthesized payload (`#T@1([…])`), is counted from its own first level, as
+  one outside every literal is. A message, which in FVAL1 text is a level and
+  its arguments another, is an expression in a program, and so does not count as
+  one. A literal of more than 512 levels is the same syntax error,
+  `Nesting too deep: more than 512 levels.`, located at the token where the
+  level past the limit begins.
 
   Nesting through what the expression grammar reads, inside a literal or outside
   one, is not counted. It is guaranteed to **64 levels**, the limit on Flan

@@ -107,7 +107,7 @@ describe('KeyReader', () => {
     }
   });
 
-  test('takes as typed what is like a reply but is none', () => {
+  test('takes as typed what is like a reply but is not one', () => {
     const long = `]11;${'x'.repeat(60)}`;
 
     expect(keysOf(`\x1b${long}\x07`)).toEqual([['text', long]]);

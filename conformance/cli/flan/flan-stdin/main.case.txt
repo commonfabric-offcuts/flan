@@ -215,7 +215,7 @@ $ flan --eval 'import { RewindableInputStream } from core:base; import { jsonc }
 # `\n`, `\r`, or `\r\n`. With a `-separated` split, an empty input is one
 # empty string, and a final separator ends a final empty string; with a
 # `-terminated` one, each string includes its terminator, and an empty input
-# is no strings.
+# gives no strings.
 #
 
 lines.txt: values
@@ -448,7 +448,7 @@ exit 1
 
 #
 # Argument and keyword checks on `.reader()` and `.readToEnd()`: only
-# `string.reader()` takes a keyword (`split`), and `format` is no option.
+# `string.reader()` takes a keyword (`split`), and `format` is not an option.
 #
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, 1)' < empty.txt

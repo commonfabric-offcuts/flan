@@ -617,7 +617,7 @@ export class VatSides {
    * @param {string} name The method's name.
    * @param {VatSide} from The object's vat.
    * @param {VatSide} to The calling vat.
-   * @returns {*} The error, or `thrown` if it is no such error.
+   * @returns {*} The error, or `thrown` if it is not such an error.
    */
   static #errorOfCall(thrown, origin, name, from, to) {
     if (!VatSides.#isOfCaller(thrown)) {
@@ -690,8 +690,8 @@ export class VatSides {
    * Indicates whether what a call from one vat into another threw is an error
    * of the calling vat's: one which has left none of a program's code in the
    * called one, and which does not end the run. So it is one of a problem (or a
-   * syntax error) which is no `Error` yet, or it is an `Error` which has the
-   * internal `iota` that the system made it with.
+   * syntax error) which is not an `Error` yet, or it is an `Error` which has
+   * the internal `iota` that the system made it with.
    *
    * @param {*} thrown What was thrown.
    * @returns {boolean} Whether it is.

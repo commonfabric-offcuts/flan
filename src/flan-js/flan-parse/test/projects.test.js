@@ -95,7 +95,7 @@ describe('the declaration of a project', () => {
       .toThrow(`1:9: ${problem}`);
   });
 
-  test('is no import, in a prelude', () => {
+  test('is not an import, in a prelude', () => {
     expect(() => FlanParser.parseImports(TEXT))
       .toThrow('1:1: A prelude has import statements only.');
   });

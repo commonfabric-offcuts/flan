@@ -273,7 +273,7 @@ results](../../src/flan-system/skeletons/core/base/Float.flan#exact-results)).
   it is a number's sign or a prefix operator, as before: `1 - -1` is `2`, and
   `[1, -2]` holds `-2`. Two `*` together are the one token `**`. Since `//`
   and `/*` begin comments, a `/` directly
-  followed by `/` or `*` is no operator: `a // b` is `a` and a comment.
+  followed by `/` or `*` is not an operator: `a // b` is `a` and a comment.
 * An arithmetic expression is an expression like any other, wherever an
   expression is.
 * An operand is an argument of a call, so one which [produces
@@ -372,8 +372,7 @@ d`), and so are the other two parts, which makes conditionals join from the
 right: `a ? b : c ? d : e` is `a ? b : (c ? d : e)`, and `a ? b ? c : d : e`
 is `a ? (b ? c : d) : e`. As the operand of an operator, a conditional goes
 in parentheses: `(a ? b : c) + 1`. A [keyword form](./blocks.md#keyword-forms)
-is none
-of its three parts except in parentheses.
+can't be any of its three parts except in parentheses.
 
 `:` begins the tokens of the comparison operators that start with it
 (`:<:`, `:==:`, and the like), and the longest token is read: write a space
@@ -499,7 +498,7 @@ states why. The built-in conversions are:
   and [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan) pages).
 * Between `char` and each of `int`, `string`, and `symbol`: a `char` converts to
   the number of its code point, and to the `string` or the `symbol` of just that
-  code point. An `int` which is no code point, and a `string` or a `symbol`
+  code point. An `int` which is not a code point, and a `string` or a `symbol`
   which is not one code point, do not convert back (see the
   [`char`](../../src/flan-system/skeletons/core/base/Char.flan) page).
 * Between arrays and the types whose elements or entries an array can hold (see
@@ -508,9 +507,9 @@ states why. The built-in conversions are:
 Converting between a number and the text of its digits is not coercion, and `as`
 does not do it.
 
-Nor is checking. `x as Int` converts `x`, and its result may be another value
-than `x`. A [guard check](./guards.md#guard-checks), `x :: Int`, only checks:
-its result is always `x` itself, or an error.
+Checking is not coercion either. `x as Int` converts `x`, and its result may be
+another value than `x`. A [guard check](./guards.md#guard-checks), `x :: Int`,
+only checks: its result is always `x` itself, or an error.
 
 `as` is a cluster of operators of its own (see
 [operator clusters](#operator-clusters)). A chain of `as` joins from the
@@ -519,7 +518,7 @@ any other cluster, `as` needs parentheses, so `x as Int + 1` is a syntax
 error, written `(x as Int) + 1`, as are `x as Boolean && y` and
 `x as Int instanceof Value`, written `(x as Int) instanceof Value`. A [prefix operator](#prefix-operators)'s
 form as its left operand must be in parentheses: `-x as Float` would be
-`(-x) as Float`. The word `as` is reserved, and is no operand.
+`(-x) as Float`. The word `as` is reserved, and is not an operand.
 
 ```console
 $ flan
@@ -631,8 +630,7 @@ of another cluster, `as` among them, it needs parentheses
 (`(x as Int) instanceof Value`). A [prefix operator](#prefix-operators)'s
 form as its left operand must be in parentheses: `!x instanceof C` would be
 `(!x) instanceof C`, a test of a `boolean`, where `!(x instanceof C)` is as
-likely meant. The word `instanceof` is
-reserved, and is no operand.
+likely meant. The word `instanceof` is reserved, and is not an operand.
 
 ```console
 $ flan
@@ -707,7 +705,7 @@ may the binary operators' methods.
   meaning wanted: `!(a == b)` or `(!a) == b`. Beside an arithmetic, bitwise,
   or boolean operator, the form stands as it is (`-a + b`, `~a & b`, `!a &&
   b`), and so it does as a right operand (`a == -b`, `a ?? !b`). A number's
-  sign is no prefix operator (below), so `-1 < 2` is a comparison of `-1`.
+  sign is not a prefix operator (below), so `-1 < 2` is a comparison of `-1`.
 * Prefix operators may be repeated and mixed, each applying to the operand
   after it: `!!a` is `!(!a)`, `!~a` is `!(~a)`, and `-~a` is `-(~a)`.
 * Each operator is one token, and whitespace and comments may stand between
@@ -822,9 +820,9 @@ binary operators of an expression are of one cluster; an expression with
 operators of two is a syntax error, which parentheses resolve. The one
 combination allowed is a comparison as an operand of `&&` or `||`: the
 comparison and boolean operators are one cluster. The
-[conditional operator](#the-conditional-operator) is in no cluster: it binds
-loosest of all, so that each of its three parts may be an expression of any
-cluster's operators, and it is an operand of an operator only in
+[conditional operator](#the-conditional-operator) is not in any cluster: it
+binds loosest of all, so that each of its three parts may be an expression of
+any cluster's operators, and it is an operand of an operator only in
 parentheses. Within a cluster, from the tightest-binding:
 
 | Cluster | Operators, tightest first | Joining |
@@ -835,21 +833,22 @@ parentheses. Within a cluster, from the tightest-binding:
 | comparison and boolean | the comparison operators, `instanceof` among them; then `&&`; then `\|\|` | comparisons do not chain; `&&` and `\|\|` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
-A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is in no
-cluster: it binds tighter than every binary operator, and stands beside any
-of them but `??` (see [prefix operators](#prefix-operators) and
-[the `?` operator](#the--operator)).
+A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is not in any
+cluster: it binds tighter than every binary operator, and stands beside any of
+them but `??` (see [prefix operators](#prefix-operators) and [the `?`
+operator](#the--operator)).
 
 ### Guard checks and operators
 
-The `::` of a [guard check](./guards.md#guard-checks), `x :: Int`, is no
-operator, and it mixes with none, on either side: with a binary operator, a
-prefix operator, a presence test, any of the three parts of a conditional, or
-another `::`, it needs parentheses. `!x :: Boolean` could be read as `(!x) ::
-Boolean` or as `!(x :: Boolean)`, so it is written as one of those. In
+The `::` of a [guard check](./guards.md#guard-checks), `x :: Int`, is not an
+operator, and it does not mix with any, on either side: with a binary operator,
+a prefix operator, a presence test, any of the three parts of a conditional, or
+another `::`, it needs parentheses. `!x :: Boolean` could be read as
+`(!x) :: Boolean` or as `!(x :: Boolean)`, so it is written as one of those. In
 `x :: Int + 1`, what is in doubt is where the guard ends, since a guard may come
-to have [operators of its own](../future-directions/guards-beyond-bare-names.md).
-It is written `(x :: Int) + 1`.
+to have [operators of its
+own](../future-directions/guards-beyond-bare-names.md). It is written
+`(x :: Int) + 1`.
 
 A getter call, a method call, a bracket form, a call, and a `new` can be read in
 only one way before a `::`, and need no parentheses: `a.b(c)[0] :: Int` checks

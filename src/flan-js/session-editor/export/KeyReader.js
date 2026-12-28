@@ -319,7 +319,7 @@ export class KeyReader {
 
   /**
    * @type {RegExp} Matches a whole escape sequence of a key: a control
-   * sequence (but for one with a `?`, which is no key's), an `ESC O` and a
+   * sequence (but for one with a `?`, which is not a key's), an `ESC O` and a
    * character, or an Escape and one other character: a control character which
    * is a key pressed with `Opt`, or any that starts nothing longer.
    */

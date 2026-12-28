@@ -485,7 +485,7 @@ $ fvi --write-format=compact --tty="{ color: @none, \
 --
 
 #
-# A kind given as `null` has no entry: `border: null` is no border, and
+# A kind given as `null` has no entry: `border: null` means no border, and
 # `string: null` leaves strings to `default`.
 #
 

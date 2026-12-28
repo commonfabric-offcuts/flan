@@ -191,7 +191,7 @@ $ flan --eval 'dataFormats.fval1.write(stdout, dataFormats.flanCode.parse(dataFo
 
 #
 # With no `suffixes`, it is as if there were the one, `.flan`, and a file of any
-# other suffix is no matter.
+# other suffix does not matter.
 #
 
 $ bash tree.txt stray stray.flan && flan stray

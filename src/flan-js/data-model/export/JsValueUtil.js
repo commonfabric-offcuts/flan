@@ -92,8 +92,8 @@ export class JsValueUtil {
    *
    * @param {*} value The JS value.
    * @returns {BaseFabricValue} The Fabric value.
-   * @throws {FlanArgError} Thrown if the value, or a value within it, is none
-   *   of those.
+   * @throws {FlanArgError} Thrown if the value, or a value within it, is not
+   *   any of those.
    */
   static toFabric(value) {
     switch (typeof value) {

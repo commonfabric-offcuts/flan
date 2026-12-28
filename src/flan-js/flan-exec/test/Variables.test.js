@@ -100,7 +100,7 @@ describe('Cell', () => {
     expect(textOf(cell.value)).toBe('3');
   });
 
-  test('throws for what is no value', () => {
+  test('throws for what is not a value', () => {
     // @ts-expect-error: a number for a value, on purpose
     expect(() => new Cell(1)).toThrow(FlanArgError);
   });
@@ -133,7 +133,7 @@ describe('Environment and cells', () => {
     expect(env.cellElseNull('c')).toBeNull();
   });
 
-  test('`withCell()` throws for what is no cell', () => {
+  test('`withCell()` throws for what is not a cell', () => {
     // @ts-expect-error: a value for a cell, on purpose
     expect(() => coreVat.globalEnvironment.withCell('x', new FabricInt(1n)))
       .toThrow(FlanArgError);

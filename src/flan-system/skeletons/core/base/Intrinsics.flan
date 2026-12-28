@@ -62,9 +62,9 @@ prelude](../../../../../docs/flan/imports.md#the-universal-prelude)
 binds for every program, directly, with no import. The [import
 source](../../../../../docs/flan/imports.md) `core:intrinsics` holds the
 standard set itself, as `intrinsics`. It is the same in every vat, and the
-`core:` sources' own code is evaluated with it. It is of no vat, so it has
-neither the method `iota` nor the getter `exit`, and a call of either is the
-error for a method or a getter which the object lacks. Its
+`core:` sources' own code is evaluated with it. It does not belong to any vat,
+so it has neither the method `iota` nor the getter `exit`, and a call of either
+is the error for a method or a getter which the object lacks. Its
 [page](../intrinsics.flan) has an example.
 
 Like every object, the intrinsics object has an `iota` (named `intrinsics`,
@@ -269,8 +269,8 @@ export final class Intrinsics extends Object {
   breaker](./Breaker.flan#the-exit-breaker),
   whose `.break()` ends the run of the program. Each vat has its own.
 
-  The object which [`core:intrinsics`](../intrinsics.flan) exports is of no vat,
-  and has no `.exit`.
+  The object which [`core:intrinsics`](../intrinsics.flan) exports does not
+  belong to any vat, and has no `.exit`.
 
   ```console
   $ flan
@@ -997,8 +997,8 @@ export final class Intrinsics extends Object {
   Makes a new [`Iota`](./Iota.flan), which is equal to nothing but itself. It
   takes the next sequence number of the vat, and has no name.
 
-  The object which [`core:intrinsics`](../intrinsics.flan) exports is of no vat,
-  and to call this on it is an error.
+  The object which [`core:intrinsics`](../intrinsics.flan) exports does not
+  belong to any vat, and to call this on it is an error.
 
   ```console
   $ flan

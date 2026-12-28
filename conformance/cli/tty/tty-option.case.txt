@@ -82,7 +82,7 @@ $ fvi --write-format=compact --tty='{ color: @ansi16, width: 50 }' < long.fval \
 --
 
 #
-# `--tty=none` is no color and no layout: what `{ color: @none, width:
+# `--tty=none` means no color and no layout: what `{ color: @none, width:
 # @none }` is.
 #
 

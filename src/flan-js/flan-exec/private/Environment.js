@@ -31,7 +31,7 @@ export class Environment {
 
   /**
    * @type {?IotaFactory} The maker of the `iota`s of the vat this
-   * environment is of, or `null` if it is of none.
+   * environment is of, or `null` if it is not of a vat.
    */
   #iotaFactory;
 
@@ -51,7 +51,7 @@ export class Environment {
    *   bindings, `null` for a name bound to `void`, which this instance takes
    *   ownership of.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
-   *   this environment is of, or `null` (the default) if it is of none.
+   *   this environment is of, or `null` (the default) if it is not of a vat.
    * @param {boolean} [hasCells] Whether any binding may be to a cell
    *   (`false` by default).
    */
@@ -69,7 +69,7 @@ export class Environment {
   /**
    * @returns {?IotaFactory} The maker of the `iota`s of the vat this
    * environment is of (which evaluation uses to make an object, such as an
-   * breaker), or `null` if it is of none. Every environment made from a
+   * breaker), or `null` if it is not of a vat. Every environment made from a
    * vat's global environment is of that vat.
    */
   get iotaFactory() {
@@ -241,7 +241,7 @@ export class Environment {
   /**
    * Makes an environment like this one, with the given name bound to
    * `void` (replacing any existing binding of that name): the name is bound,
-   * so it is no unbound variable, but referring to it produces `void`.
+   * so it is not an unbound variable, but referring to it produces `void`.
    *
    * @param {string} name The name, any string.
    * @returns {Environment} The new environment.
@@ -276,7 +276,7 @@ export class Environment {
    *   a name (any string) and its value, as a `Map` iterates them; a later
    *   binding of a name replaces an earlier one.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
-   *   the environment is of, or `null` (the default) if it is of none.
+   *   the environment is of, or `null` (the default) if it is not of a vat.
    * @returns {Environment} The environment.
    */
   static fromBindings(bindings, iotaFactory = null) {

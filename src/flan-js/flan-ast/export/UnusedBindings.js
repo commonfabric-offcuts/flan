@@ -47,23 +47,22 @@ import { VarRef } from '#x/VarRef';
  * The analysis of bindings which are never used, as the manual's page on
  * declarations describes it (its section "Unused bindings"): every name a
  * program binds must be read somewhere in its scope, unless its definition
- * is marked `unused`, and a definition so marked must not be. An assignment
- * is no read. The bindings which count are the `const` and `let` declarations,
+ * is marked `unused`, and a definition so marked must not be. An assignment is
+ * not a read. The bindings which count are the `const` and `let` declarations,
  * the function and class statements, the declared arguments, the catch names,
  * the imports (a namespace import counts as read through any reference to it,
- * `ns.name`), and a class's private members: its instance and static
- * variables, its member classes, and its helper functions (read by name in
- * its code, or a static one as `class.x` or `C.x`). The rest is no binding
- * of a program's own and does not count: a placeholder argument (`-`),
- * which binds no name; a method, which a message reaches; a function
- * expression's, a helper function's, or a class's own name inside its own
- * code, written in any of those ways, so that a function which only calls
- * itself is unused; a top-level program's arguments, which its run binds; and
- * the universal prelude's `intrinsics`. A module's exported definitions, and a
- * program's top-level function `main` (which its vat calls), are read by
- * definition. A binding the parser makes up in a desugaring (a constructor's
- * renamed argument, say) counts as any other does, and is read by the code made
- * with it.
+ * `ns.name`), and a class's private members: its instance and static variables,
+ * its member classes, and its helper functions (read by name in its code, or a
+ * static one as `class.x` or `C.x`). The rest are not bindings of a program's
+ * own, and do not count: a placeholder argument (`-`), which binds no name; a
+ * method, which a message reaches; a function expression's, a helper
+ * function's, or a class's own name inside its own code, written in any of
+ * those ways, so that a function which only calls itself is unused; a top-level
+ * program's arguments, which its run binds; and the universal prelude's
+ * `intrinsics`. A module's exported definitions, and a program's top-level
+ * function `main` (which its vat calls), are read by definition. A binding the
+ * parser makes up in a desugaring (a constructor's renamed argument, say)
+ * counts as any other does, and is read by the code made with it.
  */
 export class UnusedBindings {
   /**
@@ -83,8 +82,9 @@ export class UnusedBindings {
 
   /**
    * @type {Set<Binding>} The bindings of the static member classes and the
-   * helper functions whose own code the walk is in, where a reference to one is
-   * no use of it, however it is written (`f`, `class.f`, or `C.f`).
+   * helper functions whose own code the walk is in, where a reference to one
+   * does not count as a use of it, however it is written (`f`, `class.f`, or
+   * `C.f`).
    */
   #inCodeOf = new Set();
 
@@ -163,7 +163,7 @@ export class UnusedBindings {
    * Finds the binding a name refers to, if it is one which counts.
    *
    * @param {string} name The name.
-   * @returns {?Binding} The binding, or `null` if it is none which counts
+   * @returns {?Binding} The binding, or `null` if it is not one which counts
    *   (or the name is free).
    */
   #lookup(name) {
@@ -279,7 +279,7 @@ export class UnusedBindings {
       }
 
       case 'varSet': {
-        // An assignment is no read of its variable.
+        // An assignment is not a read of its variable.
         const { expr } = node;
         const binding  = this.#lookup(node.name);
 
@@ -621,7 +621,7 @@ export class UnusedBindings {
     for (const field of ['instanceMethods', 'instanceFuncs', 'staticMethods',
       'staticFuncs']) {
       // A helper function binds no name of its own in its code, where its name
-      // is the class's binding of it. A method's name is no binding.
+      // is the class's binding of it. A method's name is not a binding.
       const isHelper = (field === 'instanceFuncs') || (field === 'staticFuncs');
 
       for (const [i, f] of node[field].entries()) {
@@ -636,11 +636,11 @@ export class UnusedBindings {
   }
 
   /**
-   * Walks code which is a definition's own, in which a reference to it is no
-   * use of it.
+   * Walks code which is a definition's own, in which a reference to it does not
+   * count as a use of it.
    *
    * @param {?Binding} binding The definition's binding, or `null` if the code
-   *   is that of none.
+   *   is not a definition's.
    * @param {() => void} walk Function which walks the code.
    */
   #walkOwnCode(binding, walk) {

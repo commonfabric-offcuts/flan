@@ -4,7 +4,7 @@
 # record's key, and a `quant`'s unit, each one token here, whose `.tag`,
 # `.unit`, or error shows the whole of `a.b`. The token after `#0x`,
 # `#base64`, `#quant`, or a message's `#.`, and the one after a pickle's tag,
-# where its payload begins, are in no tag's place, so that a word there ends
+# where its payload begins, are not in a tag's place, so that a word there ends
 # at its `.`, and each error quotes only `a`, or the `.` after it.
 #
 

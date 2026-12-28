@@ -65,7 +65,7 @@ $ fvi --write-format=compact --append-to=- < values.fval
 #
 # A run that fails leaves the file as written: with `off`, the whole values
 # before the failure; with `on`, the partial text of the value that failed
-# too, with no newline after it, since the file is no terminal.
+# too, with no newline after it, since the file is not a terminal.
 #
 $ fvi --incremental-writes=off --write-format=json:compact --write-to=whole.txt \
   < series.json; status=$?; cat whole.txt; exit $status

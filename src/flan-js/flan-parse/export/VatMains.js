@@ -141,7 +141,7 @@ export class VatMains {
    * Gets the error of a call of a vat's `init` with arguments which its
    * program's init function does not take (see {@link #programOf}), as an
    * error of that call: one about the function itself would be about the
-   * desugaring, which is no part of any program's text.
+   * desugaring, which is not part of any program's text.
    *
    * @param {Program} program The program, not desugared.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
@@ -447,7 +447,7 @@ export class VatMains {
   /**
    * Gets every name a program's AST holds anywhere: every symbol in it, as
    * its node values' payloads hold names as symbols (and some symbols which
-   * are not names, which is no harm here).
+   * are not names, which does no harm here).
    *
    * @param {BaseFabricValue} value The program, or a part of it.
    * @param {Set<string>} [names] The names so far.

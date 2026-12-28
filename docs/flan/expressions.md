@@ -28,12 +28,11 @@ those of the [grammar](./grammar.md#grammar).
   [`const` declarations](./declarations.md#const-declarations)), and the
   words of [classes](./classes.md) (`class`, `final`, `public`, and `this`,
   which in a class's code is the object, and is a syntax error elsewhere),
-  are never variables, and nor
-  are the words the value syntax reserves (`true`, `false`, `null`,
-  `undefined`, `infinity`, `nan`, `void`, `hole`, and `delete`): the first
-  six are literals, and `void` is an expression which produces `void` (the
-  empty [block](./blocks.md#blocks), as `{ void }` is). Where a value is
-  required, the word `void` itself is a [syntax
+  are never variables, and neither are the words the value syntax reserves
+  (`true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole`, and
+  `delete`): the first six are literals, and `void` is an expression which
+  produces `void` (the empty [block](./blocks.md#blocks), as `{ void }` is).
+  Where a value is required, the word `void` itself is a [syntax
   error](./evaluation.md#producing-void), and any other expression which
   produces `void` is a runtime error. `hole` and `delete` are syntax of the
   literals only: an array
@@ -296,8 +295,8 @@ those of the [grammar](./grammar.md#grammar).
   [`pickle`](../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `it [1]`
   and `it[ 1 ]` mean the same as `it[1]`. As with values, a string
-  or a number is a single token, in which whitespace is no separator. So is an
-  unquoted symbol, and a `.` can belong to the token of a symbol:
+  or a number is a single token, in which whitespace is not a separator. So is
+  an unquoted symbol, and a `.` can belong to the token of a symbol:
   `@sym.string` is a single token, not a getter call on a literal.
   Parentheses, `(@sym).string`, set the literal apart from the getter call,
   as the
@@ -590,12 +589,12 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
 * ``Cannot use `<word>` as a name: it is a reserved word.`` -- A
   [reserved word](./grammar.md#reserved-words) where a `name` refers to
-  something rather than declaring it: as a variable, where the word is no form
-  of an expression of its own (`[unused]`, `(unused)`, `1 + export`); as the
-  name of a [shorthand
-  entry](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
-  or of a keyword argument's shorthand (`{ :if }`, `f(:if)`); after `breaker`
-  or a named `break` (`breaker if`); and as the name of a
+  something rather than declaring it: as a variable, where the word is not a
+  form of an expression of its own (`[unused]`, `(unused)`, `1 + export`); as
+  the name of a [shorthand
+  entry](../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax) or
+  of a keyword argument's shorthand (`{ :if }`, `f(:if)`); after `breaker` or a
+  named `break` (`breaker if`); and as the name of a
   [guard](./guards.md#where-a-guard-is-written), wherever it is written
   (`fn f(x :: this)`, `fn f() :: this => 1`, `const x :: this = 1`,
   `x :: this`). Located at the word.

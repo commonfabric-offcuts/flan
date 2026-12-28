@@ -111,7 +111,7 @@ export class StringEscapes {
    * for; `\u{...}` is the code point it holds (any from `0` through
    * `10ffff`, unpaired surrogates included), or the code points, separated
    * by commas with any spaces around them; and a backslash before a line
-   * break (`\n`) is nothing, the line break with it, as at the end of a
+   * break (`\n`) is dropped, and the line break with it, as at the end of a
    * multi-line string's line. Anything else after a backslash, and a
    * backslash which ends the text, are errors. Text with no backslash is
    * itself.

@@ -31,7 +31,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
 export class FabricArray extends BaseFabricValue {
   /**
    * @type {*} The tree of {@link #TREES} which holds the elements and holes. An
-   * empty array's is a piece of none.
+   * empty array's is an empty piece.
    */
   #tree;
 
@@ -741,7 +741,7 @@ export class FabricArray extends BaseFabricValue {
    * through `255`, a byte), or a `record` (every element a record of exactly
    * the two properties `key`, a `symbol`, and `value`, the keys all different).
    * These are exact: an element which does not fit, including a hole, is an
-   * error. Any other target is no answer.
+   * error. For any other target, there is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
@@ -809,7 +809,7 @@ export class FabricArray extends BaseFabricValue {
    *
    * @param {FabricArray} other The other.
    * @param {number} atHole What to give where this array has a hole and the
-   *   other an element, or `0` if that is no difference.
+   *   other an element, or `0` if that is not a difference.
    * @param {(mine: BaseFabricValue, theirs: BaseFabricValue) => number} compare
    *   Function which gives `0` for two elements which are equal, or else how
    *   the first stands to the second.
@@ -1683,7 +1683,7 @@ export class FabricArray extends BaseFabricValue {
 
     /**
      * @type {ReadonlyArray<BaseFabricValue>} The piece of elements we are in,
-     * or one of none if we are at the end of a piece.
+     * or an empty one if we are at the end of a piece.
      */
     #piece = FabricArray.#EMPTY;
 

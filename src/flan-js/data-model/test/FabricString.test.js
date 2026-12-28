@@ -62,7 +62,7 @@ describe('FabricString', () => {
     ${'empty search'}                    | ${'a\u{1f600}b'}           | ${''}           | ${0}    | ${3}
     ${'empty both'}                      | ${''}                      | ${''}           | ${0}    | ${0}
     ${'after pairs'}                     | ${'\u{1f600}x\u{1f600}x'}  | ${'x'}          | ${1}    | ${3}
-    ${'half of a pair is no match'}      | ${'\u{1f600}'}             | ${'\ude00'}     | ${null} | ${null}
+    ${'half a pair, no match'}           | ${'\u{1f600}'}             | ${'\ude00'}     | ${null} | ${null}
     ${'a lone surrogate matches itself'} | ${'x\ud83dx\ud83d'}        | ${'\ud83d'}     | ${1}    | ${3}
     ${'a pair across a lone high'}       | ${'\ud83d\u{1f600}'}       | ${'\u{1f600}'}  | ${1}    | ${1}
     ${'lone surrogates around matches'}  | ${'\udc00b\ud800b\udc00'}  | ${'b'}          | ${1}    | ${3}
@@ -991,7 +991,7 @@ describe('FabricString `split`', () => {
     ${'empty separator'}             | ${'a\u{1f600}b'}         | ${''}         | ${['a', '\u{1f600}', 'b']}
     ${'empty separator, empty'}      | ${''}                     | ${''}         | ${[]}
     ${'lone surrogate, empty sep'}   | ${'a\ud83db'}            | ${''}         | ${['a', '\ud83d', 'b']}
-    ${'half of a pair is no match'}  | ${'x\u{1f600}y'}         | ${'\ude00'}  | ${['x\u{1f600}y']}
+    ${'half a pair, no match'}       | ${'x\u{1f600}y'}         | ${'\ude00'}  | ${['x\u{1f600}y']}
     ${'a lone surrogate splits'}     | ${'a\ud83db'}            | ${'\ud83d'}  | ${['a', 'b']}
     ${'a pair as the separator'}     | ${'a\u{1f600}b'}         | ${'\u{1f600}'} | ${['a', 'b']}
   `('$label', ({ value, sep, pieces }) => {

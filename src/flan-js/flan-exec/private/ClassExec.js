@@ -73,9 +73,9 @@ import { SuperConstruction } from '#p/SuperConstruction';
  *   memberClass?: boolean, guarded?: boolean, unassigned: Unassigned }} VarExec
  * An instance or static variable, translated: its name, its local slot index
  * in its level frame, whether it may hold `void`, whether it is a member
- * class's slot (which the constructor assigns the class it makes; it is no
- * part of the object's state), whether it is a guarded `let` member (whose
- * slot is a deferred {@link GuardedCell}), and what its slot is until it is
+ * class's slot (which the constructor assigns the class it makes; it is not
+ * part of the object's state), whether it is a guarded `let` member (whose slot
+ * is a deferred {@link GuardedCell}), and what its slot is until it is
  * assigned.
  */
 /**
@@ -736,7 +736,7 @@ export class ClassExec {
 
     for (const v of this.#staticVars) {
       // A static member class's slot is bound, and found as the static
-      // helpers are, but is no part of the class's state. A guarded `let`
+      // helpers are, but is not part of the class's state. A guarded `let`
       // static variable gets a deferred `GuardedCell`.
       const slot = v.guarded
         ? GuardedCell.deferred(v.opt, v.unassigned)
@@ -910,7 +910,7 @@ export class ClassExec {
       // Each unguarded slot may hold `void` until assigned; the parser's
       // checks keep a slot that may not from being left so. A guarded
       // `let` member gets a deferred `GuardedCell` whose guard is set when its
-      // declaration runs. A member class's slot is bound, but is no part of
+      // declaration runs. A member class's slot is bound, but is not part of
       // the object's state.
       const slot = v.guarded
         ? GuardedCell.deferred(v.opt, v.unassigned)

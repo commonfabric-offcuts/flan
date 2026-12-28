@@ -273,7 +273,7 @@ export class FabricRecord extends BaseFabricValue {
    * The method `op as`, a record's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the record as an `array` of its
    * properties, in key order, each a record `{ key: <symbol>, value: <value>
-   * }`. Any other target is no answer.
+   * }`. For any other target, there is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
@@ -495,7 +495,7 @@ export class FabricRecord extends BaseFabricValue {
   /**
    * The method `without`: makes a record of this one's properties but those
    * of the given keys (each a `symbol`, or a `string` naming the same key).
-   * A key which this record lacks is no matter. It takes any number of
+   * A key which this record lacks does not matter. It takes any number of
    * arguments, none included (see `BaseFabricValue._prot_variadic()`). Where
    * no key given is one of this record's, the result is this record itself,
    * not a copy.

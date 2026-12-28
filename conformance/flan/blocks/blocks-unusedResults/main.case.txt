@@ -184,7 +184,7 @@ $ flan --eval 'while (true) { break @done }'
 
 #
 # A declaration after a statement (or a `const` or `let` after a function
-# statement) is no `=>` statement, in a block whose value is not used as
+# statement) is not a `=>` statement, in a block whose value is not used as
 # anywhere else: in the block of a `while`, an `if` statement's blocks, a
 # `try` statement's body, handler, and `finally`, and a bare block and a
 # named `block` as statements.

@@ -548,8 +548,8 @@ export class FabricString extends BaseFabricValue {
    * The method `op as`, a string's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the string as an `array` of its code
    * points, each a `char`, as `[i]` and `forEach` give them, as the `char`
-   * which is the whole of it, or as the `symbol` whose string it is. Any other
-   * target is no answer.
+   * which is the whole of it, or as the `symbol` whose string it is. For any
+   * other target, there is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for

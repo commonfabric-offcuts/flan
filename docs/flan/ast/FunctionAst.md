@@ -72,8 +72,8 @@ error, as is one with a keyword argument of no `key` among its `args` (with no
   as the result of this function.``, located at `expr`. Where `expr` is the
   `Block` which a `return` ends (with the `breakerName` `break return`, no
   definitions or statements, and `resultOpt`), this rule is about what the
-  `Block`'s result produces, and not about what its breaker is given, which may
-  be no value. Where `resultGuard` is a `VarRef` or an `OptionalGuard`, only
+  `Block`'s result produces, and not about what its breaker is given, which need
+  not be a value. Where `resultGuard` is a `VarRef` or an `OptionalGuard`, only
   that determines whether a call may produce `void`.
 * `unused`: `true` for a function statement, or a class's helper
   function, marked [unused](../declarations.md#unused-bindings), whose name

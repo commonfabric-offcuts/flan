@@ -254,7 +254,7 @@ export class Frames {
    */
   static #isSystem(frame) {
     // The functions of the system's modules, and no others, have a maker of
-    // `iota`s which is no vat's.
+    // `iota`s which is not a vat's.
     return frame?.iotaFactory?.isInternal ?? false;
   }
 

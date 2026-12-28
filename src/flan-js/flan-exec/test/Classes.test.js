@@ -809,7 +809,7 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
     }
   });
 
-  test('a superclass with no span which is no class is located at the class', () => {
+  test('a superclass with no span which is not a class is located at the class', () => {
     const block = FlanAst.withoutSpans(
       FlanParser.parseBlock('unused class B extends 5 {}'));
     const span  = { path: 'p', start: 7, length: 20 };

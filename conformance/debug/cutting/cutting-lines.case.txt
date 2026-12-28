@@ -78,7 +78,7 @@ $ fvi --no-read 'const b = #0x[000102030405060708090a0b0c0d0e0f10111213141516171
 --
 
 #
-# The default is 1000, and `@none` is no limit.
+# The default is 1000, and `@none` means no limit.
 #
 
 $ fvi --no-read 'let row = []; while (row.length < 100) { row = [...row, 7] }; let v = []; while (v.length < 20) { v = [...v, row] }; const lines = `$debug{v, layout: @indented}`.split("\n"); [lines.length, lines[998..], `$debug{v, maxLines: @none}`.split("\n").length]'

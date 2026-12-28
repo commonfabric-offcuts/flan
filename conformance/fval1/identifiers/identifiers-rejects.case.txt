@@ -1,7 +1,7 @@
 #
 # Texts with `_` that fail to parse. A word that starts with `_` is a word, not
-# a number, so `_1` is an identifier, which is no value (in a program, it is a
-# variable, as `flan/identifiers/` shows); a number token with `_` at its end,
+# a number, so `_1` is an identifier, which is not a value (in a program, it is
+# a variable, as `flan/identifiers/` shows); a number token with `_` at its end,
 # or right after its sign, is not a valid number; an identifier of more than
 # 100 characters, `_` counted like any other character, is not a key, a symbol
 # name, or a tag component; and a pickle tag with no version is outside the

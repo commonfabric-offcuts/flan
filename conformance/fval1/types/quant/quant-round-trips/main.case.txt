@@ -184,7 +184,8 @@ $ fvi --write-format=compact < compact-15.fval
 -- < compact-15.fval
 
 #
-# Inside other values, a `quant` is no level of its own and stays on one line.
+# Inside other values, a `quant` does not count as a level of its own, and stays
+# on one line.
 #
 
 $ fvi --write-format=compact < indented-16.fval

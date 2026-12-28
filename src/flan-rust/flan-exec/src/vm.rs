@@ -2784,8 +2784,9 @@ impl<'a> Vm<'a> {
     }
 
     /// Pops the frame of a function which is being left without a result, and returns the
-    /// reason to go on with. A frame which stack traces leave out is of no function of the
-    /// program's, so the error is for the caller's frame to settle.
+    /// reason to go on with. A frame which stack traces leave out is not for a
+    /// function of the program's, so the error is for the caller's frame to
+    /// settle.
     fn leave_function(&mut self, stop: Stop, span: &Span) -> Stop {
         let mut stop = stop;
         if !self.frame().is_transparent {

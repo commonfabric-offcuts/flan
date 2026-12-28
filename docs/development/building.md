@@ -1233,7 +1233,7 @@ built last:
   optimized, and has no other advantage for whoever runs it.
 * With `--release`, a **release build**, optimized as the workspace's
   `Cargo.toml` says (`[profile.release]`). This is the one to use, and the one to
-  time: the speed of a debug build is no measure of the speed of the Rust.
+  time: the speed of a debug build is not a measure of the speed of the Rust.
 
 `--release` goes with `--rust`, `--rust-native`, or `--rust-gc-stress` (see
 "Collecting garbage at every chance" below), or with no option that selects what

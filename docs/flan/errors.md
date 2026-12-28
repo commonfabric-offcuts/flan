@@ -595,9 +595,9 @@ Each of these is located at the start of the offending token.
 * ``Unexpected word: `<word>`.`` -- A word which is not one of `true`, `false`,
   `null`, `undefined`, `infinity`, or `nan`, where a value was expected: in
   FVAL1 text, and in a program for `as` (`[as]`), the
-  [coercion operator](./operators.md#the-coercion-operator-as), which is no
-  operand. Includes a keyword run together with
-  more word characters, such as `truefalse`.
+  [coercion operator](./operators.md#the-coercion-operator-as), which is not an
+  operand. Includes a keyword run together with more word characters, such as
+  `truefalse`.
 * ``Invalid number: `<token>`.`` -- A number token which is not a valid `int`
   or float, such as `007`, `1e`, or `1.0_`, where a value or a hole count is
   expected.
@@ -740,9 +740,9 @@ Each of these is located at the start of the offending token.
   in an array literal.</code> -- An element, a spread, or a run of holes after
   an [indexed entry](./expressions.md#expressions) in an array literal, as in
   `[0: 1, 2]`. _what_ is `an element`, `a spread`, or `a run of holes`. An
-  optional element is a spread of an array of its operand's value or of none
-  (see [forms of `void`](./desugaring.md#forms-of-void)), so `[0: 1, ?x]` is
-  about `a spread`, where `[0: 1, x]` is about `an element`. Located at its
+  optional element is a spread of an array which holds its operand's value or is
+  empty (see [forms of `void`](./desugaring.md#forms-of-void)), so `[0: 1, ?x]`
+  is about `a spread`, where `[0: 1, x]` is about `an element`. Located at its
   start.
 * ``An indexed entry's index must be an `int` literal or in parentheses.``
   -- An [indexed entry](./expressions.md#expressions) whose index is anything
@@ -854,7 +854,7 @@ keyword:
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
   one of the kinds of argument for an `Arg`'s `kind`; a
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
-  `source` (or, for a `string` which is no source, ``an import source,
+  `source` (or, for a `string` which is not a source, ``an import source,
   `<scheme>:<path>`; got `<string>`.``), and a non-empty array of binding
   records `{ key, name }` for its `bindings` (which a namespace import, one with
   a `symbol` `namespace`, may leave out); a span record, a `string` for its
@@ -1193,7 +1193,7 @@ Some objects' methods raise several of these, as follows:
   runtime's `` Method `.write()` does not take the keyword argument
   `<key>`. `` for one
   they do not take (`format` included, since the format is the one whose `write`
-  is called, and an unknown format is no getter of `core:dataFormats`), ``
+  is called, and an unknown format is not a getter of `core:dataFormats`), ``
   Keyword argument `<key>` must be <expected>; got a value of class `<class>`.
   `` (_expected_ is a class with its article, ``a `Boolean` ``, or two joined by
   "or"), `` Unknown print layout: `<name>`. ``, `` Cannot use the keyword
@@ -1321,7 +1321,7 @@ indexing, keys, slices, method and function arguments and their counts, keyword
 arguments, `void` where a value is needed, getters and methods a value lacks,
 unbound and non-variable names, and finished breakers; the errors of arithmetic
 (operands of different classes, division by zero, a negative exponent, a sum or
-difference which is no code point), of comparison (values of different types,
+difference which is not a code point), of comparison (values of different types,
 `quant`s of different units), of conversion and coercion (`as`, and spreads),
 and of templates' holes; the errors of options, of streams and files, of the
 data formats' writing (the encoding errors below), and of hashing; and a syntax

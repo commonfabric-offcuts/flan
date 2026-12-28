@@ -104,9 +104,9 @@ it is but for the characters which are not graphic.
 export fn shownName(name :: String) :: String => locationOf({ path: name })
 
 ---
-A span without its `start` or `length` where that is no index or length a span
-can have. A program may give an error a stack of its own, whose spans have any
-`int`s.
+A span without its `start` or `length` where that is not an index or a length
+which a span can have. A program may give an error a stack of its own, whose
+spans have any `int`s.
 
 * args:
   * span: The span.
@@ -147,7 +147,7 @@ The line for an error in reading the input. What it has depends on the problem:
 
 * For a syntax error, it is the message, which is located in the input already.
 * For a file which cannot be opened, it is `fvi`, the file's path, and the
-  message, since the error is no doing of the input's.
+  message, since the input did not cause the error.
 * For a stream which cannot be read, it is the source's name, and the message
   of a read which failed, `Cannot read: <why>.`
 * For any other problem, it is the source's name and the message.

@@ -48,8 +48,8 @@ $ fvi --no-read --write-format=compact --load-from=blobs.flan
 --
 
 #
-# A `hash` is ordered by its algorithm tag and then its bytes, so two of
-# different tags are no error.
+# A `hash` is ordered by its algorithm tag and then its bytes, so comparing two
+# of different tags is not an error.
 #
 
 $ fvi --no-read --write-format=compact --load-from=hashes.flan

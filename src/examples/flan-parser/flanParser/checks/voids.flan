@@ -68,7 +68,8 @@ export fn checkVoids(program :: Pickle) :: void {
   }
 
   // Gets the items of what is in the record of a template's hole, whose own
-  // values are not checked, and nor are those of the record of its keywords.
+  // values are not checked, and neither are those of the record of its
+  // keywords.
   fn partsOfHole(node :: Pickle, item :: Record) :: Array {
     const payload = node.payload
     const isCall  = ((node.tag == @core.flan.ast.Call@1)

@@ -1115,8 +1115,8 @@ are to interrupt, and which blocks them while the terminal's settings change:
   which comes while every thread has it blocked, for the first to take it.
 * On macOS, that would lose signals: one which comes at such a time is kept for
   the process's first thread alone. That is why the CLIs evaluate on the main
-  thread there. (`sigprocmask()` is no help. On macOS, it sets the mask of every
-  thread at once.)
+  thread there. (`sigprocmask()` does not help. On macOS, it sets the mask of
+  every thread at once.)
 
 ## User-defined classes and their metaclasses
 
@@ -1429,22 +1429,21 @@ manual's `try` and `throw`).
   static constructor it calls. A constructor simple enough to run with no
   function made (`ClassExec`'s `SimpleConstructor`) pushes a frame just the
   same, since one shows in a stack whatever the constructor does, but for one
-  which could not: one which only assigns constants, and calls no superclass's
-  constructor. A `super()` which the parser wrote in has no span, so its call
-  site is the constructor's. The pop restores the call site too,
-  for a native method which calls a Flan function more than once (`map`'s
-  callback has `map`'s call as its call site each time). Capture walks the
-  chain, copying each frame's span and name; the `stack` value is made from
-  those on first read. A chain ends at a frame the host called (no call site),
-  or one which a program's desugaring called to run the program's own code,
-  which its site records (`CallSite.isOutermost`; `VatMains` gives the call, and
-  the `IotaPlan` tells `Translator` which it is). A missing span does not end a
-  chain, since a program's own AST may leave spans out. Host entries
-  (`PreparedExpression`, a top-level program's run) start from an empty chain
-  and restore what they found. The cost on every call is one small object, a
-  few stores, and the `try`/`finally`; measured, the recursion depth of the
-  deepest shape fell by about 2% (365 to 359 calls), and the simplest's by
-  about 6% (1203 to 1125).
+  which could not: one which only assigns constants, and does not call a
+  superclass's constructor. A `super()` which the parser wrote in has no span,
+  so its call site is the constructor's. The pop restores the call site too, for
+  a native method which calls a Flan function more than once (`map`'s callback
+  has `map`'s call as its call site each time). Capture walks the chain, copying
+  each frame's span and name; the `stack` value is made from those on first
+  read. A chain ends at a frame the host called (no call site), or one which a
+  program's desugaring called to run the program's own code, which its site
+  records (`CallSite.isOutermost`; `VatMains` gives the call, and the `IotaPlan`
+  tells `Translator` which it is). A missing span does not end a chain, since a
+  program's own AST may leave spans out. Host entries (`PreparedExpression`, a
+  top-level program's run) start from an empty chain and restore what they
+  found. The cost on every call is one small object, a few stores, and the
+  `try`/`finally`; measured, the recursion depth of the deepest shape fell by
+  about 2% (365 to 359 calls), and the simplest's by about 6% (1203 to 1125).
 * **An error with no span** is given one as it leaves each part of the program
   (`FlanRuntimeError.withSpan()`), innermost first. So one in a part with no
   span has that of the nearest part around it, up to the program's own. A part
@@ -1761,10 +1760,10 @@ Lexical points worth knowing when writing another implementation:
   token: the value after a key's `:` is read as usual. Since the place after a
   `#` is the position right after it, the token after text which the parser
   reads past the `#` itself (the base `0x` or `base64`, the word `char`,
-  `quant`, or `hash`, a message's `.`) is in no tag's place: in `#base64 a.b`,
-  the token where the `[` is required is `a`, as in `#T@1 a.b` it is where the
-  payload begins. Elsewhere a `.` after a word is its own token, as in an
-  expression's getter call.
+  `quant`, or `hash`, a message's `.`) is not in a tag's place: in
+  `#base64 a.b`, the token where the `[` is required is `a`, as in `#T@1 a.b` it
+  is where the payload begins. Elsewhere a `.` after a word is its own token, as
+  in an expression's getter call.
 * A keyword followed directly by word characters (`truefalse`, `true_`) is one
   bad token; `true[1]` and `[1][2]` are two values.
 * A symbol is one token, `@` immediately followed by its name; `@ florp` is

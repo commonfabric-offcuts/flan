@@ -4715,8 +4715,8 @@ fn export_problem_of_core(
     None
 }
 
-/// Returns whether a program's body has a result at its top level, or is no block
-/// at all (JS `Program.hasTopResult`).
+/// Returns whether a program's body has a result at its top level, or is not a
+/// block at all (JS `Program.hasTopResult`).
 pub fn has_top_result(body: &CoreExpr) -> bool {
     let CoreExpr::Block(b) = body else {
         return true;

@@ -94,8 +94,8 @@ stderr:
 exit 1
 
 #
-# Names: a method's is no other method's, no instance variable's, and none
-# of the universal methods'; a helper function's is no instance variable's.
+# Names: a method's can't be that of another method, an instance variable, or a
+# universal method; a helper function's can't be that of an instance variable.
 #
 
 $ flan --eval 'class A { public m() => 1; public m() => 2 }'

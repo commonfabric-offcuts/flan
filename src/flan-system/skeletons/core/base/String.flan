@@ -381,7 +381,7 @@ by. Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is
 `1` whether written as one code point or as `e` plus a combining accent.
 
 * **Characters.** A grapheme cluster (a base character with its marks, a flag,
-  an emoji sequence) counts as one unit, of none, one, or two cells. Most count
+  an emoji sequence) counts as one unit, of zero, one, or two cells. Most count
   one. An East Asian wide or fullwidth character counts two, and so does an
   emoji, a sequence as much as a single character, and a character with a mark
   or a vowel attached to it which takes space. A nonspacing mark, a format
@@ -478,7 +478,7 @@ A wide character counts two whatever its presentation, as a watch with text
 presentation does (`"\u{231a, fe0e}"`), and a narrow one counts two as an emoji:
 `"\u{a9}"` counts one, and `"\u{a9, fe0f}"` two. An emoji presentation sequence
 outside the recommended set (`"0\u{fe0f}"`), and a pair of regional indicators
-which is no flag, are not emoji by these rules, and each counts one.
+which is not a flag, are not emoji by these rules, and each counts one.
 
 An unpaired surrogate is invisible wherever it is, so a cluster with one in it
 counts by its other characters: `"\u{d4e, d800, e33}"` counts two, since

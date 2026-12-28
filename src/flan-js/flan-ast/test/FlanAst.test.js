@@ -23,7 +23,7 @@ describe('FlanAst.nearestSpanOf()', () => {
       .toEqual(SPAN);
   });
 
-  test('is that of a part which is no expression', () => {
+  test('is that of a part which is not an expression', () => {
     const use = useOf();
     const def = VarDef.of('y', use, { start: 7, length: 20 });
 

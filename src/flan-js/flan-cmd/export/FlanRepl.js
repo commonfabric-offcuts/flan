@@ -356,8 +356,9 @@ export class FlanRepl {
    * Formats an error, looking up the source text of the entry where a runtime
    * error's span originated (including functions defined in earlier entries). A
    * span of any other source, such as a child vat's program, has no text here.
-   * An error which is no `FlanError`, such as a stack overflow's `RangeError`,
-   * is a failure of the engine, formatted as the problem `EngineFailure`.
+   * An error which is not a `FlanError`, such as a stack overflow's
+   * `RangeError`, is a failure of the engine, formatted as the problem
+   * `EngineFailure`.
    *
    * @param {*} error The thrown value.
    * @param {string} currentPath The current entry's path.

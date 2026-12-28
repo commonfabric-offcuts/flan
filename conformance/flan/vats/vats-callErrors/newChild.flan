@@ -3,7 +3,7 @@ import { from } from core:guards
 const Even = from(fn even(x) => (x % 2) == 0)
 
 ---
-Takes one argument, whose guard fails on what is no number, and fails in its own
+Takes one argument, whose guard fails for all but a number, and fails in its own
 code for `0`.
 ---
 class Base {

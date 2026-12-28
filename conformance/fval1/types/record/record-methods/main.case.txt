@@ -160,7 +160,7 @@ exit 1
 
 #
 # The method `without`: this record's properties but those of the given keys;
-# a key the record lacks is no matter.
+# a key the record lacks does not matter.
 #
 
 $ fvi --no-read --write-format=compact --load-from=without.flan

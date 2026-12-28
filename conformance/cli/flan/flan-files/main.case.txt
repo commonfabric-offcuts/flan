@@ -132,8 +132,8 @@ stderr:
 exit 1
 
 #
-# A path with an unpaired surrogate names no file, whatever is there: not one
-# with U+FFFD in its place, which is not emptied.
+# A path with an unpaired surrogate does not name a file, whatever is there: not
+# one with U+FFFD in its place, which is not emptied.
 #
 
 $ flan --eval 'fileSystem.openRead("\u{d83d}x")'
@@ -144,7 +144,7 @@ stderr:
 exit 1
 
 #
-# Nor can a path with a NUL in it name one.
+# A path with a NUL in it does not name a file either.
 #
 
 $ flan --eval 'fileSystem.openRead("a\u{0}b")'

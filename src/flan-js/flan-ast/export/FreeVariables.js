@@ -57,7 +57,7 @@ export class FreeVariables {
   /**
    * @type {Map<string|symbol, VarRef>} The first occurrence of each variable
    * gathered so far, by name, in order; and of `super`, by
-   * {@link FreeVariables.#SUPER}, since it is no variable.
+   * {@link FreeVariables.#SUPER}, since it is not a variable.
    */
   #variables = new Map();
 
@@ -419,7 +419,7 @@ export class FreeVariables {
   /**
    * @type {symbol} What stands for `super` among what a node refers to: a
    * `Super` or a `SuperConstruct`, which is that of the class whose code it is
-   * in. It is no name, since a variable may have any name at all, `super`
+   * in. It is not a name, since a variable may have any name at all, `super`
    * included.
    */
   static #SUPER = Symbol('FreeVariables.SUPER');

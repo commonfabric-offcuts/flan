@@ -33,7 +33,7 @@ describe('of()', () => {
     ${'a letter in a keycap'}                 | ${'a\u20e3'}                                 | ${1}
     ${'a digit of emoji presentation'}        | ${'0\ufe0f'}                                 | ${1}
     ${'a flag'}                               | ${'\u{1f1fa}\u{1f1f8}'}                      | ${2}
-    ${'a pair which is no flag'}              | ${'\u{1f1fd}\u{1f1fd}'}                      | ${1}
+    ${'a pair, not a flag'}                   | ${'\u{1f1fd}\u{1f1fd}'}                      | ${1}
     ${'half of a flag'}                       | ${'\u{1f1fa}'}                               | ${1}
     ${'a modified emoji'}                     | ${'\u{1f44d}\u{1f3fd}'}                      | ${2}
     ${'a joined emoji'}                       | ${'\u{1f468}\u200d\u{1f469}\u200d\u{1f467}'} | ${2}

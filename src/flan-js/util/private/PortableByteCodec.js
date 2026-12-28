@@ -339,7 +339,8 @@ export class PortableByteCodec {
   /**
    * Makes a table of the value of each character of one or more alphabets,
    * by character code, for codes below 128: each character's value is its
-   * index in its alphabet, and a character in none is {@link #INVALID}.
+   * index in its alphabet, and a character which is not in any of them is
+   * {@link #INVALID}.
    *
    * @param {...string} alphabets The alphabets, ASCII.
    * @returns {Uint8Array} The table.

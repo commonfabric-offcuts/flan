@@ -155,7 +155,7 @@ export class TemplateTokenizer extends BaseTokenizer {
       for (let s = 0; s < segments.length; s++) {
         if (((s === 0) && (p !== 0)) || (lineIndex >= lineStarts.length)) {
           // A piece's text after a hole continues the hole's line; and the
-          // last line break leads to the closing line, which is no content.
+          // last line break leads to the closing line, which is not content.
           continue;
         }
 

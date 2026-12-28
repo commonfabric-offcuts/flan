@@ -75,7 +75,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * A module's `Program` whose body is no block.
+   * A module's `Program` whose body is not a block.
    *
    * @param {string} path Where: the body.
    * @param {string} type The body's type.
@@ -189,7 +189,7 @@ export class FlanAstErrors {
 
   /**
    * A reference, in a `Program`'s body, to the name of one of its namespace
-   * imports, which is no value: nothing binds it.
+   * imports, which is not a value: nothing binds it.
    *
    * @param {string} path Where: the body.
    * @param {string} name The namespace's name.
