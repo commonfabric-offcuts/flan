@@ -46,6 +46,9 @@ use expr::{expression_ends, is_signed_start};
 pub enum ParseMode {
     /// A program as a file which `flan` runs is: a block without braces.
     Program,
+    /// A program in a file which is no project file: as `Program`, except that it
+    /// cannot declare a project.
+    OtherFile,
     /// A program which `flan` reads from stdin (`flan -`): as `Program`, except
     /// that it cannot declare a project.
     Stdin,
@@ -204,9 +207,11 @@ fn parse_program_inner<'a>(
     }
 
     let (is_single_expr, statements, result) = match mode {
-        ParseMode::Program | ParseMode::Stdin | ParseMode::Module | ParseMode::TopLevel => {
-            (false, body.statements, body.result)
-        }
+        ParseMode::Program
+        | ParseMode::OtherFile
+        | ParseMode::Stdin
+        | ParseMode::Module
+        | ParseMode::TopLevel => (false, body.statements, body.result),
         ParseMode::Eval | ParseMode::Expression => {
             if body.result.is_none()
                 && !body.separated
@@ -1300,6 +1305,7 @@ impl<'a> Parser<'a> {
             project_open: true,
             not_in_project: match mode {
                 ParseMode::Program => None,
+                ParseMode::OtherFile => Some(NotInProject::OtherFile),
                 ParseMode::Stdin => Some(NotInProject::Stdin),
                 ParseMode::Eval => Some(NotInProject::Eval),
                 ParseMode::Expression => Some(NotInProject::Expression),
@@ -2461,7 +2467,7 @@ mod tests {
     fn only_a_program_of_a_file_declares_a_project() {
         let parse = |mode| {
             parse_program(
-                "project { root: \"..\" }\n",
+                "project { suffixes: { \".a\": @flanAst } }\n",
                 Some("test"),
                 mode,
                 &ScopeBindings::new(),
@@ -2471,10 +2477,12 @@ mod tests {
 
         let program = parse(ParseMode::Program).expect("parses");
         let (project, span) = program.project.expect("has a project");
-        assert_eq!(project.root, FlanStringAtom::from(".."));
-        assert_eq!((span.start, span.length), (Some(0), Some(22)));
+        let suffix = (FlanStringAtom::from(".a"), flan_ast::ModuleForm::FlanAst);
+        assert_eq!(project.suffixes, flan_ast::Suffixes::from([suffix]));
+        assert_eq!((span.start, span.length), (Some(0), Some(40)));
 
         for (mode, kind) in [
+            (ParseMode::OtherFile, NotInProject::OtherFile),
             (ParseMode::Stdin, NotInProject::Stdin),
             (ParseMode::Eval, NotInProject::Eval),
             (ParseMode::Expression, NotInProject::Expression),

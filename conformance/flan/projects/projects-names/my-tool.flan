@@ -1,5 +1,0 @@
-project { root: "." }
-
-import { help } from this:helper
-
-debugger.inspectTo(help(), stdout)

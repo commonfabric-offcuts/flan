@@ -50,7 +50,7 @@ use crate::editor::{
     EntryEditor, InputReader, KeyAction, KeyEvent, KeyReader, LineEntry, LineReader, ScreenSize,
     SessionEntry, Utf8StreamDecoder, js_trim,
 };
-use crate::project_files::ProjectFiles;
+use crate::project_files::{ProjectFiles, is_project_file, program_path_of};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
 enum CliAction {
@@ -322,6 +322,7 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
             .map_err(|e| e.into_line(SOURCE_STDIN))?;
         Ok((text, SOURCE_STDIN.to_string()))
     } else {
+        let path = &program_path_of(path)?;
         let file = File::open(path).map_err(|e| {
             format!(
                 "flan: {}: Cannot open file: {}.",
@@ -382,13 +383,15 @@ fn render_ast_value(
     Ok(rendered)
 }
 
-/// Gets the mode in which to parse the program at a path as given on the command
-/// line, `-` being stdin.
-fn mode_of_path(path: &str) -> ParseMode {
-    if path == "-" {
+/// Gets the mode in which to parse the program which was read from a path, given that
+/// as it's on the command line, `-` being stdin, and as the program's name.
+fn mode_of_path(given: &str, path: &str) -> ParseMode {
+    if given == "-" {
         ParseMode::Stdin
-    } else {
+    } else if is_project_file(path) {
         ParseMode::Program
+    } else {
+        ParseMode::OtherFile
     }
 }
 
@@ -430,10 +433,12 @@ fn run_debug_ast(
         let program = program_from_value(&val).and_then(|program| {
             if evaluate {
                 check_no_project(program, NotInProject::Eval)
-            } else if input == "-" {
-                check_no_project(program, NotInProject::Stdin)
             } else {
-                Ok(program)
+                match mode_of_path(input, &source_path) {
+                    ParseMode::Stdin => check_no_project(program, NotInProject::Stdin),
+                    ParseMode::OtherFile => check_no_project(program, NotInProject::OtherFile),
+                    _ => Ok(program),
+                }
             }
         });
         match program {
@@ -457,7 +462,7 @@ fn run_debug_ast(
         let mode = if evaluate {
             ParseMode::Eval
         } else {
-            mode_of_path(input)
+            mode_of_path(input, &source_path)
         };
         let opts = ParseOptions {
             keep_docs: docs,
@@ -576,7 +581,7 @@ fn run_batch(
 ) -> u8 {
     let is_ast = matches!(
         mode,
-        ParseMode::Program | ParseMode::Stdin | ParseMode::Eval
+        ParseMode::Program | ParseMode::OtherFile | ParseMode::Stdin | ParseMode::Eval
     ) && is_fval1_ast_source(text);
     let err_source = (!is_ast).then_some(text);
     let status = match session.eval(text, Some(source_path), mode) {
@@ -1548,14 +1553,14 @@ fn run() -> u8 {
                         env_map,
                     );
                     if path != "-" {
-                        session.set_project_host(Rc::new(ProjectFiles::new(&path)));
+                        session.set_project_host(Rc::new(ProjectFiles::new(&source_path)));
                     }
                     run_batch(
                         &mut session,
                         styles.as_ref(),
                         &text,
                         &source_path,
-                        mode_of_path(&path),
+                        mode_of_path(&path, &source_path),
                         false,
                         &streams,
                     )
@@ -1857,12 +1862,16 @@ mod tests {
             "big.flan: Text too long: more than 5 UTF-16 code units."
         );
 
+        // A directory is a project's, if it has a project file.
+        let dir_err = read_program_file("src/").unwrap_err();
+        assert_eq!(
+            dir_err,
+            "flan: src/: Cannot run a directory with no `project.flan` or `project.fval1`."
+        );
+
         // Reading a directory succeeds at open() and fails at read() with EISDIR.
         #[cfg(unix)]
         {
-            let dir_err = read_program_file("/tmp").unwrap_err();
-            assert_eq!(dir_err, "/tmp: Cannot read: EISDIR.");
-
             let tty_dir_err = parse_tty_option("@/tmp").unwrap_err();
             assert_eq!(tty_dir_err, "--tty: /tmp: Cannot read: EISDIR.");
         }

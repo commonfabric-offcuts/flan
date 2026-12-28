@@ -1,6 +1,4 @@
-project { root: "." }
-
-import { value } from project:itself
+import { value } from project:project
 
 stdout.printStr("Never printed.\n")
 value

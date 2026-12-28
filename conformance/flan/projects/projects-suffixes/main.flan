@@ -1,4 +1,4 @@
-project { root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
+project { suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
 
 import { area } from project:shapes
 import { double, fail } from project:numbers

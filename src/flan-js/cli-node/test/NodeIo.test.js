@@ -60,17 +60,25 @@ describe('openSource()', () => {
   });
 });
 
-describe('checkSource()', () => {
-  test('takes whatever is there, a directory included', () => {
-    expect(() => new NodeIo(16).checkSource('.')).not.toThrow();
-  });
-
-  test('throws for what is not there, as opening it does', () => {
+describe('kindOf()', () => {
+  test('tells a directory from anything else', () => {
     const io = new NodeIo(16);
 
-    expect(() => io.checkSource('./no-such-file'))
-      .toThrow('Cannot open file: ENOENT.');
-    expect(() => io.checkSource('a\0b')).toThrow('Cannot open file: EINVAL.');
+    expect(io.kindOf('.')).toBe('directory');
+    expect(io.kindOf('/dev/null')).toBe('other');
+  });
+
+  test('is `null` for what is not there', () => {
+    const io = new NodeIo(16);
+
+    expect(io.kindOf('./no-such-file')).toBeNull();
+    expect(io.kindOf('/dev/null/x')).toBeNull();
+    expect(io.kindOf('')).toBeNull();
+  });
+
+  test('throws where it can\'t be told, as opening the path does', () => {
+    expect(() => new NodeIo(16).kindOf('a\0b'))
+      .toThrow('Cannot open file: EINVAL.');
   });
 });
 

@@ -209,12 +209,13 @@ export class FlanParser {
    * @param {string} source The text.
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @param {{ origin?: object, docs?: boolean, isStdin?: boolean }} [options]
+   * @param {{ origin?: object, docs?: boolean,
+   *   notInProject?: ?NotInProject }} [options]
    *   The read and parse options: `origin`, the line and column the text starts
    *   at, as an input stream gives it for text after earlier reads (see
    *   `CharStream.optionsFrom()`); `docs` (see the class header); and
-   *   `isStdin`, whether the program to run is read from stdin, and so cannot
-   *   declare a project (`false` by default).
+   *   `notInProject`, the kind of program it is, if it is one which cannot
+   *   declare a project (`null`, by default, for one which can).
    * @param {Array<Import>} [prelude] The imports of a prelude, before the
    *   program's own (see {@link #parseImports}); none by default.
    * @returns {Program} The parsed program, whose body is a `Block`.
@@ -222,17 +223,17 @@ export class FlanParser {
    *   valid program.
    */
   static parseProgram(source, path = null, options = {}, prelude = []) {
-    const { isStdin = false, ...parseOptions } = options ?? {};
+    const { notInProject = null, ...parseOptions } = options ?? {};
 
-    if (typeof isStdin !== 'boolean') {
-      throw FlanArgError.mustBe('isStdin', 'boolean');
+    if ((notInProject !== null) && (typeof notInProject !== 'string')) {
+      throw FlanArgError.mustBe('notInProject', 'string|null');
     }
 
     const parser = FlanParser.#parserOf(source, path, parseOptions);
     const whole  = FlanParser.#preludeOf(prelude);
 
     parser.openImports([], whole);
-    parser.openProject(isStdin ? 'stdin' : null);
+    parser.openProject(notInProject);
 
     const parsed = parser.parseBlockBody(null);
     const body   = FlanParser.#blockOf(parser, parsed);

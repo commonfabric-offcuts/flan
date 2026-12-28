@@ -130,42 +130,40 @@ export class NodeIo {
   }
 
   /**
-   * Checks that there is something at a path, opening nothing: it need not be
-   * something which can be opened.
-   *
-   * @param {string} path The path.
-   * @throws {FlanRuntimeError} Thrown if there isn't, or if the host can't
-   *   tell, as {@link #openSource} throws.
-   */
-  checkSource(path) {
-    try {
-      fs.statSync(path);
-    } catch (e) {
-      throw NodeIo.#openFailureOf(e);
-    }
-  }
-
-  /**
-   * Gets the path of the current directory.
-   *
-   * @returns {string} The path, or `/` if the host cannot give it, as where the
-   *   directory is gone.
-   */
-  currentDirectory() {
-    try {
-      return process.cwd();
-    } catch {
-      return '/';
-    }
-  }
-
-  /**
    * Exits the process.
    *
    * @param {number} status The exit status.
    */
   exit(status) {
     process.exit(status);
+  }
+
+  /**
+   * Finds out what is at a path, opening nothing. A link is what it leads to.
+   *
+   * @param {string} path The path.
+   * @returns {?('directory'|'other')} What it is: a directory, or anything
+   *   else; or `null` if there is nothing, or a part of the path before the
+   *   last is no directory.
+   * @throws {FlanRuntimeError} Thrown if the host can't tell, as {@link
+   *   #openSource} throws.
+   */
+  kindOf(path) {
+    try {
+      const stats = fs.statSync(path, { throwIfNoEntry: false });
+
+      if (stats === undefined) {
+        return null;
+      }
+
+      return stats.isDirectory() ? 'directory' : 'other';
+    } catch (e) {
+      if (/** @type {*} */ (e).code === 'ENOTDIR') {
+        return null;
+      }
+
+      throw NodeIo.#openFailureOf(e);
+    }
   }
 
   /**

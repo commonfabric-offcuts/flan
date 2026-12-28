@@ -1,0 +1,4 @@
+import { help } from project:tools
+
+stdout.printStr("Never printed.\n")
+help

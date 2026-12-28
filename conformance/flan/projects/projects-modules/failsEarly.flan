@@ -1,5 +1,3 @@
-project { root: "." }
-
 import { never } from project:failsAtOnce
 
 stdout.printStr("Never printed.\n")

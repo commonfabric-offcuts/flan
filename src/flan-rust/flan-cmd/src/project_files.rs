@@ -1,21 +1,97 @@
 //! The project of a program in a file (JS `ProjectFiles`): how the names of its
-//! modules map to the paths of files. The module `parser.tokenizer` is the file
-//! `<root>/parser/tokenizer<suffix>`, for one of the project's suffixes, and just
-//! one of those files may be there. A path is what the `root` and the program's own
-//! path as given make of it, for the system to open as it is.
+//! modules map to the paths of files. A part of a name is a file or a directory in
+//! the directory which the part before it names, and the first one is in the
+//! directory of the program's file. A path is what the program's own path as given
+//! makes of it, for the system to open as it is.
 
 use std::fs::File;
 use std::io;
 
-use flan::ast::{ModuleForm, Project, Suffixes};
+use flan::ast::{ModuleForm, PROJECT_FILE_NAMES, Project, Suffixes};
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::{ModuleText, ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
-use flan::util::{FlanString, FlanStringAtom, is_identifier, visible_of_string};
+use flan::exec::{
+    ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+};
+use flan::util::{FlanString, visible_of, visible_of_string};
 use flan_host::errno::errno_code_of;
 
 use crate::{ReadError, read_bounded_utf8_limit};
 
-/// The files of the project which a program in a file declares.
+/// Returns whether a file is that of a project, by its name.
+pub(crate) fn is_project_file(path: &str) -> bool {
+    let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+    PROJECT_FILE_NAMES.contains(&name)
+}
+
+/// Gets the path of the program to run for a path which `flan` is given: for a
+/// directory, that of the project file in it, and otherwise the path itself. If
+/// there is no program to run, this gives the line which reports it.
+pub(crate) fn program_path_of(path: &str) -> Result<String, String> {
+    // If the path is of nothing, or can't be used, the opening of it reports that.
+    if !std::fs::metadata(path).is_ok_and(|about| about.is_dir()) {
+        return Ok(path.to_string());
+    }
+
+    let start = if path.ends_with('/') {
+        path.to_string()
+    } else {
+        format!("{path}/")
+    };
+    let mut found = Vec::new();
+    for name in PROJECT_FILE_NAMES {
+        let file = format!("{start}{name}");
+        match kind_of(&file) {
+            Ok(None) => {}
+            Ok(Some(_)) => found.push(file),
+            Err(e) => {
+                let code = errno_code_of(&e);
+                return Err(format!(
+                    "flan: {}: Cannot open file: {code}.",
+                    visible_of(&file)
+                ));
+            }
+        }
+    }
+
+    let [flan, fval1] = PROJECT_FILE_NAMES;
+    let names = match &found[..] {
+        [file] => return Ok(file.clone()),
+        [] => format!("no `{flan}` or `{fval1}`"),
+        _ => format!("both `{flan}` and `{fval1}`"),
+    };
+    Err(format!(
+        "flan: {}: Cannot run a directory with {names}.",
+        visible_of(path)
+    ))
+}
+
+/// What a path leads to.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Kind {
+    Directory,
+    Other,
+}
+
+/// Finds out what is at a path, or that there is nothing. A link is what it leads
+/// to.
+fn kind_of(path: &str) -> io::Result<Option<Kind>> {
+    match std::fs::metadata(path) {
+        Ok(about) if about.is_dir() => Ok(Some(Kind::Directory)),
+        Ok(_) => Ok(Some(Kind::Other)),
+        // There's none of the name, or one of the directories is a file.
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// The files of the project of a program in a file, if its file is a project's.
 pub(crate) struct ProjectFiles {
     program_path: String,
 }
@@ -30,327 +106,204 @@ impl ProjectFiles {
 }
 
 impl ProjectHost for ProjectFiles {
-    fn project_of(&self, declared: &Project) -> Result<ProgramProject, String> {
-        let root = &declared.root;
-        if root.is_empty() {
-            return Err(
-                "A project's `root` must not be empty; write `.` for the directory of the program's file."
-                    .to_string(),
-            );
+    fn modules_of(&self, declared: Option<&Project>) -> Option<Box<dyn ModuleTexts>> {
+        if !is_project_file(&self.program_path) {
+            return None;
         }
-
-        let directory_end = self.program_path.rfind('/').map_or(0, |at| at + 1);
-        let root_path = if root.starts_with("/") {
-            FlanString::clone(root)
-        } else {
-            FlanString::from(&self.program_path[..directory_end]).join(root)
-        };
-        let suffixes = declared.suffixes();
-        // The program's names don't depend on which directory is the current one.
-        let current = std::env::current_dir()
-            .map(|path| path.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let (name, directory) = program_names(
-            &names_in(&current, &FlanString::from(self.program_path.as_str())),
-            &names_in(&current, &root_path),
-            &suffixes,
-        );
-        let separator = if ends_with_slash(&root_path) { "" } else { "/" };
-
-        Ok(ProgramProject {
-            texts: Box::new(ModuleFiles {
-                root: root_path.join(&FlanString::from(separator)),
-                suffixes,
-            }),
-            name,
-            directory,
-        })
+        let end = self.program_path.rfind('/').map_or(0, |at| at + 1);
+        Some(Box::new(ModuleFiles {
+            directory: self.program_path[..end].to_string(),
+            suffixes: declared.cloned().unwrap_or_default().suffixes,
+        }))
     }
 }
 
-/// Returns whether a path ends with a `/`.
-fn ends_with_slash(path: &FlanString) -> bool {
-    path.code_points().last() == Some(u32::from('/'))
-}
-
-/// Gets the names in a path once it is absolute, with no `.`, `..`, or empty one
-/// among them. This is of the text of the path alone, whose `root` may have an
-/// unpaired surrogate.
-fn names_in(current: &str, path: &FlanString) -> Vec<FlanStringAtom> {
-    let slash = u32::from('/');
-    let mut result: Vec<FlanStringAtom> = Vec::new();
-    let from = if path.starts_with("/") { "" } else { current };
-    let from: Vec<u32> = from.chars().map(u32::from).collect();
-    let path: Vec<u32> = path.code_points().collect();
-    for part in from
-        .split(|&c| c == slash)
-        .chain(path.split(|&c| c == slash))
-    {
-        let part = FlanStringAtom::from_code_points(part.iter().copied())
-            .expect("the code points of a string");
-        match part.as_ascii() {
-            Some("" | ".") => {}
-            Some("..") => {
-                result.pop();
-            }
-            _ => result.push(part),
-        }
-    }
-    result
-}
-
-/// Gets the names in the project of the program, if it has one, and of its
-/// directory, or why that has none, as the end of a sentence; from the names in
-/// the paths of its file and of the root. The program's name is without the
-/// longest of the project's suffixes which that of its file ends with, and it has
-/// none if there is no such suffix.
-fn program_names(
-    file: &[FlanStringAtom],
-    root: &[FlanStringAtom],
-    suffixes: &Suffixes,
-) -> (Option<String>, Result<String, String>) {
-    let below = file.strip_prefix(root).unwrap_or(&[]);
-    let Some((last, directories)) = below.split_last() else {
-        return (None, Err("its file is not below the `root`".to_string()));
-    };
-
-    // An identifier is of ASCII alone.
-    let name_of = |name: &str| is_identifier(name).then(|| name.to_string());
-    let names: Option<Vec<String>> = directories
-        .iter()
-        .map(|name| name.as_ascii().and_then(name_of))
-        .collect();
-    let Some(mut names) = names else {
-        let shown: Vec<String> = directories
-            .iter()
-            .map(|name| visible_of_string(name))
-            .collect();
-        let why = format!(
-            "its path from the `root`, `{}`, is not one of identifiers",
-            shown.join("/")
-        );
-        return (None, Err(why));
-    };
-
-    let directory = names.join(".");
-    let length = last.code_point_len();
-    let stem = suffixes
-        .keys()
-        .filter_map(|suffix| length.checked_sub(suffix.code_point_len()))
-        .filter(|&at| suffixes.contains_key(&last.slice_code_points(at, length).to_atom()))
-        .min()
-        .map(|at| last.slice_code_points(0, at).to_atom());
-    let name = stem
-        .as_ref()
-        .and_then(|stem| stem.as_ascii())
-        .and_then(name_of)
-        .map(|stem| {
-            names.push(stem);
-            names.join(".")
-        });
-    (name, Ok(directory))
-}
-
-/// The files of the modules below a root.
+/// The files of the modules in a project's directory.
 struct ModuleFiles {
-    /// The path of the root, with a `/` after it.
-    root: FlanString,
+    /// The path of the directory, with a `/` after it, or empty for the current one,
+    /// if the program's path has none.
+    directory: String,
     /// How a file of each of the project's suffixes is read.
     suffixes: Suffixes,
 }
 
 impl ModuleTexts for ModuleFiles {
-    fn find(&self, name: &str, path: &str) -> Result<ModuleText, ModuleTextError> {
-        let base = self
-            .root
-            .join(&FlanString::from(name.replace('.', "/").as_str()));
-        let files: Vec<(FlanString, ModuleForm)> = self
-            .suffixes
-            .iter()
-            .map(|(suffix, &form)| (base.join(suffix), form))
-            .collect();
-        let none = || {
-            let looked_for = list_of_paths(&files, "or");
-            ModuleTextError::Unavailable(format!("there is no {looked_for}."))
-        };
-
-        // With one suffix, opening its file is all there is to do.
-        let found = if let [_] = files[..] {
-            files.clone()
-        } else {
-            let mut found = Vec::new();
-            for file in &files {
-                if if_there(&file.0, |path| std::fs::metadata(path))?.is_some() {
-                    found.push(file.clone());
-                }
-            }
-            found
-        };
-        let [(file_path, form)] = &found[..] else {
-            return Err(if found.is_empty() {
-                none()
-            } else {
-                ModuleTextError::Unavailable(format!(
-                    "there is more than one file for it: {}.",
-                    list_of_paths(&found, "and")
-                ))
+    fn find(&self, name: &str) -> Result<ModuleFound, String> {
+        let base = format!("{}{}", self.directory, name.replace('.', "/"));
+        if let Some(file) = self.file_at(&base)? {
+            return Ok(ModuleFound {
+                is_directory: false,
+                path: Some(file.0.clone()),
+                reader: reader_of(file),
             });
-        };
+        }
 
-        let file = if_there(file_path, |path| File::open(path))?.ok_or_else(none)?;
+        let base_path = FlanString::from(base.as_str());
+        if usable_kind_of(&base_path)? != Some(Kind::Directory) {
+            let mut looked_for = shown_files(&self.suffixes, &base);
+            looked_for.push(format!("directory `{}/`", visible_of(&base)));
+            return Err(format!("there is no {}.", joined(&looked_for, "or")));
+        }
+        for file in PROJECT_FILE_NAMES {
+            let path = FlanString::from(format!("{base}/{file}").as_str());
+            if usable_kind_of(&path)?.is_some() {
+                return Err(format!(
+                    "`{}/` is the directory of another project, as it has a `{file}`.",
+                    visible_of(&base)
+                ));
+            }
+        }
+
+        let last = name.rsplit_once('.').map_or(name, |(_, last)| last);
+        let own_base = format!("{base}/{last}");
+        if let Some(own) = self.file_at(&own_base)? {
+            return Ok(ModuleFound {
+                is_directory: true,
+                path: Some(own.0.clone()),
+                reader: reader_of(own),
+            });
+        }
+        let looked_for = self.suffixes.clone();
+        Ok(ModuleFound {
+            is_directory: true,
+            path: None,
+            reader: Box::new(move |_| {
+                Err(ModuleTextError::Unavailable(format!(
+                    "there is no {}, so the directory `{}/` is not a module.",
+                    joined(&shown_files(&looked_for, &own_base), "or"),
+                    visible_of(&base)
+                )))
+            }),
+        })
+    }
+}
+
+impl ModuleFiles {
+    /// Finds the one file for a name, of any of the project's suffixes, given its
+    /// path without the suffix. More than one is an error, as is a directory beside
+    /// it which could be meant too.
+    fn file_at(&self, base: &str) -> Result<Option<(FlanString, ModuleForm)>, String> {
+        let base = FlanString::from(base);
+        let mut found = Vec::new();
+        for (suffix, &form) in &self.suffixes {
+            let path = base.join(suffix);
+            if usable_kind_of(&path)?.is_some() {
+                found.push((path, form));
+            }
+        }
+        if found.len() > 1 {
+            let paths: Vec<String> = found.iter().map(|(path, _)| shown(path)).collect();
+            return Err(format!(
+                "there is more than one file for one name: {}.",
+                joined(&paths, "and")
+            ));
+        }
+
+        let Some(file) = found.pop() else {
+            return Ok(None);
+        };
+        if usable_kind_of(&base)? == Some(Kind::Directory) {
+            return Err(format!(
+                "there are both a file and a directory for one name: {} and `{}/`.",
+                shown(&file.0),
+                visible_of_string(&base)
+            ));
+        }
+        Ok(Some(file))
+    }
+}
+
+/// Shows the paths of the files which there could be for a name, given their path
+/// without the suffix.
+fn shown_files(suffixes: &Suffixes, base: &str) -> Vec<String> {
+    let base = FlanString::from(base);
+    suffixes
+        .keys()
+        .map(|suffix| shown(&base.join(suffix)))
+        .collect()
+}
+
+/// Makes what reads the text of a module from its file.
+fn reader_of((file_path, form): (FlanString, ModuleForm)) -> ModuleReader {
+    Box::new(move |path| {
+        let file = File::open(utf8_of(&file_path).map_err(ModuleTextError::Unavailable)?).map_err(
+            |e| {
+                let message = format!("Cannot open file: {}.", errno_code_of(&e));
+                ModuleTextError::Unavailable(failure_at(&file_path, &message))
+            },
+        )?;
         read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)
-            .map(|text| ModuleText { text, form: *form })
+            .map(|text| ModuleText { text, form })
             .map_err(|e| match e {
-                ReadError::Failed(message) => unavailable(file_path, &message),
+                ReadError::Failed(message) => {
+                    ModuleTextError::Unavailable(failure_at(&file_path, &message))
+                }
                 ReadError::Malformed(message) => ModuleTextError::Malformed(message),
             })
-    }
+    })
 }
 
-/// Makes the error for a file which is there, or may be, and whose text can't be
-/// had.
-fn unavailable(path: &FlanString, message: &str) -> ModuleTextError {
-    ModuleTextError::Unavailable(format!("`{}`: {message}", visible_of_string(path)))
+/// Finds out what is at a path, or that there is nothing, or gives why that can't be
+/// told.
+fn usable_kind_of(path: &FlanString) -> Result<Option<Kind>, String> {
+    kind_of(&utf8_of(path)?).map_err(|e| {
+        let message = format!("Cannot open file: {}.", errno_code_of(&e));
+        failure_at(path, &message)
+    })
 }
 
-/// Does something with a file which may not be there, which gives `None` if it
-/// isn't.
-fn if_there<T>(
-    path: &FlanString,
-    act: impl FnOnce(&str) -> io::Result<T>,
-) -> Result<Option<T>, ModuleTextError> {
-    // No file has a name with an unpaired surrogate in it.
-    let Some(text) = path.to_utf8() else {
-        return Err(unavailable(path, "Cannot open file: EILSEQ."));
-    };
-    match act(&text) {
-        Ok(result) => Ok(Some(result)),
-        // There's none of the name, or one of the directories is a file.
-        Err(e)
-            if matches!(
-                e.kind(),
-                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-            ) =>
-        {
-            Ok(None)
-        }
-        Err(e) => Err(unavailable(
-            path,
-            &format!("Cannot open file: {}.", errno_code_of(&e)),
-        )),
-    }
+/// Gets a path for the system, or gives why there's no file of it: none has a name
+/// with an unpaired surrogate in it.
+fn utf8_of(path: &FlanString) -> Result<String, String> {
+    path.to_utf8()
+        .map(|text| text.to_string())
+        .ok_or_else(|| failure_at(path, "Cannot open file: EILSEQ."))
 }
 
-/// Lists the paths of some files as a sentence does, with `last` before the last
-/// one.
-fn list_of_paths(files: &[(FlanString, ModuleForm)], last: &str) -> String {
-    let shown: Vec<String> = files
-        .iter()
-        .map(|(path, _)| format!("`{}`", visible_of_string(path)))
-        .collect();
-    match &shown[..] {
+/// Says what a failure with a file is, as the end of a sentence.
+fn failure_at(path: &FlanString, message: &str) -> String {
+    format!("{}: {message}", shown(path))
+}
+
+/// Shows a path in a message.
+fn shown(path: &FlanString) -> String {
+    format!("`{}`", visible_of_string(path))
+}
+
+/// Joins some things as a sentence does, with `last` before the last one.
+fn joined(items: &[String], last: &str) -> String {
+    match items {
         [others @ .., final_one] if others.len() > 1 => {
             format!("{}, {last} {final_one}", others.join(", "))
         }
-        _ => shown.join(&format!(" {last} ")),
+        _ => items.join(&format!(" {last} ")),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use flan::ast::{ModuleForm, Suffixes};
-    use flan::util::{FlanString, FlanStringAtom};
-
-    use super::{names_in, program_names};
-
-    const SUFFIXES: [&str; 3] = [".ast.flan", ".flan", ".x"];
-
-    fn names_of(
-        current: &str,
-        program: &str,
-        root: &str,
-        suffixes: &[&str],
-    ) -> (Option<String>, Result<String, String>) {
-        let suffixes: Suffixes = suffixes
-            .iter()
-            .map(|&suffix| (FlanStringAtom::from(suffix), ModuleForm::FlanCode))
-            .collect();
-        program_names(
-            &names_in(current, &FlanString::from(program)),
-            &names_in(current, &FlanString::from(root)),
-            &suffixes,
-        )
-    }
+    use super::is_project_file;
 
     #[test]
-    fn takes_the_longest_suffix_of_the_project_off_the_name_of_a_program() {
-        for program in ["p.flan", "p.ast.flan", "p.x"] {
-            let (name, _) = names_of("/a", program, ".", &SUFFIXES);
-            assert_eq!(name, Some("p".to_string()), "{program}");
-        }
-        for program in ["p", "p.fval1", "p.x.y", ".x", "é.x"] {
-            let (name, _) = names_of("/a", program, ".", &SUFFIXES);
-            assert_eq!(name, None, "{program}");
-        }
-    }
-
-    #[test]
-    fn names_a_program_and_its_directory_by_the_path_from_the_root() {
-        for (current, program, root, name, directory) in [
-            (
-                "/a",
-                "tools/gen.flan",
-                "tools/..",
-                Some("tools.gen"),
-                "tools",
-            ),
-            ("/a/tools", "gen.flan", "..", Some("tools.gen"), "tools"),
-            (
-                "/",
-                "/a/./tools//gen.flan",
-                "/a/tools/../",
-                Some("tools.gen"),
-                "tools",
-            ),
-            ("/a", "p.fval1", ".", None, ""),
-            ("/a", "p", ".", None, ""),
-            ("/a", "tools/gen.flan", "/a/", Some("tools.gen"), "tools"),
-            ("/a", "p.flan", "/", Some("a.p"), "a"),
-            ("/", "../p.flan", "..", Some("p"), ""),
-            ("/", "/a/é/p.flan", "/a/é/\u{fffd}/..", Some("p"), ""),
-            ("/a", "b/c/my-tool.flan", ".", None, "b.c"),
-            ("/a", "b/a.b.flan", ".", None, "b"),
-            ("/a", ".flan", ".", None, ""),
-            ("/a", "é.flan", ".", None, ""),
+    fn tells_a_project_file_by_its_name() {
+        for path in [
+            "project.flan",
+            "project.fval1",
+            "./project.flan",
+            "/a/b.c/project.fval1",
         ] {
-            assert_eq!(
-                names_of(current, program, root, &[".flan"]),
-                (name.map(str::to_string), Ok(directory.to_string())),
-                "{program}"
-            );
+            assert!(is_project_file(path), "{path}");
         }
-    }
-
-    #[test]
-    fn gives_why_a_program_has_no_directory_in_its_project() {
-        for (program, root) in [
-            ("p.flan", "lib"),
-            ("p.flan", "p.flan"),
-            ("p.flan", "p"),
-            ("x/y/p.flan", "x/y/../other"),
+        for path in [
+            "project",
+            "project.txt",
+            "a-project.flan",
+            "project.flan/x.flan",
+            "Project.flan",
+            "project.flan/",
+            "",
         ] {
-            let (name, directory) = names_of("/a", program, root, &SUFFIXES);
-            assert_eq!(name, None);
-            let why = directory.expect_err(program);
-            assert_eq!(why, "its file is not below the `root`");
-        }
-        for directory in ["1", "a/my-tools", "é/a"] {
-            let (name, why) = names_of("/a", &format!("{directory}/p.flan"), ".", &SUFFIXES);
-            assert_eq!(name, None);
-            assert_eq!(
-                why.expect_err(directory),
-                format!("its path from the `root`, `{directory}`, is not one of identifiers")
-            );
+            assert!(!is_project_file(path), "{path}");
         }
     }
 }

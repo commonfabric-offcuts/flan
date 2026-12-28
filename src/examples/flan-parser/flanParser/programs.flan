@@ -150,7 +150,7 @@ are.
 * returns: The message, or `void` if nothing is wrong.
 ---
 export fn projectKeyProblemOf(record :: Record) :: ?String {
-  const unknown = record.without(@root, @suffixes).keys().map(
+  const unknown = record.without(@suffixes).keys().map(
     fn (-, key) => `$`${contentOf(key.string)}$``)
 
   if (unknown.length != 0) {
@@ -169,22 +169,18 @@ Finds what is wrong with the record of a project's declaration.
 ---
 export fn projectProblemOf(record :: Record) :: ?String {
   const ?keyProblem = projectKeyProblemOf(record)
-  const ?root       = record[@root]
+  const ?suffixes   = record[@suffixes]
 
   if (keyProblem?) {
     return keyProblem
-  } else if (!root?) {
-    return "A project's record must have a `root`."
-  } else if (!(root instanceof String)) {
+  } else if (!suffixes?) {
     return ```
-      A project's `root` must be a `String`; got a value of class \
-      `${root.class.name.string}`.
+      A project's record must have `suffixes`; without the declaration, the \
+      one suffix is `.flan`.
       -```
   }
 
-  const ?suffixes = record[@suffixes]
-
-  return ?(suffixes? ? suffixesProblemOf(suffixes) : void)
+  return ?suffixesProblemOf(suffixes)
 }
 
 ---
@@ -204,7 +200,7 @@ fn suffixesProblemOf(suffixes :: Value) :: ?String {
       -```
   } else if (suffixes.size == 0) {
     return ```
-      ${what} not be empty; without it, the one suffix is `.flan`.
+      ${what} not be empty; without the declaration, the one suffix is `.flan`.
       -```
   }
 

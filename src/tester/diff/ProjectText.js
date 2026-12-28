@@ -1,7 +1,9 @@
 /**
  * The text of a corpus item which is a whole project: the files of a Flan
  * program and of its modules, one after another, each after a line `===
- * <path>`. The first is the program, and the arguments of `flan` are its path.
+ * <path>`. A path with a `/` after it is of a directory, which there is nothing
+ * else of. The first path is what `flan` is given: the program's, or that of
+ * the directory which it is in.
  */
 export class ProjectText {
   // @defaultConstructor
@@ -16,8 +18,8 @@ export class ProjectText {
   /**
    * Makes the text of a project.
    *
-   * @param {ReadonlyMap<string, string>} files The files' texts, by path. Each
-   *   path is relative, with no `.` or `..` in it.
+   * @param {ReadonlyMap<string, string>} files The files' texts, by path, `''`
+   *   for a directory. Each path is relative, with no `.` or `..` in it.
    * @returns {string} The text.
    */
   static of(files) {
@@ -30,8 +32,7 @@ export class ProjectText {
    *
    * @param {string} text The text, as {@link #of} makes it.
    * @returns {Map<string, string>} The files' texts, by path, or an empty map
-   * if
-   *   the text is not one of a project.
+   *   if the text is not one of a project.
    */
   static filesOf(text) {
     const [before, ...parts] = text.split(ProjectText.#HEADER_REGEX);

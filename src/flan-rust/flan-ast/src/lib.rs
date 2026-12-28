@@ -10,7 +10,10 @@ use std::mem;
 use flan_data_model::{FabricArrayBuilder, FabricRecord, Value};
 use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier};
 
-pub use project::{ModuleForm, NotInProject, Project, Suffixes};
+pub use project::{
+    ModuleForm, NotInProject, PROJECT_FILE_MODULE_NAME, PROJECT_FILE_NAMES, Project, Suffixes,
+    WHICH_PROGRAMS,
+};
 
 /// Reserved words (`ReservedWords.WORDS`).
 pub const RESERVED_WORDS: &[&str] = &[

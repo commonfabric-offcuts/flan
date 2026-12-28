@@ -1,0 +1,4 @@
+import { Tokenizer } from this:parser.parser.tokenizer
+
+stdout.printStr("Never printed.\n")
+Tokenizer

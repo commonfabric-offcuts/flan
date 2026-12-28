@@ -143,7 +143,8 @@ Usage: flan [<option> ...]
        flan --version
 
 With no program at a terminal, starts an interactive session. Otherwise reads
-the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\` takes
+the Flan program at <program-path> (\`-\` for stdin, or a project's directory,
+which has a \`project.flan\` or a \`project.fval1\`), or with \`--eval\` takes
 <program> as the program's text, and runs it. A program which begins \`fval1:\`
 is the program's AST, as FVAL1. The arguments after the program are \`args\`
 (granted), as strings. Options come before the program; everything after it is
@@ -252,32 +253,19 @@ went away.`;
   }
 
   /**
-   * Gets the project which a program in a file declares.
+   * Gets the kind of program which one that is read is, if it can declare no
+   * project.
    *
-   * @param {Program} program The program.
-   * @param {string} path The path of its file, as given.
-   * @param {object} io The I/O environment.
-   * @returns {?ProjectFiles} The project, or `null` if it declares none.
-   * @throws {FlanRuntimeError} Thrown if the `root` is empty.
+   * @param {boolean} isStdin Whether it is read from stdin.
+   * @param {string} path The path of its file, if it is not.
+   * @returns {?('otherFile'|'stdin')} The kind, or `null` for a project's.
    */
-  static #projectOf(program, path, io) {
-    if (program.project === null) {
-      return null;
+  static #notInProjectOf(isStdin, path) {
+    if (isStdin) {
+      return 'stdin';
     }
 
-    const { root } = program.project;
-    const problem  = ProjectFiles.rootProblemOf(root);
-
-    if (problem !== null) {
-      // The declaration is what the program's span starts with.
-      const { path: spanPath = path, start } = program.span ?? {};
-
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.badProjectRoot(problem),
-        (start === undefined) ? null : { path: spanPath, start });
-    }
-
-    return new ProjectFiles(io, path, program.project);
+    return ProjectFiles.isProjectFile(path) ? null : 'otherFile';
   }
 
   /**
@@ -390,7 +378,8 @@ went away.`;
    * Gets the program's text and its name in spans: with `--eval`, the
    * argument itself; otherwise the file, or stdin for `-`, read to its end
    * and then closed (stdin through the source the program shares, so that
-   * it is closed for the program too).
+   * it is closed for the program too). For a directory, the file is the project
+   * file in it.
    *
    * @param {string} program The program argument.
    * @param {boolean} evaluate Whether `--eval` was given.
@@ -404,17 +393,23 @@ went away.`;
       return { text: program, name: SourceName.PROGRAM };
     }
 
-    const name = (program === '-') ? SourceName.STDIN : program;
+    const isStdin       = (program === '-');
+    const { path, why } = isStdin
+      ? { path: program }
+      : ProjectFiles.programPathOf(io, program);
+    const name          = isStdin ? SourceName.STDIN : path;
+    const noFile        = (/** @type {string} */ message) => FlanRunner.#fail(
+      io, `flan: ${MessageText.visibleOf(name)}: ${message}`);
     let   input;
 
-    try {
-      input = ((program === '-') && (stdin !== null))
-        ? stdin
-        : io.openSource(program);
-    } catch (e) {
-      const why = /** @type {Error} */ (e).message;
+    if (why !== undefined) {
+      return noFile(why);
+    }
 
-      return FlanRunner.#fail(io, `flan: ${MessageText.visibleOf(name)}: ${why}`);
+    try {
+      input = (isStdin && (stdin !== null)) ? stdin : io.openSource(path);
+    } catch (e) {
+      return noFile(/** @type {Error} */ (e).message);
     }
 
     try {
@@ -461,6 +456,9 @@ went away.`;
     const { text, name }  =
       FlanRunner.#programOf(rest[0], evaluate, io, stdin);
     const isStdin         = !evaluate && (rest[0] === '-');
+    const notInProject    = evaluate
+      ? 'eval'
+      : FlanRunner.#notInProjectOf(isStdin, name);
     const isAst           = FlanRunner.#AST_REGEX.test(text);
 
     // The run's one vat is made from this import resolution. Its streams
@@ -503,13 +501,13 @@ went away.`;
       if (isAst) {
         program = FlanAst.programFromValue(Fval1Parser.parseOne(text, name));
 
-        if (evaluate || isStdin) {
-          FlanAst.checkNoProject(program, evaluate ? 'eval' : 'stdin');
+        if (notInProject !== null) {
+          FlanAst.checkNoProject(program, notInProject);
         }
       } else {
         program = evaluate
           ? FlanParser.parseEvalProgram(text, name, prelude, { docs })
-          : FlanParser.parseProgram(text, name, { docs, isStdin });
+          : FlanParser.parseProgram(text, name, { docs, notInProject });
       }
     } catch (e) {
       return (e instanceof FlanAstError)
@@ -563,14 +561,17 @@ went away.`;
 
       // The program is translated with the vat's intrinsics and import
       // sources; an import of a source or a name which is not there is
-      // located in the program, as an unbound variable is. A program from a
-      // file may have modules of its own, each of which is loaded before
+      // located in the program, as an unbound variable is. The program of a
+      // project may have modules of its own, each of which is loaded before
       // anything is evaluated.
       const value = (evaluate || isStdin)
         ? vat.prepareProgram(program)
           .evaluateElseNull(vat.environmentFor(program))
         : new ProgramModules(vat, program,
-          FlanRunner.#projectOf(program, name, io), moduleTexts)
+          (notInProject === null)
+            ? new ProjectFiles(io, name, program.project)
+            : null,
+          moduleTexts)
           .evaluateElseNull();
 
       // With `--eval`, the program's value, if it produces one, is printed to

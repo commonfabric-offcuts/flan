@@ -93,24 +93,22 @@ export class FlanCmd {
    *   `exit(status)` (optional: ends the process at once with the status,
    *   which a write that finds the reader of stdout or stderr gone calls;
    *   without it, such a write fails as any other does, see
-   *   `StandardStreams`); `currentDirectory()` (optional: gives the path of
-   *   the current directory, `/` without it, for the name of a program in its
-   *   project); `openSource(path)`, which
+   *   `StandardStreams`); `openSource(path)`, which
    *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
    *   filling the start of a `Uint8Array` and returning how many bytes it
    *   read (`0` at the end), or throws an `Error` whose message says why it
    *   could not be opened (and whose `code`, if it has one, is the host's
-   *   error code, such as `ENOENT`); `checkSource(path)` (needed only for a
-   *   program whose project has more than one suffix), which opens nothing, and
-   *   throws as `openSource` does if there is nothing at the path, or it can't
-   *   be told whether there is; and `openOutput(path, append)`
-   *   (optional), which opens a file to write, emptied first or appended
-   *   to, as `{ write(text), writeBytes(bytes), close() }` (whose writes
-   *   fail as `write` does), or throws as `openSource` does. With
-   *   `openOutput`, the program has `fileSystem`, which opens files with
-   *   these two; without it, it has none. The output
-   *   is written in batches: what is held is written before each read of
-   *   stdin or of a file, and all of it before `run()` returns or throws.
+   *   error code, such as `ENOENT`); `kindOf(path)`, which opens nothing, and
+   *   gives what is at the path, `'directory'`, or `'other'` for anything else,
+   *   or `null` for nothing, or throws as `openSource` does if it can't be
+   *   told; and `openOutput(path, append)` (optional), which opens a file to
+   *   write, emptied first or appended to, as `{ write(text),
+   *   writeBytes(bytes), close() }` (whose writes fail as `write` does), or
+   *   throws as `openSource` does. With `openOutput`, the program has
+   *   `fileSystem`, which opens files with these two; without it, it has none.
+   *   The output is written in batches: what is held is written before each
+   *   read of stdin or of a file, and all of it before `run()` returns or
+   *   throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {

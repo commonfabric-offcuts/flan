@@ -2020,10 +2020,10 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the declaration of a program's project, after its `project`: its
-   * record, `{ root: <string> }`, a literal; and notes the project (see {@link
-   * #project}). It must come before the program's imports, at most once, and in
-   * a program which can declare a project (see {@link #openProject}). What
-   * follows the record must end the statement.
+   * record, `{ suffixes: <record> }`, a literal; and notes the project (see
+   * {@link #project}). It must come before the program's imports, at most once,
+   * and in a program which can declare a project (see {@link #openProject}).
+   * What follows the record must end the statement.
    *
    * @param {Token} keyword The `project`.
    * @param {boolean} atTop Whether it begins a statement of a program's top.

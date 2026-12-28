@@ -1,4 +1,4 @@
-project { root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
+project { suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
 
 import { v } from project:unbound
 

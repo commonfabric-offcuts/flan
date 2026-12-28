@@ -47,16 +47,26 @@ statement](../flan/functions.md#function-statements) is no expression). The path
 `-` means stdin. With `--eval`, _program_ is the program's text itself, and `-`
 is then just that text.
 
-A program in a file, and only such a one, may [declare a
-project](../flan/imports.md#projects), and import from modules of its own, in
-[files](#the-files-of-a-project). The declaration is an error in one given with
-`--eval` or read from stdin, and in an entry of an [interactive
-session](#interactive-session).
+A program in a file `project.flan` or `project.fval1`, and only such a one, is
+that of a [project](../flan/imports.md#projects), and can import from modules of
+its own, in [other files](#the-files-of-a-project) there. If _program-path_ is
+that of a directory, with or without a `/` after it, `flan` runs the project in
+it: the program is the one project file in the directory. It is an error if
+there is none, or if there are both. No other name is looked for, and nothing is
+looked for anywhere else. A project file which is given by its own path is the
+one which runs, whatever is beside it, the other one included.
+
+```console
+$ flan /
+flan: /: Cannot run a directory with no `project.flan` or `project.fval1`.
+```
 
 The program's name, which locations and the AST's spans give, is the path as
-given; `(stdin)` for a program read from stdin, as `fvi` names stdin; and
-`(program)` for one given with `--eval`, as `fvi` names the program it is
-given (see [the names of sources](../flan/errors.md#the-names-of-sources)).
+given, and for a directory, that with a `/` after it and then the name of the
+project file, such as `greetings/project.flan`; `(stdin)` for a program read
+from stdin, as `fvi` names stdin; and `(program)` for one given with `--eval`,
+as `fvi` names the program it is given (see [the names of
+sources](../flan/errors.md#the-names-of-sources)).
 
 A program may also be given as its AST (see [below](#running-an-ast)): text
 which begins with the [FVAL1](../formats/fval1/README.md) format prefix
@@ -71,50 +81,33 @@ syntax error (``Cannot use the format prefix `fval1:` in an expression.``).
 
 ### The files of a project
 
-Where a program declares a [project](../flan/imports.md#projects), its `root` is
-the path of a directory, relative to the one which the program's file is in, or
-an absolute path, which is the directory itself. It may not be empty. The module
-<code>project:<i>name</i></code> is the file whose path is the `root`, then the
-name with a `/` in place of each `.`, then one of the project's
+The directory of a [project](../flan/imports.md#projects) is that of its project
+file. The path of a module is that directory's, as it is in the path of the
+program, then the module's [name](../flan/imports.md#the-names-of-modules) with
+a `/` in place of each `.`, and then one of the project's
 [suffixes](../flan/imports.md#declaring-a-project), which is `.flan` if it does
-not give any. With this program in `tools/gen.flan`, the module
-`project:parser.tokenizer` is `tools/../parser/tokenizer.flan`:
+not declare any. For a module which is a directory, the last part of the name
+comes once more before the suffix. So where `flan` is given `tools/gen`, or
+`tools/gen/project.flan`, the module `project:parser.tokenizer` is one of these:
 
-```scala
-project { root: ".." }
-import { Tokenizer } from project:parser.tokenizer
-```
+* `tools/gen/parser/tokenizer.flan`
+* `tools/gen/parser/tokenizer/tokenizer.flan`
 
-`flan` opens that one path, and looks for no other. For a project with several
-suffixes, it looks for a file of each, and there has to be just one. More than
-one is an error, and then none is read. A file which is there counts even if it
-can't be opened. `flan` checks nothing else about the file system, such as
-whether the case of a name is that of the file's, or whether there is a symbolic
-link on the way. The file is read as UTF-8, and has the module's text or its
-AST, as its suffix says.
+For each part of the name, from the left, `flan` looks for a file with each of
+the suffixes, and for a directory. There has to be just one of all these. In a
+directory, it looks for a project file, which there may not be, and then for the
+module's own file, in the same way. The files of a module on the way to another,
+such as `tools/gen/parser/parser.flan` here, are looked for, and are not read.
+`flan` looks at nothing which no import's name leads to, so it does not report
+anything wrong there, such as a file next to a directory of its name.
 
-The program can import a module from beside its own file too, by
-[`this:`](../flan/imports.md#the-names-of-modules). The name of such a module
-begins with that of the **directory** of the program's file, which is the path
-of the directory from the `root`, with a `.` in place of each `/`. In the
-program above, that is `tools`, so `this:x` is `project:tools.x`, which is
-`tools/../tools/x.flan`. In a program whose file is in the `root` itself,
-`this:x` is `project:x`. The name of the file does not matter here, so the file
-may be `my-tool.flan`. All of this goes by the text of the two paths, made
-absolute by the current directory, so it does not depend on which directory that
-is. (An absolute `root` which goes by way of a symbolic link may not match,
-then, where the program's path does not.) An import by `this:` is an error if
-the program's file is not below the `root`, or if a part of the path of its
-directory is not an [identifier](../flan/values.md) (`my-tools/gen.flan`). The
-program can still import by `project:`.
-
-The program is not a module, so nothing can import from it. If the name of its
-file ends with one of the project's suffixes, then without that (the longest, if
-there are several), it is the name which a module in the file would have:
-`tools.gen` above. An import of that one is an error. The program's file is the
-one which `flan` is given, so it does not matter if there is another of the same
-name with another of the suffixes. Nor does its suffix say how the program is
-read: that is [as it is for any program](#running-an-ast).
+A file which is there counts even if it can't be opened. `flan` checks nothing
+else about the file system, such as whether the case of a name is that of the
+file's, or whether there is a symbolic link on the way. A link to a directory is
+a directory, and one which leads to nothing is not there. A module's file is
+read as UTF-8, and has the module's text or its AST, as its suffix says. The
+suffix of the project file does not say how that is read, which is [as it is for
+any program](#running-an-ast).
 
 `--debug-ast` parses only the program, and loads none of its modules.
 
@@ -668,9 +661,10 @@ Try `flan --help`.
 A message which has a location begins with it, in the forms the [errors
 page](../flan/errors.md#location) gives, and has no `flan:` before it. Only a
 message which has none (a usage error, or a file that cannot be opened,
-<code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>) begins with
-`flan:`. A program whose read fails partway, as with an I/O error, is reported
-as <code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`). In
+<code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>, or a directory
+which has [no one project file](#the-program)) begins with `flan:`. A program
+whose read fails partway, as with an I/O error, is reported as
+<code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`). In
 both, _code_ is the host's error code alone, such as `ENOENT` or `EIO`; a host
 that gives none leaves it out (`Cannot open file.`). Runtime errors are located
 at the extent of the part of the program where they arose:

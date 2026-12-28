@@ -1,0 +1,7 @@
+---
+A program which declares its project.
+---
+
+project { suffixes: { ".flan": @flanCode } }
+
+stdout.printStr("Ran.\n")

@@ -2,6 +2,7 @@ import { Exit, TerminalReply } from '@this/cli-common';
 import { FlanArgError } from '@this/error';
 import { Flan } from '@this/flan';
 import { Utf8 } from '@this/util';
+import { PlainPath } from 'flan-tester/conformance/PlainPath.js';
 
 import { FlanCmd } from '#x/FlanCmd';
 
@@ -80,6 +81,7 @@ function run(args, opts = {}) {
         stderr += text;
       }
     },
+    kindOf:     (path) => PlainPath.kindOf(path, Object.keys(files)),
     openSource: (path) => {
       if (path === '-') {
         return inputOver(stdin, stdinError);
@@ -101,6 +103,25 @@ describe('run()', () => {
 
     expect(run(['p.flan', 'a', '--b'], { files }))
       .toEqual({ status: 0, stdout: '["a","--b"]\n', stderr: '' });
+  });
+
+  test('runs the project in a directory, with modules of its own', () => {
+    const files = {
+      'a/project.flan': 'import { x } from project:b\n'
+        + 'import { y } from this:c.d\nstdout.printStr(`${x} ${y} ${args[0]}\\n`)',
+      'a/b/b.flan':     'export const x = 1',
+      'a/c/d.flan':     'export const y = 2'
+    };
+
+    for (const path of ['a', 'a/', 'a/project.flan']) {
+      expect(run([path, 'z'], { files }))
+        .toEqual({ status: 0, stdout: '1 2 z\n', stderr: '' });
+    }
+    expect(run(['a/b'], { files })).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'flan: a/b: Cannot run a directory with no `project.flan` or `project.fval1`.\n'
+    });
   });
 
   test('runs a program from stdin, for `-`', () => {
@@ -641,6 +662,7 @@ describe('FlanCmd: writing output', () => {
       env:             {},
       queryBackground: () => null,
       write:           (fd, text) => events.push(`${fd}: ${text}`),
+      kindOf:          () => 'other',
       openSource:      (path) => {
         let bytes = Utf8.encode(`${path} text\n`);
 

@@ -1,0 +1,4 @@
+import { more } from project:tools.helper.more
+
+stdout.printStr("Never printed.\n")
+more

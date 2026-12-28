@@ -1,7 +1,8 @@
 #
-# A program which `flan` runs from a file, with modules of its own, imported by
-# their names in its project. Here, the `root` is the directory of the program,
-# so the module `shapes` is `shapes.flan` there.
+# A project: a program in a `project.flan`, with modules of its own, imported by
+# their names in the project. The module `shapes` is `shapes.flan`, beside the
+# program. `tree.txt` makes a directory for each program here but the first,
+# since a project has one.
 #
 
 #
@@ -9,7 +10,7 @@
 # module imports from other modules as a program does.
 #
 
-$ flan main.flan
+$ flan project.flan
 "9 square meters"
 "2 square meters"
 "square meters"
@@ -21,7 +22,7 @@ $ flan main.flan
 # shared by all who import it.
 #
 
-$ flan once.flan
+$ bash tree.txt once once.flan && flan once
 [
   1,
   2,
@@ -35,7 +36,7 @@ $ flan once.flan
 # numbers, in the order in which the modules are evaluated.
 #
 
-$ flan numbers.flan
+$ bash tree.txt numbers numbers.flan && flan numbers
 [
   true,
   true
@@ -47,7 +48,7 @@ $ flan numbers.flan
 # the path of its locations: in a report, in a stack, and in a span.
 #
 
-$ flan fails.flan
+$ bash tree.txt fails fails.flan && flan fails
 Before.
 --
 stderr:
@@ -55,14 +56,14 @@ project:failing:2:3-32: #my.Problem@1{value:5}
 --
 exit 1
 
-$ flan failsEarly.flan
+$ bash tree.txt failsEarly failsEarly.flan && flan failsEarly
 --
 stderr:
 project:failing:2:3-32: #my.Problem@1{value:@early}
 --
 exit 1
 
-$ flan stack.flan
+$ bash tree.txt stack stack.flan && flan stack
 [
   @helper,
   "project:failing"
@@ -72,7 +73,7 @@ $ flan stack.flan
   "project:failing"
 ]
 [
-  "stack.flan"
+  "stack/project.flan"
 ]
 --
 
@@ -80,7 +81,7 @@ $ flan stack.flan
 # A module can end the run too, with the vat's exit breaker.
 #
 
-$ flan exits.flan
+$ bash tree.txt exits exits.flan && flan exits
 --
 exit 3
 
@@ -88,7 +89,7 @@ exit 3
 # A program given as its AST, in a file, has the modules which its text has.
 #
 
-$ flan main.fval1
+$ flan project.fval1
 "9 square meters"
 "2 square meters"
 "square meters"
@@ -99,19 +100,19 @@ $ flan main.fval1
 # source as written.
 #
 
-$ flan --debug-ast missing.flan
+$ bash tree.txt missing missing.flan && flan --debug-ast missing
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     span: {
       length: 1,
-      start: 69
+      start: 37
     },
     statements: [
       #core.flan.ast.VarRef@1 {
         name: @a,
         span: {
           length: 1,
-          start: 69
+          start: 37
         }
       }
     ]
@@ -127,16 +128,13 @@ $ flan --debug-ast missing.flan
       source: "project:not.there",
       span: {
         length: 35,
-        start: 32
+        start: 0
       }
     }
   ],
-  project: {
-    root: "../nowhere"
-  },
   span: {
-    length: 70,
-    path: "missing.flan",
+    length: 38,
+    path: "missing/project.flan",
     start: 0
   }
 }

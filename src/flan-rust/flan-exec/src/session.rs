@@ -51,7 +51,9 @@ use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
 
 use program_modules::{ModuleBinding, ProgramModules, ResolvedImports};
-pub use program_modules::{ModuleText, ModuleTextError, ModuleTexts, ProgramProject, ProjectHost};
+pub use program_modules::{
+    ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
 const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
@@ -1125,13 +1127,14 @@ impl Session {
         // whitespace such as U+00A0) in Program and Eval modes (not REPL).
         if matches!(
             mode,
-            ParseMode::Program | ParseMode::Stdin | ParseMode::Eval
+            ParseMode::Program | ParseMode::OtherFile | ParseMode::Stdin | ParseMode::Eval
         ) && is_fval1_ast_source(source)
         {
             let val = parse_value(source, path)
                 .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
             let program = program_from_value(&val)
                 .and_then(|program| match mode {
+                    ParseMode::OtherFile => check_no_project(program, NotInProject::OtherFile),
                     ParseMode::Stdin => check_no_project(program, NotInProject::Stdin),
                     ParseMode::Eval => check_no_project(program, NotInProject::Eval),
                     _ => Ok(program),
@@ -1149,9 +1152,11 @@ impl Session {
 
         let is_repl = mode == ParseMode::Repl;
         let prelude_scope = match mode {
-            ParseMode::Program | ParseMode::Stdin | ParseMode::Module | ParseMode::TopLevel => {
-                &self.universal_prelude_scope
-            }
+            ParseMode::Program
+            | ParseMode::OtherFile
+            | ParseMode::Stdin
+            | ParseMode::Module
+            | ParseMode::TopLevel => &self.universal_prelude_scope,
             ParseMode::Eval | ParseMode::Expression | ParseMode::Repl => &self.cli_prelude_scope,
         };
         let empty = HashMap::new();
@@ -1199,9 +1204,11 @@ impl Session {
                 }
                 ex
             }
-            ParseMode::Program | ParseMode::Stdin | ParseMode::Module | ParseMode::TopLevel => {
-                Vec::new()
-            }
+            ParseMode::Program
+            | ParseMode::OtherFile
+            | ParseMode::Stdin
+            | ParseMode::Module
+            | ParseMode::TopLevel => Vec::new(),
         };
 
         let lowered = lower_repl_program(&program, &extra_prelude);
@@ -1245,15 +1252,16 @@ impl Session {
         )
     }
 
-    /// Finds what a program's imports are bound to, in order, or a module's, whose
-    /// name in its project is `importer`. Those of a REPL entry, whose own imports
-    /// start at `repl_import_start`, leave out what an earlier entry hides.
+    /// Finds what a program's imports are bound to, in order, or a module's; it is
+    /// in the directory of its project whose name is `directory`. Those of a REPL
+    /// entry, whose own imports start at `repl_import_start`, leave out what an
+    /// earlier entry hides.
     fn resolve_imports(
         &mut self,
         program: &CoreProgram,
         path: Option<&str>,
         repl_import_start: Option<usize>,
-        importer: Option<&str>,
+        directory: &str,
         modules: &ProgramModules,
     ) -> Result<ResolvedImports, EvalError> {
         let mut result = ResolvedImports::default();
@@ -1264,7 +1272,7 @@ impl Session {
             let module = imp
                 .source
                 .as_ascii()
-                .and_then(|source| modules.module_of(source, importer));
+                .and_then(|source| modules.module_of(source, directory));
             if module.is_none() && !is_known_core_source(&imp.source) {
                 let mut re = problem_err(Problem::ImportNoSource {
                     source: imp.source.clone(),
@@ -1367,7 +1375,7 @@ impl Session {
             program,
             effective_path,
             is_repl.then_some(written_import_start),
-            None,
+            "",
             &modules,
         )?;
         if let Some(error) = pending_guard {

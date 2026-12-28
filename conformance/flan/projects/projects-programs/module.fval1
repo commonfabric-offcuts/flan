@@ -10,5 +10,5 @@ fval1:
     ]
   },
   exports: [@a],
-  project: { root: "." }
+  project: { suffixes: { ".flan": @flanCode } }
 }

@@ -3,7 +3,7 @@ fval1:
   body: #core.flan.ast.Block@1 {
     span: {
       length: 25,
-      start: 70
+      start: 93
     },
     statements: [
       #core.flan.ast.Call@1 {
@@ -12,7 +12,7 @@ fval1:
             #core.flan.ast.Literal@1 {
               span: {
                 length: 8,
-                start: 86
+                start: 109
               },
               value: """
                 Ran.
@@ -23,24 +23,26 @@ fval1:
         },
         span: {
           length: 25,
-          start: 70
+          start: 93
         },
         target: #core.flan.ast.VarRef@1 {
           name: @stdout,
           span: {
             length: 6,
-            start: 70
+            start: 93
           }
         }
       }
     ]
   },
   project: {
-    root: "."
+    suffixes: {
+      ".flan": @flanCode
+    }
   },
   span: {
-    length: 48,
-    path: "declares.flan",
+    length: 71,
+    path: "project.flan",
     start: 47
   }
 }

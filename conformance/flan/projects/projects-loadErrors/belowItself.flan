@@ -1,0 +1,4 @@
+import { value } from this:project.good
+
+stdout.printStr("Never printed.\n")
+value

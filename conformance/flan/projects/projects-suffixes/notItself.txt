@@ -1,6 +1,0 @@
-project { root: ".", suffixes: { ".fval1": @flanAst } }
-
-import { v } from project:notItself
-
-stdout.printStr("Never printed.\n")
-v

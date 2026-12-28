@@ -8,44 +8,50 @@ import { FlanAst } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
 /** @type {string} A program which declares a project. */
-const TEXT = 'project { root: ".." }\nimport { a } from project:b.c\n=> a';
+const TEXT = 'project { suffixes: { ".x": @flanAst } }\n'
+  + 'import { a } from project:b.c\n=> a';
 
 describe('the declaration of a project', () => {
   test('is the program\'s `project`, which its span covers', () => {
     const program = FlanParser.parseProgram(TEXT, 'p');
 
-    expect(program.project?.root).toBe('..');
+    expect([...program.project?.suffixes ?? []])
+      .toStrictEqual([['.x', 'flanAst']]);
     expect(program.imports[0].source).toBe('project:b.c');
     expect(program.span)
       .toStrictEqual({ path: 'p', start: 0, length: TEXT.length });
   });
 
   test('may be all that a program has', () => {
-    const program = FlanParser.parseProgram(' project {root:"."} // c');
+    const program = FlanParser.parseProgram(
+      ' project {suffixes:{".x":@flanAst}} // c');
 
-    expect(program.project?.root).toBe('.');
-    expect(program.span).toStrictEqual({ start: 1, length: 18 });
+    expect(program.project).not.toBeNull();
+    expect(program.span).toStrictEqual({ start: 1, length: 34 });
   });
 
   test('is read back from the AST\'s value', () => {
     const program = FlanParser.parseProgram(TEXT, 'p');
     const read    = FlanAst.programFromValue(program);
 
-    expect(read.project?.root).toBe('..');
+    expect([...read.project?.suffixes ?? []])
+      .toStrictEqual([['.x', 'flanAst']]);
     expect(read.equals(program)).toBe(true);
   });
 
   test('may follow the file\'s doc comment', () => {
     const program = FlanParser.parseProgram(
-      '---\nDoc.\n---\n\nproject { root: "." }', null, { docs: true });
+      '---\nDoc.\n---\n\nproject { suffixes: { ".x": @flanAst } }', null,
+      { docs: true });
 
     expect(program.doc).toBe('Doc.\n');
-    expect(program.project?.root).toBe('.');
+    expect(program.project).not.toBeNull();
   });
 
   test.each`
     what                         | parse
-    ${'a program from stdin'}    | ${() => FlanParser.parseProgram(TEXT, null, { isStdin: true })}
+    ${'a program from stdin'}    | ${() => FlanParser.parseProgram(TEXT, null, { notInProject: 'stdin' })}
+    ${'one in another file'}     | ${() => FlanParser.parseProgram(TEXT, null, { notInProject: 'otherFile' })}
     ${'a module'}                | ${() => FlanParser.parseModule(TEXT)}
     ${'a top-level program'}     | ${() => FlanParser.parseTopLevelProgram(TEXT)}
     ${'a program for `--eval`'}  | ${() => FlanParser.parseEvalProgram(TEXT)}
@@ -68,7 +74,7 @@ describe('the declaration of a project', () => {
     text
     ${'project'}
     ${'project = 1'}
-    ${'project\n{ root: "." }'}
+    ${'project\n{ suffixes: 1 }'}
     ${'project "abc'}
     ${'project \u{e9}'}
   `('is not begun by $text', ({ text }) => {
@@ -78,10 +84,10 @@ describe('the declaration of a project', () => {
 
   test.each`
     record                                | problem
-    ${'{ root: x, version: 1 }'}          | ${'Unknown key in a project\'s record: `version`.'}
+    ${'{ suffixes: x, version: 1 }'}      | ${'Unknown key in a project\'s record: `version`.'}
     ${'{ b: x, a: delete, (@c): ?1 }'}    | ${'Unknown keys in a project\'s record: `a`, `b`, and `c`.'}
     ${'{ a: 1, a: { d: x } }'}            | ${'Unknown key in a project\'s record: `a`.'}
-    ${'{ root: { a: x } }'}               | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
+    ${'{ suffixes: { a: x } }'}           | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
     ${'{ a: 1, ...{ b: 1 } }'}            | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
     ${'{ a: 1, ("b"): 1 }'}               | ${'A project\'s record must be a literal, with nothing in it to evaluate.'}
   `('has a problem with the record $record', ({ record, problem }) => {

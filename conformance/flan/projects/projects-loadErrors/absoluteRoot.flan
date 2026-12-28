@@ -1,6 +1,0 @@
-project { root: "/no/such/directory" }
-
-import { value } from project:good
-
-stdout.printStr("Never printed.\n")
-value

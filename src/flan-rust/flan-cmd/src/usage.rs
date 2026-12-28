@@ -16,7 +16,8 @@ Usage: flan [<option> ...]
        flan --version
 
 With no program at a terminal, starts an interactive session. Otherwise reads
-the Flan program at <program-path> (`-` for stdin), or with `--eval` takes
+the Flan program at <program-path> (`-` for stdin, or a project's directory,
+which has a `project.flan` or a `project.fval1`), or with `--eval` takes
 <program> as the program's text, and runs it. A program which begins `fval1:`
 is the program's AST, as FVAL1. The arguments after the program are `args`
 (granted), as strings. Options come before the program; everything after it is

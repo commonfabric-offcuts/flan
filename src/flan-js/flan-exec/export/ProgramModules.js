@@ -2,9 +2,10 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { FabricNull, FabricRecord } from '@this/data-model';
 import { FlanArgError, FlanAstError, FlanRuntimeError } from '@this/error';
 import {
-  FlanAst, FreeVariables, Import, Program, VarRef
+  FlanAst, FreeVariables, Import, Program, Project, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
+import { MessageText } from '@this/text-syntax';
 
 import { ModulePrograms } from '#p/ModulePrograms';
 import { Translator } from '#p/Translator';
@@ -23,25 +24,28 @@ import { Vat } from '#x/Vat';
  * AST, in FVAL1.
  */
 /**
- * @typedef {{ find: (name: string, path: string) =>
- *   (ModuleText|{ why: string }) }} ModuleTexts
- * Where the texts of a project's modules come from, which is all that anything
- * here knows of it: files, say, or a bundle. A module is named by its whole
- * name without the scheme, such as `parser.tokenizer`. `find()` gives a
- * module's text, or if it can't, why, as the end of a sentence, with its
- * period: that there is no such module, or more than one, or that its text
+ * @typedef {{ isDirectory: boolean, path: ?string, why?: undefined,
+ *   read: (source: string) => (ModuleText|{ why: string }) }} ModuleFound
+ * What a project has of a name: whether that is a directory, which may have
+ * other modules in it; the path of the file which has the text of the module of
+ * the name, for a message, or `null` if there is no such module, as for a
+ * directory which only holds others; and what gives the text. That gives why
+ * instead, as {@link ModuleTexts} does, if there is no module, or if its text
  * cannot be read. For text which is not well-formed UTF-8, it throws a
- * `FlanSyntaxError`, located in the `path` which it is given, by which every
+ * `FlanSyntaxError`, located in the `source` which it is given, by which every
  * location in the module names it.
  */
 /**
- * @typedef {{ texts: ModuleTexts, name: ?string, directory: ?string,
- *   whyNoDirectory: ?string }} ProgramProject
- * The project of a program: where the texts of its modules come from; the
- * program's own name in the project, without the scheme, or `null` for none,
- * which nothing may import; and the name of its directory, which begins that of
- * each module which it imports by `this:`, `''` for the root of the project, or
- * if it has none, `null` and why, as the end of a sentence.
+ * @typedef {{ find: (name: string) => (ModuleFound|{ why: string }) }}
+ *   ModuleTexts
+ * Where the modules of a project come from, which is all that anything here
+ * knows of it: files, say, or a bundle. `find()` gives what there is of a whole
+ * name without the scheme, such as `parser.tokenizer`, or if there is nothing
+ * which can be used, why, as the end of a sentence, with its period: that there
+ * is nothing of the name, or more than one thing, or that it is no part of this
+ * project. It is asked for each part of a name on the way first, `parser` here,
+ * and for no name which is not below a directory; and it is asked just once for
+ * any name.
  */
 /**
  * @typedef {{ name: string, module: string, key: string }} ModuleBinding
@@ -56,11 +60,12 @@ import { Vat } from '#x/Vat';
  * values; and the bindings of its imports from other modules.
  */
 /**
- * @typedef {{ name: ?string, program: Program, isModule: boolean,
+ * @typedef {{ name: ?string, directory: string, program: Program,
  *   imports: ReadonlyArray<Import>, at: number }} Loading
- * A program or a module whose loading is under way: its name in the project, or
- * `null` for a program with none; its AST; whether it is a module; its imports
- * from modules; and how many of those have been taken so far.
+ * A program or a module whose loading is under way: a module's whole name, or
+ * `null` for the program; the name of the directory which it is in, `''` for
+ * the project's own; its AST; its imports from modules; and how many of those
+ * have been taken so far.
  */
 
 /**
@@ -85,8 +90,11 @@ export class ProgramModules {
   /** @type {Vat} The vat. */
   #vat;
 
-  /** @type {?ProgramProject} The project, or `null` if none is declared. */
-  #project;
+  /**
+   * @type {?ModuleTexts} Where the modules come from, or `null` if the program
+   * is no project's.
+   */
+  #sources;
 
   /** @type {Program} The program. */
   #program;
@@ -96,6 +104,9 @@ export class ProgramModules {
    * order in which they are evaluated.
    */
   #modules = new Map();
+
+  /** @type {Map<string, ModuleFound>} What each name asked for so far is. */
+  #found = new Map();
 
   /**
    * @type {Map<string, string>} The texts of the modules found so far, by the
@@ -112,8 +123,9 @@ export class ProgramModules {
    * @param {Vat} vat The vat to run the program in.
    * @param {Program} program The program, each of whose free names is one which
    *   the vat's grant has.
-   * @param {?ProgramProject} project The program's project, or `null` if it
-   *   declares none, in which case an import from a module is an error.
+   * @param {?ModuleTexts} sources Where the modules of the program's project
+   *   come from, or `null` if it is no project's, in which case an import from
+   *   a module is an error.
    * @param {Map<string, string>} [texts] Where to put the text of each module
    *   which is found, by the path which its spans have, for the host to locate
    *   an error in, one of the loading included.
@@ -123,7 +135,7 @@ export class ProgramModules {
    * @throws {import('@this/error').FlanSyntaxError} Thrown if the text of a
    *   module is not well-formed.
    */
-  constructor(vat, program, project, texts = new Map()) {
+  constructor(vat, program, sources, texts = new Map()) {
     if (!(vat instanceof Vat)) {
       throw FlanArgError.mustBe('vat', 'Vat');
     } else if (!(program instanceof Program)) {
@@ -132,7 +144,7 @@ export class ProgramModules {
 
     this.#vat     = vat;
     this.#program = program;
-    this.#project = project;
+    this.#sources = sources;
     this.#texts   = texts;
     this.#main    = this.#load();
     Object.freeze(this);
@@ -177,8 +189,7 @@ export class ProgramModules {
   #load() {
     /** @type {Array<Loading>} */
     const underWay = [
-      ProgramModules.#loadingOf(
-        this.#project?.name ?? null, this.#program, false)
+      ProgramModules.#loadingOf(null, '', this.#program)
     ];
 
     /** @type {Map<string, number>} Where each module is in `underWay`. */
@@ -210,11 +221,7 @@ export class ProgramModules {
 
       const name = this.#wholeNameOf(loading, node);
 
-      if (name === this.#project?.name) {
-        throw ProgramModules.#cannotImport(loading, node,
-          'that is the program itself, and not a module.',
-          ProgramModules.pathOf(name));
-      } else if (!this.#modules.has(name)) {
+      if (!this.#modules.has(name)) {
         ProgramModules.#checkNoCycle(underWay, places, node, name);
         places.set(name, underWay.length);
         underWay.push(this.#open(loading, node, name));
@@ -230,7 +237,7 @@ export class ProgramModules {
    * @returns {LoadedModule} It, loaded.
    */
   #finish(loading) {
-    const { program, isModule, imports } = loading;
+    const { program, imports } = loading;
     /** @type {Array<ModuleBinding>} */
     const bindings = [];
     /** @type {Array<[string, FabricRecord]>} */
@@ -256,11 +263,92 @@ export class ProgramModules {
     return Object.freeze({
       record:   new FabricRecord(
         program.exports.map((name) => [name, FabricNull.INSTANCE])),
-      prepared: this.#vat.prepareProgram(isModule
+      prepared: this.#vat.prepareProgram((loading.name !== null)
         ? ModulePrograms.withExportsRecord(program, others)
         : Program.of(others, program.body, program.span, program.doc)),
       bindings: Object.freeze(bindings)
     });
+  }
+
+  /**
+   * Finds the module of a name, by way of each part of it before the last.
+   *
+   * @param {Loading} importer What imports from it.
+   * @param {Import} node The import.
+   * @param {string} name The module's whole name.
+   * @returns {ModuleFound} What there is, which may be a directory which is no
+   *   module.
+   * @throws {FlanRuntimeError} Thrown if there is nothing of the name, or it is
+   *   not one by which a module can be imported.
+   */
+  #find(importer, node, name) {
+    const parts  = name.split('.');
+    let   within = /** @type {?ModuleFound} */ (null);
+    let   found  = /** @type {?ModuleFound} */ (null);
+    let   at     = '';
+
+    /**
+     * Makes the error of what is wrong with the name so far.
+     *
+     * @param {string} why What is wrong, with no subject.
+     * @returns {FlanRuntimeError} The error.
+     */
+    const problem = (why) => ProgramModules.#cannotImport(importer, node,
+      `${(at === name) ? 'that' : `\`${ProgramModules.pathOf(at)}\``} ${why}`,
+      ProgramModules.pathOf(name));
+
+    for (const [i, part] of parts.entries()) {
+      const outer = at;
+
+      at = (i === 0) ? part : `${outer}.${part}`;
+
+      if (at === Project.FILE_MODULE_NAME) {
+        throw problem('is the project file, and not a module.');
+      } else if ((within?.path ?? null) !== null && (part === parts[i - 1])) {
+        // The file of a directory's own name is the module of the directory.
+        throw problem('would be a second name for the module '
+          + `\`${ProgramModules.pathOf(outer)}\`.`);
+      }
+
+      found  = this.#lookUp(importer, node, name, at);
+      within = found;
+
+      if ((at !== name) && !found.isDirectory) {
+        throw problem(`is the file \`${
+          MessageText.visibleOf(/** @type {string} */ (found.path))
+        }\`, with no modules in it.`);
+      }
+    }
+
+    return /** @type {ModuleFound} */ (found);
+  }
+
+  /**
+   * Gets what there is of a name.
+   *
+   * @param {Loading} importer What imports from the module.
+   * @param {Import} node The import.
+   * @param {string} name The module's whole name.
+   * @param {string} at The name to look up: that one, or what it begins with.
+   * @returns {ModuleFound} What there is.
+   * @throws {FlanRuntimeError} Thrown if there is nothing which can be used.
+   */
+  #lookUp(importer, node, name, at) {
+    const already = this.#found.get(at);
+
+    if (already !== undefined) {
+      return already;
+    }
+
+    const found = /** @type {ModuleTexts} */ (this.#sources).find(at);
+
+    if (found.why !== undefined) {
+      throw ProgramModules.#cannotImport(
+        importer, node, found.why, ProgramModules.pathOf(name));
+    }
+
+    this.#found.set(at, found);
+    return found;
   }
 
   /**
@@ -273,15 +361,15 @@ export class ProgramModules {
    * @returns {Loading} The module.
    */
   #open(importer, node, name) {
-    const { texts } = /** @type {ProgramProject} */ (this.#project);
-    const path      = ProgramModules.pathOf(name);
-    const found     = texts.find(name, path);
+    const path  = ProgramModules.pathOf(name);
+    const found = this.#find(importer, node, name);
+    const got   = found.read(path);
 
-    if (found.why !== undefined) {
-      throw ProgramModules.#cannotImport(importer, node, found.why, path);
+    if (got.why !== undefined) {
+      throw ProgramModules.#cannotImport(importer, node, got.why, path);
     }
 
-    const { text, form } = found;
+    const { text, form } = got;
     let   program;
 
     if (form === 'flanAst') {
@@ -304,7 +392,10 @@ export class ProgramModules {
         FlanAst.nearestSpanOf(program, unbound));
     }
 
-    return ProgramModules.#loadingOf(name, program, true);
+    // The file of a directory module is in the directory.
+    return ProgramModules.#loadingOf(name,
+      found.isDirectory ? name : name.slice(0, Math.max(name.lastIndexOf('.'), 0)),
+      program);
   }
 
   /**
@@ -313,32 +404,21 @@ export class ProgramModules {
    * @param {Loading} importer What has the import.
    * @param {Import} node The import.
    * @returns {string} The name, without the scheme.
-   * @throws {FlanRuntimeError} Thrown if there is no project, or the importing
-   *   program's directory has no name in it for the module's to begin with.
+   * @throws {FlanRuntimeError} Thrown if the program is no project's.
    */
   #wholeNameOf(importer, node) {
     const [scheme, path] = node.source.split(':');
 
-    if (this.#project === null) {
+    if (this.#sources === null) {
       throw ProgramModules.#cannotImport(importer, node,
-        'the program declares no project; declare one before its imports, as '
-          + 'in `project { root: "." }`.');
-    } else if (scheme === ProgramModules.#PROJECT_SCHEME) {
-      return path;
+        `${Project.WHICH_PROGRAMS} has modules.`);
     }
 
-    // A module is imported by `this:` from beside the importer.
-    const directory = importer.isModule
-      ? /** @type {string} */ (importer.name).split('.').slice(0, -1).join('.')
-      : this.#project.directory;
-
-    if (directory === null) {
-      throw ProgramModules.#cannotImport(importer, node,
-        `the program's directory has no name in its project, as ${
-          this.#project.whyNoDirectory}.`);
-    }
-
-    return (directory === '') ? path : `${directory}.${path}`;
+    // A module is imported by `this:` from the importer's directory.
+    return ((scheme === ProgramModules.#PROJECT_SCHEME)
+        || (importer.directory === ''))
+      ? path
+      : `${importer.directory}.${path}`;
   }
 
   //
@@ -428,16 +508,17 @@ export class ProgramModules {
   /**
    * Begins the loading of a program or a module which is parsed.
    *
-   * @param {?string} name Its name in the project, or `null` for none.
+   * @param {?string} name A module's whole name, or `null` for the program.
+   * @param {string} directory The name of the directory which it is in, `''`
+   *   for the project's own.
    * @param {Program} program It.
-   * @param {boolean} isModule Whether it is a module.
    * @returns {Loading} Its loading.
    */
-  static #loadingOf(name, program, isModule) {
+  static #loadingOf(name, directory, program) {
     const imports = program.imports.filter(
       ({ source }) => Import.isModuleScheme(source.split(':')[0]));
 
-    return { name, program, isModule, imports: Object.freeze(imports), at: 0 };
+    return { name, directory, program, imports: Object.freeze(imports), at: 0 };
   }
 
   static {
