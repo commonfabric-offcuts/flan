@@ -1,0 +1,11 @@
+---
+A module which exports its module `tax`, and not its module `sums`, nor those in
+its directory `checks`.
+---
+
+import { sum } from this:sums
+import { checked } from this:checks.numbers
+
+export module tax
+
+export fn total(prices) => sum(checked(prices))

@@ -46,6 +46,7 @@ const RESERVED_WORDS = [
   'project',
   'import',
   'export',
+  'module',
   'unused',
   'const',
   'let',
@@ -132,6 +133,7 @@ module.exports = grammar({
     _top_statement: $ => choice(
       $.project_statement,
       $.import_statement,
+      $.module_export_statement,
       $.export_statement,
       $._statement,
       $.result_statement,
@@ -182,6 +184,13 @@ module.exports = grammar({
           $.module_path,
         ),
       )),
+    ),
+
+    module_export_statement: $ => seq(
+      'export',
+      'module',
+      field('name', $._module_name),
+      $._semicolon,
     ),
 
     export_statement: $ => seq(
@@ -1199,6 +1208,12 @@ module.exports = grammar({
       alias($.identifier, $.module_scheme),
       ...RESERVED_WORDS.map(w => alias(w, $.module_scheme)),
       ...CONTEXTUAL_WORDS.map(w => alias(w, $.module_scheme)),
+    ),
+
+    _module_name: $ => choice(
+      alias($.identifier, $.module_path),
+      ...RESERVED_WORDS.map(w => alias(w, $.module_path)),
+      ...CONTEXTUAL_WORDS.map(w => alias(w, $.module_path)),
     ),
 
     identifier: _ => /[a-zA-Z_][a-zA-Z0-9_]*/,

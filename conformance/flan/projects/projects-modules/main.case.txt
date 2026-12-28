@@ -1,6 +1,7 @@
 #
 # A project: a program in a `project.flan`, with modules of its own, imported by
-# their names in the project. The module `shapes` is `shapes.flan`, beside the
+# their names in the project. Each is by `module:`, or by `project:` for one
+# which the project exports. The module `shapes` is `shapes.flan`, beside the
 # program. `tree.txt` makes a directory for each program here but the first,
 # since a project has one.
 #
@@ -105,14 +106,14 @@ $ bash tree.txt missing missing.flan && flan --debug-ast missing
   body: #core.flan.ast.Block@1 {
     span: {
       length: 1,
-      start: 37
+      start: 36
     },
     statements: [
       #core.flan.ast.VarRef@1 {
         name: @a,
         span: {
           length: 1,
-          start: 37
+          start: 36
         }
       }
     ]
@@ -125,15 +126,15 @@ $ bash tree.txt missing missing.flan && flan --debug-ast missing
           name: @a
         }
       ],
-      source: "project:not.there",
+      source: "module:not.there",
       span: {
-        length: 35,
+        length: 34,
         start: 0
       }
     }
   ],
   span: {
-    length: 38,
+    length: 37,
     path: "missing/project.flan",
     start: 0
   }

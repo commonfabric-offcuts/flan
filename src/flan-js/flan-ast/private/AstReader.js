@@ -3,7 +3,7 @@ import {
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstWalk } from '#p/AstWalk';
@@ -26,6 +26,7 @@ import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
 import { Message } from '#x/Message';
+import { ModuleExport } from '#x/ModuleExport';
 import { OptionalGuard } from '#x/OptionalGuard';
 import { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 import { Program } from '#x/Program';
@@ -51,7 +52,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'resultGuard'
  *   |'checkGuard'|'namedFunction'|'unnamedFunction'|'definition'|'import'
- *   |'program'|'arg'|'classVar'}
+ *   |'moduleExport'|'program'|'arg'|'classVar'}
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
@@ -61,9 +62,10 @@ import { VoidWrangler } from '#x/VoidWrangler';
  * `GuardCheck`'s guard); a `Function` with a `name` (a
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
- * `Import` (a program's `imports`); a `Program` (the root of a program to
- * run); an `Arg` (a function's `args`, a `Try`'s `catchArg`); or a
- * `ClassVar` (a class's `instanceVars` and `staticVars`).
+ * `Import` (a program's `imports`); a `ModuleExport` (a program's
+ * `moduleExports`); a `Program` (the root of a program to run); an `Arg` (a
+ * function's `args`, a `Try`'s `catchArg`); or a `ClassVar` (a class's
+ * `instanceVars` and `staticVars`).
  */
 
 /**
@@ -110,9 +112,10 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
+    ['ModuleExport', AstReader.#type('moduleExport', 'name')],
     ['OptionalGuard', AstReader.#type('optionalGuard', 'guard')],
     ['Program',      AstReader.#type('program',
-      'project? imports? body exports? doc?')],
+      'project? imports? moduleExports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
     ['Super',        AstReader.#type('super', '')],
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
@@ -731,6 +734,14 @@ export class AstReader {
         break;
       }
 
+      case 'moduleExport': {
+        if (kind !== 'moduleExport') {
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `ModuleExport`', typeName);
+        }
+        break;
+      }
+
       case 'program': {
         if (kind !== 'program') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
@@ -1235,6 +1246,20 @@ export class AstReader {
           }
         }
 
+        const moduleExports = AstReader.#nodes(get('moduleExports'),
+          at('moduleExports'), 'moduleExport',
+          'a non-empty `array` of `ModuleExport`s (or no such field)', true);
+        const moduleNames   = new Set();
+
+        for (const [i, { name }] of moduleExports.entries()) {
+          if (moduleNames.has(name)) {
+            throw FlanAstErrors.moduleExportTwice(
+              FlanAstErrors.pathText(AstReader.#step(at('moduleExports'), i)),
+              name);
+          }
+          moduleNames.add(name);
+        }
+
         const body       = expr('body');
         const uses       = FreeVariables.usesOf(body);
         const free       = uses.names;
@@ -1291,7 +1316,7 @@ export class AstReader {
         }
 
         return Program.of([...universal, ...imports], body, span, doc(),
-          exports, project);
+          exports, project, moduleExports);
       }
 
       case 'Literal': {
@@ -1300,6 +1325,18 @@ export class AstReader {
         AstReader.#checkLiteralValue(value, at('value'));
 
         return Literal.of(value, span);
+      }
+
+      case 'ModuleExport': {
+        const name = symbol('name');
+
+        if (!IdentifierUtil.isIdentifier(name)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('name')),
+            'a module\'s name, an identifier',
+            `\`@${IdentifierUtil.nameTextOf(name)}\``);
+        }
+
+        return ModuleExport.of(name, span);
       }
 
       case 'Message': {

@@ -1,4 +1,4 @@
-import { help } from project:tools.helper
+import { next } from project:counter
 import { cut } from this:cutter
 
 export class Tokenizer {
@@ -6,5 +6,5 @@ export class Tokenizer {
 
   constructor(text) {}
 
-  public tokens() => [...cut(text), help()]
+  public tokens() => [...cut(text), `help ${next()}`]
 }

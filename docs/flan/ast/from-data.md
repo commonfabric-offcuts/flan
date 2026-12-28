@@ -17,17 +17,18 @@ other means. Before it is evaluated, the value is checked against the
   `Function`'s `resultOpt` and `unused`, an `Arg`'s `unused`, a `Class`'s
   `final` and `unused`, and a `ClassVar`'s `opt`, `mutable`, `memberClass`,
   and `unused`) is absent or `true`, never `false`; and one which is "not
-  present if there are none" (a program's `imports` and `exports`, a
-  block's `vars` and `funcs`, a `Message`'s `keywords`, a namespace import's
-  `bindings`, a `Class`'s `instanceVars`, `instanceMethods`,
-  `instanceFuncs`, `staticVars`, `staticMethods`, and `staticFuncs`) is
-  absent or non-empty. So a valid AST has one way to be written, the way a parse
-  writes it.
+  present if there are none" (a program's `imports`, `moduleExports`, and
+  `exports`, a block's `vars` and `funcs`, a `Message`'s `keywords`, a namespace
+  import's `bindings`, a `Class`'s `instanceVars`, `instanceMethods`,
+  `instanceFuncs`, `staticVars`, `staticMethods`, and `staticFuncs`) is absent
+  or non-empty. So a valid AST has one way to be written, the way a parse writes
+  it.
 * The rules which span fields hold: no name defined twice in a block's
   `vars` and `funcs`, nor in a program's `imports` (a namespace's name
   among them); a `Program`'s `project` a record of the form which its text would
   have to have (see [declaring a project](../imports.md#declaring-a-project)),
-  and not present if it has `exports`; an `Import`'s `source` of the form
+  and not present if it has `exports`; no two of its `moduleExports` with one
+  `name`, and each `name` an identifier; an `Import`'s `source` of the form
   <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `name`
   twice, and at least one unless it has a `namespace`; no reference, in a
   `Program`'s `body`, to one of its namespace imports' names, which are no
@@ -107,12 +108,12 @@ the tree it is. A value which passes is read as nodes equal to it: an AST
 written in a format and read back is the AST it was, spans included, and is
 evaluated as the parse it came from would be. A `Program` with a `project` is
 an error wherever a program's text with a declaration of one would be
-(``At `project`: Cannot declare a project in a program read from stdin: ...``).
-For a program to run, the root
-must be a `Program` (a bare `Block`, say, is the error ``At the root:
-Expected a `Program`; got a `Block`.``); `flan`
-[runs](../../tools/flan.md#running-an-ast) a file of FVAL1 text which
-begins `fval1:` this way.
+(``At `project`: Cannot declare a project in a program read from stdin: ...``),
+and so is one with `moduleExports` where an `export module` would be. For a
+program to run, the root must be a `Program` (a bare `Block`, say, is the error
+``At the root: Expected a `Program`; got a `Block`.``); `flan`
+[runs](../../tools/flan.md#running-an-ast) a file of FVAL1 text which begins
+`fval1:` this way.
 
 A runtime error of a program given as an AST is located by its spans, which
 point into the source it was parsed from, if any. A host without that source

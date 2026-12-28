@@ -1,0 +1,4 @@
+import { MOST } from module:limits
+import { fail } from this:failures
+
+export fn checked(prices) => (prices.length <= MOST) ? prices : fail()

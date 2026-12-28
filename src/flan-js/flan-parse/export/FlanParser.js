@@ -597,8 +597,9 @@ export class FlanParser {
 
   /**
    * Makes the program for parsed imports and a body, with the file's doc
-   * comment and the project which the parser has read. Its span covers the
-   * declaration of the project, the imports the text wrote, and the body.
+   * comment, the project, and the exports of modules which the parser has read.
+   * Its span covers the declaration of the project, the imports and the exports
+   * of modules the text wrote, and the body.
    *
    * @param {Array<Import>} imports The imports, a prelude's included.
    * @param {Array<Import>} written The imports the text wrote.
@@ -609,12 +610,17 @@ export class FlanParser {
    * @returns {Program} The program.
    */
   static #programOf(imports, written, body, parser, exports = []) {
-    const { fileDoc, project, projectSpan } = parser;
-    const parts = [{ span: projectSpan }, ...written, body]
-      .filter((part) => part.span !== null);
+    const { fileDoc, moduleExports, project, projectSpan } = parser;
+    // The imports and the exports of modules are in any order.
+    const parts = [
+      { span: projectSpan },
+      ...[...written, ...moduleExports].sort(
+        (a, b) => (a.span?.start ?? 0) - (b.span?.start ?? 0)),
+      body
+    ].filter((part) => part.span !== null);
 
     return Program.of(imports, body, FlanParser.#spanCovering(parts), fileDoc,
-      exports, project);
+      exports, project, [...moduleExports]);
   }
 
   /**

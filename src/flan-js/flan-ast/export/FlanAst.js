@@ -17,6 +17,7 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Message } from '#x/Message';
+import { ModuleExport } from '#x/ModuleExport';
 import { OptionalGuard } from '#x/OptionalGuard';
 import { Program } from '#x/Program';
 import { Project } from '#x/Project';
@@ -57,17 +58,20 @@ export class FlanAst {
   static NAMESPACE = AstPayload.NAMESPACE;
 
   /**
-   * Checks that a program which cannot declare a project has no declaration of
-   * one.
+   * Checks that a program which is no project's has no declaration of one, and
+   * unless it is a module, exports no module.
    *
    * @param {import('#x/Program').Program} program The program.
    * @param {import('#x/Project').NotInProject} where The kind of program.
-   * @throws {import('@this/error').FlanAstError} Thrown if it has one.
+   * @throws {import('@this/error').FlanAstError} Thrown if it does either.
    */
   static checkNoProject(program, where) {
     if (program.project !== null) {
       throw FlanAstErrors.project(FlanAstErrors.pathText(['project']),
         Project.notAllowedMessageOf(where));
+    } else if ((program.moduleExports.length !== 0) && (where !== 'module')) {
+      throw FlanAstErrors.project(FlanAstErrors.pathText(['moduleExports']),
+        Project.moduleExportNotAllowedMessageOf(where));
     }
   }
 
@@ -515,7 +519,12 @@ export class FlanAst {
       case 'program': {
         return Program.of(/** @type {*} */ (mapAll(node.imports)),
           /** @type {*} */ (map(node.body)), span, node.doc,
-          [...node.exports], node.project);
+          [...node.exports], node.project,
+          /** @type {*} */ (mapAll(node.moduleExports)));
+      }
+
+      case 'moduleExport': {
+        return ModuleExport.of(node.name, span);
       }
 
       case 'intrinsics': {

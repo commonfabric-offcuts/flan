@@ -106,6 +106,13 @@ const PROJECT_MISPLACED = """
   -"""
 
 ---
+The message for an `export module` which is not among a program's imports.
+---
+const MODULE_EXPORT_MISPLACED = """
+  Cannot use `export module` except at the top of a program, among its imports.
+  -"""
+
+---
 The message for anything but an import in a prelude.
 ---
 const PRELUDE_MISUSED = "A prelude has import statements only."
@@ -114,7 +121,7 @@ const PRELUDE_MISUSED = "A prelude has import statements only."
 The schemes of a program's own modules, a source of which always has a path, as
 the keys of a record.
 ---
-const MODULE_SCHEMES = { project: true, this: true }
+const MODULE_SCHEMES = { module: true, project: true, this: true }
 
 ---
 The messages for the declaration of a project in a program of a form which has
@@ -132,6 +139,22 @@ const PROJECT_REFUSALS = {
   topLevel:   """
     Cannot declare a project in a top-level program: only the program in a \
     `project.flan` or a `project.fval1` can declare one.
+    -"""
+}
+
+---
+The messages for an `export module` in a program of a form which has none, by the
+form.
+---
+const MODULE_EXPORT_REFUSALS = {
+  expression: """
+    Cannot export a module in a program of the form `@expression`: only the \
+    program in a `project.flan` or a `project.fval1`, or a module, can export \
+    one.
+    -""",
+  topLevel:   """
+    Cannot export a module in a top-level program: only the program in a \
+    `project.flan` or a `project.fval1`, or a module, can export one.
     -"""
 }
 
@@ -395,6 +418,10 @@ export class Parser {
   let ?projectSpan = void
   let ?projectRefusal = void
 
+  // The message for an `export module`, if the program is of a form which has
+  // none.
+  let ?moduleExportRefusal = void
+
   // The entries of the record which was read last. One in another is read before
   // it.
   let lastEntries = []
@@ -455,24 +482,27 @@ export class Parser {
       hidesPrelude = preludeNames[itemName]?
     }
 
-    isModule       = form == @module
-    projectRefusal = ?PROJECT_REFUSALS[form]
-    scope          = { depth: 0, :names }
+    isModule            = form == @module
+    moduleExportRefusal = ?MODULE_EXPORT_REFUSALS[form]
+    projectRefusal      = ?PROJECT_REFUSALS[form]
+    scope               = { depth: 0, :names }
     parseStatements("", form == @topLevel, fn (all) { parsed = all })
     run()
 
     const body    = bodyOf(parsed, form, ?itemName)
     const written = parsed[@imports]
     const spans   = [
-      ?projectSpan, ...written.map(fn (-, node) => node.payload[@span]),
+      ?projectSpan,
+      ...parsed[@heads].map(fn (-, node) => node.payload[@span]),
       ?body.payload[@span]
     ]
     const whole   = #core.flan.ast.Program@1 {
       :body,
-      exports:  ?orVoid(parsed[@exports]),
-      imports:  ?importsOf(prelude, written, usedIn(body)),
-      project:  ?projectRecord,
-      span:     {
+      exports:       ?orVoid(parsed[@exports]),
+      imports:       ?importsOf(prelude, written, usedIn(body)),
+      moduleExports: ?orVoid(parsed[@moduleExports]),
+      project:       ?projectRecord,
+      span:          {
         ...((spans.length == 0)
           ? {}
           : cover(spans[0], spans[spans.length - 1])),
@@ -1337,6 +1367,32 @@ export class Parser {
   }
 
   ---
+  Tells whether the next two tokens have some texts.
+
+  * args:
+    * first: The text of the first.
+    * second: That of the second.
+    * place: Where they stand.
+  * returns: Whether they do.
+  ---
+  fn isPairNext(
+    first  :: String,
+    second :: String,
+    place  :: Record
+  ) :: Boolean {
+    if (tokens[at][@text] != first) {
+      return false
+    }
+
+    at += 1
+
+    const isNext = peek(place)[@text] == second
+
+    at -= 1
+    return isNext
+  }
+
+  ---
   Tells whether the next token begins the declaration of a project, whether or
   not one may be there: the word `project`, with a `{` after it. Without that,
   it is a reserved word where a variable is meant.
@@ -1345,17 +1401,64 @@ export class Parser {
     * place: Where it stands.
   * returns: Whether it does.
   ---
-  fn isProjectNext(place :: Record) :: Boolean {
-    if (tokens[at][@text] != "project") {
-      return false
+  fn isProjectNext(place :: Record) :: Boolean => (
+    isPairNext("project", "{", place))
+
+  ---
+  Reads an `export module`, which is next, through what ends it.
+
+  * args:
+    * mayExport: Whether it is among the program's imports.
+    * isAtTop: Whether the statement is one of the program's own, and not one of
+      a block in it.
+    * names: The names of the modules exported so far, as the keys of a record.
+  * returns: Its node.
+  ---
+  fn readModuleExport(
+    mayExport :: Boolean,
+    isAtTop   :: Boolean,
+    names     :: Record
+  ) :: Pickle {
+    const start = tokens[at][@start]
+
+    if (isAtTop && isPrelude) {
+      stop(PRELUDE_MISUSED, start)
+    } else if (isAtTop && moduleExportRefusal?) {
+      stop(moduleExportRefusal, start)
+    } else if (!mayExport) {
+      stop(MODULE_EXPORT_MISPLACED, start)
+    }
+
+    at += 2
+
+    const token = peek(line)
+
+    if (token[@kind] != @word) {
+      fail(token, "a module's name")
     }
 
     at += 1
 
-    const isNext = peek(place)[@text] == "{"
+    const name = token[@text] as Symbol
+    const next = peek(line)
 
-    at -= 1
-    return isNext
+    if (next[@text] == ".") {
+      stop(
+        """
+          Cannot use `.` in the name of an exported module; a module exports \
+          only the modules directly in it.
+          -""",
+        next[@start])
+    } else if ((next[@kind] != @end) && (next[@text] != ";")) {
+      fail(next, "end of statement")
+    } else if (names[name]?) {
+      stop(`Cannot export the module $`${token[@text]}$` twice.`, token[@start])
+    }
+
+    const node = #core.flan.ast.ModuleExport@1 { :name, span: spanFrom(start) }
+
+    readStatementEnd()
+    return node
   }
 
   ---
@@ -1455,10 +1558,11 @@ export class Parser {
       the end of the text does.
     * isTopLevel: Whether they are of a top-level program, which has no result.
     * then: What to do with a record of the `statements`, each as
-      `parseStatement()` gives it; the nodes of the `imports` before them; the
-      names of the `exports` of a module, in order; the node of the `result`, if
-      there is one, and whether it is marked with a `?`, `isOpt`; and whether
-      there is a `;` among them, `hasSeparator`.
+      `parseStatement()` gives it; the nodes of the `imports` before them, those
+      of the `moduleExports` among those, and `heads`, both, in order; the names
+      of the `exports` of a module, in order; the node of the `result`, if there
+      is one, and whether it is marked with a `?`, `isOpt`; and whether there is
+      a `;` among them, `hasSeparator`.
     * guard: What the result of the function whose body they are is held to,
       one of the kinds which `returning` has. By default, it is `@none`.
   ---
@@ -1477,6 +1581,12 @@ export class Parser {
     let hasSeparator = false
     let isInRun      = false
 
+    // The exports of modules, with their names, as the keys of a record; and
+    // those exports and the imports, in the order of the text.
+    const moduleExports = new ListBuilder()
+    const heads         = new ListBuilder()
+    let moduleNames     = {}
+
     // Whether the program may have its doc comment next, or the declaration of
     // its project, or an import.
     let isAtStart  = !isNested
@@ -1487,8 +1597,10 @@ export class Parser {
       line  = outerLine
       scope = outerScope
       go(then, {
-        exports: exports.build(), :hasSeparator, imports: imports.build(),
-        :isOpt, :?result, statements: statements.build()
+        exports: exports.build(), :hasSeparator, heads: heads.build(),
+        imports: imports.build(), :isOpt,
+        moduleExports: moduleExports.build(), :?result,
+        statements: statements.build()
       })
     }
 
@@ -1536,7 +1648,18 @@ export class Parser {
           stop(IMPORT_MISPLACED, start)
         }
 
-        imports.add(readImport())
+        const node = readImport()
+
+        imports.add(node)
+        heads.add(node)
+        parseNext()
+        return
+      } else if (isPairNext("export", "module", line)) {
+        const node = readModuleExport(isAtTop, !isNested, moduleNames)
+
+        moduleExports.add(node)
+        heads.add(node)
+        moduleNames = { ...moduleNames, (node.payload[@name]): true }
         parseNext()
         return
       }
@@ -1656,7 +1779,7 @@ export class Parser {
         readDocComment()
 
         if ((tokens[at][@text] == "import") || isProjectNext(line)
-            || (!isTopLevel
+            || isPairNext("export", "module", line) || (!isTopLevel
               && { "=>": true, "?": true }[tokens[at][@text]]?)) {
           stop(DOC_MISPLACED, first[@start])
         }

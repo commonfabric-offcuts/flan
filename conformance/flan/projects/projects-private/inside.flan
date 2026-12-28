@@ -1,0 +1,4 @@
+import { x } from module:careless
+
+stdout.printStr("Never printed.\n")
+x

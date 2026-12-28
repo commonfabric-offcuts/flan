@@ -11,15 +11,17 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value};
-use flan_util::{FlanStringAtom, Span, content_of, content_of_string, is_identifier};
+use flan_util::{
+    FlanStringAtom, Span, content_of, content_of_string, is_identifier, name_text_of_atom,
+};
 
 use crate::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
     CoreClass, CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport,
-    CoreImportBinding, CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreNode, CoreOptionalGuard,
-    CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry,
-    CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, NodeKind, NodeSpec, Want,
-    normalize_span,
+    CoreImportBinding, CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreModuleExport, CoreNode,
+    CoreOptionalGuard, CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct,
+    CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
+    NodeKind, NodeSpec, Want, normalize_span,
 };
 use crate::{CLASS_NAME, NotInProject, Project, THIS_NAME, reference_text_of};
 
@@ -91,9 +93,9 @@ pub fn universal_prelude_imports_of_used(
 }
 
 /// Returns whether `scheme` is one of a program's own modules, a source of which
-/// always has a path: `project` or `this`.
+/// always has a path: `project`, `module`, or `this`.
 pub fn is_module_scheme(scheme: &str) -> bool {
-    matches!(scheme, "project" | "this")
+    matches!(scheme, "project" | "module" | "this")
 }
 
 /// Returns whether `s` is an import source, `<scheme>:<path>`: the scheme an
@@ -493,6 +495,7 @@ enum NodeState<'a> {
         span: Option<Span>,
         phase: ProgramPhase<'a>,
         imports: Vec<CoreImport>,
+        module_exports: Vec<CoreModuleExport>,
         declared_names: HashSet<FlanStringAtom>,
     },
     StaticRef {
@@ -607,6 +610,10 @@ enum MessagePhase<'a> {
 
 enum ProgramPhase<'a> {
     Imports {
+        arr: &'a FabricArray,
+        next_idx: usize,
+    },
+    ModuleExports {
         arr: &'a FabricArray,
         next_idx: usize,
     },
@@ -1227,6 +1234,16 @@ impl Reader {
                 }
                 Ok(())
             }
+            Want::ModuleExport => {
+                if kind != NodeKind::ModuleExport {
+                    return Err(err_wrong_kind(
+                        self.cur_path(),
+                        "a `ModuleExport`",
+                        type_name,
+                    ));
+                }
+                Ok(())
+            }
             Want::Program => {
                 if kind != NodeKind::Program {
                     return Err(err_wrong_kind(self.cur_path(), "a `Program`", type_name));
@@ -1423,6 +1440,22 @@ impl Reader {
                         bindings,
                         span,
                     },
+                ))))
+            }
+            NodeKind::ModuleExport => {
+                let name = self.read_opt_symbol_field(rec, "name")?.expect("required");
+                if !name.as_ascii().is_some_and(is_identifier) {
+                    self.push_static("name");
+                    let err = err_field_form(
+                        self.cur_path(),
+                        "a module's name, an identifier",
+                        &format!("`@{}`", name_text_of_atom(&name)),
+                    );
+                    self.pop_steps(1);
+                    return Err(err);
+                }
+                Ok(NextAction::Finished(CoreNode::ModuleExport(Box::new(
+                    CoreModuleExport { name, span },
                 ))))
             }
             NodeKind::Arg => {
@@ -1917,6 +1950,7 @@ impl Reader {
                             span,
                             phase: ProgramPhase::Imports { arr, next_idx: 1 },
                             imports: Vec::with_capacity(arr.len()),
+                            module_exports: Vec::new(),
                             declared_names: HashSet::new(),
                         },
                     });
@@ -1926,7 +1960,7 @@ impl Reader {
                         pushed_steps: 2,
                     });
                 }
-                self.advance_program_body(rec, span, Vec::new(), HashSet::new(), stack)
+                self.advance_program_module_exports(rec, span, Vec::new(), HashSet::new(), stack)
             }
         }
     }
@@ -3183,6 +3217,7 @@ impl Reader {
                 span,
                 phase,
                 mut imports,
+                mut module_exports,
                 mut declared_names,
             } => match phase {
                 ProgramPhase::Imports { arr, next_idx } => {
@@ -3223,6 +3258,7 @@ impl Reader {
                                     next_idx: next_idx + 1,
                                 },
                                 imports,
+                                module_exports,
                                 declared_names,
                             },
                         });
@@ -3232,13 +3268,59 @@ impl Reader {
                             pushed_steps: 2,
                         });
                     }
-                    self.advance_program_body(rec, span, imports, declared_names, stack)
+                    self.advance_program_module_exports(rec, span, imports, declared_names, stack)
+                }
+                ProgramPhase::ModuleExports { arr, next_idx } => {
+                    let CoreNode::ModuleExport(export) = child else {
+                        unreachable!("Want::ModuleExport")
+                    };
+                    module_exports.push(*export);
+                    if next_idx < arr.len() {
+                        return Ok(self.next_module_export(
+                            arr,
+                            next_idx,
+                            NodeState::Program {
+                                rec,
+                                span,
+                                phase: ProgramPhase::ModuleExports {
+                                    arr,
+                                    next_idx: next_idx + 1,
+                                },
+                                imports,
+                                module_exports,
+                                declared_names,
+                            },
+                            stack,
+                        ));
+                    }
+                    let mut names = HashSet::new();
+                    for (i, export) in module_exports.iter().enumerate() {
+                        if !names.insert(&export.name) {
+                            self.push_static("moduleExports");
+                            self.push_index(i);
+                            let shown = content_of_string(&export.name);
+                            let err = AstError::at_path(
+                                self.cur_path(),
+                                format!("Cannot export the module `{shown}` twice."),
+                            );
+                            self.pop_steps(2);
+                            return Err(err);
+                        }
+                    }
+                    self.advance_program_body(
+                        rec,
+                        span,
+                        imports,
+                        module_exports,
+                        declared_names,
+                        stack,
+                    )
                 }
                 ProgramPhase::Body => {
                     let CoreNode::Expr(body) = child else {
                         unreachable!("Want::Expression")
                     };
-                    self.finish_program(rec, span, imports, declared_names, body)
+                    self.finish_program(rec, span, imports, module_exports, declared_names, body)
                 }
             },
         }
@@ -4349,11 +4431,75 @@ impl Reader {
     // Program transitions
     // -----------------------------------------------------------------------
 
+    fn advance_program_module_exports<'a>(
+        &mut self,
+        rec: &'a FabricRecord,
+        span: Option<Span>,
+        imports: Vec<CoreImport>,
+        declared_names: HashSet<FlanStringAtom>,
+        stack: &mut Vec<Frame<'a>>,
+    ) -> Result<NextAction<'a>, AstError> {
+        let Some(value) = rec_get(rec, "moduleExports") else {
+            return self.advance_program_body(
+                rec,
+                span,
+                imports,
+                Vec::new(),
+                declared_names,
+                stack,
+            );
+        };
+        self.push_static("moduleExports");
+        let arr = self.check_array_at_cur(
+            value,
+            "a non-empty `array` of `ModuleExport`s (or no such field)",
+            true,
+        );
+        self.pop_steps(1);
+        let arr = arr?;
+        Ok(self.next_module_export(
+            arr,
+            0,
+            NodeState::Program {
+                rec,
+                span,
+                phase: ProgramPhase::ModuleExports { arr, next_idx: 1 },
+                imports,
+                module_exports: Vec::with_capacity(arr.len()),
+                declared_names,
+            },
+            stack,
+        ))
+    }
+
+    /// Goes on to read one of a `Program`'s `moduleExports`, with what is then to
+    /// be done.
+    fn next_module_export<'a>(
+        &mut self,
+        arr: &'a FabricArray,
+        idx: usize,
+        state: NodeState<'a>,
+        stack: &mut Vec<Frame<'a>>,
+    ) -> NextAction<'a> {
+        self.push_static("moduleExports");
+        self.push_index(idx);
+        stack.push(Frame::Node {
+            pushed_steps: 2,
+            state,
+        });
+        NextAction::ReadNode {
+            value: arr.get(idx).expect("no holes"),
+            want: Want::ModuleExport,
+            pushed_steps: 2,
+        }
+    }
+
     fn advance_program_body<'a>(
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
         imports: Vec<CoreImport>,
+        module_exports: Vec<CoreModuleExport>,
         declared_names: HashSet<FlanStringAtom>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -4366,6 +4512,7 @@ impl Reader {
                 span,
                 phase: ProgramPhase::Body,
                 imports,
+                module_exports,
                 declared_names,
             },
         });
@@ -4381,6 +4528,7 @@ impl Reader {
         rec: &'a FabricRecord,
         span: Option<Span>,
         imports: Vec<CoreImport>,
+        module_exports: Vec<CoreModuleExport>,
         declared_names: HashSet<FlanStringAtom>,
         body: CoreExpr,
     ) -> Result<NextAction<'a>, AstError> {
@@ -4453,6 +4601,7 @@ impl Reader {
             CoreProgram {
                 project,
                 imports: all_imports,
+                module_exports,
                 body: Box::new(body),
                 exports,
                 doc,
@@ -5477,6 +5626,7 @@ mod tests {
                 let prog = CoreProgram {
                     project: None,
                     imports: Vec::new(),
+                    module_exports: Vec::new(),
                     body: Box::new(expr),
                     exports: Vec::new(),
                     doc: None,

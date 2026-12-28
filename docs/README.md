@@ -54,6 +54,7 @@ manual. They are in [`development`](./development/README.md).
     * [`LiteralAst`](./flan/ast/LiteralAst.md)
     * [`LoopAst`](./flan/ast/LoopAst.md)
     * [`MessageAst`](./flan/ast/MessageAst.md)
+    * [`ModuleExportAst`](./flan/ast/ModuleExportAst.md)
     * [`OptionalGuardAst`](./flan/ast/OptionalGuardAst.md)
     * [`ProgramAst`](./flan/ast/ProgramAst.md)
     * [`StaticRefAst`](./flan/ast/StaticRefAst.md)

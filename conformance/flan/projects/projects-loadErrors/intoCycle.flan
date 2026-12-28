@@ -1,4 +1,4 @@
-import { value } from project:leadsIntoCycle
+import { value } from module:leadsIntoCycle
 
 stdout.printStr("Never printed.\n")
 value

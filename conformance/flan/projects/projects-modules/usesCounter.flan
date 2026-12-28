@@ -1,4 +1,4 @@
-import { next } from project:counter
+import { next } from module:counter
 
 export const first = next()
 

@@ -52,8 +52,9 @@ A source is <code><i>scheme</i>:<i>path</i></code>: the scheme, an identifier; a
 the identifiers may be a reserved word. They are all written with nothing
 between them, so that a source with no path ends at its `:`: `import base from
 core:` at the end of a line is a whole import, and the next line a statement of
-its own. The schemes `project:` and `this:`, which are for [a program's own
-modules](#declaring-a-project), have no root, so a source of either has a path.
+its own. The schemes `project:`, `module:`, and `this:`, which are for [a
+program's own modules](#the-names-of-modules), have no root, so a source of any
+of them has a path.
 
 Which [sources](#sources) there are, and what each binds, is up to the context
 which prepares the program. An import of a source the context does not offer, or
@@ -83,7 +84,7 @@ A source is a `record` of its bindings, by name, and an import is <code>const
 <i>name</i> = <i>source</i>&#91;@<i>key</i>&#93;</code> for each name it
 imports, bound around the program's body.
 
-There are four schemes:
+There are five schemes:
 
 * **`core:`**, the system's namespaces, which convey no authority. A source's
   members are built in, or written in Flan, or some of each. Those which are
@@ -92,9 +93,10 @@ There are four schemes:
   vat makes its own of them.
 * **`sys:`**, the implementation's internal modules, which only its own
   Flan imports: no user program can.
-* **`project:`** and **`this:`**, the modules of a program's own
-  [project](#projects), by a module's whole name, or by its name from beside the
-  importing one. Like `core:`, they convey no authority.
+* **`project:`**, **`module:`**, and **`this:`**, the modules of a program's own
+  [project](#projects): the [public ones](#exporting-a-module), by a module's
+  whole name; those of the module which the importing file is in; and those of
+  its directory. Like `core:`, they convey no authority.
 
 A vat's **capabilities**, what lets a program act on the world outside it
 (print, read, open files), and anything else of the vat's own (its arguments),
@@ -288,7 +290,9 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
   declaration](./declarations.md#const-declarations) (`const ?x = y`, or `const
   x :: ?Int = y`) is not exported, whether or not it has one.
 * A name is exported where it is defined, once: there is no list of
-  exports, no renaming, and no exporting of what the module imports.
+  exports, no renaming, and no exporting of what the module imports. (The
+  [export of a module](#exporting-a-module), of a project's, is another thing,
+  and not of a name.)
 * An import of a module, by name or as a namespace, binds what it exports,
   each vat making its own of the module, as for any source written in Flan
   (above).
@@ -305,8 +309,9 @@ A module is one of the system's ([system
 Flan](../../src/flan-system/README.md)), the text of a `core:` or `sys:` source,
 or one of a program's own [project](#projects). Nothing in a text states that it
 is a module: it is parsed as one when it is imported. A program's text is not a
-module: `export` in it, anywhere, is a syntax error. `export` is a reserved
-word. A tool which works on modules can parse the text of one with
+module: `export` in it, anywhere, is a syntax error, but for a project file's
+[`export module`](#exporting-a-module). `export` is a reserved word. A tool
+which works on modules can parse the text of one with
 [`flanCode.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse),
 of the form `@module`.
 
@@ -351,12 +356,14 @@ greetings/
   phrases.flan       the module `phrases`
   greeter/
     greeter.flan     the module `greeter`
-    names.flan       the module `greeter.names`
+    names.flan       the module `greeter.names`, private to `greeter`
 ```
 
 ```scala
+export module greeter
+
 import { Greeter } from project:greeter
-import { namesOf } from project:greeter.names
+import { hello } from module:phrases
 ```
 
 What makes a program that of a project is the name of its file, `project.flan`,
@@ -439,18 +446,49 @@ These rules hold for each part of a name:
 * The project file is no module, and so nothing imports from it. Its name would
   be `project`, which no module at the top of a project can have.
 
-There are two ways to write a module's name in a source:
+There are three ways to write a module's name in a source. Each begins from
+another place, and reaches other modules:
 
-* <code>project:<i>name</i></code> is the module of that **whole name**,
-  whatever imports it.
-* <code>this:<i>name</i></code> is a module in the directory which the importing
-  **file** is in, or further down from there. Its whole name is that of the
-  directory, and then _name_. In `parser/tokenizer.flan`, which is the module
-  `parser.tokenizer`, `this:chars` is `project:parser.chars`, and
-  `this:chars.ascii` is `project:parser.chars.ascii`. It is the same in
-  `parser/parser.flan`, which is the module `parser`. In `parser.flan`, or in
-  the project file, `this:chars` is `project:chars`. There is no way to write a
-  module further up by `this:`. It is named by `project:`.
+* <code>project:<i>name</i></code> begins from the project's directory. _name_
+  is the module's **whole name**, and is the same whatever imports it. It
+  reaches only what is **public**: a module which the project file
+  [exports](#exporting-a-module), or one which such a module exports, and so on.
+  That is so for every file, one in the same module included.
+* <code>module:<i>name</i></code> begins from the directory of the **module
+  which the importing file is in**: the innermost directory on the way to the
+  file which is a module, whose own file is in it too. Where there is none, it
+  begins from the project's directory. It reaches everything in that module,
+  public or not.
+* <code>this:<i>name</i></code> begins from the **directory which the importing
+  file is in**, whether or not that is a module. It reaches everything there,
+  public or not.
+
+By `module:` and `this:`, a name can go on through a directory which is no
+module, and reach everything in that too. If it goes on through another module,
+it reaches only what that exports, as it would by `project:`. There is no way to
+begin from further up.
+
+For example, a project has these files, and exports `parser`, and `parser`
+exports `tokenizer`:
+
+```
+project.flan
+log.flan
+parser/
+  parser.flan
+  tokenizer.flan
+  checks/
+    names.flan
+    numbers.flan
+```
+
+* `parser/checks/numbers.flan` can import from `project:parser.tokenizer`,
+  `module:tokenizer`, `module:checks.names`, and `this:names`. It can't import
+  from `project:parser.checks.names`, which is private, though it is in the same
+  module. Nor can it import `log`, which is private to the project.
+* `project.flan` can import from `project:parser`, `project:parser.tokenizer`,
+  and `module:log`. The last two are `this:parser.tokenizer` and `this:log` too.
+  It can't import from anything in `parser/checks/`.
 
 A module is known by its whole name, however it is imported. So there is one of
 it in the vat, and a location in it begins with that name
@@ -460,6 +498,35 @@ the source as it is written.
 
 How the names map to paths is with [the files of a
 project](../tools/flan.md#the-files-of-a-project).
+
+### Exporting a module
+
+A module is **private** to the module which it is directly in, or to the
+project, unless that exports it:
+
+<pre>
+export module <i>name</i>
+</pre>
+
+* It is in the file of a module which is a directory, or in the project file,
+  and exports a module directly in that directory. That may be a file or a
+  directory itself. It makes the module public to whatever can import the one
+  which exports it, and for the project file, that is every file of the project.
+* _name_ is an identifier, which may be a reserved word, as in a source. It is
+  the last part of the module's whole name. There is no `.`: what `foo` has in
+  it is for `foo` to export.
+* It comes at the top of the program, among the imports, in any order with them,
+  and is ended as they are. No module is exported twice. `module` is a [reserved
+  word](./grammar.md#reserved-words).
+* It binds no name in the file. Nor is it one of the names which an `import {
+  ... }` of the exporting module, or a namespace, has.
+* It is an error if there is no such module, whether or not anything imports it,
+  and in a module which is a single file. A directory which is no module can't
+  be exported, so the modules in it are always private to the module which it is
+  in.
+* A program which is no project's can't have one, as it can't have the
+  [declaration of a project](#declaring-a-project). Its text can be parsed
+  anywhere, in the same way.
 
 ### Modules as ASTs
 
@@ -501,12 +568,18 @@ checked in this order:
    errors](./errors.md#syntax-errors), or for an AST, the [errors of
    one](./errors.md#flan-ast-errors).
 2. A name which nothing binds.
-3. Its imports from modules, in the order of the text. Each module is checked
+3. The modules which it exports. Each has to be there, which is all that is
+   looked for.
+4. Its imports from modules, in the order of the text. Each module is checked
    whole, with what it imports, before the next import.
-4. The names which it imports, from every source. Each source has to be there,
+5. The names which it imports, from every source. Each source has to be there,
    and to have the name.
-5. Its [guards](./guards.md#where-a-guard-is-written), none of which may be a
+6. Its [guards](./guards.md#where-a-guard-is-written), none of which may be a
    `let`.
+
+A module which is only on the way to another, by the public name of that, is
+read for what it exports. It is checked as far as the first three of these, when
+it is first needed, and is not evaluated unless something imports from it.
 
 Then each module is evaluated once, after those which it imports from, and the
 program after them all. They are evaluated in the program's vat, so the objects
@@ -521,7 +594,7 @@ greeting.flan
 project.flan
 
 $ cat greet/project.flan
-import { Greeter } from project:greeting
+import { Greeter } from module:greeting
 new Greeter(stdout).greet("world")
 
 $ cat greet/greeting.flan
@@ -659,7 +732,7 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   of a program, inside a block or a function, or in text which is not a
   program (a lone expression). Located at the `import`.
 * ``Expected a module's name right after `<scheme>:`.`` -- An import from
-  `project:` or `this:` with no path. Located at the source.
+  `project:`, `module:`, or `this:` with no path. Located at the source.
 * ``Cannot use `/` in a module's name; its parts are joined by `.`.`` -- A `/`
   directly after the path of a source, of any scheme. Located at the `/`.
 * `A prelude has import statements only.` -- Any other statement in the text of a
@@ -667,6 +740,20 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   `parse`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan).
   Located at the start of the first such statement, in the prelude's text, whose
   path is `(prelude)`.
+
+The syntax errors of the [export of a module](#exporting-a-module):
+
+* ``Cannot use `export module` except at the top of a program, among its
+  imports.`` -- One after another statement, or inside a block or a function.
+  Located at the `export`.
+* <code>Cannot export a module in <i>where</i>: only the program in a
+  &#96;project.flan&#96; or a &#96;project.fval1&#96;, or a module, can export
+  one.</code> -- One in a program which is no project's. _where_ is as for a
+  declaration (below). Located at the `export`.
+* ``Cannot use `.` in the name of an exported module; a module exports only the
+  modules directly in it.`` -- Located at the `.`.
+* ``Cannot export the module `<name>` twice.`` -- Located at the second one's
+  name.
 
 The syntax errors of the [declaration of a project](#declaring-a-project):
 
@@ -733,9 +820,9 @@ is [as `flan` makes it](../tools/flan.md#the-files-of-a-project).
 The first of these is for a program which is no project's:
 
 * ``Cannot import from `<source>`: only the program in a `project.flan` or a
-  `project.fval1` has modules.`` -- An import from `project:` or `this:` in a
-  program which `flan` runs from a file of any other name. (In a program which
-  is in no file, it is an import from no such source.)
+  `project.fval1` has modules.`` -- An import from `project:`, `module:`, or
+  `this:` in a program which `flan` runs from a file of any other name. (In a
+  program which is in no file, it is an import from no such source.)
 
 These are found for the first part of the name which has such a problem, from
 the left:
@@ -764,11 +851,21 @@ the left:
   program's file, such as `Cannot open file: EACCES.` (The code is `EILSEQ` for
   a suffix with an unpaired surrogate, and `EINVAL` for one with a NUL, since no
   file can have such a path.)
+* ``Cannot import from `<source>`: `<module>` does not export the module
+  `<name>`.``, or for a module at the top, ``the project file does not export
+  the module `<name>`.`` -- The module is private to one which the importing
+  file is not in, or is imported by `project:`.
+* ``Cannot import from `<source>`: `<module>` is not a module, so what is in it
+  is private to `<module>`.``, or ``private to the project.`` -- The same, for
+  what is in a directory which is no module.
 * ``Cannot import from `<source>`: `<module>` is the file `<path>`, with no
   modules in it.`` -- A part of the name before the last is that of a file.
 * ``Cannot import from `<source>`: there is no `<path>`, so the directory
   `<path>/` is not a module.`` -- The directory has no file of its own name. For
   more than one suffix, there is a _path_ for each.
+
+If the file can import a private module after all, the message ends with how:
+``; from here, use `module:<name>`.``
 
 These are found once the module is:
 
@@ -780,6 +877,12 @@ These are found once the module is:
   the name of something which the program is granted. Located at the name. (For
   any other name which nothing binds, the message is the [usual
   one](./errors.md#runtime-errors).)
+
+An [`export module`](#exporting-a-module) of what can't be exported has the
+error <code>Cannot export the module &#96;<i>module</i>&#96;: <i>why</i></code>,
+located at it. _why_ is as in the messages above for an import of the module:
+that it isn't there, for example, or that the exporting one is a file, with no
+modules in it.
 
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed

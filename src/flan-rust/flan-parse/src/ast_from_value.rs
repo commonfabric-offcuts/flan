@@ -83,11 +83,16 @@ pub fn module_from_value(value: &Value, path: &str) -> Result<CoreProgram, AstEr
     Ok(program)
 }
 
-/// Checks that a program of a kind which cannot declare a project has no
-/// declaration of one (`FlanAst.checkNoProject`), and gives the program.
+/// Checks that a program of a kind which is no project's has no declaration of one,
+/// and unless it is a module, exports no module (`FlanAst.checkNoProject`), and
+/// gives the program.
 pub fn check_no_project(program: CoreProgram, kind: NotInProject) -> Result<CoreProgram, AstError> {
     if program.project.is_some() {
         Err(AstError::with_path_text("`project`", kind.message()))
+    } else if !program.module_exports.is_empty()
+        && let Some(message) = kind.module_export_message()
+    {
+        Err(AstError::with_path_text("`moduleExports`", message))
     } else {
         Ok(program)
     }
@@ -167,6 +172,8 @@ fn find_path_to_node(root: &CoreNode, target: NodePtr) -> Option<Vec<PathStep>> 
             Work::Node(n) => match n {
                 CoreNode::Program(p) => stack.push(Work::Program(p)),
                 CoreNode::Import(imp) => stack.push(Work::Import(imp)),
+                // No check is of one.
+                CoreNode::ModuleExport(_) => {}
                 CoreNode::Arg(a) => stack.push(Work::Arg(a)),
                 CoreNode::ClassVar(cv) => stack.push(Work::ClassVar(cv)),
                 CoreNode::VarDef(vd) => stack.push(Work::VarDef(vd)),
@@ -681,6 +688,7 @@ mod tests {
                 let prog = CoreProgram {
                     project: None,
                     imports: Vec::new(),
+                    module_exports: Vec::new(),
                     body: Box::new(expr),
                     exports: Vec::new(),
                     doc: None,

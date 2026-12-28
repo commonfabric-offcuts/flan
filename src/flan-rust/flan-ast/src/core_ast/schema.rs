@@ -1,11 +1,11 @@
-//! Single-source declarative schema for the 26 canonical Flan AST node types
+//! Single-source declarative schema for the 27 canonical Flan AST node types
 //! (`core.flan.ast.<Name>@1`), matching `docs/flan/ast/` and JS `AstReader.#TYPES`.
 //!
 //! Both the iterative `CoreAst -> Value` serializer and the iterative
 //! `Value -> CoreAst` reader interpret [`AST_SCHEMA`], keeping tag names,
 //! field names, field order, optionality, and node categories in lockstep.
 
-/// The 26 canonical Flan AST node kinds.
+/// The 27 canonical Flan AST node kinds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum NodeKind {
     /// `core.flan.ast.Arg@1`
@@ -36,6 +36,8 @@ pub enum NodeKind {
     Loop,
     /// `core.flan.ast.Message@1`
     Message,
+    /// `core.flan.ast.ModuleExport@1`
+    ModuleExport,
     /// `core.flan.ast.OptionalGuard@1`
     OptionalGuard,
     /// `core.flan.ast.Program@1`
@@ -65,7 +67,7 @@ pub enum NodeKind {
 /// What kind of AST node may stand in a given position (matching JS `AstReader` `Want`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Want {
-    /// Any of the 26 node types (at the root alone).
+    /// Any of the 27 node types (at the root alone).
     Any,
     /// Any of the 18 expression node types.
     Expression,
@@ -87,6 +89,8 @@ pub enum Want {
     Definition,
     /// An `Import` (a `Program`'s `imports`).
     Import,
+    /// A `ModuleExport` (a `Program`'s `moduleExports`).
+    ModuleExport,
     /// A `Program` (the root of a program to run).
     Program,
     /// An `Arg` (a `Function`'s `args`, or a `Try`'s `catchArg`).
@@ -134,7 +138,7 @@ pub struct FieldSpec {
     pub field_type: FieldType,
 }
 
-/// Schema specification for one of the 26 canonical Flan AST node types.
+/// Schema specification for one of the 27 canonical Flan AST node types.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct NodeSpec {
     /// Enum discriminant.
@@ -171,7 +175,7 @@ const fn opt(name: &'static str, field_type: FieldType) -> FieldSpec {
     }
 }
 
-/// The declarative table of all 26 canonical Flan AST node types.
+/// The declarative table of all 27 canonical Flan AST node types.
 ///
 /// Field order matches `docs/flan/ast/` and `AstReader.#TYPES` verbatim.
 pub const AST_SCHEMA: &[NodeSpec] = &[
@@ -373,6 +377,15 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         ],
     },
     NodeSpec {
+        kind: NodeKind::ModuleExport,
+        name: "ModuleExport",
+        tag: "core.flan.ast.ModuleExport@1",
+        is_expression: false,
+        is_statement: false,
+        null_payload: false,
+        fields: &[req("name", FieldType::Symbol)],
+    },
+    NodeSpec {
         kind: NodeKind::OptionalGuard,
         name: "OptionalGuard",
         tag: "core.flan.ast.OptionalGuard@1",
@@ -391,6 +404,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         fields: &[
             opt("project", FieldType::Project),
             opt("imports", FieldType::ChildArray(Want::Import)),
+            opt("moduleExports", FieldType::ChildArray(Want::ModuleExport)),
             req("body", FieldType::Child(Want::Expression)),
             opt("exports", FieldType::SymbolArray),
             opt("doc", FieldType::String),
@@ -550,6 +564,7 @@ impl NodeSpec {
             Want::NamedFunction | Want::UnnamedFunction => matches!(self.kind, NodeKind::Function),
             Want::Definition => matches!(self.kind, NodeKind::Function | NodeKind::Class),
             Want::Import => matches!(self.kind, NodeKind::Import),
+            Want::ModuleExport => matches!(self.kind, NodeKind::ModuleExport),
             Want::Program => matches!(self.kind, NodeKind::Program),
             Want::Arg => matches!(self.kind, NodeKind::Arg),
             Want::ClassVar => matches!(self.kind, NodeKind::ClassVar),

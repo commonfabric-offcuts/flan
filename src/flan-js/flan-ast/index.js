@@ -20,6 +20,7 @@ export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
 export { Message } from '#x/Message';
+export { ModuleExport } from '#x/ModuleExport';
 export { OptionalGuard } from '#x/OptionalGuard';
 export { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 export { PlainVoids } from '#x/PlainVoids';

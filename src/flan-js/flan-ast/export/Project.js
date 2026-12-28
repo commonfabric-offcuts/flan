@@ -6,10 +6,10 @@ import { IdentifierUtil, MessageText } from '@this/text-syntax';
 /**
  * @typedef {'eval'|'expression'|'module'|'otherFile'|'session'|'stdin'|
  *   'topLevel'|'vat'} NotInProject
- * A kind of program which cannot declare a project: one given with `flan
- * --eval`; one of the form `@expression`; a module; one in a file which is no
- * project file; an entry of an interactive session; one read from stdin; a
- * top-level program; or one which a vat is made of.
+ * A kind of program which cannot declare a project, or but for a module, export
+ * one: one given with `flan --eval`; one of the form `@expression`; a module;
+ * one in a file which is no project file; an entry of an interactive session;
+ * one read from stdin; a top-level program; or one which a vat is made of.
  */
 /**
  * @typedef {'flanAst'|'flanCode'} ModuleForm
@@ -121,33 +121,18 @@ export class Project {
   static #WITHOUT = 'without the declaration, the one suffix is `.flan`';
 
   /**
-   * @type {string} Which programs can declare a project, for the end of a
-   * message.
+   * @type {ReadonlyMap<NotInProject, string>} Each kind of program which cannot
+   * declare a project, as a message has it.
    */
-  static #ONLY_FILES = `${Project.WHICH_PROGRAMS} can declare one`;
-
-  /**
-   * @type {ReadonlyMap<NotInProject, string>} For each kind of program which
-   * cannot declare a project, the message's text after `Cannot declare a
-   * project in`.
-   */
-  static #NOT_ALLOWED = new Map([
-    ['eval',
-      `a program given with \`--eval\`: ${Project.#ONLY_FILES}`],
-    ['expression',
-      `a program of the form \`@expression\`: ${Project.#ONLY_FILES}`],
-    ['module',
-      'a module: a module is part of the project which it is loaded in'],
-    ['otherFile',
-      `a file with this name: ${Project.#ONLY_FILES}`],
-    ['session',
-      `an interactive session: ${Project.#ONLY_FILES}`],
-    ['stdin',
-      `a program read from stdin: ${Project.#ONLY_FILES}`],
-    ['topLevel',
-      `a top-level program: ${Project.#ONLY_FILES}`],
-    ['vat',
-      `a program which a vat is made of: ${Project.#ONLY_FILES}`]
+  static #OTHER_PROGRAMS = new Map([
+    ['eval',       'a program given with `--eval`'],
+    ['expression', 'a program of the form `@expression`'],
+    ['module',     'a module'],
+    ['otherFile',  'a file with this name'],
+    ['session',    'an interactive session'],
+    ['stdin',      'a program read from stdin'],
+    ['topLevel',   'a top-level program'],
+    ['vat',        'a program which a vat is made of']
   ]);
 
   /**
@@ -196,7 +181,25 @@ export class Project {
    * @returns {string} The message.
    */
   static notAllowedMessageOf(where) {
-    return `Cannot declare a project in ${Project.#NOT_ALLOWED.get(where)}.`;
+    const why = (where === 'module')
+      ? 'a module is part of the project which it is loaded in'
+      : `${Project.WHICH_PROGRAMS} can declare one`;
+
+    return `Cannot declare a project in ${
+      Project.#OTHER_PROGRAMS.get(where)}: ${why}.`;
+  }
+
+  /**
+   * Gets the message for an export of a module, `export module`, in a program
+   * which is no project's.
+   *
+   * @param {Exclude<NotInProject, 'module'>} where The kind of program.
+   * @returns {string} The message.
+   */
+  static moduleExportNotAllowedMessageOf(where) {
+    return `Cannot export a module in ${
+      Project.#OTHER_PROGRAMS.get(where)}: ${
+      Project.WHICH_PROGRAMS}, or a module, can export one.`;
   }
 
   /**

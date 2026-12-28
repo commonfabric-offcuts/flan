@@ -14,16 +14,17 @@ use super::schema::{FieldSpec, FieldType, NodeKind, NodeSpec};
 use super::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard, CoreClass,
     CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport, CoreImportBinding,
-    CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreNode, CoreOptionalGuard, CoreProgram,
-    CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef,
-    CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
+    CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreModuleExport, CoreNode, CoreOptionalGuard,
+    CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry,
+    CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
 };
 
-/// Borrowed reference to any of the 26 canonical AST nodes.
+/// Borrowed reference to any of the 27 canonical AST nodes.
 #[derive(Clone, Copy)]
 enum NodeRef<'a> {
     Program(&'a CoreProgram),
     Import(&'a CoreImport),
+    ModuleExport(&'a CoreModuleExport),
     Arg(&'a CoreArg),
     ClassVar(&'a CoreClassVar),
     VarDef(&'a CoreVarDef),
@@ -78,6 +79,7 @@ impl<'a> NodeRef<'a> {
         match node {
             CoreNode::Program(n) => Self::Program(n),
             CoreNode::Import(n) => Self::Import(n),
+            CoreNode::ModuleExport(n) => Self::ModuleExport(n),
             CoreNode::Arg(n) => Self::Arg(n),
             CoreNode::ClassVar(n) => Self::ClassVar(n),
             CoreNode::VarDef(n) => Self::VarDef(n),
@@ -121,6 +123,7 @@ impl<'a> NodeRef<'a> {
         match self {
             Self::Program(_) => NodeKind::Program,
             Self::Import(_) => NodeKind::Import,
+            Self::ModuleExport(_) => NodeKind::ModuleExport,
             Self::Arg(_) => NodeKind::Arg,
             Self::ClassVar(_) => NodeKind::ClassVar,
             Self::VarDef(_) => NodeKind::VarDef,
@@ -152,6 +155,7 @@ impl<'a> NodeRef<'a> {
         let sp = match self {
             Self::Program(n) => n.span.as_ref(),
             Self::Import(n) => n.span.as_ref(),
+            Self::ModuleExport(n) => n.span.as_ref(),
             Self::Arg(n) => n.span.as_ref(),
             Self::ClassVar(n) => n.span.as_ref(),
             Self::VarDef(n) => n.span.as_ref(),
@@ -322,6 +326,9 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
             }
         }
 
+        // ModuleExport
+        (NodeRef::ModuleExport(n), "name") => FieldValue::Symbol(n.name.clone()),
+
         // OptionalGuard
         (NodeRef::OptionalGuard(n), "guard") => FieldValue::Child(NodeRef::VarRef(&n.guard)),
 
@@ -332,6 +339,9 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         },
         (NodeRef::Program(n), "imports") => {
             opt_children(n.imports.iter().map(NodeRef::Import).collect())
+        }
+        (NodeRef::Program(n), "moduleExports") => {
+            opt_children(n.module_exports.iter().map(NodeRef::ModuleExport).collect())
         }
         (NodeRef::Program(n), "body") => FieldValue::Child(NodeRef::from_expr(&n.body)),
         (NodeRef::Program(n), "exports") => opt_sym_array(&n.exports),

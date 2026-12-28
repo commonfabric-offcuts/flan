@@ -1,4 +1,4 @@
-import { a } from project:cycleA
+import { a } from module:cycleA
 
 stdout.printStr("Never printed.\n")
 a

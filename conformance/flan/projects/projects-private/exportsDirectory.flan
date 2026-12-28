@@ -1,0 +1,3 @@
+export module own
+
+stdout.printStr("Never printed.\n")

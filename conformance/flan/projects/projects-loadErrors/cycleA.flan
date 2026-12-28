@@ -1,3 +1,3 @@
-import { b } from project:cycleB
+import { b } from module:cycleB
 
 export const a = b

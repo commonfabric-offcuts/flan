@@ -1,5 +1,5 @@
 project { suffixes: { ".x": @flanCode } }
 
-import { v } from project:foo.project
+import { v } from module:foo.project
 
 debugger.inspectTo(v, stdout)

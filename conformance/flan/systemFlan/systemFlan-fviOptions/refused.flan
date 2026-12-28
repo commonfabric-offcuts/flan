@@ -1,12 +1,12 @@
 import { fval1 } from core:dataFormats
 
-const module = fviOptions()
+const commandLine = fviOptions()
 
 fn show(...args) :: void {
   const problem = try {
-    const options = module[@optionsOf](args)
+    const options = commandLine[@optionsOf](args)
 
-    module[@checkTogether](options)
+    commandLine[@checkTogether](options)
     => @fine
   } catch (e) {
     => e.problem

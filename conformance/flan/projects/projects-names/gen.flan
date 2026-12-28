@@ -1,4 +1,7 @@
-import { help } from this:tools.helper
+export module counter
+export module parser
+
+import { help } from module:tools.helper
 import { parse } from project:parser
 
 debugger.inspectTo([help(), parse("a b")], stdout)

@@ -3,13 +3,13 @@ The check of the names of a constructor's arguments, which is made as each class
 is parsed.
 ---
 
-import { initsOf } from project:flanParser.classes
-import { guardsOf, varRefNode } from project:flanParser.nodes
-import { shownName } from project:flanParser.problems
+import { initsOf } from module:classes
+import { guardsOf, varRefNode } from module:nodes
+import { shownName } from module:problems
 import {
   partsOf, startOf, USE_ORDER, walk, withNames
-} from project:flanParser.scopes
-import { ANONYMOUS_NAME } from project:flanParser.specialNames
+} from module:scopes
+import { ANONYMOUS_NAME } from module:specialNames
 import { markedMessage } from this:bindings
 
 ---

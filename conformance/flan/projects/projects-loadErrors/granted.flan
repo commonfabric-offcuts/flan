@@ -1,4 +1,4 @@
-import { print } from project:usesGrant
+import { print } from module:usesGrant
 
 stdout.printStr("Never printed.\n")
 print("x")

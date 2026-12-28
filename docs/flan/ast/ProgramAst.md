@@ -5,6 +5,7 @@ Flan AST types: `ProgramAst`
 type ProgramAst = #core.flan.ast.Program@1 {
   project :: ?{ suffixes :: Record },
   imports :: ?[...ImportAst],
+  moduleExports :: ?[...ModuleExportAst],
   body :: ExpressionAst, exports :: ?[...Symbol], doc :: ?String
 }
 ```
@@ -34,6 +35,11 @@ no result at its top level, and which has `exports`.
   has no span of its own.
 * `imports`: the imports, in order. Not present if there are none. No name
   is bound twice among them.
+* `moduleExports`: the [modules which it
+  exports](../imports.md#exporting-a-module), each a
+  [`ModuleExport`](./ModuleExportAst.md), in order. Not present if there are
+  none. None has the `name` of another. A program which is not a module's or a
+  project's has none.
 * `body`: the body, as above.
 * `exports`: a module's: the names of what it exports, in the order its text
   writes them, each the name of a `const` (a `VarDef` without `mutable` or

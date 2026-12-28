@@ -1,4 +1,4 @@
-import { value } from project:guardedByLet
+import { value } from module:guardedByLet
 
 stdout.printStr("Never printed.\n")
 value

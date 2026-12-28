@@ -23,6 +23,9 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   project](../imports.md#declaring-a-project), <code>project { suffixes:
   <i>record</i> }</code>, is no node: its record, as a value, is the `project`
   of the `Program`, whose span covers the declaration too.
+* An [export of a module](../imports.md#exporting-a-module), `export module
+  foo`, parses to a [`ModuleExport`](./ModuleExportAst.md), one of the
+  `moduleExports` of the `Program`, whose span covers it too.
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's

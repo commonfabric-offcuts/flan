@@ -1,0 +1,4 @@
+import { x } from module:intruder
+
+stdout.printStr("Never printed.\n")
+x

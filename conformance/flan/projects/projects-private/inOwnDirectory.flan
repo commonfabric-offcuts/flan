@@ -1,0 +1,4 @@
+import names from project:own.names
+
+stdout.printStr("Never printed.\n")
+names.x

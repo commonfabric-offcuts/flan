@@ -1,4 +1,4 @@
-//! Canonical 26-node Flan AST (`core.flan.ast.*@1`) types, single-source
+//! Canonical 27-node Flan AST (`core.flan.ast.*@1`) types, single-source
 //! schema, iterative drop, and iterative `CoreAst -> Value` serialization.
 
 pub mod from_value;
@@ -96,6 +96,15 @@ pub struct CoreImport {
     pub namespace: Option<FlanStringAtom>,
     /// Bindings imported from `source`.
     pub bindings: Vec<CoreImportBinding>,
+    /// Optional span.
+    pub span: Option<Span>,
+}
+
+/// `core.flan.ast.ModuleExport@1`.
+#[derive(Clone, Debug)]
+pub struct CoreModuleExport {
+    /// The module's name, an identifier.
+    pub name: FlanStringAtom,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -462,6 +471,9 @@ pub struct CoreProgram {
     pub project: Option<Project>,
     /// Ordered imports (prelude imports used by the program, then written imports).
     pub imports: Vec<CoreImport>,
+    /// The modules which the program exports, in order (those of modules, and of
+    /// project files, only).
+    pub module_exports: Vec<CoreModuleExport>,
     /// Root body expression (`Block`, `Function` for top-level programs, or lone expression).
     pub body: Box<CoreExpr>,
     /// Exported names (module programs only).
@@ -519,13 +531,15 @@ pub enum CoreExpr {
     StaticRef(Box<CoreStaticRef>),
 }
 
-/// Any of the 26 canonical Flan AST nodes.
+/// Any of the 27 canonical Flan AST nodes.
 #[derive(Clone, Debug)]
 pub enum CoreNode {
     /// `core.flan.ast.Program@1`
     Program(Box<CoreProgram>),
     /// `core.flan.ast.Import@1`
     Import(Box<CoreImport>),
+    /// `core.flan.ast.ModuleExport@1`
+    ModuleExport(Box<CoreModuleExport>),
     /// `core.flan.ast.Arg@1`
     Arg(Box<CoreArg>),
     /// `core.flan.ast.ClassVar@1`
@@ -993,6 +1007,7 @@ impl CoreNode {
         match self {
             Self::Program(_) => NodeKind::Program,
             Self::Import(_) => NodeKind::Import,
+            Self::ModuleExport(_) => NodeKind::ModuleExport,
             Self::Arg(_) => NodeKind::Arg,
             Self::ClassVar(_) => NodeKind::ClassVar,
             Self::VarDef(_) => NodeKind::VarDef,
@@ -1143,7 +1158,7 @@ mod tests {
 
     #[test]
     fn schema_covers_all_26_nodes_uniquely_and_accurately() {
-        assert_eq!(AST_SCHEMA.len(), 26);
+        assert_eq!(AST_SCHEMA.len(), 27);
         let mut tags = HashSet::new();
         let mut expr_count = 0usize;
         let mut stmt_count = 0usize;
@@ -1199,6 +1214,7 @@ mod tests {
                 let prog = CoreProgram {
                     project: None,
                     imports: Vec::new(),
+                    module_exports: Vec::new(),
                     body: Box::new(CoreExpr::Block(Box::new(CoreBlock {
                         breaker_name: None,
                         vars: Vec::new(),

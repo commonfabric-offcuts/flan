@@ -541,7 +541,9 @@ true
 * **[Imports](./imports.md#imports) first,** as the language requires,
   one per source. The [declaration of a
   project](./imports.md#declaring-a-project), if the program has one, is before
-  them, on a line of its own.
+  them, on a line of its own. So is each [export of a
+  module](./imports.md#exporting-a-module), after that, one to a line, with a
+  blank line after the last.
 * **Import names, or a namespace, by how they read.** Import a source's
   names (`import { json } from core:dataFormats`) when the program uses a
   few of them, often; import the source as a namespace

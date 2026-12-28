@@ -55,7 +55,7 @@ one list of them; the implementation's list is checked against it.
 | Kind | Words |
 |---|---|
 | Values | `true`, `false`, `null`, `undefined`, `infinity`, `nan`, `void`, `hole`, `delete` |
-| Statements and keyword forms | `project`, `import`, `export`, `unused`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
+| Statements and keyword forms | `project`, `import`, `export`, `module`, `unused`, `const`, `let`, `if`, `else`, `block`, `breaker`, `while`, `break`, `continue`, `fn`, `return` |
 | Errors as values | `try`, `catch`, `finally`, `throw` |
 | Construction and classes | `new`, `class`, `final`, `public`, `static`, `this`, `extends`, `super` |
 | Operator words | `as`, `instanceof` |
@@ -65,8 +65,10 @@ one list of them; the implementation's list is checked against it.
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
                  | (import (";" import)* ";"?)?
-module         ::= (import ";")* moduleStmt (";" moduleStmt)* ";"?
-                 | (import (";" import)* ";"?)?
+module         ::= (moduleHead ";")* moduleStmt (";" moduleStmt)* ";"?
+                 | (moduleHead (";" moduleHead)* ";"?)?
+moduleHead     ::= import | moduleExport
+moduleExport   ::= "export" "module" identifier
 moduleStmt     ::= statement
                  | "export" ("const" boundName "=" expression
                    | functionStmt | classStmt)
@@ -340,7 +342,7 @@ once, before any `import`, and is ended as a `statement` is; its `record` is a
 literal of a certain form (see [declaring a
 project](./imports.md#declaring-a-project)); `project` is a reserved word. A
 `module` is a [module's](./imports.md#modules) text, and the only place an
-`export` comes, before a statement at its top level; `export` is a reserved
+`export` comes before a statement, at its top level; `export` is a reserved
 word. In a `binding`, the `name` is the name bound, and the `memberName` before
 it, or with none the `name`'s text, is the key of the source's binding; a
 namespace import's `name` is the namespace's name. A `namespaceRef` is a
@@ -351,7 +353,8 @@ a `postfixed` form. A `source`'s `identifier`s, its `:`, and each `.` are writte
 nothing between them, so that a `source` with no path ends at its `:`. A
 `source` names a scheme and a module, not anything in scope, so its
 `identifier`s are plain ones, which may be reserved words, with no `identForm`
-or `string` in their place. One whose scheme is `project` or `this` has a path.
+or `string` in their place. One whose scheme is `project`, `module`, or `this`
+has a path.
 A `block`'s last statement may omit its `;`. Whether a `{` begins a `block` or a
 `record` is as the [blocks](./blocks.md#blocks) section states, except in the
 [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a `namedBlock`,
@@ -425,3 +428,9 @@ included.
 A `statement` which begins with a `name` followed by an `=` or a
 `compoundOp` is an `assignment`; an `=` or a `compoundOp` anywhere else is
 a syntax error. A `compoundOp` is one token.
+
+A `moduleExport` comes only among the `import`s, in any order with them, of a
+`module` or of such a block without braces as a `project` does (see [exporting a
+module](./imports.md#exporting-a-module)). It is ended as a `statement` is. Its
+`identifier` may be a reserved word, as a `source`'s may. `module` is a reserved
+word.

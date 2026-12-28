@@ -1,4 +1,4 @@
-import { value } from project:good
+import { value } from module:good
 
 stdout.printStr("Never printed.\n")
 value

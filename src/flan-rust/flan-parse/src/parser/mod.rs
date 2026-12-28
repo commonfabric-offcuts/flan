@@ -23,8 +23,9 @@ use std::fmt;
 
 use flan_ast::{
     ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
-    ImportDecl, MessageName, NamespaceRefUse, NotInProject, PairFormKind, ParamDecl, PickleTag,
-    Program, Project, RecordKey, RecordValue, ResultGuard, Statement, TemplateHole,
+    ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject, PairFormKind,
+    ParamDecl, PickleTag, Program, Project, RecordKey, RecordValue, ResultGuard, Statement,
+    TemplateHole,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -261,6 +262,7 @@ fn parse_program_inner<'a>(
         is_single_expr,
         project: parser.project,
         imports: parser.imports,
+        module_exports: parser.module_exports,
         exports: parser.exports,
         namespace_refs: parser.outer_namespace_refs,
         statements,
@@ -1209,6 +1211,8 @@ struct Parser<'a> {
     /// Whether the declaration of a project may come next, if the program is one
     /// which can declare a project.
     project_open: bool,
+    /// The modules exported so far.
+    module_exports: Vec<ModuleExportDecl>,
     /// The kind of program it is, if that's one which cannot declare a project.
     not_in_project: Option<NotInProject>,
     /// The project declared, with the span of the declaration.
@@ -1303,6 +1307,7 @@ impl<'a> Parser<'a> {
             block_names: Vec::new(),
             imports_open: true,
             project_open: true,
+            module_exports: Vec::new(),
             not_in_project: match mode {
                 ParseMode::Program => None,
                 ParseMode::OtherFile => Some(NotInProject::OtherFile),

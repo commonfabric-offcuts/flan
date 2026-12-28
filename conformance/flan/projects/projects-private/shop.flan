@@ -1,0 +1,11 @@
+---
+The program of a project which exports its module `cart`, and not its module `log`.
+---
+
+export module cart
+
+import { total } from project:cart
+import { taxOf } from project:cart.tax
+import { note } from module:log
+
+stdout.printStr(note(total([10, 20]), taxOf(30)))

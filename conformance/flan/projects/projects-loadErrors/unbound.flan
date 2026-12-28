@@ -1,4 +1,4 @@
-import { value } from project:usesUnbound
+import { value } from module:usesUnbound
 
 stdout.printStr("Never printed.\n")
 value

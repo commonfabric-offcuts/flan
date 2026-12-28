@@ -49,21 +49,38 @@ pub enum NotInProject {
 }
 
 impl NotInProject {
-    /// Gets the message for a declaration in a program of this kind.
-    pub fn message(self) -> String {
-        let what = match self {
+    /// Gets this kind, as a message has it.
+    fn shown(self) -> &'static str {
+        match self {
             Self::Eval => "a program given with `--eval`",
             Self::Expression => "a program of the form `@expression`",
-            Self::Module => {
-                return "Cannot declare a project in a module: a module is part of the project which it is loaded in.".to_string();
-            }
+            Self::Module => "a module",
             Self::OtherFile => "a file with this name",
             Self::Session => "an interactive session",
             Self::Stdin => "a program read from stdin",
             Self::TopLevel => "a top-level program",
             Self::Vat => "a program which a vat is made of",
+        }
+    }
+
+    /// Gets the message for a declaration in a program of this kind.
+    pub fn message(self) -> String {
+        let why = match self {
+            Self::Module => "a module is part of the project which it is loaded in".to_string(),
+            _ => format!("{WHICH_PROGRAMS} can declare one"),
         };
-        format!("Cannot declare a project in {what}: {WHICH_PROGRAMS} can declare one.")
+        format!("Cannot declare a project in {}: {why}.", self.shown())
+    }
+
+    /// Gets the message for an export of a module, `export module`, in a program of
+    /// this kind, or `None` if it can have one.
+    pub fn module_export_message(self) -> Option<String> {
+        (self != Self::Module).then(|| {
+            format!(
+                "Cannot export a module in {}: {WHICH_PROGRAMS}, or a module, can export one.",
+                self.shown()
+            )
+        })
     }
 }
 

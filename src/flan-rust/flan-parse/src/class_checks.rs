@@ -2121,6 +2121,7 @@ pub(crate) fn check_core_classes_node(
             check_core_classes_in_expr(&vs.expr, vs.span.as_ref(), Vec::new(), built_in_classes)
         }
         CoreNode::Import(_)
+        | CoreNode::ModuleExport(_)
         | CoreNode::Arg(_)
         | CoreNode::ClassVar(_)
         | CoreNode::OptionalGuard(_)

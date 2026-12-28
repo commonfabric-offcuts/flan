@@ -1,6 +1,8 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricNull, FabricRecord } from '@this/data-model';
-import { FlanArgError, FlanAstError, FlanRuntimeError } from '@this/error';
+import {
+  FlanArgError, FlanAstError, FlanError, FlanRuntimeError
+} from '@this/error';
 import {
   FlanAst, FreeVariables, Import, Program, Project, VarRef
 } from '@this/flan-ast';
@@ -67,20 +69,28 @@ import { Vat } from '#x/Vat';
  * the project's own; its AST; its imports from modules; and how many of those
  * have been taken so far.
  */
+/**
+ * @typedef {{ found: ModuleFound, why?: undefined }|{ why: string,
+ *   isPrivate?: boolean }} NameFound
+ * The module of a name, or why a name leads to none, as the end of a sentence:
+ * with its period, unless it is that the module is private.
+ */
 
 /**
  * A program which a host runs in a vat, with the modules of its project, per
  * the manual's page on imports: those which the program imports from, by the
- * schemes `project:` and `this:`, and those which they do, and so on. A host
- * which runs no program with modules has no need of this, and then the program
- * has no such sources.
+ * schemes `project:`, `module:`, and `this:`, and those which they do, and so
+ * on. A host which runs no program with modules has no need of this, and then
+ * the program has no such sources.
  *
  * Everything is found, parsed, and checked when an instance is made, before
  * anything is evaluated. The order is that of the text, depth first: the
  * modules which a program or a module imports from are loaded whole, and then
  * the names which it imports are checked, and the rest of it. The first problem
- * is thrown. Then {@link #evaluateElseNull} evaluates each module once, each
- * one after those which it imports from, and then the program.
+ * is thrown. A module which is only on the way to one which is imported by its
+ * public name is read, for which modules it exports, and is not loaded. Then
+ * {@link #evaluateElseNull} evaluates each module once, each one after those
+ * which it imports from, and then the program.
  *
  * A module is evaluated in the program's vat, as the program's own code is, but
  * it is granted nothing: it may name nothing from outside itself but what it
@@ -107,6 +117,18 @@ export class ProgramModules {
 
   /** @type {Map<string, ModuleFound>} What each name asked for so far is. */
   #found = new Map();
+
+  /**
+   * @type {Map<string, Program>} The modules read so far, by whole name,
+   * whether or not they are loaded, and the program, by `''`.
+   */
+  #programs = new Map();
+
+  /**
+   * @type {Map<string, Set<string>>} The names of the modules which each of
+   * those exports, for each which has been asked about.
+   */
+  #exported = new Map();
 
   /**
    * @type {Map<string, string>} The texts of the modules found so far, by the
@@ -187,6 +209,11 @@ export class ProgramModules {
    * @returns {LoadedModule} The program.
    */
   #load() {
+    if (this.#sources !== null) {
+      this.#programs.set('', this.#program);
+      this.#checkModuleExports('', this.#program);
+    }
+
     /** @type {Array<Loading>} */
     const underWay = [
       ProgramModules.#loadingOf(null, '', this.#program)
@@ -220,6 +247,8 @@ export class ProgramModules {
       loading.at++;
 
       const name = this.#wholeNameOf(loading, node);
+
+      this.#checkImport(loading, node, name);
 
       if (!this.#modules.has(name)) {
         ProgramModules.#checkNoCycle(underWay, places, node, name);
@@ -271,89 +300,243 @@ export class ProgramModules {
   }
 
   /**
-   * Finds the module of a name, by way of each part of it before the last.
+   * Checks that an import leads to a module, by a name which its importer may
+   * use.
    *
-   * @param {Loading} importer What imports from it.
+   * @param {Loading} importer What has the import.
    * @param {Import} node The import.
    * @param {string} name The module's whole name.
-   * @returns {ModuleFound} What there is, which may be a directory which is no
-   *   module.
-   * @throws {FlanRuntimeError} Thrown if there is nothing of the name, or it is
-   *   not one by which a module can be imported.
+   * @throws {FlanRuntimeError} Thrown if it does not.
    */
-  #find(importer, node, name) {
-    const parts  = name.split('.');
-    let   within = /** @type {?ModuleFound} */ (null);
-    let   found  = /** @type {?ModuleFound} */ (null);
-    let   at     = '';
+  #checkImport(importer, node, name) {
+    const [scheme] = node.source.split(':');
+    const result   = this.#find(name, this.#baseOf(importer, scheme));
 
-    /**
-     * Makes the error of what is wrong with the name so far.
-     *
-     * @param {string} why What is wrong, with no subject.
-     * @returns {FlanRuntimeError} The error.
-     */
-    const problem = (why) => ProgramModules.#cannotImport(importer, node,
-      `${(at === name) ? 'that' : `\`${ProgramModules.pathOf(at)}\``} ${why}`,
-      ProgramModules.pathOf(name));
-
-    for (const [i, part] of parts.entries()) {
-      const outer = at;
-
-      at = (i === 0) ? part : `${outer}.${part}`;
-
-      if (at === Project.FILE_MODULE_NAME) {
-        throw problem('is the project file, and not a module.');
-      } else if ((within?.path ?? null) !== null && (part === parts[i - 1])) {
-        // The file of a directory's own name is the module of the directory.
-        throw problem('would be a second name for the module '
-          + `\`${ProgramModules.pathOf(outer)}\`.`);
-      }
-
-      found  = this.#lookUp(importer, node, name, at);
-      within = found;
-
-      if ((at !== name) && !found.isDirectory) {
-        throw problem(`is the file \`${
-          MessageText.visibleOf(/** @type {string} */ (found.path))
-        }\`, with no modules in it.`);
-      }
+    if (result.why !== undefined) {
+      throw ProgramModules.#cannotImport(importer, node,
+        result.isPrivate
+          ? `${result.why}${this.#hintOf(importer, name)}.`
+          : result.why,
+        ProgramModules.pathOf(name));
     }
-
-    return /** @type {ModuleFound} */ (found);
   }
 
   /**
-   * Gets what there is of a name.
+   * Checks the modules which a module exports, or the program does: each must
+   * be directly in it. This reads none of them.
    *
-   * @param {Loading} importer What imports from the module.
-   * @param {Import} node The import.
-   * @param {string} name The module's whole name.
-   * @param {string} at The name to look up: that one, or what it begins with.
-   * @returns {ModuleFound} What there is.
-   * @throws {FlanRuntimeError} Thrown if there is nothing which can be used.
+   * @param {string} name The module's whole name, or `''` for the program.
+   * @param {Program} program It.
+   * @throws {FlanRuntimeError} Thrown if there is no such module, or if the
+   *   exporting one is a single file.
    */
-  #lookUp(importer, node, name, at) {
-    const already = this.#found.get(at);
+  #checkModuleExports(name, program) {
+    const isFile =
+      (name !== '') && !this.#found.get(name)?.isDirectory;
+
+    for (const node of program.moduleExports) {
+      const whole   = ProgramModules.#joined(name, node.name);
+      const { why } = isFile
+        ? { why: `\`${ProgramModules.pathOf(name)}\` ${this.#isFile(name)}` }
+        : this.#find(whole, name);
+
+      if (why !== undefined) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.moduleNotExported(ProgramModules.pathOf(whole), why),
+          FlanAst.nearestSpanOf(program, node));
+      }
+    }
+  }
+
+  /**
+   * Gets the names of the modules which a module exports, or the program does.
+   *
+   * @param {string} name The module's whole name, or `''` for the program.
+   * @returns {Set<string>|{ why: string }} The names, or why the module cannot
+   *   be read.
+   */
+  #exportsOf(name) {
+    const already = this.#exported.get(name);
 
     if (already !== undefined) {
       return already;
     }
 
-    const found = /** @type {ModuleTexts} */ (this.#sources).find(at);
+    const program = this.#read(name);
 
-    if (found.why !== undefined) {
-      throw ProgramModules.#cannotImport(
-        importer, node, found.why, ProgramModules.pathOf(name));
+    if (!(program instanceof Program)) {
+      return program;
     }
 
-    this.#found.set(at, found);
+    const result = new Set(program.moduleExports.map((e) => e.name));
+
+    this.#exported.set(name, result);
+    return result;
+  }
+
+  /**
+   * Finds the module of a name, by way of each part of it before the last. In a
+   * directory from which the name begins, or which only holds others and is
+   * reached from there, everything can be named. Past those, only what each
+   * module on the way exports can be.
+   *
+   * @param {string} name The module's whole name.
+   * @param {?string} base The name of the directory which it begins from, `''`
+   *   for the project's own, or `null` for a public name, which begins from
+   *   what the project exports.
+   * @returns {NameFound} What there is.
+   */
+  #find(name, base) {
+    const parts     = name.split('.');
+    let   at        = base ?? '';
+    let   canSeeAll = (base !== null);
+    let   found     = /** @type {?ModuleFound} */ (null);
+
+    for (const part of parts.slice((at === '') ? 0 : at.split('.').length)) {
+      const outer = at;
+
+      at = ProgramModules.#joined(outer, part);
+
+      const isLast  = (at === name);
+      const subject = isLast ? 'that' : `\`${ProgramModules.pathOf(at)}\``;
+
+      if (at === Project.FILE_MODULE_NAME) {
+        return { why: `${subject} is the project file, and not a module.` };
+      } else if (this.#isModule(outer)
+          && (part === outer.slice(outer.lastIndexOf('.') + 1))) {
+        // The file of a directory's own name is the module of the directory.
+        return {
+          why: `${subject} would be a second name for the module `
+            + `\`${ProgramModules.pathOf(outer)}\`.`
+        };
+      }
+
+      const got = this.#lookUp(at);
+
+      if (got.why !== undefined) {
+        return got;
+      }
+
+      found = got;
+
+      const isModule = this.#isModule(at);
+
+      if (!isModule && isLast) {
+        // This gives why.
+        return /** @type {{ why: string }} */ (
+          found.read(ProgramModules.pathOf(at)));
+      } else if (!canSeeAll) {
+        const owner = (outer === '')
+          ? null
+          : `\`${ProgramModules.pathOf(outer)}\``;
+
+        if (!isModule) {
+          return {
+            why: `${subject} is not a module, so what is in it is private to `
+              + `${owner ?? 'the project'}`,
+            isPrivate: true
+          };
+        }
+
+        const exported = this.#exportsOf(outer);
+
+        if (!(exported instanceof Set)) {
+          return exported;
+        } else if (!exported.has(part)) {
+          return {
+            why: `${owner ?? 'the project file'} does not export the module `
+              + `\`${part}\``,
+            isPrivate: true
+          };
+        }
+      }
+
+      if (!isLast && !found.isDirectory) {
+        return { why: `${subject} ${this.#isFile(at)}` };
+      }
+
+      canSeeAll &&= !isModule;
+    }
+
+    return { found: /** @type {ModuleFound} */ (found) };
+  }
+
+  /**
+   * Says how a module which is private can be imported, if it can be.
+   *
+   * @param {Loading} importer What would import it.
+   * @param {string} name The module's whole name.
+   * @returns {string} The end of a sentence, without its period, or `''`.
+   */
+  #hintOf(importer, name) {
+    const base  = this.#baseOf(importer, ProgramModules.#MODULE_SCHEME);
+    const start = (base === '') ? '' : `${base}.`;
+
+    try {
+      return (name.startsWith(start)
+          && (this.#find(name, base).why === undefined))
+        ? `; from here, use \`${ProgramModules.#MODULE_SCHEME}:${
+          name.slice(start.length)}\``
+        : '';
+    } catch (e) {
+      // Something else on the way is not well-formed, which is not to be
+      // reported in place of this.
+      if (e instanceof FlanError) {
+        return '';
+      }
+
+      throw e;
+    }
+  }
+
+  /**
+   * Says that a module is in a file, and so has none in it.
+   *
+   * @param {string} name The module's whole name, which was looked up.
+   * @returns {string} The end of a sentence, with its period.
+   */
+  #isFile(name) {
+    const path = /** @type {string} */ (this.#found.get(name)?.path);
+
+    return `is the file \`${
+      MessageText.visibleOf(path)}\`, with no modules in it.`;
+  }
+
+  /**
+   * Tells whether there is a module of a name which was looked up.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} Whether there is.
+   */
+  #isModule(name) {
+    return (this.#found.get(name)?.path ?? null) !== null;
+  }
+
+  /**
+   * Gets what there is of a name.
+   *
+   * @param {string} name The name, of a module or of a directory.
+   * @returns {ModuleFound|{ why: string }} What there is, or why there is
+   *   nothing which can be used.
+   */
+  #lookUp(name) {
+    const already = this.#found.get(name);
+
+    if (already !== undefined) {
+      return already;
+    }
+
+    const found = /** @type {ModuleTexts} */ (this.#sources).find(name);
+
+    if (found.why === undefined) {
+      this.#found.set(name, found);
+    }
+
     return found;
   }
 
   /**
-   * Finds and parses a module, and checks that it names nothing from outside
-   * itself.
+   * Reads a module, and begins the loading of it.
    *
    * @param {Loading} importer What imports from it.
    * @param {Import} node The import.
@@ -361,12 +544,42 @@ export class ProgramModules {
    * @returns {Loading} The module.
    */
   #open(importer, node, name) {
+    const program = this.#read(name);
+
+    if (!(program instanceof Program)) {
+      throw ProgramModules.#cannotImport(
+        importer, node, program.why, ProgramModules.pathOf(name));
+    }
+
+    // The file of a directory module is in the directory.
+    return ProgramModules.#loadingOf(name,
+      this.#found.get(name)?.isDirectory
+        ? name
+        : ProgramModules.#outerOf(name),
+      program);
+  }
+
+  /**
+   * Reads and parses a module which has been found, if it has not been, and
+   * checks what can be checked of it by itself: that it names nothing from
+   * outside itself, and that there is each module which it exports.
+   *
+   * @param {string} name The module's whole name, or `''` for the program.
+   * @returns {Program|{ why: string }} The module, or why it cannot be read.
+   */
+  #read(name) {
+    const already = this.#programs.get(name);
+
+    if (already !== undefined) {
+      return already;
+    }
+
+    const found = /** @type {ModuleFound} */ (this.#found.get(name));
     const path  = ProgramModules.pathOf(name);
-    const found = this.#find(importer, node, name);
     const got   = found.read(path);
 
     if (got.why !== undefined) {
-      throw ProgramModules.#cannotImport(importer, node, got.why, path);
+      return got;
     }
 
     const { text, form } = got;
@@ -392,10 +605,35 @@ export class ProgramModules {
         FlanAst.nearestSpanOf(program, unbound));
     }
 
-    // The file of a directory module is in the directory.
-    return ProgramModules.#loadingOf(name,
-      found.isDirectory ? name : name.slice(0, Math.max(name.lastIndexOf('.'), 0)),
-      program);
+    this.#checkModuleExports(name, program);
+    this.#programs.set(name, program);
+    return program;
+  }
+
+  /**
+   * Gets the directory which the name in an import of a scheme begins from.
+   *
+   * @param {Loading} importer What has the import.
+   * @param {string} scheme The scheme.
+   * @returns {?string} The directory's whole name, `''` for the project's own,
+   *   or `null` for a public name.
+   */
+  #baseOf(importer, scheme) {
+    if (scheme === ProgramModules.#PROJECT_SCHEME) {
+      return null;
+    }
+
+    let { directory } = importer;
+
+    if (scheme === ProgramModules.#MODULE_SCHEME) {
+      // The innermost directory which is a module, or else the project.
+      while ((directory !== '')
+          && !this.#isModule(directory)) {
+        directory = ProgramModules.#outerOf(directory);
+      }
+    }
+
+    return directory;
   }
 
   /**
@@ -414,16 +652,15 @@ export class ProgramModules {
         `${Project.WHICH_PROGRAMS} has modules.`);
     }
 
-    // A module is imported by `this:` from the importer's directory.
-    return ((scheme === ProgramModules.#PROJECT_SCHEME)
-        || (importer.directory === ''))
-      ? path
-      : `${importer.directory}.${path}`;
+    return ProgramModules.#joined(this.#baseOf(importer, scheme) ?? '', path);
   }
 
   //
   // Static members
   //
+
+  /** @type {string} The scheme of a module by its name in the importer's. */
+  static #MODULE_SCHEME = 'module';
 
   /** @type {string} The scheme of a module by its whole name. */
   static #PROJECT_SCHEME = 'project';
@@ -503,6 +740,27 @@ export class ProgramModules {
         ? new FlanAstError(`${path}: ${e.message}`)
         : e;
     }
+  }
+
+  /**
+   * Joins the name of a directory and a name in it.
+   *
+   * @param {string} directory The directory's, `''` for the project's own.
+   * @param {string} name The name.
+   * @returns {string} The whole name.
+   */
+  static #joined(directory, name) {
+    return (directory === '') ? name : `${directory}.${name}`;
+  }
+
+  /**
+   * Gets the name of the directory which a name is directly in.
+   *
+   * @param {string} name The name.
+   * @returns {string} The directory's, `''` for the project's own.
+   */
+  static #outerOf(name) {
+    return name.slice(0, Math.max(name.lastIndexOf('.'), 0));
   }
 
   /**

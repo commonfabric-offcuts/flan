@@ -1,6 +1,6 @@
 project { suffixes: { ".flan": @flanCode, ".fval1": @flanAst, ".txt": @flanCode } }
 
-import { v } from project:shared
+import { v } from module:shared
 
 stdout.printStr("Never printed.\n")
 v

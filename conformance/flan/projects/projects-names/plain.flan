@@ -1,4 +1,4 @@
-import { help } from project:tools
+import { help } from module:tools
 
 stdout.printStr("Never printed.\n")
 help

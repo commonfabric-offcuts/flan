@@ -3,14 +3,14 @@ The checks of the names which a program binds: that each is used, unless it is
 marked `unused`, and not in its own declaration.
 ---
 
-import { ListBuilder } from project:flanParser.lists
-import { shownName, stop } from project:flanParser.problems
+import { ListBuilder } from module:lists
+import { shownName, stop } from module:problems
 import {
   itemsOf, partsOf, sharedOf, startOf, walk, withNames
-} from project:flanParser.scopes
+} from module:scopes
 import {
   ANONYMOUS_NAME, CLASS_NAME, EMIT_NAME, THIS_NAME
-} from project:flanParser.specialNames
+} from module:specialNames
 
 ---
 What kind of thing the name of a static member class is of, as a message says it.

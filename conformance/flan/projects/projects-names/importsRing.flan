@@ -1,3 +1,5 @@
+export module ring
+
 import { value } from project:ring
 
 stdout.printStr("Never printed.\n")

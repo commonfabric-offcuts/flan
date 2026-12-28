@@ -3,13 +3,13 @@ The checks of the rules of a program's classes, but for those of the names of
 constructors' arguments.
 ---
 
-import { guardsOf, madeName } from project:flanParser.nodes
-import { shownMember, shownName, stop } from project:flanParser.problems
+import { guardsOf, madeName } from module:nodes
+import { shownMember, shownName, stop } from module:problems
 import {
   CHECK_ORDER, itemsOf, membersOf, partsOf, scopeOfClass, sharedOf, startOf,
   walk
-} from project:flanParser.scopes
-import { CLASS_NAME } from project:flanParser.specialNames
+} from module:scopes
+import { CLASS_NAME } from module:specialNames
 import { AssignmentChecker } from this:assignments
 import { Completion } from this:completion
 

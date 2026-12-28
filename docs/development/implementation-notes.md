@@ -915,18 +915,26 @@ part of one before a `.`, and gives:
 
 The loader takes a name from the left, and asks for each part once. All the
 rules which can be stated by names alone are the loader's: that the project file
-is no module, that a module has one name, and what a name leads to from an
-importer. An error in the text itself, such as one of its UTF-8, is located by
-the name which the loader gives for it.
+is no module, that a module has one name, what a name leads to from an importer,
+and what is private. For that last, it reads a module which is on the way to
+another by a public name, for the modules which it exports, and doesn't load it.
+An error in the text itself, such as one of its UTF-8, is located by the name
+which the loader gives for it.
 
 So a host which has the modules in something other than files needs only another
 such object. A **bundle**, which there is none of so far, would hold these of a
 project, for its program not to be able to tell:
 
-* the project file, and each module which is imported by it or by another one
-  there, as text or as an AST, by name; and
+* the project file, and each module which is reached from it, as text or as an
+  AST, by name; and
 * which of the modules are directories. A name which is only the beginning of
   others is a directory which is no module.
+
+A module is **reached** by an import, by being on the way to one which is
+imported by its public name, or by an `export module` in one which is reached.
+As the loader checks that there is each module which is exported, a bundle has
+to have at least the name of every one of those, though the text only if it is
+imported, or is on the way.
 
 The object for files is `ProjectFiles`, in `@this/flan-cmd` and in the crate
 `flan-cmd`. It looks only at the paths which the names it is asked for lead to.

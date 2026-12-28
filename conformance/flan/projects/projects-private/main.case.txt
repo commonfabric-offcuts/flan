@@ -1,0 +1,173 @@
+#
+# Which modules of a project can be imported from where. A module is private to
+# the module which it is in, or to the project, unless that exports it, by
+# `export module`. `tree.txt` makes the directory of a project from the files
+# here, whose names have a `-` for each `/`, with the one which it is given as
+# the `project.flan`.
+#
+
+#
+# By `project:`, what is public can be imported: here, `cart`, and in that,
+# `tax`. By `module:`, a file can import anything in the module which it is in,
+# in a directory or not, and by `this:`, anything in its own directory.
+# `module:` in `cart/checks/numbers.flan` is from `cart/`, and in the project
+# file, and in anything else which is in no module, from the project's
+# directory.
+#
+
+$ bash tree.txt shop shop.flan && flan shop
+33, of which tax 3
+--
+
+#
+# What is private is private to the project's own program, too, by `project:`.
+# The message says how else a file can import it, if it can.
+#
+
+$ bash tree.txt notExported notExported.flan && flan notExported
+--
+stderr:
+notExported/project.flan:1:1-29: Cannot import from `project:log`: the project file does not export the module `log`; from here, use `module:log`.
+--
+exit 1
+
+$ bash tree.txt inPrivate inPrivate.flan && flan inPrivate
+--
+stderr:
+inPrivate/project.flan:3:1-35: Cannot import from `project:cart.sums`: `project:cart` does not export the module `sums`.
+--
+exit 1
+
+#
+# So is what is in another module, by whichever scheme that is reached.
+#
+
+$ bash tree.txt inPrivateByModule inPrivateByModule.flan \
+  && flan inPrivateByModule
+--
+stderr:
+inPrivateByModule/project.flan:1:1-34: Cannot import from `module:cart.sums` (`project:cart.sums`): `project:cart` does not export the module `sums`.
+--
+exit 1
+
+$ bash tree.txt inPrivateByThis inPrivateByThis.flan && flan inPrivateByThis
+--
+stderr:
+inPrivateByThis/project.flan:1:1-37: Cannot import from `this:cart.tax.rates` (`project:cart.tax.rates`): `project:cart.tax` does not export the module `rates`.
+--
+exit 1
+
+$ bash tree.txt outside outside.flan && flan outside
+--
+stderr:
+project:intruder:1:1-37: Cannot import from `project:cart.sums`: the project file does not export the module `cart`.
+--
+exit 1
+
+#
+# A directory which is no module can't be exported, so what is in it is private.
+#
+
+$ bash tree.txt inDirectory inDirectory.flan && flan inDirectory
+--
+stderr:
+inDirectory/project.flan:3:1-45: Cannot import from `project:cart.checks.numbers`: `project:cart.checks` is not a module, so what is in it is private to `project:cart`.
+--
+exit 1
+
+$ bash tree.txt inOwnDirectory inOwnDirectory.flan && flan inOwnDirectory
+--
+stderr:
+inOwnDirectory/project.flan:1:1-35: Cannot import from `project:own.names`: `project:own` is not a module, so what is in it is private to the project; from here, use `module:own.names`.
+--
+exit 1
+
+$ bash tree.txt inside inside.flan && flan inside
+--
+stderr:
+project:careless:1:1-52: Cannot import from `project:careless.deep.inner`: the project file does not export the module `careless`; from here, use `module:deep.inner`.
+--
+exit 1
+
+#
+# By `module:` too, a module has just one name.
+#
+
+$ bash tree.txt byItself byItself.flan && flan byItself
+--
+stderr:
+project:selfish:1:1-39: Cannot import from `module:selfish` (`project:selfish.selfish`): that would be a second name for the module `project:selfish`.
+--
+exit 1
+
+#
+# There has to be each module which is exported, whether or not it is imported.
+# That is an error of the module which exports it, or of the program.
+#
+
+$ bash tree.txt exportsNone exportsNone.flan && flan exportsNone
+--
+stderr:
+exportsNone/project.flan:1:1-21: Cannot export the module `project:nowhere`: there is no `exportsNone/nowhere.flan` or directory `exportsNone/nowhere/`.
+--
+exit 1
+
+$ bash tree.txt exportsDirectory exportsDirectory.flan && flan exportsDirectory
+--
+stderr:
+exportsDirectory/project.flan:1:1-17: Cannot export the module `project:own`: there is no `exportsDirectory/own/own.flan`, so the directory `exportsDirectory/own/` is not a module.
+--
+exit 1
+
+$ bash tree.txt exportsProject exportsProject.flan && flan exportsProject
+--
+stderr:
+exportsProject/project.flan:1:1-21: Cannot export the module `project:project`: that is the project file, and not a module.
+--
+exit 1
+
+#
+# The file of a module which is not a directory has none in it to export.
+#
+
+$ bash tree.txt byFile byFile.flan && flan byFile
+--
+stderr:
+project:exportsFromFile:1:1-17: Cannot export the module `project:exportsFromFile.log`: `project:exportsFromFile` is the file `byFile/exportsFromFile.flan`, with no modules in it.
+--
+exit 1
+
+#
+# A module on the way to one which is imported is read, for what it exports, and
+# is not evaluated, nor are its imports looked at.
+#
+
+$ bash tree.txt onTheWay onTheWay.flan && flan onTheWay
+Only this one runs.
+--
+
+$ bash tree.txt badOnTheWay badOnTheWay.flan && flan badOnTheWay
+--
+stderr:
+project:bad:2:1-21: Cannot export the module `project:bad.nowhere`: there is no `badOnTheWay/bad/nowhere.flan` or directory `badOnTheWay/bad/nowhere/`.
+--
+exit 1
+
+#
+# An AST exports modules as the text does. Its locations are by position.
+#
+
+$ bash tree.txt ast shop.flan && flan --debug-ast ast > ast.txt \
+  && (echo 'fval1:' && cat ast.txt) > ast/project.fval1 \
+  && rm ast/project.flan && flan ast
+33, of which tax 3
+--
+
+$ bash tree.txt ast2 exportsNone.flan && flan --debug-ast ast2 > ast2.txt \
+  && (echo 'fval1:' && cat ast2.txt) > ast2/project.fval1 \
+  && rm ast2/project.flan && flan ast2
+--
+stderr:
+ast2/project.flan@0+21: Cannot export the module `project:nowhere`: there is no `ast2/nowhere.flan` or directory `ast2/nowhere/`.
+--
+exit 1

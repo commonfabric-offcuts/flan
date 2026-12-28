@@ -96,10 +96,12 @@ comes once more before the suffix. So where `flan` is given `tools/gen`, or
 For each part of the name, from the left, `flan` looks for a file with each of
 the suffixes, and for a directory. There has to be just one of all these. In a
 directory, it looks for a project file, which there may not be, and then for the
-module's own file, in the same way. The files of a module on the way to another,
-such as `tools/gen/parser/parser.flan` here, are looked for, and are not read.
-`flan` looks at nothing which no import's name leads to, so it does not report
-anything wrong there, such as a file next to a directory of its name.
+module's own file, in the same way. The file of a module on the way to another,
+such as `tools/gen/parser/parser.flan` here, is read if the import depends on
+what that module [exports](../flan/imports.md#exporting-a-module). `flan` looks
+for each module which is exported, too, and does not read it for that. It looks
+at nothing which no name in an import or an export leads to, so it does not
+report anything wrong there, such as a file next to a directory of its name.
 
 A file which is there counts even if it can't be opened. `flan` checks nothing
 else about the file system, such as whether the case of a name is that of the

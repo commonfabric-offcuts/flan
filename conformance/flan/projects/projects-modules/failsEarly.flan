@@ -1,4 +1,4 @@
-import { never } from project:failsAtOnce
+import { never } from module:failsAtOnce
 
 stdout.printStr("Never printed.\n")
 never

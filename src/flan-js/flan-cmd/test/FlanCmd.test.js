@@ -107,7 +107,7 @@ describe('run()', () => {
 
   test('runs the project in a directory, with modules of its own', () => {
     const files = {
-      'a/project.flan': 'import { x } from project:b\n'
+      'a/project.flan': 'export module b\nimport { x } from project:b\n'
         + 'import { y } from this:c.d\nstdout.printStr(`${x} ${y} ${args[0]}\\n`)',
       'a/b/b.flan':     'export const x = 1',
       'a/c/d.flan':     'export const y = 2'

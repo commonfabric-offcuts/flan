@@ -10,6 +10,7 @@ import { TopLevelBlocks } from '#x/TopLevelBlocks';
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 /** @typedef {import('#x/Import').Import} Import */
+/** @typedef {import('#x/ModuleExport').ModuleExport} ModuleExport */
 
 /**
  * A program, per the manual's page on programs: what a parse of a whole program
@@ -35,10 +36,14 @@ import { TopLevelBlocks } from '#x/TopLevelBlocks';
  * TopLevelBlocks}), whose values, once its body has run, are what an import
  * of the module binds. A program which is not a module's has none.
  *
- * As a value, it is the pickle `core.flan.ast.Program@1 { project?, imports,
- * body, exports?, doc? }`, `imports` and `exports` (an array of `symbol`s) only
- * if not empty, and `project`, a `record`, and `doc`, a `string`, only if it
- * has one (see the manual's page on Flan AST types).
+ * A module's program, or a project file's, may have `moduleExports`: the
+ * modules directly in it which it offers to whoever can import from it.
+ *
+ * As a value, it is the pickle `core.flan.ast.Program@1 { project?, imports?,
+ * moduleExports?, body, exports?, doc? }`, `imports`, `moduleExports`, and
+ * `exports` (an array of `symbol`s) only if not empty, and `project`, a
+ * `record`, and `doc`, a `string`, only if it has one (see the manual's page on
+ * Flan AST types).
  */
 export class Program extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -55,6 +60,9 @@ export class Program extends FabricPickle {
 
   /** @type {ReadonlyArray<string>} The names exported, in order. */
   #exports;
+
+  /** @type {ReadonlyArray<ModuleExport>} The modules exported, in order. */
+  #moduleExports;
 
   /** @type {?Project} The project declared, or `null` for none. */
   #project;
@@ -74,9 +82,11 @@ export class Program extends FabricPickle {
    *   none by default.
    * @param {?Project} [project] The project declared, or `null` (the default)
    *   for none. A module's program, one with `exports`, has none.
+   * @param {Array<ModuleExport>} [moduleExports] The modules exported, in
+   *   order, none of them twice; none by default.
    */
   constructor(imports, body, span = null, doc = null, exports = [],
-      project = null) {
+      project = null, moduleExports = []) {
     if (!Array.isArray(imports)
         || !imports.every((i) => i?.kind === 'import')) {
       throw FlanArgError.mustBe('imports', 'Array<Import>');
@@ -98,6 +108,12 @@ export class Program extends FabricPickle {
       throw FlanArgError.mustBe('project', 'Project|null');
     } else if ((project !== null) && (exports.length !== 0)) {
       throw FlanArgError.mustBe('project', '`null`, with `exports`');
+    } else if (!Array.isArray(moduleExports)
+        || !moduleExports.every((e) => e?.kind === 'moduleExport')
+        || (new Set(moduleExports.map(({ name }) => name)).size
+          !== moduleExports.length)) {
+      throw FlanArgError.mustBe('moduleExports',
+        'Array<ModuleExport>, without one name twice');
     }
 
     const names = new Set();
@@ -112,6 +128,7 @@ export class Program extends FabricPickle {
 
     const theImports = Object.freeze([...imports]);
     const theExports = Object.freeze([...exports]);
+    const theModules = Object.freeze([...moduleExports]);
     const theSpan    = AstPayload.spanOf(span);
 
     /** @type {Array<[string, *]>} */
@@ -119,6 +136,10 @@ export class Program extends FabricPickle {
 
     if (theImports.length !== 0) {
       fields.push(['imports', AstPayload.array(theImports)]);
+    }
+
+    if (theModules.length !== 0) {
+      fields.push(['moduleExports', AstPayload.array(theModules)]);
     }
 
     fields.push(['body', body]);
@@ -138,12 +159,13 @@ export class Program extends FabricPickle {
 
     super(Program.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#imports = theImports;
-    this.#body    = body;
-    this.#doc     = doc;
-    this.#exports = theExports;
-    this.#project = project;
-    this.#span    = theSpan;
+    this.#imports       = theImports;
+    this.#body          = body;
+    this.#doc           = doc;
+    this.#exports       = theExports;
+    this.#moduleExports = theModules;
+    this.#project       = project;
+    this.#span          = theSpan;
 
     if (body.kind === 'function') {
       // A top-level program's function, whose arguments its run binds,
@@ -191,6 +213,14 @@ export class Program extends FabricPickle {
   /** @returns {'program'} The kind of node this is. */
   get kind() {
     return 'program';
+  }
+
+  /**
+   * @returns {ReadonlyArray<ModuleExport>} The modules exported, in order.
+   * Frozen.
+   */
+  get moduleExports() {
+    return this.#moduleExports;
   }
 
   /** @returns {?Project} The project declared, or `null` for none. */
@@ -304,11 +334,14 @@ export class Program extends FabricPickle {
    *   default.
    * @param {?Project} [project] The project declared, or `null` (the default)
    *   for none.
+   * @param {Array<ModuleExport>} [moduleExports] The modules exported, in
+   *   order; none by default.
    * @returns {Program} The instance.
    */
   static of(imports, body, span = null, doc = null, exports = [],
-      project = null) {
-    return new Program(imports, body, span, doc, exports, project);
+      project = null, moduleExports = []) {
+    return new Program(
+      imports, body, span, doc, exports, project, moduleExports);
   }
 
   static {

@@ -1,0 +1,3 @@
+import { RATE } from module:rates
+
+export fn taxOf(price) => price / RATE

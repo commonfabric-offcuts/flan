@@ -1,0 +1,6 @@
+export module cart
+
+import names from project:cart.checks.numbers
+
+stdout.printStr("Never printed.\n")
+names.x

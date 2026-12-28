@@ -3,8 +3,8 @@ The checks of the parts of a literal form, or of a list of arguments, which are
 made as each is parsed.
 ---
 
-import { isLiteral, isVoidNode } from project:flanParser.nodes
-import { madeValue, stop } from project:flanParser.problems
+import { isLiteral, isVoidNode } from module:nodes
+import { madeValue, stop } from module:problems
 
 ---
 The start of the message for a `#char(...)` form with an argument of the wrong

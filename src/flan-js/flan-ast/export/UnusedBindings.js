@@ -379,6 +379,7 @@ export class UnusedBindings {
       case 'import':
       case 'intrinsics':
       case 'literal':
+      case 'moduleExport':
       case 'super':
       case 'voidGuard': {
         break;
