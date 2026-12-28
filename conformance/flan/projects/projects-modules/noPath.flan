@@ -1,0 +1,5 @@
+import { flanCode } from core:dataFormats
+
+const parsed = flanCode.parse("\n\n[1][@x]")
+
+vats.make(#core.flan.ast.Program@1 { body: parsed.payload[@body] }).init()

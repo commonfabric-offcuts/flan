@@ -1291,9 +1291,9 @@ impl FirstFrameSpan {
         })
     }
 
-    fn format_location(&self, text: Option<&str>, default_path: Option<&str>) -> Option<String> {
+    fn format_location(&self, text: Option<&str>, source_path: Option<&str>) -> Option<String> {
         if let Some(sp) = self.as_utf8_span() {
-            return flan_util::format_span_location(text, default_path, &sp)
+            return flan_util::format_span_location(text, source_path, &sp)
                 .filter(|s| !s.is_empty());
         }
         // Path contains unpaired surrogates (cannot match UTF-8 source text):
@@ -1427,19 +1427,19 @@ impl ErrorObject {
     /// falling back to the compact `debug` form wrapped in `visible_of`,
     /// prefixed with the first non-built-in stack frame's location (preserving
     /// WTF-8 paths).
-    pub fn format_uncaught(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+    pub fn format_uncaught(&self, text: Option<&str>, source_path: Option<&str>) -> String {
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
                 let msg = catalog_msg.to_string_lossy().into_owned();
                 if err.is_self_located() {
-                    return match err.format_location(text, default_path) {
+                    return match err.format_location(text, source_path) {
                         Some(loc) => format!("{loc}: {msg}"),
                         None => msg,
                     };
                 }
                 if let Some(frame_span) = self.report_frame_span()
-                    && let Some(loc) = frame_span.format_location(text, default_path)
+                    && let Some(loc) = frame_span.format_location(text, source_path)
                 {
                     return format!("{loc}: {msg}");
                 }
@@ -1450,7 +1450,7 @@ impl ErrorObject {
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
         if let Some(frame_span) = self.report_frame_span()
-            && let Some(loc) = frame_span.format_location(text, default_path)
+            && let Some(loc) = frame_span.format_location(text, source_path)
         {
             return format!("{loc}: {msg}");
         }

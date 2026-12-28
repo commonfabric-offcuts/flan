@@ -505,19 +505,10 @@ fn run_debug_ast(
         core_prog
     };
     let err_source_text = (!is_ast).then_some(text.as_str());
-    let err_source_path = if is_ast {
-        core_prog
-            .span
-            .as_ref()
-            .and_then(|s| s.path.as_deref())
-            .unwrap_or(&source_path)
-    } else {
-        &source_path
-    };
     let ast_value = match core_program_to_value(&core_prog) {
         Ok(v) => v,
         Err(e) => {
-            let msg = format_runtime_error(&e, err_source_text, Some(err_source_path));
+            let msg = format_runtime_error(&e, err_source_text, Some(&source_path));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -558,7 +549,7 @@ fn run_debug_ast(
             }
         }
         Err(e) => {
-            let msg = format_runtime_error(&e, err_source_text, Some(err_source_path));
+            let msg = format_runtime_error(&e, err_source_text, Some(&source_path));
             match streams.write_stderr_line(&msg) {
                 Ok(()) => RunStatus::Exit(1),
                 Err(READER_GONE_STATUS) => RunStatus::ReaderGone,

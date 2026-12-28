@@ -41,9 +41,9 @@ The greatest index and length which a span is located by, the greatest which
 const MAX_INDEX = 9007199254740991
 
 ---
-The location of a span, as a message writes it. A span of the program, as one
-with no path is, is located by the lines and columns of the program's text,
-and a span of another source by code points: the two forms which `core:errors`'
+The location of a span, as a message writes it. A span of the program is located
+by the lines and columns of the program's text, and any other span, as one with
+no path is, by code points: the two forms which `core:errors`'
 [`locationOf()`](./skeletons/core/errors.flan) has.
 
 * args:
@@ -54,11 +54,9 @@ and a span of another source by code points: the two forms which `core:errors`'
   start.
 ---
 export fn programLocationOf(span :: Record, program :: Record) :: ?String {
-  const path = program[@path]
+  const isInProgram = span[@path]? && (span[@path] == program[@path])
 
-  return ?((span[@path]? && (span[@path] != path))
-    ? locationOf(span)
-    : locationOf({ path: path, ...span }, program[@text]))
+  return ?locationOf(span, ?(isInProgram ? program[@text] : void))
 }
 
 ---

@@ -281,3 +281,15 @@ $ bash tree.txt missing missing.flan && flan --debug-ast missing
   }
 }
 --
+
+#
+# An error whose span has no path at all is not taken for one of the project file.
+# Here it is in a vat's program which is made of a part of what is parsed.
+#
+
+$ bash tree.txt noPath noPath.flan && flan noPath
+--
+stderr:
+@2+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1

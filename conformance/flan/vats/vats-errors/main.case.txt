@@ -151,6 +151,45 @@ $ flan --eval "$(cat child.flan exit.flan)"
 ]
 --
 
+# A span of the vat's program which has no path, nor inherits one, is not taken to
+# be in the program which made the vat: with no path to give, the location begins
+# with `@`, in a report as in what `locationOf()` gives. That is so for an error of
+# the vat's which the program doesn't catch, for one which a function of the vat's
+# raises when it is called, and for the cause of a `VatEnded`.
+
+$ flan noPath.flan throws
+--
+stderr:
+@2+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan noPath.flan throws caught
+@2+7
+--
+
+$ flan noPath.flan callback
+--
+stderr:
+@15+5: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan noPath.flan callback caught
+@15+5
+--
+
+$ flan noPath.flan ends
+--
+stderr:
+@2+11: `int` too large: more than 524288 bits.
+--
+exit 1
+
+$ flan noPath.flan ends caught
+@2+11
+--
+
 # Errors in making a vat: a value which is not a program, a program declaring
 # `main` with an unbound variable (any other program takes its free names
 # from its grant), an import of what is not there, and a program which

@@ -14,14 +14,17 @@ fn show(span) :: void {
 // A span in the program, by lines and columns.
 show({ path: "p", start: 3, length: 3 })
 
-// A span with no path, which is the program's.
+// A span with no path, which is not the program's: by code points.
 show({ start: 0, length: 1 })
 
 // A span which crosses lines.
-show({ start: 1, length: 3 })
+show({ path: "p", start: 1, length: 3 })
 
 // A span of another source, by code points.
 show({ path: "sys:x", start: 3, length: 3 })
 
 // A span with no start: the path alone.
 show({ path: "p" })
+
+// A span with neither.
+show({ length: 3 })

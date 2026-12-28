@@ -7171,19 +7171,47 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
         "Cannot return `void` from this function."
     );
 
-    // D: Pathless Program leaves `path` out of stack frames (`@52+7`), while
-    // host error reporting falls back to the program's name (`program@52+7`).
+    // D: A span with no `path`, of its own or to inherit, gets the program's
+    // name, in a stack and in a report.
     assert_eq!(
         run_ok(
             r#"fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:errors", bindings: [{ key: @locationOf, name: @locationOf }] }], body: #core.flan.ast.Try@1 { body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @locationOf }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.VarRef@1 { name: @e }] } } } }"#
         ),
-        r#""@52+7""#
+        r#""program@52+7""#
     );
     assert_eq!(
         run_err(
             r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } } }"#
         ),
         "program@52+7: Index must be an `Int`; got a value of class `Symbol`."
+    );
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { span: { start: 3, length: 4 }, name: @nope } }"#
+        ),
+        "program@3+4: Unbound variable: `nope`."
+    );
+    // An AST with no spans has nothing to name.
+    assert_eq!(
+        run_err(
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @nope } }"#
+        ),
+        "Unbound variable: `nope`."
+    );
+}
+
+#[test]
+fn error_in_a_made_ast_with_no_path_is_not_located_in_the_making_program() {
+    let src = "import { flanCode } from core:dataFormats\n\
+        const body = flanCode.parse(\"\\n\\n[1][@x]\").payload[@body]\n\
+        vats.make(#core.flan.ast.Program@1({ :body })).init()";
+    let (mut sess, _) = new_session();
+    let err = sess
+        .eval(src, Some("program"), ParseMode::Program)
+        .unwrap_err();
+    assert_eq!(
+        sess.format_error(&err, Some(src), Some("program")),
+        "@2+7: Index must be an `Int`; got a value of class `Symbol`."
     );
 }
 

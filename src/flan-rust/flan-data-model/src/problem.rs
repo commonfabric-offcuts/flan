@@ -3272,14 +3272,11 @@ impl RuntimeError {
         render_problem_message(&self.inner.problem)
     }
 
-    /// Formats the error's outer span location against `text` (or
-    /// `<path>@<start>+<length>` when `text` is `None`), returning `None` for
-    /// self-located problems or errors without a span.
-    pub fn format_location(
-        &self,
-        text: Option<&str>,
-        default_path: Option<&str>,
-    ) -> Option<String> {
+    /// Formats the error's outer span location against `text`, that of the source
+    /// whose path is `source_path` (or `<path>@<start>+<length>` when `text` is
+    /// `None` or the span isn't in it), returning `None` for self-located problems
+    /// or errors without a span.
+    pub fn format_location(&self, text: Option<&str>, source_path: Option<&str>) -> Option<String> {
         if self.is_self_located() {
             return None;
         }
@@ -3287,7 +3284,7 @@ impl RuntimeError {
         if span.path.is_none() && span.start.is_none() && span.length.is_none() {
             return None;
         }
-        format_span_location(text, default_path, span).filter(|loc| !loc.is_empty())
+        format_span_location(text, source_path, span).filter(|loc| !loc.is_empty())
     }
 }
 
@@ -3328,7 +3325,7 @@ mod tests {
         );
 
         let with_span = classes.with_span(Span {
-            path: None,
+            path: Some("program".to_string()),
             start: Some(0),
             length: Some(6),
         });

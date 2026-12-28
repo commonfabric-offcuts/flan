@@ -732,11 +732,15 @@ The AST's spans point into the source it was parsed from, which `flan` does
 not have, so a runtime error, and an unbound variable, is located by the
 span itself, as
 [<code><i>path</i>@<i>start</i>+<i>length</i></code>](../flan/errors.md#runtime-errors),
-the path being the source's as the AST names it (or else the program's name):
+the path being the source's as the AST names it. A span with a `start` or a
+`length` for which the AST gives no path, there or in a node around it, has the
+program's name as its path as the program runs, in a stack too:
 
 ```console
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 (stdin)@3+7: Index must be an `Int`; got a value of class `Symbol`.
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @x, span: { start: 3, length: 1 } } }'
+(program)@3+1: Unbound variable: `x`.
 ```
 
 For the program of a project, whatever the AST has, the path is as for one given
@@ -755,7 +759,8 @@ an AST nests several levels for each level of its program's source. The AST
 leaves out the text of the program's
 [doc comments](../flan/doc-comments.md#doc-comments), unless the option is
 `--debug-ast=docs`, which keeps each one's text as the `doc` of what it
-documents.
+documents. The AST of a program [given as one](#running-an-ast) is written as it
+was given, whether or not its spans have a path.
 
 ```console
 $ flan --debug-ast --eval 'x'

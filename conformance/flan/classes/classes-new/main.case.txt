@@ -22,6 +22,29 @@ $ fvi --no-read --write-format=compact '[new Error(#my.P@1(1), stack: []).stack,
 [[],[{name:@x,span:{start:1}}]]
 --
 
+# A span with no path, in a stack given so, is not taken to be in the program where
+# the error is reported.
+$ fvi --no-read 'throw { #my.P@1(1), stack: [{ span: { start: 1, length: 3 } }] }'
+--
+stderr:
+@1+3: #my.P@1(1)
+--
+exit 1
+
+$ flan --eval 'throw { #my.P@1(1), stack: [{ span: { start: 1, length: 3 } }] }'
+--
+stderr:
+@1+3: #my.P@1(1)
+--
+exit 1
+
+$ fvi --no-read 'throw { #my.P@1(1), stack: [{ span: { path: "(program)", start: 1, length: 3 } }] }'
+--
+stderr:
+(program):1:2-4: #my.P@1(1)
+--
+exit 1
+
 # A frame of the stack may be built in, which `true` says.
 $ flan --eval 'new Error(#my.P@1(1), stack: [{ builtIn: true, name: @map, span: { path: "core:base" } }]).stack'
 [
