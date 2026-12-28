@@ -1,0 +1,3 @@
+import { parse, tokens } from project:parser
+
+export fn next(a) => parse(a)

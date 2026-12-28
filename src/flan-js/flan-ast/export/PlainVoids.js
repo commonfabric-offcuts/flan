@@ -51,19 +51,18 @@ export class PlainVoids {
   static #UNARY_METHODS = new Set(['op !', 'op +', 'op -', 'op ~']);
 
   /**
-   * Finds the first `void`, in the order of the text, which is written where a
-   * value is required.
+   * Finds each `void` which is written where a value is required.
    *
    * @param {FlanNode} root The root of a tree which was parsed from text.
-   * @returns {?PlainVoid} The first such, or `null` if none.
+   * @returns {Array<PlainVoid>} All of them, in the order of the text.
    */
-  static firstOf(root) {
+  static allOf(root) {
     if (typeof root?.kind !== 'string') {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
 
-    /** @type {?PlainVoid} */
-    let first = null;
+    /** @type {Map<number, PlainVoid>} Those found, by where each starts. */
+    const found = new Map();
 
     /** @type {Set<FlanNode>} */
     const holes = new Set();
@@ -71,8 +70,8 @@ export class PlainVoids {
     const check = (/** @type {*} */ node, /** @type {string} */ use,
         /** @type {string} */ hint = '') => {
       if (PlainVoids.#isVoid(node) && (node.span !== null)
-          && ((first === null) || (node.span.start < first.span.start))) {
-        first = { use, hint, span: node.span };
+          && !found.has(node.span.start)) {
+        found.set(node.span.start, { use, hint, span: node.span });
       }
     };
 
@@ -82,7 +81,7 @@ export class PlainVoids {
       return null;
     });
 
-    return first;
+    return [...found].sort(([a], [b]) => a - b).map(([, v]) => v);
   }
 
   /**

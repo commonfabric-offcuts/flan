@@ -1,0 +1,10 @@
+let Kind = Int
+Kind = Float
+
+class C {
+  constructor(a :: Kind) { a }
+  public m(b :: Kind) => h(b)
+  fn h(c :: Kind) => c
+}
+
+new C(1.0)

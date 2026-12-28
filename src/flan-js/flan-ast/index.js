@@ -34,6 +34,7 @@ export { TailBreaks } from '#x/TailBreaks';
 export { TopLevelBlocks } from '#x/TopLevelBlocks';
 export { Throw } from '#x/Throw';
 export { Try } from '#x/Try';
+export { UnboundNames } from '#x/UnboundNames';
 export { UniversalPrelude } from '#x/UniversalPrelude';
 export { UnusedBindings } from '#x/UnusedBindings';
 export { VarDef } from '#x/VarDef';

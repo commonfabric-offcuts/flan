@@ -26,10 +26,11 @@ const fn = (/** @type {?string} */ name, /** @type {Array<string>} */ argDecls,
 
 describe('OwnDeclarationUses.firstOf()', () => {
   test('finds a use of a name in its own declaration\'s expression', () => {
-    const tree = block([def('a', ref('a'))], ref('a'));
+    const node = ref('a');
+    const tree = block([def('a', node)], ref('a'));
 
     expect(OwnDeclarationUses.firstOf(tree)).toStrictEqual({
-      name: 'a', path: ['vars', 0, 'expr'], span: null
+      name: 'a', node, path: ['vars', 0, 'expr'], span: null
     });
   });
 
@@ -93,7 +94,7 @@ describe('OwnDeclarationUses.firstOf()', () => {
   });
 
   test('words the message as the parser does', () => {
-    const at = { path: [], span: null };
+    const at = { node: ref('x'), path: [], span: null };
 
     expect(OwnDeclarationUses.messageOf({ name: 'x', ...at }))
       .toBe('Cannot use `x` in its own declaration.');
@@ -118,5 +119,24 @@ describe('reading an AST from data', () => {
     expect(read).toThrow(FlanAstError);
     expect(read).toThrow(
       'At `body.vars[0].expr`: Cannot use `a` in its own declaration.');
+  });
+});
+
+describe('OwnDeclarationUses.allOf()', () => {
+  test('finds every use, in order', () => {
+    const tree = block([
+      def('a', block([def('b', ref('a'))], ref('a'))), def('c', ref('a')),
+      def('d', ref('d'))
+    ], ref('d'));
+
+    expect(OwnDeclarationUses.allOf(tree).map(({ path }) => path))
+      .toStrictEqual([
+        ['vars', 0, 'expr', 'vars', 0, 'expr'], ['vars', 0, 'expr', 'result'],
+        ['vars', 2, 'expr']
+      ]);
+  });
+
+  test('finds none where there is none', () => {
+    expect(OwnDeclarationUses.allOf(ref('a'))).toStrictEqual([]);
   });
 });

@@ -175,13 +175,13 @@ pub struct Program {
     /// Names written via `#ident("...")` anywhere in the program, used to
     /// pick collision-free synthetic names during lowering.
     pub ident_names: HashSet<FlanStringAtom>,
-    /// First parser-detected class rule violation (`(cp_offset, message)`),
+    /// Parser-detected class rule violations (each `(cp_offset, message)`),
     /// reported in `ClassChecks` order after syntax, loop, and ignored-result
     /// checks.
-    pub deferred_class_problem: Option<(usize, String)>,
-    /// First parser-detected `unused` constructor parameter violation
-    /// (`(cp_offset, message)`), reported in `UnusedBindings` order.
-    pub deferred_unused_problem: Option<(usize, String)>,
+    pub deferred_class_problems: Vec<(usize, String)>,
+    /// Parser-detected `unused` constructor parameter violations
+    /// (each `(cp_offset, message)`), reported in `UnusedBindings` order.
+    pub deferred_unused_problems: Vec<(usize, String)>,
 }
 
 /// Reference to a type/value guard name after `::`.

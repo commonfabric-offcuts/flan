@@ -1,0 +1,4 @@
+import { z } from module:broken
+
+export const one = z
+const three = 3

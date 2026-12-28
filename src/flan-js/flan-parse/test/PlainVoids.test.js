@@ -55,6 +55,6 @@ describe('a `void` which is allowed', () => {
 });
 
 test('needs a node', () => {
-  expect(() => PlainVoids.firstOf(/** @type {*} */ (5)))
+  expect(() => PlainVoids.allOf(/** @type {*} */ (5)))
     .toThrow(FlanArgError);
 });

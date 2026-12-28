@@ -304,7 +304,8 @@ export class FlanRepl {
     try {
       parsed  = FlanParser.parseReplEntry(
         text, path, session.priorBindings, prelude);
-      unbound = ProgramChecks.unboundOf(parsed.program, session.boundNames);
+      unbound = ProgramChecks.allUnboundOf(
+        parsed.program, session.boundNames)[0] ?? null;
     } catch (e) {
       // Nothing of the entry has run, so there is no checkpoint to restore.
       this.#writeError(this.#formatError(e, path));

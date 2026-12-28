@@ -1,0 +1,13 @@
+fn f(a, unused b) {
+  return a + b
+  a
+}
+
+fn g(c) {
+  { => c }
+  c
+}
+
+break
+f(void, 1)
+g(1)

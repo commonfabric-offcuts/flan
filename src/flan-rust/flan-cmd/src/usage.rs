@@ -12,6 +12,7 @@ flan: Run a Flan program
 Usage: flan [<option> ...]
        flan [<option> ...] [--] <program-path> [<arg> ...]
        flan [<option> ...] --eval [--] <program> [<arg> ...]
+       flan [<option> ...] --check [--] <program-path>
        flan --help
        flan --version
 
@@ -26,6 +27,9 @@ an argument.
 Options:
   --eval                    Take the program's text in place of its path,
                             and print its last statement's value, if any.
+  --check                   Load the program and all of its modules, and
+                            report everything found to be wrong with them,
+                            instead of running it.
   --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
                             running it; with `=docs`, with the text of its
                             doc comments.
@@ -41,8 +45,8 @@ Options:
                             `--debug-ast` writes.
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
-failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
-went away."
+failed as it ran, or if `--check` found anything wrong; 2 for a usage error;
+141 if the reader of stdout or stderr went away."
     )
 }
 

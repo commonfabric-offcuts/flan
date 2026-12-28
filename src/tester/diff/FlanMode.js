@@ -7,10 +7,11 @@ import { ProjectText } from './ProjectText.js';
  * One of the ways the diff tool runs each corpus item through `flan`. An item
  * which is a program is run in each way `flan` takes a program: as the argument
  * of `--eval`, on stdin, and as a file. One which is a project is run in one
- * mode, `project`, with a file for the program and each module. An item which
- * is a value's text is run in one mode, `data-formats`, by a program which
- * holds the text, reads it with the data format it is in, and writes the value
- * with each of the data formats, or the message of the error which that is.
+ * mode, `project`, with a file for the program and each module. Both are also
+ * given as files with `--check`. An item which is a value's text is run in one
+ * mode, `data-formats`, by a program which holds the text, reads it with the
+ * data format it is in, and writes the value with each of the data formats, or
+ * the message of the error which that is.
  */
 export class FlanMode extends BaseMode {
   /**
@@ -90,17 +91,17 @@ export class FlanMode extends BaseMode {
       (input) => new Invocation(['-'], input.bytes)),
     new FlanMode('file', 'a program, as a file',
       (input) => input.isProgram,
-      (input) => new Invocation([FlanMode.#PROGRAM_NAME], new Uint8Array(0),
-        new Map([[FlanMode.#PROGRAM_NAME, input.bytes]]))),
+      (input) => FlanMode.#fileInvocationOf(input)),
+    new FlanMode('check', 'a program, as a file, with `--check`',
+      (input) => input.isProgram,
+      (input) => FlanMode.#fileInvocationOf(input, ['--check'])),
     new FlanMode('project', 'a program in a file, with modules',
       (input) => input.format === CorpusItem.PROJECT_FORMAT,
-      (input) => {
-        const files = ProjectText.filesOf(FlanMode.#textOf(input) ?? '');
-
-        return new Invocation([...files.keys()].slice(0, 1), new Uint8Array(0),
-          new Map([...files].map(([path, text]) =>
-            [path, FlanMode.#ENCODER.encode(text)])));
-      }),
+      (input) => FlanMode.#projectInvocationOf(input)),
+    new FlanMode('check-project',
+      'a program in a file, with modules, with `--check`',
+      (input) => input.format === CorpusItem.PROJECT_FORMAT,
+      (input) => FlanMode.#projectInvocationOf(input, ['--check'])),
     new FlanMode('data-formats',
       'a value\'s text, read and written by the data formats',
       (input) => input.isValue,
@@ -153,6 +154,18 @@ export class FlanMode extends BaseMode {
   }
 
   /**
+   * Makes the invocation of a program, as a file.
+   *
+   * @param {CorpusItem} input The item.
+   * @param {Array<string>} [options] The options; none by default.
+   * @returns {Invocation} The invocation.
+   */
+  static #fileInvocationOf(input, options = []) {
+    return new Invocation([...options, FlanMode.#PROGRAM_NAME],
+      new Uint8Array(0), new Map([[FlanMode.#PROGRAM_NAME, input.bytes]]));
+  }
+
+  /**
    * Writes the text of an item as a Flan literal: a `string`, with every
    * character but the printable ones of ASCII escaped, or for bytes which are
    * not UTF-8, a `blob`.
@@ -173,6 +186,22 @@ export class FlanMode extends BaseMode {
       (c) => `\\u{${/** @type {number} */ (c.codePointAt(0)).toString(16)}}`);
 
     return `"${escaped}"`;
+  }
+
+  /**
+   * Makes the invocation of a project's program, with the files of its modules.
+   *
+   * @param {CorpusItem} input The item.
+   * @param {Array<string>} [options] The options; none by default.
+   * @returns {Invocation} The invocation.
+   */
+  static #projectInvocationOf(input, options = []) {
+    const files = ProjectText.filesOf(FlanMode.#textOf(input) ?? '');
+
+    return new Invocation([...options, ...[...files.keys()].slice(0, 1)],
+      new Uint8Array(0),
+      new Map([...files].map(([path, text]) =>
+        [path, FlanMode.#ENCODER.encode(text)])));
   }
 
   /**

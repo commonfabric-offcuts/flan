@@ -1,0 +1,7 @@
+import { Class, nope } from core:base
+import formats from core:dataFormats
+import { x } from here:there
+
+const unread = first(1)
+const self = [self, second]
+formats.jsonn.write(stdout, [first, second, x])

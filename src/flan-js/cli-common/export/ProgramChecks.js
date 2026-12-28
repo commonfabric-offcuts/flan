@@ -1,5 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
-import { FlanAst, FreeVariables, VarRef } from '@this/flan-ast';
+import { FlanAst, UnboundNames, VarRef } from '@this/flan-ast';
 
 /**
  * What the command-line tools check of a program before running it: that
@@ -13,37 +13,34 @@ export class ProgramChecks {
   //
 
   /**
-   * Finds the first variable a program mentions which the run does not
-   * bind, in the order the variables first appear (as
-   * `FreeVariables.occurrencesOf()` gives them), and gives its error.
+   * Finds the variables a program mentions which the run does not bind, in the
+   * order they first appear (as `UnboundNames.allOf()` gives them), and gives
+   * the error of each.
    *
-   * @param {Parameters<typeof FreeVariables.occurrencesOf>[0]} program The
-   *   program: a `Program`, or an expression.
+   * @param {Parameters<typeof UnboundNames.allOf>[0]} program The program: a
+   *   `Program`, or an expression.
    * @param {Iterable<string>} bound The names the run binds.
    * @param {(name: string) => string} [hintOf] Function that gives text to
    *   add to the message for a name, just before its final period (`''` for
    *   none). By default, {@link ProgramChecks.hintOf}.
-   * @returns {?{ message: string, span: ?{ path?: string, start?: number,
-   *   length?: number } }} The error for the first variable which is not
-   *   bound (its message, and the span of where it is first written, or of the
-   *   nearest part around that which has one, or `null` for none), or `null` if
-   *   every one is bound.
+   * @returns {Array<{ message: string, span: ?{ path?: string,
+   *   start?: number, length?: number } }>} The error for each variable which
+   *   is not bound: its message, and the span of where it is first written, or
+   *   of the nearest part around that which has one, or `null` for none.
    */
-  static unboundOf(program, bound, hintOf = ProgramChecks.hintOf) {
+  static allUnboundOf(program, bound, hintOf = ProgramChecks.hintOf) {
     const names = new Set(bound);
 
-    for (const variable of FreeVariables.occurrencesOf(program)) {
-      const name = variable.name;
+    return UnboundNames.allOf(program, (name) => names.has(name))
+      .map((variable) => {
+        const { name } = variable;
 
-      if (!names.has(name)) {
-        const message = 'Unbound variable: '
-          + `\`${VarRef.referenceTextOf(name)}\`${hintOf(name)}.`;
-
-        return { message, span: FlanAst.nearestSpanOf(program, variable) };
-      }
-    }
-
-    return null;
+        return {
+          message: 'Unbound variable: '
+            + `\`${VarRef.referenceTextOf(name)}\`${hintOf(name)}.`,
+          span: FlanAst.nearestSpanOf(program, variable)
+        };
+      });
   }
 
   /**

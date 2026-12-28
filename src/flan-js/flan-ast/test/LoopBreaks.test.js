@@ -18,10 +18,11 @@ const loopBlock = (/** @type {string} */ breaker, /** @type {*} */ body) =>
 
 describe('LoopBreaks.firstOf()', () => {
   test('finds a function which refers to `break break` outside itself', () => {
-    const tree = loopBlock('break break', fn(breakOf('break break')));
+    const call = breakOf('break break');
+    const tree = loopBlock('break break', fn(call));
 
     expect(LoopBreaks.firstOf(tree)).toStrictEqual({
-      word: 'break', inFunction: true, blockName: null,
+      word: 'break', inFunction: true, blockName: null, node: call.target,
       path: ['statements', 0, 'expr', 'target'], span: null
     });
   });
@@ -33,13 +34,17 @@ describe('LoopBreaks.firstOf()', () => {
   });
 
   test('finds a reference with no loop around it at all', () => {
-    expect(LoopBreaks.firstOf(breakOf('break break'))).toStrictEqual({
-      word: 'break', inFunction: false, blockName: null, path: ['target'],
-      span: null
+    const call = breakOf('break break');
+
+    expect(LoopBreaks.firstOf(call)).toStrictEqual({
+      word: 'break', inFunction: false, blockName: null, node: call.target,
+      path: ['target'], span: null
     });
-    expect(LoopBreaks.firstOf(fn(VarRef.of('break continue'))))
+    const node = VarRef.of('break continue');
+
+    expect(LoopBreaks.firstOf(fn(node)))
       .toStrictEqual({
-        word: 'continue', inFunction: false, blockName: null,
+        word: 'continue', inFunction: false, blockName: null, node,
         path: ['expr'], span: null
       });
   });
@@ -83,8 +88,22 @@ describe('LoopBreaks.firstOf()', () => {
       .toBeNull();
   });
 
+  test('finds each one just once, called or not, in and out of a function',
+    () => {
+      const [outer, inner, value] = ['break break', 'break continue',
+        'break break'].map((name) => VarRef.of(name));
+      const func  = FunctionNode.of(null, [], Call.of(inner, 'break', []));
+      const tree  = Block.of([Call.of(outer, 'break', []), func], value);
+
+      expect(LoopBreaks.allOf(tree).map(({ node, word }) => [node, word]))
+        .toStrictEqual([
+          [outer, 'break'], [inner, 'continue'], [value, 'break']
+        ]);
+      expect(LoopBreaks.allOf(Block.of([], null))).toStrictEqual([]);
+    });
+
   test('words the messages as the parser does', () => {
-    const at = { path: [], span: null };
+    const at = { node: VarRef.of('break break'), path: [], span: null };
 
     expect(LoopBreaks.messageOf(
       { word: 'continue', inFunction: true, blockName: null, ...at }))

@@ -14,6 +14,7 @@ describe('takes()', () => {
     ${'eval'}         | ${true}   | ${false}
     ${'stdin'}        | ${true}   | ${false}
     ${'file'}         | ${true}   | ${false}
+    ${'check'}        | ${true}   | ${false}
     ${'data-formats'} | ${false}  | ${true}
   `('is right for `$mode`', ({ mode, ofProgram, ofValue }) => {
     expect(FlanMode.named(mode).takes(program('1'))).toBe(ofProgram);
@@ -47,6 +48,27 @@ describe('invocationOf()', () => {
     const asFile = FlanMode.named('file').invocationOf(item);
     expect([...asFile.files.keys()]).toStrictEqual(asFile.args);
     expect(decoder.decode(asFile.files.get(asFile.args[0]))).toBe('=> 1');
+  });
+
+  test('gives a program, or a project, as files with `--check`', () => {
+    const ofProgram = FlanMode.named('check').invocationOf(program('=> 1'));
+
+    expect(ofProgram.args).toStrictEqual(['--check', 'program.flan']);
+    expect([...ofProgram.files.keys()]).toStrictEqual(['program.flan']);
+
+    const project = new CorpusItem('test', CorpusItem.PROJECT_FORMAT,
+      encoder.encode('=== p/\n\n=== p/project.flan\n1\n=== p/a.flan\n2\n'));
+
+    expect(FlanMode.named('check-project').takes(project)).toBe(true);
+    expect(FlanMode.named('check').takes(project)).toBe(false);
+
+    const ofProject = FlanMode.named('check-project').invocationOf(project);
+
+    expect(ofProject.args).toStrictEqual(['--check', 'p/']);
+    expect([...ofProject.files.keys()])
+      .toStrictEqual(['p/', 'p/project.flan', 'p/a.flan']);
+    expect(FlanMode.named('project').invocationOf(project).args)
+      .toStrictEqual(['p/']);
   });
 
   test('makes a program which holds a value\'s text, escaped', () => {

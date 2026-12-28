@@ -972,6 +972,37 @@ a `FlanRuntimeError` with no `problem`, and in the Rust, an `EvalError::Load`.
 Those of a module's syntax, and of its AST, are of the same classes as a
 program's.
 
+#### Finding every problem
+
+[`flan --check`](../tools/flan.md#checking-a-program) reports every problem
+which can be found, and a run only the first. Both use the same code, which is
+given what to do with a problem: throw it, or call a function with it and go on.
+(In the JS, that is the `onProblem` of `ProgramModules`, `Translator`, and
+`FlanParser`. In the Rust, `Session::note()` returns the problem as an `Err`,
+unless a `Session::check()` is under way.) So the first problem of a check is
+the one which a run ends with. The unit test `check.test.js`, in
+`@this/flan-cmd`, compares the two over many projects.
+
+Going on past a problem needs these rules:
+
+* **What isn't known isn't reported.** The loader keeps the names of the modules
+  which couldn't be read or parsed, and which imports are from one, and passes
+  those over when it checks the imported names.
+* **One report for a place.** Several of the checks which are made of a whole
+  parsed text (see `FlanParser`'s `#rooted()`) can find the same mistake, each
+  in its own way. Once one of them has found a problem at a place in the text,
+  what the later ones find there is dropped.
+* **Flow analysis stops.** `ClassChecks` follows what a constructor has assigned
+  from its start. After the first problem, what it knows of the variables isn't
+  what the class was meant to do, so it gives just that one for each
+  constructor.
+* **Guards in a class which breaks a rule are passed over,** since a guard there
+  may be meant for a member of the class.
+
+The checks each find problems with a walk that keeps nothing for an error's
+sake, and walk again to say where only once there is a problem. A valid program
+doesn't pay for the rest.
+
 ### The Rust evaluator
 
 The Rust evaluator (`vm.rs` in `flan-exec`) is plain recursion over the compiled

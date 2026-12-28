@@ -75,8 +75,8 @@ The top level groups the areas by what their cases are mostly about:
   terminal as a device (`cli/tty/`: the `--tty` option, so color at each depth
   and mode, palettes, width, the right margin, the border, and wrapping, with
   color and without). For `flan`, `cli/flan/`: running a program from a file,
-  stdin, or `--eval`, its errors, writes which fail, and `--debug-ast`; and
-  `cli/session/`: its interactive session, at a terminal.
+  stdin, or `--eval`, its errors, writes which fail, `--check`, and
+  `--debug-ast`; and `cli/session/`: its interactive session, at a terminal.
 * `labs/` holds everything imported from the Common Fabric
   [`labs`](https://github.com/commonfabric/labs) project: the generated areas
   `labs/fvj1Fixture/` and `labs/hashFixture/`, beside the fixture copies

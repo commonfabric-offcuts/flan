@@ -14,6 +14,7 @@ import { Loop } from '#x/Loop';
  *   word: string,
  *   inFunction: boolean,
  *   blockName: ?string,
+ *   node: VarRef,
  *   path: ?ReadonlyArray<string|number>,
  *   span: ?FlanSpan
  * }} LoopBreakProblem
@@ -21,9 +22,9 @@ import { Loop } from '#x/Loop';
  * encloses: `word`, which one; `inFunction`, whether a loop outside its
  * function encloses it (which it cannot reach); `blockName`, for a `break`
  * with no loop around it at all whose value is just the name of a `block`
- * around it, that name, and otherwise `null`; `path`, the steps from the
- * root to the reference to the loop's breaker (as an AST error's path is
- * written; `null` only within the check, while only finding, before a
+ * around it, that name, and otherwise `null`; `node`, the reference to the
+ * loop's breaker; `path`, the steps from the root to that (as an AST error's
+ * path is written; `null` only within the check, while only finding, before a
  * second walk says where); and `span`, the span of that reference, or of
  * the nearest node around it with one, or `null`.
  */
@@ -52,22 +53,48 @@ export class LoopBreaks {
   static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
 
   /**
-   * Finds the first reference in a tree, depth first in each node's field
-   * order, to a loop's breaker which no loop in its function binds.
+   * Finds the references in a tree, depth first in each node's field order, to
+   * a loop's breaker which no loop in the function of each binds.
    *
    * @param {FlanNode} root The tree's root.
-   * @returns {?LoopBreakProblem} The first such, or `null` if none.
+   * @returns {Array<LoopBreakProblem>} All of them, in order.
    */
-  static firstOf(root) {
+  static allOf(root) {
     if (typeof root?.kind !== 'string') {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
 
     // Find, making no paths for an error's sake; then, only if something is
     // found, walk again with paths, to say where.
-    return (LoopBreaks.#find(root, null) === null)
-      ? null
-      : LoopBreaks.#find(root, []);
+    if (LoopBreaks.#walk(root, null, new Set(), null, false,
+      (problem) => problem) === null) {
+      return [];
+    }
+
+    // A call's target is found with the call, which its message depends on, and
+    // then by itself.
+    /** @type {Map<VarRef, LoopBreakProblem>} */
+    const found = new Map();
+
+    LoopBreaks.#walk(root, [], new Set(), null, false, (problem) => {
+      if (!found.has(problem.node)) {
+        found.set(problem.node, problem);
+      }
+
+      return null;
+    });
+
+    return [...found.values()];
+  }
+
+  /**
+   * Finds the first of what {@link #allOf} does.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @returns {?LoopBreakProblem} The first, or `null` if there is none.
+   */
+  static firstOf(root) {
+    return LoopBreaks.allOf(root)[0] ?? null;
   }
 
   /**
@@ -94,21 +121,8 @@ export class LoopBreaks {
   }
 
   /**
-   * Walks a tree for the first reference to a loop's breaker which no loop
-   * in its function binds.
-   *
-   * @param {FlanNode} root The tree's root.
-   * @param {?Array<string|number>} path The root's path (`[]`) when saying
-   *   where, or `null` when only finding.
-   * @returns {?LoopBreakProblem} The first such, or `null` if none.
-   */
-  static #find(root, path) {
-    return LoopBreaks.#walk(root, path, new Set(), null, false);
-  }
-
-  /**
-   * Walks a tree, or a function within one, for the first reference to a
-   * loop's breaker which no loop in its function binds. The names in scope
+   * Walks a tree, or a function within one, for the references to a loop's
+   * breaker which no loop in its function binds. The names in scope
    * hold no loop's breakers bound outside the function being walked: a
    * function within the tree is walked in its own right, as a fresh start.
    *
@@ -119,9 +133,12 @@ export class LoopBreaks {
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} loopOutside Whether a loop outside the function binds
    *   a loop's breaker.
-   * @returns {?LoopBreakProblem} The first such, or `null` if none.
+   * @param {(problem: LoopBreakProblem) => ?LoopBreakProblem} note Function
+   *   called with each, which gives it back to end the walk with it, or `null`
+   *   to go on.
+   * @returns {?LoopBreakProblem} What `note` ended the walk with, or `null`.
    */
-  static #walk(start, path, shadow, outerSpan, loopOutside) {
+  static #walk(start, path, shadow, outerSpan, loopOutside, note) {
     return AstWalk.firstOf(start, path, shadow, outerSpan,
       (node, at, inScope, span) => {
         const names = /** @type {Set<string>} */ (inScope);
@@ -139,22 +156,23 @@ export class LoopBreaks {
               : names;
 
             return LoopBreaks.#walk(node, at, inner, span,
-              loopOutside || loopHere) ?? AstWalk.SKIP;
+              loopOutside || loopHere, note) ?? AstWalk.SKIP;
           }
 
           case 'call': {
             const target = node.target;
 
             return LoopBreaks.#isUnbound(target, names)
-              ? LoopBreaks.#problemOf(target,
+              ? note(LoopBreaks.#problemOf(target,
                 AstWalk.step(at, 'target'), span, names, loopOutside,
-                node.args ?? [])
+                node.args ?? []))
               : null;
           }
 
           case 'varRef': {
             return LoopBreaks.#isUnbound(node, names)
-              ? LoopBreaks.#problemOf(node, at, span, names, loopOutside, [])
+              ? note(LoopBreaks.#problemOf(node, at, span, names, loopOutside,
+                []))
               : null;
           }
 
@@ -219,7 +237,8 @@ export class LoopBreaks {
       : null;
 
     return {
-      word, inFunction: loopOutside, blockName, path, span: ref.span ?? span
+      word, inFunction: loopOutside, blockName, node: ref, path,
+      span: ref.span ?? span
     };
   }
 

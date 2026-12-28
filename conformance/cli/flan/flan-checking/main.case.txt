@@ -1,0 +1,263 @@
+#
+# With `--check`, a program is loaded, with all of its modules, and nothing is
+# evaluated. If nothing is wrong, nothing is printed. What would only be wrong as
+# the program runs is not found. The arguments after the program are not used.
+#
+
+$ flan --check good.flan
+--
+
+$ flan --check runsWrong.flan
+--
+
+$ flan --check -- good.flan --check -
+--
+
+#
+# If anything is wrong, all of it is reported, each problem as a run would report
+# it if it were the first. First come the problems of the text by itself, check
+# by check.
+#
+
+$ flan --check statements.flan
+--
+stderr:
+statements.flan:11:1: Cannot use `break` outside a loop.
+statements.flan:3:3: Unreachable statement: the statement before it cannot complete normally.
+statements.flan:7:8: Cannot use a `=>` statement in a block whose value is not used.
+statements.flan:12:3: Cannot use an expression which produces `void` as an argument.
+statements.flan:1:16: Cannot mark `b` unused: it is used.
+--
+exit 1
+
+#
+# Those of names come next: each name which nothing binds, at its first use, and
+# then each which a source does not have, and each source which is not there. A
+# name used in its own declaration is not reported as one which nothing binds,
+# too.
+#
+
+$ flan --check names.flan
+--
+stderr:
+names.flan:6:15: Cannot use `self` in its own declaration.
+names.flan:1:1: Unused import `Class`: use it, or remove it.
+names.flan:1:1: Unused import `nope`: use it, or remove it.
+names.flan:5:1: Unused variable `unread`: use it, or mark it `unused`.
+names.flan:6:1: Unused variable `self`: use it, or mark it `unused`.
+names.flan:5:16-20: Unbound variable: `first`.
+names.flan:6:21-26: Unbound variable: `second`.
+names.flan:1:1-37: Cannot import `nope` from `core:base`: it has no `nope`.
+names.flan:7:1-13: Cannot import `formats.jsonn`: `core:dataFormats` has no `jsonn`.
+names.flan:3:1-28: Cannot import from `here:there`: no such source.
+--
+exit 1
+
+#
+# All of the rules about a class's names are reported. Of those about what its
+# constructor assigns, just the first is.
+#
+
+$ flan --check classes.flan
+--
+stderr:
+classes.flan:6:3: Cannot define method `m` twice.
+classes.flan:7:3: Cannot define method `hash`: every object has a method of that name.
+classes.flan:8:24: Cannot use instance variable `a` in the class's static code.
+classes.flan:5:16: Cannot assign to instance variable `a` outside the constructor.
+classes.flan:6:16: Cannot assign to instance variable `a` outside the constructor.
+classes.flan:3:3: Instance variable `b` has no initializer, and no constructor assigns it.
+classes.flan:16:22: Cannot use instance variable `d` before it is assigned.
+--
+exit 1
+
+#
+# Guards come last.
+#
+
+$ flan --check lateGuards.flan
+--
+stderr:
+lateGuards.flan:7:13-16: Cannot use `Kind` as a guard: it is a `let` variable.
+lateGuards.flan:5:20-23: Cannot use `Kind` as a guard: it is a `let` variable.
+lateGuards.flan:6:17-20: Cannot use `Kind` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
+# A run reports the first of these, and nothing else.
+#
+
+$ flan statements.flan
+--
+stderr:
+statements.flan:11:1: Cannot use `break` outside a loop.
+--
+exit 1
+
+$ flan names.flan
+--
+stderr:
+names.flan:6:15: Cannot use `self` in its own declaration.
+--
+exit 1
+
+$ flan classes.flan
+--
+stderr:
+classes.flan:6:3: Cannot define method `m` twice.
+--
+exit 1
+
+$ flan lateGuards.flan
+--
+stderr:
+lateGuards.flan:7:13-16: Cannot use `Kind` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
+# A text which cannot be parsed has just one report, the syntax error.
+#
+unparsed.txt: values
+"nope\n1 +\n]\n"
+--
+
+$ flan --check unparsed.txt
+--
+stderr:
+unparsed.txt:2:4: Expected an expression.
+--
+exit 1
+
+#
+# In a project, a module which can't be parsed is reported once, whatever imports
+# from it, and so is one which is exported and is not there. Nothing is reported
+# of the names which are imported from either. The file `stray.flan` has a name
+# which nothing binds, but no import leads to it.
+#
+
+$ bash tree.txt tree main.flan && echo 'export const z = = 1' > tree/broken.flan && flan --check tree
+--
+stderr:
+tree/project.flan:4:1: Unused import `pares`: use it, or remove it.
+tree/project.flan:10:16-17: Unbound variable: `zz`.
+tree/project.flan:2:1-21: Cannot export the module `project:missing`: there is no `tree/missing.flan` or directory `tree/missing/`.
+tree/parser/parser.flan:2:1: Unused import `z`: use it, or remove it.
+tree/parser/parser.flan:5:23-28: Unbound variable: `stdout`; a module is granted nothing.
+tree/parser/tokens.flan:1:1: Unused import `tokens`: use it, or remove it.
+tree/parser/tokens.flan:1:1-44: Cannot import from `project:parser`: that makes a cycle of imports, in which `project:parser` imports `project:parser.tokens`, which imports `project:parser`.
+tree/parser/tokens.flan:1:1-44: Cannot import `tokens` from `project:parser`: it has no `tokens`.
+tree/parser/parser.flan:2:1-31: Cannot import from `module:broken` (`project:parser.broken`): there is no `tree/parser/broken.flan` or directory `tree/parser/broken/`.
+tree/parser/parser.flan:3:1-32: Cannot import from `project:broken`: the project file does not export the module `broken`.
+tree/project.flan:6:1-39: Cannot import from `project:parser.tokens`: `project:parser` does not export the module `tokens`.
+tree/broken.flan:1:18: Unexpected token `=`; expected an expression.
+tree/lone.flan:4:1: Unused variable `three`: use it, or mark it `unused`.
+tree/project.flan:4:1-43: Cannot import `pares` from `project:parser`: it has no `pares`.
+tree/project.flan:12:1-8: Cannot import `lone.two`: `module:lone` has no `two`.
+--
+exit 1
+
+$ bash tree.txt tree main.flan && echo 'export const z = = 1' > tree/broken.flan && flan tree
+--
+stderr:
+tree/project.flan:4:1: Unused import `pares`: use it, or remove it.
+--
+exit 1
+
+$ flan --check tree/project.flan > /dev/null 2>&1; echo $?
+1
+--
+
+#
+# A program in a file of any other name has no modules, which is reported of each
+# import from one.
+#
+
+$ flan --check undeclared.flan
+--
+stderr:
+undeclared.flan:1:1-26: Cannot import from `module:a`: only the program in a `project.flan` or a `project.fval1` has modules.
+undeclared.flan:3:1-23: Cannot import from `project:b`: only the program in a `project.flan` or a `project.fval1` has modules.
+undeclared.flan:2:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
+--
+exit 1
+
+#
+# A program may be given as its AST. What is wrong with that as an AST is one
+# report.
+#
+
+$ flan --check ast.fval1
+--
+stderr:
+flan: Unbound variable: `first`.
+ast.fval1@5+6: Unbound variable: `second`.
+--
+exit 1
+
+$ echo 'fval1: #core.flan.ast.Program@1 {}' > bad.fval1 && flan --check bad.fval1
+--
+stderr:
+bad.fval1: At the root: Missing field `body` of a `Program`.
+--
+exit 1
+
+#
+# There has to be a program, and in a file.
+#
+
+$ flan --check
+--
+stderr:
+flan: `--check` needs a program.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --check=all good.flan
+--
+stderr:
+flan: `--check` takes no value.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --check nowhere.flan
+--
+stderr:
+flan: nowhere.flan: Cannot open file: ENOENT.
+--
+exit 1
+
+$ flan --check -
+--
+stderr:
+flan: Cannot read a program from stdin with `--check`.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --check --eval 1
+--
+stderr:
+flan: Cannot combine `--check` with `--eval`.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --check --eval
+--
+stderr:
+flan: Cannot combine `--check` with `--eval`.
+Try `flan --help`.
+--
+exit 2
+
+$ flan --debug-ast=docs --check good.flan
+--
+stderr:
+flan: Cannot combine `--check` with `--debug-ast`.
+Try `flan --help`.
+--
+exit 2

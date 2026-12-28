@@ -595,8 +595,9 @@ any other.
 
 Every module which the program imports from, and every one which those do, is
 found, parsed, and checked before anything is evaluated. The first problem is
-reported, and then nothing runs. In the program, and in each module, these are
-checked in this order:
+reported, and then nothing runs. (With
+[`--check`](../tools/flan.md#checking-a-program), `flan` goes on to report the
+others.) In the program, and in each module, these are checked in this order:
 
 1. Its own text: its syntax, and the other [syntax
    errors](./errors.md#syntax-errors), or for an AST, the [errors of

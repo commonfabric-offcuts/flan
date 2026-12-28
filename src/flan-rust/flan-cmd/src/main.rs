@@ -11,8 +11,8 @@ mod editor;
 mod project_files;
 mod usage;
 
-use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap};
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read};
 use std::process::ExitCode;
@@ -69,6 +69,10 @@ enum CliAction {
         args: Vec<String>,
         tty: TtyOptions,
     },
+    Check {
+        path: String,
+        tty: TtyOptions,
+    },
     DebugAst {
         input: String,
         evaluate: bool,
@@ -117,6 +121,7 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
 }
 
 fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
+    let mut check = false;
     let mut evaluate = false;
     let mut debug_ast = false;
     let mut docs = false;
@@ -141,11 +146,15 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
         match name {
             "--help" => return CliAction::Help,
             "--version" => return CliAction::Version,
-            "--eval" => {
+            "--check" | "--eval" => {
                 if value.is_some() {
-                    return CliAction::UsageError("`--eval` takes no value.".to_string());
+                    return CliAction::UsageError(format!("`{name}` takes no value."));
                 }
-                evaluate = true;
+                if name == "--check" {
+                    check = true;
+                } else {
+                    evaluate = true;
+                }
             }
             "--debug-ast" => {
                 if let Some(v) = value
@@ -182,12 +191,20 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
 
     let tty = tty.unwrap_or_default();
 
+    if check && (evaluate || debug_ast) {
+        let other = if evaluate { "--eval" } else { "--debug-ast" };
+        return CliAction::UsageError(format!("Cannot combine `--check` with `{other}`."));
+    }
+
     if at == raw_args.len() {
         if evaluate {
             return CliAction::UsageError("`--eval` needs a program.".to_string());
         }
         if debug_ast {
             return CliAction::UsageError("`--debug-ast` needs a program.".to_string());
+        }
+        if check {
+            return CliAction::UsageError("`--check` needs a program.".to_string());
         }
         if !stdin_is_tty {
             return CliAction::UsageError(
@@ -207,6 +224,14 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
     }
 
     let first = raw_args[at].clone();
+    if check {
+        return if first == "-" {
+            CliAction::UsageError("Cannot read a program from stdin with `--check`.".to_string())
+        } else {
+            CliAction::Check { path: first, tty }
+        };
+    }
+
     let prog_args = raw_args[at + 1..].to_vec();
     if evaluate {
         CliAction::Eval {
@@ -579,11 +604,7 @@ fn run_batch(
     print_result: bool,
     streams: &StandardStreams,
 ) -> u8 {
-    let is_ast = matches!(
-        mode,
-        ParseMode::Program | ParseMode::OtherFile | ParseMode::Stdin | ParseMode::Eval
-    ) && is_fval1_ast_source(text);
-    let err_source = (!is_ast).then_some(text);
+    let err_source = error_source_of(text, mode);
     let status = match session.eval(text, Some(source_path), mode) {
         Ok(Some(val)) if print_result => {
             if let Some(stdout_handle) = session.stdout_handle()
@@ -621,20 +642,76 @@ fn run_batch(
         Err(EvalError::ReaderGone) => RunStatus::ReaderGone,
         Err(EvalError::Exit(code)) => RunStatus::Exit(code),
         Err(e) => {
-            let formatted = session.format_error(&e, err_source, Some(source_path));
-            let msg = if matches!(
-                &e,
-                EvalError::Parse(ParseError::Runtime(re))
-                    if re.span().is_none()
-                        && re.problem().tag().as_ascii() == Some("core.problem.UnboundVariable@1")
-            ) {
-                format!("flan: {formatted}")
-            } else {
-                formatted
-            };
+            let msg = message_of(session, &e, err_source, source_path);
             write_batch_error(streams, &msg)
         }
     };
+    session.close_opened_files();
+    streams.finish_run(status)
+}
+
+/// Gets the text in which to locate the errors of a program, given what it was read
+/// from: there's none for an AST.
+fn error_source_of(text: &str, mode: ParseMode) -> Option<&str> {
+    let is_ast = matches!(
+        mode,
+        ParseMode::Program | ParseMode::OtherFile | ParseMode::Stdin | ParseMode::Eval
+    ) && is_fval1_ast_source(text);
+    (!is_ast).then_some(text)
+}
+
+/// Gets the message line for an error of a program, whose text is `source`.
+fn message_of(
+    session: &Session,
+    error: &EvalError,
+    source: Option<&str>,
+    source_path: &str,
+) -> String {
+    let formatted = session.format_error(error, source, Some(source_path));
+    if matches!(
+        error,
+        EvalError::Parse(ParseError::Runtime(re))
+            if re.span().is_none()
+                && re.problem().tag().as_ascii() == Some("core.problem.UnboundVariable@1")
+    ) {
+        format!("flan: {formatted}")
+    } else {
+        formatted
+    }
+}
+
+/// Checks a program, with all of its modules, and writes a report of each problem.
+fn run_check(
+    session: &mut Session,
+    text: &str,
+    source_path: &str,
+    mode: ParseMode,
+    streams: &StandardStreams,
+) -> u8 {
+    // The same message twice is of the same thing.
+    let reports: Rc<RefCell<Vec<String>>> = Rc::default();
+    let noted = Rc::clone(&reports);
+    let source = error_source_of(text, mode).map(str::to_string);
+    let path = source_path.to_string();
+    let mut seen = HashSet::new();
+    let count = session.check(
+        text,
+        Some(source_path),
+        mode,
+        Box::new(move |session, error| {
+            let message = message_of(session, error, source.as_deref(), &path);
+            if seen.insert(message.clone()) {
+                noted.borrow_mut().push(message);
+            }
+        }),
+    );
+    let mut status = RunStatus::Exit(u8::from(count != 0));
+    for report in reports.borrow().iter() {
+        status = write_batch_error(streams, report);
+        if !matches!(status, RunStatus::Exit(1)) {
+            break;
+        }
+    }
     session.close_opened_files();
     streams.finish_run(status)
 }
@@ -1530,7 +1607,12 @@ fn run() -> u8 {
                 &streams,
             )
         }
-        CliAction::File { path, args, tty } => {
+        action @ (CliAction::Check { .. } | CliAction::File { .. }) => {
+            let (path, args, tty, check) = match action {
+                CliAction::File { path, args, tty } => (path, args, tty, false),
+                CliAction::Check { path, tty } => (path, Vec::new(), tty, true),
+                _ => unreachable!("just matched"),
+            };
             let streams = StandardStreams::process(true, None).with_batch_partial(
                 stdout_facts.is_terminal,
                 stderr_facts.is_terminal,
@@ -1555,12 +1637,16 @@ fn run() -> u8 {
                     if path != "-" {
                         session.set_project_host(Rc::new(ProjectFiles::new(&source_path)));
                     }
+                    let mode = mode_of_path(&path, &source_path);
+                    if check {
+                        return run_check(&mut session, &text, &source_path, mode, &streams);
+                    }
                     run_batch(
                         &mut session,
                         styles.as_ref(),
                         &text,
                         &source_path,
-                        mode_of_path(&path, &source_path),
+                        mode,
                         false,
                         &streams,
                     )
@@ -1801,6 +1887,33 @@ mod tests {
         assert!(matches!(
             parse_cli(&s(&["--eval=1", "1"]), false),
             CliAction::UsageError(m) if m == "`--eval` takes no value."
+        ));
+        for (args, message) in [
+            (vec!["--check"], "`--check` needs a program."),
+            (vec!["--check=1", "p"], "`--check` takes no value."),
+            (
+                vec!["--check", "-"],
+                "Cannot read a program from stdin with `--check`.",
+            ),
+            (
+                vec!["--eval", "--check"],
+                "Cannot combine `--check` with `--eval`.",
+            ),
+            (
+                vec!["--check", "--debug-ast", "p"],
+                "Cannot combine `--check` with `--debug-ast`.",
+            ),
+        ] {
+            for stdin_is_tty in [false, true] {
+                assert!(matches!(
+                    parse_cli(&s(&args), stdin_is_tty),
+                    CliAction::UsageError(m) if m == message
+                ));
+            }
+        }
+        assert!(matches!(
+            parse_cli(&s(&["--check", "p", "--eval"]), false),
+            CliAction::Check { path, .. } if path == "p"
         ));
         assert!(matches!(
             parse_cli(&s(&["--bogus"]), false),

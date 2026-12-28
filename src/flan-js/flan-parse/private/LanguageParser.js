@@ -156,18 +156,17 @@ export class LanguageParser extends LanguageValueParser {
   #classScopes = [];
 
   /**
-   * @type {?FlanSyntaxError} The first rule found broken of those of a class
-   * which only its text can break, as the nodes do not show it; or `null` if
-   * none. See {@link #classProblem}.
+   * @type {Array<{ error: FlanSyntaxError, start: number }>} The rules found
+   * broken of those of a class which only its text can break, as the nodes do
+   * not show it. See {@link #classProblems}.
    */
-  #classProblem = null;
+  #classProblems = [];
 
   /**
-   * @type {?FlanSyntaxError} The first binding found marked `unused` whose
-   * use the nodes do not show as its own; or `null` if none. See {@link
-   * #unusedProblem}.
+   * @type {Array<FlanSyntaxError>} The bindings found marked `unused` whose use
+   * the nodes do not show as their own. See {@link #unusedProblems}.
    */
-  #unusedProblem = null;
+  #unusedProblems = [];
 
   /**
    * @type {?number} The position of the latest helper function or member class
@@ -451,16 +450,16 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * The first rule found broken of those of a class which only the class's
-   * text can break (what its initializers name, given its constructor's
-   * arguments, and which variables those assign), or `null` if none. These
+   * The rules found broken of those of a class which only the class's text can
+   * break (what its initializers name, given its constructor's arguments, and
+   * which variables those assign), each with where in the text it is. These
    * rules are of a whole parsed class, as `ClassChecks`'s are, and so are for
    * whoever parses the text to look at once it has no other syntax error.
    *
-   * @type {?FlanSyntaxError}
+   * @type {ReadonlyArray<{ error: FlanSyntaxError, start: number }>}
    */
-  get classProblem() {
-    return this.#classProblem;
+  get classProblems() {
+    return this.#classProblems;
   }
 
   /**
@@ -488,15 +487,15 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * The first of the constructors' arguments which is marked `unused` but
-   * assigns an instance variable, as a syntax error at it, or `null` if there
-   * is none. As `UnusedBindings`'s are, this rule is for whoever parses the
-   * text to look at once it has no other syntax error.
+   * The constructors' arguments which are marked `unused` but assign an
+   * instance variable, each as a syntax error at it. As `UnusedBindings`'s are,
+   * this rule is for whoever parses the text to look at once it has no other
+   * syntax error.
    *
-   * @type {?FlanSyntaxError}
+   * @type {ReadonlyArray<FlanSyntaxError>}
    */
-  get unusedProblem() {
-    return this.#unusedProblem;
+  get unusedProblems() {
+    return this.#unusedProblems;
   }
 
   /**
@@ -4629,12 +4628,12 @@ export class LanguageParser extends LanguageValueParser {
           + `\`${kw} ${optForm}\`.`, a.span ?? construct.span);
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
-        this.#unusedProblem ??= FlanSyntaxError.unusedBinding(
+        this.#unusedProblems.push(FlanSyntaxError.unusedBinding(
           UnusedBindings.messageOf({
             kind: 'markedUsed', what: 'argument', name: a.name, path: [],
             span: null
           }),
-          this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span)));
+          this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span))));
       } else if (v.mutable && initByName.has(a.name)) {
         const init = /** @type {VarSet} */ (initByName.get(a.name));
 
@@ -4848,15 +4847,18 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Notes a rule of a class's which is found broken as the class is parsed,
-   * unless one is noted already.
+   * Notes a rule of a class's which is found broken as the class is parsed.
    *
    * @param {string} message What is wrong.
    * @param {?object} span Where it is.
    */
   #noteClassProblem(message, span) {
-    this.#classProblem ??= FlanSyntaxError.classRule(message,
-      this.locationOfSpan(/** @type {*} */ (span)));
+    const at = /** @type {*} */ (span);
+
+    this.#classProblems.push({
+      error: FlanSyntaxError.classRule(message, this.locationOfSpan(at)),
+      start: at.start
+    });
   }
 
   /**
@@ -4884,8 +4886,7 @@ export class LanguageParser extends LanguageValueParser {
    * instance variable. (The rest of its code runs only once the object is
    * made.)
    *
-   * The first use found against these rules is noted (see {@link
-   * #classProblem}).
+   * The uses found against these rules are noted (see {@link #classProblems}).
    *
    * @param {ReadonlyArray<VarSet>} inits The initializers, as assignments.
    * @param {FlanFunction} construct The `constructor`, as parsed.

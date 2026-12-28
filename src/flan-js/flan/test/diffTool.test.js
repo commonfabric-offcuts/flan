@@ -173,8 +173,8 @@ describe('comparing builds of `flan`', () => {
       modes:    FlanMode.ALL
     }).run(items);
 
-    // A program is run in three modes, and a value's text in one.
-    expect(report.runCount).toBe(((items.length - 10) * 3) + 10);
+    // A program is run in four modes, and a value's text in one.
+    expect(report.runCount).toBe(((items.length - 10) * 4) + 10);
     expect(report.unexplainedCount).toBe(0);
   });
 

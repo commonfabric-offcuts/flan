@@ -9,13 +9,14 @@ import { VarRef } from '#x/VarRef';
 /**
  * @typedef {{
  *   name: string,
+ *   node: FlanNode,
  *   path: ?ReadonlyArray<string|number>,
  *   span: ?FlanSpan
  * }} OwnDeclarationUse
  * A use of a name in its own declaration's expression: `name`, the name;
- * `path`, the steps from the root to the use, a `VarRef` or a `VarSet` (as
- * an AST error's path is written; `null` only within the check, while only
- * finding, before a second walk says where); and `span`, the span of the
+ * `node`, the use, a `VarRef` or a `VarSet`; `path`, the steps from the root to
+ * that (as an AST error's path is written; `null` only within the check, while
+ * only finding, before a second walk says where); and `span`, the span of the
  * use, or of the nearest node around it with one, or `null`.
  */
 
@@ -38,13 +39,13 @@ export class OwnDeclarationUses {
   //
 
   /**
-   * Finds the first use in a tree, depth first in each node's field order,
-   * of a name in its own declaration's expression.
+   * Finds the uses in a tree, depth first in each node's field order, of a name
+   * in its own declaration's expression.
    *
    * @param {FlanNode} root The tree's root.
-   * @returns {?OwnDeclarationUse} The first such, or `null` if none.
+   * @returns {Array<OwnDeclarationUse>} All of them, in order.
    */
-  static firstOf(root) {
+  static allOf(root) {
     if (typeof root?.kind !== 'string') {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
@@ -53,9 +54,30 @@ export class OwnDeclarationUses {
     // found, walk again with paths, to say where.
     const none = new Set();
 
-    return (OwnDeclarationUses.#walk(root, null, null, none, null) === null)
-      ? null
-      : OwnDeclarationUses.#walk(root, [], null, none, null);
+    if (OwnDeclarationUses.#walk(root, null, null, none, null,
+      (use) => use) === null) {
+      return [];
+    }
+
+    /** @type {Array<OwnDeclarationUse>} */
+    const found = [];
+
+    OwnDeclarationUses.#walk(root, [], null, none, null, (use) => {
+      found.push(use);
+      return null;
+    });
+
+    return found;
+  }
+
+  /**
+   * Finds the first of what {@link #allOf} does.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @returns {?OwnDeclarationUse} The first, or `null` if there is none.
+   */
+  static firstOf(root) {
+    return OwnDeclarationUses.allOf(root)[0] ?? null;
   }
 
   /**
@@ -71,7 +93,7 @@ export class OwnDeclarationUses {
   }
 
   /**
-   * Walks a tree, or a part of one, for the first use of a name in its own
+   * Walks a tree, or a part of one, for the uses of a name in its own
    * declaration's expression. The names declared around the start reach back
    * only to the innermost declaration's expression the start is in (or to
    * the root): what is declared outside that has been taken out of the
@@ -90,22 +112,27 @@ export class OwnDeclarationUses {
    * @param {Set<string>} pending The names of the declarations whose
    *   expressions it is in, which no binding between hides.
    * @param {?FlanSpan} outerSpan The nearest span around it.
-   * @returns {?OwnDeclarationUse} The first such, or `null` if none.
+   * @param {(use: OwnDeclarationUse) => ?OwnDeclarationUse} note Function
+   *   called with each, which gives it back to end the walk with it, or `null`
+   *   to go on.
+   * @returns {?OwnDeclarationUse} What `note` ended the walk with, or `null`.
    */
-  static #walk(start, path, shadow, pending, outerSpan) {
+  static #walk(start, path, shadow, pending, outerSpan, note) {
     return AstWalk.firstOf(start, path, shadow, outerSpan,
       (node, at, inScope, span) => {
         switch (node.kind) {
           case 'block': {
             return OwnDeclarationUses.#walkBlock(node, at, inScope, pending,
-              span) ?? AstWalk.SKIP;
+              span, note) ?? AstWalk.SKIP;
           }
 
           case 'varRef':
           case 'varSet': {
             return (pending.has(node.name)
                 && !(/** @type {Set<string>} */ (inScope)).has(node.name))
-              ? { name: node.name, path: at, span: node.span ?? span }
+              ? note({
+                name: node.name, node, path: at, span: node.span ?? span
+              })
               : null;
           }
 
@@ -117,7 +144,7 @@ export class OwnDeclarationUses {
   }
 
   /**
-   * Walks a `Block` for the first use of a name in its own declaration's
+   * Walks a `Block` for the uses of a name in its own declaration's
    * expression: each `VarDef`'s expression, in which the names of the
    * `VarDef`s before it are declared and its own is pending; then the rest
    * of the block, in which all of its names are declared.
@@ -130,14 +157,17 @@ export class OwnDeclarationUses {
    *   is pending.
    * @param {Set<string>} pending The names pending around it.
    * @param {?FlanSpan} span Its span, or the nearest around.
-   * @returns {?OwnDeclarationUse} The first such, or `null` if none.
+   * @param {(use: OwnDeclarationUse) => ?OwnDeclarationUse} note As in
+   *   {@link #walk}.
+   * @returns {?OwnDeclarationUse} What `note` ended the walk with, or `null`.
    */
-  static #walkBlock(block, path, shadow, pending, span) {
+  static #walkBlock(block, path, shadow, pending, span, note) {
     const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
         /** @type {Set<string>} */ p, /** @type {string} */ a,
         /** @type {number|undefined} */ b = undefined,
         /** @type {string|undefined} */ c = undefined) =>
-      OwnDeclarationUses.#walk(n, AstWalk.step(path, a, b, c), s, p, span);
+      OwnDeclarationUses.#walk(n, AstWalk.step(path, a, b, c), s, p, span,
+        note);
 
     // The names declared so far, kept only where a name is pending around
     // the block.

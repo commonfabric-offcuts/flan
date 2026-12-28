@@ -37,9 +37,9 @@ A Cargo workspace (`Cargo.toml` here) of thirteen crates:
   broken-pipe handling; OS errno mapping; controlling-terminal OSC 11 queries
   and raw-mode/signal lifecycle; stream styles; and host grant construction).
 * `flan-cmd/`: the native `flan` CLI binary (`--eval`, `--debug-ast`,
-  `--debug-ast=docs`, `--tty`, file/`-` execution, and interactive session with
-  line editing, history, `Opt-Enter`, bracketed paste, `Ctrl-C` interruption,
-  and `Ctrl-Z` suspension).
+  `--debug-ast=docs`, `--check`, `--tty`, file/`-` execution, and interactive
+  session with line editing, history, `Opt-Enter`, bracketed paste, `Ctrl-C`
+  interruption, and `Ctrl-Z` suspension).
 * `fvi/`: the `fvi` CLI binary, built both natively and for `wasm32-wasip2`. It
   runs the system Flan program `src/flan-system/programs/fviMain.flan`.
 * `flan-wasm/`: a placeholder WASM Component Model build (`wit/flan.wit` bound

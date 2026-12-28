@@ -1,0 +1,10 @@
+fval1:
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.VarRef@1 { name: @first },
+      #core.flan.ast.VarRef@1 { name: @stdout },
+      #core.flan.ast.VarRef@1 { name: @second, span: { start: 5, length: 6 } }
+    ]
+  }
+}

@@ -228,6 +228,18 @@ export class Translator {
   #onBreakPath = new WeakSet();
 
   /**
+   * @type {?((problem: FlanRuntimeError) => void)} Function which is called
+   * with each problem found, or `null` to throw the first.
+   */
+  #onProblem;
+
+  /**
+   * @type {WeakSet<VarRef>} The guards which are noted as problems, as some
+   * code is translated more than once.
+   */
+  #badGuards = new WeakSet();
+
+  /**
    * Constructs an instance.
    *
    * @param {ImportSources} sources The import resolution, which gives the
@@ -236,13 +248,20 @@ export class Translator {
    *   (the default) for ordinary programs.
    * @param {IotaPlan} [iotaPlan] Which `iota`s the objects the code makes get
    *   (`IotaPlan.PROGRAM` by default).
+   * @param {?((problem: FlanRuntimeError) => void)} [onProblem] Function to
+   *   call with each problem found (an import of what is not there, or a guard
+   *   which is a `let` variable), or `null` (the default) to throw the first.
+   *   It is for finding all of them: if there is any, the translation is of no
+   *   use.
    */
-  constructor(sources, undoLog = null, iotaPlan = IotaPlan.PROGRAM) {
+  constructor(sources, undoLog = null, iotaPlan = IotaPlan.PROGRAM,
+      onProblem = null) {
     this.#intrinsics = sources.intrinsics;
     this.#standard   = this.#intrinsics.isStandard;
     this.#sources    = sources;
     this.#undoLog    = undoLog;
     this.#iotaPlan   = iotaPlan;
+    this.#onProblem  = onProblem;
     Object.freeze(this);
   }
 
@@ -410,7 +429,8 @@ export class Translator {
    * a vat; see `UniversalPrelude`).
    *
    * @param {Program} program The program.
-   * @returns {Array<[string, BaseFabricValue]>} The bindings, in order.
+   * @returns {Array<[string, BaseFabricValue]>} The bindings, in order, of
+   *   those which are there.
    * @throws {FlanRuntimeError} Thrown if a source is not one of the import
    *   sources, or does not bind a key.
    */
@@ -430,15 +450,16 @@ export class Translator {
       const record = this.#sources.recordElseNull(source);
 
       if (record === null) {
-        throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.importNoSource(source), span);
+        this.#note(FlanRuntimeError.withSpan(
+          FlanRuntimeError.importNoSource(source), span));
+        continue;
       }
 
       for (const { key, name } of node.bindings) {
         const value = record.getElseNull(key);
 
         if (value === null) {
-          throw (node.namespace === null)
+          this.#note((node.namespace === null)
             ? FlanRuntimeError.withSpan(
               FlanRuntimeError.importNoName(key, source), span)
             : FlanRuntimeError.withSpan(
@@ -446,7 +467,8 @@ export class Translator {
                 `${VarRef.referenceTextOf(node.namespace)}.`
                   + IdentifierUtil.nameTextOf(key),
                 key, source),
-              Translator.#useSpanOf(program, name) ?? span);
+              Translator.#useSpanOf(program, name) ?? span));
+          continue;
         }
 
         result.push([name, value]);
@@ -1753,6 +1775,20 @@ export class Translator {
   }
 
   /**
+   * Notes a problem.
+   *
+   * @param {*} problem The problem, a `FlanRuntimeError`.
+   * @throws {FlanRuntimeError} Thrown if nothing is to be called with it.
+   */
+  #note(problem) {
+    if (this.#onProblem === null) {
+      throw problem;
+    }
+
+    this.#onProblem(problem);
+  }
+
+  /**
    * Notes assignments in a constructor body or static block targeting guarded
    * `const` members whose guards were pre-evaluated into hidden local slots.
    * The shadowing check is a defensive check that `ClassChecks` makes
@@ -2133,10 +2169,11 @@ export class Translator {
       ? scope.resolveOuter(varRef.name)
       : scope.resolve(varRef.name);
 
-    if (slotRef.isLet) {
-      throw FlanRuntimeError.withSpan(
+    if (slotRef.isLet && !this.#badGuards.has(varRef)) {
+      this.#note(FlanRuntimeError.withSpan(
         FlanRuntimeError.mutableGuard(VarRef.referenceTextOf(varRef.name)),
-        guardSpan ?? this.#nearestSpanOf(varRef));
+        guardSpan ?? this.#nearestSpanOf(varRef)));
+      this.#badGuards.add(varRef);
     }
 
     return (slotRef.kind === 'constant')

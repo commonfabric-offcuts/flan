@@ -1,0 +1,23 @@
+class First {
+  const a = 1
+  const b
+
+  public m() { a = 2 }
+  public m() { a = 3; b }
+  public hash() => 1
+  static public s() => a
+}
+
+class Second {
+  const c
+  const d
+
+  constructor(first) {
+    if (first) { c = d }
+    d = c
+  }
+
+  public m() => [c, d]
+}
+
+[First, Second]

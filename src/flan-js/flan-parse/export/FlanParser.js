@@ -25,6 +25,11 @@ import { LanguageParser } from '#p/LanguageParser';
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/SourceText').TextSpan} TextSpan */
 /**
+ * @typedef {(problem: FlanSyntaxError) => void} OnProblem
+ * Function called with each problem which is found in a text once all of it is
+ * parsed, by the checks of the whole of it.
+ */
+/**
  * @typedef {Parameters<
  *   typeof import('@this/flan-ast').Project.notAllowedMessageOf>[0]}
  *   NotInProject
@@ -210,12 +215,14 @@ export class FlanParser {
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
    * @param {{ origin?: object, docs?: boolean,
-   *   notInProject?: ?NotInProject }} [options]
+   *   notInProject?: ?NotInProject, onProblem?: ?OnProblem }} [options]
    *   The read and parse options: `origin`, the line and column the text starts
    *   at, as an input stream gives it for text after earlier reads (see
    *   `CharStream.optionsFrom()`); `docs` (see the class header); and
    *   `notInProject`, the kind of program it is, if it is one which cannot
-   *   declare a project (`null`, by default, for one which can).
+   *   declare a project (`null`, by default, for one which can); and
+   *   `onProblem`, function to call with each problem which does not keep the
+   *   text from being parsed (`null`, by default, to throw the first).
    * @param {Array<Import>} [prelude] The imports of a prelude, before the
    *   program's own (see {@link #parseImports}); none by default.
    * @returns {Program} The parsed program, whose body is a `Block`.
@@ -223,7 +230,9 @@ export class FlanParser {
    *   valid program.
    */
   static parseProgram(source, path = null, options = {}, prelude = []) {
-    const { notInProject = null, ...parseOptions } = options ?? {};
+    const {
+      notInProject = null, onProblem = null, ...parseOptions
+    } = options ?? {};
 
     if ((notInProject !== null) && (typeof notInProject !== 'string')) {
       throw FlanArgError.mustBe('notInProject', 'string|null');
@@ -242,7 +251,7 @@ export class FlanParser {
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, parsed.imports, body),
         parsed.imports, body, parser),
-      path);
+      path, {}, [], onProblem);
   }
 
   /**
@@ -256,15 +265,16 @@ export class FlanParser {
    * a declaration skeleton does: the names of what it declares. The universal
    * prelude of the module lacks those names, so that the module can declare
    * them, and the classes so named may have the methods which no other class
-   * may define (see `ClassChecks.firstOf()`). Only the implementation uses it:
+   * may define (see `ClassChecks.allOf()`). Only the implementation uses it:
    * no program can.
    *
    * @param {string} source The text.
    * @param {?string} [path] The source's designation, for error locations;
    *   `null` if it has none.
    * @param {{ origin?: object, docs?: boolean,
-   *   builtIns?: ReadonlyArray<string> }} [options] The read and parse
-   *   options (see {@link #parseProgram}), and `builtIns` (none, by default).
+   *   builtIns?: ReadonlyArray<string>, onProblem?: ?OnProblem }} [options]
+   *   The read and parse options (see {@link #parseProgram}), and `builtIns`
+   *   (none, by default).
    * @param {ReadonlyArray<Import>} [prelude] The imports of a prelude, before
    *   the module's own (see {@link #parseImports}); none by default.
    * @returns {Program} The parsed module.
@@ -272,7 +282,9 @@ export class FlanParser {
    *   valid module.
    */
   static parseModule(source, path = null, options = {}, prelude = []) {
-    const { builtIns = [], ...parseOptions } = options ?? {};
+    const {
+      builtIns = [], onProblem = null, ...parseOptions
+    } = options ?? {};
 
     if (!(Array.isArray(builtIns)
         && builtIns.every((name) => (typeof name === 'string')))) {
@@ -293,7 +305,7 @@ export class FlanParser {
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, parsed.imports, body),
         parsed.imports, body, parser, parsed.exports),
-      path, {}, builtIns);
+      path, {}, builtIns, onProblem);
   }
 
   /**
@@ -675,14 +687,20 @@ export class FlanParser {
    * @param {?string} path The path, or `null` for none.
    * @param {{ allowUnusedTopBlocks?: ?Readonly<Set<Block>>,
    *   allowUnusedImports?: boolean }} [unusedOptions] Options for
-   *   `UnusedBindings.firstOf()` (none by default).
+   *   `UnusedBindings.allOf()` (none by default).
    * @param {ReadonlyArray<string>} [builtIns] The names of what it declares
-   *   which is built in, for `ClassChecks.firstOf()` (none by default).
+   *   which is built in, for `ClassChecks.allOf()` (none by default).
+   * @param {?OnProblem} [onProblem] Function to call with each problem, or
+   *   `null` (the default) to throw the first. It is called with every problem
+   *   which the checks find, except that once a check has found one at a place
+   *   in the text, no other check's is given for that place. A second one there
+   *   would most often be of the same mistake.
    * @returns {T} The root, with the path in its span if there is one.
-   * @throws {FlanSyntaxError} Thrown if a check fails.
+   * @throws {FlanSyntaxError} Thrown if a check fails, by default.
    */
   static #rooted(parser, root, path, unusedOptions = {},
-      builtIns = []) {
+      builtIns = [], onProblem = null) {
+    const tree       = /** @type {*} */ (root);
     const locationOf = (/** @type {*} */ span) => {
       const start = span?.start ?? null;
 
@@ -691,71 +709,86 @@ export class FlanParser {
         : parser.locationOfSpan({ start, length: span?.length ?? 0 });
     };
 
-    const loopProblem = LoopBreaks.firstOf(/** @type {*} */ (root));
+    const report = (/** @type {FlanSyntaxError} */ problem) => {
+      if (onProblem === null) {
+        throw problem;
+      }
 
-    if (loopProblem !== null) {
-      throw FlanSyntaxError.loopBreak(LoopBreaks.messageOf(loopProblem),
-        locationOf(loopProblem.span));
+      onProblem(problem);
+    };
+
+    /** @type {Set<string>} */
+    const places  = new Set();
+    const placeOf = (/** @type {FlanSyntaxError} */ problem) =>
+      `${problem.line}:${problem.column}`;
+    const note    = (/** @type {FlanSyntaxError} */ problem) => {
+      const place = placeOf(problem);
+
+      if (!places.has(place)) {
+        places.add(place);
+        report(problem);
+      }
+    };
+
+    for (const found of LoopBreaks.allOf(tree)) {
+      note(FlanSyntaxError.loopBreak(LoopBreaks.messageOf(found),
+        locationOf(found.span)));
     }
 
-    const unreachable =
-      new Completion(/** @type {*} */ (root)).firstUnreachable();
-
-    if (unreachable !== null) {
-      const { statement } = unreachable;
-
-      throw FlanSyntaxError.unreachableStatement(
-        parser.valueFormBefore(unreachable),
-        locationOf(/** @type {*} */ (statement).span));
+    for (const found of new Completion(tree).allUnreachable()) {
+      note(FlanSyntaxError.unreachableStatement(parser.valueFormBefore(found),
+        locationOf(/** @type {*} */ (found.statement).span)));
     }
 
-    const found = IgnoredResults.firstOf(/** @type {*} */ (root));
-
-    if (found !== null) {
-      throw FlanSyntaxError.resultNotUsed(IgnoredResults.messageOf(found),
-        locationOf(found.span));
+    for (const found of IgnoredResults.allOf(tree)) {
+      note(FlanSyntaxError.resultNotUsed(IgnoredResults.messageOf(found),
+        locationOf(found.span)));
     }
 
-    const plainVoid = PlainVoids.firstOf(/** @type {*} */ (root));
-
-    if (plainVoid !== null) {
-      throw FlanSyntaxError.plainVoid(PlainVoids.messageOf(plainVoid),
-        locationOf(plainVoid.span));
+    for (const found of PlainVoids.allOf(tree)) {
+      note(FlanSyntaxError.plainVoid(PlainVoids.messageOf(found),
+        locationOf(found.span)));
     }
 
-    // The rules of classes which the parser itself finds broken come first.
-    if (parser.classProblem !== null) {
-      throw parser.classProblem;
+    // The rules of classes which the parser itself finds broken come first. The
+    // tree of such a class is not what its text was meant to be, so it is not
+    // checked further.
+    for (const { error } of parser.classProblems) {
+      note(error);
     }
 
-    const classProblem =
-      ClassChecks.firstOf(/** @type {*} */ (root), builtIns);
+    for (const found of ClassChecks.allOf(tree, builtIns)) {
+      const { message, span, isOfName = false, ofClass } = found;
+      const classSpan = /** @type {*} */ (ofClass?.span ?? null);
 
-    if (classProblem !== null) {
-      const { message, span, isOfName = false } = classProblem;
+      if ((classSpan !== null) && parser.classProblems.some(({ start }) =>
+        (start >= classSpan.start)
+          && (start < (classSpan.start + classSpan.length)))) {
+        continue;
+      }
 
-      throw FlanSyntaxError.classRule(message, isOfName
+      note(FlanSyntaxError.classRule(message, isOfName
         ? parser.locationOfDeclaredName(/** @type {TextSpan} */ (span))
-        : locationOf(span));
+        : locationOf(span)));
     }
 
-    const ownUse = OwnDeclarationUses.firstOf(/** @type {*} */ (root));
-
-    if (ownUse !== null) {
-      throw FlanSyntaxError.ownDeclarationUse(
-        OwnDeclarationUses.messageOf(ownUse), locationOf(ownUse.span));
+    for (const found of OwnDeclarationUses.allOf(tree)) {
+      note(FlanSyntaxError.ownDeclarationUse(
+        OwnDeclarationUses.messageOf(found), locationOf(found.span)));
     }
 
-    if (parser.unusedProblem !== null) {
-      throw parser.unusedProblem;
+    for (const error of parser.unusedProblems) {
+      note(error);
     }
 
-    const unused = UnusedBindings.firstOf(/** @type {*} */ (root),
-      unusedOptions);
+    for (const found of UnusedBindings.allOf(tree, unusedOptions)) {
+      const error = FlanSyntaxError.unusedBinding(
+        UnusedBindings.messageOf(found), locationOf(found.span));
 
-    if (unused !== null) {
-      throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf(unused),
-        locationOf(unused.span));
+      // Several names of an import which are not used are at one place.
+      if (!places.has(placeOf(error))) {
+        report(error);
+      }
     }
 
     return (path === null) ? root : FlanAst.withPath(root, path);

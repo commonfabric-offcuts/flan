@@ -2,7 +2,7 @@
 //! header has the rules.
 
 use std::cell::OnceCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use flan_ast::core_ast::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
@@ -68,8 +68,9 @@ struct Ending<'a> {
     /// Whether it can complete normally.
     completes: bool,
     escapes: Escapes,
-    /// The first in the text of the unreachable statements in it, if it has any.
-    unreachable: Option<Unreachable<'a>>,
+    /// The unreachable statements in it: for each block which has any, the first of them in the
+    /// text.
+    unreachable: HashMap<*const CoreBlock, Unreachable<'a>>,
 }
 
 /// A step of [`Completion::ending_of`]. Those which "give" put whether something can complete
@@ -88,8 +89,10 @@ enum Work<'a> {
     /// Gives a fixed result.
     Give(bool),
     /// Notes a statement as unreachable, if the result before it in its block, which is left as it
-    /// was, is `false`. It has the statement's span, and `before` as [`Unreachable`] does.
+    /// was, is `false`. It has the block, the statement's span, and `before` as [`Unreachable`]
+    /// does.
     Reach {
+        block: *const CoreBlock,
         span: Option<&'a Span>,
         before: Option<&'a CoreExpr>,
     },
@@ -152,11 +155,14 @@ impl<'a> Completion<'a> {
         }
     }
 
-    /// The first unreachable statement in the text which the tree was parsed from, if there is one:
-    /// a statement after one in its block which can't complete normally. A block's result
-    /// counts as one of its statements.
-    pub(crate) fn first_unreachable(&self) -> Option<Unreachable<'a>> {
-        self.ending_of(vec![Work::Expr(self.root)]).unreachable
+    /// The unreachable statements in the text which the tree was parsed from, in its order. Such a
+    /// statement is after one in its block which can't complete normally. A block's result counts
+    /// as one of its statements. This gives only the first of a block's.
+    pub(crate) fn all_unreachable(&self) -> Vec<Unreachable<'a>> {
+        let found = self.ending_of(vec![Work::Expr(self.root)]).unreachable;
+        let mut result: Vec<_> = found.into_values().collect();
+        result.sort_by_key(|found| found.span.start);
+        result
     }
 
     /// Whether something in an expression can escape to the end of the block around it which binds
@@ -210,7 +216,7 @@ impl<'a> Completion<'a> {
 
     /// How what the given steps visit may end. The steps give whether it can complete normally.
     fn ending_of<'b>(&self, mut stack: Vec<Work<'b>>) -> Ending<'b> {
-        let mut unreachable: Option<Unreachable<'b>> = None;
+        let mut unreachable: HashMap<*const CoreBlock, Unreachable<'b>> = HashMap::new();
         let mut results: Vec<bool> = Vec::new();
         // What each of the parts being visited, one within another, can escape to.
         let mut found: Vec<Escapes> = vec![Escapes::default()];
@@ -237,13 +243,19 @@ impl<'a> Completion<'a> {
                     results.pop();
                 }
                 Work::Give(result) => results.push(result),
-                Work::Reach { span, before } => {
+                Work::Reach {
+                    block,
+                    span,
+                    before,
+                } => {
                     if let Some(span) = span
                         && results.last() == Some(&false)
                         && span.start.is_some()
-                        && unreachable.is_none_or(|first| span.start < first.span.start)
+                        && unreachable
+                            .get(&block)
+                            .is_none_or(|first| span.start < first.span.start)
                     {
-                        unreachable = Some(Unreachable { span, before });
+                        unreachable.insert(block, Unreachable { span, before });
                     }
                 }
                 Work::Both => {
@@ -419,6 +431,7 @@ fn push_block<'b>(b: &'b CoreBlock, stack: &mut Vec<Work<'b>>) {
         stack.push(Work::Both);
         stack.push(Work::Expr(result));
         stack.push(Work::Reach {
+            block: b,
             span: result.span(),
             before: None,
         });
@@ -433,6 +446,7 @@ fn push_block<'b>(b: &'b CoreBlock, stack: &mut Vec<Work<'b>>) {
                     _ => None,
                 };
                 stack.push(Work::Reach {
+                    block: b,
                     span: e.span(),
                     before,
                 });
@@ -441,6 +455,7 @@ fn push_block<'b>(b: &'b CoreBlock, stack: &mut Vec<Work<'b>>) {
                 stack.push(Work::Give(true));
                 stack.push(Work::Part(&vs.expr));
                 stack.push(Work::Reach {
+                    block: b,
                     span: vs.span.as_ref(),
                     before: None,
                 });

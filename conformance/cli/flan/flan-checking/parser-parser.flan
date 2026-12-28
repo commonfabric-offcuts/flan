@@ -1,0 +1,5 @@
+import { next } from module:tokens
+import { z } from module:broken
+import { q } from project:broken
+
+export fn parse(a) => stdout.write(next(a), q)

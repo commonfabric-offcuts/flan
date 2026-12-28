@@ -19,12 +19,19 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * @typedef {{ message: string, span: ?FlanSpan,
- *   path: ?ReadonlyArray<string|number>, isOfName?: boolean }} ClassProblem
+ *   path: ?ReadonlyArray<string|number>, isOfName?: boolean,
+ *   ofClass?: Class }} ClassProblem
  * A rule of a class statement a tree breaks: the message, the span of where
  * (the nearest one), and the path from the tree's root to there; and, if
  * `isOfName`, that what breaks it is the name which the declaration there
- * declares, which has no span of its own. (Within the checks, `path` is `null`
- * while only finding, before a second walk says where; see `firstOf`.)
+ * declares, which has no span of its own; and `ofClass`, the class statement
+ * whose rule it is, if it is one's. (Within the checks, `path` is `null` while
+ * only finding, before a second walk says where; see `allOf`.)
+ */
+/**
+ * @typedef {(problem: ClassProblem) => ?ClassProblem} NoteProblem
+ * Function called with each rule found broken, which gives it back to end the
+ * checks with it, or `null` to go on.
  */
 
 /**
@@ -215,8 +222,11 @@ export class ClassChecks {
   ]);
 
   /**
-   * Finds the first rule of a class statement a tree breaks, depth first in
-   * each node's field order.
+   * Finds the rules of class statements which a tree breaks, class by class,
+   * depth first in each node's field order. What a constructor assigns is
+   * followed from its start, so of the rules about that, this gives only the
+   * first which each constructor and static constructor breaks: whatever comes
+   * after depends on what the constructor was meant to do there.
    *
    * @param {FlanNode} root The tree's root.
    * @param {ReadonlyArray<string>} [builtInClasses] The names of the classes
@@ -224,9 +234,9 @@ export class ClassChecks {
    *   skeleton's do. Such a class may have the methods which every object has,
    *   or which are a class's own, since it may be the class which defines
    *   them.
-   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   * @returns {Array<ClassProblem>} The rules broken, in order.
    */
-  static firstOf(root, builtInClasses = []) {
+  static allOf(root, builtInClasses = []) {
     if (typeof root?.kind !== 'string') {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
@@ -234,9 +244,30 @@ export class ClassChecks {
     // Find, making no paths for an error's sake (and keeping no names in
     // scope, which nothing outside a class needs); then, only if something
     // is found, walk again with paths, to say where.
-    return (ClassChecks.#find(root, null, builtInClasses) === null)
-      ? null
-      : ClassChecks.#find(root, [], builtInClasses);
+    if (ClassChecks.#find(root, null, builtInClasses, (p) => p) === null) {
+      return [];
+    }
+
+    /** @type {Array<ClassProblem>} */
+    const found = [];
+
+    ClassChecks.#find(root, [], builtInClasses, (problem) => {
+      found.push(problem);
+      return null;
+    });
+
+    return found;
+  }
+
+  /**
+   * Finds the first of what {@link #allOf} does.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @param {ReadonlyArray<string>} [builtInClasses] As in {@link #allOf}.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static firstOf(root, builtInClasses = []) {
+    return ClassChecks.allOf(root, builtInClasses)[0] ?? null;
   }
 
   /**
@@ -256,16 +287,17 @@ export class ClassChecks {
   }
 
   /**
-   * Walks a tree for the first class statement which breaks a rule.
+   * Walks a tree for the class statements which break a rule.
    *
    * @param {FlanNode} root The tree's root.
    * @param {?Array<string|number>} path The root's path (`[]`) when saying
    *   where, or `null` when only finding.
    * @param {ReadonlyArray<string>} builtInClasses The names of the classes
-   *   which declare built-in ones (see {@link ClassChecks.firstOf}).
-   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   *   which declare built-in ones (see {@link ClassChecks.allOf}).
+   * @param {NoteProblem} note Function called with each rule broken.
+   * @returns {?ClassProblem} What `note` ended the walk with, or `null`.
    */
-  static #find(root, path, builtInClasses) {
+  static #find(root, path, builtInClasses, note) {
     // The `StaticRef`s the classes' checks find refer to them; any other is
     // outside its class's body (which no text can write).
     /** @type {Set<object>} */
@@ -276,17 +308,18 @@ export class ClassChecks {
       (node, at) => (node.kind === 'class')
         ? ClassChecks.#checkClass(/** @type {Class} */ (node), at, claimed,
           completion,
-          (node.name !== null) && builtInClasses.includes(node.name))
+          (node.name !== null) && builtInClasses.includes(node.name),
+          (problem) => note({ ...problem, ofClass: node }))
         : null)
       ?? ClassChecks.#walk(root, path, null, null,
         (node, at, sh_unused, where) =>
           ((node.kind === 'staticRef') && !claimed.has(node))
-            ? {
+            ? note({
               message: `Cannot use \`${ClassChecks.#staticRefTextOf(node)}\` `
                 + 'outside its class\'s body.',
               span: node.span ?? where,
               path: at
-            }
+            })
             : null);
   }
 
@@ -301,10 +334,11 @@ export class ClassChecks {
    * @param {Completion} completion The analysis of which of the tree's
    *   statements can complete normally.
    * @param {boolean} isBuiltIn Whether it declares a built-in class (see
-   *   {@link ClassChecks.firstOf}).
-   * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
+   *   {@link ClassChecks.allOf}).
+   * @param {NoteProblem} note Function called with each rule broken.
+   * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
-  static #checkClass(node, path, claimed, completion, isBuiltIn) {
+  static #checkClass(node, path, claimed, completion, isBuiltIn, note) {
     const span    = node.span;
     // The instance variables, member classes' slots among them.
     const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
@@ -320,53 +354,59 @@ export class ClassChecks {
     const problem = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
-      ({ message, span: where ?? span, path: at });
+      note({ message, span: where ?? span, path: at });
 
     // The methods' and helper functions' names.
     const methodNames = new Set();
 
     for (const [i, m] of node.instanceMethods.entries()) {
-      const name = /** @type {string} */ (m.name);
-      const at   = AstWalk.step(path, 'instanceMethods', i);
+      const name     = /** @type {string} */ (m.name);
+      const nameText = () => IdentifierUtil.nameTextOf(name);
+      let   message;
 
       if (methodNames.has(name)) {
-        return problem(`Cannot define method \`${IdentifierUtil.nameTextOf(name)}\` twice.`,
-          m.span, at);
+        message = `Cannot define method \`${nameText()}\` twice.`;
       } else if (ivars.has(name)) {
-        return problem(`Cannot name method \`${IdentifierUtil.nameTextOf(name)}\` like `
+        message = `Cannot name method \`${nameText()}\` like `
           + `${ClassChecks.#varWordOf(
-            /** @type {ClassVar} */ (ivars.get(name)), true)}.`, m.span, at);
+            /** @type {ClassVar} */ (ivars.get(name)), true)}.`;
       } else if (!isBuiltIn && ClassRefs.objectMethodNames().has(name)) {
-        return problem(`Cannot define method \`${IdentifierUtil.nameTextOf(name)}\`: every`
-          + ' object has a method of that name.', m.span, at);
-      }
-
-      const kindProblem = isBuiltIn
-        ? null
-        : ClassChecks.#methodKindProblemOf(m, false);
-
-      if (kindProblem !== null) {
-        return problem(kindProblem, m.span, at);
+        message = `Cannot define method \`${nameText()}\`: every object has a `
+          + 'method of that name.';
+      } else {
+        message =
+          isBuiltIn ? null : ClassChecks.#methodKindProblemOf(m, false);
       }
 
       methodNames.add(name);
+
+      const found = (message === null)
+        ? null
+        : problem(message, m.span, AstWalk.step(path, 'instanceMethods', i));
+
+      if (found !== null) {
+        return found;
+      }
     }
 
     for (const [i, f] of node.instanceFuncs.entries()) {
       const name = /** @type {string} */ (f.name);
 
       if (ivars.has(name)) {
-        const what = ClassChecks.#varWordOf(
+        const what  = ClassChecks.#varWordOf(
           /** @type {ClassVar} */ (ivars.get(name)), true);
-
-        return problem(`Cannot name ${ClassChecks.#memberWordOf(f)} `
+        const found = problem(`Cannot name ${ClassChecks.#memberWordOf(f)} `
           + `\`${VarRef.referenceTextOf(name)}\` like ${what}.`, f.span,
         AstWalk.step(path, 'instanceFuncs', i));
+
+        if (found !== null) {
+          return found;
+        }
       }
     }
 
     if (node.hasStatics) {
-      const found = ClassChecks.#checkStatics(node, path);
+      const found = ClassChecks.#checkStatics(node, path, note);
 
       if (found !== null) {
         return found;
@@ -374,7 +414,7 @@ export class ClassChecks {
     }
 
     const sidesFound =
-      ClassChecks.#checkSides(node, path, ivars, helpers, claimed);
+      ClassChecks.#checkSides(node, path, ivars, helpers, claimed, note);
 
     if (sidesFound !== null) {
       return sidesFound;
@@ -419,7 +459,8 @@ export class ClassChecks {
     }
 
     for (const { f, at, vars, template, only } of elsewhere) {
-      const found = ClassChecks.#assignmentIn(f, at, vars, template, only);
+      const found =
+        ClassChecks.#assignmentIn(f, at, vars, template, note, only);
 
       if (found !== null) {
         return found;
@@ -427,15 +468,27 @@ export class ClassChecks {
     }
 
     const memberGuardFound =
-      ClassChecks.#checkInstanceFnGuards(node, path, ivars, helpers)
-      ?? ClassChecks.#checkStaticHelperFnGuards(node, path);
+      ClassChecks.#checkInstanceFnGuards(node, path, ivars, helpers, note)
+      ?? ClassChecks.#checkStaticHelperFnGuards(node, path, note);
 
     if (memberGuardFound !== null) {
       return memberGuardFound;
     }
 
-    return ClassChecks.#checkConstructor(node, path, ivars, helpers, completion)
-      ?? ClassChecks.#checkStaticConstructor(node, path, completion);
+    const inConstructor =
+      ClassChecks.#checkConstructor(node, path, ivars, helpers, completion);
+    const found         = (inConstructor === null)
+      ? null
+      : note(inConstructor);
+
+    if (found !== null) {
+      return found;
+    }
+
+    const inStatic =
+      ClassChecks.#checkStaticConstructor(node, path, completion);
+
+    return (inStatic === null) ? null : note(inStatic);
   }
 
   /**
@@ -444,49 +497,52 @@ export class ClassChecks {
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   * @param {NoteProblem} note Function called with each rule broken.
+   * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
-  static #checkStatics(node, path) {
+  static #checkStatics(node, path, note) {
     const cvars        = new Map(node.staticVars.map((v) => [v.name, v]));
     const staticFuncs  = new Set(node.staticFuncs.map((f) =>
       /** @type {string} */ (f.name)));
-    const problem      = (/** @type {string} */ message,
-        /** @type {?FlanSpan} */ where,
-        /** @type {?ReadonlyArray<string|number>} */ at) =>
-      ({ message, span: where ?? node.span, path: at });
     const methodNames  = new Set();
 
     for (const [i, m] of node.staticMethods.entries()) {
-      const name = /** @type {string} */ (m.name);
-      const at   = AstWalk.step(path, 'staticMethods', i);
+      const name     = /** @type {string} */ (m.name);
+      const nameText = () => IdentifierUtil.nameTextOf(name);
+      let   message;
 
       if (methodNames.has(name)) {
-        return problem(
-          `Cannot define static method \`${IdentifierUtil.nameTextOf(name)}\` twice.`, m.span, at);
+        message = `Cannot define static method \`${nameText()}\` twice.`;
       } else if (cvars.has(name)) {
         const what = cvars.get(name)?.memberClass
           ? 'a static member class'
           : 'a static variable';
 
-        return problem(
-          `Cannot name static method \`${IdentifierUtil.nameTextOf(name)}\` like ${what}.`,
-          m.span, at);
+        message = `Cannot name static method \`${nameText()}\` like ${what}.`;
       } else if (staticFuncs.has(name)) {
         // One name, one member, as a class-side reference names it.
-        return problem(`Cannot name static method \`${IdentifierUtil.nameTextOf(name)}\` like a`
-          + ' static helper function.', m.span, at);
+        message = `Cannot name static method \`${nameText()}\` like a static `
+          + 'helper function.';
       } else if (ClassRefs.classMethodNames().has(name)) {
-        return problem(`Cannot define static method \`${IdentifierUtil.nameTextOf(name)}\`: every`
-          + ' class has a method of that name.', m.span, at);
-      }
-
-      const kindProblem = ClassChecks.#methodKindProblemOf(m, true);
-
-      if (kindProblem !== null) {
-        return problem(kindProblem, m.span, at);
+        message = `Cannot define static method \`${nameText()}\`: every class `
+          + 'has a method of that name.';
+      } else {
+        message = ClassChecks.#methodKindProblemOf(m, true);
       }
 
       methodNames.add(name);
+
+      const found = (message === null)
+        ? null
+        : note({
+          message,
+          span: m.span ?? node.span,
+          path: AstWalk.step(path, 'staticMethods', i)
+        });
+
+      if (found !== null) {
+        return found;
+      }
     }
 
     return null;
@@ -511,9 +567,10 @@ export class ClassChecks {
    *   `member class`).
    * @param {Set<object>} claimed The `StaticRef`s found to refer to a class,
    *   added to.
-   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   * @param {NoteProblem} note Function called with each rule broken.
+   * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
-  static #checkSides(node, path, ivars, helpers, claimed) {
+  static #checkSides(node, path, ivars, helpers, claimed, note) {
     const cvars       = new Set(node.staticVars.map((v) => v.name));
     const letCvars    = new Set(node.staticVars.filter((v) => v.mutable)
       .map((v) => v.name));
@@ -522,7 +579,7 @@ export class ClassChecks {
     const problem     = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
-      ({ message, span: where ?? node.span, path: at });
+      note({ message, span: where ?? node.span, path: at });
     const resolve     = ClassRefs.resolverOf(node);
     const targetOf    = ClassRefs.targetResolverOf(node);
     const getters     = new Set([
@@ -575,14 +632,23 @@ export class ClassChecks {
         const guardAt   = AstWalk.step(path, field, i, 'guard');
         const where     = v.guard.span ?? v.span;
 
+        let   message   = null;
+
         if (others.has(guardName)) {
-          return problem(crossUse(others, guardName), where, guardAt);
+          message = crossUse(others, guardName);
         } else if (guardName === v.name) {
-          return problem(`Cannot use ${side} variable \`${VarRef.referenceTextOf(v.name)}\``
-            + ' before it is assigned.', where, guardAt);
+          message = `Cannot use ${side} variable `
+            + `\`${VarRef.referenceTextOf(v.name)}\` before it is assigned.`;
         } else if (targetOf(v.guard, new Set())?.viaKeyword) {
-          return problem('Cannot use `class` except to begin a class or '
-            + '`class.<name>`.', where, guardAt);
+          message = 'Cannot use `class` except to begin a class or '
+            + '`class.<name>`.';
+        }
+
+        const found =
+          (message === null) ? null : problem(message, where, guardAt);
+
+        if (found !== null) {
+          return found;
         }
       }
 
@@ -1100,9 +1166,10 @@ export class ClassChecks {
    *   member classes).
    * @param {ReadonlyMap<string, string>} helpers Helper functions and member
    *   classes.
-   * @returns {?ClassProblem} First problem found, or `null`.
+   * @param {NoteProblem} note Function called with each rule broken.
+   * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
-  static #checkInstanceFnGuards(node, path, ivars, helpers) {
+  static #checkInstanceFnGuards(node, path, ivars, helpers, note) {
     /** @type {Array<[string, ReadonlyArray<FlanFunction>, string]>} */
     const groups = [
       ['instanceMethods', node.instanceMethods, 'a method\'s'],
@@ -1121,18 +1188,18 @@ export class ClassChecks {
                 ? 'member class'
                 : 'instance variable';
 
-              return {
+              return note({
                 message: `Cannot use ${what} \`${VarRef.referenceTextOf(name)}\` in ${owner} guard.`,
                 span:    ref.span ?? fallbackSpan,
                 path:    refPath
-              };
+              });
             } else if (helpers.has(name)) {
-              return {
+              return note({
                 message: `Cannot use helper function \`${VarRef.referenceTextOf(name)}\` in `
                   + `${owner} guard.`,
                 span: ref.span ?? fallbackSpan,
                 path: refPath
-              };
+              });
             }
 
             return null;
@@ -1155,9 +1222,10 @@ export class ClassChecks {
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
-   * @returns {?ClassProblem} First problem found, or `null`.
+   * @param {NoteProblem} note Function called with each rule broken.
+   * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
-  static #checkStaticHelperFnGuards(node, path) {
+  static #checkStaticHelperFnGuards(node, path, note) {
     if (node.staticFuncs.length === 0) {
       return null;
     }
@@ -1175,12 +1243,12 @@ export class ClassChecks {
         const fnPath = AstWalk.step(path, field, i);
         const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => (staticFuncs.has(ref.name)
-            ? {
+            ? note({
               message: `Cannot use static helper function \`${VarRef.referenceTextOf(ref.name)}\` in `
                 + `${owner} guard.`,
               span: ref.span ?? fallbackSpan,
               path: refPath
-            }
+            })
             : null), node.span);
 
         if (found !== null) {
@@ -1983,32 +2051,33 @@ export class ClassChecks {
   }
 
   /**
-   * Finds an assignment of an instance variable in a node, where nothing
-   * hides the variable's name.
+   * Finds the assignments of instance variables in a node, where nothing hides
+   * the variable's name.
    *
    * @param {FlanNode} node The node.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
    * @param {ReadonlyMap<string, *>} ivars The instance variables, by name.
    * @param {string} template The message, `%` standing for the name.
+   * @param {NoteProblem} note Function called with each.
    * @param {ReadonlySet<FlanNode>} [only] The assignments to look among, if
    *   not all of them.
-   * @returns {?ClassProblem} The first found, or `null` if none.
+   * @returns {?ClassProblem} What `note` ended the walk with, or `null`.
    */
-  static #assignmentIn(node, path, ivars, template, only = undefined) {
+  static #assignmentIn(node, path, ivars, template, note, only = undefined) {
     return ClassChecks.#walk(node, path, new Set(), node.span ?? null,
       (n, at, s, where) =>
         ((n.kind === 'varSet') && ivars.has(n.name)
           && !(/** @type {Set<string>} */ (s)).has(n.name)
           && (only?.has(n) ?? true))
-          ? {
+          ? note({
             message: (ivars.get(n.name).memberClass
               ? template.replace('instance variable', 'member class')
               : template)
               .replace('%', () => VarRef.referenceTextOf(n.name)),
             span:    n.span ?? where,
             path:    at
-          }
+          })
           : null);
   }
 

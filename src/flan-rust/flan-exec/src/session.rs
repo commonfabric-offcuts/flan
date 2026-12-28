@@ -2,6 +2,7 @@
 
 mod program_modules;
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 #[cfg(test)]
@@ -16,8 +17,8 @@ use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions,
-    ParseError, ParseMode, ScopeBindings, check_core_bindings, check_core_syntax,
-    check_core_unbound, check_no_project, command_line_prelude_imports, declares_main,
+    ParseError, ParseMode, ScopeBindings, check_core_syntax, check_no_project,
+    command_line_prelude_imports, core_binding_problems, core_syntax_problems, declares_main,
     first_use_span, lower_program, lower_repl_program, parse_program, program_from_value,
     program_from_value_at, reference_text_of,
 };
@@ -312,7 +313,14 @@ pub struct Session {
     /// The path which the spans of a project's program have as it runs, once
     /// it's loaded. The one which the host has for it is that of its file.
     run_path: Option<String>,
+    /// What to call with each problem found in loading a program, during a
+    /// [`Self::check`].
+    on_problem: Option<OnProblem>,
 }
+
+/// What a host gives [`Session::check`] to call with each problem found. It takes
+/// the session too, by which to format the problem.
+pub type OnProblem = Box<dyn FnMut(&Session, &EvalError)>;
 
 /// A name which a program uses and nothing binds.
 struct UnboundName {
@@ -323,46 +331,34 @@ struct UnboundName {
 
 /// What is wrong with the references of a program which is parsed, apart from
 /// what it imports.
+#[derive(Default)]
 struct UnboundCheck {
-    /// The first name which nothing binds.
-    unbound: Option<UnboundName>,
-    /// The error of a guard which is a `let` variable, if every name is bound. It
-    /// comes after any error of an import.
-    mutable_guard: Option<ParseError>,
+    /// The names which nothing binds.
+    unbound: Vec<UnboundName>,
+    /// The errors of the guards which are `let` variables. They come after any
+    /// error of an import.
+    mutable_guards: Vec<ParseError>,
 }
 
 impl UnboundCheck {
-    /// Checks a program, as [`check_core_unbound`] does.
+    /// Checks a program, as [`core_binding_problems`] does.
     fn of(
         program: &CoreProgram,
         prelude: &ScopeBindings,
         grants: &ScopeBindings,
         top_level: &ScopeBindings,
     ) -> Self {
-        let mut result = Self {
-            unbound: None,
-            mutable_guard: None,
-        };
-        if let Err(problem) = check_core_bindings(program, prelude, grants, top_level) {
-            let error = check_core_unbound(program, prelude, grants, top_level)
-                .expect_err("the same check has a problem");
+        let mut result = Self::default();
+        for problem in core_binding_problems(program, prelude, grants, top_level) {
+            let error = ParseError::from(problem.clone());
             match problem {
                 BindingError::UnboundVariable { name, span } => {
-                    result.unbound = Some(UnboundName { name, span, error });
+                    result.unbound.push(UnboundName { name, span, error });
                 }
-                BindingError::MutableGuard { .. } => result.mutable_guard = Some(error),
+                BindingError::MutableGuard { .. } => result.mutable_guards.push(error),
             }
         }
         result
-    }
-
-    /// Gives the error of a name which nothing binds, or else what is left to
-    /// report once the imports are found.
-    fn into_pending(self) -> Result<Option<ParseError>, ParseError> {
-        match self.unbound {
-            Some(unbound) => Err(unbound.error),
-            None => Ok(self.mutable_guard),
-        }
     }
 }
 
@@ -540,6 +536,7 @@ impl Session {
             project_host: None,
             module_sources: HashMap::new(),
             run_path: None,
+            on_problem: None,
         }
     }
 
@@ -1108,6 +1105,61 @@ impl Session {
         }
     }
 
+    /// Loads a program, with all of its modules, and evaluates none of it. Calls
+    /// `on_problem` with each problem found, in order, the first of which is the
+    /// one that [`Self::eval`] would give as its error; and returns how many there
+    /// are. If there are none, `eval` would begin to evaluate the program.
+    pub fn check(
+        &mut self,
+        source: &str,
+        path: Option<&str>,
+        mode: ParseMode,
+        mut on_problem: OnProblem,
+    ) -> usize {
+        let count = Rc::new(Cell::new(0));
+        let counted = Rc::clone(&count);
+        self.on_problem = Some(Box::new(move |session, error| {
+            counted.set(counted.get() + 1);
+            on_problem(session, error);
+        }));
+        let result = self.eval(source, path, mode);
+        if let Err(error) = result {
+            // It keeps the rest from being checked.
+            self.note(error).expect("nothing ends the check");
+        }
+        self.on_problem = None;
+        count.get()
+    }
+
+    /// Notes a problem found in loading a program: gives it back, for it to be the
+    /// error, or during a check, calls the host with it.
+    fn note(&mut self, error: EvalError) -> Result<(), EvalError> {
+        let Some(mut on_problem) = self.on_problem.take() else {
+            return Err(error);
+        };
+        on_problem(self, &error);
+        self.on_problem = Some(on_problem);
+        Ok(())
+    }
+
+    /// Checks the syntax of a program which is parsed, as [`check_core_syntax`]
+    /// does, noting each problem.
+    fn check_syntax(
+        &mut self,
+        program: &CoreProgram,
+        source: &str,
+        path: Option<&str>,
+        options: CoreCheckOptions,
+    ) -> Result<(), EvalError> {
+        if self.on_problem.is_none() {
+            check_core_syntax(program, source, path, options, &[])?;
+            return Ok(());
+        }
+        core_syntax_problems(program, source, path, options, &[])
+            .into_iter()
+            .try_for_each(|problem| self.note(problem.into()))
+    }
+
     /// Parses, statically checks, compiles, and evaluates `source` in `mode`,
     /// returning the program's result (`None` for `void` or a block without
     /// `=>`).
@@ -1160,8 +1212,10 @@ impl Session {
                 })?;
             let ast_path = program.span.as_ref().and_then(|s| s.path.clone());
             let empty = HashMap::new();
-            let pending_guard =
-                UnboundCheck::of(&program, &empty, &self.grants_scope, &empty).into_pending()?;
+            let check = UnboundCheck::of(&program, &empty, &self.grants_scope, &empty);
+            for unbound in check.unbound {
+                self.note(unbound.error.into())?;
+            }
             return self.eval_core_program(
                 &mut program,
                 None,
@@ -1169,7 +1223,7 @@ impl Session {
                 false,
                 0,
                 0,
-                pending_guard,
+                check.mutable_guards,
             );
         }
 
@@ -1255,14 +1309,16 @@ impl Session {
             CoreCheckOptions::default()
         };
 
-        check_core_syntax(&lowered.program, source, path, check_opts, &[])?;
-        let pending_guard = UnboundCheck::of(
+        let check = UnboundCheck::of(
             &lowered.program,
             prelude_scope,
             &grants_with_auto,
             top_scope,
-        )
-        .into_pending()?;
+        );
+        self.check_syntax(&lowered.program, source, path, check_opts)?;
+        for unbound in check.unbound {
+            self.note(unbound.error.into())?;
+        }
 
         self.eval_core_program(
             &mut lowered.program,
@@ -1271,7 +1327,7 @@ impl Session {
             is_repl,
             lowered.top_block_depth,
             lowered.written_import_start,
-            pending_guard,
+            check.mutable_guards,
         )
     }
 
@@ -1296,6 +1352,10 @@ impl Session {
                 .source
                 .as_ascii()
                 .and_then(|source| modules.module_of(source, directory));
+            if module.is_some() && modules.is_unusable(imp) {
+                // What is wrong with it is noted already.
+                continue;
+            }
             if module.is_none() && !is_known_core_source(&imp.source) {
                 let mut re = problem_err(Problem::ImportNoSource {
                     source: imp.source.clone(),
@@ -1304,7 +1364,8 @@ impl Session {
                 if let Some(sp) = imp_span {
                     re = re.with_span(sp);
                 }
-                return Err(EvalError::Runtime(re));
+                self.note(EvalError::Runtime(re))?;
+                continue;
             }
             for b in &imp.bindings {
                 // Skip synthesized universal prelude imports when a prior REPL
@@ -1348,17 +1409,18 @@ impl Session {
                     if let Some(sp) = ref_span {
                         re = re.with_span(sp);
                     }
-                    return Err(EvalError::Runtime(re));
+                    self.note(EvalError::Runtime(re))?;
+                    continue;
                 }
                 let mut re = problem_err(Problem::ImportNoName {
                     name: b.key.clone(),
                     source: imp.source.clone(),
                     span: imp_span.clone(),
                 });
-                if let Some(sp) = imp_span {
+                if let Some(sp) = imp_span.clone() {
                     re = re.with_span(sp);
                 }
-                return Err(EvalError::Runtime(re));
+                self.note(EvalError::Runtime(re))?;
             }
         }
 
@@ -1366,8 +1428,8 @@ impl Session {
     }
 
     /// Evaluates a checked canonical [`CoreProgram`] in this session.
-    /// `pending_guard` is an error found in it which comes after those of its
-    /// imports.
+    /// `pending_guards` are errors found in it which come after those of its
+    /// imports. During a check, this stops short of evaluating it.
     #[allow(clippy::too_many_arguments)]
     fn eval_core_program(
         &mut self,
@@ -1377,7 +1439,7 @@ impl Session {
         is_repl: bool,
         top_block_depth: usize,
         written_import_start: usize,
-        pending_guard: Option<ParseError>,
+        pending_guards: Vec<ParseError>,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         self.sources.clear_error_pins();
 
@@ -1402,8 +1464,11 @@ impl Session {
             "",
             &modules,
         )?;
-        if let Some(error) = pending_guard {
-            return Err(EvalError::Parse(error));
+        for error in pending_guards {
+            self.note(error.into())?;
+        }
+        if self.on_problem.is_some() {
+            return Ok(None);
         }
 
         // Everything has been found and checked, so evaluation may begin.

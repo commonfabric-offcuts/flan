@@ -1256,33 +1256,29 @@ impl<'a> Parser<'a> {
             } else {
                 &arg_decls
             };
-            if maybe_has_arg_ref
-                && let Some((ref_name, ref_span)) = first_free_occurrence_in(&init.value, refused)
-            {
-                if !ivar_names.contains(&ref_name) {
-                    let shown = reference_text_of(&ref_name);
+            let found = if maybe_has_arg_ref {
+                free_occurrences_in(&init.value, refused)
+            } else {
+                Vec::new()
+            };
+            for (ref_name, ref_span) in found {
+                let shown = reference_text_of(&ref_name);
+                let msg = if ivar_names.contains(&ref_name) {
+                    format!(
+                        "Cannot use instance variable `{shown}` in an initializer: only the constructor assigns it."
+                    )
+                } else {
                     let where_text = if is_member {
                         format!("member class `{}`", reference_text_of(&init.name))
                     } else {
                         "an instance variable's initializer".to_string()
                     };
-                    let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                    self.note_class_problem(
-                        cp,
-                        format!(
-                            "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
-                        ),
-                    );
-                } else {
-                    let shown = reference_text_of(&ref_name);
-                    let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                    self.note_class_problem(
-                        cp,
-                        format!(
-                            "Cannot use instance variable `{shown}` in an initializer: only the constructor assigns it."
-                        ),
-                    );
-                }
+                    format!(
+                        "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
+                    )
+                };
+                let cp = ref_span.start.or(init.span.start).unwrap_or(0);
+                self.note_class_problem(cp, msg);
             }
 
             if !ivar_arg_decls.is_empty()
@@ -1296,124 +1292,49 @@ impl<'a> Parser<'a> {
                     .map(|v| &v.name)
                     .chain(mcls.static_funcs.iter().filter_map(|f| f.name.as_ref()))
                     .collect();
-                let mut first_problem: Option<(usize, String)> = None;
-                let check_fn_guards =
-                    |f: &FnDef,
-                     skip_own_static: bool,
-                     first_problem: &mut Option<(usize, String)>| {
-                        for p in &f.params {
-                            if let Some(ref g) = p.guard
-                                && ivar_arg_decls.contains(&g.name)
-                                && g.name != own_name
-                                && (!skip_own_static || !own_static.contains(&g.name))
-                                && first_problem.is_none()
-                            {
-                                let cp = g.span.start.or(init.span.start).unwrap_or(0);
-                                *first_problem = Some((
-                                    cp,
-                                    format!(
-                                        "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                        reference_text_of(&g.name),
-                                        reference_text_of(&init.name),
-                                    ),
-                                ));
-                            }
-                        }
-                        if let Some(ref rg) = f.result_guard {
-                            let g = match rg {
-                                ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => {
-                                    Some(g)
-                                }
-                                ResultGuard::Void(_) => None,
-                            };
-                            if let Some(g) = g
-                                && ivar_arg_decls.contains(&g.name)
-                                && g.name != own_name
-                                && (!skip_own_static || !own_static.contains(&g.name))
-                                && first_problem.is_none()
-                            {
-                                let cp = g.span.start.or(init.span.start).unwrap_or(0);
-                                *first_problem = Some((
-                                    cp,
-                                    format!(
-                                        "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                        reference_text_of(&g.name),
-                                        reference_text_of(&init.name),
-                                    ),
-                                ));
-                            }
-                        }
-                    };
+                let mut note = |name: &FlanStringAtom, span: &Span| {
+                    let cp = span.start.or(init.span.start).unwrap_or(0);
+                    self.note_class_problem(
+                        cp,
+                        format!(
+                            "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
+                            reference_text_of(name),
+                            reference_text_of(&init.name),
+                        ),
+                    );
+                };
 
-                check_fn_guards(&mcls.instance_constructor, false, &mut first_problem);
-                for m in &mcls.instance_methods {
-                    check_fn_guards(m, false, &mut first_problem);
-                }
-                for f in &mcls.instance_funcs {
-                    check_fn_guards(f, false, &mut first_problem);
+                let of_instances = [&*mcls.instance_constructor]
+                    .into_iter()
+                    .chain(&mcls.instance_methods)
+                    .chain(&mcls.instance_funcs);
+                for g in of_instances.flat_map(guards_of) {
+                    if ivar_arg_decls.contains(&g.name) && g.name != own_name {
+                        note(&g.name, &g.span);
+                    }
                 }
 
                 // Superclass and static constructor run as the member class is made.
-                let mut make_targets: HashSet<&FlanStringAtom> = HashSet::new();
-                for &n in &ivar_arg_decls {
-                    if n != &own_name && !own_static.contains(n) {
-                        make_targets.insert(n);
-                    }
-                }
+                let make_targets: HashSet<&FlanStringAtom> = ivar_arg_decls
+                    .iter()
+                    .copied()
+                    .filter(|&n| *n != own_name && !own_static.contains(n))
+                    .collect();
                 if !make_targets.is_empty() {
-                    if first_problem.is_none()
-                        && let Some((ref_name, ref_span)) =
-                            first_free_occurrence_in(&mcls.superclass, &make_targets)
-                    {
-                        let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                        first_problem = Some((
-                            cp,
-                            format!(
-                                "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                reference_text_of(&ref_name),
-                                reference_text_of(&init.name),
-                            ),
-                        ));
-                    }
-                    if first_problem.is_none()
-                        && let Some((ref_name, ref_span)) =
-                            first_free_occurrence_in(&mcls.static_constructor.body, &make_targets)
-                    {
-                        let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                        first_problem = Some((
-                            cp,
-                            format!(
-                                "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                reference_text_of(&ref_name),
-                                reference_text_of(&init.name),
-                            ),
-                        ));
-                    }
-                    for sv in &mcls.static_vars {
-                        if first_problem.is_none()
-                            && let Some(ref g) = sv.guard
-                            && make_targets.contains(&g.name)
-                        {
-                            let cp = g.span.start.or(init.span.start).unwrap_or(0);
-                            first_problem = Some((
-                                cp,
-                                format!(
-                                    "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                                    reference_text_of(&g.name),
-                                    reference_text_of(&init.name),
-                                ),
-                            ));
+                    for part in [&*mcls.superclass, &*mcls.static_constructor.body] {
+                        for (name, span) in free_occurrences_in(part, &make_targets) {
+                            note(&name, &span);
                         }
                     }
-                    for sm in &mcls.static_methods {
-                        check_fn_guards(sm, true, &mut first_problem);
+                    let of_static = mcls.static_methods.iter().chain(&mcls.static_funcs);
+                    let static_guards = mcls
+                        .static_vars
+                        .iter()
+                        .filter_map(|v| v.guard.as_ref())
+                        .chain(of_static.flat_map(guards_of));
+                    for g in static_guards.filter(|g| make_targets.contains(&g.name)) {
+                        note(&g.name, &g.span);
                     }
-                    for sf in &mcls.static_funcs {
-                        check_fn_guards(sf, true, &mut first_problem);
-                    }
-                }
-                if let Some((cp, msg)) = first_problem {
-                    self.note_class_problem(cp, msg);
                 }
             }
         }
@@ -1685,6 +1606,31 @@ impl<'a> Parser<'a> {
             span: ctor_span,
         }
     }
+}
+
+/// Gets the guards of a function: its arguments', and its result's.
+fn guards_of(f: &FnDef) -> impl Iterator<Item = &GuardRef> {
+    let of_result = f.result_guard.as_ref().and_then(|guard| match guard {
+        ResultGuard::Guard(g) | ResultGuard::Optional { guard: g, .. } => Some(g),
+        ResultGuard::Void(_) => None,
+    });
+    let of_params = f.params.iter().filter_map(|p| p.guard.as_ref());
+    of_params.chain(of_result)
+}
+
+/// Gives the first free occurrence in `root` of each name in `targets` which has
+/// one, in order (mirroring `FreeVariables.occurrencesOf`).
+fn free_occurrences_in(
+    root: &Expr,
+    targets: &HashSet<&FlanStringAtom>,
+) -> Vec<(FlanStringAtom, Span)> {
+    let mut left = targets.clone();
+    let mut result = Vec::new();
+    while let Some(found) = first_free_occurrence_in(root, &left) {
+        left.remove(&found.0);
+        result.push(found);
+    }
+    result
 }
 
 /// Iterative walk finding the first free variable occurrence in `root` whose
