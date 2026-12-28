@@ -255,7 +255,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
    *
    * @param {FlanError} error The error.
    * @param {?string} sourceText As in {@link #failWith}.
-   * @param {string} sourcePath As in {@link #failWith}.
+   * @param {?string} sourcePath As in {@link #failWith}.
    * @param {ReadonlyMap<string, string>} moduleTexts As in {@link #failWith}.
    * @returns {string} The message line.
    */
