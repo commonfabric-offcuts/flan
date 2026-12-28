@@ -5,13 +5,14 @@
 //! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`) and iterative
 //! AST-path resolution on error.
 
-use flan_ast::NotInProject;
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
     CoreVarRef, CoreVarSet, PathStep, err_wrong_kind, has_top_result, read_expr_structure,
-    read_node_structure, read_program_structure, read_program_structure_without_paths,
+    read_node_structure, read_program_structure, read_program_structure_with_stand_ins,
+    read_program_structure_without_paths,
 };
+use flan_ast::{NotInProject, StandIns};
 use flan_data_model::Value;
 use flan_util::Span;
 
@@ -46,6 +47,15 @@ pub fn expr_from_value(value: &Value) -> Result<CoreExpr, AstError> {
 /// whole-tree static checks (`FlanAst.programFromValue`).
 pub fn program_from_value(value: &Value) -> Result<CoreProgram, AstError> {
     checked_program(read_program_structure(value)?)
+}
+
+/// Reads a program's AST, as [`program_from_value`] does, from a copy of a value
+/// which has these stand-ins for the objects in it.
+pub fn program_from_value_with_stand_ins(
+    value: &Value,
+    stand_ins: &StandIns,
+) -> Result<CoreProgram, AstError> {
+    checked_program(read_program_structure_with_stand_ins(value, stand_ins)?)
 }
 
 /// Runs the whole-tree checks on a program whose structure is read.

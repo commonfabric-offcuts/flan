@@ -1,0 +1,60 @@
+import { fval1 } from core:dataFormats
+
+fn f() => 1
+class C {
+  public m() => 1
+}
+
+---
+Makes a program's AST, and gives why it isn't one.
+---
+fn whyOf(program) {
+  return try {
+    vats.make(program)
+    => "It was made."
+  } catch (e) {
+    => e.problem.payload[@why]
+  }
+}
+
+---
+Does the same for the AST of a program with these fields.
+---
+fn whyOfFields(fields) => whyOf(#core.flan.ast.Program@1(fields))
+
+const body    = #core.flan.ast.Block@1 { statements: [] }
+const symbolX = #core.flan.ast.VarRef@1 { name: @x }
+
+const roots = [f, intrinsics.iota(), [f], { body: f }, #other.Thing@1(f)]
+roots.forEach(fn (-, root) { fval1.write(stdout, whyOf(root)) })
+
+const programs = [
+  { body: f },
+  { body: #core.flan.ast.VarRef@1(f) },
+  { body: #core.flan.ast.VarRef@1 { name: C } },
+  { body: #core.flan.ast.Intrinsics@1(f) },
+  { body: #core.flan.ast.Block@1 { statements: f } },
+  { body: #core.flan.ast.Block@1 { statements: [symbolX, f] } },
+  { body: #core.flan.ast.Block@1 { statements: [], resultOpt: new C() } },
+  { body: #core.flan.ast.Block@1 { statements: [], other: f } },
+  { body: #core.flan.ast.Block@1 { statements: [], span: f } },
+  { body: #core.flan.ast.Block@1 { statements: [], span: { start: f } } },
+  { :body, doc: f },
+  { :body, exports: [f] },
+  { :body, imports: f },
+  { :body, imports: [f] },
+  { :body, imports: [#core.flan.ast.Import@1 { source: f, namespace: @x }] },
+  {
+    :body,
+    imports: [
+      #core.flan.ast.Import@1 {
+        source: "core:base", bindings: [{ key: @Int, name: f }]
+      }
+    ]
+  },
+  { :body, moduleExports: [f] },
+  { :body, project: f },
+  { :body, project: { suffixes: f } },
+  { :body, project: { suffixes: { ".flan": f } } }
+]
+programs.forEach(fn (-, fields) { fval1.write(stdout, whyOfFields(fields)) })

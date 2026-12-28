@@ -1288,8 +1288,8 @@ impl<'a> Parser<'a> {
                 }),
             ));
         };
-        let project =
-            Project::from_record(&record).map_err(|message| self.syn_msg(open_pos, message))?;
+        let project = Project::from_record(&record, None)
+            .map_err(|message| self.syn_msg(open_pos, message))?;
 
         self.lexer.restore_line_mode(saved_line_mode, open_pos);
 

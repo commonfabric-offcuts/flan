@@ -1,0 +1,33 @@
+import { fval1 } from core:dataFormats
+
+fn f() => 1
+class #ident("a`b\n") {
+  public m() => 1
+}
+
+---
+Gives why the AST of a literal with this value isn't one.
+---
+fn whyOf(value) {
+  const literal = #core.flan.ast.Literal@1 { :value }
+  return try {
+    vats.make(#core.flan.ast.Program@1 { body: literal })
+    => "It was made."
+  } catch (e) {
+    => e.problem.payload[@why]
+  }
+}
+
+const values = [
+  f,
+  intrinsics.iota(),
+  new #ident("a`b\n")(),
+  [1, hole, hole, [f]],
+  { a: 1, b: { c: f, d: stdout } },
+  { "a b\n\"": [f] },
+  #my.Thing@1 { a: f },
+  #.m(1, [f], k: f),
+  #.m(1, k: [2, f]),
+  #core.flan.ast.VarRef@1 { name: f }
+]
+values.forEach(fn (-, value) { fval1.write(stdout, whyOf(value)) })

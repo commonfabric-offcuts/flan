@@ -3,6 +3,7 @@
 pub mod core_ast;
 mod debug;
 mod project;
+mod stand_ins;
 
 use std::collections::{BTreeMap, HashSet};
 use std::mem;
@@ -14,6 +15,7 @@ pub use project::{
     ModuleForm, NotInProject, PROJECT_FILE_MODULE_NAME, PROJECT_FILE_NAMES, Project, Suffixes,
     WHICH_PROGRAMS,
 };
+pub use stand_ins::StandIns;
 
 /// Reserved words (`ReservedWords.WORDS`).
 pub const RESERVED_WORDS: &[&str] = &[
