@@ -10,11 +10,20 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /**
- * @typedef {{ use: string, hint: string, span: FlanSpan }} PlainVoid
+ * @typedef {{ use: string, hint: string, span: FlanSpan,
+ *   escapeStart: ?number }} PlainVoid
  * A `void` written where a value is required: `use`, what the value is for;
  * `hint`, what to write instead, if there is something to say, as what follows
- * the rest of the message, and otherwise empty; and `span`, the span of the
- * `void`.
+ * the rest of the message, and otherwise empty; `span`, the span of the `void`;
+ * and `escapeStart`, if it is the value of a `break` or a `return`, where that
+ * starts, and otherwise `null`.
+ */
+/**
+ * @typedef {(node: *, use: string, hint?: string, escape?: *) => void}
+ *   CheckVoid
+ * Function which is called with each node which is where a value is required,
+ * with what the value is for; a hint, if any; and the `break` or `return` whose
+ * value it is, if it is one's.
  */
 
 /**
@@ -51,28 +60,29 @@ export class PlainVoids {
   static #UNARY_METHODS = new Set(['op !', 'op +', 'op -', 'op ~']);
 
   /**
-   * Finds the first `void`, in the order of the text, which is written where a
-   * value is required.
+   * Finds each `void` which is written where a value is required.
    *
    * @param {FlanNode} root The root of a tree which was parsed from text.
-   * @returns {?PlainVoid} The first such, or `null` if none.
+   * @returns {Array<PlainVoid>} All of them, in the order of the text.
    */
-  static firstOf(root) {
+  static allOf(root) {
     if (typeof root?.kind !== 'string') {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
 
-    /** @type {?PlainVoid} */
-    let first = null;
+    /** @type {Map<number, PlainVoid>} Those found, by where each starts. */
+    const found = new Map();
 
     /** @type {Set<FlanNode>} */
     const holes = new Set();
 
-    const check = (/** @type {*} */ node, /** @type {string} */ use,
-        /** @type {string} */ hint = '') => {
+    /** @type {CheckVoid} */
+    const check = (node, use, hint = '', escape = null) => {
       if (PlainVoids.#isVoid(node) && (node.span !== null)
-          && ((first === null) || (node.span.start < first.span.start))) {
-        first = { use, hint, span: node.span };
+          && !found.has(node.span.start)) {
+        found.set(node.span.start, {
+          use, hint, span: node.span, escapeStart: escape?.span?.start ?? null
+        });
       }
     };
 
@@ -82,7 +92,7 @@ export class PlainVoids {
       return null;
     });
 
-    return first;
+    return [...found].sort(([a], [b]) => a - b).map(([, v]) => v);
   }
 
   /**
@@ -102,9 +112,7 @@ export class PlainVoids {
    * @param {*} node The node.
    * @param {Set<FlanNode>} holes The records of templates' holes, which this
    *   adds to at a template.
-   * @param {(node: *, use: string, hint?: string) => void} check Function to
-   *   call with each node which is where a value is required, with what the
-   *   value is for, and with a hint, if any.
+   * @param {CheckVoid} check Function to call with each.
    */
   static #checkIn(node, holes, check) {
     switch (node.kind) {
@@ -180,8 +188,7 @@ export class PlainVoids {
    *
    * @param {*} node The call.
    * @param {Set<FlanNode>} holes As in {@link #checkIn}.
-   * @param {(node: *, use: string, hint?: string) => void} check As in
-   *   {@link #checkIn}.
+   * @param {CheckVoid} check As in {@link #checkIn}.
    */
   static #checkCall(node, holes, check) {
     const { message, target } = node;
@@ -228,7 +235,7 @@ export class PlainVoids {
 
       args.forEach((/** @type {*} */ arg) =>
         check(arg, `the value of a \`${word}\``,
-          `; to give none, write \`${form}\``));
+          `; to give none, write \`${form}\``, node));
     } else {
       args.forEach((/** @type {*} */ arg) =>
         check(arg, PlainVoids.#argUseOf(name)));

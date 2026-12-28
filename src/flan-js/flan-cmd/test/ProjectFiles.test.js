@@ -160,9 +160,13 @@ describe('find()', () => {
     ${'f'}   | ${'there are both a file and a directory for one name: `p/f.flan` and `p/f/`.'}
     ${'g'}   | ${'there are both a file and a directory for one name: `p/g/g.flan` and `p/g/g/`.'}
     ${'h'}   | ${'`p/h/` is the directory of another project, as it has a `project.fval1`.'}
-    ${'i'}   | ${'`p/i.flan`: Cannot open file: ELOOP.'}
   `('says why there is nothing for `$name`', ({ name, why }) => {
     expect(project.find(name)).toStrictEqual({ why });
+  });
+
+  test('says why, and that it is not known, where the host cannot tell', () => {
+    expect(project.find('i')).toStrictEqual(
+      { why: '`p/i.flan`: Cannot open file: ELOOP.', isUnknown: true });
   });
 
   test('is of the current directory, for a program there', () => {
@@ -244,7 +248,9 @@ describe('find(), with suffixes', () => {
     const odd = new Project(new Map([['.\ud800', 'flanCode']]));
 
     expect(new ProjectFiles(io, 'project.flan', odd).find('a'))
-      .toStrictEqual({ why: '`a.\\u{d800}`: Cannot open file: EILSEQ.' });
+      .toStrictEqual({
+        why: '`a.\\u{d800}`: Cannot open file: EILSEQ.', isUnknown: true
+      });
     expect(io.asked).toStrictEqual([]);
   });
 });

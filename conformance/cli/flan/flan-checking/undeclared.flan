@@ -1,0 +1,5 @@
+import { a } from module:a
+import { nope } from core:base
+import b from project:b
+
+[a, nope, b.c]

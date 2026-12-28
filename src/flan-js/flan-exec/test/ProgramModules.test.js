@@ -24,6 +24,10 @@ function projectOf(texts) {
 
       asked.push(which);
 
+      if (text === 'unknown') {
+        return { why: `\`(${which})\`: Cannot look.`, isUnknown: true };
+      }
+
       if ((text === null) && !isDirectory) {
         return { why: `there is no \`(${which})\`.` };
       }
@@ -33,9 +37,15 @@ function projectOf(texts) {
       return {
         isDirectory,
         path: (text === null) ? null : `(${which})`,
-        read: () => (text === null)
-          ? { why: 'the test has none.' }
-          : { text, form }
+        read: () => {
+          if (text === null) {
+            return { why: 'the test has none.' };
+          }
+
+          return (text === 'unreadable')
+            ? { why: 'Cannot read.' }
+            : { text, form };
+        }
       };
     }
   };
@@ -389,5 +399,232 @@ describe('the constructor', () => {
     expect(() => new ProgramModules(program, program, null))
       .toThrow(FlanArgError);
     expect(() => new ProgramModules(vat, vat, null)).toThrow(FlanArgError);
+  });
+});
+
+describe('with a function to call with each problem', () => {
+  /**
+   * Loads a program, going on past each problem.
+   *
+   * @param {string} text The program's text.
+   * @param {Record<string, string>} modules The texts of its modules, by name.
+   * @returns {Array<string>} The problems, each as the path of the file which
+   *   it is in and its message.
+   */
+  function problemsOf(text, modules) {
+    /** @type {Array<string>} */
+    const result = [];
+
+    new ProgramModules(new Vat(ImportSources.CORE),
+      FlanParser.parseProgram(text, 'p'),
+      /** @type {*} */ (projectOf(modules)), new Map(),
+      (/** @type {*} */ problem) => {
+        result.push((problem instanceof FlanRuntimeError)
+          ? `${problem.span?.path}: ${problem.catalogMessage}`
+          : problem.message);
+      });
+
+    return result;
+  }
+
+  test('calls it with nothing where nothing is wrong', () => {
+    expect(problemsOf('import { x } from module:a\n=> x',
+      { a: 'export const x = [][@a]' })).toStrictEqual([]);
+  });
+
+  test('reports a module which cannot be read just once', () => {
+    const text = 'import { x } from module:a\nimport { y } from this:a\n'
+      + 'import { z } from module:b\n=> [x, y, z]';
+    const why  = 'Cannot import from `module:a` (`project:a`): Cannot read.';
+
+    expect(problemsOf(text, {
+      a: 'unreadable',
+      b: 'import { x } from module:a\nexport const z = x'
+    })).toStrictEqual([`p: ${why}`]);
+  });
+
+  test('reports one which cannot be read, and is on the way to others, once', () => {
+    const text = 'export module a\nimport { x } from project:a.b\n'
+      + 'import { y } from project:a.c\nimport { z } from module:a\n'
+      + '=> [x, y, z]';
+    const rest = { 'a.b': 'export const x = 1', 'a.c': 'export const y = 1' };
+
+    expect(problemsOf(text, { a: 'unreadable', ...rest }))
+      .toStrictEqual(['p: Cannot import from `project:a.b`: Cannot read.']);
+    expect(problemsOf(text, { a: '= 1', ...rest })).toStrictEqual([
+      '(a):1:1: Unexpected token `=`; expected an expression.'
+    ]);
+  });
+
+  test('reports what a module imports, whether or not the module is broken', () => {
+    expect(problemsOf('import { x, no } from module:a\n=> [x, no]', {
+      'a':   'import { y, z } from module:b\nexport const x = [y, z, nope]\nbreak',
+      'a.b': 'export const y = 1'
+    })).toStrictEqual([
+      '(a):3:1: Cannot use `break` outside a loop.',
+      '(a): Unbound variable: `nope`.',
+      '(a): Cannot import `z` from `module:b`: it has no `z`.',
+      'p: Cannot import `no` from `module:a`: it has no `no`.'
+    ]);
+  });
+
+  test('reports a module which is not there where it is exported', () => {
+    expect(problemsOf(
+      'export module a\nimport { x } from project:a\n'
+        + 'import { y } from module:a.b\nimport { z } from module:c\n=> [x, y, z]',
+      { b: '' })).toStrictEqual([
+      'p: Cannot export the module `project:a`: there is no `(a)`.',
+      'p: Cannot import from `module:c` (`project:c`): there is no `(c)`.'
+    ]);
+  });
+
+  // `a.b` is read only to tell whether `module:a.b.c` could be suggested.
+  test('reports nothing of a module which is read only for a hint', () => {
+    const modules = {
+      'a': 'export module b', 'a.b': 'export module c\nnope\nbreak',
+      'a.b.c': 'export const x = 1'
+    };
+    const cannot = 'p: Cannot import from `project:a.b.c`: the project file '
+      + 'does not export the module `a`.';
+
+    expect(problemsOf('import { x } from project:a.b.c\n=> x', modules))
+      .toStrictEqual([cannot]);
+    expect(problemsOf('import { x } from project:a.b.c\n'
+      + 'import { y } from module:a.b\n=> [x, y]', modules))
+      .toHaveLength(4);
+  });
+
+  test('reports each import which makes a cycle, and the names of it', () => {
+    expect(problemsOf('import { x } from module:a\n=> x', {
+      a: 'import { y } from module:b\nexport const x = y',
+      b: 'import { x, z } from module:a\nimport { w } from module:b\n'
+        + 'export const y = [x, z, w]'
+    }).map((problem) => problem.replace(/that makes .*/, '...')))
+      .toStrictEqual([
+        '(b): Cannot import from `module:a` (`project:a`): ...',
+        '(b): Cannot import from `module:b` (`project:b`): ...',
+        '(b): Cannot import `z` from `module:a`: it has no `z`.',
+        '(b): Cannot import `w` from `module:b`: it has no `w`.'
+      ]);
+  });
+
+  test('reports a name just once for which it cannot be told what is there', () => {
+    expect(problemsOf('import { x } from module:a\n'
+      + 'import { y } from this:a.b\nimport { z } from project:a\n=> [x, y, z]',
+    { a: 'unknown' })).toStrictEqual([
+      'p: Cannot import from `module:a` (`project:a`): `(a)`: Cannot look.'
+    ]);
+  });
+
+  test('reports no import of an export for which that cannot be told', () => {
+    expect(problemsOf('import { a } from module:m.n\n'
+      + 'import { b } from module:m\nimport { c } from project:m.n\n'
+      + '=> [a, b, c]',
+    { 'm': 'export module n\nexport const b = 1', 'm.n': 'unknown' }))
+      .toStrictEqual([
+        'p: Cannot import from `module:m.n` (`project:m.n`): `(m.n)`: Cannot look.'
+      ]);
+  });
+
+  test('checks a module in a directory which is not one', () => {
+    expect(problemsOf(
+      'import d from module:d\nimport { y } from module:d.m\n=> [d.x, y]',
+      {
+        'd.m':   'import { z } from module:zork\nexport const y = z',
+        'd.m.o': ''
+      })).toStrictEqual([
+      'p: Cannot import from `module:d` (`project:d`): the test has none.',
+      '(d.m): Cannot import from `module:zork` (`project:d.m.zork`): there is no '
+        + '`(d.m.zork)`.'
+    ]);
+  });
+
+  test('reports a name whose first use is in a function, in its declaration', () => {
+    const text = 'fn f() { const q = [q]; => q }\nfn g(a :: q) => a\n'
+      + 'export const x = [f, g]';
+
+    expect(problemsOf('import n from module:a\n=> n.x', { a: text }))
+      .toStrictEqual([
+        '(a):1:21: Cannot use `q` in its own declaration.',
+        '(a): Unbound variable: `q`.'
+      ]);
+  });
+
+  test('reports no import by `module:` in a directory meant as a module', () => {
+    const modules = {
+      'a.b':   'import { x } from module:no\nimport { y } from this:nor\n'
+        + 'export const z = [x, y]',
+      'a.c.d': 'import { x } from module:no\nexport const w = x'
+    };
+    const imports = 'import { z } from module:a.b\n'
+      + 'import { w } from this:a.c.d\n';
+    const nor     = '(a.b): Cannot import from `this:nor` (`project:a.nor`): '
+      + 'there is no `(a.nor)`.';
+    const no      = (/** @type {string} */ path) =>
+      `(${path}): Cannot import from \`module:no\` (\`project:no\`): there is `
+        + 'no `(no)`.';
+
+    expect(problemsOf(
+      `import n from module:a\n${imports}=> [n.x, z, w]`, modules))
+      .toStrictEqual([
+        'p: Cannot import from `module:a` (`project:a`): the test has none.',
+        nor
+      ]);
+    expect(problemsOf(`export module a\n${imports}=> [z, w]`, modules)
+      .slice(1)).toStrictEqual([]);
+
+    // If nothing uses it as a module, `module:` begins from the project.
+    expect(problemsOf(`${imports}=> [z, w]`, modules))
+      .toStrictEqual([no('a.b'), nor, no('a.c.d')]);
+  });
+
+  test('reports each name which an import or a namespace lacks', () => {
+    expect(problemsOf('import { x, y, z } from module:a\n'
+      + 'import n from module:a\n=> [x, y, z, n.y, n.x, n.w]',
+    { a: 'export const x = 1' })).toStrictEqual([
+      'p: Cannot import `y` from `module:a`: it has no `y`.',
+      'p: Cannot import `z` from `module:a`: it has no `z`.',
+      'p: Cannot import `n.y`: `module:a` has no `y`.',
+      'p: Cannot import `n.w`: `module:a` has no `w`.'
+    ]);
+  });
+
+  test('reports a name which a source of the system lacks, once', () => {
+    const text = 'import { nope } from core:base\n';
+
+    expect(problemsOf(`${text}import n from module:a\n=> [nope, n.x]`,
+      { a: `${text}export const x = nope` })).toStrictEqual([
+      '(a): Cannot import `nope` from `core:base`: it has no `nope`.',
+      'p: Cannot import `nope` from `core:base`: it has no `nope`.'
+    ]);
+  });
+
+  test('reports a module\'s unbound names before its bad exports', () => {
+    expect(problemsOf('import n from module:a\n=> n.x', {
+      'a':   'export module c\nexport const x = [nope, nor]',
+      'a.b': ''
+    })).toStrictEqual([
+      '(a): Unbound variable: `nope`.', '(a): Unbound variable: `nor`.',
+      '(a): Cannot export the module `project:a.c`: there is no `(a.c)`.'
+    ]);
+  });
+
+  test('reports no guard which is a `let` in a class which breaks a rule', () => {
+    const text = 'let g = 1; g = 2\nexport class C { public m(a :: g) => a; '
+      + 'public m() => 1 }\nexport fn f(x :: g) => x';
+
+    expect(problemsOf('import n from module:a\n=> [n.C, n.f]', { a: text }))
+      .toStrictEqual([
+        '(a):2:41: Cannot define method `m` twice.',
+        '(a): Cannot use `g` as a guard: it is a `let` variable.'
+      ]);
+  });
+
+  test('reports each guard which is a `let`, once', () => {
+    expect(problemsOf(
+      'let g = 1; g = 2\nclass C { const a :: g; constructor(a, b :: g) { b }; '
+        + 'public m() => a }\nfn f(x :: g) :: g => x\n=> [C, f]', {}))
+      .toStrictEqual(Array(4).fill(
+        'p: Cannot use `g` as a guard: it is a `let` variable.'));
   });
 });

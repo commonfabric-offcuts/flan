@@ -20,8 +20,7 @@ use flan_ast::core_ast::{CoreImport, CoreProgram, is_module_scheme};
 use flan_ast::{ModuleForm, PROJECT_FILE_MODULE_NAME, Project, WHICH_PROGRAMS, reference_text_of};
 use flan_fval1::parse_value;
 use flan_parse::{
-    CoreCheckOptions, ParseError, ParseMode, check_core_syntax, lower_repl_program,
-    module_from_value, parse_program,
+    CoreCheckOptions, ParseError, ParseMode, lower_repl_program, module_from_value, parse_program,
 };
 use flan_util::{FlanString, FlanStringAtom, Span, visible_of_string};
 
@@ -34,7 +33,7 @@ use crate::vat_crossing::end_all_children_of;
 use crate::vats::VatId;
 use crate::vm::Vm;
 
-use super::{EvalError, LoadError, Session, UnboundCheck, attach_path};
+use super::{EvalError, LoadError, Session, UnboundCheck, UnboundName, attach_path};
 
 /// Why a module's text cannot be given.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -52,6 +51,17 @@ pub struct ModuleText {
     pub text: String,
     /// How it is read.
     pub form: ModuleForm,
+}
+
+/// Why there is nothing of a name which can be used, as the end of a sentence, with
+/// its period.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FindError {
+    /// There is nothing, or more than one thing, or what's there is not part of the
+    /// project.
+    Unusable(String),
+    /// What's there can't be told, as when the host fails to look.
+    Unknown(String),
 }
 
 /// What reads the text of a module, or gives why it can't, as when there is no
@@ -81,7 +91,7 @@ pub trait ModuleTexts {
     /// asked for each part of a name on the way first, `parser` here, and for a
     /// longer name only if that part is a directory; and it is asked just once
     /// for any name.
-    fn find(&self, name: &str) -> Result<ModuleFound, String>;
+    fn find(&self, name: &str) -> Result<ModuleFound, FindError>;
 }
 
 /// A host which runs a program that may be a project's.
@@ -124,6 +134,7 @@ struct LoadedModule {
 #[derive(Default)]
 pub(super) struct ProgramModules {
     modules: Vec<LoadedModule>,
+    /// The names which each module read so far exports, by its whole name.
     exports: HashMap<String, HashSet<FlanStringAtom>>,
     /// What each name asked for so far is.
     found: HashMap<String, Rc<ModuleFound>>,
@@ -133,6 +144,20 @@ pub(super) struct ProgramModules {
     /// The modules which are read, and whose loading hasn't begun, by whole name.
     /// One which is only on the way to another that is imported stays here.
     waiting: HashMap<String, ParsedModule>,
+    /// The whole names of the modules which cannot be read or parsed, once that is
+    /// noted.
+    unreadable: HashSet<String>,
+    /// The whole names of the modules which are exported and cannot be, once that is
+    /// noted.
+    bad_exports: HashSet<String>,
+    /// The whole names for which it can't be told what there is, once that is noted.
+    unknown: HashSet<String>,
+    /// The whole names of the directories which have no file of their own name and
+    /// are used as modules, once that is noted.
+    fileless: HashSet<String>,
+    /// The imports from modules whose exports aren't known, because of a problem
+    /// which is noted.
+    unusable: HashSet<*const CoreImport>,
     /// Whether the program is a project's.
     is_project: bool,
     /// Whether the program may have modules, so that the sources of the schemes
@@ -195,7 +220,11 @@ impl ProgramModules {
 
     /// Gets what there is of a name, of a module or of a directory, or why there is
     /// nothing which can be used.
-    fn look_up(&mut self, texts: &dyn ModuleTexts, name: &str) -> Result<Rc<ModuleFound>, String> {
+    fn look_up(
+        &mut self,
+        texts: &dyn ModuleTexts,
+        name: &str,
+    ) -> Result<Rc<ModuleFound>, FindError> {
         if let Some(found) = self.found.get(name) {
             return Ok(Rc::clone(found));
         }
@@ -204,7 +233,39 @@ impl ProgramModules {
         Ok(found)
     }
 
-    /// Returns whether a module which is loaded exports a name.
+    /// Returns whether an import is from a module whose exports aren't known, because
+    /// of a problem which is noted.
+    pub(super) fn is_unusable(&self, import: &CoreImport) -> bool {
+        self.unusable.contains(&std::ptr::from_ref(import))
+    }
+
+    /// Returns whether a name is that of a module which is noted as one that can't
+    /// be exported, or of one in such a module. Then there is none, wherever it is
+    /// imported.
+    fn is_bad_export(&self, name: &str) -> bool {
+        !self.bad_exports.is_empty()
+            && name
+                .match_indices('.')
+                .map(|(at, _)| at)
+                .chain([name.len()])
+                .any(|end| self.bad_exports.contains(&name[..end]))
+    }
+
+    /// Returns whether what `module:` begins from isn't known, for what is in the
+    /// directory of the given name. It isn't in a directory which has no file of its
+    /// own name, where that is noted as a mistake.
+    fn is_in_fileless(&self, directory: &str) -> bool {
+        let mut at = directory;
+        while !self.fileless.is_empty() && !at.is_empty() && !self.is_module(at) {
+            if self.fileless.contains(at) {
+                return true;
+            }
+            at = outer_of(at);
+        }
+        false
+    }
+
+    /// Returns whether a module which is read exports a name.
     pub(super) fn has_export(&self, module: &str, key: &FlanStringAtom) -> bool {
         self.exports
             .get(module)
@@ -217,22 +278,31 @@ enum NameProblem {
     /// There is none, or it can't be named so. This is the end of a sentence, with
     /// its period.
     Unusable(String),
+    /// The file of a module, there or on the way, can't be read. This is the end of
+    /// a sentence, with its period, and the whole name of that module.
+    Unreadable(String, String),
+    /// It can't be told what there is of a name, that or one on the way. This is the
+    /// end of a sentence, with its period, and that whole name.
+    Unknown(String, String),
+    /// It's a directory which has no file of its own name. This is the end of a
+    /// sentence, with its period.
+    Fileless(String),
     /// It is private. This is the end of a sentence, without its period.
     Private(String),
     /// A module on the way has an error of its own.
     Error(EvalError),
+    /// It can't be told, because of a problem which is noted.
+    Noted,
+}
+
+impl From<EvalError> for NameProblem {
+    fn from(error: EvalError) -> Self {
+        Self::Error(error)
+    }
 }
 
 /// The scheme of a module by its name in the module which the importer is in.
 const MODULE_SCHEME: &str = "module";
-
-/// Gets the problem with a name whose module's text can't be had.
-fn name_problem(error: ModuleTextError) -> NameProblem {
-    match error {
-        ModuleTextError::Unavailable(why) => NameProblem::Unusable(why),
-        ModuleTextError::Malformed(message) => NameProblem::Error(load_error(None, message)),
-    }
-}
 
 /// Joins the name of a directory, empty for the project's own, and a name in it.
 fn joined(directory: &str, name: &str) -> String {
@@ -269,8 +339,8 @@ struct Loading {
     name: Option<String>,
     /// The name of the directory which it is in, empty for the project's own.
     directory: String,
-    /// The imports from modules, each with the span which locates it.
-    imports: Vec<(String, Option<Span>)>,
+    /// The imports from modules.
+    imports: Vec<ModuleImport>,
     /// How many of those have been taken so far.
     at: usize,
     /// A module's parts, or `None` for the program.
@@ -284,12 +354,21 @@ struct ParsedModule {
     program: CoreProgram,
     top_block_depth: usize,
     source_entry: Rc<SourceEntry>,
-    pending_guard: Option<ParseError>,
+    pending_guards: Vec<ParseError>,
 }
 
-/// Gets the imports of a program or module which are from modules, each with the
-/// span which locates it.
-fn module_imports(program: &CoreProgram, path: Option<&str>) -> Vec<(String, Option<Span>)> {
+/// An import from a module.
+#[derive(Clone)]
+struct ModuleImport {
+    source: String,
+    /// The span which locates it.
+    span: Option<Span>,
+    /// The import, to tell it from the others of what has it.
+    node: *const CoreImport,
+}
+
+/// Gets the imports of a program or module which are from modules.
+fn module_imports(program: &CoreProgram, path: Option<&str>) -> Vec<ModuleImport> {
     let locate = |import: &CoreImport| {
         attach_path(import.span.as_ref(), path).or_else(|| attach_path(program.span.as_ref(), path))
     };
@@ -299,7 +378,11 @@ fn module_imports(program: &CoreProgram, path: Option<&str>) -> Vec<(String, Opt
         .filter_map(|import| {
             let source = import.source.as_ascii()?;
             module_source(source)?;
-            Some((source.to_string(), locate(import)))
+            Some(ModuleImport {
+                source: source.to_string(),
+                span: locate(import),
+                node: import,
+            })
         })
         .collect()
 }
@@ -328,7 +411,10 @@ fn load_error(span: Option<Span>, message: String) -> EvalError {
 impl Session {
     /// Loads every module of a program which a host runs from a file: finds,
     /// parses, and checks each, evaluating nothing. The order is that of the
-    /// text, depth first, and the first problem is the error.
+    /// text, depth first. The first problem is the error, or during a check, each
+    /// one is noted, and the loading goes on past it. What can only be told of a
+    /// module which has been read is then not reported of one which could not be,
+    /// whose own problem is.
     pub(super) fn load_program_modules(
         &mut self,
         program: &CoreProgram,
@@ -365,7 +451,9 @@ impl Session {
 
         loop {
             let loading = under_way.last_mut().expect("the program, at least");
-            let Some((source, span)) = loading.imports.get(loading.at).cloned() else {
+            let Some(ModuleImport { source, span, node }) =
+                loading.imports.get(loading.at).cloned()
+            else {
                 let done = under_way.pop().expect("just looked at");
                 let (Some(name), Some(module)) = (done.name, done.module) else {
                     // What is left was only on the way to another module, and
@@ -383,18 +471,20 @@ impl Session {
             loading.at += 1;
 
             let Some(texts) = &texts else {
-                return Err(cannot_import(
+                self.note(cannot_import(
                     &source,
                     None,
                     span.as_ref(),
                     format!("{WHICH_PROGRAMS} has modules."),
-                ));
+                ))?;
+                loaded.unusable.insert(node);
+                continue;
             };
             let name = loaded
                 .module_of(&source, &loading.directory)
                 .expect("the source is a module's");
 
-            self.check_import(
+            if !self.check_import(
                 &source,
                 &name,
                 &loading.directory,
@@ -402,8 +492,8 @@ impl Session {
                 &places,
                 &mut loaded,
                 texts.as_ref(),
-            )?;
-            if loaded.exports.contains_key(&name) {
+            )? {
+                loaded.unusable.insert(node);
                 continue;
             }
             if let Some(&at) = places.get(&name) {
@@ -413,7 +503,7 @@ impl Session {
                     .chain([name.as_str()])
                     .map(|n| format!("`{}`", path_of(n)))
                     .collect();
-                return Err(cannot_import(
+                self.note(cannot_import(
                     &source,
                     Some(&name),
                     span.as_ref(),
@@ -422,16 +512,21 @@ impl Session {
                         names[0],
                         names[1..].join(", which imports ")
                     ),
-                ));
+                ))?;
+                continue;
+            }
+            if loaded.exports.contains_key(&name) && !loaded.waiting.contains_key(&name) {
+                // It is loaded.
+                continue;
             }
 
-            self.read_module(&name, &mut loaded, texts.as_ref())
-                .map_err(|problem| match problem {
-                    NameProblem::Error(error) => error,
-                    NameProblem::Unusable(why) | NameProblem::Private(why) => {
-                        cannot_import(&source, Some(&name), span.as_ref(), why)
-                    }
+            if let Err(problem) = self.read_module(&name, &mut loaded, texts.as_ref()) {
+                self.note_name_problem(&name, problem, &mut loaded, |why| {
+                    cannot_import(&source, Some(&name), span.as_ref(), why)
                 })?;
+                loaded.unusable.insert(node);
+                continue;
+            }
             let module = loaded.waiting.remove(&name).expect("it was just read");
             places.insert(name.clone(), under_way.len());
             under_way.push(Loading {
@@ -449,9 +544,40 @@ impl Session {
         }
     }
 
+    /// Notes why a whole name doesn't lead to a module which can be used, unless it's
+    /// because of a problem which is noted already. If the problem isn't an error of
+    /// its own, `error_of` makes one of it.
+    fn note_name_problem(
+        &mut self,
+        name: &str,
+        problem: NameProblem,
+        loaded: &mut ProgramModules,
+        error_of: impl FnOnce(String) -> EvalError,
+    ) -> Result<(), EvalError> {
+        match problem {
+            NameProblem::Error(error) => return Err(error),
+            NameProblem::Unusable(why) | NameProblem::Private(why) => self.note(error_of(why))?,
+            NameProblem::Unreadable(why, name) => {
+                self.note(error_of(why))?;
+                loaded.unreadable.insert(name);
+            }
+            NameProblem::Unknown(why, name) => {
+                self.note(error_of(why))?;
+                loaded.unknown.insert(name);
+            }
+            NameProblem::Fileless(why) => {
+                self.note(error_of(why))?;
+                loaded.fileless.insert(name.to_string());
+            }
+            NameProblem::Noted => {}
+        }
+        Ok(())
+    }
+
     /// Checks that an import leads to a module, by a name which its importer, in the
     /// directory of the given name, may use. The modules which are being
-    /// loaded, the importer among them, are in `under_way`, by whole name.
+    /// loaded, the importer among them, are in `under_way`, by whole name. Returns
+    /// whether it does. If not, that is noted, by this or before.
     #[allow(clippy::too_many_arguments)]
     fn check_import(
         &mut self,
@@ -462,21 +588,30 @@ impl Session {
         under_way: &HashMap<String, usize>,
         loaded: &mut ProgramModules,
         texts: &dyn ModuleTexts,
-    ) -> Result<(), EvalError> {
+    ) -> Result<bool, EvalError> {
         let (scheme, _) = module_source(source).expect("the source is a module's");
+        if loaded.is_bad_export(name)
+            || (scheme == MODULE_SCHEME && loaded.is_in_fileless(directory))
+        {
+            return Ok(false);
+        }
         let base = loaded.base_of(scheme, directory);
-        let why = match self.find_module(name, base, loaded, texts) {
-            Ok(()) => return Ok(()),
-            Err(NameProblem::Error(error)) => return Err(error),
-            Err(NameProblem::Unusable(why)) => why,
+        let problem = match self.find_module(name, base, loaded, texts) {
+            Ok(()) => return Ok(true),
             // One which is being loaded could only make a cycle.
-            Err(NameProblem::Private(why)) if under_way.contains_key(name) => format!("{why}."),
+            Err(NameProblem::Private(why)) if under_way.contains_key(name) => {
+                NameProblem::Private(format!("{why}."))
+            }
             Err(NameProblem::Private(why)) => {
                 let hint = self.private_hint(name, directory, loaded, texts);
-                format!("{why}{hint}.")
+                NameProblem::Private(format!("{why}{hint}."))
             }
+            Err(problem) => problem,
         };
-        Err(cannot_import(source, Some(name), span, why))
+        self.note_name_problem(name, problem, loaded, |why| {
+            cannot_import(source, Some(name), span, why)
+        })?;
+        Ok(false)
     }
 
     /// Says how a module which is private can be imported from what is in the
@@ -495,13 +630,18 @@ impl Session {
         } else {
             name.strip_prefix(base).and_then(|r| r.strip_prefix('.'))
         };
-        match rest {
-            // If something else on the way isn't well-formed, that isn't to be
-            // reported in place of this.
-            Some(rest) if self.find_module(name, Some(base), loaded, texts).is_ok() => {
-                format!("; from here, use `{MODULE_SCHEME}:{rest}`")
-            }
-            _ => String::new(),
+        let Some(rest) = rest else {
+            return String::new();
+        };
+        // If something else on the way isn't well-formed, that isn't to be
+        // reported in place of this. Nor is it during a check, as nothing imports
+        // what is read only for this.
+        let on_problem = self.on_problem.take();
+        let found = self.find_module(name, Some(base), loaded, texts);
+        self.on_problem = on_problem;
+        match found {
+            Ok(()) => format!("; from here, use `{MODULE_SCHEME}:{rest}`"),
+            Err(_) => String::new(),
         }
     }
 
@@ -519,21 +659,24 @@ impl Session {
         for export in &program.module_exports {
             let last = export.name.as_ascii().expect("an identifier");
             let whole = joined(name, last);
-            let why = if is_file {
-                format!("`{}` {}", path_of(name), loaded.is_file(name))
+            let problem = if is_file {
+                let why = format!("`{}` {}", path_of(name), loaded.is_file(name));
+                NameProblem::Unusable(why)
             } else {
                 match self.find_module(&whole, Some(name), loaded, texts) {
                     Ok(()) => continue,
-                    Err(NameProblem::Error(error)) => return Err(error),
-                    Err(NameProblem::Unusable(why) | NameProblem::Private(why)) => why,
+                    Err(problem) => problem,
                 }
             };
             let span = attach_path(export.span.as_ref(), path)
                 .or_else(|| attach_path(program.span.as_ref(), path));
-            return Err(load_error(
-                span,
-                format!("Cannot export the module `{}`: {why}", path_of(&whole)),
-            ));
+            self.note_name_problem(&whole, problem, loaded, |why| {
+                load_error(
+                    span,
+                    format!("Cannot export the module `{}`: {why}", path_of(&whole)),
+                )
+            })?;
+            loaded.bad_exports.insert(whole);
         }
         let names = program.module_exports.iter().map(|e| e.name.clone());
         loaded
@@ -580,12 +723,20 @@ impl Session {
                 ));
             }
 
-            let found = loaded.look_up(texts, at).map_err(NameProblem::Unusable)?;
+            if loaded.unknown.contains(at) {
+                return Err(NameProblem::Noted);
+            }
+            let found = loaded.look_up(texts, at).map_err(|error| match error {
+                FindError::Unusable(why) => NameProblem::Unusable(why),
+                FindError::Unknown(why) => NameProblem::Unknown(why, at.to_string()),
+            })?;
             let is_module = found.path.is_some();
             if !is_module && is_last {
                 // This gives why.
-                let why = (found.reader)().err();
-                return Err(name_problem(why.expect("there is no module")));
+                return match (found.reader)().expect_err("there is no module") {
+                    ModuleTextError::Unavailable(why) => Err(NameProblem::Fileless(why)),
+                    ModuleTextError::Malformed(message) => Err(load_error(None, message).into()),
+                };
             }
             if !can_see_all {
                 let owner = (!outer.is_empty()).then(|| format!("`{}`", path_of(outer)));
@@ -626,26 +777,64 @@ impl Session {
         if loaded.module_exports.contains_key(name) {
             return Ok(());
         }
+        if loaded.unreadable.contains(name) {
+            return Err(NameProblem::Noted);
+        }
         let found = Rc::clone(&loaded.found[name]);
-        let text = (found.reader)().map_err(name_problem)?;
-        let path = found.path.as_ref().and_then(FlanString::to_utf8);
-        let path = path.expect("a file which was read has a path").to_string();
-        let module = self
-            .parse_module(path.clone(), text)
-            .map_err(NameProblem::Error)?;
-        self.check_module_exports(name, &module.program, Some(&path), loaded, texts)
-            .map_err(NameProblem::Error)?;
+        let parsed = match (found.reader)() {
+            Ok(text) => {
+                let path = found.path.as_ref().and_then(FlanString::to_utf8);
+                let path = path.expect("a file which was read has a path");
+                self.parse_module(path.to_string(), text)
+            }
+            Err(ModuleTextError::Unavailable(why)) => {
+                return Err(NameProblem::Unreadable(why, name.to_string()));
+            }
+            Err(ModuleTextError::Malformed(message)) => Err(load_error(None, message)),
+        };
+        let (module, unbound) = match parsed {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                self.note(error)?;
+                loaded.unreadable.insert(name.to_string());
+                return Err(NameProblem::Noted);
+            }
+        };
+        self.note_unbound(unbound, &module.path)?;
+        self.check_module_exports(name, &module.program, Some(&module.path), loaded, texts)?;
+        let exports = module.program.exports.iter().cloned().collect();
+        loaded.exports.insert(name.to_string(), exports);
         loaded.waiting.insert(name.to_string(), module);
         Ok(())
     }
 
-    /// Parses a module, or reads it from its AST, and checks that it names nothing
-    /// from outside itself but what it imports.
+    /// Notes each name which a module uses and nothing binds, given the path of its
+    /// file.
+    fn note_unbound(&mut self, unbound: Vec<UnboundName>, path: &str) -> Result<(), EvalError> {
+        for UnboundName { name, span, error } in unbound {
+            let error = if self.grants_scope.contains_key(&name) {
+                load_error(
+                    attach_path(span.as_ref(), Some(path)),
+                    format!(
+                        "Unbound variable: `{}`; a module is granted nothing.",
+                        reference_text_of(&name)
+                    ),
+                )
+            } else {
+                error.into()
+            };
+            self.note(error)?;
+        }
+        Ok(())
+    }
+
+    /// Parses a module, or reads it from its AST. Gives it with the names which it
+    /// uses and nothing binds.
     fn parse_module(
         &mut self,
         file_path: String,
         module: ModuleText,
-    ) -> Result<ParsedModule, EvalError> {
+    ) -> Result<(ParsedModule, Vec<UnboundName>), EvalError> {
         let path = file_path.as_str();
         let ModuleText { text, form } = module;
         // The session keeps the text, to locate an error in. For an AST, there's
@@ -664,14 +853,9 @@ impl Session {
                 let scope = &self.universal_prelude_scope;
                 let surface = parse_program(&text, Some(path), ParseMode::Module, scope, &empty)?;
                 let lowered = lower_repl_program(&surface, &[]);
-                check_core_syntax(
-                    &lowered.program,
-                    &text,
-                    Some(path),
-                    CoreCheckOptions::default(),
-                    &[],
-                )?;
                 let check = UnboundCheck::of(&lowered.program, scope, &empty, &empty);
+                let options = CoreCheckOptions::default();
+                self.check_syntax(&lowered.program, &text, Some(path), options)?;
                 (lowered.program, lowered.top_block_depth, check)
             }
             ModuleForm::FlanAst => {
@@ -685,28 +869,14 @@ impl Session {
                 (program, 0, check)
             }
         };
-        if let Some(unbound) = check.unbound {
-            let span = attach_path(unbound.span.as_ref(), Some(path));
-            return Err(if self.grants_scope.contains_key(&unbound.name) {
-                load_error(
-                    span,
-                    format!(
-                        "Unbound variable: `{}`; a module is granted nothing.",
-                        reference_text_of(&unbound.name)
-                    ),
-                )
-            } else {
-                EvalError::Parse(unbound.error)
-            });
-        }
-
-        Ok(ParsedModule {
+        let parsed = ParsedModule {
             path: file_path,
             program,
             top_block_depth,
             source_entry,
-            pending_guard: check.mutable_guard,
-        })
+            pending_guards: check.mutable_guards,
+        };
+        Ok((parsed, check.unbound))
     }
 
     /// Checks what a module imports, once each module that it imports from is
@@ -723,19 +893,17 @@ impl Session {
             mut program,
             top_block_depth,
             source_entry,
-            pending_guard,
+            pending_guards,
         } = module;
         let imports = self.resolve_imports(&program, Some(&path), None, directory, loaded)?;
-        if let Some(error) = pending_guard {
-            return Err(EvalError::Parse(error));
+        for error in pending_guards {
+            self.note(error.into())?;
         }
 
-        let exports: HashSet<FlanStringAtom> = program.exports.iter().cloned().collect();
         with_exports_record(&mut program);
         // It's loaded, so nothing is located by the path of its file any more.
         self.module_sources.remove(&path);
         let source_entry = self.name_to_run(&mut program, &path_of(&name), &source_entry);
-        loaded.exports.insert(name.clone(), exports);
         loaded.modules.push(LoadedModule {
             name,
             program,
@@ -847,7 +1015,7 @@ mod tests {
     use flan_ast::{ModuleForm, Project};
     use flan_util::FlanString;
 
-    use super::{ModuleFound, ModuleText, ModuleTextError, ModuleTexts, ProjectHost};
+    use super::{FindError, ModuleFound, ModuleText, ModuleTextError, ModuleTexts, ProjectHost};
     use crate::session::Session;
 
     /// Texts of modules, by name, which are not in files. A name which others
@@ -856,13 +1024,17 @@ mod tests {
     struct Texts(HashMap<String, String>, Rc<RefCell<Vec<String>>>);
 
     impl ModuleTexts for Texts {
-        fn find(&self, name: &str) -> Result<ModuleFound, String> {
+        fn find(&self, name: &str) -> Result<ModuleFound, FindError> {
             self.1.borrow_mut().push(name.to_string());
             let below = format!("{name}.");
             let is_directory = self.0.keys().any(|other| other.starts_with(&below));
             let text = self.0.get(name).cloned();
+            if text.as_deref() == Some("unknown") {
+                return Err(FindError::Unknown(format!("`({name})`: Cannot look.")));
+            }
             if text.is_none() && !is_directory {
-                return Err(format!("there is no `({name})`."));
+                let why = format!("there is no `({name})`.");
+                return Err(FindError::Unusable(why));
             }
             Ok(ModuleFound {
                 is_directory,
@@ -1106,6 +1278,174 @@ mod tests {
                 ("unreadable", "unreadable"),
             ];
             assert_eq!(run(&texts, program), message, "{text}");
+        }
+    }
+
+    /// Checks a program with modules, and gives the report of each problem.
+    fn check(texts: &[(&str, &str)], program: &str) -> Vec<String> {
+        let texts: HashMap<String, String> = texts
+            .iter()
+            .map(|&(name, text)| (name.to_string(), text.to_string()))
+            .collect();
+        let sink = || Box::new(std::io::sink());
+        let mut session = Session::with_streams(sink(), false, None, sink(), false, None);
+        session.set_project_host(Rc::new(Texts(texts, Rc::default())));
+        let reports: Rc<RefCell<Vec<String>>> = Rc::default();
+        let noted = Rc::clone(&reports);
+        let source = program.to_string();
+        let count = session.check(
+            program,
+            Some("p"),
+            flan_parse::ParseMode::Program,
+            Box::new(move |session, error| {
+                let report = session.format_error(error, Some(&source), Some("p"));
+                noted.borrow_mut().push(report);
+            }),
+        );
+        let reports = reports.borrow().clone();
+        assert_eq!(count, reports.len());
+        reports
+    }
+
+    #[test]
+    fn checks_a_program_and_evaluates_nothing() {
+        let texts = [("a", "export const x = [][@a]")];
+        let none: Vec<String> = Vec::new();
+        assert_eq!(check(&texts, "import { x } from module:a\n=> x"), none);
+    }
+
+    #[test]
+    fn reports_every_problem_and_none_which_follows_from_another() {
+        /// The modules, the program, and the reports.
+        type Case<'a> = (Vec<(&'a str, &'a str)>, &'a str, Vec<&'a str>);
+        let cases: [Case<'_>; 11] = [
+            // An export for which that can't be told is one which isn't there.
+            (
+                vec![
+                    ("m", "export module n\nexport const b = 1"),
+                    ("m.n", "unknown"),
+                ],
+                "import { a } from module:m.n\nimport { b } from module:m\nimport { c } from project:m.n\n=> [a, b, c]",
+                vec![
+                    "p:1:1-28: Cannot import from `module:m.n` (`project:m.n`): `(m.n)`: Cannot look.",
+                ],
+            ),
+            // A module in a directory which isn't one has a `module:` which is known.
+            (
+                vec![
+                    ("d.m", "import { z } from module:zork\nexport const y = z"),
+                    ("d.m.o", ""),
+                ],
+                "import d from module:d\nimport { y } from module:d.m\n=> [d.x, y]",
+                vec![
+                    "p:1:1-22: Cannot import from `module:d` (`project:d`): the test has none.",
+                    "(d.m):1:1-29: Cannot import from `module:zork` (`project:d.m.zork`): there is no `(d.m.zork)`.",
+                ],
+            ),
+            // What can't be told of a name is reported once.
+            (
+                vec![("a", "unknown")],
+                "import { x } from module:a\nimport { y } from this:a.b\nimport { z } from project:a\n=> [x, y, z]",
+                vec!["p:1:1-26: Cannot import from `module:a` (`project:a`): `(a)`: Cannot look."],
+            ),
+            // It isn't known where `module:` begins in a directory which is meant as a module.
+            (
+                vec![
+                    (
+                        "a.b",
+                        "import { x } from module:no\nimport { y } from this:nor\nexport const z = [x, y]",
+                    ),
+                    ("a.c.d", "import { x } from module:no\nexport const w = x"),
+                ],
+                "import n from module:a\nimport { z } from module:a.b\nimport { w } from this:a.c.d\n=> [n.x, z, w]",
+                vec![
+                    "p:1:1-22: Cannot import from `module:a` (`project:a`): the test has none.",
+                    "(a.b):2:1-26: Cannot import from `this:nor` (`project:a.nor`): there is no `(a.nor)`.",
+                ],
+            ),
+            // Each name which an import or a namespace lacks is reported.
+            (
+                vec![("a", "export const x = 1")],
+                "import { x, y, z } from module:a\nimport n from module:a\n=> [x, y, z, n.y, n.x, n.w]",
+                vec![
+                    "p:1:1-32: Cannot import `y` from `module:a`: it has no `y`.",
+                    "p:1:1-32: Cannot import `z` from `module:a`: it has no `z`.",
+                    "p:3:14-16: Cannot import `n.y`: `module:a` has no `y`.",
+                    "p:3:24-26: Cannot import `n.w`: `module:a` has no `w`.",
+                ],
+            ),
+            // A module which can't be read has one report, whatever imports from it.
+            (
+                vec![
+                    ("a", "unreadable"),
+                    ("b", "import { x } from module:a\nexport const z = x"),
+                ],
+                "import { x } from module:a\nimport { y } from this:a\nimport { z } from module:b\n=> [x, y, z]",
+                vec![
+                    "p:1:1-26: Cannot import from `module:a` (`project:a`): `(unreadable)`: Cannot read: EIO.",
+                ],
+            ),
+            // So does one which can't be parsed, and is on the way to others.
+            (
+                vec![
+                    ("a", "= 1"),
+                    ("a.b", "export const x = 1"),
+                    ("a.c", "export const y = 1"),
+                ],
+                "export module a\nimport { x } from project:a.b\nimport { y } from project:a.c\n=> [x, y]",
+                vec!["(a):1:1: Unexpected token `=`; expected an expression."],
+            ),
+            // One with other problems is checked whole, and what's imported from it is too.
+            (
+                vec![
+                    (
+                        "a",
+                        "import { y, z } from module:b\nexport const x = [y, z, nope]\nbreak",
+                    ),
+                    ("a.b", "export const y = 1"),
+                ],
+                "import { x, no } from module:a\n=> [x, no]",
+                vec![
+                    "(a):3:1: Cannot use `break` outside a loop.",
+                    "(a):2:25-28: Unbound variable: `nope`.",
+                    "(a):1:1-29: Cannot import `z` from `module:b`: it has no `z`.",
+                    "p:1:1-30: Cannot import `no` from `module:a`: it has no `no`.",
+                ],
+            ),
+            // One which is exported, and isn't there, is reported there.
+            (
+                vec![],
+                "export module a\nimport { x } from project:a\nimport { y } from module:a.b\n=> [x, y]",
+                vec!["p:1:1-15: Cannot export the module `project:a`: there is no `(a)`."],
+            ),
+            // Nothing is reported of one which is read just for a hint.
+            (
+                vec![
+                    ("a", "export module b"),
+                    ("a.b", "export module c\nnope\nbreak"),
+                    ("a.b.c", "export const x = 1"),
+                ],
+                "import { x } from project:a.b.c\n=> x",
+                vec![
+                    "p:1:1-31: Cannot import from `project:a.b.c`: the project file does not export the module `a`.",
+                ],
+            ),
+            // The names of a cycle's modules are known.
+            (
+                vec![(
+                    "a",
+                    "import { x: y, z } from module:a\nexport const x = [y, z]",
+                )],
+                "import { x } from module:a\n=> x",
+                vec![
+                    "(a):1:1-32: Cannot import from `module:a` (`project:a`): that makes a cycle of imports, in which `project:a` imports `project:a`.",
+                    "(a):1:1-32: Cannot import `z` from `module:a`: it has no `z`.",
+                ],
+            ),
+        ];
+        for (texts, program, expected) in cases {
+            assert_eq!(check(&texts, program), expected, "{program}");
+            assert_eq!(run(&texts, program), expected[0], "{program}");
         }
     }
 

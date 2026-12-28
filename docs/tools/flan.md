@@ -15,6 +15,7 @@ command.
 flan [<i>option</i> ...]
 flan [<i>option</i> ...] [--] <i>program-path</i> [<i>arg</i> ...]
 flan [<i>option</i> ...] --eval [--] <i>program</i> [<i>arg</i> ...]
+flan [<i>option</i> ...] --check [--] <i>program-path</i>
 flan --help
 flan --version
 </pre>
@@ -23,6 +24,9 @@ Options:
 
 * `--eval`: take _program_ as the program's text, in place of a path, and
   print the program's value, if it has one (see [below](#running)).
+* `--check`: load the program and all of its modules, and report everything
+  found to be wrong with them, instead of running it (see
+  [below](#checking-a-program)).
 * `--debug-ast`, `--debug-ast=docs`: write the program's AST instead of
   running it, with `=docs` keeping its doc comments' text (see
   [below](#writing-the-ast)).
@@ -250,14 +254,92 @@ $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, args,
 Before running, `flan` checks that every variable the program uses is bound;
 one that is not is an error, located at the variable's first use.
 
+## Checking a program
+
+With `--check`, `flan` does everything that it does before a program runs, and
+then stops: it reads the program, and finds, parses, and checks [all of its
+modules](../flan/imports.md#how-modules-are-loaded). It evaluates nothing. If
+nothing is wrong, it prints nothing, and exits with status 0. That is exactly
+when a run would begin to evaluate the program or its modules.
+
+If anything is wrong, `flan` writes a report of each problem to stderr, and
+exits with status 1. A run stops at the first problem. `--check` goes on past
+each one, so that more than one can be fixed at a time. Each report is what a
+run would write if that were the only problem. They are in the order in which a
+run looks for them, so the first is the one which a run reports.
+
+```console
+$ printf 'const a = 1\nconst b = first(second)\nb.c(first)\n' > wrong.flan
+$ flan wrong.flan
+wrong.flan:1:1: Unused variable `a`: use it, or mark it `unused`.
+$ flan --check wrong.flan
+wrong.flan:1:1: Unused variable `a`: use it, or mark it `unused`.
+wrong.flan:2:11-15: Unbound variable: `first`.
+wrong.flan:2:17-22: Unbound variable: `second`.
+```
+
+A mistake is reported once, and what follows from it is not. In particular:
+
+* A name which nothing binds is reported at its first use in each file. A use
+  which is already reported, as one in the name's own declaration is, does not
+  count.
+* A module which cannot be read or parsed has that one report, however many
+  files import from it. Whether it exports what they import can't be told, so
+  nothing is reported about that.
+* A module which is exported, and is not there, is reported at the [`export
+  module`](../flan/imports.md#exporting-a-module), and not at the imports from
+  it which `flan` looks at after that. An import from it can be looked at before
+  the file with the `export module` is read, and is then reported too.
+* Any other import from a module which is not there, or which the importing file
+  can't name, is reported wherever it is. But if a directory is reported because
+  it has no file of its own name, then nothing more is reported of the imports
+  by `module:` in it, since it can't be told where those begin. If the system
+  can't tell what is in a directory, only one import from it is reported.
+* Where two of the checks of a file's text find something wrong at the same
+  place, only the first is reported.
+
+Some problems keep others from being found until they are fixed:
+
+* A syntax error ends the check of its file, unless it is one of those which are
+  looked for once the whole file has been parsed: an [unreachable
+  statement](../flan/blocks.md#unreachable-statements), a `break` or a
+  `continue` with no loop, a result which cannot be used, a `void` where a value
+  is required (other than in an array, a record, a spread, or a `quant`), a name
+  used in its own declaration, a binding which is not used, or a broken rule of
+  a [class](../flan/classes.md) (other than a second `constructor`). So a name
+  which is declared twice, for example, ends the check.
+* A file which has an [AST](#running-an-ast) has one report for what is wrong
+  with it as an AST.
+* Of the rules about which variables a class's
+  [constructor](../flan/classes.md#the-constructor) assigns and uses, just the
+  first which it breaks is reported. The same goes for the class's [static
+  block](../flan/classes.md#static-block).
+* If the declarations of a class's instance variables do not go with the
+  arguments of its constructor, as when an initializer uses the name of one, the
+  other rules of that class are not checked.
+* A [guard](../flan/guards.md#where-a-guard-is-written) which is a `let` is not
+  reported if it is inside a class which breaks a rule, since the guard might be
+  meant for one of the class's members.
+
+Only what the program would load is checked. In a
+[project](#the-files-of-a-project), that is the project file, the modules which
+it imports from, those which they import from, and so on. A file which no import
+leads to is not looked at, so nothing which is wrong with it is reported. A
+module's file does not state which project it is in, so to check a module, check
+a program which imports from it.
+
+`--check` needs a program in a file, or in the directory of a project. It is a
+usage error with `--eval`, with `--debug-ast`, and for a program read from
+stdin. Any arguments after the program are ignored.
+
 ## Interactive session
 
 Running `flan` with no program argument when stdin is a terminal starts an
 interactive session in one vat, printing a one-line banner and prompting with
-`> `. `--tty` applies to the session. `--eval` and `--debug-ast` require a
-program, so with either and none, `flan` starts no session: that is a usage
-error, whether or not stdin is a terminal, and so is giving no program at all
-when stdin is not a terminal (see [errors and exit
+`> `. `--tty` applies to the session. `--eval`, `--debug-ast`, and `--check`
+require a program, so with any of those and no program, `flan` starts no
+session: that is a usage error, whether or not stdin is a terminal, and so is
+giving no program at all when stdin is not a terminal (see [errors and exit
 status](#errors-and-exit-status)).
 
 ```
@@ -616,14 +698,15 @@ these explicit departures:
 The exit status is `0` when the program runs to its end (or an interactive
 session ends normally); `1` when the program cannot be read or does not parse
 (or, given as an AST, is not one), has a [module](#the-files-of-a-project) which
-does not load, uses a variable that is not bound, or fails
-at run time, a write of its output which fails included, or when an interactive
-session [ends because a standard stream is
-closed](#printing-errors-and-leaving); `2` for a usage error (an unknown or
-malformed option, or no program where one is required), or `1` if its message
-cannot be written, as for any write which fails; `141` when a write finds that
-the reader of stdout or stderr has gone away, which ends the run at once,
-whatever status it was to end with (see [writes which
+does not load, uses a variable that is not bound, or fails at run time, a write
+of its output which fails included, when [`--check`](#checking-a-program) finds
+anything wrong, or when an interactive session [ends because a standard stream
+is closed](#printing-errors-and-leaving); `2` for a usage error (an unknown or
+malformed option, options which cannot be combined, or no program where one is
+required), or `1` if its message cannot be written, as for any write which
+fails; `141` when a write finds that the reader of stdout or stderr has gone
+away, which ends the run at once, whatever status it was to end with (see
+[writes which
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
 and whatever the program or session gives
 <code>intrinsics.exit.break(<i>status</i>)</code>, which ends it early (0 to
@@ -650,7 +733,8 @@ Try `flan --help`.
 With no program, the message names what requires one, and is the same whether
 or not stdin is a terminal: ``flan: `--eval` needs a program.`` with `--eval`
 (and with `--debug-ast` too), ``flan: `--debug-ast` needs a program.`` with
-`--debug-ast` alone, and with neither, where stdin is not a terminal,
+`--debug-ast` alone, ``flan: `--check` needs a program.`` with `--check`, and
+with none of them, where stdin is not a terminal,
 ``flan: Missing program path (use `flan -` to read a program from stdin).``
 
 ```console
@@ -788,7 +872,8 @@ errors, and the page on [terminal output](./terminal-output.md) specifies it
 for both. In `flan`, it applies to what the program prints to `stdout` and
 `stderr` without saying how, to the value which `--eval` prints, to each value
 which an [interactive session](#interactive-session) prints, and to the AST
-which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages are plain.
+which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages, with
+[`--check`](#checking-a-program) too, are plain.
 
 ## References
 

@@ -128,23 +128,40 @@ export class IgnoredResults {
   static #USED_ENTRY = Object.freeze({ discarded: false });
 
   /**
-   * Finds the first stated result in a tree (a program's, an expression's, or
-   * any node's) which is not used, depth first in each node's field order, as
-   * the class header describes them.
+   * Finds the stated results in a tree (a program's, an expression's, or any
+   * node's) which are not used, depth first in each node's field order, as the
+   * class header describes them.
    *
    * @param {FlanNode} node The root.
-   * @returns {?IgnoredResult} The first, or `null` if there is none.
+   * @returns {Array<IgnoredResult>} All of them, in order.
    */
-  static firstOf(node) {
+  static allOf(node) {
     if (typeof node?.kind !== 'string') {
       throw FlanArgError.mustBe('node', 'a node of a parsed program');
     }
 
     // Find, making nothing for an error's sake; then, only if there is a
     // finding, walk again explaining it (its construct, wording, and path).
-    return (IgnoredResults.#visit(node, null, null, null, null) === null)
-      ? null
-      : IgnoredResults.#visit(node, null, [], null, null);
+    if (IgnoredResults.#visit(node, null, null, null, null, null) === null) {
+      return [];
+    }
+
+    /** @type {Array<IgnoredResult>} */
+    const found = [];
+
+    IgnoredResults.#visit(node, null, [], found, null, null);
+
+    return found;
+  }
+
+  /**
+   * Finds the first of what {@link #allOf} does.
+   *
+   * @param {FlanNode} node The root.
+   * @returns {?IgnoredResult} The first, or `null` if there is none.
+   */
+  static firstOf(node) {
+    return IgnoredResults.allOf(node)[0] ?? null;
   }
 
   /**
@@ -274,14 +291,17 @@ export class IgnoredResults {
    * @param {Discard} discard How their values are discarded.
    * @param {?Array<string|number>} path The list's path, when explaining;
    *   `null` when only finding.
+   * @param {?Array<IgnoredResult>} results What to add each one found to, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The scope.
    * @param {?FlanSpan} span The nearest span around.
-   * @returns {?IgnoredResult} The first found, or `null`.
+   * @returns {?IgnoredResult} When only finding, the first found; or else
+   *   `null`.
    */
-  static #visitAll(nodes, discard, path, scope, span) {
+  static #visitAll(nodes, discard, path, results, scope, span) {
     for (let i = 0; i < nodes.length; i++) {
       const found = IgnoredResults.#visit(nodes[i], discard,
-        AstWalk.step(path, i), scope, span);
+        AstWalk.step(path, i), results, scope, span);
 
       if (found !== null) {
         return found;
@@ -292,32 +312,37 @@ export class IgnoredResults {
   }
 
   /**
-   * Visits a node: finds the first stated result in it which is not used. When
-   * only finding (`path` is `null`), nothing is made for an error's sake: a
-   * discarding is the shared {@link #DISCARDED}, and a finding is
-   * {@link #FOUND}; when explaining (`path` is the node's path), the same walk
-   * gives the finding in full.
+   * Visits a node: finds the stated results in it which are not used. When only
+   * finding (`path` is `null`), this stops at the first, and nothing is made
+   * for an error's sake: a discarding is the shared {@link #DISCARDED}, and a
+   * finding is {@link #FOUND}. When explaining (`path` is the node's path), the
+   * same walk goes on to the end, and adds each finding to the `results`, in
+   * full.
    *
    * @param {FlanNode} node The node.
    * @param {Discard} discard Whether its value is discarded, and by what.
    * @param {?Array<string|number>} path Its path from the root, when
    *   explaining; `null` when only finding.
+   * @param {?Array<IgnoredResult>} results What to add each one found to, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} outerSpan The nearest span around it.
-   * @returns {?IgnoredResult} The first found, or `null`.
+   * @returns {?IgnoredResult} When only finding, the first found; or else
+   *   `null`.
    */
-  static #visit(node, discard, path, scope, outerSpan) {
+  static #visit(node, discard, path, results, scope, outerSpan) {
     const span  = node.span ?? outerSpan;
     const visit = (/** @type {FlanNode} */ n, /** @type {Discard} */ d,
         /** @type {?Scope} */ s, /** @type {string|number} */ a,
         /** @type {string|number|undefined} */ b = undefined,
         /** @type {string|number|undefined} */ c = undefined) =>
-      IgnoredResults.#visit(n, d, AstWalk.step(path, a, b, c), s,
+      IgnoredResults.#visit(n, d, AstWalk.step(path, a, b, c), results, s,
         span);
 
     switch (node.kind) {
       case 'block': {
-        return IgnoredResults.#visitBlock(node, discard, path, scope, span);
+        return IgnoredResults.#visitBlock(node, discard, path, results, scope,
+          span);
       }
 
       case 'call': {
@@ -325,7 +350,7 @@ export class IgnoredResults {
         const { args } = node;
 
         return IgnoredResults.#breakIn(node,
-          (args === null) || (args.length !== 0), path, scope, span)
+          (args === null) || (args.length !== 0), path, results, scope, span)
           ?? visit(node.target, null, scope, 'target')
           ?? visit(node.message, null, scope, 'message');
       }
@@ -334,7 +359,7 @@ export class IgnoredResults {
         const found = node.argsAreLiterals
           ? null
           : IgnoredResults.#visitAll(node.args, null,
-            AstWalk.step(path, 'args'), scope, span);
+            AstWalk.step(path, 'args'), results, scope, span);
 
         if (found !== null) {
           return found;
@@ -386,22 +411,24 @@ export class IgnoredResults {
         }
 
         return IgnoredResults.#visitFunction(node.instanceConstructor,
-          AstWalk.step(path, 'instanceConstructor'), inner, span, false)
+          AstWalk.step(path, 'instanceConstructor'), results, inner, span,
+          false)
           ?? IgnoredResults.#visitAll(node.instanceMethods, null,
-            AstWalk.step(path, 'instanceMethods'), inner, span)
+            AstWalk.step(path, 'instanceMethods'), results, inner, span)
           ?? IgnoredResults.#visitAll(node.instanceFuncs, null,
-            AstWalk.step(path, 'instanceFuncs'), inner, span)
+            AstWalk.step(path, 'instanceFuncs'), results, inner, span)
           ?? IgnoredResults.#visitFunction(node.staticConstructor,
-            AstWalk.step(path, 'staticConstructor'), inner, span, false)
+            AstWalk.step(path, 'staticConstructor'), results, inner, span,
+            false)
           ?? IgnoredResults.#visitAll(node.staticMethods, null,
-            AstWalk.step(path, 'staticMethods'), inner, span)
+            AstWalk.step(path, 'staticMethods'), results, inner, span)
           ?? IgnoredResults.#visitAll(node.staticFuncs, null,
-            AstWalk.step(path, 'staticFuncs'), inner, span);
+            AstWalk.step(path, 'staticFuncs'), results, inner, span);
       }
 
       case 'function': {
-        return IgnoredResults.#visitFunction(node, path, scope, outerSpan,
-          true);
+        return IgnoredResults.#visitFunction(node, path, results, scope,
+          outerSpan, true);
       }
 
       case 'if': {
@@ -490,7 +517,7 @@ export class IgnoredResults {
 
       case 'voidWrangler': {
         return IgnoredResults.#visitAll(node.operands, null,
-          AstWalk.step(path, 'operands'), scope, span);
+          AstWalk.step(path, 'operands'), results, scope, span);
       }
 
       case 'import':
@@ -517,11 +544,14 @@ export class IgnoredResults {
    * @param {boolean} hasValue Whether it passes a value.
    * @param {?Array<string|number>} path Its path from the root, when
    *   explaining; `null` when only finding.
+   * @param {?Array<IgnoredResult>} results What to add each one found to, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} span Its span, or the nearest around it.
-   * @returns {?IgnoredResult} The finding, or `null`.
+   * @returns {?IgnoredResult} When only finding, the finding, if it is one; or
+   *   else `null`.
    */
-  static #breakIn(node, hasValue, path, scope, span) {
+  static #breakIn(node, hasValue, path, results, scope, span) {
     const { target } = node;
 
     if (!hasValue || (node.name !== Block.BREAK_METHOD)
@@ -539,14 +569,16 @@ export class IgnoredResults {
 
     const naming = IgnoredResults.#namingOf(target.name);
 
-    return Object.freeze({
+    results?.push(Object.freeze({
       kind:           'break',
       construct:      naming.construct,
       name:           naming.name,
       lastInFunction: false,
       path:           Object.freeze(path),
       span
-    });
+    }));
+
+    return null;
   }
 
   /**
@@ -558,12 +590,16 @@ export class IgnoredResults {
    * @param {Discard} discard Whether its value is discarded, and by what.
    * @param {?Array<string|number>} path Its path from the root, when
    *   explaining; `null` when only finding.
+   * @param {?Array<IgnoredResult>} results What to add each one found to, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} span Its span, or the nearest around it.
    * @param {boolean} [isFunctionBody] Whether it is a function's body.
-   * @returns {?IgnoredResult} The first found, or `null`.
+   * @returns {?IgnoredResult} When only finding, the first found; or else
+   *   `null`.
    */
-  static #visitBlock(node, discard, path, scope, span, isFunctionBody = false) {
+  static #visitBlock(node, discard, path, results, scope, span,
+      isFunctionBody = false) {
     const { breakerName, funcs, result, statements, vars } = node;
 
     if ((discard !== null) && (result !== null)) {
@@ -586,14 +622,14 @@ export class IgnoredResults {
         resultPath.push('result');
       }
 
-      return Object.freeze({
+      results?.push(Object.freeze({
         kind:           'result',
         construct:      named.construct,
         name:           named.name,
         lastInFunction: discard.lastInFunction,
         path:           Object.freeze(resultPath),
         span:           at.span ?? result.span ?? span
-      });
+      }));
     }
 
     let inner = scope;
@@ -618,9 +654,9 @@ export class IgnoredResults {
     }
 
     const found = IgnoredResults.#visitAll(vars, null,
-      AstWalk.step(path, 'vars'), inner, span)
+      AstWalk.step(path, 'vars'), results, inner, span)
       ?? IgnoredResults.#visitAll(funcs, null,
-        AstWalk.step(path, 'funcs'), inner, span);
+        AstWalk.step(path, 'funcs'), results, inner, span);
 
     if (found !== null) {
       return found;
@@ -648,8 +684,9 @@ export class IgnoredResults {
       const stFound = (stDiscard?.lastInFunction
           && (statement.kind === 'block') && (statement.breakerName === null))
         ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (statement),
-          stDiscard, stPath, inner, statement.span ?? span, true)
-        : IgnoredResults.#visit(statement, stDiscard, stPath, inner, span);
+          stDiscard, stPath, results, inner, statement.span ?? span, true)
+        : IgnoredResults.#visit(statement, stDiscard, stPath, results, inner,
+          span);
 
       if (stFound !== null) {
         return stFound;
@@ -659,7 +696,7 @@ export class IgnoredResults {
     return (result === null)
       ? null
       : IgnoredResults.#visit(result, null,
-        AstWalk.step(path, 'result'), inner, span);
+        AstWalk.step(path, 'result'), results, inner, span);
   }
 
   /**
@@ -668,13 +705,16 @@ export class IgnoredResults {
    * @param {FlanFunction} node The function.
    * @param {?Array<string|number>} path Its path from the root, when
    *   explaining; `null` when only finding.
+   * @param {?Array<IgnoredResult>} results What to add each one found to, when
+   *   explaining; `null` when only finding.
    * @param {?Scope} scope The names in scope around it.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} givesValue Whether it may give a value, as a class's
    *   constructor and static constructor may not.
-   * @returns {?IgnoredResult} The first found, or `null`.
+   * @returns {?IgnoredResult} When only finding, the first found; or else
+   *   `null`.
    */
-  static #visitFunction(node, path, scope, outerSpan, givesValue) {
+  static #visitFunction(node, path, results, scope, outerSpan, givesValue) {
     const exprPath = AstWalk.step(path, 'expr');
     const span     = node.span ?? outerSpan;
     // The declared arguments and the function's own name hide breakers of
@@ -695,8 +735,8 @@ export class IgnoredResults {
 
     return (expr.kind === 'block')
       ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
-        exprPath, inner, expr.span ?? span, givesValue)
-      : IgnoredResults.#visit(expr, null, exprPath, inner, span);
+        exprPath, results, inner, expr.span ?? span, givesValue)
+      : IgnoredResults.#visit(expr, null, exprPath, results, inner, span);
   }
 
   /**

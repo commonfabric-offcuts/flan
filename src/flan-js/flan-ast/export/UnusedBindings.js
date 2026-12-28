@@ -499,8 +499,11 @@ export class UnusedBindings {
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} argsCount Whether its declared arguments are bindings
    *   which count (not a top-level program's, which its run binds).
+   * @param {?Binding} [helper] Its binding, if it is a helper function, in
+   *   whose code a reference to it does not count as a use of it; or `null`
+   *   (the default). Its guards are not in its code.
    */
-  #walkFunction(node, path, outerSpan, argsCount) {
+  #walkFunction(node, path, outerSpan, argsCount, helper = null) {
     const span = node.span ?? outerSpan;
 
     // Each argument's guard and the result guard resolve in the scope around
@@ -516,6 +519,20 @@ export class UnusedBindings {
       this.#walk(node.resultGuard, [...path, 'resultGuard'], span);
     }
 
+    this.#walkOwnCode(helper, () => {
+      this.#walkFunctionCode(node, path, span, argsCount);
+    });
+  }
+
+  /**
+   * Helps {@link #walkFunction}: walks a function's code.
+   *
+   * @param {*} node The function.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} span Its span, or the nearest around.
+   * @param {boolean} argsCount As in {@link #walkFunction}.
+   */
+  #walkFunctionCode(node, path, span, argsCount) {
     this.#scopes.push(new Map());
 
     if (node.bindsOwnName) {
@@ -625,9 +642,8 @@ export class UnusedBindings {
       const isHelper = (field === 'instanceFuncs') || (field === 'staticFuncs');
 
       for (const [i, f] of node[field].entries()) {
-        this.#walkOwnCode(isHelper ? this.#lookup(f.name) : null, () => {
-          this.#walkFunction(f, [...path, field, i], span, true);
-        });
+        this.#walkFunction(f, [...path, field, i], span, true,
+          isHelper ? this.#lookup(f.name) : null);
       }
     }
 
@@ -690,25 +706,20 @@ export class UnusedBindings {
   }
 
   /**
-   * Gets the first binding found which breaks the rule, in the order the
-   * walk declared them.
+   * Gets the bindings found which break the rule, in the order the walk
+   * declared them.
    *
-   * @returns {?UnusedBinding} The binding, or `null` if there is none.
+   * @returns {Array<UnusedBinding>} The bindings.
    */
-  #firstFound() {
-    for (const b of this.#bindings) {
-      if (b.used === b.marked) {
-        return Object.freeze({
-          kind: b.marked ? 'markedUsed' : 'unused',
-          what: b.what,
-          name: b.name,
-          path: Object.freeze([...b.path]),
-          span: b.span
-        });
-      }
-    }
-
-    return null;
+  #allFound() {
+    return this.#bindings.filter((b) => (b.used === b.marked)).map((b) =>
+      Object.freeze({
+        kind: b.marked ? 'markedUsed' : 'unused',
+        what: b.what,
+        name: b.name,
+        path: Object.freeze([...b.path]),
+        span: b.span
+      }));
   }
 
   //
@@ -722,16 +733,16 @@ export class UnusedBindings {
   static #MAIN = 'main';
 
   /**
-   * Finds the first binding in a tree (a program's, or any node's) which
-   * breaks the rule, as the class header describes it.
+   * Finds the bindings in a tree (a program's, or any node's) which break the
+   * rule, as the class header describes it.
    *
    * @param {FlanNode} node The root.
    * @param {{ allowUnusedTopBlocks?: ?Readonly<Set<Block>>,
    *   allowUnusedImports?: boolean }} [options] Options for REPL entries whose
    *   top-level definitions or imports persist to later entries.
-   * @returns {?UnusedBinding} The first, or `null` if there is none.
+   * @returns {Array<UnusedBinding>} All of them, in order.
    */
-  static firstOf(node, options = {}) {
+  static allOf(node, options = {}) {
     if (typeof node?.kind !== 'string') {
       throw FlanArgError.mustBe('node', 'a node of a parsed program');
     }
@@ -745,7 +756,19 @@ export class UnusedBindings {
     walker.#scopes.push(new Map());
     walker.#walk(node, [], null);
 
-    return walker.#firstFound();
+    return walker.#allFound();
+  }
+
+  /**
+   * Finds the first of what {@link #allOf} does.
+   *
+   * @param {FlanNode} node The root.
+   * @param {{ allowUnusedTopBlocks?: ?Readonly<Set<Block>>,
+   *   allowUnusedImports?: boolean }} [options] As in {@link #allOf}.
+   * @returns {?UnusedBinding} The first, or `null` if there is none.
+   */
+  static firstOf(node, options = {}) {
+    return UnusedBindings.allOf(node, options)[0] ?? null;
   }
 
   /**

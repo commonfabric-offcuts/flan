@@ -285,8 +285,8 @@ order, each depending only on those before it:
   the program what it is granted, and runs it, and `RunOutput` has the rules for
   what is written to stdout, stderr, and the result file.
 * `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `FlanCmd`, run by
-  `bin/flan.js`, which runs a Flan program once with its arguments (or writes
-  its AST, `--debug-ast`).
+  `bin/flan.js`, which runs a Flan program once with its arguments (or checks
+  it, `--check`, or writes its AST, `--debug-ast`).
 
 Each package's `test/` holds its unit tests,
 <code><i>Subject</i>.test.js</code>, Jest-style; `flan/test/` holds the

@@ -57,8 +57,9 @@ export class ProjectFiles {
    *
    * @param {string} name The whole name, without the scheme, whose every part
    *   but the last is a directory which this has found.
-   * @returns {ModuleFound|{ why: string }} What there is, or why there is
-   *   nothing which can be used, as the end of a sentence.
+   * @returns {ModuleFound|{ why: string, isUnknown?: boolean }} What there is,
+   *   or why there is nothing which can be used, as the end of a sentence, and
+   *   whether that is that the host can't tell.
    */
   find(name) {
     const base = `${this.#directory}${name.replaceAll('.', '/')}`;
@@ -93,7 +94,9 @@ export class ProjectFiles {
       };
     } catch (e) {
       if (e instanceof Unusable) {
-        return { why: e.why };
+        return (e.message === '')
+          ? { why: e.why }
+          : { why: e.why, isUnknown: true };
       }
 
       throw e;

@@ -1,0 +1,5 @@
+import folder from module:folder
+import { y } from module:folder.other
+import { z } from module:folder.inner.deep
+
+[folder.x, y, z]

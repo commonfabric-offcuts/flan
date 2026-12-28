@@ -482,12 +482,11 @@ pub struct CoreProgram {
     pub doc: Option<FlanStringAtom>,
     /// Optional span (root carries `path` when present).
     pub span: Option<Span>,
-    /// First parser-detected class rule violation (`(cp_offset, message)`),
-    /// reported in `ClassChecks` order.
-    pub deferred_class_problem: Option<(usize, String)>,
-    /// First parser-detected `unused` constructor parameter violation
-    /// (`(cp_offset, message)`), reported in `UnusedBindings` order.
-    pub deferred_unused_problem: Option<(usize, String)>,
+    /// Parser-detected class rule violations, reported in `ClassChecks` order.
+    pub deferred_class_problems: Vec<crate::ClassTextProblem>,
+    /// Parser-detected `unused` constructor parameter violations
+    /// (each `(cp_offset, message)`), reported in `UnusedBindings` order.
+    pub deferred_unused_problems: Vec<(usize, String)>,
 }
 
 /// One of the 18 canonical expression AST nodes.
@@ -1231,8 +1230,8 @@ mod tests {
                         start: Some(0),
                         length: Some(1),
                     }),
-                    deferred_class_problem: None,
-                    deferred_unused_problem: None,
+                    deferred_class_problems: Vec::new(),
+                    deferred_unused_problems: Vec::new(),
                 };
                 let val = core_program_to_value(&prog).expect("deep CoreAst serializes cleanly");
                 assert!(matches!(val, Value::Pickle(_)));

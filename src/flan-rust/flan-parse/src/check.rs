@@ -4,7 +4,7 @@
 //! unbound-variable and immutable-guard (`MutableGuard`) checks.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use flan_ast::core_ast::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
@@ -108,6 +108,11 @@ pub struct CoreCheckProblem {
     pub(crate) target: Option<NodePtr>,
 }
 
+/// What a check calls with each problem which it finds. If this gives the
+/// problem back, the check ends with it, and otherwise goes on. So `Err` is the
+/// one which ends a check at the first problem.
+type OnProblem<'p, P> = dyn FnMut(P) -> Result<(), P> + 'p;
+
 /// Runs Flan's post-parse static checks on `program` in the JS reference's
 /// order:
 /// 1. `LoopBreaks`: every unnamed `break` / `continue` refers to a loop inside
@@ -153,35 +158,124 @@ pub fn check_core_syntax(
     options: CoreCheckOptions,
     built_in_classes: &[&str],
 ) -> Result<(), ParseError> {
-    let deferred_problem = |opt: &Option<(usize, String)>| -> Result<(), CoreCheckProblem> {
-        if let Some((cp, msg)) = opt {
-            return Err(CoreCheckProblem {
-                message: msg.clone(),
-                span: Some(Span {
-                    path: None,
-                    start: Some(*cp),
-                    length: None,
-                }),
-                is_of_name: false,
-                name_index: 0,
-                target: None,
-            });
-        }
+    check_core_syntax_each(program, source, path, options, built_in_classes, &mut Err)
+}
+
+/// Does what [`check_core_syntax`] does, but gives every problem found, in order,
+/// the first of them being the error of that.
+///
+/// Only the first of the problems at one place in the text is given, since a second
+/// one there would most often be of the same mistake.
+pub fn core_syntax_problems(
+    program: &CoreProgram,
+    source: &str,
+    path: Option<&str>,
+    options: CoreCheckOptions,
+    built_in_classes: &[&str],
+) -> Vec<ParseError> {
+    let mut result = Vec::new();
+    let mut on_problem = |problem| {
+        result.push(problem);
         Ok(())
     };
-    if let Err(problem) = check_core_loop_breaks(program)
-        .and_then(|()| check_core_unreachable(program, source))
-        .and_then(|()| check_core_ignored_results(program))
-        .and_then(|()| check_core_plain_voids(program))
-        .and_then(|()| deferred_problem(&program.deferred_class_problem))
-        .and_then(|()| check_core_classes(program, built_in_classes))
-        .and_then(|()| check_core_own_declaration_uses(program))
-        .and_then(|()| deferred_problem(&program.deferred_unused_problem))
-        .and_then(|()| check_core_unused_bindings(program, options))
-    {
-        return Err(problem_to_parse_error(source, path, problem));
+    check_core_syntax_each(
+        program,
+        source,
+        path,
+        options,
+        built_in_classes,
+        &mut on_problem,
+    )
+    .expect("nothing ends the checks");
+    result
+}
+
+/// Does what [`check_core_syntax`] does, calling `on_problem` with each problem.
+fn check_core_syntax_each(
+    program: &CoreProgram,
+    source: &str,
+    path: Option<&str>,
+    options: CoreCheckOptions,
+    built_in_classes: &[&str],
+    on_problem: &mut OnProblem<'_, ParseError>,
+) -> Result<(), ParseError> {
+    let class_problems = &program.deferred_class_problems;
+    let of_parser: HashSet<usize> = class_problems.iter().map(|p| p.class_start).collect();
+    // Where in the text each problem so far is.
+    let mut places: HashSet<usize> = HashSet::new();
+    // Where each `break` is which is reported.
+    let mut breaks = HashSet::new();
+    let mut ended: Option<ParseError> = None;
+    let mut note = |problem: CoreCheckProblem| {
+        let offset = problem_offset(source, &problem);
+        if !places.insert(offset) {
+            return Ok(());
+        }
+        on_problem(syntax_error_at(
+            source,
+            path,
+            offset,
+            problem.message.clone(),
+        ))
+        .map_err(|e| {
+            ended = Some(e);
+            problem
+        })
+    };
+
+    let mut note_break = |problem: CoreCheckProblem| {
+        breaks.insert(problem.span.as_ref().and_then(|span| span.start));
+        note(problem)
+    };
+    let result = check_core_loop_breaks(program, &mut note_break)
+        .and_then(|()| check_core_unreachable(program, source, &mut note))
+        .and_then(|()| check_core_ignored_results(program, &mut breaks, &mut note))
+        .and_then(|()| check_core_plain_voids(program, &breaks, &mut note))
+        .and_then(|()| {
+            class_problems
+                .iter()
+                .try_for_each(|p| note(deferred_problem(p.start, &p.message)))
+        })
+        .and_then(|()| {
+            for found in check_core_classes(program, built_in_classes) {
+                // The tree of a class with one of the parser's own problems isn't what its text was
+                // meant to be, so it's not checked further.
+                let class_start = found.class_span.as_ref().and_then(|span| span.start);
+                if class_start.is_none_or(|start| !of_parser.contains(&start)) {
+                    note(found.problem)?;
+                }
+            }
+            Ok(())
+        })
+        .and_then(|()| check_core_own_declaration_uses(program, &mut note))
+        .and_then(|()| {
+            let mut unused = program.deferred_unused_problems.iter();
+            unused.try_for_each(|(start, message)| note(deferred_problem(*start, message)))
+        })
+        .and_then(|()| {
+            let unused = core_unused_bindings(program, options);
+            unused.into_iter().try_for_each(&mut note)
+        });
+    match result {
+        Ok(()) => Ok(()),
+        Err(_) => Err(ended.expect("what ended the checks")),
     }
-    Ok(())
+}
+
+/// Makes a problem of one which the parser found, given as its place in the text
+/// and its message.
+fn deferred_problem(start: usize, message: &str) -> CoreCheckProblem {
+    CoreCheckProblem {
+        message: message.to_string(),
+        span: Some(Span {
+            path: None,
+            start: Some(start),
+            length: None,
+        }),
+        is_of_name: false,
+        name_index: 0,
+        target: None,
+    }
 }
 
 /// Runs [`check_core_syntax`] and shifts any syntax error's line and column by
@@ -221,23 +315,27 @@ pub fn check_core_syntax_with_origin(
     }
 }
 
+/// Gets where in the text a problem is, as a code-point offset.
 #[cold]
-fn problem_to_parse_error(
-    source: &str,
-    path: Option<&str>,
-    problem: CoreCheckProblem,
-) -> ParseError {
-    let mut offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
+fn problem_offset(source: &str, problem: &CoreCheckProblem) -> usize {
+    let offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
     if problem.is_of_name && !source.is_empty() {
-        offset = declared_name_offset(source, offset, problem.name_index);
+        declared_name_offset(source, offset, problem.name_index)
+    } else {
+        offset
     }
+}
+
+/// Makes the syntax error with a message, at a code-point offset.
+#[cold]
+fn syntax_error_at(source: &str, path: Option<&str>, offset: usize, message: String) -> ParseError {
     let pos = position_of(source, offset);
     let loc = SyntaxLocation {
         path: path.map(str::to_string),
         line: Some(pos.line),
         column: Some(pos.column),
     };
-    ParseError::Syntax(Box::new(SyntaxError::new(problem.message, loc)))
+    ParseError::Syntax(Box::new(SyntaxError::new(message, loc)))
 }
 
 /// Finds the code-point offset of the declared name inside a declaration
@@ -497,20 +595,24 @@ enum LoopBreakWork<'a> {
     LeaveFn(usize, bool),
 }
 
-fn check_core_loop_breaks(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
-    check_core_loop_breaks_impl(Some(program), None)
+fn check_core_loop_breaks(
+    program: &CoreProgram,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
+) -> Result<(), CoreCheckProblem> {
+    check_core_loop_breaks_impl(Some(program), None, on_problem)
 }
 
 pub(crate) fn check_core_loop_breaks_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
     match root {
-        CoreNode::Program(p) => check_core_loop_breaks_impl(Some(p), None),
-        other => check_core_loop_breaks_impl(None, Some(other)),
+        CoreNode::Program(p) => check_core_loop_breaks_impl(Some(p), None, &mut Err),
+        other => check_core_loop_breaks_impl(None, Some(other), &mut Err),
     }
 }
 
 fn check_core_loop_breaks_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut scopes: UndoScopeMap<()> = UndoScopeMap::new();
     scopes.push_scope();
@@ -623,14 +725,14 @@ fn check_core_loop_breaks_impl(
                     && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
                 {
                     let err_span = opt_span_or(v.span.as_ref(), outer);
-                    return Err(make_err(
+                    on_problem(make_err(
                         &v.name,
                         err_span,
                         NodePtr::VarRef(v),
                         loop_outside,
                         &scopes,
                         None,
-                    ));
+                    ))?;
                 }
             }
             LoopBreakWork::BlockDef(def, outer) => match def {
@@ -744,14 +846,14 @@ fn check_core_loop_breaks_impl(
                         if is_loop_breaker_name(&v.name)
                             && !loop_in_current_fn(&v.name, &scopes, fn_boundary)
                         {
-                            return Err(make_err(
+                            on_problem(make_err(
                                 &v.name,
                                 here,
                                 NodePtr::VarRef(v.as_ref()),
                                 loop_outside,
                                 &scopes,
                                 None,
-                            ));
+                            ))?;
                         }
                     }
                     CoreExpr::Call(c) => {
@@ -771,17 +873,19 @@ fn check_core_loop_breaks_impl(
                                 _ => None,
                             };
                             let err_span = opt_span_or(v.span.as_ref(), here);
-                            return Err(make_err(
+                            on_problem(make_err(
                                 &v.name,
                                 err_span,
                                 NodePtr::VarRef(v.as_ref()),
                                 loop_outside,
                                 &scopes,
                                 single_var_arg,
-                            ));
+                            ))?;
+                            stack.push(LoopBreakWork::Expr(&c.message, here));
+                        } else {
+                            stack.push(LoopBreakWork::Expr(&c.message, here));
+                            stack.push(LoopBreakWork::Expr(&c.target, here));
                         }
-                        stack.push(LoopBreakWork::Expr(&c.message, here));
-                        stack.push(LoopBreakWork::Expr(&c.target, here));
                     }
                     CoreExpr::Block(b) => {
                         stack.push(LoopBreakWork::PopScope);
@@ -969,20 +1073,29 @@ enum IgnoredWork<'a> {
     PopScope,
 }
 
-fn check_core_ignored_results(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
-    check_core_ignored_results_impl(Some(program), None)
+/// Checks that no stated result is unused, as JS `IgnoredResults` does. Adds to
+/// `breaks` where each `break` starts whose value isn't used.
+fn check_core_ignored_results(
+    program: &CoreProgram,
+    breaks: &mut HashSet<Option<usize>>,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
+) -> Result<(), CoreCheckProblem> {
+    check_core_ignored_results_impl(Some(program), None, breaks, on_problem)
 }
 
 pub(crate) fn check_core_ignored_results_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
+    let breaks = &mut HashSet::new();
     match root {
-        CoreNode::Program(p) => check_core_ignored_results_impl(Some(p), None),
-        other => check_core_ignored_results_impl(None, Some(other)),
+        CoreNode::Program(p) => check_core_ignored_results_impl(Some(p), None, breaks, &mut Err),
+        other => check_core_ignored_results_impl(None, Some(other), breaks, &mut Err),
     }
 }
 
 fn check_core_ignored_results_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
+    breaks: &mut HashSet<Option<usize>>,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut breaker_scopes: UndoScopeMap<Option<bool>> = UndoScopeMap::new();
     breaker_scopes.push_scope();
@@ -1110,7 +1223,7 @@ fn check_core_ignored_results_impl(
                                 .unwrap_or_else(|| naming_of_breaker(b.breaker_name.as_ref()));
                             let msg = format_ignored_result(&construct, d.last_in_function);
                             let err_span = opt_span_or(at.span(), opt_span_or(res.span(), here));
-                            return Err(make_problem(msg, err_span, Some(NodePtr::Expr(at))));
+                            on_problem(make_problem(msg, err_span, Some(NodePtr::Expr(at))))?;
                         }
                         stack.push(IgnoredWork::PopScope);
                         if let Some(ref res) = b.result {
@@ -1235,11 +1348,12 @@ fn check_core_ignored_results_impl(
                             && breaker_scopes.get(&v.name) == Some(Some(true))
                             && is_break_call_with_value(&c.message)
                         {
-                            return Err(make_problem(
+                            breaks.insert(here.and_then(|span| span.start));
+                            on_problem(make_problem(
                                 format_ignored_break(&v.name),
                                 here,
                                 Some(NodePtr::Expr(expr)),
-                            ));
+                            ))?;
                         }
                         stack.push(IgnoredWork::Expr(&c.message, None, false, here));
                         stack.push(IgnoredWork::Expr(&c.target, None, false, here));
@@ -1258,18 +1372,22 @@ fn check_core_ignored_results_impl(
 
 /// Checks that no statement is unreachable (see [`Completion`]). This is only for a program which
 /// was parsed from text.
-fn check_core_unreachable(program: &CoreProgram, source: &str) -> Result<(), CoreCheckProblem> {
-    let Some(Unreachable { span, before }) = Completion::of(program).first_unreachable() else {
-        return Ok(());
-    };
-    let reason = match before.and_then(|before| line_ended_escape_of(before, source)) {
-        None => "the statement before it cannot complete normally".to_string(),
-        Some(form) => format!(
-            "a value for the `{form}` before it must begin on the same line as that `{form}`"
-        ),
-    };
-    let message = format!("Unreachable statement: {reason}.");
-    Err(make_problem(message, Some(span), None))
+fn check_core_unreachable(
+    program: &CoreProgram,
+    source: &str,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
+) -> Result<(), CoreCheckProblem> {
+    for Unreachable { span, before } in Completion::of(program).all_unreachable() {
+        let reason = match before.and_then(|before| line_ended_escape_of(before, source)) {
+            None => "the statement before it cannot complete normally".to_string(),
+            Some(form) => format!(
+                "a value for the `{form}` before it must begin on the same line as that `{form}`"
+            ),
+        };
+        let message = format!("Unreachable statement: {reason}.");
+        on_problem(make_problem(message, Some(span), None))?;
+    }
+    Ok(())
 }
 
 /// Gets the text of a `return` or a `break` which has no value because a line break ended it, if a
@@ -1334,16 +1452,20 @@ struct PlainVoid<'a> {
     /// What follows the rest of the message, to state what to write instead.
     hint: Cow<'static, str>,
     span: &'a Span,
+    /// If it's the value of a `break` or a `return`, where that starts.
+    escape_start: Option<usize>,
 }
 
 /// What [`check_core_plain_voids`] has found, and what it has noted about what it has yet to visit.
 #[derive(Default)]
 struct PlainVoids<'a> {
-    /// The first in the text of what's been found.
-    first: Option<PlainVoid<'a>>,
+    /// What's been found, by where each starts.
+    found: BTreeMap<Option<usize>, PlainVoid<'a>>,
     /// The calls which make the records of templates' holes. The interpolator checks the values of
     /// those, and this doesn't.
     holes: HashSet<*const CoreCall>,
+    /// Where the `break` or `return` starts whose value is being checked, if it's one's.
+    escape_start: Option<usize>,
 }
 
 enum PlainVoidWork<'a> {
@@ -1360,9 +1482,16 @@ const VOID_RESULT_HINT: &str = "; to give none, write `=> ?void`";
 
 /// Checks that the word `void` isn't written where a value is required: as an argument, an
 /// operand, the value of a variable, an unmarked result, and so on. Any such `void` is sure to be
-/// an error at run time. Reports the first in the order of the text. This is only for a program
-/// which was parsed from text.
-fn check_core_plain_voids(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
+/// an error at run time. Reports them in the order of the text. This is only for a program which
+/// was parsed from text.
+///
+/// `breaks` is where each `break` starts whose value isn't used. That is reported already, so such a
+/// `break` whose value is `void` isn't reported again.
+fn check_core_plain_voids(
+    program: &CoreProgram,
+    breaks: &HashSet<Option<usize>>,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
+) -> Result<(), CoreCheckProblem> {
     let mut found = PlainVoids::default();
     let mut stack = vec![PlainVoidWork::Expr(&program.body)];
     while let Some(item) = stack.pop() {
@@ -1414,18 +1543,23 @@ fn check_core_plain_voids(program: &CoreProgram) -> Result<(), CoreCheckProblem>
             }
         }
     }
-    match found.first {
-        None => Ok(()),
-        Some(PlainVoid {
-            use_desc,
-            hint,
-            span,
-        }) => Err(make_problem(
+    for PlainVoid {
+        use_desc,
+        hint,
+        span,
+        escape_start,
+    } in found.found.into_values()
+    {
+        if escape_start.is_some() && breaks.contains(&escape_start) {
+            continue;
+        }
+        on_problem(make_problem(
             format!("Cannot use an expression which produces `void` as {use_desc}{hint}."),
             Some(span),
             None,
-        )),
+        ))?;
     }
+    Ok(())
 }
 
 impl<'a> PlainVoids<'a> {
@@ -1444,15 +1578,12 @@ impl<'a> PlainVoids<'a> {
             && b.result.is_none()
             && b.breaker_name.is_none()
             && let Some(span) = &b.span
-            && self
-                .first
-                .as_ref()
-                .is_none_or(|first| span.start < first.span.start)
         {
-            self.first = Some(PlainVoid {
+            self.found.entry(span.start).or_insert_with(|| PlainVoid {
                 use_desc,
                 hint: hint.into(),
                 span,
+                escape_start: self.escape_start,
             });
         }
     }
@@ -1527,9 +1658,11 @@ impl<'a> PlainVoids<'a> {
             && name == "break"
             && let Some((use_desc, form)) = escape_of(&v.name)
         {
+            self.escape_start = call.span.as_ref().and_then(|span| span.start);
             for arg in &message.args {
                 self.check(arg, use_desc, format!("; to give none, write `{form}`"));
             }
+            self.escape_start = None;
         } else {
             let use_desc = match name {
                 "op []" => "a bracket key",
@@ -1644,22 +1777,26 @@ enum OwnUseWork<'a> {
     PopScope,
 }
 
-fn check_core_own_declaration_uses(program: &CoreProgram) -> Result<(), CoreCheckProblem> {
-    check_core_own_declaration_uses_impl(Some(program), None)
+fn check_core_own_declaration_uses(
+    program: &CoreProgram,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
+) -> Result<(), CoreCheckProblem> {
+    check_core_own_declaration_uses_impl(Some(program), None, on_problem)
 }
 
 pub(crate) fn check_core_own_declaration_uses_node(
     root: &CoreNode,
 ) -> Result<(), CoreCheckProblem> {
     match root {
-        CoreNode::Program(p) => check_core_own_declaration_uses_impl(Some(p), None),
-        other => check_core_own_declaration_uses_impl(None, Some(other)),
+        CoreNode::Program(p) => check_core_own_declaration_uses_impl(Some(p), None, &mut Err),
+        other => check_core_own_declaration_uses_impl(None, Some(other), &mut Err),
     }
 }
 
 fn check_core_own_declaration_uses_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
+    on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut pending: HashMap<FlanStringAtom, usize> = HashMap::new();
     let mut block_shadows: Vec<HashSet<FlanStringAtom>> = vec![HashSet::new()];
@@ -1719,14 +1856,14 @@ fn check_core_own_declaration_uses_impl(
             }
             OwnUseWork::GuardRef(g, outer) => {
                 if is_own_use(&g.name, &pending, &block_shadows) {
-                    return Err(make_problem(
+                    on_problem(make_problem(
                         format!(
                             "Cannot use `{}` in its own declaration.",
                             reference_text_of(&g.name)
                         ),
                         opt_span_or(g.span.as_ref(), outer),
                         Some(NodePtr::VarRef(g)),
-                    ));
+                    ))?;
                 }
             }
             OwnUseWork::BlockDef(def, outer) => match def {
@@ -1817,14 +1954,14 @@ fn check_core_own_declaration_uses_impl(
                 CoreBlockStmt::VarSet(vs) => {
                     let here = opt_span_or(vs.span.as_ref(), outer);
                     if is_own_use(&vs.name, &pending, &block_shadows) {
-                        return Err(make_problem(
+                        on_problem(make_problem(
                             format!(
                                 "Cannot use `{}` in its own declaration.",
                                 reference_text_of(&vs.name)
                             ),
                             here,
                             Some(NodePtr::VarSet(vs.as_ref())),
-                        ));
+                        ))?;
                     }
                     stack.push(OwnUseWork::Expr(&vs.expr, here));
                 }
@@ -1836,14 +1973,14 @@ fn check_core_own_declaration_uses_impl(
                     CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                     CoreExpr::VarRef(v) => {
                         if is_own_use(&v.name, &pending, &block_shadows) {
-                            return Err(make_problem(
+                            on_problem(make_problem(
                                 format!(
                                     "Cannot use `{}` in its own declaration.",
                                     reference_text_of(&v.name)
                                 ),
                                 here,
                                 Some(NodePtr::VarRef(v.as_ref())),
-                            ));
+                            ))?;
                         }
                     }
                     CoreExpr::Block(b) => {
@@ -1953,28 +2090,27 @@ enum UnusedWork<'a> {
     PopScope,
 }
 
-fn check_core_unused_bindings(
-    program: &CoreProgram,
-    options: CoreCheckOptions,
-) -> Result<(), CoreCheckProblem> {
-    check_core_unused_bindings_impl(Some(program), None, options)
+/// Gives the bindings which break the rule of `UnusedBindings`, in order.
+fn core_unused_bindings(program: &CoreProgram, options: CoreCheckOptions) -> Vec<CoreCheckProblem> {
+    core_unused_bindings_impl(Some(program), None, options)
 }
 
 pub(crate) fn check_core_unused_bindings_node(
     root: &CoreNode,
     options: CoreCheckOptions,
 ) -> Result<(), CoreCheckProblem> {
-    match root {
-        CoreNode::Program(p) => check_core_unused_bindings_impl(Some(p), None, options),
-        other => check_core_unused_bindings_impl(None, Some(other), options),
-    }
+    let found = match root {
+        CoreNode::Program(p) => core_unused_bindings_impl(Some(p), None, options),
+        other => core_unused_bindings_impl(None, Some(other), options),
+    };
+    found.into_iter().next().map_or(Ok(()), Err)
 }
 
-fn check_core_unused_bindings_impl(
+fn core_unused_bindings_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
     options: CoreCheckOptions,
-) -> Result<(), CoreCheckProblem> {
+) -> Vec<CoreCheckProblem> {
     // Collect definitions that count as read by definition (`#readAnyway` in
     // JS `UnusedBindings.js`), keyed by node pointer identity.
     let mut read_anyway_vars: HashSet<*const CoreVarDef> = HashSet::new();
@@ -2464,13 +2600,14 @@ fn check_core_unused_bindings_impl(
         }
     }
 
+    let mut result = Vec::new();
     for (i, b) in tracked.iter().enumerate() {
         if !b.marked_unused && !b.used {
             let shown = reference_text_of(&b.name);
             if b.what == "import" {
                 // The names of one import are tracked in their order.
                 let earlier = tracked[..i].iter().filter(|o| o.target == b.target);
-                return Err(CoreCheckProblem {
+                result.push(CoreCheckProblem {
                     is_of_name: true,
                     name_index: earlier.count(),
                     ..make_problem(
@@ -2479,15 +2616,16 @@ fn check_core_unused_bindings_impl(
                         Some(b.target),
                     )
                 });
+            } else {
+                result.push(make_problem(
+                    format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what),
+                    b.span.as_ref(),
+                    Some(b.target),
+                ));
             }
-            return Err(make_problem(
-                format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what),
-                b.span.as_ref(),
-                Some(b.target),
-            ));
         }
         if b.marked_unused && b.used {
-            return Err(make_problem(
+            result.push(make_problem(
                 format!(
                     "Cannot mark `{}` unused: it is used.",
                     reference_text_of(&b.name)
@@ -2497,7 +2635,7 @@ fn check_core_unused_bindings_impl(
             ));
         }
     }
-    Ok(())
+    result
 }
 
 // ---------------------------------------------------------------------------
@@ -2573,48 +2711,146 @@ pub fn check_core_bindings(
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), BindingError> {
-    let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
-    scopes.push_scope();
-    scopes.insert(FlanStringAtom::from("intrinsics"), false);
-    for k in grants.keys() {
-        scopes.insert(k.clone(), false);
-    }
-    for k in prelude.keys() {
-        scopes.insert(k.clone(), false);
-    }
-    for (k, info) in top_level {
-        let is_mut = matches!(info.kind, BindingKind::Let { .. });
-        scopes.insert(k.clone(), is_mut);
-    }
-    scopes.push_scope();
-    for imp in &program.imports {
-        for b in &imp.bindings {
-            scopes.insert(b.name.clone(), false);
+    let problems = core_binding_problems(program, prelude, grants, top_level);
+    problems.into_iter().next().map_or(Ok(()), Err)
+}
+
+/// Does what [`check_core_bindings`] does, but gives every problem found: first
+/// each name which nothing binds, at its first use, and then each guard which is
+/// a mutable binding.
+///
+/// Some references which nothing binds are errors of `LoopBreaks` or
+/// `OwnDeclarationUses`. This leaves out those, so that each mistake is
+/// reported just once.
+pub fn core_binding_problems(
+    program: &CoreProgram,
+    prelude: &ScopeBindings,
+    grants: &ScopeBindings,
+    top_level: &ScopeBindings,
+) -> Vec<BindingError> {
+    let scopes = || {
+        let mut scopes: UndoScopeMap<bool> = UndoScopeMap::new();
+        scopes.push_scope();
+        scopes.insert(FlanStringAtom::from("intrinsics"), false);
+        for k in grants.keys() {
+            scopes.insert(k.clone(), false);
+        }
+        for k in prelude.keys() {
+            scopes.insert(k.clone(), false);
+        }
+        for (k, info) in top_level {
+            let is_mut = matches!(info.kind, BindingKind::Let { .. });
+            scopes.insert(k.clone(), is_mut);
+        }
+        scopes.push_scope();
+        for imp in &program.imports {
+            for b in &imp.bindings {
+                scopes.insert(b.name.clone(), false);
+            }
+        }
+        scopes
+    };
+
+    let none = HashSet::new();
+    let found = bindings_in(program, scopes(), &none, ClassOrder::Names);
+    let mutable_guards = match found.mutable_guards.len() {
+        0 | 1 => found.mutable_guards,
+        _ => bindings_in(program, scopes(), &none, ClassOrder::Guards).mutable_guards,
+    };
+    let mut result = found.unbound;
+    if !result.is_empty() {
+        let mut others: HashSet<NodePtr> = HashSet::new();
+        let mut note = |problem: CoreCheckProblem| {
+            others.extend(problem.target);
+            Ok(())
+        };
+        check_core_loop_breaks(program, &mut note)
+            .and_then(|()| check_core_own_declaration_uses(program, &mut note))
+            .expect("nothing ends the checks");
+        // A name whose first use is another error may have a later one which isn't.
+        if result.iter().any(|(_, target)| others.contains(target)) {
+            result = bindings_in(program, scopes(), &others, ClassOrder::Names).unbound;
         }
     }
-
-    check_bindings_in(program, scopes, |_| true)
+    // A guard in a class which breaks a rule may be meant for one of its members.
+    let broken = if mutable_guards.is_empty() {
+        Vec::new()
+    } else {
+        check_core_classes(program, &[])
+    };
+    let is_in_broken = |guard: &BindingError| {
+        let BindingError::MutableGuard { span, .. } = guard else {
+            return false;
+        };
+        let start = span.as_ref().and_then(|s| s.start);
+        start.is_some_and(|start| broken.iter().any(|found| found.is_of_class_around(start)))
+    };
+    result
+        .into_iter()
+        .map(|(error, _)| error)
+        .chain(mutable_guards.into_iter().filter(|g| !is_in_broken(g)))
+        .collect()
 }
 
-/// Gives the span which locates the first reference in a program's body to a
-/// name which one of its imports binds, or `None` if there is no such span,
-/// matching JS `Translator.#useSpanOf`.
-pub fn first_use_span(program: &CoreProgram, name: &FlanStringAtom) -> Option<Span> {
-    match check_bindings_in(program, UndoScopeMap::new(), |n| n == name) {
-        Err(BindingError::UnboundVariable { span, .. }) => span,
-        _ => None,
+/// Gives the span which locates the first reference in a program's body to each
+/// name which it doesn't declare itself, such as those which its imports bind. A
+/// name whose reference has no such span is left out. This is as JS
+/// `Translator.#useSpanGetterOf` has it.
+pub fn first_use_spans(program: &CoreProgram) -> HashMap<FlanStringAtom, Span> {
+    let scopes = UndoScopeMap::new();
+    let found = bindings_in(program, scopes, &HashSet::new(), ClassOrder::Names);
+    let spans = found
+        .unbound
+        .into_iter()
+        .filter_map(|(error, _)| match error {
+            BindingError::UnboundVariable { name, span } => Some((name, span?)),
+            BindingError::MutableGuard { .. } => None,
+        });
+    spans.collect()
+}
+
+/// The order in which [`bindings_in`] visits what is in a class.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ClassOrder {
+    /// That in which JS `FreeVariables` looks for names.
+    Names,
+    /// That in which JS `Translator` looks at guards.
+    Guards,
+}
+
+/// What [`bindings_in`] finds.
+#[derive(Default)]
+struct BindingsFound {
+    /// The names which nothing binds, each with its first use.
+    unbound: Vec<(BindingError, NodePtr)>,
+    /// Those names.
+    names: HashSet<FlanStringAtom>,
+    /// The guards which are mutable bindings.
+    mutable_guards: Vec<BindingError>,
+}
+
+impl BindingsFound {
+    /// Notes a use of a name which nothing binds, if it's the first of that name.
+    #[cold]
+    fn note_unbound(&mut self, name: &FlanStringAtom, span: Option<Span>, target: NodePtr) {
+        if self.names.insert(name.clone()) {
+            let name = name.clone();
+            let error = BindingError::UnboundVariable { name, span };
+            self.unbound.push((error, target));
+        }
     }
 }
 
-/// Finds the first [`BindingError`] in a program's body, which is in `scopes`,
-/// where only a name which `is_checked` gives `true` of counts as unbound.
-fn check_bindings_in(
-    program: &CoreProgram,
+/// Finds each [`BindingError`] in a program's body, which is in `scopes`. This
+/// passes over the uses of names which are in `except`.
+fn bindings_in<'a>(
+    program: &'a CoreProgram,
     mut scopes: UndoScopeMap<bool>,
-    is_checked: impl Fn(&FlanStringAtom) -> bool,
-) -> Result<(), BindingError> {
+    except: &HashSet<NodePtr>,
+    order: ClassOrder,
+) -> BindingsFound {
     let mut span_stack: Vec<Option<Span>> = vec![locating_span(program.span.as_ref(), None)];
-    let mut stack: Vec<UnboundWork<'_>> = match program.body.as_ref() {
+    let mut stack: Vec<UnboundWork<'a>> = match program.body.as_ref() {
         CoreExpr::Function(f) => vec![UnboundWork::FnDef(f, false, false)],
         other => vec![UnboundWork::Expr(other)],
     };
@@ -2629,7 +2865,7 @@ fn check_bindings_in(
         }
     };
 
-    let mut first_mutable_guard: Option<BindingError> = None;
+    let mut found = BindingsFound::default();
 
     while let Some(item) = stack.pop() {
         match item {
@@ -2648,20 +2884,16 @@ fn check_bindings_in(
                 };
                 let sp = locating_span(g.span.as_ref(), around.as_ref());
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
-                    None if is_checked(&g.name) => {
-                        return Err(BindingError::UnboundVariable {
-                            name: g.name.clone(),
-                            span: sp,
-                        });
+                    // One which only what is skipped binds is an error of `ClassChecks`.
+                    None if !except.contains(&NodePtr::VarRef(g))
+                        && scopes.get(&g.name).is_none() =>
+                    {
+                        found.note_unbound(&g.name, sp, NodePtr::VarRef(g));
                     }
-                    Some(true) => {
-                        if first_mutable_guard.is_none() {
-                            first_mutable_guard = Some(BindingError::MutableGuard {
-                                name: g.name.clone(),
-                                span: sp,
-                            });
-                        }
-                    }
+                    Some(true) => found.mutable_guards.push(BindingError::MutableGuard {
+                        name: g.name.clone(),
+                        span: sp,
+                    }),
                     None | Some(false) => {}
                 }
             }
@@ -2673,30 +2905,47 @@ fn check_bindings_in(
                 push_span(cls.span.as_ref(), &mut span_stack, &mut stack);
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::PopScope);
-                for f in cls.static_funcs.iter().rev() {
-                    stack.push(UnboundWork::FnDef(f, false, true));
-                }
-                for m in cls.static_methods.iter().rev() {
-                    stack.push(UnboundWork::FnDef(m, false, false));
-                }
-                for f in cls.instance_funcs.iter().rev() {
-                    stack.push(UnboundWork::FnDef(f, true, true));
-                }
-                for m in cls.instance_methods.iter().rev() {
-                    stack.push(UnboundWork::FnDef(m, true, false));
-                }
-                stack.push(UnboundWork::FnDef(&cls.static_constructor, false, false));
-                stack.push(UnboundWork::FnDef(&cls.instance_constructor, true, false));
-                for v in cls.static_vars.iter().rev() {
-                    if let Some(ref g) = v.guard {
-                        stack.push(UnboundWork::GuardRef(g, false, v.span.as_ref()));
-                    }
-                }
-                for v in cls.instance_vars.iter().rev() {
-                    if let Some(ref g) = v.guard {
-                        stack.push(UnboundWork::GuardRef(g, false, v.span.as_ref()));
-                    }
-                }
+                let functions = |list: &'a [CoreFunction], is_instance: bool, is_helper: bool| {
+                    list.iter()
+                        .map(move |f| UnboundWork::FnDef(f, is_instance, is_helper))
+                };
+                let guards = |vars: &'a [CoreClassVar]| {
+                    vars.iter().filter_map(|v| {
+                        let guard = v.guard.as_ref()?;
+                        Some(UnboundWork::GuardRef(guard, false, v.span.as_ref()))
+                    })
+                };
+                let instance_guards = guards(&cls.instance_vars);
+                let static_guards = guards(&cls.static_vars);
+                let instance_methods = functions(&cls.instance_methods, true, false);
+                let instance_funcs = functions(&cls.instance_funcs, true, true);
+                let static_methods = functions(&cls.static_methods, false, false);
+                let static_funcs = functions(&cls.static_funcs, false, true);
+                let instance_constructor =
+                    [UnboundWork::FnDef(&cls.instance_constructor, true, false)];
+                let static_constructor =
+                    [UnboundWork::FnDef(&cls.static_constructor, false, false)];
+                let parts: Vec<UnboundWork<'a>> = match order {
+                    ClassOrder::Names => instance_guards
+                        .chain(static_guards)
+                        .chain(instance_constructor)
+                        .chain(static_constructor)
+                        .chain(instance_methods)
+                        .chain(instance_funcs)
+                        .chain(static_methods)
+                        .chain(static_funcs)
+                        .collect(),
+                    ClassOrder::Guards => instance_guards
+                        .chain(instance_funcs)
+                        .chain(instance_constructor)
+                        .chain(instance_methods)
+                        .chain(static_guards)
+                        .chain(static_funcs)
+                        .chain(static_methods)
+                        .chain(static_constructor)
+                        .collect(),
+                };
+                stack.extend(parts.into_iter().rev());
                 for f in &cls.static_funcs {
                     if let Some(ref n) = f.name {
                         stack.push(UnboundWork::Declare {
@@ -2789,13 +3038,10 @@ fn check_bindings_in(
                 }
             }
             UnboundWork::VarSetName(vs) => {
-                if scopes.get(&vs.name).is_none() && is_checked(&vs.name) {
+                if scopes.get(&vs.name).is_none() && !except.contains(&NodePtr::VarSet(vs)) {
                     let sp =
                         locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
-                    return Err(BindingError::UnboundVariable {
-                        name: vs.name.clone(),
-                        span: sp,
-                    });
+                    found.note_unbound(&vs.name, sp, NodePtr::VarSet(vs));
                 }
             }
             UnboundWork::BlockStmt(stmt) => match stmt {
@@ -2809,15 +3055,14 @@ fn check_bindings_in(
             UnboundWork::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => {
-                    if scopes.get(&v.name).is_none() && is_checked(&v.name) {
+                    if scopes.get(&v.name).is_none()
+                        && !except.contains(&NodePtr::VarRef(v.as_ref()))
+                    {
                         let sp = locating_span(
                             v.span.as_ref(),
                             span_stack.last().and_then(Option::as_ref),
                         );
-                        return Err(BindingError::UnboundVariable {
-                            name: v.name.clone(),
-                            span: sp,
-                        });
+                        found.note_unbound(&v.name, sp, NodePtr::VarRef(v.as_ref()));
                     }
                 }
                 CoreExpr::Block(b) => {
@@ -2887,10 +3132,7 @@ fn check_bindings_in(
             },
         }
     }
-    if let Some(err) = first_mutable_guard {
-        return Err(err);
-    }
-    Ok(())
+    found
 }
 
 /// Checks a [`CoreProgram`] for unbound variable references and mutable
@@ -2902,30 +3144,33 @@ pub fn check_core_unbound(
     grants: &ScopeBindings,
     top_level: &ScopeBindings,
 ) -> Result<(), ParseError> {
-    match check_core_bindings(program, prelude, grants, top_level) {
-        Ok(()) => Ok(()),
-        Err(BindingError::UnboundVariable { name, span }) => {
-            let mut err = RuntimeError::try_new(Problem::UnboundVariable {
-                reference: FlanStringAtom::from(reference_text_of(&name)),
-                span: span.clone(),
-            })
-            .expect("unbound variable fields fit within data-model bounds");
-            if let Some(s) = span {
-                err = err.with_span(s);
-            }
-            Err(ParseError::Runtime(err))
+    check_core_bindings(program, prelude, grants, top_level).map_err(ParseError::from)
+}
+
+impl From<BindingError> for ParseError {
+    fn from(error: BindingError) -> Self {
+        let (problem, span) = match error {
+            BindingError::UnboundVariable { name, span } => (
+                Problem::UnboundVariable {
+                    reference: FlanStringAtom::from(reference_text_of(&name)),
+                    span: span.clone(),
+                },
+                span,
+            ),
+            BindingError::MutableGuard { name, span } => (
+                Problem::MutableGuard {
+                    reference: FlanStringAtom::from(reference_text_of(&name)),
+                    span: span.clone(),
+                },
+                span,
+            ),
+        };
+        let mut err =
+            RuntimeError::try_new(problem).expect("the fields fit within data-model bounds");
+        if let Some(s) = span {
+            err = err.with_span(s);
         }
-        Err(BindingError::MutableGuard { name, span }) => {
-            let mut err = RuntimeError::try_new(Problem::MutableGuard {
-                reference: FlanStringAtom::from(reference_text_of(&name)),
-                span: span.clone(),
-            })
-            .expect("mutable guard fields fit within data-model bounds");
-            if let Some(s) = span {
-                err = err.with_span(s);
-            }
-            Err(ParseError::Runtime(err))
-        }
+        Self::Runtime(err)
     }
 }
 
@@ -4045,6 +4290,125 @@ export class Box {
         handle
             .join()
             .expect("1 MiB thread finished without stack overflow");
+    }
+
+    /// Gives every problem of a program's syntax, and then of its names.
+    fn all_problems(src: &str) -> Vec<String> {
+        let prelude = std_prelude();
+        let empty = HashMap::new();
+        let program = parse_program(src, None, ParseMode::Program, &prelude, &empty).unwrap();
+        let program = lower_repl_program(&program, &[]).program;
+        let syntax =
+            super::core_syntax_problems(&program, src, None, CoreCheckOptions::default(), &[]);
+        let names = super::core_binding_problems(&program, &prelude, &std_grants(), &empty);
+        syntax
+            .into_iter()
+            .chain(names.into_iter().map(ParseError::from))
+            .map(|problem| problem.format_with_source(Some(src), None))
+            .collect()
+    }
+
+    #[test]
+    fn gives_every_problem_and_one_for_a_place() {
+        assert_eq!(all_problems("const a = 1\na"), Vec::<String>::new());
+        for (src, expected) in [
+            (
+                "break\nwhile (true) { f(fn () { break 1 }) }",
+                vec![
+                    "1:1: Cannot use `break` outside a loop.",
+                    "2:26: Cannot use `break` here: no loop encloses it in this function.",
+                    "2:16: Unbound variable: `f`.",
+                ],
+            ),
+            (
+                "const a = a\nfn g(x) { return; 1 }\n[b, a, b]",
+                vec![
+                    "2:19: Unreachable statement: the statement before it cannot complete normally.",
+                    "1:11: Cannot use `a` in its own declaration.",
+                    "2:1: Unused function `g`: use it, or mark it `unused`.",
+                    "2:6: Unused argument `x`: use it, or mark it `unused`.",
+                    "3:2: Unbound variable: `b`.",
+                ],
+            ),
+            // Guards are looked at in the order in which a class's parts are prepared.
+            (
+                "let g = 1; g = 2\nclass C { constructor(a :: g) { a }; fn h(b :: g) => b; public m() => h }\nC",
+                vec![
+                    "2:48: Cannot use `g` as a guard: it is a `let` variable.",
+                    "2:28: Cannot use `g` as a guard: it is a `let` variable.",
+                ],
+            ),
+            // Of a block's unreachable statements, only the first is given, and all are in the
+            // order of the text.
+            (
+                "try { throw 1; 2; 3 } finally { if (true) { throw 4; 5; 6 } }",
+                vec![
+                    "1:16: Unreachable statement: the statement before it cannot complete normally.",
+                    "1:54: Unreachable statement: the statement before it cannot complete normally.",
+                ],
+            ),
+            // A later use of a name counts where the first is another error.
+            (
+                "if (true) { const q = [q]; [q, q] }\n[q, q]",
+                vec![
+                    "1:24: Cannot use `q` in its own declaration.",
+                    "2:2: Unbound variable: `q`.",
+                ],
+            ),
+            (
+                "fn f() { const q = [q]; => q }\nfn g(a :: q) => a\n[f, g]",
+                vec![
+                    "1:21: Cannot use `q` in its own declaration.",
+                    "2:11: Unbound variable: `q`.",
+                ],
+            ),
+            // A `break` which may not have a value is one mistake with `void`.
+            (
+                "while (true) { break void }\nwhile (true) { break 1(void) }",
+                vec![
+                    "1:16: Cannot `break` with a value out of a `while` whose value is not used.",
+                    "2:16: Cannot `break` with a value out of a `while` whose value is not used.",
+                    "2:24: Cannot use an expression which produces `void` as an argument.",
+                ],
+            ),
+            // It is one where no loop is, too.
+            (
+                "break void\nwhile (true) { (fn () { break (void) })() }\nbreak 1.foo(void)",
+                vec![
+                    "1:1: Cannot use `break` outside a loop.",
+                    "2:25: Cannot use `break` here: no loop encloses it in this function.",
+                    "3:1: Cannot use `break` outside a loop.",
+                    "3:13: Cannot use an expression which produces `void` as an argument.",
+                ],
+            ),
+            // Each of a class's two constructors has its first problem given.
+            (
+                "class C {\nconst a\nconst b\nstatic const c\nstatic const d\npublic m() => [b, class.d]\n}\nC",
+                vec![
+                    "2:1: Instance variable `a` has no initializer, and no constructor assigns it.",
+                    "4:1: Static variable `c` has no initializer, and no static block assigns it.",
+                ],
+            ),
+            // A class whose text breaks a rule isn't checked further, but those around it and in it
+            // are.
+            (
+                "class A {\nclass B {\nconst a = b\nconst b\nconstructor(b) {}\n\
+                 public m() => class { const c }\npublic n() => [a, b]\npublic n() => 1\n}\n\
+                 public m() => B\npublic m() => 1\n}\nA",
+                vec![
+                    "3:11: Cannot use instance variable `b` in an initializer: only the constructor assigns it.",
+                    "11:1: Cannot define method `m` twice.",
+                    "6:23: Instance variable `c` has no initializer, and no constructor assigns it.",
+                ],
+            ),
+            // One in a class which breaks a rule may be meant for something else.
+            (
+                "let g = 1; g = 2\nclass C { public m(a :: g) => a; public m() => 1 }\nC",
+                vec!["2:34: Cannot define method `m` twice."],
+            ),
+        ] {
+            assert_eq!(all_problems(src), expected, "{src}");
+        }
     }
 
     #[test]

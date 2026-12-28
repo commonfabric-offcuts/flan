@@ -22,10 +22,10 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_ast::{
-    ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
-    ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject, PairFormKind,
-    ParamDecl, PickleTag, Program, Project, RecordKey, RecordValue, ResultGuard, Statement,
-    TemplateHole,
+    ArrayItem, BlockResult, CallArg, CatchBinding, ClassTextProblem, CompoundOp, Expr, GuardRef,
+    ImportBinding, ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject,
+    PairFormKind, ParamDecl, PickleTag, Program, Project, RecordKey, RecordValue, ResultGuard,
+    Statement, TemplateHole,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -273,8 +273,8 @@ fn parse_program_inner<'a>(
             None
         },
         ident_names: parser.ident_names,
-        deferred_class_problem: parser.deferred_class_problem,
-        deferred_unused_problem: parser.deferred_unused_problem,
+        deferred_class_problems: parser.deferred_class_problems,
+        deferred_unused_problems: parser.deferred_unused_problems,
     })
 }
 
@@ -1201,11 +1201,11 @@ struct Parser<'a> {
     run_starts: Vec<Option<usize>>,
     /// Active class body scopes, outermost first (`LanguageParser.#classScopes`).
     class_scopes: Vec<ClassScope>,
-    /// First parser-detected class rule violation (`(cp_offset, message)`).
-    deferred_class_problem: Option<(usize, String)>,
-    /// First parser-detected `unused` constructor argument violation
-    /// (`(cp_offset, message)`).
-    deferred_unused_problem: Option<(usize, String)>,
+    /// Parser-detected class rule violations.
+    deferred_class_problems: Vec<ClassTextProblem>,
+    /// Parser-detected `unused` constructor argument violations
+    /// (each `(cp_offset, message)`).
+    deferred_unused_problems: Vec<(usize, String)>,
     block_names: Vec<FlanStringAtom>,
     imports_open: bool,
     /// Whether the declaration of a project may come next, if the program is one
@@ -1302,8 +1302,8 @@ impl<'a> Parser<'a> {
             is_prelude: false,
             run_starts: Vec::new(),
             class_scopes: Vec::new(),
-            deferred_class_problem: None,
-            deferred_unused_problem: None,
+            deferred_class_problems: Vec::new(),
+            deferred_unused_problems: Vec::new(),
             block_names: Vec::new(),
             imports_open: true,
             project_open: true,
@@ -1616,16 +1616,16 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn note_class_problem(&mut self, cp: usize, message: String) {
-        if self.deferred_class_problem.is_none() {
-            self.deferred_class_problem = Some((cp, message));
-        }
+    fn note_class_problem(&mut self, class_start: usize, start: usize, message: String) {
+        self.deferred_class_problems.push(ClassTextProblem {
+            start,
+            class_start,
+            message,
+        });
     }
 
     fn note_unused_problem(&mut self, cp: usize, message: String) {
-        if self.deferred_unused_problem.is_none() {
-            self.deferred_unused_problem = Some((cp, message));
-        }
+        self.deferred_unused_problems.push((cp, message));
     }
 
     /// Lookahead telling whether `{` (just consumed) begins a block rather than

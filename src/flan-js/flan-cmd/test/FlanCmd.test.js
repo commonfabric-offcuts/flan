@@ -375,6 +375,14 @@ describe('run()', () => {
       [['--debug-ast=docs', '--'], '`--debug-ast` needs a program.'],
       [['--debug-ast', '--eval'], '`--eval` needs a program.'],
       [['--eval', '--debug-ast'], '`--eval` needs a program.'],
+      [['--check'], '`--check` needs a program.'],
+      [['--check', '--tty=none', '--'], '`--check` needs a program.'],
+      [['--check=1', 'p'], '`--check` takes no value.'],
+      [['--check', '-'], 'Cannot read a program from stdin with `--check`.'],
+      [['--check', '--', '-'], 'Cannot read a program from stdin with `--check`.'],
+      [['--check', '--eval', '1'], 'Cannot combine `--check` with `--eval`.'],
+      [['--eval', '--check'], 'Cannot combine `--check` with `--eval`.'],
+      [['--debug-ast', '--check', 'p'], 'Cannot combine `--check` with `--debug-ast`.'],
       [['--frob', 'p'], 'Unknown option: --frob'],
       [['--debug-ast=1', 'p'], '`--debug-ast` takes no value, or `docs`.'],
       [['--tty', 'p'], '`--tty` needs a record.'],
@@ -389,6 +397,26 @@ describe('run()', () => {
         stderr: `flan: ${message}\nTry \`flan --help\`.\n`
       });
     }
+  });
+
+  test('reports the same thing once with `--check`', () => {
+    const files = {
+      'p.flan': 'import { a: x, a: y } from core:base\n[x, y]'
+    };
+
+    expect(run(['--check', 'p.flan'], { files })).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'p.flan:1:1-36: Cannot import `a` from `core:base`: it has no `a`.\n'
+    });
+  });
+
+  test('has usage errors with `--check` where stdin is a terminal, too', () => {
+    expect(run(['--check'], { stdinIsTTY: true })).toEqual({
+      status: 2,
+      stdout: '',
+      stderr: 'flan: `--check` needs a program.\nTry `flan --help`.\n'
+    });
   });
 
   test('writes the usage and the version', () => {

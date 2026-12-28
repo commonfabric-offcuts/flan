@@ -136,35 +136,34 @@ describe('canEscapeTo()', () => {
     });
 });
 
-describe('firstUnreachable()', () => {
-  test('returns `null` where there is none', () => {
-    expect(parse('if (a) { return }; 1').completion.firstUnreachable())
-      .toBeNull();
+describe('allUnreachable()', () => {
+  test('returns nothing where there is none', () => {
+    expect(parse('if (a) { return }; 1').completion.allUnreachable())
+      .toStrictEqual([]);
   });
 
   // The parser has a syntax error for one, so a tree which has one comes only
   // from its parts.
-  test('returns the first in the order of the text', () => {
+  test('returns the first of each block, in the order of the text', () => {
     const at    = (start) => ({ start, length: 1 });
     const lit   = (start) => Literal.of(FabricBoolean.TRUE, at(start));
     const stop  = (start) => Throw.of(lit(start), null, at(start));
     const first = lit(3);
     const inner = Block.of([stop(2), first, lit(4)], null, at(1));
 
-    const found = new Completion(Block.of([inner, lit(5)], lit(6), at(0)))
-      .firstUnreachable();
+    const outer = Block.of([inner, lit(5)], lit(6), at(0));
 
-    expect(found?.statement).toBe(first);
-    expect(found?.before).toBe(inner.statements[0]);
-    expect(found?.isExpression).toBe(true);
+    expect(new Completion(outer).allUnreachable()).toStrictEqual([
+      { statement: first, before: inner.statements[0], isExpression: true },
+      { statement: outer.statements[1], before: inner, isExpression: true }
+    ]);
 
-    const ofResult = new Completion(Block.of([stop(1)], first, at(0)))
-      .firstUnreachable();
+    const before = stop(1);
 
-    expect(ofResult?.statement).toBe(first);
-    expect(ofResult?.isExpression).toBe(false);
-    expect(new Completion(Block.of([stop(1)], null, at(0)))
-      .firstUnreachable()).toBeNull();
+    expect(new Completion(Block.of([before], first, at(0))).allUnreachable())
+      .toStrictEqual([{ statement: first, before, isExpression: false }]);
+    expect(new Completion(Block.of([stop(1)], null, at(0))).allUnreachable())
+      .toStrictEqual([]);
   });
 
   test.each`

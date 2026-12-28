@@ -10,7 +10,7 @@ use std::io;
 use flan::ast::{ModuleForm, PROJECT_FILE_NAMES, Project, Suffixes};
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{
-    ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+    FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
 };
 use flan::util::{FlanString, visible_of, visible_of_string};
 use flan_host::errno::errno_code_of;
@@ -129,7 +129,7 @@ struct ModuleFiles {
 }
 
 impl ModuleTexts for ModuleFiles {
-    fn find(&self, name: &str) -> Result<ModuleFound, String> {
+    fn find(&self, name: &str) -> Result<ModuleFound, FindError> {
         let base = format!("{}{}", self.directory, name.replace('.', "/"));
         if let Some(file) = self.file_at(&base)? {
             return Ok(ModuleFound {
@@ -143,15 +143,16 @@ impl ModuleTexts for ModuleFiles {
         if usable_kind_of(&base_path)? != Some(Kind::Directory) {
             let mut looked_for = shown_files(&self.suffixes, &base);
             looked_for.push(format!("directory `{}/`", visible_of(&base)));
-            return Err(format!("there is no {}.", joined(&looked_for, "or")));
+            let why = format!("there is no {}.", joined(&looked_for, "or"));
+            return Err(FindError::Unusable(why));
         }
         for file in PROJECT_FILE_NAMES {
             let path = FlanString::from(format!("{base}/{file}").as_str());
             if usable_kind_of(&path)?.is_some() {
-                return Err(format!(
+                return Err(FindError::Unusable(format!(
                     "`{}/` is the directory of another project, as it has a `{file}`.",
                     visible_of(&base)
-                ));
+                )));
             }
         }
 
@@ -183,7 +184,7 @@ impl ModuleFiles {
     /// Finds the one file for a name, of any of the project's suffixes, given its
     /// path without the suffix. More than one is an error, as is a directory beside
     /// it which could be meant too.
-    fn file_at(&self, base: &str) -> Result<Option<(FlanString, ModuleForm)>, String> {
+    fn file_at(&self, base: &str) -> Result<Option<(FlanString, ModuleForm)>, FindError> {
         let base = FlanString::from(base);
         let mut found = Vec::new();
         for (suffix, &form) in &self.suffixes {
@@ -194,21 +195,21 @@ impl ModuleFiles {
         }
         if found.len() > 1 {
             let paths: Vec<String> = found.iter().map(|(path, _)| shown(path)).collect();
-            return Err(format!(
+            return Err(FindError::Unusable(format!(
                 "there is more than one file for one name: {}.",
                 joined(&paths, "and")
-            ));
+            )));
         }
 
         let Some(file) = found.pop() else {
             return Ok(None);
         };
         if usable_kind_of(&base)? == Some(Kind::Directory) {
-            return Err(format!(
+            return Err(FindError::Unusable(format!(
                 "there are both a file and a directory for one name: {} and `{}/`.",
                 shown(&file.0),
                 visible_of_string(&base)
-            ));
+            )));
         }
         Ok(Some(file))
     }
@@ -245,11 +246,14 @@ fn reader_of((file_path, form): (FlanString, ModuleForm)) -> ModuleReader {
 
 /// Finds out what is at a path, or that there is nothing, or gives why that can't be
 /// told.
-fn usable_kind_of(path: &FlanString) -> Result<Option<Kind>, String> {
-    kind_of(&utf8_of(path)?).map_err(|e| {
-        let message = format!("Cannot open file: {}.", errno_code_of(&e));
-        failure_at(path, &message)
-    })
+fn usable_kind_of(path: &FlanString) -> Result<Option<Kind>, FindError> {
+    let kind = utf8_of(path).and_then(|utf8| {
+        kind_of(&utf8).map_err(|e| {
+            let message = format!("Cannot open file: {}.", errno_code_of(&e));
+            failure_at(path, &message)
+        })
+    });
+    kind.map_err(FindError::Unknown)
 }
 
 /// Gets a path for the system, or gives why it can't be a file's: a file's name

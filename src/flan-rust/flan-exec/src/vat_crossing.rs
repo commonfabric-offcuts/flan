@@ -14,7 +14,7 @@ use flan_ast::NotInProject;
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
-    first_use_span, locating_span, program_from_value, reference_text_of, vat_program_of,
+    first_use_spans, locating_span, program_from_value, reference_text_of, vat_program_of,
 };
 use flan_util::{FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
@@ -1059,8 +1059,9 @@ pub(crate) fn advance_vat_make(
                     }
                     VatImportStep::Resolved(None) => {
                         if let Some(ref ns) = imp.namespace {
-                            let ref_span =
-                                first_use_span(&state.vat_prog.program, &b.name).or(imp_span);
+                            let ref_span = first_use_spans(&state.vat_prog.program)
+                                .remove(&b.name)
+                                .or(imp_span);
                             let reference =
                                 format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
                             let mut re = problem_err(Problem::ImportNoNamespaceName {

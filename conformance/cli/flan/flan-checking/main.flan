@@ -1,0 +1,12 @@
+export module parser
+export module missing
+
+import { parse, pares } from project:parser
+import { x } from project:missing
+import { y } from project:parser.tokens
+import { z } from module:broken
+import lone from module:lone
+
+parse(x, y, z, zz)
+lone.one
+lone.two

@@ -1,0 +1,56 @@
+class First {
+  const a = 1
+  const b
+
+  public m() { a = 2 }
+  public m() { a = 3; b }
+  public hash() => 1
+  static public s() => a
+}
+
+class Second {
+  const c
+  const d
+
+  constructor(first) {
+    if (first) { c = d }
+    d = c
+  }
+
+  public m() => [c, d]
+}
+
+// The rule about `made` is one which only the text of `Inner` can break. The
+// other rules of `Inner` are then not checked, and those of `Outer` are.
+class Outer {
+  class Inner {
+    const taken = made
+    const made
+
+    constructor(made) {}
+    public m() => [taken, made]
+    public m() => 1
+  }
+
+  static const lateStatic
+  const late
+
+  public n() => [Inner, late]
+  public n() => class.lateStatic
+}
+
+// A helper function which only its own guard names is used, as a function is.
+class Helped {
+  fn help(x :: help) => x
+}
+
+// One guard may be meant for a member of the class, which breaks a rule.
+let Kind = Int
+Kind = Float
+
+class Guarded {
+  public m(x :: Kind) => x
+  public m() => 1
+}
+
+[First, Second, Outer, Helped, Guarded, fn (x :: Kind) => x]

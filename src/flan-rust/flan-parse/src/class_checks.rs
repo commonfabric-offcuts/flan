@@ -494,7 +494,10 @@ struct Checker<'a> {
     return_breaker: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
-    errors: Vec<Option<(u8, CoreCheckProblem)>>,
+    /// The problems of each class, by its number, each with its phase.
+    errors: Vec<Vec<(u8, CoreCheckProblem)>>,
+    /// The span of each class, by its number.
+    class_spans: Vec<Option<Span>>,
     unclaimed_static_ref_err: Option<CoreCheckProblem>,
 }
 
@@ -508,6 +511,7 @@ impl<'a> Checker<'a> {
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
             errors: Vec::new(),
+            class_spans: Vec::new(),
             unclaimed_static_ref_err: None,
         }
     }
@@ -534,26 +538,22 @@ impl<'a> Checker<'a> {
         msg: impl Into<String>,
         is_of_name: bool,
     ) {
-        let slot = &mut self.errors[class_id];
-        if slot.as_ref().is_none_or(|(p, _)| phase < *p) {
-            *slot = Some((
-                phase,
-                CoreCheckProblem {
-                    message: msg.into(),
-                    span: span.cloned(),
-                    is_of_name,
-                    name_index: 0,
-                    target: Some(target),
-                },
-            ));
+        let errors = &mut self.errors[class_id];
+        // What a constructor assigns is followed from its start. So what comes after the first rule
+        // which it breaks depends on what it was meant to do there.
+        if phase >= PHASE_INSTANCE_CTOR && errors.iter().any(|(p, _)| *p == phase) {
+            return;
         }
-    }
-
-    #[inline]
-    fn has_err_at_or_before(&self, class_id: usize, phase: u8) -> bool {
-        self.errors[class_id]
-            .as_ref()
-            .is_some_and(|(p, _)| *p <= phase)
+        errors.push((
+            phase,
+            CoreCheckProblem {
+                message: msg.into(),
+                span: span.cloned(),
+                is_of_name,
+                name_index: 0,
+                target: Some(target),
+            },
+        ));
     }
 
     fn check_class_local_decls(
@@ -577,7 +577,7 @@ impl<'a> Checker<'a> {
             let name = m.name.as_ref().expect("method has name");
             let mspan = opt_span_or(m.span.as_ref(), span);
             let mptr = NodePtr::Function(m);
-            if method_names.contains(name) {
+            if !method_names.insert(name) {
                 self.record_err(
                     class_id,
                     PHASE_DECLS,
@@ -585,7 +585,7 @@ impl<'a> Checker<'a> {
                     mptr,
                     format!("Cannot define method `{}` twice.", name_text_of_atom(name)),
                 );
-                break;
+                continue;
             }
             if let Some(&idx) = ivar_indices.get(name) {
                 let v = &node.instance_vars[idx];
@@ -600,7 +600,7 @@ impl<'a> Checker<'a> {
                         var_word_of(v, true)
                     ),
                 );
-                break;
+                continue;
             }
             if !is_built_in
                 && let Some(s) = name.as_ascii()
@@ -616,39 +616,34 @@ impl<'a> Checker<'a> {
                         name_text_of_atom(name)
                     ),
                 );
-                break;
+                continue;
             }
             if !is_built_in && let Some(msg) = method_kind_problem(m, false) {
                 self.record_err(class_id, PHASE_DECLS, mspan, mptr, msg);
-                break;
             }
-            method_names.insert(name);
         }
 
         // Phase 0.2: Helper function names vs instance variables / member classes.
-        if !self.has_err_at_or_before(class_id, PHASE_DECLS) {
-            for f in &node.instance_funcs {
-                let name = f.name.as_ref().expect("helper has name");
-                if let Some(&idx) = ivar_indices.get(name) {
-                    let v = &node.instance_vars[idx];
-                    self.record_err(
-                        class_id,
-                        PHASE_DECLS,
-                        opt_span_or(f.span.as_ref(), span),
-                        NodePtr::Function(f),
-                        format!(
-                            "Cannot name helper function `{}` like {}.",
-                            reference_text_of(name),
-                            var_word_of(v, true)
-                        ),
-                    );
-                    break;
-                }
+        for f in &node.instance_funcs {
+            let name = f.name.as_ref().expect("helper has name");
+            if let Some(&idx) = ivar_indices.get(name) {
+                let v = &node.instance_vars[idx];
+                self.record_err(
+                    class_id,
+                    PHASE_DECLS,
+                    opt_span_or(f.span.as_ref(), span),
+                    NodePtr::Function(f),
+                    format!(
+                        "Cannot name helper function `{}` like {}.",
+                        reference_text_of(name),
+                        var_word_of(v, true)
+                    ),
+                );
             }
         }
 
         // Phase 0.3: Static method names & getter/operator signatures.
-        if !self.has_err_at_or_before(class_id, PHASE_DECLS) && node.has_statics() {
+        if node.has_statics() {
             let static_funcs: HashSet<&FlanStringAtom> = node
                 .static_funcs
                 .iter()
@@ -660,7 +655,7 @@ impl<'a> Checker<'a> {
                 let name = m.name.as_ref().expect("static method has name");
                 let mspan = opt_span_or(m.span.as_ref(), span);
                 let mptr = NodePtr::Function(m);
-                if smethod_names.contains(name) {
+                if !smethod_names.insert(name) {
                     self.record_err(
                         class_id,
                         PHASE_DECLS,
@@ -671,7 +666,7 @@ impl<'a> Checker<'a> {
                             name_text_of_atom(name)
                         ),
                     );
-                    break;
+                    continue;
                 }
                 if let Some(&idx) = svar_indices.get(name) {
                     let v = &node.static_vars[idx];
@@ -690,7 +685,7 @@ impl<'a> Checker<'a> {
                             name_text_of_atom(name)
                         ),
                     );
-                    break;
+                    continue;
                 }
                 if static_funcs.contains(name) {
                     self.record_err(
@@ -703,7 +698,7 @@ impl<'a> Checker<'a> {
                             name_text_of_atom(name)
                         ),
                     );
-                    break;
+                    continue;
                 }
                 if let Some(s) = name.as_ascii()
                     && CLASS_METHOD_NAMES.contains(&s)
@@ -718,13 +713,11 @@ impl<'a> Checker<'a> {
                             name_text_of_atom(name)
                         ),
                     );
-                    break;
+                    continue;
                 }
                 if let Some(msg) = method_kind_problem(m, true) {
                     self.record_err(class_id, PHASE_DECLS, mspan, mptr, msg);
-                    break;
                 }
-                smethod_names.insert(name);
             }
         }
 
@@ -735,7 +728,7 @@ impl<'a> Checker<'a> {
             .iter()
             .filter_map(|f| f.name.as_ref())
             .collect();
-        'inst_guards: for (list, owner) in [
+        for (list, owner) in [
             (&node.instance_methods, "a method's"),
             (&node.instance_funcs, "a helper function's"),
         ] {
@@ -755,7 +748,6 @@ impl<'a> Checker<'a> {
                                 NodePtr::VarRef(g),
                                 msg,
                             );
-                            break 'inst_guards;
                         }
                     }
                 }
@@ -772,21 +764,18 @@ impl<'a> Checker<'a> {
                             NodePtr::VarRef(g),
                             msg,
                         );
-                        break 'inst_guards;
                     }
                 }
             }
         }
 
-        if !self.has_err_at_or_before(class_id, PHASE_MEMBER_GUARDS)
-            && !node.static_funcs.is_empty()
-        {
+        if !node.static_funcs.is_empty() {
             let sfuncs: HashSet<&FlanStringAtom> = node
                 .static_funcs
                 .iter()
                 .filter_map(|f| f.name.as_ref())
                 .collect();
-            'static_guards: for (list, owner) in [
+            for (list, owner) in [
                 (&node.static_methods, "a static method's"),
                 (&node.static_funcs, "a static helper function's"),
             ] {
@@ -808,7 +797,6 @@ impl<'a> Checker<'a> {
                                     reference_text_of(&g.name)
                                 ),
                             );
-                            break 'static_guards;
                         }
                     }
                     if let Some(g) = fn_def.result_guard_ref()
@@ -826,7 +814,6 @@ impl<'a> Checker<'a> {
                                 reference_text_of(&g.name)
                             ),
                         );
-                        break 'static_guards;
                     }
                 }
             }
@@ -845,7 +832,7 @@ impl<'a> Checker<'a> {
         };
         let side = if is_static { "static" } else { "instance" };
 
-        let mut found: Option<(Option<Span>, NodePtr, String)> = None;
+        let mut found: Vec<(Option<Span>, NodePtr, String)> = Vec::new();
         for v in vars {
             if let Some(ref g) = v.guard {
                 let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), span));
@@ -876,16 +863,16 @@ impl<'a> Checker<'a> {
                         _ => None,
                     };
                     if let Some(word) = wrong_side_word {
-                        found = Some((
+                        found.push((
                             gspan.cloned(),
                             gptr,
                             cross_use_msg(is_static, word, &g.name),
                         ));
-                        break;
+                        continue;
                     }
                 }
                 if g.name == v.name {
-                    found = Some((
+                    found.push((
                         gspan.cloned(),
                         gptr,
                         format!(
@@ -893,19 +880,18 @@ impl<'a> Checker<'a> {
                             reference_text_of(&v.name)
                         ),
                     ));
-                    break;
+                    continue;
                 }
                 if g.name == self.class_name && self.is_class_word_visible() {
-                    found = Some((
+                    found.push((
                         gspan.cloned(),
                         gptr,
                         "Cannot use `class` except to begin a class or `class.<name>`.".to_string(),
                     ));
-                    break;
                 }
             }
         }
-        if let Some((err_span, target, msg)) = found {
+        for (err_span, target, msg) in found {
             self.record_err(class_id, PHASE_SIDES, err_span.as_ref(), target, msg);
         }
     }
@@ -2112,7 +2098,7 @@ pub(crate) fn has_init_phase(
 pub(crate) fn check_core_classes_node(
     root: &CoreNode,
     built_in_classes: &[&str],
-) -> Result<(), CoreCheckProblem> {
+) -> Vec<ClassProblem> {
     match root {
         CoreNode::Program(p) => check_core_classes(p, built_in_classes),
         CoreNode::Expr(e) => check_core_classes_in_expr(e, e.span(), Vec::new(), built_in_classes),
@@ -2127,17 +2113,34 @@ pub(crate) fn check_core_classes_node(
         | CoreNode::Arg(_)
         | CoreNode::ClassVar(_)
         | CoreNode::OptionalGuard(_)
-        | CoreNode::VoidGuard(_) => Ok(()),
+        | CoreNode::VoidGuard(_) => Vec::new(),
+    }
+}
+
+/// A rule of a class which a program breaks, as [`check_core_classes`] gives it.
+pub(crate) struct ClassProblem {
+    pub(crate) problem: CoreCheckProblem,
+    /// The span of the class, if it has one, and if the rule is one class's.
+    pub(crate) class_span: Option<Span>,
+}
+
+impl ClassProblem {
+    /// Whether the rule is one of a class whose text has the given place, as a
+    /// code-point offset, in it.
+    pub(crate) fn is_of_class_around(&self, place: usize) -> bool {
+        let span = self.class_span.as_ref();
+        span.and_then(|s| Some((s.start?, s.length?)))
+            .is_some_and(|(start, length)| (start..start + length).contains(&place))
     }
 }
 
 /// Checks every `class` statement and expression in `program` in a single
-/// iterative O(N) pass, reporting the exact same earliest error as JS
-/// `ClassChecks.firstOf`.
+/// iterative O(N) pass, giving the same rules broken as JS
+/// `ClassChecks.allOf`, in the same order.
 pub(crate) fn check_core_classes(
     program: &CoreProgram,
     built_in_classes: &[&str],
-) -> Result<(), CoreCheckProblem> {
+) -> Vec<ClassProblem> {
     let imported = program.imports.iter().flat_map(|i| &i.bindings);
     check_core_classes_in_expr(
         &program.body,
@@ -2153,7 +2156,7 @@ fn check_core_classes_in_expr(
     root_span: Option<&Span>,
     imported: Vec<&FlanStringAtom>,
     built_in_classes: &[&str],
-) -> Result<(), CoreCheckProblem> {
+) -> Vec<ClassProblem> {
     enum Frame<'a> {
         RestoreScope(usize),
         ShadowLocal(FlanStringAtom),
@@ -2416,7 +2419,8 @@ fn check_core_classes_in_expr(
                 // It is numbered before what is in its superclass expression, since
                 // the first class's error is the one reported.
                 let class_id = checker.errors.len();
-                checker.errors.push(None);
+                checker.errors.push(Vec::new());
+                checker.class_spans.push(cls.span.clone());
                 stack.push(Frame::EnterClassBody {
                     cls,
                     class_id,
@@ -3592,11 +3596,21 @@ fn check_core_classes_in_expr(
         }
     }
 
-    if let Some((_, err)) = checker.errors.into_iter().flatten().next() {
-        return Err(err);
+    let mut result = Vec::new();
+    for (mut errors, class_span) in checker.errors.into_iter().zip(checker.class_spans) {
+        errors.sort_by_key(|(phase, _)| *phase);
+        result.extend(errors.into_iter().map(|(_, problem)| ClassProblem {
+            problem,
+            class_span: class_span.clone(),
+        }));
     }
-    if let Some(err) = checker.unclaimed_static_ref_err {
-        return Err(err);
-    }
-    Ok(())
+    result.extend(
+        checker
+            .unclaimed_static_ref_err
+            .map(|problem| ClassProblem {
+                problem,
+                class_span: None,
+            }),
+    );
+    result
 }

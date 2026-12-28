@@ -27,8 +27,8 @@ import { ProjectFiles } from '#p/ProjectFiles';
 
 /**
  * A run of `flan`: the command line read, the program read and parsed, and
- * then either its AST written (`--debug-ast`) or the program run. A class of
- * static methods only.
+ * then either its AST written (`--debug-ast`), or the program and its modules
+ * checked (`--check`), or the program run. A class of static methods only.
  */
 export class FlanRunner {
   // @defaultConstructor
@@ -139,6 +139,7 @@ export class FlanRunner {
 Usage: flan [<option> ...]
        flan [<option> ...] [--] <program-path> [<arg> ...]
        flan [<option> ...] --eval [--] <program> [<arg> ...]
+       flan [<option> ...] --check [--] <program-path>
        flan --help
        flan --version
 
@@ -153,6 +154,9 @@ an argument.
 Options:
   --eval                    Take the program's text in place of its path,
                             and print its last statement's value, if any.
+  --check                   Load the program and all of its modules, and
+                            report everything found to be wrong with them,
+                            instead of running it.
   --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
                             running it; with \`=docs\`, with the text of its
                             doc comments.
@@ -168,8 +172,8 @@ ${TtyOptions.HELP_KEYS}
                             \`--debug-ast\` writes.
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
-failed as it ran; 2 for a usage error; 141 if the reader of stdout or stderr
-went away.`;
+failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
+141 if the reader of stdout or stderr went away.`;
   }
 
   /**
@@ -240,17 +244,29 @@ went away.`;
       throw error;
     }
 
-    const flanError = (error instanceof FlanError)
+    FlanRunner.#fail(io, FlanRunner.#messageOf((error instanceof FlanError)
       ? error
-      : FlanRuntimeError.engineFailure(error);
+      : FlanRuntimeError.engineFailure(error),
+    sourceText, sourcePath, moduleTexts));
+  }
 
+  /**
+   * Gets the message line for an error of the program's, or of a module's.
+   *
+   * @param {FlanError} error The error.
+   * @param {?string} sourceText As in {@link #failWith}.
+   * @param {?string} sourcePath As in {@link #failWith}.
+   * @param {ReadonlyMap<string, string>} moduleTexts As in {@link #failWith}.
+   * @returns {string} The message line.
+   */
+  static #messageOf(error, sourceText, sourcePath, moduleTexts) {
     // An error in a module is located in the module's text.
-    const path       = /** @type {*} */ (flanError).span?.path ?? null;
+    const path       = /** @type {*} */ (error).span?.path ?? null;
     const moduleText = moduleTexts.get(path) ?? null;
 
-    FlanRunner.#fail(io, (moduleText === null)
-      ? SpanLocations.messageOf(flanError, sourceText, sourcePath)
-      : SpanLocations.messageOf(flanError, moduleText, path));
+    return (moduleText === null)
+      ? SpanLocations.messageOf(error, sourceText, sourcePath)
+      : SpanLocations.messageOf(error, moduleText, path);
   }
 
   /**
@@ -276,14 +292,15 @@ went away.`;
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment.
    * @param {boolean} [allowNoProgram] Whether omitting the program argument is
-   *   allowed when neither `--eval` nor `--debug-ast` is given (for
+   *   allowed when none of `--eval`, `--debug-ast`, and `--check` is given (for
    *   interactive mode on a terminal); `false` by default.
-   * @returns {{ debugAst: boolean, docs: boolean, evaluate: boolean,
-   *   tty: TtyOptions, rest: Array<string> }} The options, and the arguments
-   *   from the program on.
+   * @returns {{ check: boolean, debugAst: boolean, docs: boolean,
+   *   evaluate: boolean, tty: TtyOptions, rest: Array<string> }} The options,
+   *   and the arguments from the program on.
    */
   static #parseArgs(args, io, allowNoProgram = false) {
     const tool     = FlanRunner.#TOOL;
+    let   check    = false;
     let   debugAst = false;
     let   docs     = false;
     let   evaluate = false;
@@ -326,12 +343,17 @@ went away.`;
           break;
         }
 
+        case '--check':
         case '--eval': {
           if (value !== null) {
             tool.usageError(io, `\`${MessageText.contentOf(name)}\` takes no value.`);
           }
 
-          evaluate = true;
+          if (name === '--check') {
+            check = true;
+          } else {
+            evaluate = true;
+          }
           break;
         }
 
@@ -352,6 +374,11 @@ went away.`;
       }
     }
 
+    if (check && (evaluate || debugAst)) {
+      tool.usageError(io,
+        `Cannot combine \`--check\` with \`${evaluate ? '--eval' : '--debug-ast'}\`.`);
+    }
+
     // With no program, an option which needs one is named, whether or not
     // stdin is a terminal; with neither, the program is missing only where
     // no interactive session can start.
@@ -360,13 +387,20 @@ went away.`;
         tool.usageError(io, '`--eval` needs a program.');
       } else if (debugAst) {
         tool.usageError(io, '`--debug-ast` needs a program.');
+      } else if (check) {
+        tool.usageError(io, '`--check` needs a program.');
       } else if (!allowNoProgram) {
         tool.usageError(io,
           'Missing program path (use `flan -` to read a program from stdin).');
       }
     }
 
+    if (check && (args[at] === '-')) {
+      tool.usageError(io, 'Cannot read a program from stdin with `--check`.');
+    }
+
     return {
+      check,
       debugAst,
       docs,
       evaluate,
@@ -444,7 +478,7 @@ went away.`;
    * @throws {Exit} Thrown to end the run with any other status.
    */
   static #run(args, io, flush, streams) {
-    const { debugAst, docs, evaluate, tty, rest } =
+    const { check, debugAst, docs, evaluate, tty, rest } =
       FlanRunner.#parseArgs(args, io);
 
     // The terminal is asked for its background color at most once, for
@@ -461,6 +495,31 @@ went away.`;
       ? 'eval'
       : FlanRunner.#notInProjectOf(isStdin, name);
     const isAst           = FlanRunner.#AST_REGEX.test(text);
+
+    // Where the program's spans point: into the text, or, for an AST, into
+    // the source it was parsed from, which this run does not have. Its
+    // locations are then the spans' own (`<path>@<start>+<length>`).
+    const sourceText = isAst ? null : text;
+    let   sourcePath = name;
+    /** @type {Map<string, string>} */
+    const moduleTexts = new Map();
+
+    // With `--check`, each problem is reported as it is found, and the check
+    // goes on. The same message twice is of the same thing.
+    /** @type {Set<string>} */
+    const reports   = new Set();
+    const report    = (/** @type {string} */ message) => {
+      if (!check) {
+        FlanRunner.#fail(io, message);
+      } else if (!reports.has(message)) {
+        reports.add(message);
+        io.write(2, `${message}\n`);
+      }
+    };
+    const onProblem = check
+      ? (/** @type {FlanError} */ problem) => report(
+        FlanRunner.#messageOf(problem, sourceText, sourcePath, moduleTexts))
+      : null;
 
     // The run's one vat is made from this import resolution. Its streams
     // print through the run's styles, which a run that only shows the
@@ -508,19 +567,14 @@ went away.`;
       } else {
         program = evaluate
           ? FlanParser.parseEvalProgram(text, name, prelude, { docs })
-          : FlanParser.parseProgram(text, name, { docs, notInProject });
+          : FlanParser.parseProgram(text, name,
+            { docs, notInProject, onProblem });
       }
     } catch (e) {
       return (e instanceof FlanAstError)
         ? FlanRunner.#fail(io, `${MessageText.visibleOf(name)}: ${e.message}`)
         : FlanRunner.#failWith(io, e, isAst ? null : text, name);
     }
-
-    // Where the program's spans point: into the text, or, for an AST, into
-    // the source it was parsed from, which this run does not have. Its
-    // locations are then the spans' own (`<path>@<start>+<length>`).
-    const sourceText = isAst ? null : text;
-    let   sourcePath = name;
 
     if (debugAst) {
       const printer = FlanRunner.#astPrinterFor(tty, io, queryBackground);
@@ -541,10 +595,7 @@ went away.`;
     const vat        = new Vat(imports);
     const fileSystem = vat.capabilityElseNull('fileSystem');
     const vats       = vat.capabilityElseNull('vats');
-    /** @type {Map<string, string>} */
-    const moduleTexts = new Map();
-
-    const isProject = (notInProject === null);
+    const isProject  = (notInProject === null);
 
     if (isAst) {
       // Whatever is in the spans of a project's program, it is this file which
@@ -557,16 +608,15 @@ went away.`;
     try {
       // The program takes the vat's grant through the names it uses free:
       // each one the grant has is bound to that member of it.
-      const unbound = ProgramChecks.unboundOf(program, vat.grant.keys());
-
-      if (unbound !== null) {
-        const location = (unbound.span === null)
+      for (const { message, span }
+        of ProgramChecks.allUnboundOf(program, vat.grant.keys())) {
+        const location = (span === null)
           ? null
-          : SpanLocations.locationOf(sourceText, sourcePath, unbound.span);
+          : SpanLocations.locationOf(sourceText, sourcePath, span);
 
-        FlanRunner.#fail(io, (location === null)
-          ? `flan: ${unbound.message}`
-          : `${location}: ${unbound.message}`);
+        report((location === null)
+          ? `flan: ${message}`
+          : `${location}: ${message}`);
       }
 
       // The program is translated with the vat's intrinsics and import
@@ -578,7 +628,12 @@ went away.`;
         ? null
         : new ProgramModules(vat, program,
           isProject ? new ProjectFiles(io, name, program.project) : null,
-          moduleTexts);
+          moduleTexts, onProblem);
+
+      if (check) {
+        // Everything has been checked, and nothing is to run.
+        return (reports.size === 0) ? 0 : 1;
+      }
 
       if (isProject) {
         // Nothing has the path of the file from here on.

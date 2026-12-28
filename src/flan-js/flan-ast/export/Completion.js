@@ -89,10 +89,10 @@ export class Completion {
   #breakerRefs = null;
 
   /**
-   * @type {?Unreachable} The first in the text of the unreachable statements
-   * found so far, or `null` for none.
+   * @type {Map<Block, Unreachable>} The unreachable statements found so far:
+   * for each block which has any, the first of them in the text.
    */
-  #unreachable = null;
+  #unreachable = new Map();
 
   /**
    * Constructs an instance.
@@ -163,17 +163,19 @@ export class Completion {
   }
 
   /**
-   * Finds the first unreachable statement in the text which the tree was parsed
+   * Finds the unreachable statements in the text which the tree was parsed
    * from. A statement is unreachable if one before it in its block cannot
-   * complete normally. A block's result counts as one of its statements.
+   * complete normally. A block's result counts as one of its statements. This
+   * gives only the first of a block's.
    *
-   * @returns {?Unreachable} The statement, or `null` if there is none.
+   * @returns {Array<Unreachable>} The statements, in the order of the text.
    */
-  firstUnreachable() {
-    this.#unreachable = null;
+  allUnreachable() {
+    this.#unreachable.clear();
     this.#endingOf(this.#root);
 
-    return this.#unreachable;
+    return [...this.#unreachable.values()].sort((a, b) =>
+      Completion.#startOf(a.statement) - Completion.#startOf(b.statement));
   }
 
   /**
@@ -348,7 +350,7 @@ export class Completion {
 
     for (const [i, part] of all.entries()) {
       if (!completes) {
-        this.#noteUnreachable(part, all[i - 1],
+        this.#noteUnreachable(block, part, all[i - 1],
           (i < statements.length) && !Completion.#isDefinition(part));
       }
 
@@ -397,19 +399,22 @@ export class Completion {
   }
 
   /**
-   * Notes an unreachable statement, if it comes before any other found.
+   * Notes an unreachable statement, if it comes before any other found in its
+   * block.
    *
+   * @param {Block} block The block.
    * @param {*} statement The statement.
    * @param {*} before The statement before it.
    * @param {boolean} isExpression Whether it is an expression which is not its
    *   block's result.
    */
-  #noteUnreachable(statement, before, isExpression) {
+  #noteUnreachable(block, statement, before, isExpression) {
     const start = statement.span?.start ?? null;
-    const first = /** @type {*} */ (this.#unreachable?.statement ?? null);
+    const first = this.#unreachable.get(block);
 
-    if ((start !== null) && ((first === null) || (start < first.span.start))) {
-      this.#unreachable = { statement, before, isExpression };
+    if ((start !== null) && ((first === undefined)
+        || (start < Completion.#startOf(first.statement)))) {
+      this.#unreachable.set(block, { statement, before, isExpression });
     }
   }
 
@@ -693,6 +698,16 @@ export class Completion {
     return ((block?.kind === 'block') && (block.vars.length === 1))
       ? block.vars[0].expr
       : null;
+  }
+
+  /**
+   * Gets where a statement which has a span starts.
+   *
+   * @param {*} statement The statement.
+   * @returns {number} Where.
+   */
+  static #startOf(statement) {
+    return statement.span.start;
   }
 
   /**

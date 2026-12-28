@@ -114,7 +114,10 @@ pub fn check_no_project(program: CoreProgram, kind: NotInProject) -> Result<Core
 pub fn check_core_node_for_ast(root: &CoreNode) -> Result<(), AstError> {
     let res = check_core_loop_breaks_node(root)
         .and_then(|()| check_core_ignored_results_node(root))
-        .and_then(|()| check_core_classes_node(root, &[]))
+        .and_then(|()| {
+            let first = check_core_classes_node(root, &[]).into_iter().next();
+            first.map_or(Ok(()), |found| Err(found.problem))
+        })
         .and_then(|()| check_core_own_declaration_uses_node(root))
         .and_then(|()| check_core_unused_bindings_node(root, CoreCheckOptions::default()));
 
@@ -702,8 +705,8 @@ mod tests {
                     exports: Vec::new(),
                     doc: None,
                     span: None,
-                    deferred_class_problem: None,
-                    deferred_unused_problem: None,
+                    deferred_class_problems: Vec::new(),
+                    deferred_unused_problems: Vec::new(),
                 };
                 let val = core_program_to_value(&prog).expect("serialize");
                 let back = program_from_value(&val).expect("read and check deep AST");

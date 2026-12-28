@@ -228,6 +228,18 @@ export class Translator {
   #onBreakPath = new WeakSet();
 
   /**
+   * @type {?((problem: FlanRuntimeError) => void)} Function which is called
+   * with each problem found, or `null` to throw the first.
+   */
+  #onProblem;
+
+  /**
+   * @type {WeakSet<VarRef>} The guards which are noted as problems, as some
+   * code is translated more than once.
+   */
+  #badGuards = new WeakSet();
+
+  /**
    * Constructs an instance.
    *
    * @param {ImportSources} sources The import resolution, which gives the
@@ -236,13 +248,20 @@ export class Translator {
    *   (the default) for ordinary programs.
    * @param {IotaPlan} [iotaPlan] Which `iota`s the objects the code makes get
    *   (`IotaPlan.PROGRAM` by default).
+   * @param {?((problem: FlanRuntimeError) => void)} [onProblem] Function to
+   *   call with each problem found (an import of what is not there, or a guard
+   *   which is a `let` variable), or `null` (the default) to throw the first.
+   *   It is for finding all of them: if there is any, the translation is of no
+   *   use.
    */
-  constructor(sources, undoLog = null, iotaPlan = IotaPlan.PROGRAM) {
+  constructor(sources, undoLog = null, iotaPlan = IotaPlan.PROGRAM,
+      onProblem = null) {
     this.#intrinsics = sources.intrinsics;
     this.#standard   = this.#intrinsics.isStandard;
     this.#sources    = sources;
     this.#undoLog    = undoLog;
     this.#iotaPlan   = iotaPlan;
+    this.#onProblem  = onProblem;
     Object.freeze(this);
   }
 
@@ -410,7 +429,8 @@ export class Translator {
    * a vat; see `UniversalPrelude`).
    *
    * @param {Program} program The program.
-   * @returns {Array<[string, BaseFabricValue]>} The bindings, in order.
+   * @returns {Array<[string, BaseFabricValue]>} The bindings, in order, of
+   *   those which are there.
    * @throws {FlanRuntimeError} Thrown if a source is not one of the import
    *   sources, or does not bind a key.
    */
@@ -424,32 +444,38 @@ export class Translator {
       result.push([ownName, this.#intrinsics]);
     }
 
+    /** @type {?((name: string) => ?FlanSpan)} */
+    let useSpanOf = null;
+
     for (const node of program.imports) {
       const span   = Translator.#spanOf(node, path) ?? program.span;
-      const source = node.source;
+      const { namespace, source } = node;
       const record = this.#sources.recordElseNull(source);
 
       if (record === null) {
-        throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.importNoSource(source), span);
+        this.#note(FlanRuntimeError.withSpan(
+          FlanRuntimeError.importNoSource(source), span));
+        continue;
       }
 
       for (const { key, name } of node.bindings) {
         const value = record.getElseNull(key);
 
-        if (value === null) {
-          throw (node.namespace === null)
-            ? FlanRuntimeError.withSpan(
-              FlanRuntimeError.importNoName(key, source), span)
-            : FlanRuntimeError.withSpan(
-              FlanRuntimeError.importNoNamespaceName(
-                `${VarRef.referenceTextOf(node.namespace)}.`
-                  + IdentifierUtil.nameTextOf(key),
-                key, source),
-              Translator.#useSpanOf(program, name) ?? span);
-        }
+        if (value !== null) {
+          result.push([name, value]);
+        } else if (namespace === null) {
+          this.#note(FlanRuntimeError.withSpan(
+            FlanRuntimeError.importNoName(key, source), span));
+        } else {
+          useSpanOf ??= Translator.#useSpanGetterOf(program);
 
-        result.push([name, value]);
+          this.#note(FlanRuntimeError.withSpan(
+            FlanRuntimeError.importNoNamespaceName(
+              `${VarRef.referenceTextOf(namespace)}.`
+                + IdentifierUtil.nameTextOf(key),
+              key, source),
+            useSpanOf(name) ?? span));
+        }
       }
     }
 
@@ -1753,6 +1779,20 @@ export class Translator {
   }
 
   /**
+   * Notes a problem.
+   *
+   * @param {*} problem The problem, a `FlanRuntimeError`.
+   * @throws {FlanRuntimeError} Thrown if nothing is to be called with it.
+   */
+  #note(problem) {
+    if (this.#onProblem === null) {
+      throw problem;
+    }
+
+    this.#onProblem(problem);
+  }
+
+  /**
    * Notes assignments in a constructor body or static block targeting guarded
    * `const` members whose guards were pre-evaluated into hidden local slots.
    * The shadowing check is a defensive check that `ClassChecks` makes
@@ -2133,10 +2173,11 @@ export class Translator {
       ? scope.resolveOuter(varRef.name)
       : scope.resolve(varRef.name);
 
-    if (slotRef.isLet) {
-      throw FlanRuntimeError.withSpan(
+    if (slotRef.isLet && !this.#badGuards.has(varRef)) {
+      this.#note(FlanRuntimeError.withSpan(
         FlanRuntimeError.mutableGuard(VarRef.referenceTextOf(varRef.name)),
-        guardSpan ?? this.#nearestSpanOf(varRef));
+        guardSpan ?? this.#nearestSpanOf(varRef)));
+      this.#badGuards.add(varRef);
     }
 
     return (slotRef.kind === 'constant')
@@ -2820,20 +2861,24 @@ export class Translator {
   }
 
   /**
-   * Gets the span of the first reference, in a program's body, to a name
-   * one of its imports binds.
+   * Makes a function which gets the span of the first reference, in a program's
+   * body, to a name one of its imports binds. It walks the program just once,
+   * however many names it is called with.
    *
    * @param {Program} program The program.
-   * @param {string} name The name.
-   * @returns {?FlanSpan} The span, or `null`.
+   * @returns {(name: string) => ?FlanSpan} The function, which gives the span,
+   *   or `null`.
    */
-  static #useSpanOf(program, name) {
-    const use = FreeVariables.occurrencesOf(program.body)
-      .find((v) => v.name === name);
+  static #useSpanGetterOf(program) {
+    const uses   = new Map(FreeVariables.occurrencesOf(program.body)
+      .map((use) => [use.name, use]));
+    const spanOf = FlanAst.nearestSpanGetterOf(program);
 
-    return (use === undefined)
-      ? null
-      : FlanAst.nearestSpanOf(program, use);
+    return (name) => {
+      const use = uses.get(name);
+
+      return (use === undefined) ? null : spanOf(use);
+    };
   }
 
   /**
