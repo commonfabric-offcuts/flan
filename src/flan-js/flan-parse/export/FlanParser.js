@@ -754,8 +754,12 @@ export class FlanParser {
       unusedOptions);
 
     if (unused !== null) {
+      const { name, span, what } = unused;
+
       throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf(unused),
-        locationOf(unused.span));
+        (what === 'import')
+          ? parser.locationOfImportedName(/** @type {TextSpan} */ (span), name)
+          : locationOf(span));
     }
 
     return (path === null) ? root : FlanAst.withPath(root, path);

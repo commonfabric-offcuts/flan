@@ -530,6 +530,22 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Gets the location of a name which an import of the text binds, likewise.
+   *
+   * @param {TextSpan} span The import's span.
+   * @param {string} name The name, that of a binding or of the namespace.
+   * @returns {{ path: ?string, line: ?number, column: ?number,
+   *   valueIndex: ?number }} The location.
+   */
+  locationOfImportedName(span, name) {
+    const { position, text } = this._prot_textFrom(span);
+    const reader             = new LanguageParser(text);
+
+    return this._prot_stream.locationAt(
+      position + reader.#nextImportedNamePosition(name));
+  }
+
+  /**
    * Parses one statement of a list: a `const` declaration, if the statement
    * begins with that word, and otherwise an expression, through the `;`,
    * line break, or end of text that ends it, which is left unconsumed. An
@@ -1678,6 +1694,32 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Reads the import which comes next, which has been parsed without an error
+   * before, up to a name which it binds, and gets where the name starts.
+   *
+   * @param {string} name The name, that of a binding or of the namespace.
+   * @returns {number} Where its text starts.
+   */
+  #nextImportedNamePosition(name) {
+    // The word `import`.
+    this._prot_next();
+
+    if (this._prot_consumePunctuation('{') === null) {
+      return this._prot_next().position;
+    }
+
+    for (;;) {
+      const binding = this.#parseImportBinding();
+
+      if (binding.name === name) {
+        return binding.nameToken.position;
+      }
+
+      this._prot_expectPunctuation(',');
+    }
+  }
+
+  /**
    * Reads the token a doc comment documents, the first of the statement
    * after it, past the line break between them.
    *
@@ -1811,23 +1853,7 @@ export class LanguageParser extends LanguageValueParser {
     const declared = [];
 
     for (;;) {
-      const keyToken = this._prot_next();
-
-      // `<key>: <name>`, the key a `memberName`; or `<name>` alone, the key
-      // the name's text.
-      let nameToken = keyToken;
-      let key       = null;
-
-      if (((keyToken.kind === 'word') || (keyToken.kind === 'string'))
-          && this._prot_peek().isPunctuation(':')) {
-        key = this.#memberNameFrom(keyToken);
-        this._prot_next();
-        nameToken = this._prot_next();
-      }
-
-      const name = this.#nameFrom(nameToken);
-
-      key ??= name;
+      const { key, name, nameToken } = this.#parseImportBinding();
 
       if (this.#declared.has(name)
           || this.#boundInside.includes(name)
@@ -1873,6 +1899,30 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return Import.of(source, bindings, this.#spanOf(keyword.position));
+  }
+
+  /**
+   * Parses one binding of an import: `<key>: <name>`, or `<name>` alone, whose
+   * key is the name's text.
+   *
+   * @returns {{ key: string, name: string, nameToken: Token }} The binding's
+   *   key and name, and the first token of the name.
+   */
+  #parseImportBinding() {
+    const keyToken = this._prot_next();
+    let nameToken  = keyToken;
+    let key        = null;
+
+    if (((keyToken.kind === 'word') || (keyToken.kind === 'string'))
+        && this._prot_peek().isPunctuation(':')) {
+      key = this.#memberNameFrom(keyToken);
+      this._prot_next();
+      nameToken = this._prot_next();
+    }
+
+    const name = this.#nameFrom(nameToken);
+
+    return { key: key ?? name, name, nameToken };
   }
 
   /**

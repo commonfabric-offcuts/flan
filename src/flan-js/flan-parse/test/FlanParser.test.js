@@ -365,7 +365,7 @@ describe('FlanParser', () => {
       ${'{ export const a = 1 }'}    | ${'Cannot use `export` except at the top level of a module'}
       ${'fn f() { export fn g() => 1 }'} | ${'Cannot use `export` except at the top level of a module'}
       ${'export const a = 1\n=> a'} | ${'Cannot use a `=>` statement at a module\'s top level'}
-      ${'import { tty } from core:\n'} | ${'m:1:1: Unused import `tty`'}
+      ${'import { tty } from core:\n'} | ${'m:1:10: Unused import `tty`'}
     `('throws for `$text`', ({ text, message }) => {
       expect(() => FlanParser.parseModule(text, 'm')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseModule(text, 'm')).toThrow(message);
