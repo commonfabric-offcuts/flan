@@ -179,7 +179,7 @@ project:way@0+7: Index must be an `Int`; got a value of class `Symbol`.
 exit 1
 
 #
-# A program which is no project's has the path which it is given by.
+# A program other than a project file has the path which it is given by.
 #
 
 $ flan ./noProject.flan

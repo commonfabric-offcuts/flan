@@ -196,7 +196,7 @@ stderr:
 exit 1
 
 #
-# No module is exported twice.
+# A module can't be exported twice.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
@@ -208,7 +208,8 @@ stderr:
 exit 1
 
 #
-# It is no definition, for a doc comment to document, or to be `unused`.
+# It is not a definition, so a doc comment can't document it, and it can't be
+# `unused`.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \

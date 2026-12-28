@@ -216,7 +216,7 @@ export class FlanRuntimeError extends FlanError {
   /**
    * An import from one of a program's own modules which cannot be loaded. Found
    * when the program's modules are loaded, before anything is evaluated, so no
-   * program can catch it, and it is no catalogued problem.
+   * program can catch it, and it is not a catalogued problem.
    *
    * @param {string} source The source, as the import writes it.
    * @param {string} whole The source with the module's whole name, which the
@@ -235,7 +235,7 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * An export of a module, `export module`, which cannot be. As with {@link
-   * #importNotLoaded}, it is no catalogued problem.
+   * #importNotLoaded}, it is not a catalogued problem.
    *
    * @param {string} whole The module's whole name, with its scheme.
    * @param {string} why Why it cannot be, the end of the message, with its
@@ -250,7 +250,7 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A variable reference in one of a program's own modules, whose name is that
    * of something which the program is granted. Found when the module is loaded,
-   * so, as with {@link #importNotLoaded}, it is no catalogued problem.
+   * so, as with {@link #importNotLoaded}, it is not a catalogued problem.
    *
    * @param {string} reference The reference, as a program writes it.
    * @returns {FlanRuntimeError} The error.

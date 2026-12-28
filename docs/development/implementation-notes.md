@@ -901,23 +901,23 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
 from a file, with the [modules of its project](../flan/imports.md#projects). The
 Rust has the same in `session/program_modules.rs` of `flan-exec`. Neither knows
-of paths, nor of suffixes, nor of what is another project. The host gives them
-one object (`ModuleTexts` in both), or none for a program which is no project's.
-The object has one method, `find()`, which takes a module's whole name, or the
-part of one before a `.`, and gives:
+about paths, suffixes, or other projects. For a project file, the host gives
+them one object (`ModuleTexts` in both). The object has one method, `find()`,
+which takes a module's whole name, or the part of one before a `.`, and gives:
 
 * whether that is a directory, which has other modules in it;
 * the path of the file which has the text of the module of that name, or nothing
-  for a directory which is no module;
+  for a directory that isn't a module;
 * what reads the text, and tells whether that is Flan code or an AST, or else
   says why it cannot, for the message; or
 * if there is nothing usable of that name, why, likewise.
 
 The loader takes a name from the left, and asks for each part once. All the
 rules which can be stated by names alone are the loader's: that the project file
-is no module, that a module has one name, what a name leads to from an importer,
-and what is private. For that last, it reads a module which is on the way to
-another by a public name, for the modules which it exports, and doesn't load it.
+is not a module, that a module has one name, what a name leads to from an
+importer, and what is private. For that last, it reads a module which is on the
+way to another by a public name, for the modules which it exports, and doesn't
+load it.
 
 The path is only for a person to read. The loader reads a module with that as
 the path of its spans, so that every error found before the program runs is
@@ -927,13 +927,13 @@ a program can see, as in a span, has the path of a file. In the JS, an error
 which is found only in preparing the program is found again by the path.
 
 So a host which has the modules in something other than files needs only another
-such object. A **bundle**, which there is none of so far, would hold these of a
+such object. A **bundle**, which does not exist yet, would hold these of a
 project, for its program not to be able to tell:
 
 * the project file, and each module which is reached from it, as text or as an
   AST, by name; and
 * which of the modules are directories. A name which is only the beginning of
-  others is a directory which is no module.
+  others is a directory that isn't a module.
 
 For the path of a module, it would give its own, `!/`, and the path of the
 module within it, as Java does for a `.jar`.

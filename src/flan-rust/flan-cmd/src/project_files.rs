@@ -251,8 +251,8 @@ fn usable_kind_of(path: &FlanString) -> Result<Option<Kind>, String> {
     })
 }
 
-/// Gets a path for the system, or gives why there's no file of it: none has a name
-/// with an unpaired surrogate in it.
+/// Gets a path for the system, or gives why it can't be a file's: a file's name
+/// can't have an unpaired surrogate in it.
 fn utf8_of(path: &FlanString) -> Result<String, String> {
     path.to_utf8()
         .map(|text| text.to_string())

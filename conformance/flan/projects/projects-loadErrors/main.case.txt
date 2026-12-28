@@ -5,7 +5,7 @@
 
 #
 # A program in a file with any other name has no modules, and the message says
-# which would. A program which is in no file has no such source.
+# which would. A program that isn't in a file has no such source.
 #
 
 $ flan undeclared.flan
@@ -79,8 +79,8 @@ noNamespaceName/project.flan:4:14-23: Cannot import `good.other`: `module:good` 
 exit 1
 
 #
-# Modules may not import from each other in a cycle, nor one from itself.
-# Located at the import which makes the cycle.
+# Modules can't import from each other in a cycle, and a module can't import
+# from itself. The error is located at the import which makes the cycle.
 #
 
 $ bash tree.txt cycle cycle.flan && flan cycle
@@ -110,8 +110,8 @@ intoCycle/cycleB.flan:1:1-31: Cannot import from `module:cycleA` (`project:cycle
 exit 1
 
 #
-# The project file is no module, so neither it nor a module may import from it.
-# Its name is `project`, and nothing can be below that.
+# The project file is not a module, so neither it nor a module may import from
+# it. Its name is `project`, and nothing can be below that.
 #
 
 $ bash tree.txt itself itself.flan && flan itself

@@ -8,7 +8,7 @@
 #   `parser/tokenizer.flan` and `parser/cutter.flan` are modules in it,
 #   `parser.tokenizer` and `parser.cutter`.
 # * `tools/helper.flan` is the module `tools.helper`. The directory `tools` is
-#   no module, as it has no `tools.flan`.
+#   not a module, as it has no `tools.flan`.
 # * `counter.flan` is the module `counter`, which `tools/helper.flan` and
 #   `parser/tokenizer.flan` import from. The project exports it, for that.
 #
@@ -202,7 +202,7 @@ importsRing/ring/value.flan:1:1-41: Cannot import from `project:ring`: that make
 exit 1
 
 #
-# In a directory which is no module, there can be one of the same name.
+# In a directory that isn't a module, there can be one of the same name.
 #
 
 $ bash tree.txt sameName sameName.flan && flan sameName

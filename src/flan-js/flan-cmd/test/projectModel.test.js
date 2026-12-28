@@ -101,9 +101,9 @@ function exportsOf(random, paths) {
  * @param {ReadonlyMap<string, ReadonlyArray<string>>} exports The names of the
  *   modules which each file exports, by its path.
  * @param {ReadonlyMap<string, string>} imports The source which each file
- *   imports from, by its path. A file which imports from none has its own path
- *   as its value, and any other has the value of what it imports. The program
- *   prints its own.
+ *   imports from, by its path. A file which does not import anything has its
+ *   own path as its value, and any other has the value of what it imports. The
+ *   program prints its own.
  * @returns {Promise<string>} What the program prints, or what is wrong, as the
  *   model has it, and after that how else to import a module which is private,
  *   if the message says.

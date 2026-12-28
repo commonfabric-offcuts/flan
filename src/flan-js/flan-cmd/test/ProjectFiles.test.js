@@ -142,7 +142,7 @@ describe('find()', () => {
     expect(found.read()).toStrictEqual({ text: 'text', form: 'flanCode' });
   });
 
-  test('finds a directory which is no module', () => {
+  test('finds a directory that is not a module', () => {
     const found = project.find('d');
 
     expect(found.isDirectory).toBe(true);
@@ -239,7 +239,7 @@ describe('find(), with suffixes', () => {
     });
   });
 
-  test('says so for a path which no file can have, asking for none', () => {
+  test('says so for a path which a file cannot have, asking nothing', () => {
     const io  = ioOf({ 'a.\ufffd': TEXT });
     const odd = new Project(new Map([['.\ud800', 'flanCode']]));
 

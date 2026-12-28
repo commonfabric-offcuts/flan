@@ -10,8 +10,8 @@
 # By `project:`, what is public can be imported: here, `cart`, and in that,
 # `tax`. By `module:`, a file can import anything in the module which it is in,
 # in a directory or not, and by `this:`, anything in its own directory.
-# `module:` in `cart/checks/numbers.flan` is from `cart/`, and in the project
-# file, and in anything else which is in no module, from the project's
+# `module:` in `cart/checks/numbers.flan` is from `cart/`. In the project
+# file, and in any other file that isn't in a module, it is from the project's
 # directory.
 #
 
@@ -112,7 +112,8 @@ outside/intruder/intruder.flan:1:1-37: Cannot import from `project:cart.sums`: t
 exit 1
 
 #
-# A directory which is no module can't be exported, so what is in it is private.
+# A directory that isn't a module can't be exported, so what is in it is
+# private.
 #
 
 $ bash tree.txt inDirectory inDirectory.flan && flan inDirectory
@@ -174,7 +175,7 @@ exportsProject/project.flan:1:1-21: Cannot export the module `project:project`: 
 exit 1
 
 #
-# The file of a module which is not a directory has none in it to export.
+# A module which is a single file has no modules in it to export.
 #
 
 $ bash tree.txt byFile byFile.flan && flan byFile
@@ -186,7 +187,7 @@ exit 1
 
 #
 # A module on the way to one which is imported is read, for what it exports, and
-# is not evaluated, nor are its imports looked at.
+# is not evaluated. Its imports are not looked at.
 #
 
 $ bash tree.txt onTheWay onTheWay.flan && flan onTheWay

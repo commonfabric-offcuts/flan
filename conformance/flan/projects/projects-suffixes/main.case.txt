@@ -237,7 +237,7 @@ exit 1
 
 #
 # A path is shown with what is not graphic in it escaped. One with an unpaired
-# surrogate, or a NUL, can name no file.
+# surrogate, or a NUL, can't be that of a file.
 #
 
 $ bash tree.txt oddSuffix oddSuffix.flan && flan oddSuffix
@@ -332,8 +332,8 @@ i/shapes.flan:1:1-35: Cannot import from `this:numbers` (`project:numbers`): the
 exit 1
 
 #
-# The suffixes are no matter to the project file, which is a `project.flan` or a
-# `project.fval1`, whichever are declared. Nor is it a module by any of them.
+# The suffixes do not matter to the project file, which is a `project.flan` or a
+# `project.fval1`, whichever are declared. It is not a module by any of them.
 #
 
 $ mkdir j && cp onlyAst.flan j/project.flan && cp once.fval1 j && flan j

@@ -1,7 +1,8 @@
 #
 # Which programs are a project's, and may declare it: only one which `flan` runs
 # from a `project.flan` or a `project.fval1`, whether the file has its text or
-# its AST. One which imports from no module runs as any does.
+# its AST. One which does not import from any module runs as any
+# program does.
 #
 
 $ flan project.flan
@@ -210,7 +211,7 @@ i/project.flan: Cannot read: EISDIR.
 exit 1
 
 #
-# With `--eval`, and in a session, a directory is no program.
+# With `--eval`, and in a session, a directory is not a program.
 #
 
 $ mkdir j && cp project.flan j && flan --eval j
@@ -265,8 +266,8 @@ stderr:
 exit 1
 
 #
-# With no file, the declaration is an error, too: with `--eval`, from stdin, and
-# in an interactive session.
+# In a program that isn't in a file, the declaration is an error, too: with
+# `--eval`, from stdin, and in an interactive session.
 #
 
 $ flan --eval 'project { suffixes: 1 }; 1'

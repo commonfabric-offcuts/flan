@@ -37,7 +37,7 @@ describe('Project', () => {
     expect(PROJECT.toRecord().equals(RECORD)).toBe(true);
   });
 
-  test('throws for suffixes which are no map', () => {
+  test('throws for suffixes which are not a `Map`', () => {
     // @ts-expect-error: The argument is wrong on purpose.
     expect(() => new Project(1)).toThrow(FlanArgError);
   });

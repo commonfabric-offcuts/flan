@@ -124,8 +124,8 @@ the keys of a record.
 const MODULE_SCHEMES = { module: true, project: true, this: true }
 
 ---
-The messages for the declaration of a project in a program of a form which has
-none, by the form.
+The messages for the declaration of a project in a program of a form which can't
+have one, by the form.
 ---
 const PROJECT_REFUSALS = {
   expression: """
@@ -143,8 +143,8 @@ const PROJECT_REFUSALS = {
 }
 
 ---
-The messages for an `export module` in a program of a form which has none, by the
-form.
+The messages for an `export module` in a program of a form which can't have one,
+by the form.
 ---
 const MODULE_EXPORT_REFUSALS = {
   expression: """
@@ -413,13 +413,13 @@ export class Parser {
 
   // The project which the program declares, the record of its declaration, and
   // the span of that; and the message for a declaration, if the program is of a
-  // form which has none.
+  // form which can't have one.
   let ?projectRecord = void
   let ?projectSpan = void
   let ?projectRefusal = void
 
-  // The message for an `export module`, if the program is of a form which has
-  // none.
+  // The message for an `export module`, if the program is of a form which
+  // can't have one.
   let ?moduleExportRefusal = void
 
   // The entries of the record which was read last. One in another is read before

@@ -47,8 +47,8 @@ use expr::{expression_ends, is_signed_start};
 pub enum ParseMode {
     /// A program as a file which `flan` runs is: a block without braces.
     Program,
-    /// A program in a file which is no project file: as `Program`, except that it
-    /// cannot declare a project.
+    /// A program in a file other than a project file: as `Program`, except that
+    /// it cannot declare a project.
     OtherFile,
     /// A program which `flan` reads from stdin (`flan -`): as `Program`, except
     /// that it cannot declare a project.
