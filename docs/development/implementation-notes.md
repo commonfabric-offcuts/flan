@@ -907,8 +907,8 @@ The object has one method, `find()`, which takes a module's whole name, or the
 part of one before a `.`, and gives:
 
 * whether that is a directory, which has other modules in it;
-* the path of the file which has the text of the module of that name, which is
-  just for messages, or nothing for a directory which is no module;
+* the path of the file which has the text of the module of that name, or nothing
+  for a directory which is no module;
 * what reads the text, and tells whether that is Flan code or an AST, or else
   says why it cannot, for the message; or
 * if there is nothing usable of that name, why, likewise.
@@ -918,8 +918,13 @@ rules which can be stated by names alone are the loader's: that the project file
 is no module, that a module has one name, what a name leads to from an importer,
 and what is private. For that last, it reads a module which is on the way to
 another by a public name, for the modules which it exports, and doesn't load it.
-An error in the text itself, such as one of its UTF-8, is located by the name
-which the loader gives for it.
+
+The path is only for a person to read. The loader reads a module with that as
+the path of its spans, so that every error found before the program runs is
+located by it. Then, once the module is loaded, the loader gives its program its
+whole name as the path, and does the same for the project file. So nothing which
+a program can see, as in a span, has the path of a file. In the JS, an error
+which is found only in preparing the program is found again by the path.
 
 So a host which has the modules in something other than files needs only another
 such object. A **bundle**, which there is none of so far, would hold these of a
@@ -929,6 +934,9 @@ project, for its program not to be able to tell:
   AST, by name; and
 * which of the modules are directories. A name which is only the beginning of
   others is a directory which is no module.
+
+For the path of a module, it would give its own, `!/`, and the path of the
+module within it, as Java does for a `.jar`.
 
 A module is **reached** by an import, by being on the way to one which is
 imported by its public name, or by an `export module` in one which is reached.

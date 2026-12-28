@@ -19,7 +19,7 @@ use flan_parse::{
     ParseError, ParseMode, ScopeBindings, check_core_bindings, check_core_syntax,
     check_core_unbound, check_no_project, command_line_prelude_imports, declares_main,
     first_use_span, lower_program, lower_repl_program, parse_program, program_from_value,
-    reference_text_of,
+    program_from_value_at, reference_text_of,
 };
 use flan_util::{
     FlanStringAtom, SOURCE_STDIN, Span, format_span_location, name_text_of_atom, visible_of,
@@ -306,8 +306,9 @@ pub struct Session {
     interrupt_source: Option<InterruptSource>,
     /// What makes the project of a program from a file, if the host runs one.
     project_host: Option<Rc<dyn ProjectHost>>,
-    /// The sources of the program's modules, kept to locate errors in.
-    module_sources: Vec<Rc<SourceEntry>>,
+    /// The sources of the program's modules, and of a project's program as it
+    /// runs, by path, kept to locate errors in.
+    module_sources: HashMap<String, Rc<SourceEntry>>,
 }
 
 /// A name which a program uses and nothing binds.
@@ -534,7 +535,7 @@ impl Session {
             sources: SourceStore::new(),
             interrupt_source: None,
             project_host: None,
-            module_sources: Vec::new(),
+            module_sources: HashMap::new(),
         }
     }
 
@@ -1132,7 +1133,15 @@ impl Session {
         {
             let val = parse_value(source, path)
                 .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
-            let program = program_from_value(&val)
+            // The program of a project has one path, whatever the spans of its
+            // AST have.
+            let is_project = mode == ParseMode::Program && self.project_host.is_some();
+            let program = if is_project {
+                program_from_value_at(&val, path)
+            } else {
+                program_from_value(&val)
+            };
+            let mut program = program
                 .and_then(|program| match mode {
                     ParseMode::OtherFile => check_no_project(program, NotInProject::OtherFile),
                     ParseMode::Stdin => check_no_project(program, NotInProject::Stdin),
@@ -1143,11 +1152,19 @@ impl Session {
                     path: path.map(str::to_string),
                     error,
                 })?;
-            let ast_path = program.span.as_ref().and_then(|s| s.path.as_deref());
+            let ast_path = program.span.as_ref().and_then(|s| s.path.clone());
             let empty = HashMap::new();
             let pending_guard =
                 UnboundCheck::of(&program, &empty, &self.grants_scope, &empty).into_pending()?;
-            return self.eval_core_program(&program, None, ast_path, false, 0, 0, pending_guard);
+            return self.eval_core_program(
+                &mut program,
+                None,
+                ast_path.as_deref(),
+                false,
+                0,
+                0,
+                pending_guard,
+            );
         }
 
         let is_repl = mode == ParseMode::Repl;
@@ -1211,7 +1228,7 @@ impl Session {
             | ParseMode::TopLevel => Vec::new(),
         };
 
-        let lowered = lower_repl_program(&program, &extra_prelude);
+        let mut lowered = lower_repl_program(&program, &extra_prelude);
 
         let mut grants_with_auto = self.grants_scope.clone();
         if is_repl {
@@ -1242,7 +1259,7 @@ impl Session {
         .into_pending()?;
 
         self.eval_core_program(
-            &lowered.program,
+            &mut lowered.program,
             Some(source),
             path,
             is_repl,
@@ -1348,7 +1365,7 @@ impl Session {
     #[allow(clippy::too_many_arguments)]
     fn eval_core_program(
         &mut self,
-        program: &CoreProgram,
+        program: &mut CoreProgram,
         source: Option<&str>,
         path: Option<&str>,
         is_repl: bool,
@@ -1360,10 +1377,11 @@ impl Session {
 
         // Text programs inherit their source path; AST programs only inherit a
         // path named by the AST itself (never the host's fallback program name).
+        let span_path = program.span.as_ref().and_then(|s| s.path.clone());
         let effective_path = if source.is_some() {
-            path.or_else(|| program.span.as_ref().and_then(|s| s.path.as_deref()))
+            path.or(span_path.as_deref())
         } else {
-            program.span.as_ref().and_then(|s| s.path.as_deref())
+            span_path.as_deref()
         };
 
         let modules = if is_repl {
@@ -1386,7 +1404,10 @@ impl Session {
         self.evaluate_program_modules(&modules)?;
         let resolved_imports = self.bound_imports(&imports);
 
-        let source_entry = self.sources.record(effective_path, source, is_repl);
+        let mut source_entry = self.sources.record(effective_path, source, is_repl);
+        if let Some(run_path) = modules.run_path() {
+            source_entry = self.name_to_run(program, &run_path, &source_entry);
+        }
         let compile_env = CompileEnv {
             imports: &resolved_imports,
             prelude: &self.prelude,

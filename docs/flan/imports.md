@@ -491,13 +491,29 @@ parser/
   It can't import from anything in `parser/checks/`.
 
 A module is known by its whole name, however it is imported. So there is one of
-it in the vat, and a location in it begins with that name
-(`project:parser.tokenizer:3:5`) in a report, as does the `path` of a
-[span](./ast/spans.md) in it. An `Import` in an [AST](./ast/ImportAst.md) has
-the source as it is written.
+it in the vat. An `Import` in an [AST](./ast/ImportAst.md) has the source as it
+is written.
 
 How the names map to paths is with [the files of a
 project](../tools/flan.md#the-files-of-a-project).
+
+### Locations in a project
+
+What names a file of a project in a location depends on when the location is
+made:
+
+* **Before the program runs,** it is the path of the file, as
+  [`flan` makes it](../tools/flan.md#the-files-of-a-project). So an
+  [error](#errors-of-a-projects-modules) which is found as the modules are
+  loaded begins with, say, `greetings/greeter/names.flan:3:5: `.
+* **As the program runs,** it is the module's whole name,
+  `project:greeter.names`, in a report of an error, in a stack, and in the
+  `path` of a [span](./ast/spans.md). A module has that name whether or not it
+  is public. For the project file, it is `project:project`, which is the name of
+  no module.
+
+So nothing which a program can see of itself depends on where the project is, on
+how `flan` was given it, or on which suffixes its files have.
 
 ### Exporting a module
 
@@ -545,9 +561,13 @@ errors are those of [any AST from data](./errors.md#flan-ast-errors). So it is a
 [`Program`](./ast/ProgramAst.md) whose body is a `Block` with no result at its
 top level, and it has no `project`. It need not have `exports`.
 
-A location in it has the module's whole name, whatever `path` its spans have. As
-there is no text to count lines in, the location is by position, as it is in a
-program given as an AST: `project:parser.tokenizer@51+19`.
+A location in it has the path or the name [of the
+module](#locations-in-a-project), whatever `path` its spans have, and the same
+goes for the AST of the project file. As there is no text to count lines in, the
+location which a report begins with is by position, as it is in any program
+given as an AST: `project:parser.tokenizer@51+19`. The program itself can't tell
+the AST of a module or of the project file from the text which it was made of:
+stacks, spans, and messages are the same.
 
 A long module may have no AST which can be written as a file. FVAL1 text nests
 to [512 levels](../limits.md#nesting-depth) at most, and a `const` after a
@@ -887,8 +907,8 @@ modules in it.
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed
 has the syntax error, located in the module. One whose AST is not has the [error
-of the AST](./errors.md#flan-ast-errors), after the module's name
-(``project:a: At `project`: Cannot declare a project in a module: ...``). Two of
+of the AST](./errors.md#flan-ast-errors), after the path of the module's file
+(``p/a.fval1: At `project`: Cannot declare a project in a module: ...``). Two of
 those are only for a module, or for what has `exports`:
 
 * ``At `body`: Expected a module's `body` to be a `Block`; got a `<type>`.``

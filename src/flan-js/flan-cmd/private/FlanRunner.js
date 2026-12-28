@@ -8,7 +8,7 @@ import { FabricString } from '@this/data-model';
 import {
   FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError, SourceName
 } from '@this/error';
-import { FlanAst } from '@this/flan-ast';
+import { FlanAst, Project } from '@this/flan-ast';
 import {
   ProgramModules, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
@@ -230,7 +230,9 @@ went away.`;
    *   not have it.
    * @param {string} sourcePath The program's path, as its spans name it.
    * @param {ReadonlyMap<string, string>} [moduleTexts] The texts of the
-   *   program's modules, by the path which their spans have; none by default.
+   *   program's modules, by each path which their spans have, and that of a
+   *   project's program, by the one which its spans have as it runs; none by
+   *   default.
    * @returns {never} Never returns.
    * @throws {Exit} Always.
    */
@@ -519,8 +521,12 @@ went away.`;
     // the source it was parsed from, which this run does not have. Its
     // locations are then the spans' own (`<path>@<start>+<length>`), the
     // path inherited from the root's span, if it has one.
+    // Those in the AST of a project's program have the path of the project file
+    // instead, until it runs, whatever is in the spans.
+    const isProject  = (notInProject === null);
     const sourceText = isAst ? null : text;
-    const sourcePath = isAst ? (program.span?.path ?? name) : name;
+    const sourcePath =
+      (isAst && !isProject) ? (program.span?.path ?? name) : name;
 
     if (debugAst) {
       const printer = FlanRunner.#astPrinterFor(tty, io, queryBackground);
@@ -543,6 +549,17 @@ went away.`;
     const vats       = vat.capabilityElseNull('vats');
     /** @type {Map<string, string>} */
     const moduleTexts = new Map();
+
+    if (isProject) {
+      // The name which its locations have as it runs.
+      const runPath = ProgramModules.pathOf(Project.FILE_MODULE_NAME);
+
+      if (sourceText !== null) {
+        moduleTexts.set(runPath, sourceText);
+      } else {
+        program = FlanAst.withOnePath(program, name);
+      }
+    }
 
     try {
       // The program takes the vat's grant through the names it uses free:
@@ -568,9 +585,7 @@ went away.`;
         ? vat.prepareProgram(program)
           .evaluateElseNull(vat.environmentFor(program))
         : new ProgramModules(vat, program,
-          (notInProject === null)
-            ? new ProjectFiles(io, name, program.project)
-            : null,
+          isProject ? new ProjectFiles(io, name, program.project) : null,
           moduleTexts)
           .evaluateElseNull();
 

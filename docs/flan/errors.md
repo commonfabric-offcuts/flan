@@ -262,6 +262,11 @@ are the names of the sources which have none, in a location, in a
   runs, where it reads [arguments](../tools/fvi.md#arguments) as values.
 * <code>(value #<i>N</i>)</code>: the value of `fvi`'s N-th `--read-value`.
 
+As a [project](./imports.md#projects) runs, each of its files has the name of
+its module in place of its path, such as `project:parser.tokenizer`, and the
+project file has `project:project` (see [locations in a
+project](./imports.md#locations-in-a-project)).
+
 The names of an anonymous function and class, `(anonymous)`, and of a
 [guard](../../src/flan-system/skeletons/core/guards.flan#naming) with none,
 such as `(union guard)`, are of the same kind.

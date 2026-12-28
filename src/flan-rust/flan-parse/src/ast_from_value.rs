@@ -58,6 +58,15 @@ fn checked_program(program: CoreProgram) -> Result<CoreProgram, AstError> {
     }
 }
 
+/// Reads a program's AST from a value, as [`program_from_value`] does, with one
+/// path for every location in it, whatever the spans of the AST have
+/// (`FlanAst.withOnePath`).
+pub fn program_from_value_at(value: &Value, path: Option<&str>) -> Result<CoreProgram, AstError> {
+    let mut program = checked_program(read_program_structure_without_paths(value)?)?;
+    program.span.get_or_insert_with(Span::default).path = path.map(str::to_string);
+    Ok(program)
+}
+
 /// Reads a module's AST from a value (`FlanAst.moduleFromValue`): as
 /// [`program_from_value`] does, with the further rules that it declares no
 /// project, and that its body is a block with no result at its top level, whether

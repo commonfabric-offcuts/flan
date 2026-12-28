@@ -66,7 +66,9 @@ given, and for a directory, that with a `/` after it and then the name of the
 project file, such as `greetings/project.flan`; `(stdin)` for a program read
 from stdin, as `fvi` names stdin; and `(program)` for one given with `--eval`,
 as `fvi` names the program it is given (see [the names of
-sources](../flan/errors.md#the-names-of-sources)).
+sources](../flan/errors.md#the-names-of-sources)). As the program of a project
+runs, its locations have the name `project:project` instead (see [locations in a
+project](../flan/imports.md#locations-in-a-project)).
 
 A program may also be given as its AST (see [below](#running-an-ast)): text
 which begins with the [FVAL1](../formats/fval1/README.md) format prefix
@@ -736,6 +738,9 @@ the path being the source's as the AST names it (or else the program's name):
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 (stdin)@3+7: Index must be an `Int`; got a value of class `Symbol`.
 ```
+
+For the program of a project, whatever the AST has, the path is as for one given
+as text: that of the project file, or as it runs, `project:project`.
 
 ## Writing the AST
 

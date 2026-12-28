@@ -132,12 +132,7 @@ export class FlanAst {
       throw FlanAstErrors.moduleWithResult(FlanAstErrors.pathText([]));
     }
 
-    const hasPathInside = [...FlanAst.nearestSpansOf(program).keys()].some(
-      (/** @type {*} */ node) =>
-        (node !== program) && (node.span?.path !== undefined));
-
-    return FlanAst.withPath(
-      hasPathInside ? FlanAst.#withoutPaths(program) : program, path);
+    return FlanAst.withOnePath(program, path);
   }
 
   /**
@@ -232,6 +227,23 @@ export class FlanAst {
     add(root, null);
 
     return result;
+  }
+
+  /**
+   * Gets a program every location in which has the one path, whatever the spans
+   * inside it have.
+   *
+   * @param {Program} program The program.
+   * @param {string} path The path.
+   * @returns {Program} The program with the path.
+   */
+  static withOnePath(program, path) {
+    const hasPathInside = [...FlanAst.nearestSpansOf(program).keys()].some(
+      (/** @type {*} */ node) =>
+        (node !== program) && (node.span?.path !== undefined));
+
+    return FlanAst.withPath(
+      hasPathInside ? FlanAst.#withoutPaths(program) : program, path);
   }
 
   /**

@@ -110,7 +110,7 @@ exit 1
 $ bash tree.txt i gen.flan && rm i/parser/tokenizer.flan && flan i
 --
 stderr:
-project:parser:1:1-40: Cannot import from `this:tokenizer` (`project:parser.tokenizer`): there is no `i/parser/tokenizer.flan` or directory `i/parser/tokenizer/`.
+i/parser/parser.flan:1:1-40: Cannot import from `this:tokenizer` (`project:parser.tokenizer`): there is no `i/parser/tokenizer.flan` or directory `i/parser/tokenizer/`.
 --
 exit 1
 
@@ -190,14 +190,14 @@ exit 1
 $ bash tree.txt importsOwn importsOwn.flan && flan importsOwn
 --
 stderr:
-project:itself.value:1:1-40: Cannot import from `this:itself` (`project:itself.itself`): that would be a second name for the module `project:itself`.
+importsOwn/itself/value.flan:1:1-40: Cannot import from `this:itself` (`project:itself.itself`): that would be a second name for the module `project:itself`.
 --
 exit 1
 
 $ bash tree.txt importsRing importsRing.flan && flan importsRing
 --
 stderr:
-project:ring.value:1:1-41: Cannot import from `project:ring`: that makes a cycle of imports, in which `project:ring` imports `project:ring.value`, which imports `project:ring`.
+importsRing/ring/value.flan:1:1-41: Cannot import from `project:ring`: that makes a cycle of imports, in which `project:ring` imports `project:ring.value`, which imports `project:ring`.
 --
 exit 1
 
@@ -226,13 +226,13 @@ o/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.
 exit 1
 
 #
-# Text which is not well-formed UTF-8 is located in the module.
+# Text which is not well-formed UTF-8 is located in the module's file.
 #
 
 $ bash tree.txt p gen.flan && printf '\n// \xff' > p/parser/parser.flan \
   && flan p
 --
 stderr:
-project:parser:2:4: Invalid UTF-8 byte sequence at byte 4.
+p/parser/parser.flan:2:4: Invalid UTF-8 byte sequence at byte 4.
 --
 exit 1
