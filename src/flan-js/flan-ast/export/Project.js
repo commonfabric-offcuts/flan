@@ -182,12 +182,9 @@ export class Project {
    * @returns {string} The message.
    */
   static notAllowedMessageOf(where) {
-    const why = (where === 'module')
-      ? 'a module is part of the project which it is loaded in'
-      : `${Project.WHICH_PROGRAMS} can declare one`;
-
     return `Cannot declare a project in ${
-      Project.#OTHER_PROGRAMS.get(where)}: ${why}.`;
+      Project.#OTHER_PROGRAMS.get(where)}: ${
+      Project.WHICH_PROGRAMS} can declare one.`;
   }
 
   /**

@@ -65,11 +65,10 @@ impl NotInProject {
 
     /// Gets the message for a declaration in a program of this kind.
     pub fn message(self) -> String {
-        let why = match self {
-            Self::Module => "a module is part of the project which it is loaded in".to_string(),
-            _ => format!("{WHICH_PROGRAMS} can declare one"),
-        };
-        format!("Cannot declare a project in {}: {why}.", self.shown())
+        format!(
+            "Cannot declare a project in {}: {WHICH_PROGRAMS} can declare one.",
+            self.shown()
+        )
     }
 
     /// Gets the message for an export of a module, `export module`, in a program of

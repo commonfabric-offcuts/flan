@@ -381,7 +381,7 @@ exit 1
 $ flan --eval 'dataFormats.flanCode.parse("project { suffixes: 1 }", form: @module)'
 --
 stderr:
-(text):1:1: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+(text):1:1: Cannot declare a project in a module: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 
@@ -451,6 +451,6 @@ exit 1
 $ mkdir k && cp module.fval1 k/project.flan && flan k
 --
 stderr:
-k/project.flan: At `project`: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+k/project.flan: At `project`: Cannot declare a project in a module: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1

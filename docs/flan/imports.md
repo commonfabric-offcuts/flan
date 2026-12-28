@@ -783,7 +783,7 @@ The syntax errors of the [export of a module](#exporting-a-module):
 * <code>Cannot export a module in <i>where</i>: only the program in a
   &#96;project.flan&#96; or a &#96;project.fval1&#96;, or a module, can export
   one.</code> -- One in a program other than a project file. _where_ is as for a
-  declaration (below). Located at the `export`.
+  declaration (below), but for `a module`. Located at the `export`.
 * ``Cannot use `.` in the name of an exported module; a module exports only the
   modules directly in it.`` -- Located at the `.`.
 * ``Cannot export the module `<name>` twice.`` -- Located at the second one's
@@ -799,17 +799,16 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   with [that error](./expressions.md#errors): ``Cannot use `project` as a name:
   it is a reserved word.``
 * `Cannot declare a project twice.` -- Located at the second `project`.
-* <code>Cannot declare a project in <i>where</i>: <i>why</i>.</code> -- A
-  declaration in a program which cannot have one, whether it is the first of the
-  program's statements or a later one (`1; project { suffixes: ... }`). Located
-  at the `project`. _where_ and _why_ are one of:
-  * `a file with this name`, ``a program given with `--eval` ``, `a
-    program read from stdin`, `an interactive session`, `a top-level program`,
-    ``a program of the form `@expression` `` (as `flanCode.parse()` calls it),
-    or `a program which a vat is made of` (which is not a syntax error, but one
-    of an [AST](./errors.md#flan-ast-errors)); and ``only the program in a
-    `project.flan` or a `project.fval1` can declare one``.
-  * `a module`; and `a module is part of the project which it is loaded in`.
+* <code>Cannot declare a project in <i>where</i>: only the program in a
+  &#96;project.flan&#96; or a &#96;project.fval1&#96; can declare one.</code> --
+  A declaration in a program which cannot have one, whether it is the first of
+  the program's statements or a later one (`1; project { suffixes: ... }`).
+  Located at the `project`. _where_ is `a file with this name`, ``a program
+  given with `--eval` ``, `a program read from stdin`, `an interactive session`,
+  `a top-level program`, ``a program of the form `@expression` `` (as
+  `flanCode.parse()` calls it), `a module`, or `a program which a vat is made
+  of` (which is not a syntax error, but one of an
+  [AST](./errors.md#flan-ast-errors)).
 * `A project's record must be a literal, with nothing in it to evaluate.` --
   Any part of the record is not a literal. This and the rest are located at the
   record.
