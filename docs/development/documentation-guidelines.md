@@ -431,6 +431,14 @@ and to give it on the first reading.
 * **The case itself, not its complement.** State the case which the code or the
   reader depends on: "returns `undefined` for everything other than a record",
   not "returns a length for a record alone".
+* **A plain negative.** Negate the verb, name what the thing is, or say "other
+  than", in place of "an x which is no y": "a directory that isn't a module",
+  not "a directory which is no module"; "an error in a program other than a
+  project file", not "an error in a program which is no project's". The same
+  goes for "is not a module", not "is no module"; "and a program that isn't in a
+  file has none either", not "nor has one which is in no file"; and "a file that
+  isn't in a module", not "a file in none". "There is no `x`" and "no longer"
+  are fine.
 * **A change, stated as a change.** The title and the summary of a commit or a
   pull request state how the system differs after it: what it starts or stops
   accepting, doing, or requiring. They name the syntax or the function concerned

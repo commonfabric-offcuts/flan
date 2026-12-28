@@ -290,9 +290,9 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
   declaration](./declarations.md#const-declarations) (`const ?x = y`, or `const
   x :: ?Int = y`) is not exported, whether or not it has one.
 * A name is exported where it is defined, once: there is no list of
-  exports, no renaming, and no exporting of what the module imports. (The
-  [export of a module](#exporting-a-module), of a project's, is another thing,
-  and not of a name.)
+  exports, no renaming, and no exporting of what the module imports. (An
+  [`export module`](#exporting-a-module) is another thing: it exports a module,
+  and not a name.)
 * An import of a module, by name or as a namespace, binds what it exports,
   each vat making its own of the module, as for any source written in Flan
   (above).
@@ -374,9 +374,9 @@ the importing file is in. (See [the names of modules](#the-names-of-modules).)
 What makes a program that of a project is the name of its file, `project.flan`,
 or `project.fval1` for one given as its [AST](../tools/flan.md#running-an-ast).
 [`flan`](../tools/flan.md#the-program) can be given that file or its directory.
-A program in a file of any other name has no modules of its own, and nor has one
-which is in no file. Nothing looks for a project file: not in the current
-directory, nor above the program's.
+Any other program has no modules of its own, whether it is in a file with
+another name or isn't in a file at all. Nothing looks for a project file: not in
+the current directory, nor above the program's.
 
 ### The names of modules
 
@@ -393,9 +393,9 @@ suffix, no `/`, and no `..`. The module `foo` is one of these:
 
 These rules hold for each part of a name:
 
-* A directory which has no file of its own name is no module. It is only a part
-  of the names of the modules in it.
-* What is in a directory which is no module can never be public. Only a module
+* A directory which has no file of its own name is not a module. It is only a
+  part of the names of the modules in it.
+* What is in a directory that isn't a module can never be public. Only a module
   can [export](#exporting-a-module) what is directly in it.
 * There is only one thing of a name. It is an error if there are two files, with
   different suffixes, or a file next to a directory, whatever is in that.
@@ -404,8 +404,8 @@ These rules hold for each part of a name:
   it is an error.
 * A module has just one name. In the directory `foo/` of the module `foo`, the
   file `foo.flan` is that module, and is not `foo.foo`.
-* The project file is no module, and so nothing imports from it. Its name would
-  be `project`, which no module at the top of a project can have.
+* The project file is not a module, and so nothing imports from it. Its name
+  would be `project`, which no module at the top of a project can have.
 
 There are three ways to write a module's name in a source. Each begins from
 another place, and reaches other modules:
@@ -418,20 +418,20 @@ another place, and reaches other modules:
 * <code>module:<i>name</i></code> begins from the directory of the **module
   which the importing file is in**. That is the nearest directory around the
   file which has a file of its own name, and that file counts as being in it.
-  Where there is none, it begins from the project's directory. It reaches
+  If no directory has one, it begins from the project's directory. It reaches
   everything in that module, public or not.
 * <code>this:<i>name</i></code> begins from the **directory which the importing
   file is in**, whether or not that is a module. It reaches everything there,
   public or not.
 
-By `module:` and `this:`, a name can go on through a directory which is no
+By `module:` and `this:`, a name can go on through a directory that isn't a
 module, and reach everything in that too. If it goes on through another module,
 it reaches only what that exports, as it would by `project:`. There is no way to
 begin from further up.
 
-Within the module which a file is in, or for a file in none, within the project,
-use `this:` for what is beside the file, and `module:` for the rest. Use
-`project:` for anything else.
+Within the module which a file is in, use `this:` for what is beside the file,
+and `module:` for the rest. For a file that isn't in a module, the same goes for
+the project. Use `project:` for anything else.
 
 For example, a project has these files, and exports `parser`, and `parser`
 exports `tokenizer`:
@@ -474,8 +474,8 @@ made:
 * **As the program runs,** it is the module's whole name,
   `project:greeter.names`, in a report of an error, in a stack, and in the
   `path` of a [span](./ast/spans.md). A module has that name whether or not it
-  is public. For the project file, it is `project:project`, which is the name of
-  no module.
+  is public. For the project file, it is `project:project`, which is not the
+  name of any module.
 
 So nothing which a program can see of itself depends on where the project is, on
 how `flan` was given it, or on which suffixes its files have, but for
@@ -485,8 +485,8 @@ as nothing runs.
 
 ### Exporting a module
 
-A module is **private** to the module which it is directly in, or to the
-project, unless that exports it:
+In a project, a module is **private** to the module which it is directly in, or
+to the project, unless that exports it:
 
 <pre>
 export module <i>name</i>
@@ -500,14 +500,14 @@ export module <i>name</i>
   the last part of the module's whole name. There is no `.`: what `foo` has in
   it is for `foo` to export.
 * It comes at the top of the program, among the imports, in any order with them,
-  and is ended as they are. No module is exported twice. `module` is a [reserved
-  word](./grammar.md#reserved-words).
-* It binds no name in the file. Nor is it one of the names which an `import {
-  ... }` of the exporting module, or a namespace, has.
+  and is ended as they are. A module can't be exported twice. `module` is a
+  [reserved word](./grammar.md#reserved-words).
+* It does not bind a name in the file, and is not one of the names which an
+  `import { ... }` of the exporting module, or a namespace, has.
 * It is an error if there is no such module, whether or not anything imports it,
-  and in a module which is a single file. A directory which is no module can't
+  and in a module which is a single file. A directory that isn't a module can't
   be exported either.
-* A program which is no project's can't have one, as it can't have the
+* A program other than a project file can't have one, just as it can't have the
   [declaration of a project](#declaring-a-project). Its text can be parsed
   anywhere, in the same way.
 
@@ -547,8 +547,7 @@ project { suffixes: <i>record</i> }
   `parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan),
   with the form `@program`, and its `readToEnd()`, and by `fvi`'s
   [`--read-format=flan-code`](../tools/fvi.md#reading-flan-code).
-* A module declares no project, since it is part of the one which it is loaded
-  in.
+* A module can't have a declaration.
 
 ```console
 $ flan
@@ -782,7 +781,7 @@ The syntax errors of the [export of a module](#exporting-a-module):
   Located at the `export`.
 * <code>Cannot export a module in <i>where</i>: only the program in a
   &#96;project.flan&#96; or a &#96;project.fval1&#96;, or a module, can export
-  one.</code> -- One in a program which is no project's. _where_ is as for a
+  one.</code> -- One in a program other than a project file. _where_ is as for a
   declaration (below). Located at the `export`.
 * ``Cannot use `.` in the name of an exported module; a module exports only the
   modules directly in it.`` -- Located at the `.`.
@@ -806,8 +805,8 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   * `a file with this name`, ``a program given with `--eval` ``, `a
     program read from stdin`, `an interactive session`, `a top-level program`,
     ``a program of the form `@expression` `` (as `flanCode.parse()` calls it),
-    or `a program which a vat is made of` (which is no syntax error, but one of
-    an [AST](./errors.md#flan-ast-errors)); and ``only the program in a
+    or `a program which a vat is made of` (which is not a syntax error, but one
+    of an [AST](./errors.md#flan-ast-errors)); and ``only the program in a
     `project.flan` or a `project.fval1` can declare one``.
   * `a module`; and `a module is part of the project which it is loaded in`.
 * `A project's record must be a literal, with nothing in it to evaluate.` --
@@ -852,12 +851,12 @@ whole name is after it, in parentheses. _module_ is a whole name, with its
 scheme. Each _path_ is [as `flan` makes
 it](../tools/flan.md#the-files-of-a-project).
 
-The first of these is for a program which is no project's:
+The first of these is for a program other than a project file:
 
 * ``Cannot import from `<source>`: only the program in a `project.flan` or a
   `project.fval1` has modules.`` -- An import from `project:`, `module:`, or
   `this:` in a program which `flan` runs from a file of any other name. (In a
-  program which is in no file, it is an import from no such source.)
+  program that isn't in a file, the error is that there is no such source.)
 
 These are found for the first part of the name which has such a problem, from
 the left:
@@ -892,7 +891,7 @@ the left:
   file is not in, or is imported by `project:`.
 * ``Cannot import from `<source>`: `<module>` is not a module, so what is in it
   is private to `<module>`.``, or ``private to the project.`` -- The same, for
-  what is in a directory which is no module.
+  what is in a directory that isn't a module.
 * ``Cannot import from `<source>`: `<module>` is the file `<path>`, with no
   modules in it.`` -- A part of the name before the last is that of a file.
 * ``Cannot import from `<source>`: there is no `<path>`, so the directory

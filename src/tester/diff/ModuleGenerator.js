@@ -73,7 +73,7 @@ export class ModuleGenerator extends BaseGenerator {
       }
     }
 
-    // A path which begins with another file's is no path there can be.
+    // A file's path can't begin with another file's.
     const paths = [...files.keys()];
     const all   = [...files].filter(([one]) =>
       !paths.some((other) => one.startsWith(`${other}/`)));
@@ -103,7 +103,7 @@ export class ModuleGenerator extends BaseGenerator {
 
   /**
    * @type {ReadonlyArray<string>} The names there may be for a program's file
-   * which is no project's.
+   *   other than a project file.
    */
   static #OTHER_PROGRAM_NAMES = Object.freeze([
     'a.flan', 'my-project.flan', 'project.txt'
@@ -205,8 +205,8 @@ export class ModuleGenerator extends BaseGenerator {
 
   /**
    * Adds the files of a module: mostly one, but sometimes one more, or one with
-   * a suffix which is none of the project's, or something else which there may
-   * not be.
+   * a suffix which is not one of the project's, or something else which there
+   * may not be.
    *
    * @param {GeneratorRandom} random The random source.
    * @param {?object} library The library, to make an AST with, or `null`.
@@ -278,7 +278,7 @@ export class ModuleGenerator extends BaseGenerator {
         ? ModuleGenerator.#PROJECT_FILE
         : paths.get(outer);
 
-      // One in a directory which is no module can't be exported.
+      // One in a directory that isn't a module can't be exported.
       if ((file !== undefined) && random.chance(0.8)) {
         exports.set(file, [...(exports.get(file) ?? []),
           /** @type {string} */ (name.split('.').at(-1))]);

@@ -871,7 +871,7 @@ keyword:
   `project` in a program which cannot declare one, with the message the syntax
   error for the same program's text has (see [imports](./imports.md#errors));
   located at the `project`. The same goes for `moduleExports` in a program which
-  can export no module.
+  cannot export modules.
 * ``Cannot export the module `<name>` twice.`` -- two of a `Program`'s
   `moduleExports` with one `name`; located at the second.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,

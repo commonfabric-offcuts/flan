@@ -21,8 +21,8 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   alone, and the nodes inside it inherit it.
 * The [declaration of a program's
   project](../imports.md#declaring-a-project), <code>project { suffixes:
-  <i>record</i> }</code>, is no node: its record, as a value, is the `project`
-  of the `Program`, whose span covers the declaration too.
+  <i>record</i> }</code>, is not a node: its record, as a value, is the
+  `project` of the `Program`, whose span covers the declaration too.
 * An [export of a module](../imports.md#exporting-a-module), `export module
   foo`, parses to a [`ModuleExport`](./ModuleExportAst.md), one of the
   `moduleExports` of the `Program`, whose span covers it too.

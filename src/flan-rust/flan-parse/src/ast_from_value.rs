@@ -92,9 +92,9 @@ pub fn module_from_value(value: &Value, path: &str) -> Result<CoreProgram, AstEr
     Ok(program)
 }
 
-/// Checks that a program of a kind which is no project's has no declaration of one,
-/// and unless it is a module, exports no module (`FlanAst.checkNoProject`), and
-/// gives the program.
+/// Checks that a program other than a project file does not declare a project,
+/// and does not export modules either, unless it is a module itself
+/// (`FlanAst.checkNoProject`), and gives the program.
 pub fn check_no_project(program: CoreProgram, kind: NotInProject) -> Result<CoreProgram, AstError> {
     if program.project.is_some() {
         Err(AstError::with_path_text("`project`", kind.message()))

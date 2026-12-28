@@ -6,10 +6,11 @@ import { IdentifierUtil, MessageText } from '@this/text-syntax';
 /**
  * @typedef {'eval'|'expression'|'module'|'otherFile'|'session'|'stdin'|
  *   'topLevel'|'vat'} NotInProject
- * A kind of program which cannot declare a project, or but for a module, export
- * one: one given with `flan --eval`; one of the form `@expression`; a module;
- * one in a file which is no project file; an entry of an interactive session;
- * one read from stdin; a top-level program; or one which a vat is made of.
+ * A kind of program which cannot declare a project. Of these, only a module can
+ * export modules. The kinds are: one given with `flan --eval`; one of the form
+ * `@expression`; a module; one in a file other than a project file; an entry of
+ * an interactive session; one read from stdin; a top-level program; or one
+ * which a vat is made of.
  */
 /**
  * @typedef {'flanAst'|'flanCode'} ModuleForm
@@ -191,7 +192,7 @@ export class Project {
 
   /**
    * Gets the message for an export of a module, `export module`, in a program
-   * which is no project's.
+   * which cannot have one.
    *
    * @param {Exclude<NotInProject, 'module'>} where The kind of program.
    * @returns {string} The message.

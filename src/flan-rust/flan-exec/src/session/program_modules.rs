@@ -77,17 +77,18 @@ pub trait ModuleTexts {
     /// Finds what there is of a whole name without the scheme, such as
     /// `parser.tokenizer`; or if there is nothing which can be used, gives why, as
     /// the end of a sentence, with its period: that there is nothing of the name, or
-    /// more than one thing, or that it is no part of this project. This is asked for
-    /// each part of a name on the way first, `parser` here, and for no name which is
-    /// not below a directory; and it is asked just once for any name.
+    /// more than one thing, or that it is not part of this project. This is
+    /// asked for each part of a name on the way first, `parser` here, and for a
+    /// longer name only if that part is a directory; and it is asked just once
+    /// for any name.
     fn find(&self, name: &str) -> Result<ModuleFound, String>;
 }
 
 /// A host which runs a program that may be a project's.
 pub trait ProjectHost {
     /// Gets where the modules of the program's project come from, given the
-    /// program's declaration of it, if it has one; or `None` if the program is no
-    /// project's.
+    /// program's declaration of it, if it has one; or `None` if the program is
+    /// not a project file.
     fn modules_of(&self, declared: Option<&Project>) -> Option<Box<dyn ModuleTexts>>;
 }
 
@@ -181,8 +182,8 @@ impl ProgramModules {
             .is_some_and(|found| found.path.is_some())
     }
 
-    /// Says that a module, whose name was looked up, is in a file, and so has none in
-    /// it, as the end of a sentence with its period.
+    /// Says that a module, whose name was looked up, is a single file, and so
+    /// has no modules in it, as the end of a sentence with its period.
     fn is_file(&self, name: &str) -> String {
         let path = self.found[name].path.as_ref();
         let path = path.expect("a file is a module's");
@@ -849,8 +850,8 @@ mod tests {
     use super::{ModuleFound, ModuleText, ModuleTextError, ModuleTexts, ProjectHost};
     use crate::session::Session;
 
-    /// Texts of modules which are in no file, by name. A name which others begin with
-    /// is a directory's. The names which were asked for are noted.
+    /// Texts of modules, by name, which are not in files. A name which others
+    /// begin with is a directory's. The names which were asked for are noted.
     #[derive(Clone)]
     struct Texts(HashMap<String, String>, Rc<RefCell<Vec<String>>>);
 

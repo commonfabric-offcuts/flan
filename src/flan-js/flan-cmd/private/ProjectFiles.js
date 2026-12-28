@@ -117,8 +117,8 @@ export class ProjectFiles {
   }
 
   /**
-   * Finds the one file for a name, of any of the project's suffixes. There may
-   * be no directory beside it which could be meant too.
+   * Finds the one file for a name, of any of the project's suffixes. There
+   * can't also be a directory beside it, which could be meant instead.
    *
    * @param {string} base The file's path, without its suffix.
    * @returns {?{ path: string, form: ModuleForm }} The file, or `null` if there
@@ -209,7 +209,7 @@ export class ProjectFiles {
 
   /**
    * @type {string} The error code for a path with an unpaired surrogate, which
-   * no file has.
+   * a file's path can't have.
    */
   static #ILLEGAL_PATH_CODE = 'EILSEQ';
 
@@ -300,7 +300,7 @@ export class ProjectFiles {
    * @param {() => T} act What to do, which throws what the host does.
    * @returns {T} What it gives.
    * @throws {Unusable} Thrown for any failure of the host, or for a path which
-   *   no file can have.
+   *   a file can't have.
    */
   static #doneWith(path, act) {
     /** @type {?string} */

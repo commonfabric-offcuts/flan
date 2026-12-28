@@ -4,7 +4,7 @@
  * methods which others call.
  */
 export class Unusable {
-  /** @type {string} The host's message, or `''` if it is no failure of it. */
+  /** @type {string} The host's message, or `''` if the host did not fail. */
   #message;
 
   /** @type {string} Why. */
@@ -15,7 +15,7 @@ export class Unusable {
    *
    * @param {string} why Why, as the end of a sentence, with its period.
    * @param {string} [message] The message of the host's failure, without the
-   *   path; `''` (the default) if it is no failure of the host.
+   *   path; `''` (the default) if the host did not fail.
    */
   constructor(why, message = '') {
     this.#why     = why;
@@ -24,8 +24,7 @@ export class Unusable {
   }
 
   /**
-   * @returns {string} The host's message, or `''` if it is no failure of the
-   * host.
+   * @returns {string} The host's message, or `''` if the host did not fail.
    */
   get message() {
     return this.#message;

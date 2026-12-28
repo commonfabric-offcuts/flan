@@ -144,7 +144,7 @@ export class NodeIo {
    * @param {string} path The path.
    * @returns {?('directory'|'other')} What it is: a directory, or anything
    *   else; or `null` if there is nothing, or a part of the path before the
-   *   last is no directory.
+   *   last is not a directory.
    * @throws {FlanRuntimeError} Thrown if the host can't tell, as {@link
    *   #openSource} throws.
    */

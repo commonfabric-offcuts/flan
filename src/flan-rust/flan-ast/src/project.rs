@@ -36,7 +36,7 @@ pub enum NotInProject {
     Expression,
     /// A module.
     Module,
-    /// A program in a file which is no project file.
+    /// A program in a file other than a project file.
     OtherFile,
     /// An entry of an interactive session.
     Session,

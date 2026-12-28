@@ -2133,7 +2133,7 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Makes the error for an `export module` where no module may be exported.
+   * Makes the error for an `export module` where it may not be.
    *
    * @param {Token} keyword The `export`.
    * @param {boolean} atTop Whether it begins a statement of a program's top.
@@ -2154,7 +2154,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Tells whether the next token is of some kind. Text that does not tokenize
-   * is none.
+   * is not of any kind.
    *
    * @param {(token: Token) => boolean} isIt Function which tells, of the token.
    * @returns {boolean} Whether it is.

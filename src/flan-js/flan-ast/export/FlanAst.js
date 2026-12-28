@@ -58,8 +58,8 @@ export class FlanAst {
   static NAMESPACE = AstPayload.NAMESPACE;
 
   /**
-   * Checks that a program which is no project's has no declaration of one, and
-   * unless it is a module, exports no module.
+   * Checks that a program other than a project file does not declare a project,
+   * and does not export modules either, unless it is a module itself.
    *
    * @param {import('#x/Program').Program} program The program.
    * @param {import('#x/Project').NotInProject} where The kind of program.

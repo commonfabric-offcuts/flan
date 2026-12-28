@@ -6,7 +6,7 @@ import { ImportSources, ProgramModules, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 /**
- * Makes a project whose modules' texts are in no file. A name which others
+ * Makes a project whose modules' texts are not in files. A name which others
  * begin with is a directory's.
  *
  * @param {Record<string, string>} texts The texts, by name.
@@ -177,7 +177,7 @@ describe('a program with modules', () => {
       .toThrow('project:project@32+5: Index must be an `Int`; ');
   });
 
-  test('keeps the path which it is given, if it is no project\'s', () => {
+  test('keeps the path which it is given, if it is not a project file', () => {
     expect(() => load('=> [1][@y]', null).evaluateElseNull())
       .toThrow('p@3+7: Index must be an `Int`; ');
   });
@@ -255,7 +255,7 @@ describe('the constructor', () => {
     what                           | text                                  | message
     ${'a module not there'}        | ${'import { x } from module:no'}     | ${'p@0+27: Cannot import from `module:no` (`project:no`): there is no `(no)`.'}
     ${'one by `this:` not there'}  | ${'import { x } from this:no'}        | ${'p@0+25: Cannot import from `this:no` (`project:no`): there is no `(no)`.'}
-    ${'one in none there'}         | ${'import { x } from this:no.x'}      | ${'p@0+27: Cannot import from `this:no.x` (`project:no.x`): there is no `(no)`.'}
+    ${'one in one not there'}      | ${'import { x } from this:no.x'}      | ${'p@0+27: Cannot import from `this:no.x` (`project:no.x`): there is no `(no)`.'}
     ${'a directory\'s other name'} | ${'import { x } from this:j.j'}       | ${'p@0+26: Cannot import from `this:j.j` (`project:j.j`): that would be a second name for the module `project:j`.'}
     ${'one below such a name'}     | ${'import { x } from module:j.j.k'}  | ${'p@0+30: Cannot import from `module:j.j.k` (`project:j.j.k`): `project:j.j` would be a second name for the module `project:j`.'}
     ${'one below a file'}          | ${'import { x } from module:a.k'}    | ${'p@0+28: Cannot import from `module:a.k` (`project:a.k`): `project:a` is the file `(a)`, with no modules in it.'}
@@ -296,11 +296,11 @@ describe('the constructor', () => {
     ${'the same, by `module:`'}      | ${'import n from module:b.d; n.x'}                 | ${'p@0+24: Cannot import from `module:b.d` (`project:b.d`): `project:b` does not export the module `d`.'}
     ${'one in a mere directory'}     | ${'import n from project:e.f; n.x'}                | ${'p@0+25: Cannot import from `project:e.f`: `project:e` is not a module, so what is in it is private to the project; from here, use `module:e.f`.'}
     ${'a private one, by a module'}  | ${'import n from module:b.g; n.x'}                 | ${'(b.g)@0+25: Cannot import from `project:b.d`: the project file does not export the module `b`; from here, use `module:d`.'}
-    ${'an export of none'}           | ${'export module no'}                              | ${'p@0+16: Cannot export the module `project:no`: there is no `(no)`.'}
+    ${'an export not there'}         | ${'export module no'}                              | ${'p@0+16: Cannot export the module `project:no`: there is no `(no)`.'}
     ${'an export of a directory'}    | ${'export module e'}                               | ${'p@0+15: Cannot export the module `project:e`: the test has none.'}
     ${'one of the project file'}     | ${'export module project'}                         | ${'p@0+21: Cannot export the module `project:project`: that is the project file, and not a module.'}
     ${'one by a single file'}        | ${'import n from module:h; n.x'}                   | ${'(h)@0+15: Cannot export the module `project:h.a`: `project:h` is the file `(h)`, with no modules in it.'}
-    ${'one of none, by a module'}    | ${'import n from module:i; n.x'}                   | ${'(i)@0+16: Cannot export the module `project:i.no`: there is no `(i.no)`.'}
+    ${'one not there, by module'}    | ${'import n from module:i; n.x'}                   | ${'(i)@0+16: Cannot export the module `project:i.no`: there is no `(i.no)`.'}
     ${'one by itself'}               | ${'import n from module:j; n.x'}                   | ${'(j)@0+15: Cannot export the module `project:j.j`: that would be a second name for the module `project:j`.'}
     ${'one on the way, not bound'}   | ${'import n from module:k.l; n.x'}                 | ${'(k)@16+4: Unbound variable: `nope`.'}
   `('throws for $what', ({ text, message }) => {

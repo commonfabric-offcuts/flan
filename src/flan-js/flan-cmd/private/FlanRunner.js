@@ -253,8 +253,8 @@ went away.`;
   }
 
   /**
-   * Gets the kind of program which one that is read is, if it can declare no
-   * project.
+   * Gets the kind of the program which is read, if it is one which cannot
+   * declare a project.
    *
    * @param {boolean} isStdin Whether it is read from stdin.
    * @param {string} path The path of its file, if it is not.

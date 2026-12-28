@@ -44,10 +44,10 @@ import { Vat } from '#x/Vat';
  * knows of it: files, say, or a bundle. `find()` gives what there is of a whole
  * name without the scheme, such as `parser.tokenizer`, or if there is nothing
  * which can be used, why, as the end of a sentence, with its period: that there
- * is nothing of the name, or more than one thing, or that it is no part of this
- * project. It is asked for each part of a name on the way first, `parser` here,
- * and for no name which is not below a directory; and it is asked just once for
- * any name.
+ * is nothing of the name, or more than one thing, or that it is not part of
+ * this project. It is asked for each part of a name on the way first, `parser`
+ * here, and for a longer name only if that part is a directory; and it is asked
+ * just once for any name.
  */
 /**
  * @typedef {{ name: string, module: string, key: string }} ModuleBinding
@@ -72,16 +72,16 @@ import { Vat } from '#x/Vat';
 /**
  * @typedef {{ found: ModuleFound, why?: undefined }|{ why: string,
  *   isPrivate?: boolean }} NameFound
- * The module of a name, or why a name leads to none, as the end of a sentence:
- * with its period, unless it is that the module is private.
+ * The module of a name, or why a name does not lead to one, as the end of a
+ * sentence: with its period, unless it is that the module is private.
  */
 
 /**
  * A program which a host runs in a vat, with the modules of its project, per
  * the manual's page on imports: those which the program imports from, by the
  * schemes `project:`, `module:`, and `this:`, and those which they do, and so
- * on. A host which runs no program with modules has no need of this, and then
- * the program has no such sources.
+ * on. A host which does not run programs with modules does not need this. The
+ * program then has no such sources.
  *
  * Everything is found, parsed, and checked when an instance is made, before
  * anything is evaluated. The order is that of the text, depth first: the
@@ -107,7 +107,7 @@ export class ProgramModules {
 
   /**
    * @type {?ModuleTexts} Where the modules come from, or `null` if the program
-   * is no project's.
+   * is not a project file.
    */
   #sources;
 
@@ -152,8 +152,8 @@ export class ProgramModules {
    * @param {Program} program The program, each of whose free names is one which
    *   the vat's grant has.
    * @param {?ModuleTexts} sources Where the modules of the program's project
-   *   come from, or `null` if it is no project's, in which case an import from
-   *   a module is an error.
+   *   come from, or `null` if it is not a project file, in which case an import
+   *   from a module is an error.
    * @param {Map<string, string>} [texts] Where to put the text of each module,
    *   for the host to locate an error in. For an error of the loading, that is
    *   by the path of the module's file. Once this is constructed, it is by the
@@ -502,7 +502,7 @@ export class ProgramModules {
   }
 
   /**
-   * Says that a module is in a file, and so has none in it.
+   * Says that a module is a single file, and so has no modules in it.
    *
    * @param {string} name The module's whole name, which was looked up.
    * @returns {string} The end of a sentence, with its period.
@@ -699,7 +699,7 @@ export class ProgramModules {
    * @param {Loading} importer What has the import.
    * @param {Import} node The import.
    * @returns {string} The name, without the scheme.
-   * @throws {FlanRuntimeError} Thrown if the program is no project's.
+   * @throws {FlanRuntimeError} Thrown if the program is not a project file.
    */
   #wholeNameOf(importer, node) {
     const [scheme, path] = node.source.split(':');

@@ -86,7 +86,8 @@ export class ProjectModel {
    * @returns {string} The path of a module's file, or one of these, each in
    *   parentheses, for what is wrong: `(project file)`, `(second name)`,
    *   `(both)` a file and a directory, `(absent)`, `(other project)`,
-   *   `(private)`, `(below a file)`, or `(directory)`, one which is no module.
+   *   `(private)`, `(below a file)`, or `(directory)`, for one that isn't a
+   *   module.
    */
   resultOf(source, importer) {
     const [scheme, path] = source.split(':');
