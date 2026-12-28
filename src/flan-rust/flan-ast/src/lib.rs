@@ -145,6 +145,17 @@ pub struct NamespaceRefUse {
     pub span: Span,
 }
 
+/// A rule of a class which its text breaks, found as the class is parsed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClassTextProblem {
+    /// Where it is, as a code-point offset.
+    pub start: usize,
+    /// Where the class starts, likewise.
+    pub class_start: usize,
+    /// The message.
+    pub message: String,
+}
+
 /// A parsed Flan program (a block without braces, or a single expression for
 /// `flan --eval` or single-expression REPL entries).
 pub struct Program {
@@ -175,10 +186,9 @@ pub struct Program {
     /// Names written via `#ident("...")` anywhere in the program, used to
     /// pick collision-free synthetic names during lowering.
     pub ident_names: HashSet<FlanStringAtom>,
-    /// Parser-detected class rule violations (each `(cp_offset, message)`),
-    /// reported in `ClassChecks` order after syntax, loop, and ignored-result
+    /// Parser-detected class rule violations, reported in `ClassChecks` order after syntax, loop, and ignored-result
     /// checks.
-    pub deferred_class_problems: Vec<(usize, String)>,
+    pub deferred_class_problems: Vec<ClassTextProblem>,
     /// Parser-detected `unused` constructor parameter violations
     /// (each `(cp_offset, message)`), reported in `UnusedBindings` order.
     pub deferred_unused_problems: Vec<(usize, String)>,

@@ -61,7 +61,18 @@ export class FreeVariables {
    */
   #variables = new Map();
 
-  // @defaultConstructor
+  /** @type {?ReadonlySet<FlanNode>} The references to pass over, if any. */
+  #except;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {?ReadonlySet<FlanNode>} [except] The references to pass over, or
+   *   `null` (the default) for none.
+   */
+  constructor(except = null) {
+    this.#except = except;
+  }
 
   //
   // Instance members
@@ -81,7 +92,7 @@ export class FreeVariables {
           this.#addBlock(node);
         } else {
           // The breaker's name is bound in the block only.
-          const inner = new FreeVariables();
+          const inner = new FreeVariables(this.#except);
 
           inner.#addBlock(node);
 
@@ -132,7 +143,7 @@ export class FreeVariables {
         // `ClassChecks` for which of the class's code may use it, and how).
         this.#add(node.superclass);
 
-        const inner = new FreeVariables();
+        const inner = new FreeVariables(this.#except);
         const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
           FreeVariables.#SUPER, node.ownName,
           ...node.instanceVars.map((v) => v.name),
@@ -183,7 +194,7 @@ export class FreeVariables {
         // the function's own name (`(anonymous)` for an anonymous one), are
         // bound in its expression only; a class's member, and a top-level
         // program's function, bind no name of their own there.
-        const inner = new FreeVariables();
+        const inner = new FreeVariables(this.#except);
         /** @type {Set<string|symbol>} */
         const bound = new Set(node.args.flatMap((a) =>
           (a.name === null) ? [] : [a.name]));
@@ -250,7 +261,7 @@ export class FreeVariables {
         this.#add(node.body);
 
         if (node.handler !== null) {
-          const inner = new FreeVariables();
+          const inner = new FreeVariables(this.#except);
 
           inner.#add(node.handler);
 
@@ -270,7 +281,7 @@ export class FreeVariables {
       case 'program': {
         // The names the imports bind are bound in the body, and so is the
         // universal prelude's `intrinsics`, which is not an import.
-        const inner = new FreeVariables();
+        const inner = new FreeVariables(this.#except);
         /** @type {Set<string|symbol>} */
         const bound = new Set(
           [...node.importedNames, UniversalPrelude.INTRINSICS_NAME]);
@@ -303,7 +314,7 @@ export class FreeVariables {
       }
 
       case 'varRef': {
-        if (!this.#variables.has(node.name)) {
+        if (!this.#variables.has(node.name) && !this.#except?.has(node)) {
           this.#variables.set(node.name, node);
         }
         break;
@@ -373,7 +384,7 @@ export class FreeVariables {
     const declared = new Set();
 
     const addPart = (/** @type {FlanNode} */ part) => {
-      const inner = new FreeVariables();
+      const inner = new FreeVariables(this.#except);
 
       inner.#add(part);
 
@@ -443,11 +454,13 @@ export class FreeVariables {
    * written if it has one.
    *
    * @param {FlanNode} node The node.
+   * @param {?ReadonlySet<FlanNode>} [except] References to pass over, as if
+   *   they were not there, or `null` (the default) for none.
    * @returns {ReadonlyArray<VarRef>} The variable nodes, one per name, in
    *   the order {@link #of} gives the names; frozen.
    */
-  static occurrencesOf(node) {
-    const variables = FreeVariables.#gather(node);
+  static occurrencesOf(node, except = null) {
+    const variables = FreeVariables.#gather(node, except);
 
     variables.delete(FreeVariables.#SUPER);
 
@@ -481,15 +494,16 @@ export class FreeVariables {
    * `super`.
    *
    * @param {FlanNode} node The node.
+   * @param {?ReadonlySet<FlanNode>} [except] As in {@link #occurrencesOf}.
    * @returns {Map<string|symbol, VarRef>} The variable nodes, by name, in
    *   order, and that of `super`, by {@link FreeVariables.#SUPER}.
    */
-  static #gather(node) {
+  static #gather(node, except = null) {
     if (typeof node?.kind !== 'string') {
       throw FlanArgError.mustBe('node', 'a node of a parsed program');
     }
 
-    const result = new FreeVariables();
+    const result = new FreeVariables(except);
 
     result.#add(node);
 

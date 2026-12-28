@@ -1,0 +1,4 @@
+import { p } from module:phrases
+import { q } from this:words
+
+export const y = [p, q]

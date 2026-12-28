@@ -399,6 +399,18 @@ describe('run()', () => {
     }
   });
 
+  test('reports the same thing once with `--check`', () => {
+    const files = {
+      'p.flan': 'import { a: x, a: y } from core:base\n[x, y]'
+    };
+
+    expect(run(['--check', 'p.flan'], { files })).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'p.flan:1:1-36: Cannot import `a` from `core:base`: it has no `a`.\n'
+    });
+  });
+
   test('has usage errors with `--check` where stdin is a terminal, too', () => {
     expect(run(['--check'], { stdinIsTTY: true })).toEqual({
       status: 2,

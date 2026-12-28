@@ -156,9 +156,10 @@ export class LanguageParser extends LanguageValueParser {
   #classScopes = [];
 
   /**
-   * @type {Array<{ error: FlanSyntaxError, start: number }>} The rules found
-   * broken of those of a class which only its text can break, as the nodes do
-   * not show it. See {@link #classProblems}.
+   * @type {Array<{ error: FlanSyntaxError, classStart: ?number }>} The rules
+   * found broken of those of a class which only its text can break, as the
+   * nodes do not show it. The `classStart` is `null` until the class has been
+   * parsed. See {@link #classProblems}.
    */
   #classProblems = [];
 
@@ -452,11 +453,11 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * The rules found broken of those of a class which only the class's text can
    * break (what its initializers name, given its constructor's arguments, and
-   * which variables those assign), each with where in the text it is. These
+   * which variables those assign), each with where its class starts. These
    * rules are of a whole parsed class, as `ClassChecks`'s are, and so are for
    * whoever parses the text to look at once it has no other syntax error.
    *
-   * @type {ReadonlyArray<{ error: FlanSyntaxError, start: number }>}
+   * @type {ReadonlyArray<{ error: FlanSyntaxError, classStart: ?number }>}
    */
   get classProblems() {
     return this.#classProblems;
@@ -4566,6 +4567,12 @@ export class LanguageParser extends LanguageValueParser {
     const classSpan    = this.#spanOf(first.position);
     const instanceCtor = this.#instanceConstructorOf(construct, vars,
       varInit, varSpan, classSpan);
+
+    // Those of any class inside this one have theirs already.
+    for (const problem of this.#classProblems) {
+      problem.classStart ??= classSpan?.start ?? null;
+    }
+
     const staticCtor   = LanguageParser.#staticConstructorOf(
       staticBlock, staticBlockSpan, staticInit, staticSpan);
     const classVarOf   = (/** @type {*} */ v) => ClassVar.of(v.name, v);
@@ -4903,11 +4910,10 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?object} span Where it is.
    */
   #noteClassProblem(message, span) {
-    const at = /** @type {*} */ (span);
-
     this.#classProblems.push({
-      error: FlanSyntaxError.classRule(message, this.locationOfSpan(at)),
-      start: at.start
+      error: FlanSyntaxError.classRule(message,
+        this.locationOfSpan(/** @type {*} */ (span))),
+      classStart: null
     });
   }
 

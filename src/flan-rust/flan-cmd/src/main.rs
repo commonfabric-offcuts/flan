@@ -1714,7 +1714,8 @@ mod tests {
     use super::{
         CliAction, PartialLineFlag, SESSION_HELP, SIGINT_HINT, SessionMode, StandardStreams,
         StyleProvider, VERSION, decode_source_utf8, js_trim, parse_cli, parse_slash_command,
-        parse_tty_option, read_bounded_utf8_limit, read_program_file, run_batch, run_session,
+        parse_tty_option, read_bounded_utf8_limit, read_program_file, run_batch, run_check,
+        run_session,
     };
     use flan_host::streams::RawFdIo;
 
@@ -1926,6 +1927,26 @@ mod tests {
             parse_cli(&s(&["--tty=none", "--tty=none", "--eval", "1"]), false),
             CliAction::UsageError(m) if m == "Cannot repeat `--tty`."
         ));
+    }
+
+    #[test]
+    fn checks_a_program_and_reports_the_same_thing_once() {
+        for (text, status, reports) in [
+            ("stdout.printStr(\"x\")", 0, ""),
+            (
+                "import { a: x, a: y } from core:base\n[x, y]\nnope",
+                1,
+                "p.flan:3:1-4: Unbound variable: `nope`.\n\
+                 p.flan:1:1-36: Cannot import `a` from `core:base`: it has no `a`.\n",
+            ),
+        ] {
+            let (streams, state, mut session) = test_streams(true, None);
+            let code = run_check(&mut session, text, "p.flan", ParseMode::OtherFile, &streams);
+            let state = state.lock().unwrap();
+            assert_eq!(code, status);
+            assert!(state.stdout.is_empty());
+            assert_eq!(String::from_utf8(state.stderr.clone()).unwrap(), reports);
+        }
     }
 
     #[test]

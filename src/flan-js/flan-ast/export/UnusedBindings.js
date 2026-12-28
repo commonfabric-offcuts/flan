@@ -499,8 +499,11 @@ export class UnusedBindings {
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} argsCount Whether its declared arguments are bindings
    *   which count (not a top-level program's, which its run binds).
+   * @param {?Binding} [helper] Its binding, if it is a helper function, in
+   *   whose code a reference to it does not count as a use of it; or `null`
+   *   (the default). Its guards are not in its code.
    */
-  #walkFunction(node, path, outerSpan, argsCount) {
+  #walkFunction(node, path, outerSpan, argsCount, helper = null) {
     const span = node.span ?? outerSpan;
 
     // Each argument's guard and the result guard resolve in the scope around
@@ -516,6 +519,20 @@ export class UnusedBindings {
       this.#walk(node.resultGuard, [...path, 'resultGuard'], span);
     }
 
+    this.#walkOwnCode(helper, () => {
+      this.#walkFunctionCode(node, path, span, argsCount);
+    });
+  }
+
+  /**
+   * Helps {@link #walkFunction}: walks a function's code.
+   *
+   * @param {*} node The function.
+   * @param {ReadonlyArray<string|number>} path Its path.
+   * @param {?FlanSpan} span Its span, or the nearest around.
+   * @param {boolean} argsCount As in {@link #walkFunction}.
+   */
+  #walkFunctionCode(node, path, span, argsCount) {
     this.#scopes.push(new Map());
 
     if (node.bindsOwnName) {
@@ -625,9 +642,8 @@ export class UnusedBindings {
       const isHelper = (field === 'instanceFuncs') || (field === 'staticFuncs');
 
       for (const [i, f] of node[field].entries()) {
-        this.#walkOwnCode(isHelper ? this.#lookup(f.name) : null, () => {
-          this.#walkFunction(f, [...path, field, i], span, true);
-        });
+        this.#walkFunction(f, [...path, field, i], span, true,
+          isHelper ? this.#lookup(f.name) : null);
       }
     }
 

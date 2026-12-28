@@ -22,10 +22,10 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use flan_ast::{
-    ArrayItem, BlockResult, CallArg, CatchBinding, CompoundOp, Expr, GuardRef, ImportBinding,
-    ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject, PairFormKind,
-    ParamDecl, PickleTag, Program, Project, RecordKey, RecordValue, ResultGuard, Statement,
-    TemplateHole,
+    ArrayItem, BlockResult, CallArg, CatchBinding, ClassTextProblem, CompoundOp, Expr, GuardRef,
+    ImportBinding, ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject,
+    PairFormKind, ParamDecl, PickleTag, Program, Project, RecordKey, RecordValue, ResultGuard,
+    Statement, TemplateHole,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -1201,8 +1201,8 @@ struct Parser<'a> {
     run_starts: Vec<Option<usize>>,
     /// Active class body scopes, outermost first (`LanguageParser.#classScopes`).
     class_scopes: Vec<ClassScope>,
-    /// Parser-detected class rule violations (each `(cp_offset, message)`).
-    deferred_class_problems: Vec<(usize, String)>,
+    /// Parser-detected class rule violations.
+    deferred_class_problems: Vec<ClassTextProblem>,
     /// Parser-detected `unused` constructor argument violations
     /// (each `(cp_offset, message)`).
     deferred_unused_problems: Vec<(usize, String)>,
@@ -1616,8 +1616,12 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn note_class_problem(&mut self, cp: usize, message: String) {
-        self.deferred_class_problems.push((cp, message));
+    fn note_class_problem(&mut self, class_start: usize, start: usize, message: String) {
+        self.deferred_class_problems.push(ClassTextProblem {
+            start,
+            class_start,
+            message,
+        });
     }
 
     fn note_unused_problem(&mut self, cp: usize, message: String) {

@@ -482,9 +482,8 @@ pub struct CoreProgram {
     pub doc: Option<FlanStringAtom>,
     /// Optional span (root carries `path` when present).
     pub span: Option<Span>,
-    /// Parser-detected class rule violations (each `(cp_offset, message)`),
-    /// reported in `ClassChecks` order.
-    pub deferred_class_problems: Vec<(usize, String)>,
+    /// Parser-detected class rule violations, reported in `ClassChecks` order.
+    pub deferred_class_problems: Vec<crate::ClassTextProblem>,
     /// Parser-detected `unused` constructor parameter violations
     /// (each `(cp_offset, message)`), reported in `UnusedBindings` order.
     pub deferred_unused_problems: Vec<(usize, String)>,

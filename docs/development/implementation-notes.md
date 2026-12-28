@@ -987,7 +987,11 @@ Going on past a problem needs these rules:
 
 * **What isn't known isn't reported.** The loader keeps the names of the modules
   which couldn't be read or parsed, and which imports are from one, and passes
-  those over when it checks the imported names.
+  those over when it checks the imported names. It does the same with a name for
+  which the host can't tell what there is. A directory which has no file of its
+  own name may be meant as a module or not. If an import or an `export module`
+  uses it as one, which is then reported, the loader looks at nothing which is
+  imported by `module:` there.
 * **One report for a place.** Several of the checks which are made of a whole
   parsed text (see `FlanParser`'s `#rooted()`) can find the same mistake, each
   in its own way. Only the first problem at a place in the text is kept.
@@ -995,6 +999,9 @@ Going on past a problem needs these rules:
   from its start. After the first problem, what it knows of the variables isn't
   what the class was meant to do, so it gives just that one for each
   constructor.
+* **A class which the parser finds wrong isn't checked by `ClassChecks`.** Its
+  tree isn't what its text was meant to be. That goes for the class itself, and
+  not for one which is around it or in it.
 * **Guards in a class which breaks a rule are passed over,** since a guard there
   may be meant for a member of the class.
 

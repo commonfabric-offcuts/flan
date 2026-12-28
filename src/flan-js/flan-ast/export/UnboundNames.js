@@ -24,12 +24,16 @@ export class UnboundNames {
    * @param {FlanNode} root The root of the program or expression.
    * @param {(name: string) => boolean} isBound Function which tells whether
    *   what the program runs in binds a name.
-   * @returns {Array<VarRef>} The first occurrence of each, in order (as {@link
-   *   FreeVariables.occurrencesOf} gives them).
+   * @returns {Array<VarRef>} The first occurrence of each which is not one of
+   *   those other errors, in order (as {@link FreeVariables.occurrencesOf}
+   *   gives them).
    */
   static allOf(root, isBound) {
-    const found =
-      FreeVariables.occurrencesOf(root).filter(({ name }) => !isBound(name));
+    const unboundOf = (/** @type {?Set<FlanNode>} */ except) =>
+      FreeVariables.occurrencesOf(root, except)
+        .filter(({ name }) => !isBound(name));
+
+    const found = unboundOf(null);
 
     if (found.length === 0) {
       return found;
@@ -40,7 +44,11 @@ export class UnboundNames {
       ...LoopBreaks.allOf(root), ...OwnDeclarationUses.allOf(root)
     ].map(({ node }) => node));
 
-    return found.filter((variable) => !others.has(variable));
+    // A name whose first occurrence is another error may have a later one which
+    // is not.
+    return found.some((variable) => others.has(variable))
+      ? unboundOf(others)
+      : found;
   }
 
   static {

@@ -178,11 +178,28 @@ export class FlanAst {
    * @returns {?FlanSpan} The span, or `null` for none.
    */
   static nearestSpanOf(root, node) {
-    const spans = FlanAst.nearestSpansOf(root);
+    return FlanAst.nearestSpanGetterOf(root)(node);
+  }
 
-    return spans.has(node)
-      ? /** @type {?FlanSpan} */ (spans.get(node))
-      : FlanAst.#locatingSpanOf(node, spans.get(root) ?? null);
+  /**
+   * Makes a function which gets the span which locates a node of a tree, as
+   * {@link #nearestSpanOf} does. This is for the spans of many nodes: the
+   * function walks the tree just once, when it is first called.
+   *
+   * @param {FlanNode} root The tree's root.
+   * @returns {(node: FlanNode) => ?FlanSpan} The function.
+   */
+  static nearestSpanGetterOf(root) {
+    /** @type {?ReadonlyMap<object, ?FlanSpan>} */
+    let spans = null;
+
+    return (node) => {
+      spans ??= FlanAst.nearestSpansOf(root);
+
+      return spans.has(node)
+        ? /** @type {?FlanSpan} */ (spans.get(node))
+        : FlanAst.#locatingSpanOf(node, spans.get(root) ?? null);
+    };
   }
 
   /**

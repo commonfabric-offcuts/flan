@@ -29,7 +29,8 @@ export class ProgramChecks {
    *   of the nearest part around that which has one, or `null` for none.
    */
   static allUnboundOf(program, bound, hintOf = ProgramChecks.hintOf) {
-    const names = new Set(bound);
+    const names  = new Set(bound);
+    const spanOf = FlanAst.nearestSpanGetterOf(program);
 
     return UnboundNames.allOf(program, (name) => names.has(name))
       .map((variable) => {
@@ -38,7 +39,7 @@ export class ProgramChecks {
         return {
           message: 'Unbound variable: '
             + `\`${VarRef.referenceTextOf(name)}\`${hintOf(name)}.`,
-          span: FlanAst.nearestSpanOf(program, variable)
+          span: spanOf(variable)
         };
       });
   }

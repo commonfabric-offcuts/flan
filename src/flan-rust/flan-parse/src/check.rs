@@ -200,8 +200,10 @@ fn check_core_syntax_each(
     on_problem: &mut OnProblem<'_, ParseError>,
 ) -> Result<(), ParseError> {
     let class_problems = &program.deferred_class_problems;
+    let of_parser: HashSet<usize> = class_problems.iter().map(|p| p.class_start).collect();
     // Where in the text each problem so far is.
     let mut places: HashSet<usize> = HashSet::new();
+    let mut breaks = HashSet::new();
     let mut ended: Option<ParseError> = None;
     let mut note = |problem: CoreCheckProblem| {
         let offset = problem_offset(source, &problem);
@@ -222,19 +224,19 @@ fn check_core_syntax_each(
 
     let result = check_core_loop_breaks(program, &mut note)
         .and_then(|()| check_core_unreachable(program, source, &mut note))
-        .and_then(|()| check_core_ignored_results(program, &mut note))
-        .and_then(|()| check_core_plain_voids(program, &mut note))
+        .and_then(|()| check_core_ignored_results(program, &mut breaks, &mut note))
+        .and_then(|()| check_core_plain_voids(program, &breaks, &mut note))
         .and_then(|()| {
             class_problems
                 .iter()
-                .try_for_each(|p| note(deferred_problem(p)))
+                .try_for_each(|p| note(deferred_problem(p.start, &p.message)))
         })
         .and_then(|()| {
             for found in check_core_classes(program, built_in_classes) {
                 // The tree of a class with one of the parser's own problems isn't what its text was
                 // meant to be, so it's not checked further.
-                let mut of_parser = class_problems.iter();
-                if !of_parser.any(|&(at, _)| found.is_of_class_around(at)) {
+                let class_start = found.class_span.as_ref().and_then(|span| span.start);
+                if class_start.is_none_or(|start| !of_parser.contains(&start)) {
                     note(found.problem)?;
                 }
             }
@@ -243,7 +245,7 @@ fn check_core_syntax_each(
         .and_then(|()| check_core_own_declaration_uses(program, &mut note))
         .and_then(|()| {
             let mut unused = program.deferred_unused_problems.iter();
-            unused.try_for_each(|p| note(deferred_problem(p)))
+            unused.try_for_each(|(start, message)| note(deferred_problem(*start, message)))
         })
         .and_then(|()| {
             let unused = core_unused_bindings(program, options);
@@ -257,12 +259,12 @@ fn check_core_syntax_each(
 
 /// Makes a problem of one which the parser found, given as its place in the text
 /// and its message.
-fn deferred_problem((start, message): &(usize, String)) -> CoreCheckProblem {
+fn deferred_problem(start: usize, message: &str) -> CoreCheckProblem {
     CoreCheckProblem {
-        message: message.clone(),
+        message: message.to_string(),
         span: Some(Span {
             path: None,
-            start: Some(*start),
+            start: Some(start),
             length: None,
         }),
         is_of_name: false,
@@ -1066,23 +1068,28 @@ enum IgnoredWork<'a> {
     PopScope,
 }
 
+/// Checks that no stated result is unused, as JS `IgnoredResults` does. Adds to
+/// `breaks` where each `break` starts whose value isn't used.
 fn check_core_ignored_results(
     program: &CoreProgram,
+    breaks: &mut HashSet<Option<usize>>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
-    check_core_ignored_results_impl(Some(program), None, on_problem)
+    check_core_ignored_results_impl(Some(program), None, breaks, on_problem)
 }
 
 pub(crate) fn check_core_ignored_results_node(root: &CoreNode) -> Result<(), CoreCheckProblem> {
+    let breaks = &mut HashSet::new();
     match root {
-        CoreNode::Program(p) => check_core_ignored_results_impl(Some(p), None, &mut Err),
-        other => check_core_ignored_results_impl(None, Some(other), &mut Err),
+        CoreNode::Program(p) => check_core_ignored_results_impl(Some(p), None, breaks, &mut Err),
+        other => check_core_ignored_results_impl(None, Some(other), breaks, &mut Err),
     }
 }
 
 fn check_core_ignored_results_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
+    breaks: &mut HashSet<Option<usize>>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut breaker_scopes: UndoScopeMap<Option<bool>> = UndoScopeMap::new();
@@ -1336,6 +1343,7 @@ fn check_core_ignored_results_impl(
                             && breaker_scopes.get(&v.name) == Some(Some(true))
                             && is_break_call_with_value(&c.message)
                         {
+                            breaks.insert(here.and_then(|span| span.start));
                             on_problem(make_problem(
                                 format_ignored_break(&v.name),
                                 here,
@@ -1439,6 +1447,8 @@ struct PlainVoid<'a> {
     /// What follows the rest of the message, to state what to write instead.
     hint: Cow<'static, str>,
     span: &'a Span,
+    /// If it's the value of a `break` or a `return`, where that starts.
+    escape_start: Option<usize>,
 }
 
 /// What [`check_core_plain_voids`] has found, and what it has noted about what it has yet to visit.
@@ -1449,6 +1459,8 @@ struct PlainVoids<'a> {
     /// The calls which make the records of templates' holes. The interpolator checks the values of
     /// those, and this doesn't.
     holes: HashSet<*const CoreCall>,
+    /// Where the `break` or `return` starts whose value is being checked, if it's one's.
+    escape_start: Option<usize>,
 }
 
 enum PlainVoidWork<'a> {
@@ -1467,8 +1479,12 @@ const VOID_RESULT_HINT: &str = "; to give none, write `=> ?void`";
 /// operand, the value of a variable, an unmarked result, and so on. Any such `void` is sure to be
 /// an error at run time. Reports them in the order of the text. This is only for a program which
 /// was parsed from text.
+///
+/// `breaks` is where each `break` starts whose value isn't used. That is reported already, so such a
+/// `break` whose value is `void` isn't reported again.
 fn check_core_plain_voids(
     program: &CoreProgram,
+    breaks: &HashSet<Option<usize>>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut found = PlainVoids::default();
@@ -1526,8 +1542,12 @@ fn check_core_plain_voids(
         use_desc,
         hint,
         span,
+        escape_start,
     } in found.found.into_values()
     {
+        if escape_start.is_some() && breaks.contains(&escape_start) {
+            continue;
+        }
         on_problem(make_problem(
             format!("Cannot use an expression which produces `void` as {use_desc}{hint}."),
             Some(span),
@@ -1558,6 +1578,7 @@ impl<'a> PlainVoids<'a> {
                 use_desc,
                 hint: hint.into(),
                 span,
+                escape_start: self.escape_start,
             });
         }
     }
@@ -1632,9 +1653,11 @@ impl<'a> PlainVoids<'a> {
             && name == "break"
             && let Some((use_desc, form)) = escape_of(&v.name)
         {
+            self.escape_start = call.span.as_ref().and_then(|span| span.start);
             for arg in &message.args {
                 self.check(arg, use_desc, format!("; to give none, write `{form}`"));
             }
+            self.escape_start = None;
         } else {
             let use_desc = match name {
                 "op []" => "a bracket key",
@@ -2723,10 +2746,11 @@ pub fn core_binding_problems(
         scopes
     };
 
-    let found = bindings_in(program, scopes(), |_| true, ClassOrder::Names);
+    let none = HashSet::new();
+    let found = bindings_in(program, scopes(), &none, ClassOrder::Names);
     let mutable_guards = match found.mutable_guards.len() {
         0 | 1 => found.mutable_guards,
-        _ => bindings_in(program, scopes(), |_| true, ClassOrder::Guards).mutable_guards,
+        _ => bindings_in(program, scopes(), &none, ClassOrder::Guards).mutable_guards,
     };
     let mut result = found.unbound;
     if !result.is_empty() {
@@ -2738,7 +2762,10 @@ pub fn core_binding_problems(
         check_core_loop_breaks(program, &mut note)
             .and_then(|()| check_core_own_declaration_uses(program, &mut note))
             .expect("nothing ends the checks");
-        result.retain(|(_, target)| !others.contains(target));
+        // A name whose first use is another error may have a later one which isn't.
+        if result.iter().any(|(_, target)| others.contains(target)) {
+            result = bindings_in(program, scopes(), &others, ClassOrder::Names).unbound;
+        }
     }
     // A guard in a class which breaks a rule may be meant for one of its members.
     let broken = if mutable_guards.is_empty() {
@@ -2760,16 +2787,21 @@ pub fn core_binding_problems(
         .collect()
 }
 
-/// Gives the span which locates the first reference in a program's body to a
-/// name which one of its imports binds, or `None` if there is no such span,
-/// matching JS `Translator.#useSpanOf`.
-pub fn first_use_span(program: &CoreProgram, name: &FlanStringAtom) -> Option<Span> {
+/// Gives the span which locates the first reference in a program's body to each
+/// name which it doesn't declare itself, such as those which its imports bind. A
+/// name whose reference has no such span is left out. This is as JS
+/// `Translator.#useSpanGetterOf` has it.
+pub fn first_use_spans(program: &CoreProgram) -> HashMap<FlanStringAtom, Span> {
     let scopes = UndoScopeMap::new();
-    let found = bindings_in(program, scopes, |n| n == name, ClassOrder::Names);
-    match found.unbound.into_iter().next() {
-        Some((BindingError::UnboundVariable { span, .. }, _)) => span,
-        _ => None,
-    }
+    let found = bindings_in(program, scopes, &HashSet::new(), ClassOrder::Names);
+    let spans = found
+        .unbound
+        .into_iter()
+        .filter_map(|(error, _)| match error {
+            BindingError::UnboundVariable { name, span } => Some((name, span?)),
+            BindingError::MutableGuard { .. } => None,
+        });
+    spans.collect()
 }
 
 /// The order in which [`bindings_in`] visits what is in a class.
@@ -2786,6 +2818,8 @@ enum ClassOrder {
 struct BindingsFound {
     /// The names which nothing binds, each with its first use.
     unbound: Vec<(BindingError, NodePtr)>,
+    /// Those names.
+    names: HashSet<FlanStringAtom>,
     /// The guards which are mutable bindings.
     mutable_guards: Vec<BindingError>,
 }
@@ -2794,10 +2828,7 @@ impl BindingsFound {
     /// Notes a use of a name which nothing binds, if it's the first of that name.
     #[cold]
     fn note_unbound(&mut self, name: &FlanStringAtom, span: Option<Span>, target: NodePtr) {
-        let is_noted = self.unbound.iter().any(|(error, _)| {
-            matches!(error, BindingError::UnboundVariable { name: noted, .. } if noted == name)
-        });
-        if !is_noted {
+        if self.names.insert(name.clone()) {
             let name = name.clone();
             let error = BindingError::UnboundVariable { name, span };
             self.unbound.push((error, target));
@@ -2805,12 +2836,12 @@ impl BindingsFound {
     }
 }
 
-/// Finds each [`BindingError`] in a program's body, which is in `scopes`,
-/// where only a name which `is_checked` gives `true` of counts as unbound.
+/// Finds each [`BindingError`] in a program's body, which is in `scopes`. This
+/// passes over the uses of names which are in `except`.
 fn bindings_in<'a>(
     program: &'a CoreProgram,
     mut scopes: UndoScopeMap<bool>,
-    is_checked: impl Fn(&FlanStringAtom) -> bool,
+    except: &HashSet<NodePtr>,
     order: ClassOrder,
 ) -> BindingsFound {
     let mut span_stack: Vec<Option<Span>> = vec![locating_span(program.span.as_ref(), None)];
@@ -2849,7 +2880,9 @@ fn bindings_in<'a>(
                 let sp = locating_span(g.span.as_ref(), around.as_ref());
                 match scopes.get_skip_innermost(&g.name, skip_innermost) {
                     // One which only what is skipped binds is an error of `ClassChecks`.
-                    None if is_checked(&g.name) && scopes.get(&g.name).is_none() => {
+                    None if !except.contains(&NodePtr::VarRef(g))
+                        && scopes.get(&g.name).is_none() =>
+                    {
                         found.note_unbound(&g.name, sp, NodePtr::VarRef(g));
                     }
                     Some(true) => found.mutable_guards.push(BindingError::MutableGuard {
@@ -3000,7 +3033,7 @@ fn bindings_in<'a>(
                 }
             }
             UnboundWork::VarSetName(vs) => {
-                if scopes.get(&vs.name).is_none() && is_checked(&vs.name) {
+                if scopes.get(&vs.name).is_none() && !except.contains(&NodePtr::VarSet(vs)) {
                     let sp =
                         locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
                     found.note_unbound(&vs.name, sp, NodePtr::VarSet(vs));
@@ -3017,7 +3050,9 @@ fn bindings_in<'a>(
             UnboundWork::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => {
-                    if scopes.get(&v.name).is_none() && is_checked(&v.name) {
+                    if scopes.get(&v.name).is_none()
+                        && !except.contains(&NodePtr::VarRef(v.as_ref()))
+                    {
                         let sp = locating_span(
                             v.span.as_ref(),
                             span_stack.last().and_then(Option::as_ref),
@@ -4296,6 +4331,52 @@ export class Box {
                 vec![
                     "2:48: Cannot use `g` as a guard: it is a `let` variable.",
                     "2:28: Cannot use `g` as a guard: it is a `let` variable.",
+                ],
+            ),
+            // Of a block's unreachable statements, only the first is given, and all are in the
+            // order of the text.
+            (
+                "try { throw 1; 2; 3 } finally { if (true) { throw 4; 5; 6 } }",
+                vec![
+                    "1:16: Unreachable statement: the statement before it cannot complete normally.",
+                    "1:54: Unreachable statement: the statement before it cannot complete normally.",
+                ],
+            ),
+            // A later use of a name counts where the first is another error.
+            (
+                "if (true) { const q = [q]; [q, q] }\n[q, q]",
+                vec![
+                    "1:24: Cannot use `q` in its own declaration.",
+                    "2:2: Unbound variable: `q`.",
+                ],
+            ),
+            // A `break` which may not have a value is one mistake with `void`.
+            (
+                "while (true) { break void }\nwhile (true) { break 1(void) }",
+                vec![
+                    "1:16: Cannot `break` with a value out of a `while` whose value is not used.",
+                    "2:16: Cannot `break` with a value out of a `while` whose value is not used.",
+                    "2:24: Cannot use an expression which produces `void` as an argument.",
+                ],
+            ),
+            // Each of a class's two constructors has its first problem given.
+            (
+                "class C {\nconst a\nconst b\nstatic const c\nstatic const d\npublic m() => [b, class.d]\n}\nC",
+                vec![
+                    "2:1: Instance variable `a` has no initializer, and no constructor assigns it.",
+                    "4:1: Static variable `c` has no initializer, and no static block assigns it.",
+                ],
+            ),
+            // A class whose text breaks a rule isn't checked further, but those around it and in it
+            // are.
+            (
+                "class A {\nclass B {\nconst a = b\nconst b\nconstructor(b) {}\n\
+                 public m() => class { const c }\npublic n() => [a, b]\npublic n() => 1\n}\n\
+                 public m() => B\npublic m() => 1\n}\nA",
+                vec![
+                    "3:11: Cannot use instance variable `b` in an initializer: only the constructor assigns it.",
+                    "11:1: Cannot define method `m` twice.",
+                    "6:23: Instance variable `c` has no initializer, and no constructor assigns it.",
                 ],
             ),
             // One in a class which breaks a rule may be meant for something else.

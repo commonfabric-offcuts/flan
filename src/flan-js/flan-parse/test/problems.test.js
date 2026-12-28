@@ -52,6 +52,25 @@ describe('gives every problem which each check finds', () => {
       ]
     ],
     [
+      'unreachable statements, in the order of the text',
+      'try { throw 1; { throw 2; 3 }; 4 } finally { if (a) { throw 5; 6 } }',
+      [
+        '1:16: Unreachable statement: the statement before it cannot complete normally.',
+        '1:27: Unreachable statement: the statement before it cannot complete normally.',
+        '1:64: Unreachable statement: the statement before it cannot complete normally.'
+      ]
+    ],
+    [
+      'a `break` which may not have a value, once if the value is `void`',
+      'while (a) { break void }\nblock k { break k (void) }\nwhile (b) { break c(void) }',
+      [
+        '1:13: Cannot `break` with a value out of a `while` whose value is not used.',
+        '2:11: Cannot `break k` with a value out of `block k`, whose value is not used.',
+        '3:13: Cannot `break` with a value out of a `while` whose value is not used.',
+        '3:21: Cannot use an expression which produces `void` as an argument.'
+      ]
+    ],
+    [
       'a result which is not used',
       '{ => { => a }.b }\nif (a) { => b } else { => c }\nblock k { break k 1 }; 1',
       [
@@ -162,6 +181,41 @@ describe('gives the problems of classes', () => {
         '3:11: Cannot use `y` in an instance variable\'s initializer: the constructor declares an argument of that name.',
         '9:11: Instance variable `a` has no initializer, and no constructor assigns it.'
       ]);
+  });
+
+  test('of its text, and those of the classes around it and in it', () => {
+    expect(problemsOf(
+      'class A {\n  class B {\n    const a = b\n    const b\n'
+        + '    constructor(b) {}\n    public m() => class { const c }\n'
+        + '    public n() => [a, b]\n    public n() => 1\n  }\n'
+        + '  public m() => B\n  public m() => 1\n}\nnew A()'))
+      .toStrictEqual([
+        '3:15: Cannot use instance variable `b` in an initializer: only the constructor assigns it.',
+        '11:3: Cannot define method `m` twice.',
+        '6:27: Instance variable `c` has no initializer, and no constructor assigns it.'
+      ]);
+  });
+
+  test('of its text, after a character which is not in the BMP', () => {
+    expect(problemsOf('"\u{1f600}"; class A { const a = b; const b; constructor(b) {}; '
+      + 'public m() => [a, b]; public m() => 1 }; A')).toStrictEqual([
+      '1:26: Cannot use instance variable `b` in an initializer: only the constructor assigns it.'
+    ]);
+  });
+
+  test('of a helper function which its own guard names, which is a use', () => {
+    expect(problemsOf(classOf('fn b(x :: b) => x\nstatic fn c() :: c => 1')))
+      .toStrictEqual([
+        '2:11: Cannot use helper function `b` in a helper function\'s guard.',
+        '3:18: Cannot use static helper function `c` in a static helper function\'s guard.'
+      ]);
+    expect(problemsOf(classOf('unused fn b(x :: b) => x'))).toStrictEqual([
+      '2:18: Cannot use helper function `b` in a helper function\'s guard.',
+      '2:8: Cannot mark `b` unused: it is used.'
+    ]);
+    // In its own code, it is not one.
+    expect(problemsOf(classOf('fn b(x) => b(x)')))
+      .toStrictEqual(['2:1: Unused helper function `b`: use it, or mark it `unused`.']);
   });
 
   test('of arguments marked `unused` which assign variables', () => {

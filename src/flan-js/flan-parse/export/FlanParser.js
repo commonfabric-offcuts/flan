@@ -731,14 +731,24 @@ export class FlanParser {
         locationOf(/** @type {*} */ (found.statement).span)));
     }
 
+    /** @type {Set<?number>} Where each `break` is whose value is not used. */
+    const breaks = new Set();
+
     for (const found of IgnoredResults.allOf(tree)) {
+      if (found.kind === 'break') {
+        breaks.add(found.span?.start ?? null);
+      }
+
       note(FlanSyntaxError.resultNotUsed(IgnoredResults.messageOf(found),
         locationOf(found.span)));
     }
 
+    // A `break` which may not have a value, and has `void`, is one mistake.
     for (const found of PlainVoids.allOf(tree)) {
-      note(FlanSyntaxError.plainVoid(PlainVoids.messageOf(found),
-        locationOf(found.span)));
+      if (!breaks.has(found.escapeStart)) {
+        note(FlanSyntaxError.plainVoid(PlainVoids.messageOf(found),
+          locationOf(found.span)));
+      }
     }
 
     // The rules of classes which the parser itself finds broken come first. The
@@ -748,19 +758,17 @@ export class FlanParser {
       note(error);
     }
 
+    const ofParser =
+      new Set(parser.classProblems.map(({ classStart }) => classStart));
+
     for (const found of ClassChecks.allOf(tree, builtIns)) {
       const { message, span, isOfName = false, ofClass } = found;
-      const classSpan = /** @type {*} */ (ofClass?.span ?? null);
 
-      if ((classSpan !== null) && parser.classProblems.some(({ start }) =>
-        (start >= classSpan.start)
-          && (start < (classSpan.start + classSpan.length)))) {
-        continue;
+      if (!ofParser.has(ofClass?.span?.start ?? null)) {
+        note(FlanSyntaxError.classRule(message, isOfName
+          ? parser.locationOfDeclaredName(/** @type {TextSpan} */ (span))
+          : locationOf(span)));
       }
-
-      note(FlanSyntaxError.classRule(message, isOfName
-        ? parser.locationOfDeclaredName(/** @type {TextSpan} */ (span))
-        : locationOf(span)));
     }
 
     for (const found of OwnDeclarationUses.allOf(tree)) {

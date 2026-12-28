@@ -1,0 +1,6 @@
+import { x } from module:odd.a
+import { y } from module:odd.b
+import { z } from project:odd
+import { w } from module:gone
+
+[x, y, z, w]

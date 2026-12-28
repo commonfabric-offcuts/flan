@@ -16,16 +16,21 @@ $ flan --check -- good.flan --check -
 #
 # If anything is wrong, all of it is reported, each problem as a run would report
 # it if it were the first. First come the problems of the text by itself, check
-# by check.
+# by check. Of the statements of a block which are unreachable, the first is
+# reported. A `break` with a `void`, whose value is not used in any case, has one
+# report.
 #
 
 $ flan --check statements.flan
 --
 stderr:
-statements.flan:11:1: Cannot use `break` outside a loop.
+statements.flan:13:1: Cannot use `break` outside a loop.
 statements.flan:3:3: Unreachable statement: the statement before it cannot complete normally.
+statements.flan:12:16: Unreachable statement: the statement before it cannot complete normally.
+statements.flan:12:54: Unreachable statement: the statement before it cannot complete normally.
 statements.flan:7:8: Cannot use a `=>` statement in a block whose value is not used.
-statements.flan:12:3: Cannot use an expression which produces `void` as an argument.
+statements.flan:11:16: Cannot `break` with a value out of a `while` whose value is not used.
+statements.flan:14:3: Cannot use an expression which produces `void` as an argument.
 statements.flan:1:16: Cannot mark `b` unused: it is used.
 --
 exit 1
@@ -33,23 +38,29 @@ exit 1
 #
 # Those of names come next: each name which nothing binds, at its first use, and
 # then each which a source does not have, and each source which is not there. A
-# name used in its own declaration is not reported as one which nothing binds,
-# too.
+# use of a name in its own declaration is not reported as one which nothing binds,
+# too, but another use of the name is. The same report is not made twice, as for
+# `gone`.
 #
 
 $ flan --check names.flan
 --
 stderr:
-names.flan:6:15: Cannot use `self` in its own declaration.
+names.flan:7:15: Cannot use `self` in its own declaration.
+names.flan:8:28: Cannot use `third` in its own declaration.
 names.flan:1:10: Unused import `Class`: use it, or remove it.
 names.flan:1:17: Unused import `nope`: use it, or remove it.
-names.flan:5:1: Unused variable `unread`: use it, or mark it `unused`.
-names.flan:6:1: Unused variable `self`: use it, or mark it `unused`.
-names.flan:5:16-20: Unbound variable: `first`.
-names.flan:6:21-26: Unbound variable: `second`.
+names.flan:6:1: Unused variable `unread`: use it, or mark it `unused`.
+names.flan:7:1: Unused variable `self`: use it, or mark it `unused`.
+names.flan:6:16-20: Unbound variable: `first`.
+names.flan:7:21-26: Unbound variable: `second`.
+names.flan:10:45-49: Unbound variable: `third`.
 names.flan:1:1-37: Cannot import `nope` from `core:base`: it has no `nope`.
-names.flan:7:1-13: Cannot import `formats.jsonn`: `core:dataFormats` has no `jsonn`.
-names.flan:3:1-28: Cannot import from `here:there`: no such source.
+names.flan:2:1-52: Cannot import `gone` from `core:base`: it has no `gone`.
+names.flan:2:1-52: Cannot import `lost` from `core:base`: it has no `lost`.
+names.flan:10:1-13: Cannot import `formats.jsonn`: `core:dataFormats` has no `jsonn`.
+names.flan:11:1-12: Cannot import `formats.fval`: `core:dataFormats` has no `fval`.
+names.flan:4:1-28: Cannot import from `here:there`: no such source.
 --
 exit 1
 
@@ -72,12 +83,14 @@ exit 1
 
 #
 # All of the rules about a class's names are reported. Of those about what its
-# constructor assigns, just the first is.
+# constructor assigns, just the first is, and the same goes for its static code. A
+# guard which is a `let` is not reported inside a class which breaks a rule.
 #
 
 $ flan --check classes.flan
 --
 stderr:
+classes.flan:27:19: Cannot use instance variable `made` in an initializer: only the constructor assigns it.
 classes.flan:6:3: Cannot define method `m` twice.
 classes.flan:7:3: Cannot define method `hash`: every object has a method of that name.
 classes.flan:8:24: Cannot use instance variable `a` in the class's static code.
@@ -85,6 +98,12 @@ classes.flan:5:16: Cannot assign to instance variable `a` outside the constructo
 classes.flan:6:16: Cannot assign to instance variable `a` outside the constructor.
 classes.flan:3:3: Instance variable `b` has no initializer, and no constructor assigns it.
 classes.flan:16:22: Cannot use instance variable `d` before it is assigned.
+classes.flan:39:3: Cannot define method `n` twice.
+classes.flan:36:3: Instance variable `late` has no initializer, and no constructor assigns it.
+classes.flan:35:3: Static variable `lateStatic` has no initializer, and no static block assigns it.
+classes.flan:44:16: Cannot use helper function `help` in a helper function's guard.
+classes.flan:53:3: Cannot define method `m` twice.
+classes.flan:56:50-53: Cannot use `Kind` as a guard: it is a `let` variable.
 --
 exit 1
 
@@ -108,21 +127,21 @@ exit 1
 $ flan statements.flan
 --
 stderr:
-statements.flan:11:1: Cannot use `break` outside a loop.
+statements.flan:13:1: Cannot use `break` outside a loop.
 --
 exit 1
 
 $ flan names.flan
 --
 stderr:
-names.flan:6:15: Cannot use `self` in its own declaration.
+names.flan:7:15: Cannot use `self` in its own declaration.
 --
 exit 1
 
 $ flan classes.flan
 --
 stderr:
-classes.flan:6:3: Cannot define method `m` twice.
+classes.flan:27:19: Cannot use instance variable `made` in an initializer: only the constructor assigns it.
 --
 exit 1
 
@@ -183,6 +202,33 @@ ran/project.flan:4:17: Unused import `pares`: use it, or remove it.
 exit 1
 
 $ bash tree.txt byFile main.flan && flan --check byFile/project.flan 2> /dev/null
+--
+exit 1
+
+#
+# The directory `folder/` is used as a module, and has no file of its own name. So
+# it can't be told where a name after `module:` begins there, and nothing is
+# reported of such an import.
+#
+
+$ bash tree.txt loose loose.flan && flan --check loose
+--
+stderr:
+loose/project.flan:1:1-32: Cannot import from `module:folder` (`project:folder`): there is no `loose/folder/folder.flan`, so the directory `loose/folder/` is not a module.
+loose/folder/other.flan:2:1-28: Cannot import from `this:words` (`project:folder.words`): there is no `loose/folder/words.flan` or directory `loose/folder/words/`.
+--
+exit 1
+
+#
+# What the system can't tell of a directory is reported once. Here, it can't tell
+# whether the directory is another project's, since the link leads to itself.
+#
+
+$ bash tree.txt untold untold.flan && mkdir untold/odd && ln -s project.flan untold/odd/project.flan && flan --check untold
+--
+stderr:
+untold/project.flan:1:1-30: Cannot import from `module:odd.a` (`project:odd.a`): `untold/odd/project.flan`: Cannot open file: ELOOP.
+untold/project.flan:4:1-29: Cannot import from `module:gone` (`project:gone`): there is no `untold/gone.flan` or directory `untold/gone/`.
 --
 exit 1
 

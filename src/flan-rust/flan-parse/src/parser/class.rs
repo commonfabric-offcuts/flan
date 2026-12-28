@@ -1106,15 +1106,17 @@ impl<'a> Parser<'a> {
             });
         }
 
+        let class_span = self.span_from(state.first_pos);
+        let class_start = class_span.start.unwrap_or(0);
+
         // Validate that initializers and member guards do not reference constructor
         // arguments or constructor-assigned instance variables (`#checkInitializerNames`).
         if let Some(ref ctor) = state.constructor
             && (!state.var_inits.is_empty() || state.vars.iter().any(|v| v.guard.is_some()))
         {
-            self.check_initializer_names(&state.var_inits, ctor, &state.vars);
+            self.check_initializer_names(class_start, &state.var_inits, ctor, &state.vars);
         }
 
-        let class_span = self.span_from(state.first_pos);
         let var_span = match (state.var_inits.first(), state.var_inits.last()) {
             (Some(first), Some(last)) => {
                 match (first.span.start, last.span.start, last.span.length) {
@@ -1149,6 +1151,7 @@ impl<'a> Parser<'a> {
             state.var_inits,
             var_span,
             &class_span,
+            class_start,
         );
         let static_constructor =
             build_static_constructor(state.static_block, state.static_inits, static_span);
@@ -1195,6 +1198,7 @@ impl<'a> Parser<'a> {
 
     fn check_initializer_names(
         &mut self,
+        class_start: usize,
         inits: &[AssignStmt],
         ctor: &FnDef,
         vars: &[ClassVarDecl],
@@ -1231,7 +1235,7 @@ impl<'a> Parser<'a> {
                     )
                 };
                 let cp = g.span.start.or(v.span.start).unwrap_or(0);
-                self.note_class_problem(cp, msg);
+                self.note_class_problem(class_start, cp, msg);
             }
         }
 
@@ -1278,7 +1282,7 @@ impl<'a> Parser<'a> {
                     )
                 };
                 let cp = ref_span.start.or(init.span.start).unwrap_or(0);
-                self.note_class_problem(cp, msg);
+                self.note_class_problem(class_start, cp, msg);
             }
 
             if !ivar_arg_decls.is_empty()
@@ -1295,6 +1299,7 @@ impl<'a> Parser<'a> {
                 let mut note = |name: &FlanStringAtom, span: &Span| {
                     let cp = span.start.or(init.span.start).unwrap_or(0);
                     self.note_class_problem(
+                        class_start,
                         cp,
                         format!(
                             "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
@@ -1347,6 +1352,7 @@ impl<'a> Parser<'a> {
         var_inits: Vec<AssignStmt>,
         var_span: Option<Span>,
         class_span: &Span,
+        class_start: usize,
     ) -> FnDef {
         let wrap_inits = |sets: Vec<AssignStmt>,
                           inits: Vec<AssignStmt>,
@@ -1495,6 +1501,7 @@ impl<'a> Parser<'a> {
                     Some(g) => format!("{shown} :: ?{}", reference_text_of(&g.name)),
                 };
                 self.note_class_problem(
+                    class_start,
                     err_cp,
                     format!(
                         "Cannot bind instance variable `{shown}` to an optional argument: declare it `{kw} {opt_form}`."
@@ -1513,6 +1520,7 @@ impl<'a> Parser<'a> {
             {
                 let cp = init_sp.start.or(ctor_span.start).unwrap_or(0);
                 self.note_class_problem(
+                    class_start,
                     cp,
                     format!(
                         "Cannot assign instance variable `{}` twice.",

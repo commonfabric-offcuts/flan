@@ -19,7 +19,7 @@ use flan_parse::{
     BindingError, BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions,
     ParseError, ParseMode, ScopeBindings, check_core_syntax, check_no_project,
     command_line_prelude_imports, core_binding_problems, core_syntax_problems, declares_main,
-    first_use_span, lower_program, lower_repl_program, parse_program, program_from_value,
+    first_use_spans, lower_program, lower_repl_program, parse_program, program_from_value,
     program_from_value_at, reference_text_of,
 };
 use flan_util::{
@@ -51,10 +51,10 @@ use crate::vat_crossing::{
 use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
 
-use program_modules::{ModuleBinding, ProgramModules, ResolvedImports};
 pub use program_modules::{
-    ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+    FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
 };
+use program_modules::{ModuleBinding, ProgramModules, ResolvedImports};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
 const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
@@ -1370,6 +1370,8 @@ impl Session {
         modules: &ProgramModules,
     ) -> Result<ResolvedImports, EvalError> {
         let mut result = ResolvedImports::default();
+        // Where each name is first used, once an error needs it.
+        let mut use_spans = None;
 
         for (imp_idx, imp) in program.imports.iter().enumerate() {
             let imp_span = attach_path(imp.span.as_ref(), path)
@@ -1421,9 +1423,9 @@ impl Session {
                     continue;
                 }
                 if let Some(ref ns) = imp.namespace {
-                    let use_span = first_use_span(program, &b.name);
+                    let use_spans = use_spans.get_or_insert_with(|| first_use_spans(program));
                     let ref_span =
-                        attach_path(use_span.as_ref(), path).or_else(|| imp_span.clone());
+                        attach_path(use_spans.get(&b.name), path).or_else(|| imp_span.clone());
                     let reference =
                         format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
                     let mut re = problem_err(Problem::ImportNoNamespaceName {

@@ -39,8 +39,8 @@ import { Vat } from '#x/Vat';
  * modules are loaded: nothing which the program could see has it.
  */
 /**
- * @typedef {{ find: (name: string) => (ModuleFound|{ why: string }) }}
- *   ModuleTexts
+ * @typedef {{ find: (name: string) =>
+ *   (ModuleFound|{ why: string, isUnknown?: boolean }) }} ModuleTexts
  * Where the modules of a project come from, which is all that anything here
  * knows of it: files, say, or a bundle. `find()` gives what there is of a whole
  * name without the scheme, such as `parser.tokenizer`, or if there is nothing
@@ -48,7 +48,8 @@ import { Vat } from '#x/Vat';
  * is nothing of the name, or more than one thing, or that it is not part of
  * this project. It is asked for each part of a name on the way first, `parser`
  * here, and for a longer name only if that part is a directory; and it is asked
- * just once for any name.
+ * just once for any name. If what is there can't be told, as when the host
+ * fails to look, `isUnknown` is `true`.
  */
 /**
  * @typedef {{ name: string, module: string, key: string }} ModuleBinding
@@ -75,11 +76,11 @@ import { Vat } from '#x/Vat';
  */
 /**
  * @typedef {{ found: ModuleFound, why?: undefined }|{ why: string,
- *   isPrivate?: boolean, unreadable?: string }} NameFound
+ *   isPrivate?: boolean, onReport?: () => void }} NameFound
  * The module of a name, or why a name does not lead to one, as the end of a
- * sentence: with its period, unless it is that the module is private. If it is
- * that the file of a module, there or on the way, cannot be read, `unreadable`
- * is the whole name of that module.
+ * sentence: with its period, unless it is that the module is private. If there
+ * is an `onReport`, it is to be called once that is reported, so that what
+ * follows from it is not.
  */
 
 /**
@@ -159,6 +160,18 @@ export class ProgramModules {
    * cannot be, once that is reported.
    */
   #badExports = new Set();
+
+  /**
+   * @type {Set<string>} The whole names for which it can't be told what there
+   * is, once that is reported.
+   */
+  #unknown = new Set();
+
+  /**
+   * @type {Set<string>} The whole names of the directories which have no file
+   * of their own name and are used as modules, once that is reported.
+   */
+  #fileless = new Set();
 
   /**
    * @type {?((problem: FlanError) => void)} Function which is called with each
@@ -372,11 +385,13 @@ export class ProgramModules {
    *   called with that.
    */
   #checkImport(importer, node, name, underWay) {
-    if (this.#isBadExport(name)) {
+    const [scheme] = node.source.split(':');
+
+    if (this.#isBadExport(name) || ((scheme === ProgramModules.#MODULE_SCHEME)
+        && this.#isInFileless(importer))) {
       return false;
     }
 
-    const [scheme] = node.source.split(':');
     const result   = this.#findElseNull(name, this.#baseOf(importer, scheme));
 
     if (result === null) {
@@ -393,9 +408,7 @@ export class ProgramModules {
         : result.why,
       ProgramModules.pathOf(name)));
 
-    if (result.unreadable !== undefined) {
-      this.#programs.set(result.unreadable, null);
-    }
+    result.onReport?.();
 
     return false;
   }
@@ -415,14 +428,17 @@ export class ProgramModules {
 
     for (const node of program.moduleExports) {
       const whole   = ProgramModules.#joined(name, node.name);
-      const why   = isFile
-        ? `\`${ProgramModules.pathOf(name)}\` ${this.#isFile(name)}`
-        : this.#findElseNull(whole, name)?.why;
+      /** @type {?NameFound} */
+      const found = isFile
+        ? { why: `\`${ProgramModules.pathOf(name)}\` ${this.#isFile(name)}` }
+        : this.#findElseNull(whole, name);
 
-      if (why !== undefined) {
+      if ((found !== null) && (found.why !== undefined)) {
         this.#note(FlanRuntimeError.withSpan(
-          FlanRuntimeError.moduleNotExported(ProgramModules.pathOf(whole), why),
+          FlanRuntimeError.moduleNotExported(
+            ProgramModules.pathOf(whole), found.why),
           FlanAst.nearestSpanOf(program, node)));
+        found.onReport?.();
         this.#badExports.add(whole);
       }
     }
@@ -537,10 +553,17 @@ export class ProgramModules {
         };
       }
 
-      const got = this.#lookUp(at);
+      if (this.#unknown.has(at)) {
+        return null;
+      }
+
+      const got    = this.#lookUp(at);
+      const atHere = at;
 
       if (got.why !== undefined) {
-        return got;
+        return got.isUnknown
+          ? { why: got.why, onReport: () => this.#unknown.add(atHere) }
+          : { why: got.why };
       }
 
       found = got;
@@ -549,7 +572,10 @@ export class ProgramModules {
 
       if (!isModule && isLast) {
         // This gives why.
-        return /** @type {{ why: string }} */ (found.read());
+        return {
+          why:      /** @type {string} */ (found.read().why),
+          onReport: () => this.#fileless.add(atHere)
+        };
       } else if (!canSeeAll) {
         const owner = (outer === '')
           ? null
@@ -568,7 +594,9 @@ export class ProgramModules {
         if (exported === null) {
           return null;
         } else if (!(exported instanceof Set)) {
-          return { ...exported, unreadable: outer };
+          return {
+            ...exported, onReport: () => this.#programs.set(outer, null)
+          };
         } else if (!exported.has(part)) {
           return {
             why: `${owner ?? 'the project file'} does not export the module `
@@ -642,6 +670,32 @@ export class ProgramModules {
   }
 
   /**
+   * Indicates whether what an importer's `module:` begins from is not known, as
+   * it is in a directory which has no file of its own name, where that is
+   * reported as a mistake.
+   *
+   * @param {Loading} importer What has the import.
+   * @returns {boolean} Whether it is.
+   */
+  #isInFileless({ directory }) {
+    if (this.#fileless.size === 0) {
+      return false;
+    }
+
+    let at = directory;
+
+    while ((at !== '') && !this.#isModule(at)) {
+      if (this.#fileless.has(at)) {
+        return true;
+      }
+
+      at = ProgramModules.#outerOf(at);
+    }
+
+    return false;
+  }
+
+  /**
    * Says that a module is a single file, and so has no modules in it.
    *
    * @param {string} name The module's whole name, which was looked up.
@@ -668,8 +722,8 @@ export class ProgramModules {
    * Gets what there is of a name.
    *
    * @param {string} name The name, of a module or of a directory.
-   * @returns {ModuleFound|{ why: string }} What there is, or why there is
-   *   nothing which can be used.
+   * @returns {ModuleFound|{ why: string, isUnknown?: boolean }} What there is,
+   *   or why there is nothing which can be used.
    */
   #lookUp(name) {
     const already = this.#found.get(name);
@@ -849,6 +903,8 @@ export class ProgramModules {
       return null;
     }
 
+    const spanOf = FlanAst.nearestSpanGetterOf(program);
+
     for (const unbound of UnboundNames.allOf(program, () => false)) {
       const reference = VarRef.referenceTextOf(unbound.name);
 
@@ -856,7 +912,7 @@ export class ProgramModules {
         (this.#vat.grant.getElseNull(unbound.name) === null)
           ? FlanRuntimeError.unboundVariable(reference)
           : FlanRuntimeError.notGrantedToModule(reference),
-        FlanAst.nearestSpanOf(program, unbound)));
+        spanOf(unbound)));
     }
 
     this.#checkModuleExports(name, program);

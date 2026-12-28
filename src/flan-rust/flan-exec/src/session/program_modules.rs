@@ -53,6 +53,17 @@ pub struct ModuleText {
     pub form: ModuleForm,
 }
 
+/// Why there is nothing of a name which can be used, as the end of a sentence, with
+/// its period.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FindError {
+    /// There is nothing, or more than one thing, or what's there is not part of the
+    /// project.
+    Unusable(String),
+    /// What's there can't be told, as when the host fails to look.
+    Unknown(String),
+}
+
 /// What reads the text of a module, or gives why it can't, as when there is no
 /// module. An error in the text is located in the path of its file.
 pub type ModuleReader = Box<dyn Fn() -> Result<ModuleText, ModuleTextError>>;
@@ -80,7 +91,7 @@ pub trait ModuleTexts {
     /// asked for each part of a name on the way first, `parser` here, and for a
     /// longer name only if that part is a directory; and it is asked just once
     /// for any name.
-    fn find(&self, name: &str) -> Result<ModuleFound, String>;
+    fn find(&self, name: &str) -> Result<ModuleFound, FindError>;
 }
 
 /// A host which runs a program that may be a project's.
@@ -139,6 +150,11 @@ pub(super) struct ProgramModules {
     /// The whole names of the modules which are exported and cannot be, once that is
     /// noted.
     bad_exports: HashSet<String>,
+    /// The whole names for which it can't be told what there is, once that is noted.
+    unknown: HashSet<String>,
+    /// The whole names of the directories which have no file of their own name and
+    /// are used as modules, once that is noted.
+    fileless: HashSet<String>,
     /// The imports from modules whose exports aren't known, because of a problem
     /// which is noted.
     unusable: HashSet<*const CoreImport>,
@@ -204,7 +220,11 @@ impl ProgramModules {
 
     /// Gets what there is of a name, of a module or of a directory, or why there is
     /// nothing which can be used.
-    fn look_up(&mut self, texts: &dyn ModuleTexts, name: &str) -> Result<Rc<ModuleFound>, String> {
+    fn look_up(
+        &mut self,
+        texts: &dyn ModuleTexts,
+        name: &str,
+    ) -> Result<Rc<ModuleFound>, FindError> {
         if let Some(found) = self.found.get(name) {
             return Ok(Rc::clone(found));
         }
@@ -231,6 +251,20 @@ impl ProgramModules {
                 .any(|end| self.bad_exports.contains(&name[..end]))
     }
 
+    /// Returns whether what `module:` begins from isn't known, for what is in the
+    /// directory of the given name. It isn't in a directory which has no file of its
+    /// own name, where that is noted as a mistake.
+    fn is_in_fileless(&self, directory: &str) -> bool {
+        let mut at = directory;
+        while !self.fileless.is_empty() && !at.is_empty() && !self.is_module(at) {
+            if self.fileless.contains(at) {
+                return true;
+            }
+            at = outer_of(at);
+        }
+        false
+    }
+
     /// Returns whether a module which is read exports a name.
     pub(super) fn has_export(&self, module: &str, key: &FlanStringAtom) -> bool {
         self.exports
@@ -247,6 +281,12 @@ enum NameProblem {
     /// The file of a module, there or on the way, can't be read. This is the end of
     /// a sentence, with its period, and the whole name of that module.
     Unreadable(String, String),
+    /// It can't be told what there is of a name, that or one on the way. This is the
+    /// end of a sentence, with its period, and that whole name.
+    Unknown(String, String),
+    /// It's a directory which has no file of its own name. This is the end of a
+    /// sentence, with its period.
+    Fileless(String),
     /// It is private. This is the end of a sentence, without its period.
     Private(String),
     /// A module on the way has an error of its own.
@@ -481,7 +521,7 @@ impl Session {
             }
 
             if let Err(problem) = self.read_module(&name, &mut loaded, texts.as_ref()) {
-                self.note_name_problem(problem, &mut loaded, |why| {
+                self.note_name_problem(&name, problem, &mut loaded, |why| {
                     cannot_import(&source, Some(&name), span.as_ref(), why)
                 })?;
                 loaded.unusable.insert(node);
@@ -504,25 +544,34 @@ impl Session {
         }
     }
 
-    /// Notes why a name doesn't lead to a module which can be used, unless it's
+    /// Notes why a whole name doesn't lead to a module which can be used, unless it's
     /// because of a problem which is noted already. If the problem isn't an error of
     /// its own, `error_of` makes one of it.
     fn note_name_problem(
         &mut self,
+        name: &str,
         problem: NameProblem,
         loaded: &mut ProgramModules,
         error_of: impl FnOnce(String) -> EvalError,
     ) -> Result<(), EvalError> {
         match problem {
-            NameProblem::Error(error) => Err(error),
-            NameProblem::Unusable(why) | NameProblem::Private(why) => self.note(error_of(why)),
+            NameProblem::Error(error) => return Err(error),
+            NameProblem::Unusable(why) | NameProblem::Private(why) => self.note(error_of(why))?,
             NameProblem::Unreadable(why, name) => {
                 self.note(error_of(why))?;
                 loaded.unreadable.insert(name);
-                Ok(())
             }
-            NameProblem::Noted => Ok(()),
+            NameProblem::Unknown(why, name) => {
+                self.note(error_of(why))?;
+                loaded.unknown.insert(name);
+            }
+            NameProblem::Fileless(why) => {
+                self.note(error_of(why))?;
+                loaded.fileless.insert(name.to_string());
+            }
+            NameProblem::Noted => {}
         }
+        Ok(())
     }
 
     /// Checks that an import leads to a module, by a name which its importer, in the
@@ -540,10 +589,12 @@ impl Session {
         loaded: &mut ProgramModules,
         texts: &dyn ModuleTexts,
     ) -> Result<bool, EvalError> {
-        if loaded.is_bad_export(name) {
+        let (scheme, _) = module_source(source).expect("the source is a module's");
+        if loaded.is_bad_export(name)
+            || (scheme == MODULE_SCHEME && loaded.is_in_fileless(directory))
+        {
             return Ok(false);
         }
-        let (scheme, _) = module_source(source).expect("the source is a module's");
         let base = loaded.base_of(scheme, directory);
         let problem = match self.find_module(name, base, loaded, texts) {
             Ok(()) => return Ok(true),
@@ -557,7 +608,7 @@ impl Session {
             }
             Err(problem) => problem,
         };
-        self.note_name_problem(problem, loaded, |why| {
+        self.note_name_problem(name, problem, loaded, |why| {
             cannot_import(source, Some(name), span, why)
         })?;
         Ok(false)
@@ -619,7 +670,7 @@ impl Session {
             };
             let span = attach_path(export.span.as_ref(), path)
                 .or_else(|| attach_path(program.span.as_ref(), path));
-            self.note_name_problem(problem, loaded, |why| {
+            self.note_name_problem(&whole, problem, loaded, |why| {
                 load_error(
                     span,
                     format!("Cannot export the module `{}`: {why}", path_of(&whole)),
@@ -672,12 +723,18 @@ impl Session {
                 ));
             }
 
-            let found = loaded.look_up(texts, at).map_err(NameProblem::Unusable)?;
+            if loaded.unknown.contains(at) {
+                return Err(NameProblem::Noted);
+            }
+            let found = loaded.look_up(texts, at).map_err(|error| match error {
+                FindError::Unusable(why) => NameProblem::Unusable(why),
+                FindError::Unknown(why) => NameProblem::Unknown(why, at.to_string()),
+            })?;
             let is_module = found.path.is_some();
             if !is_module && is_last {
                 // This gives why.
                 return match (found.reader)().expect_err("there is no module") {
-                    ModuleTextError::Unavailable(why) => Err(NameProblem::Unusable(why)),
+                    ModuleTextError::Unavailable(why) => Err(NameProblem::Fileless(why)),
                     ModuleTextError::Malformed(message) => Err(load_error(None, message).into()),
                 };
             }
@@ -958,7 +1015,7 @@ mod tests {
     use flan_ast::{ModuleForm, Project};
     use flan_util::FlanString;
 
-    use super::{ModuleFound, ModuleText, ModuleTextError, ModuleTexts, ProjectHost};
+    use super::{FindError, ModuleFound, ModuleText, ModuleTextError, ModuleTexts, ProjectHost};
     use crate::session::Session;
 
     /// Texts of modules, by name, which are not in files. A name which others
@@ -967,13 +1024,17 @@ mod tests {
     struct Texts(HashMap<String, String>, Rc<RefCell<Vec<String>>>);
 
     impl ModuleTexts for Texts {
-        fn find(&self, name: &str) -> Result<ModuleFound, String> {
+        fn find(&self, name: &str) -> Result<ModuleFound, FindError> {
             self.1.borrow_mut().push(name.to_string());
             let below = format!("{name}.");
             let is_directory = self.0.keys().any(|other| other.starts_with(&below));
             let text = self.0.get(name).cloned();
+            if text.as_deref() == Some("unknown") {
+                return Err(FindError::Unknown(format!("`({name})`: Cannot look.")));
+            }
             if text.is_none() && !is_directory {
-                return Err(format!("there is no `({name})`."));
+                let why = format!("there is no `({name})`.");
+                return Err(FindError::Unusable(why));
             }
             Ok(ModuleFound {
                 is_directory,
@@ -1257,7 +1318,39 @@ mod tests {
     fn reports_every_problem_and_none_which_follows_from_another() {
         /// The modules, the program, and the reports.
         type Case<'a> = (Vec<(&'a str, &'a str)>, &'a str, Vec<&'a str>);
-        let cases: [Case<'_>; 6] = [
+        let cases: [Case<'_>; 9] = [
+            // What can't be told of a name is reported once.
+            (
+                vec![("a", "unknown")],
+                "import { x } from module:a\nimport { y } from this:a.b\nimport { z } from project:a\n=> [x, y, z]",
+                vec!["p:1:1-26: Cannot import from `module:a` (`project:a`): `(a)`: Cannot look."],
+            ),
+            // It isn't known where `module:` begins in a directory which is meant as a module.
+            (
+                vec![
+                    (
+                        "a.b",
+                        "import { x } from module:no\nimport { y } from this:nor\nexport const z = [x, y]",
+                    ),
+                    ("a.c.d", "import { x } from module:no\nexport const w = x"),
+                ],
+                "import n from module:a\nimport { z } from module:a.b\nimport { w } from this:a.c.d\n=> [n.x, z, w]",
+                vec![
+                    "p:1:1-22: Cannot import from `module:a` (`project:a`): the test has none.",
+                    "(a.b):2:1-26: Cannot import from `this:nor` (`project:a.nor`): there is no `(a.nor)`.",
+                ],
+            ),
+            // Each name which an import or a namespace lacks is reported.
+            (
+                vec![("a", "export const x = 1")],
+                "import { x, y, z } from module:a\nimport n from module:a\n=> [x, y, z, n.y, n.x, n.w]",
+                vec![
+                    "p:1:1-32: Cannot import `y` from `module:a`: it has no `y`.",
+                    "p:1:1-32: Cannot import `z` from `module:a`: it has no `z`.",
+                    "p:3:14-16: Cannot import `n.y`: `module:a` has no `y`.",
+                    "p:3:24-26: Cannot import `n.w`: `module:a` has no `w`.",
+                ],
+            ),
             // A module which can't be read has one report, whatever imports from it.
             (
                 vec![

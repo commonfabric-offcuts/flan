@@ -280,14 +280,21 @@ wrong.flan:2:17-22: Unbound variable: `second`.
 
 A mistake is reported once, and what follows from it is not. In particular:
 
-* A name which nothing binds is reported at its first use in each file.
+* A name which nothing binds is reported at its first use in each file. A use
+  which is already reported, as one in the name's own declaration is, does not
+  count.
 * A module which cannot be read or parsed has that one report, however many
   files import from it. Whether it exports what they import can't be told, so
   nothing is reported about that.
 * A module which is exported, and is not there, is reported at the [`export
   module`](../flan/imports.md#exporting-a-module), and not at the imports from
-  it. Any other import from a module which is not there, or which the importing
-  file can't name, is reported wherever it is.
+  it which `flan` looks at after that. An import from it can be looked at before
+  the file with the `export module` is read, and is then reported too.
+* Any other import from a module which is not there, or which the importing file
+  can't name, is reported wherever it is. But if a directory is reported because
+  it has no file of its own name, then nothing more is reported of the imports
+  by `module:` in it, since it can't be told where those begin. If the system
+  can't tell what is in a directory, only one import from it is reported.
 * Where two of the checks of a file's text find something wrong at the same
   place, only the first is reported.
 
@@ -296,15 +303,23 @@ Some problems keep others from being found until they are fixed:
 * A syntax error ends the check of its file, unless it is one of those which are
   looked for once the whole file has been parsed: an [unreachable
   statement](../flan/blocks.md#unreachable-statements), a `break` or a
-  `continue` with no loop, a result or a `void` which cannot be used, a name
+  `continue` with no loop, a result which cannot be used, a `void` where a value
+  is required (other than in an array, a record, a spread, or a `quant`), a name
   used in its own declaration, a binding which is not used, or a broken rule of
-  a [class](../flan/classes.md).
+  a [class](../flan/classes.md) (other than a second `constructor`). So a name
+  which is declared twice, for example, ends the check.
 * A file which has an [AST](#running-an-ast) has one report for what is wrong
   with it as an AST.
 * Of the rules about which variables a class's
   [constructor](../flan/classes.md#the-constructor) assigns and uses, just the
   first which it breaks is reported. The same goes for the class's [static
   block](../flan/classes.md#static-block).
+* If the declarations of a class's instance variables do not go with the
+  arguments of its constructor, as when an initializer uses the name of one, the
+  other rules of that class are not checked.
+* A [guard](../flan/guards.md#where-a-guard-is-written) which is a `let` is not
+  reported if it is inside a class which breaks a rule, since the guard might be
+  meant for one of the class's members.
 
 Only what the program would load is checked. In a
 [project](#the-files-of-a-project), that is the project file, the modules which
