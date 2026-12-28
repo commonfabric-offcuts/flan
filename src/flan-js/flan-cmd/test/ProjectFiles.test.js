@@ -139,7 +139,7 @@ describe('find()', () => {
 
     expect(found.isDirectory).toBe(isDirectory);
     expect(found.path).toBe(path);
-    expect(found.read('')).toStrictEqual({ text: 'text', form: 'flanCode' });
+    expect(found.read()).toStrictEqual({ text: 'text', form: 'flanCode' });
   });
 
   test('finds a directory which is no module', () => {
@@ -147,7 +147,7 @@ describe('find()', () => {
 
     expect(found.isDirectory).toBe(true);
     expect(found.path).toBeNull();
-    expect(found.read('')).toStrictEqual({
+    expect(found.read()).toStrictEqual({
       why: 'there is no `p/d/d.flan`, so the directory `p/d/` is not a module.'
     });
   });
@@ -175,19 +175,19 @@ describe('find()', () => {
 
   describe('what reads the text', () => {
     test('says why there is none', () => {
-      expect(project.find('no').read('')).toStrictEqual(
+      expect(project.find('no').read()).toStrictEqual(
         { why: '`p/no.flan`: Cannot open file: EACCES.' });
     });
 
     test('throws a failure of the engine as it is', () => {
-      expect(() => project.find('deep').read('')).toThrow(files['p/deep.flan']);
+      expect(() => project.find('deep').read()).toThrow(files['p/deep.flan']);
     });
 
-    test('throws for one which is not UTF-8, located in the module', () => {
-      const read = () => project.find('bad').read('project:bad');
+    test('throws for one which is not UTF-8, located in its file', () => {
+      const read = () => project.find('bad').read();
 
       expect(read).toThrow(FlanSyntaxError);
-      expect(read).toThrow(/^project:bad:2:1: /);
+      expect(read).toThrow(/^p[/]bad[.]flan:2:1: /);
     });
   });
 });
@@ -219,7 +219,7 @@ describe('find(), with suffixes', () => {
     ${'b'} | ${'flanAst'}
     ${'e'} | ${'flanAst'}
   `('finds the one file for `$name`, read as its suffix says', ({ name, form }) => {
-    expect(project.find(name).read('')).toStrictEqual({ text: 'text', form });
+    expect(project.find(name).read()).toStrictEqual({ text: 'text', form });
   });
 
   test.each`
@@ -234,7 +234,7 @@ describe('find(), with suffixes', () => {
   });
 
   test('lists each file which there could be for a directory', () => {
-    expect(project.find('h').read('')).toStrictEqual({
+    expect(project.find('h').read()).toStrictEqual({
       why: 'there is no `h/h.flan`, `h/h.fval1`, or `h/h.x`, so the directory `h/` is not a module.'
     });
   });

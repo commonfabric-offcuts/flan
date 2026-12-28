@@ -1,0 +1,9 @@
+import { locationOf } from core:errors
+
+try {
+  [1][@a]
+} catch (e) {
+  stdout.printStr(`${locationOf(e)}\n`)
+}
+
+[1][@b]

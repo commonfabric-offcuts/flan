@@ -167,7 +167,7 @@ impl ModuleTexts for ModuleFiles {
         Ok(ModuleFound {
             is_directory: true,
             path: None,
-            reader: Box::new(move |_| {
+            reader: Box::new(move || {
                 Err(ModuleTextError::Unavailable(format!(
                     "there is no {}, so the directory `{}/` is not a module.",
                     joined(&shown_files(&looked_for, &own_base), "or"),
@@ -225,14 +225,13 @@ fn shown_files(suffixes: &Suffixes, base: &str) -> Vec<String> {
 
 /// Makes what reads the text of a module from its file.
 fn reader_of((file_path, form): (FlanString, ModuleForm)) -> ModuleReader {
-    Box::new(move |path| {
-        let file = File::open(utf8_of(&file_path).map_err(ModuleTextError::Unavailable)?).map_err(
-            |e| {
-                let message = format!("Cannot open file: {}.", errno_code_of(&e));
-                ModuleTextError::Unavailable(failure_at(&file_path, &message))
-            },
-        )?;
-        read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)
+    Box::new(move || {
+        let path = utf8_of(&file_path).map_err(ModuleTextError::Unavailable)?;
+        let file = File::open(&path).map_err(|e| {
+            let message = format!("Cannot open file: {}.", errno_code_of(&e));
+            ModuleTextError::Unavailable(failure_at(&file_path, &message))
+        })?;
+        read_bounded_utf8_limit(file, &path, MAX_STRING_LENGTH)
             .map(|text| ModuleText { text, form })
             .map_err(|e| match e {
                 ReadError::Failed(message) => {

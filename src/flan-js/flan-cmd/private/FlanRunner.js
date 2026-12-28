@@ -8,7 +8,7 @@ import { FabricString } from '@this/data-model';
 import {
   FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError, SourceName
 } from '@this/error';
-import { FlanAst } from '@this/flan-ast';
+import { FlanAst, Project } from '@this/flan-ast';
 import {
   ProgramModules, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
@@ -520,7 +520,7 @@ went away.`;
     // locations are then the spans' own (`<path>@<start>+<length>`), the
     // path inherited from the root's span, if it has one.
     const sourceText = isAst ? null : text;
-    const sourcePath = isAst ? (program.span?.path ?? name) : name;
+    let   sourcePath = isAst ? (program.span?.path ?? name) : name;
 
     if (debugAst) {
       const printer = FlanRunner.#astPrinterFor(tty, io, queryBackground);
@@ -544,6 +544,13 @@ went away.`;
     /** @type {Map<string, string>} */
     const moduleTexts = new Map();
 
+    const isProject = (notInProject === null);
+
+    if (isProject && isAst) {
+      // Whatever is in the spans, it is this file which is loaded.
+      program = FlanAst.withOnePath(program, name);
+    }
+
     try {
       // The program takes the vat's grant through the names it uses free:
       // each one the grant has is bound to that member of it.
@@ -564,15 +571,21 @@ went away.`;
       // located in the program, as an unbound variable is. The program of a
       // project may have modules of its own, each of which is loaded before
       // anything is evaluated.
-      const value = (evaluate || isStdin)
+      const loaded = (evaluate || isStdin)
+        ? null
+        : new ProgramModules(vat, program,
+          isProject ? new ProjectFiles(io, name, program.project) : null,
+          moduleTexts);
+
+      if (isProject) {
+        // Nothing has the path of the file from here on.
+        sourcePath = ProgramModules.pathOf(Project.FILE_MODULE_NAME);
+      }
+
+      const value = (loaded === null)
         ? vat.prepareProgram(program)
           .evaluateElseNull(vat.environmentFor(program))
-        : new ProgramModules(vat, program,
-          (notInProject === null)
-            ? new ProjectFiles(io, name, program.project)
-            : null,
-          moduleTexts)
-          .evaluateElseNull();
+        : loaded.evaluateElseNull();
 
       // With `--eval`, the program's value, if it produces one, is printed to
       // `stdout` as the program's own `core.dataFormats.debug.write(stdout,

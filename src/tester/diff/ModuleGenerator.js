@@ -496,10 +496,12 @@ export class ModuleGenerator extends BaseGenerator {
       ...((suffixes === null)
         ? []
         : [`project { suffixes: { ${written.join(', ')} } }`]),
+      'import { locationOf, messageOf } from core:errors',
       ...statements,
       'fn show(get) {',
       '  try { debugger.inspectTo(get(), stdout) } catch (e) {',
       '    debugger.inspectTo([e.problem, e.stack], stdout)',
+      '    debugger.inspectTo([messageOf(e), ?locationOf(e)], stdout)',
       '  }',
       '}',
       'show(fn () => intrinsics.iota())',

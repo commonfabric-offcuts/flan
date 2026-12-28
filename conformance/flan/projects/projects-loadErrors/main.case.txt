@@ -49,13 +49,14 @@ noModuleByThis/project.flan:1:1-34: Cannot import from `this:nowhere` (`project:
 exit 1
 
 #
-# The import may be in a module, whose whole name is its path.
+# The import may be in a module. As it is an error of loading, it is located by the
+# path of the module's file.
 #
 
 $ bash tree.txt noModuleOfModule noModuleOfModule.flan && flan noModuleOfModule
 --
 stderr:
-project:importsNowhere:1:1-43: Cannot import from `module:nowhere` (`project:nowhere`): there is no `noModuleOfModule/nowhere.flan` or directory `noModuleOfModule/nowhere/`.
+noModuleOfModule/importsNowhere.flan:1:1-43: Cannot import from `module:nowhere` (`project:nowhere`): there is no `noModuleOfModule/nowhere.flan` or directory `noModuleOfModule/nowhere/`.
 --
 exit 1
 
@@ -85,14 +86,14 @@ exit 1
 $ bash tree.txt cycle cycle.flan && flan cycle
 --
 stderr:
-project:cycleB:1:1-31: Cannot import from `module:cycleA` (`project:cycleA`): that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
+cycle/cycleB.flan:1:1-31: Cannot import from `module:cycleA` (`project:cycleA`): that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
 --
 exit 1
 
 $ bash tree.txt selfCycle selfCycle.flan && flan selfCycle
 --
 stderr:
-project:cycleOfOne:1:1-42: Cannot import from `module:cycleOfOne` (`project:cycleOfOne`): that makes a cycle of imports, in which `project:cycleOfOne` imports `project:cycleOfOne`.
+selfCycle/cycleOfOne.flan:1:1-42: Cannot import from `module:cycleOfOne` (`project:cycleOfOne`): that makes a cycle of imports, in which `project:cycleOfOne` imports `project:cycleOfOne`.
 --
 exit 1
 
@@ -104,7 +105,7 @@ exit 1
 $ bash tree.txt intoCycle intoCycle.flan && flan intoCycle
 --
 stderr:
-project:cycleB:1:1-31: Cannot import from `module:cycleA` (`project:cycleA`): that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
+intoCycle/cycleB.flan:1:1-31: Cannot import from `module:cycleA` (`project:cycleA`): that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
 --
 exit 1
 
@@ -123,7 +124,7 @@ exit 1
 $ bash tree.txt itselfByModule itselfByModule.flan && flan itselfByModule
 --
 stderr:
-project:importsItself:1:1-36: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.
+itselfByModule/importsItself.flan:1:1-36: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.
 --
 exit 1
 
@@ -141,14 +142,14 @@ exit 1
 $ bash tree.txt resultInModule resultInModule.flan && flan resultInModule
 --
 stderr:
-project:hasResult:3:1: Cannot use a `=>` statement at a module's top level: a module gives what it exports.
+resultInModule/hasResult.flan:3:1: Cannot use a `=>` statement at a module's top level: a module gives what it exports.
 --
 exit 1
 
 $ bash tree.txt projectInModule projectInModule.flan && flan projectInModule
 --
 stderr:
-project:hasProject:1:1: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+projectInModule/hasProject.flan:1:1: Cannot declare a project in a module: a module is part of the project which it is loaded in.
 --
 exit 1
 
@@ -160,21 +161,21 @@ exit 1
 $ bash tree.txt granted granted.flan && flan granted
 --
 stderr:
-project:usesGrant:1:25-30: Unbound variable: `stdout`; a module is granted nothing.
+granted/usesGrant.flan:1:25-30: Unbound variable: `stdout`; a module is granted nothing.
 --
 exit 1
 
 $ bash tree.txt unbound unbound.flan && flan unbound
 --
 stderr:
-project:usesUnbound:1:22-28: Unbound variable: `nothing`.
+unbound/usesUnbound.flan:1:22-28: Unbound variable: `nothing`.
 --
 exit 1
 
 $ bash tree.txt sysInModule sysInModule.flan && flan sysInModule
 --
 stderr:
-project:importsSys:1:1-33: Cannot import from `sys:options`: no such source.
+sysInModule/importsSys.flan:1:1-33: Cannot import from `sys:options`: no such source.
 --
 exit 1
 
@@ -185,7 +186,7 @@ exit 1
 $ bash tree.txt letGuard letGuard.flan && flan letGuard
 --
 stderr:
-project:guardedByLet:4:23-27: Cannot use `Guard` as a guard: it is a `let` variable.
+letGuard/guardedByLet.flan:4:23-27: Cannot use `Guard` as a guard: it is a `let` variable.
 --
 exit 1
 
@@ -198,7 +199,7 @@ exit 1
 $ bash tree.txt twoWrong twoWrong.flan && flan twoWrong
 --
 stderr:
-project:importsNowhere:1:1-43: Cannot import from `module:nowhere` (`project:nowhere`): there is no `twoWrong/nowhere.flan` or directory `twoWrong/nowhere/`.
+twoWrong/importsNowhere.flan:1:1-43: Cannot import from `module:nowhere` (`project:nowhere`): there is no `twoWrong/nowhere.flan` or directory `twoWrong/nowhere/`.
 --
 exit 1
 

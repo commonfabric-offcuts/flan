@@ -1,0 +1,4 @@
+import { flanCode } from core:dataFormats
+import { x } from module:way.end
+
+vats.make(flanCode.parse("[1][@x]", path: args[x])).init()

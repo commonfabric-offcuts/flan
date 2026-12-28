@@ -1,0 +1,20 @@
+import { fail } from module:failing
+import { locationOf } from core:errors
+
+try {
+  [1][@a]
+} catch (e) {
+  stdout.printStr(`${locationOf(e)}\n`)
+}
+
+const alone = fn () => [2][@b]
+
+try {
+  alone()
+} catch (e) {
+  e.stack.forEach(fn (-, frame) {
+    debugger.inspectTo(frame[@span], stdout)
+  })
+}
+
+unused const never = [fail][@c]

@@ -185,12 +185,12 @@ export class ProjectFiles {
    * @returns {ModuleFound['read']} It.
    */
   #readerOf({ path, form }) {
-    return (source) => {
+    return () => {
       try {
         const input =
           ProjectFiles.#doneWith(path, () => this.#io.openSource(path));
 
-        return { text: TextInput.readText(input, source), form };
+        return { text: TextInput.readText(input, path), form };
       } catch (e) {
         if (e instanceof Unusable) {
           return { why: e.why };

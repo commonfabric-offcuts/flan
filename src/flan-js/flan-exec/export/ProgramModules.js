@@ -27,15 +27,15 @@ import { Vat } from '#x/Vat';
  */
 /**
  * @typedef {{ isDirectory: boolean, path: ?string, why?: undefined,
- *   read: (source: string) => (ModuleText|{ why: string }) }} ModuleFound
+ *   read: () => (ModuleText|{ why: string }) }} ModuleFound
  * What a project has of a name: whether that is a directory, which may have
  * other modules in it; the path of the file which has the text of the module of
- * the name, for a message, or `null` if there is no such module, as for a
- * directory which only holds others; and what gives the text. That gives why
- * instead, as {@link ModuleTexts} does, if there is no module, or if its text
- * cannot be read. For text which is not well-formed UTF-8, it throws a
- * `FlanSyntaxError`, located in the `source` which it is given, by which every
- * location in the module names it.
+ * the name, or `null` if there is no such module, as for a directory which only
+ * holds others; and what gives the text. That gives why instead, as {@link
+ * ModuleTexts} does, if there is no module, or if its text cannot be read. For
+ * text which is not well-formed UTF-8, it throws a `FlanSyntaxError`, located
+ * in the path. The path is only for a person to read, in an error found as
+ * modules are loaded: nothing which the program could see has it.
  */
 /**
  * @typedef {{ find: (name: string) => (ModuleFound|{ why: string }) }}
@@ -92,6 +92,11 @@ import { Vat } from '#x/Vat';
  * {@link #evaluateElseNull} evaluates each module once, each one after those
  * which it imports from, and then the program.
  *
+ * An error found as modules are loaded is located by the path of the file which
+ * it is in. Once a program runs, its locations have a module's whole name in
+ * place of that, `project:<name>`, and for the project file, `project:project`,
+ * whether each is a text or an AST. They are the same wherever the files are.
+ *
  * A module is evaluated in the program's vat, as the program's own code is, but
  * it is granted nothing: it may name nothing from outside itself but what it
  * imports.
@@ -131,8 +136,9 @@ export class ProgramModules {
   #exported = new Map();
 
   /**
-   * @type {Map<string, string>} The texts of the modules found so far, by the
-   * path which their spans have.
+   * @type {Map<string, string>} The texts of the modules, by the path which
+   * their spans have: that of the file of each as they are loaded, and then the
+   * whole name.
    */
   #texts;
 
@@ -148,9 +154,11 @@ export class ProgramModules {
    * @param {?ModuleTexts} sources Where the modules of the program's project
    *   come from, or `null` if it is no project's, in which case an import from
    *   a module is an error.
-   * @param {Map<string, string>} [texts] Where to put the text of each module
-   *   which is found, by the path which its spans have, for the host to locate
-   *   an error in, one of the loading included.
+   * @param {Map<string, string>} [texts] Where to put the text of each module,
+   *   for the host to locate an error in. For an error of the loading, that is
+   *   by the path of the module's file. Once this is constructed, it is by the
+   *   whole name of each module which is to run, with its scheme, and by no
+   *   other path.
    * @throws {FlanRuntimeError} Thrown if something is not there which the
    *   program or a module imports, or a module names a variable which nothing
    *   binds.
@@ -169,6 +177,7 @@ export class ProgramModules {
     this.#sources = sources;
     this.#texts   = texts;
     this.#main    = this.#load();
+    this.#nameTexts();
     Object.freeze(this);
   }
 
@@ -292,7 +301,7 @@ export class ProgramModules {
     return Object.freeze({
       record:   new FabricRecord(
         program.exports.map((name) => [name, FabricNull.INSTANCE])),
-      prepared: this.#vat.prepareProgram((loading.name !== null)
+      prepared: this.#prepared(loading.name, (loading.name !== null)
         ? ModulePrograms.withExportsRecord(program, others)
         : Program.of(others, program.body, program.span, program.doc)),
       bindings: Object.freeze(bindings)
@@ -427,8 +436,7 @@ export class ProgramModules {
 
       if (!isModule && isLast) {
         // This gives why.
-        return /** @type {{ why: string }} */ (
-          found.read(ProgramModules.pathOf(at)));
+        return /** @type {{ why: string }} */ (found.read());
       } else if (!canSeeAll) {
         const owner = (outer === '')
           ? null
@@ -564,6 +572,51 @@ export class ProgramModules {
   }
 
   /**
+   * Puts the text of each module which is loaded under its whole name, and
+   * leaves none under the path of a file. What runs may have a text of its own
+   * whose path is the same as that, and which is not to be taken for the file.
+   */
+  #nameTexts() {
+    for (const [name, { path }] of this.#found) {
+      const text = (path === null) ? undefined : this.#texts.get(path);
+
+      if (text !== undefined) {
+        this.#texts.delete(/** @type {string} */ (path));
+
+        // One which was only on the way to another does not run.
+        if (this.#modules.has(name)) {
+          this.#texts.set(ProgramModules.pathOf(name), text);
+        }
+      }
+    }
+  }
+
+  /**
+   * Prepares a program or a module to evaluate, by the name which its locations
+   * then have.
+   *
+   * @param {?string} name A module's whole name, or `null` for the program.
+   * @param {Program} program What to evaluate, whose locations have the path of
+   *   its file.
+   * @returns {PreparedExpression} It, prepared.
+   */
+  #prepared(name, program) {
+    if (this.#sources === null) {
+      return this.#vat.prepareProgram(program);
+    }
+
+    try {
+      return this.#vat.prepareProgram(FlanAst.withPath(program,
+        ProgramModules.pathOf(name ?? Project.FILE_MODULE_NAME)));
+    } catch (e) {
+      // What is wrong is found as it is loaded, so the error is the one which
+      // has the path of the file.
+      this.#vat.prepareProgram(program);
+      throw e;
+    }
+  }
+
+  /**
    * Reads and parses a module which has been found, if it has not been, and
    * checks what can be checked of it by itself: that it names nothing from
    * outside itself, and that there is each module which it exports.
@@ -579,8 +632,8 @@ export class ProgramModules {
     }
 
     const found = /** @type {ModuleFound} */ (this.#found.get(name));
-    const path  = ProgramModules.pathOf(name);
-    const got   = found.read(path);
+    const path  = /** @type {string} */ (found.path);
+    const got   = found.read();
 
     if (got.why !== undefined) {
       return got;
@@ -670,9 +723,11 @@ export class ProgramModules {
   static #PROJECT_SCHEME = 'project';
 
   /**
-   * Gets the path which a module's spans have: its whole name, with the scheme.
+   * Gets the path which a module's locations have as the program runs: its
+   * whole name, with the scheme.
    *
-   * @param {string} name The name, without the scheme.
+   * @param {string} name The name, without the scheme, or for the project file,
+   *   `Project.FILE_MODULE_NAME`.
    * @returns {string} The path.
    */
   static pathOf(name) {
@@ -741,7 +796,7 @@ export class ProgramModules {
       return FlanAst.moduleFromValue(value, path);
     } catch (e) {
       throw (e instanceof FlanAstError)
-        ? new FlanAstError(`${path}: ${e.message}`)
+        ? new FlanAstError(`${MessageText.visibleOf(path)}: ${e.message}`)
         : e;
     }
   }

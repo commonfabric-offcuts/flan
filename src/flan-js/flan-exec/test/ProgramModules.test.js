@@ -114,7 +114,33 @@ describe('a program with modules', () => {
     expect(() => new ProgramModules(new Vat(ImportSources.CORE),
       FlanParser.parseProgram(text), projectOf({ 'a.b': '\n nope' }), texts))
       .toThrow(FlanRuntimeError);
-    expect([...texts]).toStrictEqual([['project:a.b', '\n nope']]);
+    expect([...texts]).toStrictEqual([['(a.b)', '\n nope']]);
+  });
+
+  test('gives the host the texts by name, of what is to run, once it is loaded', () => {
+    const texts   = new Map();
+    const project = projectOf({
+      'a':   'export module b',
+      'a.b': 'export const x = 1'
+    });
+
+    new ProgramModules(new Vat(ImportSources.CORE),
+      FlanParser.parseProgram(
+        'export module a; import { x } from project:a.b; x'), project, texts);
+    expect([...texts]).toStrictEqual([['project:a.b', 'export const x = 1']]);
+  });
+
+  test('shows the path of a module with escapes, in an error of its AST', () => {
+    const project = {
+      find: () => ({
+        isDirectory: false,
+        path:        'a\nb',
+        read:        () => ({ text: '1', form: 'flanAst' })
+      })
+    };
+
+    expect(() => load('import { x } from module:a; x', project))
+      .toThrow('a\\u{a}b: At the root: Expected a Flan AST node; ');
   });
 
   test('has one of its own of each module', () => {
@@ -137,6 +163,23 @@ describe('a program with modules', () => {
     // Neither `a` nor `a.b` is evaluated.
     expect(run(text, project)).toStrictEqual([1n]);
     expect(project.asked).toStrictEqual(['a', 'a.b', 'a.b.c']);
+  });
+
+  test('has its locations by the names of modules, once it runs', () => {
+    const boom  = 'import { x } from module:a.b\n=> x[@y]';
+    const texts = { 'a.b': 'export const x = [][@y]' };
+
+    // The path of the program's file is `p`, and that of the module's `(a.b)`.
+    expect(() => load(boom, projectOf(texts)).evaluateElseNull())
+      .toThrow('project:a.b@17+6: Index must be an `Int`; ');
+    texts['a.b'] = 'export const x = [1]';
+    expect(() => load(boom, projectOf(texts)).evaluateElseNull())
+      .toThrow('project:project@32+5: Index must be an `Int`; ');
+  });
+
+  test('keeps the path which it is given, if it is no project\'s', () => {
+    expect(() => load('=> [1][@y]', null).evaluateElseNull())
+      .toThrow('p@3+7: Index must be an `Int`; ');
   });
 
   test('may have a chain of them of any length', () => {
@@ -178,15 +221,15 @@ describe('a module which is an AST', () => {
 
     expect(() => new ProgramModules(new Vat(ImportSources.CORE),
       FlanParser.parseProgram(TEXT), projectOf({ a }), texts))
-      .toThrow('project:a@3+4: Unbound variable: `nope`.');
+      .toThrow('(a)@3+4: Unbound variable: `nope`.');
     expect(texts.size).toBe(0);
   });
 
   test.each`
     rest                              | message
-    ${', exports: [@x], project: { suffixes: { ".x": @flanAst } }'} | ${'project:a: At `project`: Cannot declare a project in a module: '}
-    ${', nope: 1'}                    | ${'project:a: At the root: Unexpected field `nope` in a `Program`.'}
-    ${', exports: [@y]'}              | ${'project:a: At `exports[0]`: Cannot export `y`: it is not defined at the program\'s top level.'}
+    ${', exports: [@x], project: { suffixes: { ".x": @flanAst } }'} | ${'(a): At `project`: Cannot declare a project in a module: '}
+    ${', nope: 1'}                    | ${'(a): At the root: Unexpected field `nope` in a `Program`.'}
+    ${', exports: [@y]'}              | ${'(a): At `exports[0]`: Cannot export `y`: it is not defined at the program\'s top level.'}
   `('is an error with $rest', ({ rest, message }) => {
     const a = astOf('#core.flan.ast.Literal@1 { value: 5 }', rest);
 
@@ -198,12 +241,12 @@ describe('a module which is an AST', () => {
       + 'statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } }';
 
     expect(() => load(TEXT, projectOf({ a }))).toThrow(
-      'project:a: At the root: A module has no result at its top level.');
+      '(a): At the root: A module has no result at its top level.');
   });
 
   test('is an error if it is not FVAL1', () => {
     expect(() => load(TEXT, projectOf({ a: '#x@1' }))).toThrow(FlanSyntaxError);
-    expect(() => load(TEXT, projectOf({ a: '#x@1' }))).toThrow(/^project:a:1:5: /);
+    expect(() => load(TEXT, projectOf({ a: '#x@1' }))).toThrow(/^[(]a[)]:1:5: /);
   });
 });
 
@@ -219,12 +262,12 @@ describe('the constructor', () => {
     ${'a mere directory'}          | ${'import { x } from module:j.l'}    | ${'p@0+28: Cannot import from `module:j.l` (`project:j.l`): the test has none.'}
     ${'a name not exported'}       | ${'import { y: x } from module:a'}   | ${'Cannot import `y` from `module:a`: it has no `y`.'}
     ${'a namespace\'s, likewise'}  | ${'import n from module:a; const x = n.y'} | ${'Cannot import `n.y`: `module:a` has no `y`.'}
-    ${'a cycle'}                   | ${'import { x } from module:c'}      | ${'project:d@0+29: Cannot import from `module:c` (`project:c`): that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
-    ${'a cycle after others'}      | ${'import { x } from module:h'}      | ${'project:d@0+29: Cannot import from `module:c` (`project:c`): that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
+    ${'a cycle'}                   | ${'import { x } from module:c'}      | ${'(d)@0+29: Cannot import from `module:c` (`project:c`): that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
+    ${'a cycle after others'}      | ${'import { x } from module:h'}      | ${'(d)@0+29: Cannot import from `module:c` (`project:c`): that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
     ${'the program itself'}        | ${'import { x } from this:project'}   | ${'p@0+30: Cannot import from `this:project` (`project:project`): that is the project file, and not a module.'}
     ${'one below that'}            | ${'import { x } from this:project.x'} | ${'p@0+32: Cannot import from `this:project.x` (`project:project.x`): `project:project` is the project file, and not a module.'}
-    ${'the program, by a module'}  | ${'import { x } from module:i'}      | ${'project:i@0+35: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.'}
-    ${'a name which is unbound'}   | ${'import { x } from module:e'}      | ${'project:e@17+4: Unbound variable: `nope`.'}
+    ${'the program, by a module'}  | ${'import { x } from module:i'}      | ${'(i)@0+35: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.'}
+    ${'a name which is unbound'}   | ${'import { x } from module:e'}      | ${'(e)@17+4: Unbound variable: `nope`.'}
     ${'a guard which is a `let`'}  | ${'import { x } from module:f'}      | ${'Cannot use `G` as a guard: it is a `let` variable.'}
     ${'an import of its own'}      | ${'import { x } from module:g'}      | ${'Cannot import from `sys:options`: no such source.'}
   `('throws for $what', ({ text, message }) => {
@@ -252,14 +295,14 @@ describe('the constructor', () => {
     ${'a private one\'s'}            | ${'export module b; import n from project:b.d; n.x'} | ${'p@17+25: Cannot import from `project:b.d`: `project:b` does not export the module `d`.'}
     ${'the same, by `module:`'}      | ${'import n from module:b.d; n.x'}                 | ${'p@0+24: Cannot import from `module:b.d` (`project:b.d`): `project:b` does not export the module `d`.'}
     ${'one in a mere directory'}     | ${'import n from project:e.f; n.x'}                | ${'p@0+25: Cannot import from `project:e.f`: `project:e` is not a module, so what is in it is private to the project; from here, use `module:e.f`.'}
-    ${'a private one, by a module'}  | ${'import n from module:b.g; n.x'}                 | ${'project:b.g@0+25: Cannot import from `project:b.d`: the project file does not export the module `b`; from here, use `module:d`.'}
+    ${'a private one, by a module'}  | ${'import n from module:b.g; n.x'}                 | ${'(b.g)@0+25: Cannot import from `project:b.d`: the project file does not export the module `b`; from here, use `module:d`.'}
     ${'an export of none'}           | ${'export module no'}                              | ${'p@0+16: Cannot export the module `project:no`: there is no `(no)`.'}
     ${'an export of a directory'}    | ${'export module e'}                               | ${'p@0+15: Cannot export the module `project:e`: the test has none.'}
     ${'one of the project file'}     | ${'export module project'}                         | ${'p@0+21: Cannot export the module `project:project`: that is the project file, and not a module.'}
-    ${'one by a single file'}        | ${'import n from module:h; n.x'}                   | ${'project:h@0+15: Cannot export the module `project:h.a`: `project:h` is the file `(h)`, with no modules in it.'}
-    ${'one of none, by a module'}    | ${'import n from module:i; n.x'}                   | ${'project:i@0+16: Cannot export the module `project:i.no`: there is no `(i.no)`.'}
-    ${'one by itself'}               | ${'import n from module:j; n.x'}                   | ${'project:j@0+15: Cannot export the module `project:j.j`: that would be a second name for the module `project:j`.'}
-    ${'one on the way, not bound'}   | ${'import n from module:k.l; n.x'}                 | ${'project:k@16+4: Unbound variable: `nope`.'}
+    ${'one by a single file'}        | ${'import n from module:h; n.x'}                   | ${'(h)@0+15: Cannot export the module `project:h.a`: `project:h` is the file `(h)`, with no modules in it.'}
+    ${'one of none, by a module'}    | ${'import n from module:i; n.x'}                   | ${'(i)@0+16: Cannot export the module `project:i.no`: there is no `(i.no)`.'}
+    ${'one by itself'}               | ${'import n from module:j; n.x'}                   | ${'(j)@0+15: Cannot export the module `project:j.j`: that would be a second name for the module `project:j`.'}
+    ${'one on the way, not bound'}   | ${'import n from module:k.l; n.x'}                 | ${'(k)@16+4: Unbound variable: `nope`.'}
   `('throws for $what', ({ text, message }) => {
     const project = projectOf({
       'a':   'export const x = 1',
@@ -322,7 +365,7 @@ describe('the constructor', () => {
     const text = 'import { x } from module:a\n=> x';
 
     expect(() => load(text, projectOf({ a: '=> 1' }))).toThrow(FlanSyntaxError);
-    expect(() => load(text, projectOf({ a: '=> 1' }))).toThrow(/^project:a:1:1: /);
+    expect(() => load(text, projectOf({ a: '=> 1' }))).toThrow(/^[(]a[)]:1:1: /);
   });
 
   test('throws for a module whose text cannot be had, with the reason', () => {

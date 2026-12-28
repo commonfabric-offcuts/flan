@@ -74,14 +74,14 @@ exit 1
 $ bash tree.txt toItself toItself.flan && flan toItself
 --
 stderr:
-project:vain.itself:1:1-44: Cannot import from `project:vain.itself`: the project file does not export the module `vain`.
+toItself/vain/itself.flan:1:1-44: Cannot import from `project:vain.itself`: the project file does not export the module `vain`.
 --
 exit 1
 
 $ bash tree.txt toImporter toImporter.flan && flan toImporter
 --
 stderr:
-project:vain.other:1:1-46: Cannot import from `project:vain.importer`: the project file does not export the module `vain`.
+toImporter/vain/other.flan:1:1-46: Cannot import from `project:vain.importer`: the project file does not export the module `vain`.
 --
 exit 1
 
@@ -107,7 +107,7 @@ exit 1
 $ bash tree.txt outside outside.flan && flan outside
 --
 stderr:
-project:intruder:1:1-37: Cannot import from `project:cart.sums`: the project file does not export the module `cart`.
+outside/intruder/intruder.flan:1:1-37: Cannot import from `project:cart.sums`: the project file does not export the module `cart`.
 --
 exit 1
 
@@ -132,7 +132,7 @@ exit 1
 $ bash tree.txt inside inside.flan && flan inside
 --
 stderr:
-project:careless:1:1-52: Cannot import from `project:careless.deep.inner`: the project file does not export the module `careless`; from here, use `module:deep.inner`.
+inside/careless/careless.flan:1:1-52: Cannot import from `project:careless.deep.inner`: the project file does not export the module `careless`; from here, use `module:deep.inner`.
 --
 exit 1
 
@@ -143,7 +143,7 @@ exit 1
 $ bash tree.txt byItself byItself.flan && flan byItself
 --
 stderr:
-project:selfish:1:1-39: Cannot import from `module:selfish` (`project:selfish.selfish`): that would be a second name for the module `project:selfish`.
+byItself/selfish/selfish.flan:1:1-39: Cannot import from `module:selfish` (`project:selfish.selfish`): that would be a second name for the module `project:selfish`.
 --
 exit 1
 
@@ -180,7 +180,7 @@ exit 1
 $ bash tree.txt byFile byFile.flan && flan byFile
 --
 stderr:
-project:exportsFromFile:1:1-17: Cannot export the module `project:exportsFromFile.log`: `project:exportsFromFile` is the file `byFile/exportsFromFile.flan`, with no modules in it.
+byFile/exportsFromFile.flan:1:1-17: Cannot export the module `project:exportsFromFile.log`: `project:exportsFromFile` is the file `byFile/exportsFromFile.flan`, with no modules in it.
 --
 exit 1
 
@@ -196,7 +196,7 @@ Only this one runs.
 $ bash tree.txt badOnTheWay badOnTheWay.flan && flan badOnTheWay
 --
 stderr:
-project:bad:2:1-21: Cannot export the module `project:bad.nowhere`: there is no `badOnTheWay/bad/nowhere.flan` or directory `badOnTheWay/bad/nowhere/`.
+badOnTheWay/bad/bad.flan:2:1-21: Cannot export the module `project:bad.nowhere`: there is no `badOnTheWay/bad/nowhere.flan` or directory `badOnTheWay/bad/nowhere/`.
 --
 exit 1
 
@@ -215,6 +215,6 @@ $ bash tree.txt ast2 exportsNone.flan && flan --debug-ast ast2 > ast2.txt \
   && rm ast2/project.flan && flan ast2
 --
 stderr:
-ast2/project.flan@0+21: Cannot export the module `project:nowhere`: there is no `ast2/nowhere.flan` or directory `ast2/nowhere/`.
+ast2/project.fval1@0+21: Cannot export the module `project:nowhere`: there is no `ast2/nowhere.flan` or directory `ast2/nowhere/`.
 --
 exit 1

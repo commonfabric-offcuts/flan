@@ -46,7 +46,9 @@ $ bash tree.txt numbers numbers.flan && flan numbers
 
 #
 # An error as a module's code runs is located in the module, whose whole name is
-# the path of its locations: in a report, in a stack, and in a span.
+# the path of its locations: in a report, in a stack, and in a span. Those of the
+# program have the name `project:project`. No path of a file is in any of them, so
+# they are the same wherever the project is.
 #
 
 $ bash tree.txt fails fails.flan && flan fails
@@ -74,8 +76,147 @@ $ bash tree.txt stack stack.flan && flan stack
   "project:failing"
 ]
 [
-  "stack/project.flan"
+  "project:project"
 ]
+--
+
+$ bash tree.txt failsItself failsItself.flan && cd failsItself \
+  && flan "$(pwd)"
+project:project@84+7
+{
+  path: "core:base"
+}
+{
+  length: 7,
+  path: "project:project",
+  start: 172
+}
+{
+  length: 7,
+  path: "project:project",
+  start: 189
+}
+--
+stderr:
+project:project:20:22-31: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ bash tree.txt failsItself2 failsItself.flan \
+  && flan --debug-ast failsItself2 > failsItself.txt \
+  && (echo 'fval1:' && cat failsItself.txt) > failsItself2/project.fval1 \
+  && rm failsItself2/project.flan && flan failsItself2
+project:project@84+7
+{
+  path: "core:base"
+}
+{
+  length: 7,
+  path: "project:project",
+  start: 172
+}
+{
+  length: 7,
+  path: "project:project",
+  start: 189
+}
+--
+stderr:
+project:project@319+10: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# That is so whatever is in the spans of the AST, outermost or not.
+#
+
+$ bash tree.txt failsItself3 failsItself.flan \
+  && flan --debug-ast failsItself3 > failsItself3.txt \
+  && (echo 'fval1:' \
+    && sed -E 's|^( {6,})length: |\1path: "/etc/x", length: |' failsItself3.txt) \
+    > failsItself3/project.fval1 \
+  && rm failsItself3/project.flan \
+  && grep -c '/etc/x' failsItself3/project.fval1 && flan failsItself3
+49
+project:project@84+7
+{
+  path: "core:base"
+}
+{
+  length: 7,
+  path: "project:project",
+  start: 172
+}
+{
+  length: 7,
+  path: "project:project",
+  start: 189
+}
+--
+stderr:
+project:project@319+10: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# Nothing has the path of a file as the program runs, so a program which is made
+# as it runs may have the same path, and isn't taken for the file. Here, that is
+# the path of a module, of one which is only on the way to another, and of the
+# project file; and the name of one which is on the way, which doesn't run.
+#
+
+$ bash tree.txt claims claims.flan && cd claims \
+  && for path in ./way/end.flan ./way/way.flan ./project.flan project:way; do \
+    flan . "${path}"; \
+  done
+--
+stderr:
+./way/end.flan@0+7: Index must be an `Int`; got a value of class `Symbol`.
+./way/way.flan@0+7: Index must be an `Int`; got a value of class `Symbol`.
+./project.flan@0+7: Index must be an `Int`; got a value of class `Symbol`.
+project:way@0+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# A program which is no project's has the path which it is given by.
+#
+
+$ flan ./noProject.flan
+./noProject.flan@48+7
+--
+stderr:
+./noProject.flan:9:1-7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+#
+# The AST which `--debug-ast` writes has the path of the file, too.
+#
+
+$ mkdir debug && echo 1 > debug/project.flan && flan --debug-ast debug
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    span: {
+      length: 1,
+      start: 0
+    },
+    statements: [
+      #core.flan.ast.Literal@1 {
+        span: {
+          length: 1,
+          start: 0
+        },
+        value: 1
+      }
+    ]
+  },
+  span: {
+    length: 1,
+    path: "debug/project.flan",
+    start: 0
+  }
+}
 --
 
 #
