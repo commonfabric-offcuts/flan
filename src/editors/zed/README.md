@@ -48,7 +48,8 @@ install from `out/zed-flan/` instead.
    Git snapshots under `out/zed-flan-grammar-repo/`,
    `out/zed-fval1-grammar-repo/`, and `out/zed-flan-case-grammar-repo/`, copies
    each language's `config.toml` and `.scm` queries into
-   `out/zed-flan/languages/`, and writes `out/zed-flan/extension.toml`.
+   `out/zed-flan/languages/`, and writes `out/zed-flan/extension.toml`. The
+   extension has the project's version, as `flan --version` prints it.
 
 2. In Zed, open the Command Palette (`Cmd+Shift+P` on macOS) and run
    `zed: install dev extension` (or open the Extensions view and click
