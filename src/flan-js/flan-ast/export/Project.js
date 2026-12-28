@@ -1,19 +1,15 @@
-import {
-  FabricNull, FabricRecord, FabricString, FabricSymbol
-} from '@this/data-model';
+import { FabricNull, FabricRecord, FabricSymbol } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
-import { AstPayload } from '#p/AstPayload';
-
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
- * @typedef {'eval'|'expression'|'module'|'session'|'stdin'|'topLevel'|'vat'}
- *   NotInProject
+ * @typedef {'eval'|'expression'|'module'|'otherFile'|'session'|'stdin'|
+ *   'topLevel'|'vat'} NotInProject
  * A kind of program which cannot declare a project: one given with `flan
- * --eval`; one of the form `@expression`; a module; an entry of an interactive
- * session; one read from stdin; a top-level program; or one which a vat is made
- * of.
+ * --eval`; one of the form `@expression`; a module; one in a file which is no
+ * project file; an entry of an interactive session; one read from stdin; a
+ * top-level program; or one which a vat is made of.
  */
 /**
  * @typedef {'flanAst'|'flanCode'} ModuleForm
@@ -23,38 +19,32 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * A program's declaration of its project, per the manual's page on imports,
- * `project { root: "<directory>", suffixes: <record> }`, before its imports.
- * The `suffixes` are optional: the form of a module's file (see
- * {@link ModuleForm}), as a symbol, by the file's suffix. The record of a
- * declaration is a literal, so that nothing is evaluated to find out what the
- * project is. As a value, in a `Program`'s field `project`, it is that record.
+ * `project { suffixes: <record> }`, before its imports. The `suffixes` are the
+ * form of a module's file (see {@link ModuleForm}), as a symbol, by the file's
+ * suffix. The record of a declaration is a literal, so that nothing is
+ * evaluated to find out what the project is. As a value, in a `Program`'s field
+ * `project`, it is that record.
+ *
+ * What makes a program that of a project is the name of its file (see {@link
+ * #FILE_NAMES}), and not the declaration, which most projects do without.
  */
 export class Project {
-  /** @type {string} The root. */
-  #root;
-
   /**
-   * @type {?ReadonlyMap<string, ModuleForm>} How a file of each suffix is read,
-   * as written, or `null` if the declaration doesn't say.
+   * @type {ReadonlyMap<string, ModuleForm>} How a file of each suffix is read.
    */
   #suffixes;
 
   /**
    * Constructs an instance.
    *
-   * @param {string} root The directory of the project's modules, as written.
-   * @param {?ReadonlyMap<string, ModuleForm>} [suffixes] How a file of each
-   *   suffix is read, in the order of a record's keys, or `null` (the default)
-   *   if the declaration doesn't say.
+   * @param {ReadonlyMap<string, ModuleForm>} suffixes How a file of each suffix
+   *   is read, in the order of a record's keys.
    */
-  constructor(root, suffixes = null) {
-    if (typeof root !== 'string') {
-      throw FlanArgError.mustBe('root', 'string');
-    } else if ((suffixes !== null) && !(suffixes instanceof Map)) {
-      throw FlanArgError.mustBe('suffixes', 'Map|null');
+  constructor(suffixes) {
+    if (!(suffixes instanceof Map)) {
+      throw FlanArgError.mustBe('suffixes', 'Map');
     }
 
-    this.#root     = root;
     this.#suffixes = suffixes;
     Object.freeze(this);
   }
@@ -63,36 +53,23 @@ export class Project {
   // Instance members
   //
 
-  /** @returns {string} The directory of the project's modules, as written. */
-  get root() {
-    return this.#root;
-  }
-
   /**
    * @returns {ReadonlyMap<string, ModuleForm>} How a file of each suffix which
    * a module's may have is read, in the order of a record's keys.
    */
   get suffixes() {
-    return this.#suffixes ?? Project.#DEFAULT_SUFFIXES;
+    return this.#suffixes;
   }
 
   /**
-   * Gets the declaration's record, as a program's AST has it: as it is written,
-   * with nothing filled in.
+   * Gets the declaration's record, as a program's AST has it.
    *
    * @returns {FabricRecord} The record.
    */
   toRecord() {
-    /** @type {Array<[string, BaseFabricValue]>} */
-    const entries = [[Project.#ROOT_KEY, AstPayload.string(this.#root)]];
-
-    if (this.#suffixes !== null) {
-      entries.push([Project.#SUFFIXES_KEY, new FabricRecord(
-        [...this.#suffixes].map(([suffix, form]) =>
-          [suffix, new FabricSymbol(form)]))]);
-    }
-
-    return new FabricRecord(entries);
+    return new FabricRecord([[Project.#SUFFIXES_KEY, new FabricRecord(
+      [...this.#suffixes].map(([suffix, form]) =>
+        [suffix, new FabricSymbol(form)]))]]);
   }
 
   //
@@ -102,14 +79,32 @@ export class Project {
   /** @type {string} The word which begins a declaration. */
   static KEYWORD = 'project';
 
-  /** @type {string} The key of the record's root. */
-  static #ROOT_KEY = 'root';
+  /**
+   * @type {ReadonlyMap<string, ModuleForm>} The suffixes of a project whose
+   * program has no declaration.
+   */
+  static DEFAULT_SUFFIXES = new Map([['.flan', 'flanCode']]);
+
+  /**
+   * @type {ReadonlyArray<string>} The names of a file which make its program
+   * that of a project, whose directory is the project's.
+   */
+  static FILE_NAMES = Object.freeze(['project.flan', 'project.fval1']);
+
+  /**
+   * @type {string} The name in a project which its file has, and which no
+   * module can have.
+   */
+  static FILE_MODULE_NAME = 'project';
+
+  /**
+   * @type {string} Which programs are those of a project, as a message says it.
+   */
+  static WHICH_PROGRAMS = 'only the program in a '
+    + `\`${Project.FILE_NAMES.join('` or a `')}\``;
 
   /** @type {string} The key of the record's suffixes. */
   static #SUFFIXES_KEY = 'suffixes';
-
-  /** @type {ReadonlySet<string>} The record's keys. */
-  static #KEYS = new Set([Project.#ROOT_KEY, Project.#SUFFIXES_KEY]);
 
   /** @type {ReadonlyArray<string>} The forms which a file may be of. */
   static #FORMS = Object.freeze(['flanCode', 'flanAst']);
@@ -120,17 +115,16 @@ export class Project {
   static #RESERVED_FORM = 'fval1';
 
   /**
-   * @type {ReadonlyMap<string, ModuleForm>} The suffixes for a declaration
-   * which doesn't say.
+   * @type {string} What is so of a project with no declaration, for the end of
+   * a message.
    */
-  static #DEFAULT_SUFFIXES = new Map([['.flan', 'flanCode']]);
+  static #WITHOUT = 'without the declaration, the one suffix is `.flan`';
 
   /**
    * @type {string} Which programs can declare a project, for the end of a
    * message.
    */
-  static #ONLY_FILES =
-    'only a program which `flan` runs from a file can declare one';
+  static #ONLY_FILES = `${Project.WHICH_PROGRAMS} can declare one`;
 
   /**
    * @type {ReadonlyMap<NotInProject, string>} For each kind of program which
@@ -144,6 +138,8 @@ export class Project {
       `a program of the form \`@expression\`: ${Project.#ONLY_FILES}`],
     ['module',
       'a module: a module is part of the project which it is loaded in'],
+    ['otherFile',
+      `a program with any other file name: ${Project.#ONLY_FILES}`],
     ['session',
       `an interactive session: ${Project.#ONLY_FILES}`],
     ['stdin',
@@ -162,15 +158,11 @@ export class Project {
    * @returns {Project} The instance.
    */
   static fromRecord(record) {
-    const root     = /** @type {FabricString} */ (
-      record.getElseNull(Project.#ROOT_KEY));
-    const suffixes = /** @type {?FabricRecord} */ (
+    const suffixes = /** @type {FabricRecord} */ (
       record.getElseNull(Project.#SUFFIXES_KEY));
 
-    return new Project(root.text, (suffixes === null)
-      ? null
-      : new Map([...suffixes.entries()].map(([suffix, form]) =>
-        [suffix, /** @type {*} */ (form).string])));
+    return new Project(new Map([...suffixes.entries()].map(([suffix, form]) =>
+      [suffix, /** @type {*} */ (form).string])));
   }
 
   /**
@@ -184,7 +176,7 @@ export class Project {
   static keyProblemOf(keys) {
     // A record gives its keys in order.
     const unknown = [...new FabricRecord(
-      [...new Set(keys)].filter((key) => !Project.#KEYS.has(key))
+      [...new Set(keys)].filter((key) => key !== Project.#SUFFIXES_KEY)
         .map((key) => [key, FabricNull.INSTANCE])).keys()];
 
     if (unknown.length === 0) {
@@ -209,8 +201,8 @@ export class Project {
 
   /**
    * Gets what is wrong with a declaration's record, if anything: first the keys
-   * which it may not have, then a missing `root`, then a `root` of the wrong
-   * class, and then what is wrong with the `suffixes`.
+   * which it may not have, then missing `suffixes`, and then what is wrong with
+   * those.
    *
    * @param {FabricRecord} record The record.
    * @returns {?string} The message, or `null` if nothing is wrong.
@@ -222,18 +214,11 @@ export class Project {
       return keyProblem;
     }
 
-    const root = record.getElseNull(Project.#ROOT_KEY);
-
-    if (root === null) {
-      return 'A project\'s record must have a `root`.';
-    } else if (!(root instanceof FabricString)) {
-      return 'A project\'s `root` must be a `String`; got a value of class '
-        + `\`${MessageText.contentOf(root.className)}\`.`;
-    }
-
     const suffixes = record.getElseNull(Project.#SUFFIXES_KEY);
 
-    return (suffixes === null) ? null : Project.#suffixesProblemOf(suffixes);
+    return (suffixes === null)
+      ? `A project's record must have \`suffixes\`; ${Project.#WITHOUT}.`
+      : Project.#suffixesProblemOf(suffixes);
   }
 
   /**
@@ -251,7 +236,7 @@ export class Project {
       return `${what} be a \`Record\`; got a value of class `
         + `\`${MessageText.contentOf(suffixes.className)}\`.`;
     } else if (suffixes.size === 0) {
-      return `${what} not be empty; without it, the one suffix is \`.flan\`.`;
+      return `${what} not be empty; ${Project.#WITHOUT}.`;
     }
 
     for (const suffix of suffixes.keys()) {

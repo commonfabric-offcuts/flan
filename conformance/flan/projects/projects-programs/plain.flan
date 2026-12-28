@@ -1,0 +1,5 @@
+---
+A program with no declaration, which any file can have.
+---
+
+stdout.printStr(`Ran, with ${args.length} arguments.\n`)

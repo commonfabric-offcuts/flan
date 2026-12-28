@@ -1,5 +1,3 @@
-project { root: "." }
-
 import { value, other } from project:good
 
 stdout.printStr("Never printed.\n")

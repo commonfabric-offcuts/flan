@@ -96,16 +96,10 @@ export class InProcessBuild extends BaseBuild {
 
         return InProcessBuild.#inputOver(bytes);
       },
-      checkSource: (path) => {
-        if (!files.has(PlainPath.of(path))) {
-          throw Object.assign(
-            new Error('Cannot open file: ENOENT.'), { code: 'ENOENT' });
-        }
-      },
+      kindOf: (path) => PlainPath.kindOf(path, files.keys()),
       openOutput: () => {
         throw new Error('Cannot open file: ENOENT.');
-      },
-      currentDirectory: () => `/${BaseBuild.DIRECTORY_NAME}`
+      }
     });
   }
 

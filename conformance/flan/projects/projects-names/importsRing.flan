@@ -1,0 +1,4 @@
+import { value } from project:ring
+
+stdout.printStr("Never printed.\n")
+value

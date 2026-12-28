@@ -81,7 +81,7 @@ A project, and modules by name
 File doc comment.
 ---
 
-project { root: ".." }
+project { suffixes: ".." }
 import { Tokenizer } from project:parser.tokenizer
 import n from this:if.project; n.x
 { project: 1 }.project

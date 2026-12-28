@@ -122,16 +122,16 @@ none, by the form.
 ---
 const PROJECT_REFUSALS = {
   expression: """
-    Cannot declare a project in a program of the form `@expression`: only a \
-    program which `flan` runs from a file can declare one.
+    Cannot declare a project in a program of the form `@expression`: only the \
+    program in a `project.flan` or a `project.fval1` can declare one.
     -""",
   module:     """
     Cannot declare a project in a module: a module is part of the project \
     which it is loaded in.
     -""",
   topLevel:   """
-    Cannot declare a project in a top-level program: only a program which \
-    `flan` runs from a file can declare one.
+    Cannot declare a project in a top-level program: only the program in a \
+    `project.flan` or a `project.fval1` can declare one.
     -"""
 }
 

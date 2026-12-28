@@ -1,5 +1,3 @@
-project { root: "." }
-
 import { fail } from project:failing
 
 stdout.printStr("Before.\n")

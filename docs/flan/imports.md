@@ -216,11 +216,12 @@ $ flan
   nothing: its functions are pure functions of their arguments, and need no
   capabilities. A **system program** (one the implementation runs in a vat
   of its own) may import from every `core:` and `sys:` source.
-* A program which `flan` runs from a file may import from the modules of its
-  [project](#projects) too, if it declares one, and so may those modules, which
-  import from `core:` as it does. No other program has these: one given with
-  `--eval` or from stdin, one in a session, one which `fvi` runs, or one which
-  a vat is made of with `vats.make()`.
+* The program of a [project](#projects), which `flan` runs from the project's
+  file, may import from the project's modules too, and so may those modules,
+  which import from `core:` as it does. No other program has these: one in a
+  file of any other name, one given with `--eval` or from stdin, one in a
+  session, one which `fvi` runs, or one which a vat is made of with
+  `vats.make()`.
 * A program which a program embedding the library runs, in a vat, has the
   `core:` sources and whatever sources the embedder gives. (The resolution
   the embedder makes, to hand the vat, has the built-in `core:` members
@@ -339,23 +340,40 @@ $ flan --eval 'export const a = 1'
 
 ## Projects
 
-A program and [modules](#modules) of its own make a **project**, which the
-program declares before its imports. Then it can import from the modules by
-their names:
+A **project** is a program and [modules](#modules) of its own, in a directory.
+The directory has a file `project.flan`, the **project file**, which is the
+program, and the files and directories of the modules are beside it. The program
+and the modules import from the modules by their names:
 
-<pre>
-project { root: <i>string</i>, suffixes: <i>record</i> }
-</pre>
-
-```scala
-project { root: ".." }
-import { Tokenizer } from project:parser.tokenizer
+```
+greetings/
+  project.flan       the project file
+  phrases.flan       the module `phrases`
+  greeter/
+    greeter.flan     the module `greeter`
+    names.flan       the module `greeter.names`
 ```
 
-A program which declares no project has no modules of its own. Nothing looks for
-one: not in the current directory, nor in a special file.
+```scala
+import { Greeter } from project:greeter
+import { namesOf } from project:greeter.names
+```
+
+What makes a program that of a project is the name of its file, `project.flan`,
+or `project.fval1` for one given as its [AST](../tools/flan.md#running-an-ast).
+[`flan`](../tools/flan.md#the-program) can be given that file or its directory.
+A program in a file of any other name has no modules of its own, and nor has one
+which is in no file. Nothing looks for a project file: not in the current
+directory, nor above the program's.
 
 ### Declaring a project
+
+The program of a project may begin with a declaration, which states what the
+project has other than by default:
+
+<pre>
+project { suffixes: <i>record</i> }
+</pre>
 
 * The declaration is the first statement of the program, after the [doc
   comment](./doc-comments.md#doc-comments) of the file, if it has one. There is
@@ -363,20 +381,19 @@ one: not in the current directory, nor in a special file.
   word](./grammar.md#reserved-words).
 * Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
   literal, each part of which is a literal too, so nothing is evaluated to find
-  out what the project is. It has these keys, and no other:
-  * `root`: a `string`, where the project's modules are, relative to the
-    program's file, or as an absolute path (see [the files of a
-    project](../tools/flan.md#the-files-of-a-project)).
+  out what the project is. It has this key, and no other:
   * `suffixes`: a record, not empty, whose keys are the suffixes which the files
     of the project's modules may have, each a `.` with something after it, and
     no `/`. The value of each is how a file with that suffix is read:
     `@flanCode` for the text of a module, or `@flanAst` for a module's
-    [AST](#modules-as-asts). It is optional. Without it, it is as if it were
-    `{ ".flan": @flanCode }`.
-* Only a program which [`flan`](../tools/flan.md#the-program) runs from a file
-  can declare a project, whether the file has its text or its
-  [AST](./ast/ProgramAst.md). In any other program, the declaration is an error:
-  one given with `--eval`, or read from stdin; an entry of an [interactive
+    [AST](#modules-as-asts).
+* A project whose program has no declaration has the suffixes `{ ".flan":
+  @flanCode }`. The suffixes are only those of the modules' files, and not of
+  the project file.
+* Only the program of a project can have a declaration, whether the file has the
+  program's text or its [AST](./ast/ProgramAst.md). In any other program, it is
+  an error: one in a file of any other name; one given with `--eval`, or read
+  from stdin; an entry of an [interactive
   session](../tools/flan.md#interactive-session); a [top-level
   program](./programs.md#top-level-programs), as `fvi` runs one, even from a
   file; and one which a [vat](./vats.md) is made of.
@@ -390,28 +407,49 @@ one: not in the current directory, nor in a special file.
 
 ```console
 $ flan
-> project { root: "." }
-(entry #1):1:1: Cannot declare a project in an interactive session: only a program which `flan` runs from a file can declare one.
+> project { suffixes: { ".flan": @flanCode } }
+(entry #1):1:1: Cannot declare a project in an interactive session: only the program in a `project.flan` or a `project.fval1` can declare one.
 > import { parse } from project:parser.tokenizer
 (entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
 ```
 
 ### The names of modules
 
-A module's name is identifiers joined by `.`, from the root of the project. It
-names a module, and not a file: it has no suffix, no `/`, and no `..`, and the
-host finds the module's text by it. There are two ways to write it in a source:
+A module's name is identifiers joined by `.`. Each part of it is the name of a
+file or a directory, the first of them in the project's directory, and each
+other one in the directory which the part before it names. The name has no
+suffix, no `/`, and no `..`. The module `foo` is one of these:
+
+* **A file,** `foo.flan`, or one with any other of the project's suffixes.
+* **A directory,** `foo/`, in which there is a file `foo.flan`, likewise. The
+  module's text is in that file. Any other module in the directory has a name
+  which begins with `foo.`, as `foo.bar` does.
+
+These rules hold for each part of a name:
+
+* A directory which has no file of its own name is no module. It is only a part
+  of the names of the modules in it.
+* There is only one thing of a name. It is an error if there are two files, with
+  different suffixes, or a file next to a directory, whatever is in that.
+* A directory with a project file of its own is that of **another project,**
+  whichever of the two files it is. None of it is in this one, so an import from
+  it is an error.
+* A module has just one name. In the directory `foo/` of the module `foo`, the
+  file `foo.flan` is that module, and is not `foo.foo`.
+* The project file is no module, and so nothing imports from it. Its name would
+  be `project`, which no module at the top of a project can have.
+
+There are two ways to write a module's name in a source:
 
 * <code>project:<i>name</i></code> is the module of that **whole name**,
   whatever imports it.
-* <code>this:<i>name</i></code> is a module from beside the importing one, or
-  from below that. Its whole name is the importing module's without the last
-  part, and then _name_. In the module `project:parser.tokenizer`, `this:chars`
-  is `project:parser.chars`, and `this:chars.ascii` is
-  `project:parser.chars.ascii`. In the module `project:parser`, which is at the
-  root, `this:parser.tokenizer` is `project:parser.tokenizer`. A program imports
-  from beside its own file by it, in the same way (see [the files of a
-  project](../tools/flan.md#the-files-of-a-project)). There is no way to write a
+* <code>this:<i>name</i></code> is a module in the directory which the importing
+  **file** is in, or further down from there. Its whole name is that of the
+  directory, and then _name_. In `parser/tokenizer.flan`, which is the module
+  `parser.tokenizer`, `this:chars` is `project:parser.chars`, and
+  `this:chars.ascii` is `project:parser.chars.ascii`. It is the same in
+  `parser/parser.flan`, which is the module `parser`. In `parser.flan`, or in
+  the project file, `this:chars` is `project:chars`. There is no way to write a
   module further up by `this:`. It is named by `project:`.
 
 A module is known by its whole name, however it is imported. So there is one of
@@ -420,6 +458,9 @@ it in the vat, and a location in it begins with that name
 [span](./ast/spans.md) in it. An `Import` in an [AST](./ast/ImportAst.md) has
 the source as it is written.
 
+How the names map to paths is with [the files of a
+project](../tools/flan.md#the-files-of-a-project).
+
 ### Modules as ASTs
 
 The file of a module may hold its [AST](./ast/README.md), as [FVAL1
@@ -427,10 +468,7 @@ text](../formats/fval1/README.md), if the project's `suffixes` have one for
 that:
 
 ```scala
-project {
-  root: "..",
-  suffixes: { ".flan": @flanCode, ".fval1": @flanAst }
-}
+project { suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
 ```
 
 The AST is one such as [`flanCode`'s
@@ -462,8 +500,7 @@ checked in this order:
 1. Its own text: its syntax, and the other [syntax
    errors](./errors.md#syntax-errors), or for an AST, the [errors of
    one](./errors.md#flan-ast-errors).
-2. A name which nothing binds. (For the program, the `root` which it declares is
-   next.)
+2. A name which nothing binds.
 3. Its imports from modules, in the order of the text. Each module is checked
    whole, with what it imports, before the next import.
 4. The names which it imports, from every source. Each source has to be there,
@@ -477,24 +514,24 @@ which a module makes are the vat's, numbered as the program's own are. But a
 module is **granted nothing**. It can name only what it imports or defines, so a
 program which has a capability gives it to a module's function as an argument.
 
-The program is no module, though it has a name in the project, so nothing
-imports from it.
-
 <!-- examples: skip: reads files the page does not provide -->
 ```console
-$ cat greet.flan
-project { root: "." }
+$ ls greet
+greeting.flan
+project.flan
+
+$ cat greet/project.flan
 import { Greeter } from project:greeting
 new Greeter(stdout).greet("world")
 
-$ cat greeting.flan
+$ cat greet/greeting.flan
 export class Greeter {
   const out
   constructor(out) {}
   public greet(name) { out.printStr(`Hello, ${name}!\n`) }
 }
 
-$ flan greet.flan
+$ flan greet
 Hello, world!
 ```
 
@@ -643,30 +680,30 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
 * `Cannot declare a project twice.` -- Located at the second `project`.
 * <code>Cannot declare a project in <i>where</i>: <i>why</i>.</code> -- A
   declaration in a program which cannot have one, whether it is the first of the
-  program's statements or a later one (`1; project { root: "." }`). Located at
-  the `project`. _where_ and _why_ are one of:
-  * ``a program given with `--eval` ``, `a program read from stdin`, `an
-    interactive session`, `a top-level program`, ``a program of the form
-    `@expression` `` (as `flanCode.parse()` calls it), or `a program which a vat
-    is made of` (which is no syntax error, but one of an
-    [AST](./errors.md#flan-ast-errors)); and ``only a program which `flan` runs
-    from a file can declare one``.
+  program's statements or a later one (`1; project { suffixes: ... }`). Located
+  at the `project`. _where_ and _why_ are one of:
+  * `a program with any other file name`, ``a program given with `--eval` ``, `a
+    program read from stdin`, `an interactive session`, `a top-level program`,
+    ``a program of the form `@expression` `` (as `flanCode.parse()` calls it),
+    or `a program which a vat is made of` (which is no syntax error, but one of
+    an [AST](./errors.md#flan-ast-errors)); and ``only the program in a
+    `project.flan` or a `project.fval1` can declare one``.
   * `a module`; and `a module is part of the project which it is loaded in`.
 * `A project's record must be a literal, with nothing in it to evaluate.` --
   Any part of the record is not a literal. This and the rest are located at the
   record.
 * ``Unknown key in a project's record: `<key>`.``, or ``Unknown keys in a
-  project's record: `<key>` and `<key>`.`` -- Every key other than `root` and
+  project's record: `<key>` and `<key>`.`` -- Every key other than
   `suffixes`. As with [any such
   record](./functions.md#unknown-keywords-and-keys), this comes before an error
   in a value, so a value may be no literal; but if a key is no literal, or there
   is a spread, that is the error.
-* ``A project's record must have a `root`.``
-* ``A project's `root` must be a `String`; got a value of class `<class>`.``
+* ``A project's record must have `suffixes`; without the declaration, the one
+  suffix is `.flan`.``
 * ``A project's `suffixes` must be a `Record`; got a value of class
   `<class>`.``
-* ``A project's `suffixes` must not be empty; without it, the one suffix is
-  `.flan`.``
+* ``A project's `suffixes` must not be empty; without the declaration, the one
+  suffix is `.flan`.``
 * ``Each suffix of a project must be a `.` with something after it, and no `/`;
   got `"<key>"`.`` -- The first key of the `suffixes` which is no suffix. As
   with any record, its keys are in [their own
@@ -679,8 +716,8 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   with ``; `@fval1` is not supported yet.``
 
 ```console
-$ flan --eval 'project { root: "." }; 1'
-(program):1:1: Cannot declare a project in a program given with `--eval`: only a program which `flan` runs from a file can declare one.
+$ flan --eval 'project { suffixes: { ".x": @flanCode } }; 1'
+(program):1:1: Cannot declare a project in a program given with `--eval`: only the program in a `project.flan` or a `project.fval1` can declare one.
 ```
 
 ### Errors of a project's modules
@@ -688,32 +725,53 @@ $ flan --eval 'project { root: "." }; 1'
 These are found as a program's modules are [loaded](#how-modules-are-loaded), so
 no program can catch them, and they are not among the problems of the
 [catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
-the program or the module which has it, but for the last two. _source_ is as
+the program or the module which has it, but for the last one. _source_ is as
 the import writes it, and where that is by `this:`, the module's whole name is
-after it, in parentheses:
+after it, in parentheses. _module_ is a whole name, with its scheme. Each _path_
+is [as `flan` makes it](../tools/flan.md#the-files-of-a-project).
 
-* ``Cannot import from `<source>`: the program declares no project; declare one
-  before its imports, as in `project { root: "." }`.`` -- An import from
-  `project:` or `this:` in a program which `flan` runs from a file. (In any
-  other, it is an import from no such source.)
-* <code>Cannot import from &#96;<i>source</i>&#96;: the program's directory has
-  no name in its project, as <i>why</i>.</code> -- An import by `this:` in a
-  program whose file is [not in such a
-  directory](../tools/flan.md#the-files-of-a-project).
-* ``Cannot import from `<source>`: there is no `<path>`.``, or for more than one
-  suffix, ``there is no `<path>` or `<path>`.`` -- The module's file is not
-  there.
-* ``Cannot import from `<source>`: there is more than one file for it: `<path>`
-  and `<path>`.`` -- There are files of several of the project's suffixes, any
-  of which would be the module's.
+The first of these is for a program which is no project's:
+
+* ``Cannot import from `<source>`: only the program in a `project.flan` or a
+  `project.fval1` has modules.`` -- An import from `project:` or `this:` in a
+  program which `flan` runs from a file of any other name. (In a program which
+  is in no file, it is an import from no such source.)
+
+These are found for the first part of the name which has such a problem, from
+the left:
+
+* ``Cannot import from `<source>`: that is the project file, and not a
+  module.``, or for a longer name, `` `project:project` is the project file, and
+  not a module.``
+* ``Cannot import from `<source>`: that would be a second name for the module
+  `<module>`.``, or for a longer name, `` `<module>` would be a second name for
+  the module `<module>`.`` -- The name is that of the file which has the text of
+  a module which is a directory.
+* ``Cannot import from `<source>`: there is no `<path>` or directory
+  `<path>/`.``, with more of the first _path_ for more than one suffix, as in
+  ``there is no `<path>`, `<path>`, or directory `<path>/`.``
+* ``Cannot import from `<source>`: there is more than one file for one name:
+  `<path>` and `<path>`.`` -- There are files of several of the project's
+  suffixes.
+* ``Cannot import from `<source>`: there are both a file and a directory for one
+  name: `<path>` and `<path>/`.``
+* ``Cannot import from `<source>`: `<path>/` is the directory of another
+  project, as it has a `<name>`.`` -- _name_ is `project.flan` or
+  `project.fval1`.
 * <code>Cannot import from &#96;<i>source</i>&#96;: &#96;<i>path</i>&#96;:
-  <i>message</i></code> -- The file is there, and cannot be read. _message_ is
-  the one for a program's file, such as `Cannot open file: EACCES.` That is so
-  too where it can't be told whether a file is there. (The code is
-  `EILSEQ` for a `root` with an unpaired surrogate, and `EINVAL` for one with a
-  NUL, since no file can have such a path.)
-* ``Cannot import from `<source>`: that is the program itself, and not a
-  module.`` -- The import is of the program's own name in the project.
+  <i>message</i></code> -- It can't be told whether there is a file, or the
+  module's file is there, and cannot be read. _message_ is the one for a
+  program's file, such as `Cannot open file: EACCES.` (The code is `EILSEQ` for
+  a suffix with an unpaired surrogate, and `EINVAL` for one with a NUL, since no
+  file can have such a path.)
+* ``Cannot import from `<source>`: `<module>` is a single file, with no modules
+  in it.`` -- A part of the name before the last is that of a file.
+* ``Cannot import from `<source>`: that is a directory with no file of its own
+  name, `<name>`, and so is not a module.`` -- _name_ is the last part of the
+  module's.
+
+These are found once the module is:
+
 * ``Cannot import from `<source>`: that makes a cycle of imports, in which
   `<module>` imports `<module>`, which imports `<module>`.`` -- The import is of
   a module which imports, by way of others or not, from the one which has it.
@@ -722,8 +780,6 @@ after it, in parentheses:
   the name of something which the program is granted. Located at the name. (For
   any other name which nothing binds, the message is the [usual
   one](./errors.md#runtime-errors).)
-* ``A project's `root` must not be empty; write `.` for the directory of the
-  program's file.`` -- Located at the declaration.
 
 An import of a name which a module does not export has the error for any source,
 [below](#errors-of-what-is-imported), and a module whose text is not well-formed

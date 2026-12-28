@@ -1,5 +1,3 @@
-project { root: "../nowhere" }
-
 import { a } from project:not.there
 
 a

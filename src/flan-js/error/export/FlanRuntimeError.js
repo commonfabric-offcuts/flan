@@ -234,17 +234,6 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A project's `root` which the host cannot use. Found before anything is
-   * evaluated, so it is no catalogued problem.
-   *
-   * @param {string} message The message, as the host composes it.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static badProjectRoot(message) {
-    return new FlanRuntimeError(message);
-  }
-
-  /**
    * A variable reference in one of a program's own modules, whose name is that
    * of something which the program is granted. Found when the module is loaded,
    * so, as with {@link #importNotLoaded}, it is no catalogued problem.

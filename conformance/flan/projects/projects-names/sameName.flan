@@ -1,0 +1,3 @@
+import { value } from project:same.same
+
+debugger.inspectTo(value, stdout)

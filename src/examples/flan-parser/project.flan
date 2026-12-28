@@ -1,9 +1,10 @@
 ---
-A comparison of the parser of the module `flanParser`, which is beside this
-program, with the built-in one. It parses each file it is given with both, and
-says whether they give the same AST, and if not, where the two first differ:
+A comparison of the parser of the module `flanParser`, in this project, with the
+built-in one. It parses each file it is given with both, and says whether they
+give the same AST, and if not, where the two first differ. In the directory which
+this project's is in, it is run by:
 
-    flan compareParsers.flan [--form=<form>] [--item-name=<name>]
+    flan flan-parser [--form=<form>] [--item-name=<name>]
       [--prelude=<imports>] [--pieces] <path> ...
 
 * `--form` is the form which each file is parsed by, as `flanCode.parse()` has
@@ -30,8 +31,6 @@ many came to each of these ends:
 It exits with the status `1` if there are any `different`, `accepted`, or
 `refused otherwise`.
 ---
-
-project { root: "." }
 
 import { flanCode, string } from core:dataFormats
 import { messageOf } from core:errors

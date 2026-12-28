@@ -1,7 +1,7 @@
 #
-# The syntax of the declaration of a program's project, `project { root: ... }`,
-# as `flanCode.parse()` reads a program of the form `@program`: its record, as
-# the `project` of the `Program`, and the syntax errors.
+# The syntax of the declaration of a program's project, `project { suffixes: ...
+# }`, as `flanCode.parse()` reads a program of the form `@program`: its record,
+# as the `project` of the `Program`, and the syntax errors.
 #
 
 #
@@ -9,37 +9,39 @@
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".." }'
+  'project { suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }'
 {
-  root: ".."
+  suffixes: {
+    ".flan": @flanCode,
+    ".fval1": @flanAst
+  }
 }
 --
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project {"root":"a/b"};'
+  'project {"suffixes":{".x":@"flanCode"}};'
 {
-  root: "a/b"
+  suffixes: {
+    ".x": @flanCode
+  }
 }
 --
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  $'project {\n  root: "." // The directory of this file.\n}\n\n=> 1'
+  $'project {\n  suffixes: { ".x": @flanCode } // The text of a module.\n}\n\n=> 1'
 {
-  root: "."
+  suffixes: {
+    ".x": @flanCode
+  }
 }
 --
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "" }'
+  'project { suffixes: ({ ".x": (@flanAst) }) }'
 {
-  root: ""
-}
---
-
-$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ("x") }'
-{
-  root: "x"
+  suffixes: {
+    ".x": @flanAst
+  }
 }
 --
 
@@ -48,9 +50,11 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  $'---\nThe file.\n---\n\nproject { root: "." }\nimport { a } from project:b\n\n=> a'
+  $'---\nThe file.\n---\n\nproject { suffixes: { ".x": @flanCode } }\nimport { a } from project:b\n\n=> a'
 {
-  root: "."
+  suffixes: {
+    ".x": @flanCode
+  }
 }
 --
 
@@ -59,9 +63,9 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@span]' \
-  $'// c\nproject { root: "." }'
+  $'// c\nproject { suffixes: { ".x": @flanCode } }'
 {
-  length: 21,
+  length: 41,
   path: "(text)",
   start: 5
 }
@@ -72,7 +76,7 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@span]' \
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'import { a } from core:b; project { root: "." }; a'
+  'import { a } from core:b; project { suffixes: { ".x": @flanCode } }; a'
 --
 stderr:
 (text):1:27: Cannot use `project` except at the top of a program, before its imports.
@@ -80,7 +84,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  '1; project { root: "." }'
+  '1; project { suffixes: { ".x": @flanCode } }'
 --
 stderr:
 (text):1:4: Cannot use `project` except at the top of a program, before its imports.
@@ -88,7 +92,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  '{ project { root: "." } }'
+  '{ project { suffixes: { ".x": @flanCode } } }'
 --
 stderr:
 (text):1:3: Cannot use `project` except at the top of a program, before its imports.
@@ -96,7 +100,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'fn main() { project { root: "." } }'
+  'fn main() { project { suffixes: { ".x": @flanCode } } }'
 --
 stderr:
 (text):1:13: Cannot use `project` except at the top of a program, before its imports.
@@ -104,7 +108,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'const x = project { root: "." }'
+  'const x = project { suffixes: { ".x": @flanCode } }'
 --
 stderr:
 (text):1:11: Cannot use `project` except at the top of a program, before its imports.
@@ -112,7 +116,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  '[project { root: "." }]'
+  '[project { suffixes: { ".x": @flanCode } }]'
 --
 stderr:
 (text):1:2: Cannot use `project` except at the top of a program, before its imports.
@@ -120,7 +124,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  $'(project\n{ root: "." })'
+  $'(project\n{ suffixes: { ".x": @flanCode } })'
 --
 stderr:
 (text):1:2: Cannot use `project` except at the top of a program, before its imports.
@@ -128,7 +132,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'unused project { root: "." }'
+  'unused project { suffixes: { ".x": @flanCode } }'
 --
 stderr:
 (text):1:8: Cannot use `project` except at the top of a program, before its imports.
@@ -140,18 +144,18 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "." }; project { root: ".." }'
+  'project { suffixes: { ".x": @flanCode } }; project { suffixes: { ".x": @flanCode } }'
 --
 stderr:
-(text):1:24: Cannot declare a project twice.
+(text):1:44: Cannot declare a project twice.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "." }; 1; project { root: "." }'
+  'project { suffixes: { ".x": @flanCode } }; 1; project { suffixes: { ".x": @flanCode } }'
 --
 stderr:
-(text):1:27: Cannot declare a project twice.
+(text):1:47: Cannot declare a project twice.
 --
 exit 1
 
@@ -160,7 +164,7 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  $'---\nThe project.\n---\nproject { root: "." }'
+  $'---\nThe project.\n---\nproject { suffixes: { ".x": @flanCode } }'
 --
 stderr:
 (text):1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
@@ -181,7 +185,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  $'project\n{ root: "." }'
+  $'project\n{ suffixes: { ".x": @flanCode } }'
 --
 stderr:
 (text):1:1: Cannot use `project` as a name: it is a reserved word.
@@ -233,26 +237,26 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "." } 1'
+  'project { suffixes: { ".x": @flanCode } } 1'
 --
 stderr:
-(text):1:23: Unexpected token `1`; expected end of statement.
+(text):1:43: Unexpected token `1`; expected end of statement.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "." }.x'
+  'project { suffixes: { ".x": @flanCode } }.x'
 --
 stderr:
-(text):1:22: Unexpected token `.`; expected end of statement.
+(text):1:42: Unexpected token `.`; expected end of statement.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "."'
+  'project { suffixes: { ".x": @flanCode }'
 --
 stderr:
-(text):1:20: Expected `,` or `}`.
+(text):1:40: Expected `,` or `}`.
 --
 exit 1
 
@@ -261,26 +265,26 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root }'
+  'project { suffixes }'
 --
 stderr:
-(text):1:11: A record entry needs a `:`; write `:root` for `root: root`.
+(text):1:11: A record entry needs a `:`; write `:suffixes` for `suffixes: suffixes`.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", }'
+  'project { suffixes: 1, }'
 --
 stderr:
-(text):1:20: Trailing comma not allowed.
+(text):1:22: Trailing comma not allowed.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", root: "." }'
+  'project { suffixes: 1, suffixes: 1 }'
 --
 stderr:
-(text):1:22: Duplicate key: `root`.
+(text):1:24: Duplicate key: `suffixes`.
 --
 exit 1
 
@@ -298,7 +302,7 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: x }'
+  'project { suffixes: x }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -306,7 +310,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { :root }'
+  'project { :suffixes }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -314,7 +318,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: "a" + "b" }'
+  'project { suffixes: { ".x": @a + @b } }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -322,7 +326,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: `a` }'
+  'project { suffixes: { ".x": `a` } }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -330,7 +334,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { ("root"): "a" }'
+  'project { ("suffixes"): 1 }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -338,7 +342,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { ...{ root: "a" } }'
+  'project { ...{ suffixes: 1 } }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -346,29 +350,29 @@ stderr:
 exit 1
 
 #
-# Its one key is `root`, whose value is a `string`. Unknown keys are reported
+# Its one key is `suffixes`, and it has to be there. Unknown keys are reported
 # first, and all of them, in the order of a record's keys, whatever their values
-# are, and that of the `root`.
+# are, and that of the `suffixes`.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
   'project {}'
 --
 stderr:
-(text):1:9: A project's record must have a `root`.
+(text):1:9: A project's record must have `suffixes`; without the declaration, the one suffix is `.flan`.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { roots: "." }'
+  'project { suffix: 1 }'
 --
 stderr:
-(text):1:9: Unknown key in a project's record: `roots`.
+(text):1:9: Unknown key in a project's record: `suffix`.
 --
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { version: 1, root: 2, "a b": 3 }'
+  'project { version: 1, suffixes: 2, "a b": 3 }'
 --
 stderr:
 (text):1:9: Unknown keys in a project's record: `a b` and `version`.
@@ -376,7 +380,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: x, version: 1 }'
+  'project { suffixes: x, version: 1 }'
 --
 stderr:
 (text):1:9: Unknown key in a project's record: `version`.
@@ -384,7 +388,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", version: x }'
+  'project { suffixes: {}, version: x }'
 --
 stderr:
 (text):1:9: Unknown key in a project's record: `version`.
@@ -400,7 +404,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: { version: x } }'
+  'project { suffixes: { version: x } }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -412,7 +416,7 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { version: 1, ...{ root: "." } }'
+  'project { version: 1, ...{ suffixes: { ".x": @flanCode } } }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -420,7 +424,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { version: 1, ("root"): "." }'
+  'project { version: 1, ("suffixes"): 1 }'
 --
 stderr:
 (text):1:9: A project's record must be a literal, with nothing in it to evaluate.
@@ -428,43 +432,12 @@ stderr:
 exit 1
 
 #
-# The value of `root` is checked last.
+# The `suffixes` are a record from each suffix to the form of a file with it,
+# and are checked last.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: 1 }'
---
-stderr:
-(text):1:9: A project's `root` must be a `String`; got a value of class `Int`.
---
-exit 1
-
-$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: @a }'
---
-stderr:
-(text):1:9: A project's `root` must be a `String`; got a value of class `Symbol`.
---
-exit 1
-
-#
-# Its `suffixes`, if it has them, are a record from each suffix to the form of a
-# file with it, which the AST has as it is written.
-#
-
-$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }'
-{
-  root: ".",
-  suffixes: {
-    ".flan": @flanCode,
-    ".fval1": @flanAst
-  }
-}
---
-
-$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: 1 }'
+  'project { suffixes: 1 }'
 --
 stderr:
 (text):1:9: A project's `suffixes` must be a `Record`; got a value of class `Int`.
@@ -472,20 +445,20 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: {} }'
+  'project { suffixes: {} }'
 --
 stderr:
-(text):1:9: A project's `suffixes` must not be empty; without it, the one suffix is `.flan`.
+(text):1:9: A project's `suffixes` must not be empty; without the declaration, the one suffix is `.flan`.
 --
 exit 1
 
 #
-# Every key is to be a suffix, which is checked before any value. The first in the
-# order of a record's keys which is wrong is reported.
+# Every key is to be a suffix, which is checked before any value. The first in
+# the order of a record's keys which is wrong is reported.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { flan: @flanCode } }'
+  'project { suffixes: { flan: @flanCode } }'
 --
 stderr:
 (text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"flan"`.
@@ -493,7 +466,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".": @flanCode } }'
+  'project { suffixes: { ".": @flanCode } }'
 --
 stderr:
 (text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"."`.
@@ -501,7 +474,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".a/b": @flanCode } }'
+  'project { suffixes: { ".a/b": @flanCode } }'
 --
 stderr:
 (text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `".a/b"`.
@@ -509,7 +482,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".b/": @flanCode, "./": @flanCode } }'
+  'project { suffixes: { ".b/": @flanCode, "./": @flanCode } }'
 --
 stderr:
 (text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"./"`.
@@ -517,7 +490,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".a": @nope, x: @flanCode } }'
+  'project { suffixes: { ".a": @nope, x: @flanCode } }'
 --
 stderr:
 (text):1:9: Each suffix of a project must be a `.` with something after it, and no `/`; got `"x"`.
@@ -529,7 +502,7 @@ exit 1
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".b": 1, ".a": @nope } }'
+  'project { suffixes: { ".b": 1, ".a": @nope } }'
 --
 stderr:
 (text):1:9: The suffix `".a"` of a project must be `@flanCode` or `@flanAst`; got `@nope`.
@@ -537,7 +510,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".b": 1, ".c": @"a b" } }'
+  'project { suffixes: { ".b": 1, ".c": @"a b" } }'
 --
 stderr:
 (text):1:9: The suffix `".b"` of a project must be `@flanCode` or `@flanAst`; got a value of class `Int`.
@@ -545,7 +518,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".a": @fval1 } }'
+  'project { suffixes: { ".a": @fval1 } }'
 --
 stderr:
 (text):1:9: The suffix `".a"` of a project must be `@flanCode` or `@flanAst`; `@fval1` is not supported yet.
@@ -553,7 +526,7 @@ stderr:
 exit 1
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
-  'project { root: ".", suffixes: { ".a\n\"": "flanAst" } }'
+  'project { suffixes: { ".a\n\"": "flanAst" } }'
 --
 stderr:
 (text):1:9: The suffix `".a\n\""` of a project must be `@flanCode` or `@flanAst`; got a value of class `String`.

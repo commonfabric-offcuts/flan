@@ -48,45 +48,46 @@ export class ProjectGenerator extends BaseGenerator {
     '(', ')', '[', '{', '}', ',', ';', ':', '::', '?', '=>', '=', '.', '..',
     '...', '#', '@', '"', '\n', ' ', '//', '/* c */', '-', '0', '1.5', 'x',
     'if', 'this', 'project', 'project ', 'import ', 'export ', 'unused ',
-    'root', '#ident("project")', '---\nD.\n---\n', '\u00e9'
+    'suffixes', '#ident("project")', '---\nD.\n---\n', '\u00e9'
   ]);
 
   /** @type {ReadonlyArray<string>} What may come before a declaration. */
   static #BEFORE = Object.freeze([
     '', '', '', '', '', '\n', '// c\n', '---\nFile.\n---\n\n',
     '---\nD.\n---\n', 'import { a } from core:base\n', '1; ', '{ ', 'export ',
-    'unused ', 'const x = ', 'f(', 'project { root: "." }; '
+    'unused ', 'const x = ', 'f(', 'project { suffixes: { ".x": @flanCode } }; '
   ]);
 
   /** @type {ReadonlyArray<string>} The records of declarations. */
   static #RECORDS = Object.freeze([
-    '{ root: "." }', '{ root: "." }', '{ root: "." }', '{ root: ".." }',
-    '{ "root": "a/b" }', '{root:""}', '{\n  root: "lib" // c\n}',
-    '{ root: """\n  x\n  """ }', '{ root: ("a") }', '{ root: "\\u{1f600}" }',
-    '{}', '{ }', '{ root: 1 }', '{ root: @a }', '{ root: void }',
-    '{ root: ?"a" }', '{ root: ["a"] }', '{ root: { root: "a" } }',
-    '{ root: #char("a") }', '{ root: #a@1 {} }', '{ root: hole }',
-    '{ root: delete }', '{ root: x }', '{ root: "a" + "b" }', '{ root: `a` }',
-    '{ root: `${1}` }', '{ root: fn () => 1 }', '{ root: { => "a" } }',
-    '{ root: "a", x: 1 }', '{ z: 1, b: 2, root: "a" }', '{ rot: "a" }',
-    '{ "a`b": 1, "\\n": 2, c: 3 }', '{ 0: 1 }', '{ root: "a", root: "b" }',
-    '{ root }', '{ :root }', '{ ("root"): "a" }', '{ ...{} }',
-    '{ root: "a", ...{ root: "b" } }', '{ root: "a", }', '{ root: "a"',
-    '{ root "a" }', '{ root: "a"; }', '[ "a" ]', '"a"', '(1)', '{ project: 1 }',
-    '{ root: x, version: 1 }', '{ root: ".", b: x, a: { c: 1 } }',
-    '{ b: delete, (@a): x, c: ?1 }', '{ a: 1, ...x }', '{ a: 1, ("b"): x }',
-    '{ a: 1, (x): 2 }', '{ :a, b: 1, a: 2 }', '{ root: { a: x }, "b c": 1 }',
-    '{ root: ".", suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }',
-    '{ suffixes: { "..x": @flanAst }, root: "." }', '{ suffixes: 1 }',
-    '{ root: ".", suffixes: 1 }', '{ root: ".", suffixes: {} }',
-    '{ root: 1, suffixes: {} }', '{ root: ".", suffixes: { flan: @flanCode } }',
-    '{ root: ".", suffixes: { ".b": 1, ".": 1, "./a": @x } }',
-    '{ root: ".", suffixes: { ".b": 1, ".a": @nope } }',
-    '{ root: ".", suffixes: { ".a\\"`": @"a b" } }',
-    '{ root: ".", suffixes: { ".a": "flanAst" } }', '{ suffix: 1, root: "." }',
-    '{ root: ".", suffixes: { ".a": @fval1 } }',
-    '{ root: ".", suffixes: { ".a": flanAst } }',
-    '{ root: base.Any }', '{ root: this }', '{ root: project }', ''
+    '{ suffixes: { ".x": @flanCode } }', '{ "suffixes": { ".x": @flanAst } }',
+    '{suffixes:{".x":@flanCode}}', '{\n  suffixes: { ".x": @flanAst } // c\n}',
+    '{ suffixes: ({ ".x": (@flanCode) }) }',
+    '{ suffixes: { ".\\u{1f600}": @flanCode } }',
+    '{ suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }',
+    '{ suffixes: { "..x": @flanAst } }', '{}', '{ }', '{ suffixes: 1 }',
+    '{ suffixes: @a }', '{ suffixes: void }',
+    '{ suffixes: ?{ ".a": @flanAst } }',
+    '{ suffixes: ["a"] }', '{ suffixes: { suffixes: "a" } }',
+    '{ suffixes: #char("a") }', '{ suffixes: #a@1 {} }', '{ suffixes: hole }',
+    '{ suffixes: delete }', '{ suffixes: x }', '{ suffixes: "a" + "b" }',
+    '{ suffixes: `a` }', '{ suffixes: { ".x": `${1}` } }',
+    '{ suffixes: fn () => 1 }', '{ suffixes: { => 1 } }',
+    '{ suffixes: 1, x: 1 }', '{ z: 1, b: 2, suffixes: 1 }', '{ suffix: 1 }',
+    '{ "a`b": 1, "\\n": 2, c: 3 }', '{ 0: 1 }', '{ suffixes: 1, suffixes: 2 }',
+    '{ suffixes }', '{ :suffixes }', '{ ("suffixes"): 1 }', '{ ...{} }',
+    '{ suffixes: 1, ...{ suffixes: 2 } }', '{ suffixes: 1, }', '{ suffixes: 1',
+    '{ suffixes 1 }', '{ suffixes: 1; }', '[ "a" ]', '"a"', '(1)',
+    '{ project: 1 }', '{ suffixes: x, version: 1 }',
+    '{ suffixes: 1, b: x, a: { c: 1 } }', '{ b: delete, (@a): x, c: ?1 }',
+    '{ a: 1, ...x }', '{ a: 1, ("b"): x }', '{ a: 1, (x): 2 }',
+    '{ :a, b: 1, a: 2 }', '{ suffixes: { a: x }, "b c": 1 }',
+    '{ suffixes: {} }', '{ suffixes: { flan: @flanCode } }',
+    '{ suffixes: { ".b": 1, ".": 1, "./a": @x } }',
+    '{ suffixes: { ".b": 1, ".a": @nope } }',
+    '{ suffixes: { ".a\\"`": @"a b" } }', '{ suffixes: { ".a": "flanAst" } }',
+    '{ suffixes: { ".a": @fval1 } }', '{ suffixes: { ".a": flanAst } }',
+    '{ suffixes: base.Any }', '{ suffixes: this }', '{ suffixes: project }', ''
   ]);
 
   /** @type {ReadonlyArray<string>} The sources of imports. */
@@ -118,9 +119,11 @@ export class ProjectGenerator extends BaseGenerator {
     'const y = 1; export const z = y', 'fn main() => a', 'exit.break()',
     '#ident("project")', 'const #ident("project") = 1; #ident("project")',
     '{ project: 1 }.project()', 'f(:project)', 'const project = 1',
-    'export const x = 1\nexport fn g() => x\n=> 1', 'project { root: "." }',
+    'export const x = 1\nexport fn g() => x\n=> 1',
+    'project { suffixes: { ".x": @flanCode } }',
     'project', 'project = 1', '1 + project', '[project]', 'project "a',
-    'f(project { root: "." })', '(project\n{ root: "." })', 'project()'
+    'f(project { suffixes: { ".x": @flanCode } })',
+    '(project\n{ suffixes: { ".x": @flanCode } })', 'project()'
   ]);
 
   /** @type {ReadonlyArray<string>} What may be between statements. */
@@ -154,8 +157,7 @@ export class ProjectGenerator extends BaseGenerator {
       parts.push(
         pick(['', '\n', '---\nFile.\n---\n\n'], ProjectGenerator.#BEFORE),
         'project', pick([' '], ['', '\n']),
-        pick(['{ root: "." }', '{ "root": "a/b" }', '{\n  root: ".." // c\n}'],
-          ProjectGenerator.#RECORDS),
+        pick(ProjectGenerator.#RECORDS.slice(0, 7), ProjectGenerator.#RECORDS),
         end());
     }
 

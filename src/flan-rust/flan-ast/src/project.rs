@@ -5,20 +5,27 @@ use std::collections::{BTreeMap, BTreeSet};
 use flan_data_model::{FabricRecord, FabricSymbol, Value};
 use flan_util::{FlanStringAtom, content_of, content_of_string, list_of, name_text_of_atom};
 
-/// The key of a declaration's record which gives the root.
-const ROOT_KEY: &str = "root";
+/// The names of a file which make its program that of a project, whose directory
+/// is the project's.
+pub const PROJECT_FILE_NAMES: [&str; 2] = ["project.flan", "project.fval1"];
+
+/// The name in a project which its file has, and which no module can have.
+pub const PROJECT_FILE_MODULE_NAME: &str = "project";
+
+/// Which programs are those of a project, as a message says it.
+pub const WHICH_PROGRAMS: &str = "only the program in a `project.flan` or a `project.fval1`";
 
 /// The key of a declaration's record which gives the suffixes.
 const SUFFIXES_KEY: &str = "suffixes";
 
-/// The suffix of a module's text, for a declaration which gives none.
+/// The suffix of a module's text, for a project whose program has no declaration.
 const DEFAULT_SUFFIX: &str = ".flan";
 
 /// The form which is reserved for a file of an FVAL1 literal.
 const RESERVED_FORM: &str = "fval1";
 
-/// Which programs can declare a project, for the end of a message.
-const ONLY_FILES: &str = "only a program which `flan` runs from a file can declare one";
+/// What is so of a project with no declaration, for the end of a message.
+const WITHOUT: &str = "without the declaration, the one suffix is `.flan`";
 
 /// A kind of program which cannot declare a project.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -29,6 +36,8 @@ pub enum NotInProject {
     Expression,
     /// A module.
     Module,
+    /// A program in a file which is no project file.
+    OtherFile,
     /// An entry of an interactive session.
     Session,
     /// A program read from stdin.
@@ -42,19 +51,19 @@ pub enum NotInProject {
 impl NotInProject {
     /// Gets the message for a declaration in a program of this kind.
     pub fn message(self) -> String {
-        let (what, why) = match self {
-            Self::Eval => ("a program given with `--eval`", ONLY_FILES),
-            Self::Expression => ("a program of the form `@expression`", ONLY_FILES),
-            Self::Module => (
-                "a module",
-                "a module is part of the project which it is loaded in",
-            ),
-            Self::Session => ("an interactive session", ONLY_FILES),
-            Self::Stdin => ("a program read from stdin", ONLY_FILES),
-            Self::TopLevel => ("a top-level program", ONLY_FILES),
-            Self::Vat => ("a program which a vat is made of", ONLY_FILES),
+        let what = match self {
+            Self::Eval => "a program given with `--eval`",
+            Self::Expression => "a program of the form `@expression`",
+            Self::Module => {
+                return "Cannot declare a project in a module: a module is part of the project which it is loaded in.".to_string();
+            }
+            Self::OtherFile => "a program with any other file name",
+            Self::Session => "an interactive session",
+            Self::Stdin => "a program read from stdin",
+            Self::TopLevel => "a top-level program",
+            Self::Vat => "a program which a vat is made of",
         };
-        format!("Cannot declare a project in {what}: {why}.")
+        format!("Cannot declare a project in {what}: {WHICH_PROGRAMS} can declare one.")
     }
 }
 
@@ -87,39 +96,42 @@ impl ModuleForm {
 /// How a file of each suffix is read, in the order of a record's keys.
 pub type Suffixes = BTreeMap<FlanStringAtom, ModuleForm>;
 
-/// A program's declaration of its project: `project { root: "<directory>",
-/// suffixes: { "<suffix>": @<form> } }`, the `suffixes` optional.
+/// A program's declaration of its project: `project { suffixes: { "<suffix>":
+/// @<form> } }`. What makes a program that of a project is the name of its file,
+/// and not the declaration, which most projects do without.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Project {
-    /// The directory of the project's modules, as written.
-    pub root: FlanStringAtom,
-    /// How a file of each suffix is read, as written, or `None` if the declaration
-    /// doesn't say.
-    suffixes: Option<Suffixes>,
+    /// How a file of each suffix which a module's may have is read.
+    pub suffixes: Suffixes,
+}
+
+impl Default for Project {
+    /// Makes what a project is without a declaration.
+    fn default() -> Self {
+        Self {
+            suffixes: Suffixes::from([(
+                FlanStringAtom::from(DEFAULT_SUFFIX),
+                ModuleForm::FlanCode,
+            )]),
+        }
+    }
 }
 
 impl Project {
     /// Makes a project from a declaration's record, or gives the message for
     /// what is wrong with the record: first the keys which it may not have, then
-    /// a missing `root`, then a `root` of the wrong class, and then what is wrong
-    /// with the `suffixes`.
+    /// missing `suffixes`, and then what is wrong with those.
     pub fn from_record(record: &FabricRecord) -> Result<Self, String> {
         if let Some(problem) = Self::key_problem(record.keys()) {
             return Err(problem);
         }
-        match record.get(&FlanStringAtom::from(ROOT_KEY)) {
-            None => Err("A project's record must have a `root`.".to_string()),
-            Some(Value::String(root)) => Ok(Self {
-                root: root.clone().into(),
-                suffixes: record
-                    .get(&FlanStringAtom::from(SUFFIXES_KEY))
-                    .map(suffixes_of)
-                    .transpose()?,
-            }),
-            Some(other) => Err(format!(
-                "A project's `root` must be a `String`; got a value of class `{}`.",
-                content_of(other.class_name())
+        match record.get(&FlanStringAtom::from(SUFFIXES_KEY)) {
+            None => Err(format!(
+                "A project's record must have `suffixes`; {WITHOUT}."
             )),
+            Some(suffixes) => Ok(Self {
+                suffixes: suffixes_of(suffixes)?,
+            }),
         }
     }
 
@@ -128,7 +140,7 @@ impl Project {
     /// order, and any of them there more than once.
     pub fn key_problem<'a>(keys: impl Iterator<Item = &'a FlanStringAtom>) -> Option<String> {
         let unknown: BTreeSet<&FlanStringAtom> = keys
-            .filter(|k| !matches!(k.as_ascii(), Some(ROOT_KEY | SUFFIXES_KEY)))
+            .filter(|k| !matches!(k.as_ascii(), Some(SUFFIXES_KEY)))
             .collect();
         if unknown.is_empty() {
             return None;
@@ -141,31 +153,19 @@ impl Project {
         ))
     }
 
-    /// Gets how a file of each suffix which a module's may have is read.
-    pub fn suffixes(&self) -> Suffixes {
-        self.suffixes.clone().unwrap_or_else(|| {
-            Suffixes::from([(FlanStringAtom::from(DEFAULT_SUFFIX), ModuleForm::FlanCode)])
-        })
-    }
-
-    /// Gets the declaration's record, as a program's AST has it: as it is written,
-    /// with nothing filled in.
+    /// Gets the declaration's record, as a program's AST has it.
     pub fn to_record(&self) -> FabricRecord {
-        let mut entries = BTreeMap::from([(
-            FlanStringAtom::from(ROOT_KEY),
-            Value::string(self.root.clone()),
-        )]);
-        if let Some(suffixes) = &self.suffixes {
-            let suffixes = suffixes
-                .iter()
-                .map(|(suffix, form)| {
-                    let form = FabricSymbol::new(FlanStringAtom::from(form.name()));
-                    (suffix.clone(), Value::Symbol(form.expect("a short name")))
-                })
-                .collect();
-            let suffixes = FabricRecord::from_map(suffixes).expect("keys of a record");
-            entries.insert(FlanStringAtom::from(SUFFIXES_KEY), Value::Record(suffixes));
-        }
+        let suffixes = self
+            .suffixes
+            .iter()
+            .map(|(suffix, form)| {
+                let form = FabricSymbol::new(FlanStringAtom::from(form.name()));
+                (suffix.clone(), Value::Symbol(form.expect("a short name")))
+            })
+            .collect();
+        let suffixes = FabricRecord::from_map(suffixes).expect("keys of a record");
+        let entries =
+            BTreeMap::from([(FlanStringAtom::from(SUFFIXES_KEY), Value::Record(suffixes))]);
         FabricRecord::from_map(entries).expect("a short key")
     }
 }
@@ -182,9 +182,7 @@ fn suffixes_of(value: &Value) -> Result<Suffixes, String> {
         ));
     };
     if record.is_empty() {
-        return Err(format!(
-            "{what} not be empty; without it, the one suffix is `{DEFAULT_SUFFIX}`."
-        ));
+        return Err(format!("{what} not be empty; {WITHOUT}."));
     }
 
     for suffix in record.keys() {

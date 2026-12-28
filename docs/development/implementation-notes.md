@@ -901,14 +901,33 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
 from a file, with the [modules of its project](../flan/imports.md#projects). The
 Rust has the same in `session/program_modules.rs` of `flan-exec`. Neither knows
-of paths, nor of suffixes. The host gives them the names in the project of the
-program and of its directory, and an object (`ModuleTexts` in both) which gives
-the text for a module's whole name, and whether that is Flan code or an AST; or
-else says why there is none, for the message. An error in the text itself, such
-as one of its UTF-8, is located by the name which the loader gives for it. So a
-host which has the texts in something other than files, such as a bundle, needs
-only another such object. The one for files is `ProjectFiles`, in
-`@this/flan-cmd` and in the crate `flan-cmd`.
+of paths, nor of suffixes, nor of what is another project. The host gives them
+one object (`ModuleTexts` in both), or none for a program which is no project's.
+The object has one method, `find()`, which takes a module's whole name, or the
+part of one before a `.`, and gives:
+
+* whether that is a directory, which has other modules in it;
+* what reads the text of the module of that name, and tells whether that is Flan
+  code or an AST, or nothing for a directory which is no module; or
+* if there is nothing usable of that name, why, for the message.
+
+The loader takes a name from the left, and asks for each part once. All the
+rules which can be stated by names alone are the loader's: that the project file
+is no module, that a module has one name, and what a name leads to from an
+importer. An error in the text itself, such as one of its UTF-8, is located by
+the name which the loader gives for it.
+
+So a host which has the modules in something other than files needs only another
+such object. A **bundle**, which there is none of so far, would hold these of a
+project, for its program not to be able to tell:
+
+* the project file, and each module which is imported by it or by another one
+  there, as text or as an AST, by name; and
+* which of the modules are directories. A name which is only the beginning of
+  others is a directory which is no module.
+
+The object for files is `ProjectFiles`, in `@this/flan-cmd` and in the crate
+`flan-cmd`. It looks only at the paths which the names it is asked for lead to.
 
 It works in two steps:
 

@@ -68,7 +68,10 @@ export class ExecutableBuild extends BaseBuild {
       for (const [name, bytes] of files) {
         const path = join(dir, name);
 
-        if (dirname(path) !== dir) {
+        if (name.endsWith('/')) {
+          await mkdir(path, { recursive: true });
+          continue;
+        } else if (dirname(path) !== dir) {
           await mkdir(dirname(path), { recursive: true });
         }
 

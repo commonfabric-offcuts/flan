@@ -2,8 +2,6 @@
 A program with two modules, one of which imports from the other.
 ---
 
-project { root: "." }
-
 import { Square, area: areaOf } from project:shapes
 import units from project:units
 

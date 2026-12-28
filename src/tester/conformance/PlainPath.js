@@ -11,6 +11,34 @@ export class PlainPath {
   //
 
   /**
+   * Finds out what is at a path, as a tool's I/O environment has it (see
+   * `FlanCmd.run()`).
+   *
+   * @param {string} path The path.
+   * @param {Iterable<string>} names The files' own names. Each directory in one
+   *   is there too, as is the current directory.
+   * @returns {?('directory'|'other')} What it is, or `null` for nothing.
+   */
+  static kindOf(path, names) {
+    const plain = PlainPath.of(path);
+
+    if ((plain === '') && (path !== '')) {
+      return 'directory';
+    }
+
+    for (const name of names) {
+      if (name === plain) {
+        // A path with a `/` after it is only ever a directory's.
+        return path.endsWith('/') ? null : 'other';
+      } else if (name.startsWith(`${plain}/`) && (plain !== '')) {
+        return 'directory';
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Gets a relative path with no `.`, `..`, or empty name in it, by its text
    * alone, as the files' own names have none.
    *

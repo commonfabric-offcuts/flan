@@ -2,6 +2,6 @@
 A program which declares its project.
 ---
 
-project { root: "." }
+project { suffixes: { ".flan": @flanCode } }
 
 stdout.printStr("Ran.\n")

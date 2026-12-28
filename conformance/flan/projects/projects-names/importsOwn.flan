@@ -1,0 +1,4 @@
+import { value } from project:itself
+
+stdout.printStr("Never printed.\n")
+value

@@ -1,5 +1,3 @@
-project { root: "." }
-
 import { things } from project:things
 
 const own = intrinsics.iota()

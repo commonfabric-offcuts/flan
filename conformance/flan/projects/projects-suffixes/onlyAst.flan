@@ -1,4 +1,4 @@
-project { root: ".", suffixes: { ".fval1": @flanAst } }
+project { suffixes: { ".fval1": @flanAst } }
 
 import { v } from project:once
 

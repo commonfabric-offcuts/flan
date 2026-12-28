@@ -1,7 +1,13 @@
-# Puts the case's files into the directory "$1", for `bash`.
-mkdir -p "$1/parser" "$1/tools"
-cp parser.flan "$1/parser.flan"
-cp tokenizer.flan "$1/parser/tokenizer.flan"
-cp cutter.flan "$1/parser/cutter.flan"
-cp gen.flan "$1/tools/gen.flan"
-cp helper.flan "$1/tools/helper.flan"
+# Makes the directory "$1", for `bash`, of a project whose program is the file
+# "$2" of this case. The rest of the files are its modules, each at the path which
+# its name has with a `/` for each `-`.
+for file in *.flan *.fval1; do
+  path="$1/${file//-//}"
+
+  if [[ -f "${file}" && "${file}" != project.* ]]; then
+    mkdir -p "${path%/*}"
+    cp "${file}" "${path}"
+  fi
+done
+
+cp "$2" "$1/project.${2##*.}"

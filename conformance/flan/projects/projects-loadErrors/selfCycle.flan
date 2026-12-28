@@ -1,5 +1,3 @@
-project { root: "." }
-
 import { a } from project:cycleOfOne
 
 stdout.printStr("Never printed.\n")

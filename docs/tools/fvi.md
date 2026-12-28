@@ -635,9 +635,9 @@ top-level program exactly as an expression argument would be, with comments and
 line breaks as Flan allows; with `--no-read`, it satisfies the need for an
 expression. It combines with `--read-value`, `--read-from`, and
 `--arg-format` as an expression argument does. So, though it is in a file, it
-cannot [declare a project](../flan/imports.md#declaring-a-project), which only a
-program that [`flan`](./flan.md#the-program) runs can. A program file takes the
-suffix `.flan` by convention; `fvi` does not check it.
+cannot [declare a project](../flan/imports.md#declaring-a-project), which only
+the program of a [project](../flan/imports.md#projects) can. A program file
+takes the suffix `.flan` by convention; `fvi` does not check it.
 
 <!-- examples: skip: reads files the page does not provide -->
 ```console

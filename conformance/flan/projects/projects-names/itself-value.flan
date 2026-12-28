@@ -1,0 +1,3 @@
+import { value: other } from this:itself
+
+export const value = other
