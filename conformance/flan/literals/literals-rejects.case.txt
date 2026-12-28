@@ -8,6 +8,10 @@ null.fval:
 null
 --
 
+prefixed.fval:
+{ a: true: 1 }
+--
+
 $ fvi 'fval1: 1' < null.fval
 --
 stderr:
@@ -112,7 +116,7 @@ exit 2
 # Nor does an ordinary FVAL1 record take one, where it is just a `:`.
 #
 
-$ fvi <<<'{ a: true: 1 }'
+$ fvi it < prefixed.fval
 --
 stderr:
 (stdin):1:10: Unexpected token `:`; expected `,` or `}`.
