@@ -334,6 +334,7 @@ impl Session {
         path: Option<&str>,
     ) -> Result<ProgramModules, EvalError> {
         self.module_sources.clear();
+        self.run_path = None;
         let Some(host) = self.project_host.clone() else {
             return Ok(ProgramModules::default());
         };
@@ -366,6 +367,12 @@ impl Session {
             let Some((source, span)) = loading.imports.get(loading.at).cloned() else {
                 let done = under_way.pop().expect("just looked at");
                 let (Some(name), Some(module)) = (done.name, done.module) else {
+                    // What is left was only on the way to another module, and
+                    // doesn't run. Nothing is located by the path of a file any
+                    // more.
+                    for (_, module) in loaded.waiting.drain() {
+                        self.module_sources.remove(&module.path);
+                    }
                     return Ok(loaded);
                 };
                 places.remove(&name);

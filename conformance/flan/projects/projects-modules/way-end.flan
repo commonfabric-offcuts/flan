@@ -1,0 +1,5 @@
+---
+A module with more than one line.
+---
+
+export const x = 0

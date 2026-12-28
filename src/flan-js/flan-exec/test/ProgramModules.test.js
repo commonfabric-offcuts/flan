@@ -114,9 +114,33 @@ describe('a program with modules', () => {
     expect(() => new ProgramModules(new Vat(ImportSources.CORE),
       FlanParser.parseProgram(text), projectOf({ 'a.b': '\n nope' }), texts))
       .toThrow(FlanRuntimeError);
-    // By the path of its file, and by the name which it has once it runs.
-    expect([...texts]).toStrictEqual(
-      [['(a.b)', '\n nope'], ['project:a.b', '\n nope']]);
+    expect([...texts]).toStrictEqual([['(a.b)', '\n nope']]);
+  });
+
+  test('gives the host the texts by name, of what is to run, once it is loaded', () => {
+    const texts   = new Map();
+    const project = projectOf({
+      'a':   'export module b',
+      'a.b': 'export const x = 1'
+    });
+
+    new ProgramModules(new Vat(ImportSources.CORE),
+      FlanParser.parseProgram(
+        'export module a; import { x } from project:a.b; x'), project, texts);
+    expect([...texts]).toStrictEqual([['project:a.b', 'export const x = 1']]);
+  });
+
+  test('shows the path of a module with escapes, in an error of its AST', () => {
+    const project = {
+      find: () => ({
+        isDirectory: false,
+        path:        'a\nb',
+        read:        () => ({ text: '1', form: 'flanAst' })
+      })
+    };
+
+    expect(() => load('import { x } from module:a; x', project))
+      .toThrow('a\\u{a}b: At the root: Expected a Flan AST node; ');
   });
 
   test('has one of its own of each module', () => {

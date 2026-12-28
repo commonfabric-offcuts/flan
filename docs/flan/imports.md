@@ -478,7 +478,10 @@ made:
   no module.
 
 So nothing which a program can see of itself depends on where the project is, on
-how `flan` was given it, or on which suffixes its files have.
+how `flan` was given it, or on which suffixes its files have, but for
+[`argv`](./grant.md#args-argv-and-env), which has the project's path as it was
+given. The AST which `flan --debug-ast` writes has the path of the project file,
+as nothing runs.
 
 ### Exporting a module
 

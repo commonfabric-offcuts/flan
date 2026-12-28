@@ -230,9 +230,7 @@ went away.`;
    *   not have it.
    * @param {string} sourcePath The program's path, as its spans name it.
    * @param {ReadonlyMap<string, string>} [moduleTexts] The texts of the
-   *   program's modules, by each path which their spans have, and that of a
-   *   project's program, by the one which its spans have as it runs; none by
-   *   default.
+   *   program's modules, by the path which their spans have; none by default.
    * @returns {never} Never returns.
    * @throws {Exit} Always.
    */
@@ -521,12 +519,8 @@ went away.`;
     // the source it was parsed from, which this run does not have. Its
     // locations are then the spans' own (`<path>@<start>+<length>`), the
     // path inherited from the root's span, if it has one.
-    // Those in the AST of a project's program have the path of the project file
-    // instead, until it runs, whatever is in the spans.
-    const isProject  = (notInProject === null);
     const sourceText = isAst ? null : text;
-    const sourcePath =
-      (isAst && !isProject) ? (program.span?.path ?? name) : name;
+    let   sourcePath = isAst ? (program.span?.path ?? name) : name;
 
     if (debugAst) {
       const printer = FlanRunner.#astPrinterFor(tty, io, queryBackground);
@@ -550,15 +544,11 @@ went away.`;
     /** @type {Map<string, string>} */
     const moduleTexts = new Map();
 
-    if (isProject) {
-      // The name which its locations have as it runs.
-      const runPath = ProgramModules.pathOf(Project.FILE_MODULE_NAME);
+    const isProject = (notInProject === null);
 
-      if (sourceText !== null) {
-        moduleTexts.set(runPath, sourceText);
-      } else {
-        program = FlanAst.withOnePath(program, name);
-      }
+    if (isProject && isAst) {
+      // Whatever is in the spans, it is this file which is loaded.
+      program = FlanAst.withOnePath(program, name);
     }
 
     try {
@@ -581,13 +571,21 @@ went away.`;
       // located in the program, as an unbound variable is. The program of a
       // project may have modules of its own, each of which is loaded before
       // anything is evaluated.
-      const value = (evaluate || isStdin)
-        ? vat.prepareProgram(program)
-          .evaluateElseNull(vat.environmentFor(program))
+      const loaded = (evaluate || isStdin)
+        ? null
         : new ProgramModules(vat, program,
           isProject ? new ProjectFiles(io, name, program.project) : null,
-          moduleTexts)
-          .evaluateElseNull();
+          moduleTexts);
+
+      if (isProject) {
+        // Nothing has the path of the file from here on.
+        sourcePath = ProgramModules.pathOf(Project.FILE_MODULE_NAME);
+      }
+
+      const value = (loaded === null)
+        ? vat.prepareProgram(program)
+          .evaluateElseNull(vat.environmentFor(program))
+        : loaded.evaluateElseNull();
 
       // With `--eval`, the program's value, if it produces one, is printed to
       // `stdout` as the program's own `core.dataFormats.debug.write(stdout,

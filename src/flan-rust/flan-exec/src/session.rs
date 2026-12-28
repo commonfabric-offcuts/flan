@@ -309,6 +309,9 @@ pub struct Session {
     /// The sources of the program's modules, and of a project's program as it
     /// runs, by path, kept to locate errors in.
     module_sources: HashMap<String, Rc<SourceEntry>>,
+    /// The path which the spans of a project's program have as it runs, once
+    /// it's loaded. The one which the host has for it is that of its file.
+    run_path: Option<String>,
 }
 
 /// A name which a program uses and nothing binds.
@@ -536,6 +539,7 @@ impl Session {
             interrupt_source: None,
             project_host: None,
             module_sources: HashMap::new(),
+            run_path: None,
         }
     }
 
@@ -1050,6 +1054,7 @@ impl Session {
         current_text: Option<&str>,
         default_path: Option<&str>,
     ) -> String {
+        let default_path = self.run_path.as_deref().or(default_path);
         if let Some(span_path) = err.span().and_then(|s| s.path.as_deref()) {
             if Some(span_path) == default_path && current_text.is_some() {
                 return flan_fval1::format_runtime_error(err, current_text, default_path);
@@ -1074,6 +1079,7 @@ impl Session {
         current_text: Option<&str>,
         default_path: Option<&str>,
     ) -> String {
+        let default_path = self.run_path.as_deref().or(default_path);
         match err {
             EvalError::Runtime(re) | EvalError::Parse(ParseError::Runtime(re)) => {
                 self.format_runtime_error(re, current_text, default_path)
@@ -1401,11 +1407,13 @@ impl Session {
         }
 
         // Everything has been found and checked, so evaluation may begin.
+        // Nothing has the path of the project file from here on.
+        self.run_path = modules.run_path();
         self.evaluate_program_modules(&modules)?;
         let resolved_imports = self.bound_imports(&imports);
 
         let mut source_entry = self.sources.record(effective_path, source, is_repl);
-        if let Some(run_path) = modules.run_path() {
+        if let Some(run_path) = self.run_path.clone() {
             source_entry = self.name_to_run(program, &run_path, &source_entry);
         }
         let compile_env = CompileEnv {

@@ -442,3 +442,19 @@ stderr:
 unboundMain/unbound.fval1@17+7: Unbound variable: `nothing`.
 --
 exit 1
+
+#
+# The path of a file is written with escapes for what isn't graphic, in an error
+# of its AST as in any other.
+#
+
+$ mkdir $'two\nlines' && cd $'two\nlines' \
+  && echo '1' > bad.fval1 \
+  && (echo 'project { suffixes: { ".fval1": @flanAst } }' \
+    && echo 'import { x } from module:bad' && echo 'x') > project.flan \
+  && cd .. && flan $'two\nlines'
+--
+stderr:
+two\u{a}lines/bad.fval1: At the root: Expected a Flan AST node; got a value of class `Int`.
+--
+exit 1

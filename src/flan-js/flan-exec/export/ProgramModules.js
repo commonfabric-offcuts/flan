@@ -136,8 +136,9 @@ export class ProgramModules {
   #exported = new Map();
 
   /**
-   * @type {Map<string, string>} The texts of the modules read so far, by both
-   * of the paths which their spans have.
+   * @type {Map<string, string>} The texts of the modules, by the path which
+   * their spans have: that of the file of each as they are loaded, and then the
+   * whole name.
    */
   #texts;
 
@@ -153,10 +154,11 @@ export class ProgramModules {
    * @param {?ModuleTexts} sources Where the modules of the program's project
    *   come from, or `null` if it is no project's, in which case an import from
    *   a module is an error.
-   * @param {Map<string, string>} [texts] Where to put the text of each module
-   *   which is read, for the host to locate an error in: by the path of its
-   *   file, for an error of the loading, and by its whole name, with its
-   *   scheme, for one as the program runs.
+   * @param {Map<string, string>} [texts] Where to put the text of each module,
+   *   for the host to locate an error in. For an error of the loading, that is
+   *   by the path of the module's file. Once this is constructed, it is by the
+   *   whole name of each module which is to run, with its scheme, and by no
+   *   other path.
    * @throws {FlanRuntimeError} Thrown if something is not there which the
    *   program or a module imports, or a module names a variable which nothing
    *   binds.
@@ -175,6 +177,7 @@ export class ProgramModules {
     this.#sources = sources;
     this.#texts   = texts;
     this.#main    = this.#load();
+    this.#nameTexts();
     Object.freeze(this);
   }
 
@@ -569,6 +572,26 @@ export class ProgramModules {
   }
 
   /**
+   * Puts the text of each module which is loaded under its whole name, and
+   * leaves none under the path of a file. What runs may have a text of its own
+   * whose path is the same as that, and which is not to be taken for the file.
+   */
+  #nameTexts() {
+    for (const [name, { path }] of this.#found) {
+      const text = (path === null) ? undefined : this.#texts.get(path);
+
+      if (text !== undefined) {
+        this.#texts.delete(/** @type {string} */ (path));
+
+        // One which was only on the way to another does not run.
+        if (this.#modules.has(name)) {
+          this.#texts.set(ProgramModules.pathOf(name), text);
+        }
+      }
+    }
+  }
+
+  /**
    * Prepares a program or a module to evaluate, by the name which its locations
    * then have.
    *
@@ -624,7 +647,6 @@ export class ProgramModules {
       program = ProgramModules.#moduleOfAst(text, path);
     } else {
       this.#texts.set(path, text);
-      this.#texts.set(ProgramModules.pathOf(name), text);
       program = FlanParser.parseModule(text, path);
     }
 

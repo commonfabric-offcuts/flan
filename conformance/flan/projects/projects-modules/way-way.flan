@@ -1,0 +1,3 @@
+export module end
+
+unused const text = "A module which is only on the way to another."
