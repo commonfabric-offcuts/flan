@@ -111,6 +111,26 @@ describe('imports in a program as `flan` runs one', () => {
   });
 });
 
+describe('an unused import', () => {
+  test.each`
+    text                                         | where
+    ${'import { a } from cap:'}                  | ${'1:10: Unused import `a`'}
+    ${'import {\n  a,\n  b\n} from cap:\na'}      | ${'3:3: Unused import `b`'}
+    ${'import { a: b } from cap:'}               | ${'1:13: Unused import `b`'}
+    ${'import { "a": b } from cap:'}             | ${'1:15: Unused import `b`'}
+    ${'import { a: b, b: a } from cap:\nb'}      | ${'1:19: Unused import `a`'}
+    ${'import { import: a } from cap:'}          | ${'1:18: Unused import `a`'}
+    ${'import { a, #ident("b, c") } from cap:\na'} | ${'1:13: Unused import `#ident("b, c")`'}
+    ${'import { /* 😀 */ a } from cap:'}         | ${'1:18: Unused import `a`'}
+    ${'import { a } from cap:; import { b } from cap:\na'} | ${'1:34: Unused import `b`'}
+    ${'import ns from cap:'}                     | ${'1:8: Unused import `ns`'}
+    ${'import /* a */ ns from cap:'}             | ${'1:16: Unused import `ns`'}
+    ${'import #ident("a b") from cap:'}          | ${'1:8: Unused import `#ident("a b")`'}
+  `('throws at the name, for `$text`', ({ text, where }) => {
+    expect(() => FlanParser.parseProgram(text)).toThrow(where);
+  });
+});
+
 describe('imports in a top-level program', () => {
   test('parses them onto the program, around its function', () => {
     const program = FlanParser.parseTopLevelProgram(
@@ -159,7 +179,7 @@ describe('imports in a top-level program', () => {
 
   test('throws for a program of only imports, which are unused', () => {
     expect(() => FlanParser.parseTopLevelProgram('import { a } from cap:'))
-      .toThrow('1:1: Unused import `a`');
+      .toThrow('1:10: Unused import `a`');
   });
 });
 
@@ -231,7 +251,7 @@ describe('namespace imports', () => {
 
   test('throws for a namespace which no reference names', () => {
     expect(() => importsOf('import ns from core:tty\n=> 1'))
-      .toThrow('1:1: Unused import `ns`: use it, or remove it.');
+      .toThrow('1:8: Unused import `ns`: use it, or remove it.');
   });
 
   test('lets a nearer declaration of the name hide the namespace', () => {

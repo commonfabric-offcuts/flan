@@ -49,14 +49,54 @@ exit 1
 $ flan --eval 'import { json } from core:dataFormats; => 1'
 --
 stderr:
-(program):1:1: Unused import `json`: use it, or remove it.
+(program):1:10: Unused import `json`: use it, or remove it.
 --
 exit 1
 
 $ flan --eval 'import fmts from core:dataFormats; => 1'
 --
 stderr:
-(program):1:1: Unused import `fmts`: use it, or remove it.
+(program):1:8: Unused import `fmts`: use it, or remove it.
+--
+exit 1
+
+#
+# The error for an import is located at the name, wherever it is in the
+# import, and not at a key which has the same text.
+#
+
+$ flan unusedImport.flan
+--
+stderr:
+unusedImport.flan:3:3: Unused import `locationOf`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'import { json: a, a: json } from core:dataFormats; => a'
+--
+stderr:
+(program):1:22: Unused import `json`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'import { json, "c, d": #ident("e f") } from core:dataFormats; => json'
+--
+stderr:
+(program):1:24: Unused import `#ident("e f")`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'import { json, /* b, */ a: b } from core:dataFormats; => json'
+--
+stderr:
+(program):1:28: Unused import `b`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'import { json } from core:dataFormats; import c from core:tty; => json'
+--
+stderr:
+(program):1:47: Unused import `c`: use it, or remove it.
 --
 exit 1
 

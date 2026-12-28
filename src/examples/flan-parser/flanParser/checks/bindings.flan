@@ -83,6 +83,7 @@ class Binding {
   const what     :: String
   const isMarked :: Boolean
   const ?start
+  const ?index
   let isUsed = false
 
   ---
@@ -91,8 +92,9 @@ class Binding {
     * what: What kind of thing it is of, as a message says it.
     * isMarked: Whether it is marked `unused`.
     * start: Where it is declared.
+    * index: For an import's, its index in the import.
   ---
-  constructor(name, what, isMarked, ?start) {}
+  constructor(name, what, isMarked, ?start, :?index) {}
 
   ---
   Gives what kind of thing it is of.
@@ -108,8 +110,12 @@ class Binding {
 
   ---
   Stops if it is not used, or if it is and is marked otherwise.
+
+  * args:
+    * nameAfter: A function which gives where the name is which is declared by
+      what starts at a position, given the name's index if that is an import.
   ---
-  public check() :: void {
+  public check(nameAfter :: Function) :: void {
     if (isUsed != isMarked) {
       return
     }
@@ -121,7 +127,7 @@ class Binding {
       (isMarked
         ? markedMessage(name)
         : `Unused ${what} $`${shown}$`: use it, or ${way}.`),
-      ?start)
+      ?(index? ? nameAfter(start, index) : start))
   }
 }
 
@@ -141,8 +147,10 @@ not.
 
 * args:
   * program: The program's node.
+  * nameAfter: A function which gives where the name is which is declared by
+    what starts at a position, given the name's index if that is an import.
 ---
-export fn checkBindings(program :: Pickle) :: void {
+export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
   // In the order of the text, so that the first one with a problem is the one
   // which is reported.
   const bindings = new ListBuilder()
@@ -384,7 +392,8 @@ export fn checkBindings(program :: Pickle) :: void {
       const ?start     = startOf(node)
 
       if (namespace?) {
-        const binding = new Binding(namespace, "import", false, ?start)
+        const binding = new Binding(
+          namespace, "import", false, ?start, index: 0)
 
         if (names.length != 0) {
           binding.use()
@@ -394,9 +403,10 @@ export fn checkBindings(program :: Pickle) :: void {
         scope = { ...scope, (namespace): binding }
       }
 
-      names.forEach(fn (-, both) {
+      names.forEach(fn (i, both) {
         const name    = both[@name]
-        const binding = new Binding(name, "import", false, ?start)
+        const binding = new Binding(
+          name, "import", false, ?start, index: i)
 
         if (!namespace?) {
           bindings.add(binding)
@@ -466,5 +476,5 @@ export fn checkBindings(program :: Pickle) :: void {
     return partsOf(item)
   })
 
-  bindings.build().forEach(fn (-, binding) { binding.check() })
+  bindings.build().forEach(fn (-, binding) { binding.check(nameAfter) })
 }

@@ -101,6 +101,9 @@ pub struct CoreCheckProblem {
     /// should be located at the declared name token inside it, mirroring JS
     /// `LanguageParser.locationOfDeclaredName()`.
     pub is_of_name: bool,
+    /// When `is_of_name`, which of the names that the declaration declares it
+    /// is: the index of an import's binding, or `0` for anything else.
+    pub name_index: usize,
     /// Pointer identity of the offending node for AST-path lookup on error.
     pub(crate) target: Option<NodePtr>,
 }
@@ -160,6 +163,7 @@ pub fn check_core_syntax(
                     length: None,
                 }),
                 is_of_name: false,
+                name_index: 0,
                 target: None,
             });
         }
@@ -225,7 +229,7 @@ fn problem_to_parse_error(
 ) -> ParseError {
     let mut offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
     if problem.is_of_name && !source.is_empty() {
-        offset = declared_name_offset(source, offset);
+        offset = declared_name_offset(source, offset, problem.name_index);
     }
     let pos = position_of(source, offset);
     let loc = SyntaxLocation {
@@ -238,14 +242,17 @@ fn problem_to_parse_error(
 
 /// Finds the code-point offset of the declared name inside a declaration
 /// starting at code-point offset `start_cp` in `source`, mirroring JS
-/// `LanguageParser.#nextDeclaredNamePosition()`.
+/// `LanguageParser.#nextDeclaredNamePosition()` and
+/// `#nextImportedNamePosition()`. For an import, `name_index` is the index of
+/// the binding whose name it is.
 #[cold]
-fn declared_name_offset(source: &str, start_cp: usize) -> usize {
+fn declared_name_offset(source: &str, start_cp: usize, name_index: usize) -> usize {
     let Some((byte_start, _)) = source.char_indices().nth(start_cp) else {
         return start_cp;
     };
     let slice = &source[byte_start..];
     let mut lexer = StatementLexer::new(slice, None);
+    let mut names_left = name_index;
     loop {
         let Ok(tok) = lexer.next_token() else {
             return start_cp;
@@ -265,11 +272,17 @@ fn declared_name_offset(source: &str, start_cp: usize) -> usize {
                 | "fn"
                 | "final"
                 | "class"
+                | "import"
                 | "?"
                 | "..."
                 | ":"
+                | "{"
+                | ","
         );
-        if !is_decl_start && !lexer.peek_token().is_punct(":") {
+        if tok.is_punct(",") {
+            names_left = names_left.saturating_sub(1);
+        }
+        if names_left == 0 && !is_decl_start && !lexer.peek_token().is_punct(":") {
             return start_cp + slice[..tok.pos].chars().count();
         }
     }
@@ -290,6 +303,7 @@ fn make_problem(
         message: message.into(),
         span: span.cloned(),
         is_of_name: false,
+        name_index: 0,
         target,
     }
 }
@@ -2450,15 +2464,27 @@ fn check_core_unused_bindings_impl(
         }
     }
 
-    for b in &tracked {
+    for (i, b) in tracked.iter().enumerate() {
         if !b.marked_unused && !b.used {
             let shown = reference_text_of(&b.name);
-            let msg = if b.what == "import" {
-                format!("Unused import `{shown}`: use it, or remove it.")
-            } else {
-                format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what)
-            };
-            return Err(make_problem(msg, b.span.as_ref(), Some(b.target)));
+            if b.what == "import" {
+                // The names of one import are tracked in their order.
+                let earlier = tracked[..i].iter().filter(|o| o.target == b.target);
+                return Err(CoreCheckProblem {
+                    is_of_name: true,
+                    name_index: earlier.count(),
+                    ..make_problem(
+                        format!("Unused import `{shown}`: use it, or remove it."),
+                        b.span.as_ref(),
+                        Some(b.target),
+                    )
+                });
+            }
+            return Err(make_problem(
+                format!("Unused {} `{shown}`: use it, or mark it `unused`.", b.what),
+                b.span.as_ref(),
+                Some(b.target),
+            ));
         }
         if b.marked_unused && b.used {
             return Err(make_problem(
@@ -3143,6 +3169,39 @@ mod tests {
             err.to_string(),
             "t:1:1: Unused variable `a`: use it, or mark it `unused`."
         );
+
+        // An unused import is located at its name, not at a key or an earlier name.
+        for (src, expected) in [
+            (
+                "import {\n  json,\n  jsonc\n} from core:dataFormats\n=> json",
+                "t:3:3: Unused import `jsonc`: use it, or remove it.",
+            ),
+            (
+                "import { a: b, b: a } from core:x; => b",
+                "t:1:19: Unused import `a`: use it, or remove it.",
+            ),
+            (
+                "import { a, \"c, d\": #ident(\"e f\") } from core:x; => a",
+                "t:1:21: Unused import `#ident(\"e f\")`: use it, or remove it.",
+            ),
+            (
+                "import ns from core:x; => 1",
+                "t:1:8: Unused import `ns`: use it, or remove it.",
+            ),
+        ] {
+            let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+            let err = check_program(
+                &p,
+                src,
+                Some("t"),
+                ParseMode::Eval,
+                &prelude,
+                &grants,
+                &empty,
+            )
+            .unwrap_err();
+            assert_eq!(err.to_string(), expected);
+        }
 
         let src = "unused const a = 1; => a";
         let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
