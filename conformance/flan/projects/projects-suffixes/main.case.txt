@@ -383,7 +383,7 @@ exit 1
 $ bash tree.txt withProjectMain withProjectMain.flan && flan withProjectMain
 --
 stderr:
-withProjectMain/withProject.fval1: At `project`: Cannot declare a project in a module: a module is part of the project which it is loaded in.
+withProjectMain/withProject.fval1: At `project`: Cannot declare a project in a module: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 

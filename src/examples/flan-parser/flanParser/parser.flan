@@ -133,8 +133,8 @@ const PROJECT_REFUSALS = {
     program in a `project.flan` or a `project.fval1` can declare one.
     -""",
   module:     """
-    Cannot declare a project in a module: a module is part of the project \
-    which it is loaded in.
+    Cannot declare a project in a module: only the program in a `project.flan` \
+    or a `project.fval1` can declare one.
     -""",
   topLevel:   """
     Cannot declare a project in a top-level program: only the program in a \

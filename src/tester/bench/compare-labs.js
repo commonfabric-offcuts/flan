@@ -151,7 +151,7 @@ function labsCommitOf(labsDir) {
 
   if (status !== '') {
     console.error('Not timing a `labs` checkout with uncommitted changes '
-      + `(what is timed would be no commit): ${labsDir}`);
+      + `(what is timed would not be a commit): ${labsDir}`);
     return null;
   }
 
