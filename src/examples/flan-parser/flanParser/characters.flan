@@ -1,40 +1,27 @@
 ---
 The characters which more than one part of the parser looks for, each set of
-them the keys of a record, and the test of a text against one.
+them a string, and what makes such a set and tests a text against one.
 ---
 
 ---
-The letters and `_`, which begin an identifier, as the keys of a record.
+The letters and `_`, which begin an identifier.
 ---
-export const LETTERS = intrinsics.record(
-  ...[].concat(
-    ...[..."_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(
-      fn (-, c) => [c as Symbol, true])
-  )
-)
+export const LETTERS = "_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 ---
-The decimal digits, as the keys of a record.
+The decimal digits.
 ---
-export const DIGITS = {
-  "0": true, "1": true, "2": true, "3": true, "4": true,
-  "5": true, "6": true, "7": true, "8": true, "9": true
-}
+export const DIGITS = "0123456789"
 
 ---
-The characters which go on with a word, as the keys of a record.
+The characters which go on with a word.
 ---
-export const WORD_CHARS = { ...LETTERS, ...DIGITS }
+export const WORD_CHARS = `${LETTERS}${DIGITS}`
 
 ---
-The characters of which a line's indentation is made, as the keys of a record.
+The characters of which a line's indentation is made.
 ---
-export const BLANKS = { "\t": true, " ": true }
-
----
-The space, by itself, likewise.
----
-export const SPACE = { " ": true }
+export const BLANKS = " \t"
 
 ---
 What stands for the character at the end of a text. A text may have one of its
@@ -43,17 +30,35 @@ own, so where that matters, it is the position which tells.
 export const END_CHAR = #char(0)
 
 ---
+Makes the set of the characters from one through another.
+
+* args:
+  * first: The first of them.
+  * last: The last.
+* returns: The characters, in order.
+---
+export fn charsFrom(first :: Char, last :: Char) :: String {
+  let chars = ""
+
+  while (chars.length <= (last - first)) {
+    chars = chars.append(first + chars.length)
+  }
+
+  return chars
+}
+
+---
 Tells whether each character of some text is one of some.
 
 * args:
   * text: The text.
-  * set: The characters, as the keys of a record.
+  * set: The characters.
 * returns: Whether each is.
 ---
-export fn isAllOf(text :: String, set :: Record) :: Boolean {
+export fn isAllOf(text :: String, set :: String) :: Boolean {
   let i = 0
 
-  while ((i < text.length) && set[text[i] as Symbol]?) {
+  while ((i < text.length) && set.locate(text[i])?) {
     i += 1
   }
 
