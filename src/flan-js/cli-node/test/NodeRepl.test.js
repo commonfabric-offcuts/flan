@@ -1,4 +1,4 @@
-/* global TextEncoder */
+/* global TextEncoder, setTimeout */
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -174,9 +174,12 @@ function runFlanPty(args, steps, opts = {}) {
  * @param {Array<string>} inputs Raw terminal chunks to write in sequence.
  * @param {{ onEval?: (entry: string) => { exitStatus: ?number,
  *   wrotePartialLine: boolean }, takeTerminalInput?: () => Uint8Array,
- *   keepInputOpen?: boolean }} [opts] Optional custom evaluator; the
- *   `takeTerminalInput` option of `NodeRepl.run()`; and whether to leave the
- *   input open after the chunks, for a session which an entry ends.
+ *   keepInputOpen?: boolean, onOutput?: (output: string,
+ *   write: (chunk: string) => void) => void }} [opts] Optional custom
+ *   evaluator; the `takeTerminalInput` option of `NodeRepl.run()`; whether to
+ *   leave the input open after the chunks, for a session which an entry ends;
+ *   and what to call each time there is more output, with all of it so far, and
+ *   a function which writes a further chunk.
  * @returns {Promise<{ status: number, entries: Array<string>,
  *   output: string }>} The session outcome.
  */
@@ -189,7 +192,10 @@ async function driveRepl(inputs, opts = {}) {
   input.setRawMode = () => { /* Synthetic TTY. */ };
   output.isTTY     = true;
   output.columns   = 80;
-  output.on('data', (chunk) => { out += chunk.toString('utf-8'); });
+  output.on('data', (chunk) => {
+    out += chunk.toString('utf-8');
+    opts.onOutput?.(out, (typed) => { input.write(typed); });
+  });
 
   /** @type {Array<string>} */
   const entries = [];
@@ -338,6 +344,27 @@ describe('NodeRepl (in-process)', () => {
       expect(result.status).toBe(status);
       expect(result.entries).toEqual(entries);
     }
+  });
+
+  test('reads a key as itself after an Escape which ended a reply that stopped', async () => {
+    let isTyped = false;
+
+    const result = await driveRepl(['\x1b]11;x\x1b'], {
+      keepInputOpen: true,
+      onOutput:      (output, write) => {
+        // The start of the reply is read as typed once the session gives up on
+        // the rest. It then waits 25 msec for the rest of what the Escape may
+        // start. Timers run in the order in which they are due, however late
+        // they are, so this one is after that. An `Opt-B` would go back a word.
+        if (!isTyped && output.includes(']11;x')) {
+          isTyped = true;
+          setTimeout(() => write('b\r\x04'), 100);
+        }
+      }
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.entries).toEqual([']11;xb']);
   });
 
   test('propagates `exitStatus` from `session.evaluate()`', async () => {
