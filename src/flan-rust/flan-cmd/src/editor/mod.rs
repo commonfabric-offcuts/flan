@@ -13,12 +13,21 @@ mod line_entry;
 mod line_reader;
 mod view;
 
+use std::time::Duration;
+
 use buffer::EntryBuffer;
 pub use history::{EntryHistory, js_trim};
 pub use key_reader::{KeyEvent, KeyReader, Utf8StreamDecoder};
 pub use line_entry::LineEntry;
 pub use line_reader::LineReader;
 pub use view::{EntryView, ScreenSize};
+
+/// How long to wait for the rest of what may be the start of an escape sequence.
+const ESC_TIMEOUT: Duration = Duration::from_millis(25);
+
+/// How long to wait for the rest of what is surely the start of a reply of the
+/// terminal's.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Session-level action requested by a non-edit key.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -160,11 +169,18 @@ pub enum InputReader {
 }
 
 impl InputReader {
-    pub fn is_waiting(&self) -> bool {
-        match self {
-            Self::Raw(r) => r.is_waiting(),
-            Self::Line(r) => r.is_waiting(),
-        }
+    /// How long after what was read last to call [`Self::flush`], if nothing more is
+    /// read. It's `None` if there is no need to.
+    pub fn flush_timeout(&self) -> Option<Duration> {
+        let (is_waiting, is_replying) = match self {
+            Self::Raw(r) => (r.is_waiting(), r.is_replying()),
+            Self::Line(r) => (r.is_waiting(), r.is_replying()),
+        };
+        is_waiting.then_some(if is_replying {
+            REPLY_TIMEOUT
+        } else {
+            ESC_TIMEOUT
+        })
     }
 
     pub fn read(&mut self, text: &str) -> Vec<KeyEvent> {
@@ -235,8 +251,8 @@ impl SessionEntry {
 mod tests {
     use super::history::{MAX_BYTES, MAX_COUNT};
     use super::{
-        EntryEditor, EntryHistory, KeyAction, KeyEvent, KeyReader, LineEntry, LineReader,
-        ScreenSize, Utf8StreamDecoder,
+        ESC_TIMEOUT, EntryEditor, EntryHistory, InputReader, KeyAction, KeyEvent, KeyReader,
+        LineEntry, LineReader, REPLY_TIMEOUT, ScreenSize, Utf8StreamDecoder,
     };
 
     /// Rust port of `src/flan-js/session-editor/test/TestScreen.js` verifying
@@ -756,6 +772,34 @@ mod tests {
                     flushed_texts.iter().map(|s| (*s).to_string()).collect();
                 assert_eq!(flushed, expected, "input={input:?}");
                 assert!(!reader.is_waiting());
+            }
+        }
+    }
+
+    #[test]
+    fn waits_long_only_for_the_rest_of_what_is_surely_a_reply() {
+        let raw = || InputReader::Raw(KeyReader::new());
+        let line = || InputReader::Line(LineReader::new());
+        let short = Some(ESC_TIMEOUT);
+        let long = Some(REPLY_TIMEOUT);
+        for (input, of_raw, of_line) in [
+            ("a", None, None),
+            ("\x1b", short, short),
+            ("\x1b[", short, short),
+            ("\x1bO", short, None),
+            ("\x1b[20", None, None),
+            ("\x1b]11", short, short),
+            ("\x1b]11;", long, long),
+            ("\x1b]11;rgb", long, long),
+            ("\x1b]11;rgb:f/f/f\x1b", long, long),
+            ("\x1b[?", long, long),
+            ("\x1b[?62;1", long, long),
+            ("\x1b[?62;1c", None, None),
+            ("1\x1b[?62;1", long, long),
+        ] {
+            for (mut reader, expected) in [(raw(), of_raw), (line(), of_line)] {
+                reader.read(input);
+                assert_eq!(reader.flush_timeout(), expected, "input={input:?}");
             }
         }
     }

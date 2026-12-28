@@ -18,7 +18,7 @@ use std::io::{self, Read};
 use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::Instant;
 
 use flan::ast::NotInProject;
 use flan::ast::core_ast::core_program_to_value;
@@ -679,10 +679,6 @@ fn write_session_error(
     }
 }
 
-/// How long to wait for the rest of a partial escape sequence or late reply
-/// before flushing it as typed input.
-const ESC_FLUSH_TIMEOUT: Duration = Duration::from_millis(25);
-
 #[derive(Clone, Copy)]
 struct SessionMode {
     interactive_prompts: bool,
@@ -702,6 +698,8 @@ struct SessionDriver<'a> {
     mode: SessionMode,
     raw_guard: Option<terminal::RawModeGuard>,
     reader: InputReader,
+    /// When to take what `reader` holds as typed, if nothing more is read.
+    flush_at: Option<Instant>,
     entry: SessionEntry,
     decoder: Utf8StreamDecoder,
     pending_bytes: Vec<u8>,
@@ -941,6 +939,19 @@ impl<'a> SessionDriver<'a> {
         let decoded = self.decoder.write(bytes);
         let keys = self.reader.read(&decoded);
         self.on_keys(keys, take_pending);
+        self.set_flush_at();
+    }
+
+    /// Takes what `reader` holds as typed.
+    fn flush_reader<P: FnMut() -> Vec<u8>>(&mut self, take_pending: &mut P) {
+        let keys = self.reader.flush();
+        self.on_keys(keys, take_pending);
+        self.set_flush_at();
+    }
+
+    fn set_flush_at(&mut self) {
+        let timeout = self.reader.flush_timeout();
+        self.flush_at = timeout.map(|timeout| Instant::now() + timeout);
     }
 
     /// Handles bytes typed in raw mode while asking for the background color
@@ -1055,6 +1066,7 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
         mode,
         raw_guard,
         reader,
+        flush_at: None,
         entry,
         decoder: Utf8StreamDecoder::new(),
         pending_bytes: Vec::new(),
@@ -1083,15 +1095,11 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
         }
 
         if mode.timed_stdin {
-            let timeout = if driver.reader.is_waiting() {
-                Some(ESC_FLUSH_TIMEOUT)
-            } else {
-                None
-            };
+            let flush_at = driver.flush_at;
+            let timeout = flush_at.map(|at| at.saturating_duration_since(Instant::now()));
             match terminal::wait_prompt_event(timeout, mode.can_edit) {
                 terminal::WaitPromptEvent::Timeout => {
-                    let flushed = driver.reader.flush();
-                    driver.on_keys(flushed, &mut take_pending);
+                    driver.flush_reader(&mut take_pending);
                     continue;
                 }
                 terminal::WaitPromptEvent::Resize => {
@@ -1121,8 +1129,7 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
                     driver.on_keys(keys, &mut take_pending);
                 }
                 if driver.exit_code.is_none() {
-                    let flushed = driver.reader.flush();
-                    driver.on_keys(flushed, &mut take_pending);
+                    driver.flush_reader(&mut take_pending);
                 }
                 if driver.exit_code.is_none() && !driver.entry.is_empty() {
                     driver.evaluate_entry(&mut take_pending);
