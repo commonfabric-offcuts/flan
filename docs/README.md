@@ -158,6 +158,7 @@ manual. They are in [`development`](./development/README.md).
   * [Sub-namespaces of `core:`](./future-directions/sub-namespaces-of-core.md)
   * [Sharing `core:` modules across
     vats](./future-directions/sharing-core-modules.md)
+  * [Data files as modules](./future-directions/data-files-as-modules.md)
   * [Void contagion](./future-directions/void-contagion.md)
   * [Stack traces and vats](./future-directions/stack-traces-and-vats.md)
   * [Eliding large things](./future-directions/eliding-large-things.md)
