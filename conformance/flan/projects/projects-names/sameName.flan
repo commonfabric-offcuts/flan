@@ -1,3 +1,3 @@
-import { value } from project:same.same
+import { value } from module:same.same
 
 debugger.inspectTo(value, stdout)

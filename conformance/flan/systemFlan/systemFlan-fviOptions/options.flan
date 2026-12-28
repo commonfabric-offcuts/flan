@@ -1,12 +1,12 @@
 import { fval1 } from core:dataFormats
 
-const module = fviOptions()
+const commandLine = fviOptions()
 
 // Prints what is different from the options of an empty command line.
-const empty = module[@optionsOf]([])
+const empty = commandLine[@optionsOf]([])
 
 fn show(...args) :: void {
-  const options = module[@optionsOf](args)
+  const options = commandLine[@optionsOf](args)
   const changed = options.filter(fn (key, value) => (
     !empty[key]? || (value :!=: empty[key])))
 

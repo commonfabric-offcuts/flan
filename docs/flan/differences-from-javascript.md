@@ -898,8 +898,15 @@ file such as `package.json` is looked for, there or further up. A module which
 is a directory, `foo/`, has its text in `foo/foo.flan`, and not in an `index`
 file, so that a file's name shows which module it has. In a source, `this:` is
 much as `./` is in JavaScript, from the file of the importing module: `this:w`
-is `./w`, and `this:z.w` is `./z/w`. There is nothing like `../`. A module
-further up is named from the project's directory, as in `project:a.b`.
+is `./w`, and `this:z.w` is `./z/w`. There is nothing like `../`. A file
+imports from further up in its own module by `module:`, and anything else by its
+public name from the project's directory, as in `project:a.b`.
+
+A module can be private to the one whose directory it is in, or to the project.
+It is so by default, and is public only by an [`export
+module`](./imports.md#exporting-a-module) there. The `exports` of a
+`package.json` do as much for a package, whose own files can still import any
+other.
 
 Why: every import is known before anything runs, written where a reader
 sees it, with no hoisting. A name which is not a path means the same wherever a

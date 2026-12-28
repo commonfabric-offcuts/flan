@@ -1946,6 +1946,7 @@ mod tests {
         let make_anon_ref_prog = || CoreProgram {
             project: None,
             imports: Vec::new(),
+            module_exports: Vec::new(),
             body: Box::new(CoreExpr::var_ref(FlanStringAtom::from("(anonymous)"), None)),
             exports: Vec::new(),
             doc: None,
@@ -1965,6 +1966,7 @@ mod tests {
             let call_init = CoreProgram {
                 project: None,
                 imports: Vec::new(),
+                module_exports: Vec::new(),
                 body: Box::new(flan_ast::core_ast::CoreExpr::call_of(
                     *plain_vat.program.body,
                     "op ()",

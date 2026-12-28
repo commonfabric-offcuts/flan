@@ -1,4 +1,4 @@
-import good from project:good
+import good from module:good
 
 stdout.printStr("Never printed.\n")
 [good.value, good.other]

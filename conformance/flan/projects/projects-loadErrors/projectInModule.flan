@@ -1,4 +1,4 @@
-import { value } from project:hasProject
+import { value } from module:hasProject
 
 stdout.printStr("Never printed.\n")
 value

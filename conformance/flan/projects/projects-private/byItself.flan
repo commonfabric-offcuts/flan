@@ -1,0 +1,4 @@
+import { x } from module:selfish
+
+stdout.printStr("Never printed.\n")
+x

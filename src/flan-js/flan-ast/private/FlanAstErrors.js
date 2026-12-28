@@ -51,6 +51,18 @@ export class FlanAstErrors {
   }
 
   /**
+   * A module which a `Program`'s `moduleExports` have twice.
+   *
+   * @param {string} path Where: the second.
+   * @param {string} name The module's name.
+   * @returns {FlanAstError} The error.
+   */
+  static moduleExportTwice(path, name) {
+    return FlanAstErrors.#error(
+      path, `Cannot export the module \`${name}\` twice.`);
+  }
+
+  /**
    * A `Program` with `exports`, a module's, whose body has a result at its
    * top level: a module gives what it exports.
    *

@@ -1,6 +1,6 @@
 project { suffixes: { ".flan": @flanCode, ".fval1": @flanAst } }
 
-import { v } from project:withUnbound
+import { v } from module:withUnbound
 
 stdout.printStr("Never printed.\n")
 v

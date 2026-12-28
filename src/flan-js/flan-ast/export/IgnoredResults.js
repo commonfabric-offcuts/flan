@@ -496,6 +496,7 @@ export class IgnoredResults {
       case 'import':
       case 'intrinsics':
       case 'literal':
+      case 'moduleExport':
       case 'super':
       case 'varRef': {
         return null;

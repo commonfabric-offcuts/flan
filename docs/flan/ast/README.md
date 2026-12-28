@@ -112,6 +112,7 @@ The types, each on a page of its own:
 * [`LiteralAst`](./LiteralAst.md)
 * [`LoopAst`](./LoopAst.md)
 * [`MessageAst`](./MessageAst.md)
+* [`ModuleExportAst`](./ModuleExportAst.md)
 * [`OptionalGuardAst`](./OptionalGuardAst.md)
 * [`ProgramAst`](./ProgramAst.md)
 * [`StaticRefAst`](./StaticRefAst.md)

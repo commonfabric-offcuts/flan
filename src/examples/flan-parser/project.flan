@@ -32,11 +32,13 @@ It exits with the status `1` if there are any `different`, `accepted`, or
 `refused otherwise`.
 ---
 
+export module flanParser
+
 import { flanCode, string } from core:dataFormats
 import { messageOf } from core:errors
 import { oneOf } from core:guards
 import { parse: parseOptions } from core:options
-import { parse } from this:flanParser
+import { parse } from project:flanParser
 
 ---
 The description of the command line's options.

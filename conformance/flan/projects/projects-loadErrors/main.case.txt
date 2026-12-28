@@ -11,21 +11,21 @@
 $ flan undeclared.flan
 --
 stderr:
-undeclared.flan:1:1-34: Cannot import from `project:good`: only the program in a `project.flan` or a `project.fval1` has modules.
+undeclared.flan:1:1-33: Cannot import from `module:good`: only the program in a `project.flan` or a `project.fval1` has modules.
 --
 exit 1
 
 $ flan - < undeclared.flan
 --
 stderr:
-(stdin):1:1-34: Cannot import from `project:good`: no such source.
+(stdin):1:1-33: Cannot import from `module:good`: no such source.
 --
 exit 1
 
 $ flan --eval "$(cat undeclared.flan)"
 --
 stderr:
-(program):1:1-34: Cannot import from `project:good`: no such source.
+(program):1:1-33: Cannot import from `module:good`: no such source.
 --
 exit 1
 
@@ -37,7 +37,7 @@ exit 1
 $ bash tree.txt noModule noModule.flan && flan noModule
 --
 stderr:
-noModule/project.flan:1:1-37: Cannot import from `project:nowhere`: there is no `noModule/nowhere.flan` or directory `noModule/nowhere/`.
+noModule/project.flan:1:1-36: Cannot import from `module:nowhere` (`project:nowhere`): there is no `noModule/nowhere.flan` or directory `noModule/nowhere/`.
 --
 exit 1
 
@@ -55,7 +55,7 @@ exit 1
 $ bash tree.txt noModuleOfModule noModuleOfModule.flan && flan noModuleOfModule
 --
 stderr:
-project:importsNowhere:1:1-44: Cannot import from `project:nowhere`: there is no `noModuleOfModule/nowhere.flan` or directory `noModuleOfModule/nowhere/`.
+project:importsNowhere:1:1-43: Cannot import from `module:nowhere` (`project:nowhere`): there is no `noModuleOfModule/nowhere.flan` or directory `noModuleOfModule/nowhere/`.
 --
 exit 1
 
@@ -66,14 +66,14 @@ exit 1
 $ bash tree.txt noName noName.flan && flan noName
 --
 stderr:
-noName/project.flan:1:1-41: Cannot import `other` from `project:good`: it has no `other`.
+noName/project.flan:1:1-40: Cannot import `other` from `module:good`: it has no `other`.
 --
 exit 1
 
 $ bash tree.txt noNamespaceName noNamespaceName.flan && flan noNamespaceName
 --
 stderr:
-noNamespaceName/project.flan:4:14-23: Cannot import `good.other`: `project:good` has no `other`.
+noNamespaceName/project.flan:4:14-23: Cannot import `good.other`: `module:good` has no `other`.
 --
 exit 1
 
@@ -85,14 +85,14 @@ exit 1
 $ bash tree.txt cycle cycle.flan && flan cycle
 --
 stderr:
-project:cycleB:1:1-32: Cannot import from `project:cycleA`: that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
+project:cycleB:1:1-31: Cannot import from `module:cycleA` (`project:cycleA`): that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
 --
 exit 1
 
 $ bash tree.txt selfCycle selfCycle.flan && flan selfCycle
 --
 stderr:
-project:cycleOfOne:1:1-43: Cannot import from `project:cycleOfOne`: that makes a cycle of imports, in which `project:cycleOfOne` imports `project:cycleOfOne`.
+project:cycleOfOne:1:1-42: Cannot import from `module:cycleOfOne` (`project:cycleOfOne`): that makes a cycle of imports, in which `project:cycleOfOne` imports `project:cycleOfOne`.
 --
 exit 1
 
@@ -104,7 +104,7 @@ exit 1
 $ bash tree.txt intoCycle intoCycle.flan && flan intoCycle
 --
 stderr:
-project:cycleB:1:1-32: Cannot import from `project:cycleA`: that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
+project:cycleB:1:1-31: Cannot import from `module:cycleA` (`project:cycleA`): that makes a cycle of imports, in which `project:cycleA` imports `project:cycleB`, which imports `project:cycleA`.
 --
 exit 1
 
@@ -116,14 +116,14 @@ exit 1
 $ bash tree.txt itself itself.flan && flan itself
 --
 stderr:
-itself/project.flan:1:1-37: Cannot import from `project:project`: that is the project file, and not a module.
+itself/project.flan:1:1-36: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.
 --
 exit 1
 
 $ bash tree.txt itselfByModule itselfByModule.flan && flan itselfByModule
 --
 stderr:
-project:importsItself:1:1-37: Cannot import from `project:project`: that is the project file, and not a module.
+project:importsItself:1:1-36: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.
 --
 exit 1
 
@@ -198,7 +198,7 @@ exit 1
 $ bash tree.txt twoWrong twoWrong.flan && flan twoWrong
 --
 stderr:
-project:importsNowhere:1:1-44: Cannot import from `project:nowhere`: there is no `twoWrong/nowhere.flan` or directory `twoWrong/nowhere/`.
+project:importsNowhere:1:1-43: Cannot import from `module:nowhere` (`project:nowhere`): there is no `twoWrong/nowhere.flan` or directory `twoWrong/nowhere/`.
 --
 exit 1
 

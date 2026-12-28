@@ -318,6 +318,7 @@ export class AstWalk {
       case 'import':
       case 'intrinsics':
       case 'literal':
+      case 'moduleExport':
       case 'super':
       case 'varRef':
       case 'voidGuard': {

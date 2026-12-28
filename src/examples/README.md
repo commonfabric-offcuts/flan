@@ -18,9 +18,9 @@ of the project's Flan is.
     with that parser and with the built-in one, and compares the results.
   * `flanParser/`: The parser, as the module `project:flanParser`, whose own file
     is `flanParser/flanParser.flan`. It exports `parse()`, and its doc comment
-    lists the modules it is made of. Those are the rest of the directory:
-    `project:flanParser.tokenizer` and so on, and in `checks/`,
-    `project:flanParser.checks.bindings` and so on.
+    lists the modules it is made of. Those are the rest of the directory, and
+    are private to it: `tokenizer.flan` and so on, and in `checks/`,
+    `bindings.flan` and so on.
 
 ```
 flan src/examples/flan-parser --pieces \

@@ -1,4 +1,4 @@
-import { value } from project:nowhere
+import { value } from module:nowhere
 
 stdout.printStr("Never printed.\n")
 value

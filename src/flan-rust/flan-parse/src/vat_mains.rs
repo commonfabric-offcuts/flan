@@ -363,6 +363,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
             program: CoreProgram {
                 project: None,
                 imports,
+                module_exports: Vec::new(),
                 body: Box::new(CoreExpr::Function(Box::new(init))),
                 exports: Vec::new(),
                 doc,
@@ -400,6 +401,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
         program: CoreProgram {
             project: None,
             imports,
+            module_exports: Vec::new(),
             body: Box::new(CoreExpr::Function(Box::new(init))),
             exports: Vec::new(),
             doc,

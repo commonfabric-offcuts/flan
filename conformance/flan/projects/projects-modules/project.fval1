@@ -3,7 +3,7 @@ fval1:
   body: #core.flan.ast.Block@1 {
     span: {
       length: 110,
-      start: 199
+      start: 219
     },
     statements: [
       #core.flan.ast.Call@1 {
@@ -13,7 +13,7 @@ fval1:
               name: @stdout,
               span: {
                 length: 6,
-                start: 211
+                start: 231
               }
             },
             #core.flan.ast.Call@1 {
@@ -25,7 +25,7 @@ fval1:
                         #core.flan.ast.Literal@1 {
                           span: {
                             length: 1,
-                            start: 237
+                            start: 257
                           },
                           value: 3
                         }
@@ -34,13 +34,13 @@ fval1:
                     },
                     span: {
                       length: 13,
-                      start: 226
+                      start: 246
                     },
                     target: #core.flan.ast.VarRef@1 {
                       name: @Square,
                       span: {
                         length: 6,
-                        start: 230
+                        start: 250
                       }
                     }
                   }
@@ -49,13 +49,13 @@ fval1:
               },
               span: {
                 length: 21,
-                start: 219
+                start: 239
               },
               target: #core.flan.ast.VarRef@1 {
                 name: @areaOf,
                 span: {
                   length: 6,
-                  start: 219
+                  start: 239
                 }
               }
             }
@@ -64,13 +64,13 @@ fval1:
         },
         span: {
           length: 42,
-          start: 199
+          start: 219
         },
         target: #core.flan.ast.VarRef@1 {
           name: @debug,
           span: {
             length: 5,
-            start: 199
+            start: 219
           }
         }
       },
@@ -81,7 +81,7 @@ fval1:
               name: @stdout,
               span: {
                 length: 6,
-                start: 254
+                start: 274
               }
             },
             #core.flan.ast.Call@1 {
@@ -90,7 +90,7 @@ fval1:
                   #core.flan.ast.Literal@1 {
                     span: {
                       length: 1,
-                      start: 274
+                      start: 294
                     },
                     value: 2
                   }
@@ -99,13 +99,13 @@ fval1:
               },
               span: {
                 length: 14,
-                start: 262
+                start: 282
               },
               target: #core.flan.ast.VarRef@1 {
                 name: @units.label,
                 span: {
                   length: 11,
-                  start: 262
+                  start: 282
                 }
               }
             }
@@ -114,13 +114,13 @@ fval1:
         },
         span: {
           length: 35,
-          start: 242
+          start: 262
         },
         target: #core.flan.ast.VarRef@1 {
           name: @debug,
           span: {
             length: 5,
-            start: 242
+            start: 262
           }
         }
       },
@@ -131,14 +131,14 @@ fval1:
               name: @stdout,
               span: {
                 length: 6,
-                start: 290
+                start: 310
               }
             },
             #core.flan.ast.VarRef@1 {
               name: @units.UNIT,
               span: {
                 length: 10,
-                start: 298
+                start: 318
               }
             }
           ],
@@ -146,13 +146,13 @@ fval1:
         },
         span: {
           length: 31,
-          start: 278
+          start: 298
         },
         target: #core.flan.ast.VarRef@1 {
           name: @debug,
           span: {
             length: 5,
-            start: 278
+            start: 298
           }
         }
       }
@@ -170,10 +170,10 @@ fval1:
           name: @areaOf
         }
       ],
-      source: "project:shapes",
+      source: "module:shapes",
       span: {
-        length: 51,
-        start: 74
+        length: 50,
+        start: 95
       }
     },
     #core.flan.ast.Import@1 {
@@ -191,7 +191,7 @@ fval1:
       source: "project:units",
       span: {
         length: 31,
-        start: 126
+        start: 146
       }
     },
     #core.flan.ast.Import@1 {
@@ -204,12 +204,21 @@ fval1:
       source: "core:dataFormats",
       span: {
         length: 38,
-        start: 159
+        start: 179
+      }
+    }
+  ],
+  moduleExports: [
+    #core.flan.ast.ModuleExport@1 {
+      name: @units,
+      span: {
+        length: 19,
+        start: 74
       }
     }
   ],
   span: {
-    length: 235,
+    length: 255,
     path: "project.flan",
     start: 74
   }

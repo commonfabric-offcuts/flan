@@ -1,0 +1,4 @@
+import names from this:cart.tax.rates
+
+stdout.printStr("Never printed.\n")
+names.x

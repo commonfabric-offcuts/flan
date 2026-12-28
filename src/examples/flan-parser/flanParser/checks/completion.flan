@@ -3,11 +3,11 @@ Which statements of a program can complete normally, and the checks which go by
 that.
 ---
 
-import { isLiteral, madeName } from project:flanParser.nodes
-import { stop } from project:flanParser.problems
-import { partsOf, startOf, walk } from project:flanParser.scopes
-import { EMIT_NAME, LOOP_CONTINUE } from project:flanParser.specialNames
-import { Steps } from project:flanParser.steps
+import { isLiteral, madeName } from module:nodes
+import { stop } from module:problems
+import { partsOf, startOf, walk } from module:scopes
+import { EMIT_NAME, LOOP_CONTINUE } from module:specialNames
+import { Steps } from module:steps
 
 ---
 Tells whether a function's body never comes to its end, as a `throw` which

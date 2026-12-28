@@ -1,0 +1,4 @@
+import names from module:cart.sums
+
+stdout.printStr("Never printed.\n")
+names.x

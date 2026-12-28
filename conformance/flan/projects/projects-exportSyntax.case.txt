@@ -1,0 +1,403 @@
+#
+# The syntax of the export of a module, `export module <name>`, as
+# `flanCode.parse()` reads a program of the form `@program`, or of the form
+# `@module`: a node of the `moduleExports` of the `Program`, and the syntax
+# errors.
+#
+
+#
+# It comes among the imports, in any order with them. The name is an identifier,
+# and may be a reserved word.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  $'export module a\nimport { x } from this:a\nexport module if; export module b\n\nx'
+[
+  #core.flan.ast.ModuleExport@1 {
+    name: @a,
+    span: {
+      length: 15,
+      start: 0
+    }
+  },
+  #core.flan.ast.ModuleExport@1 {
+    name: @if,
+    span: {
+      length: 16,
+      start: 41
+    }
+  },
+  #core.flan.ast.ModuleExport@1 {
+    name: @b,
+    span: {
+      length: 15,
+      start: 59
+    }
+  }
+]
+--
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  $'project { suffixes: { ".x": @flanCode } }\nexport module module // The module `module`.'
+[
+  #core.flan.ast.ModuleExport@1 {
+    name: @module,
+    span: {
+      length: 20,
+      start: 42
+    }
+  }
+]
+--
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0], form: @module).payload[@moduleExports]' \
+  $'export module a\n\nexport const b = 1'
+[
+  #core.flan.ast.ModuleExport@1 {
+    name: @a,
+    span: {
+      length: 15,
+      start: 0
+    }
+  }
+]
+--
+
+#
+# It binds no name, so the program may have one like it.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse("export module a; const a = 1; => a").payload[@body].payload[@result]'
+#core.flan.ast.VarRef@1 {
+  name: @a,
+  span: {
+    length: 1,
+    start: 33
+  }
+}
+--
+
+#
+# The span of the program covers it, wherever it is among the imports.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@span]' \
+  $' export module a; import { x } from this:a; export module b; x'
+{
+  length: 61,
+  path: "(text)",
+  start: 1
+}
+--
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@span]' \
+  '/* c */ export module b // d'
+{
+  length: 15,
+  path: "(text)",
+  start: 8
+}
+--
+
+#
+# After another statement, or in a block, it is out of place.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  '1; export module a'
+--
+stderr:
+(text):1:4: Cannot use `export module` except at the top of a program, among its imports.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0], form: @module).payload[@moduleExports]' \
+  $'export const a = 1\nexport module b'
+--
+stderr:
+(text):2:1: Cannot use `export module` except at the top of a program, among its imports.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  '{ export module a }'
+--
+stderr:
+(text):1:3: Cannot use `export module` except at the top of a program, among its imports.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'fn f() { export module a }'
+--
+stderr:
+(text):1:10: Cannot use `export module` except at the top of a program, among its imports.
+--
+exit 1
+
+#
+# It has one name, with nothing after it.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'export module'
+--
+stderr:
+(text):1:14: Expected a module's name.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  $'export module\na'
+--
+stderr:
+(text):1:14: Expected a module's name.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'export module "a"'
+--
+stderr:
+(text):1:15: Unexpected token `"a"`; expected a module's name.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'export module #ident("a")'
+--
+stderr:
+(text):1:15: Unexpected token `#`; expected a module's name.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'export module a.b'
+--
+stderr:
+(text):1:16: Cannot use `.` in the name of an exported module; a module exports only the modules directly in it.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'export module a b'
+--
+stderr:
+(text):1:17: Unexpected token `b`; expected end of statement.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'export module { a }'
+--
+stderr:
+(text):1:15: Unexpected token `{`; expected a module's name.
+--
+exit 1
+
+#
+# No module is exported twice.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  $'export module a\nexport module b\nexport module a'
+--
+stderr:
+(text):3:15: Cannot export the module `a` twice.
+--
+exit 1
+
+#
+# It is no definition, for a doc comment to document, or to be `unused`.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  $'---\nD.\n---\nexport module a'
+--
+stderr:
+(text):1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  'unused export module a'
+--
+stderr:
+(text):1:8: Cannot use `export` as a name: it is a reserved word.
+--
+exit 1
+
+#
+# Without the word `module` after it in the same statement, `export` is that of
+# a module's constant, function, or class.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@moduleExports]' \
+  $'export\nmodule a'
+--
+stderr:
+(text):1:1: Cannot use `export` in a program; this text is a module's, to be imported by a program.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse(args[0], form: @module).payload[@moduleExports]' \
+  'export modules a'
+--
+stderr:
+(text):1:16: Unexpected token `a`; expected an expression operator or end of statement.
+--
+exit 1
+
+#
+# Only a program which could be a project's, and a module, can have one.
+#
+
+$ flan --eval 'export module a'
+--
+stderr:
+(program):1:1: Cannot export a module in a program given with `--eval`: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ flan --eval '1; export module a'
+--
+stderr:
+(program):1:4: Cannot export a module in a program given with `--eval`: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ echo 'export module a' > program.flan && flan program.flan
+--
+stderr:
+program.flan:1:1: Cannot export a module in a file with this name: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ echo 'export module a' | flan -
+--
+stderr:
+(stdin):1:1: Cannot export a module in a program read from stdin: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ fvi --no-read 'export module a'
+--
+stderr:
+(program):1:1: Cannot export a module in a top-level program: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 2
+
+$ flan --eval 'dataFormats.flanCode.parse("export module a", form: @topLevel)'
+--
+stderr:
+(text):1:1: Cannot export a module in a top-level program: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("export module a", form: @expression)'
+--
+stderr:
+(text):1:1: Cannot export a module in a program of the form `@expression`: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ flan --eval 'dataFormats.flanCode.parse("1", prelude: "export module a")'
+--
+stderr:
+(prelude):1:1: A prelude has import statements only.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("export module a"))'
+--
+stderr:
+(program):1:1-56: Argument 1 of `.make()` must be a `Program`: At `moduleExports`: Cannot export a module in a program which a vat is made of: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ session flan --tty=none -- 'export module a' Enter Ctrl-D
+> export module a
+(entry #1):1:1: Cannot export a module in an interactive session: only the progr
+am in a `project.flan` or a `project.fval1`, or a module, can export one.
+>
+--
+
+#
+# The `moduleExports` of a `Program` read from data are checked likewise. Those
+# of a program which can't have them are an error after any in what they are.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [] }'
+--
+stderr:
+(program): At `moduleExports`: Expected a non-empty `array` of `ModuleExport`s (or no such field); got an empty `array`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [@a] }'
+--
+stderr:
+(program): At `moduleExports[0]`: Expected a Flan AST node; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [#core.flan.ast.VarRef@1 { name: @a }] }'
+--
+stderr:
+(program): At `moduleExports[0]`: Expected a `ModuleExport`; got a `VarRef`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [#core.flan.ast.ModuleExport@1 { name: @a }, #core.flan.ast.ModuleExport@1 { name: @"a.b" }] }'
+--
+stderr:
+(program): At `moduleExports[1].name`: Expected a module's name, an identifier; got `@"a.b"`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [#core.flan.ast.ModuleExport@1 { name: @a }, #core.flan.ast.ModuleExport@1 { name: @a }] }'
+--
+stderr:
+(program): At `moduleExports[1]`: Cannot export the module `a` twice.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [#core.flan.ast.ModuleExport@1 { name: @a }] }'
+--
+stderr:
+(program): At `moduleExports`: Cannot export a module in a program given with `--eval`: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.ModuleExport@1 { name: @a }'
+--
+stderr:
+(program): At the root: Expected a `Program`; got a `ModuleExport`.
+--
+exit 1
+
+#
+# `module` is a reserved word. So it is a key, a keyword, or a member's name,
+# and names a variable only as `#ident("module")`.
+#
+
+$ flan --eval 'const #ident("module") = 1; => [#ident("module"), { module: 2 }[@module]]'
+[
+  1,
+  2
+]
+--
+
+$ flan --eval 'const module = 1'
+--
+stderr:
+(program):1:7: Cannot declare `module`: it is a reserved word.
+--
+exit 1
+
+$ flan --eval 'module'
+--
+stderr:
+(program):1:1: Cannot use `module` as a name: it is a reserved word.
+--
+exit 1

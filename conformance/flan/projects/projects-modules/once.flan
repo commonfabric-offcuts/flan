@@ -1,5 +1,5 @@
-import { another, first } from project:usesCounter
-import { next } from project:counter
-import counter from project:counter
+import { another, first } from module:usesCounter
+import { next } from module:counter
+import counter from module:counter
 
 debugger.inspectTo([first, next(), another(), counter.next()], stdout)

@@ -1,4 +1,4 @@
-import { parse } from project:parser.parser
+import { parse } from module:parser.parser
 
 stdout.printStr("Never printed.\n")
 parse

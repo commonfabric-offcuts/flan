@@ -2317,6 +2317,44 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A `.` after the name in an export of a module, which has just one part.
+   *
+   * @param {object} location Where the `.` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static moduleExportDot(location) {
+    return new FlanSyntaxError(
+      'Cannot use `.` in the name of an exported module; a module exports only '
+        + 'the modules directly in it.',
+      location);
+  }
+
+  /**
+   * An `export module` anywhere but among the imports of a program.
+   *
+   * @param {object} location Where the `export` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static moduleExportNotAtTop(location) {
+    return new FlanSyntaxError(
+      'Cannot use `export module` except at the top of a program, among its '
+        + 'imports.',
+      location);
+  }
+
+  /**
+   * A second export of one module.
+   *
+   * @param {string} name The module's name.
+   * @param {object} location Where the second one's name is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static moduleExportTwice(name, location) {
+    return new FlanSyntaxError(
+      `Cannot export the module \`${name}\` twice.`, location);
+  }
+
+  /**
    * A `=>` statement at a module's top level: a module gives what it
    * exports, and has no result.
    *
@@ -2346,8 +2384,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * An import's source of a scheme which has only modules by name, `project:`
-   * or `this:`, with no name after the `:`.
+   * An import's source of a scheme which has only modules by name, `project:`,
+   * `module:`, or `this:`, with no name after the `:`.
    *
    * @param {string} scheme The scheme.
    * @param {object} location Where the source is.

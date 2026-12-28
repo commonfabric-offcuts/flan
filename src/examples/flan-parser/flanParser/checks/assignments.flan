@@ -2,14 +2,14 @@
 The check of what a class's constructor assigns.
 ---
 
-import { ListBuilder } from project:flanParser.lists
-import { guardsOf } from project:flanParser.nodes
-import { RETURN_REFUSALS, shownName, stop } from project:flanParser.problems
-import { partsOf, startOf, walk, withNames } from project:flanParser.scopes
+import { ListBuilder } from module:lists
+import { guardsOf } from module:nodes
+import { RETURN_REFUSALS, shownName, stop } from module:problems
+import { partsOf, startOf, walk, withNames } from module:scopes
 import {
   ANONYMOUS_NAME, CLASS_NAME, RETURN_BREAKER, THIS_NAME
-} from project:flanParser.specialNames
-import { Steps } from project:flanParser.steps
+} from module:specialNames
+import { Steps } from module:steps
 import { Completion } from this:completion
 
 ---

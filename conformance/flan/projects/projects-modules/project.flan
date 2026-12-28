@@ -2,7 +2,9 @@
 A program with two modules, one of which imports from the other.
 ---
 
-import { Square, area: areaOf } from project:shapes
+export module units
+
+import { Square, area: areaOf } from module:shapes
 import units from project:units
 
 import { debug } from core:dataFormats

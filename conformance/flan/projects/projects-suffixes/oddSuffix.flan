@@ -1,6 +1,6 @@
 project { suffixes: { ".\n\u{200b}": @flanCode } }
 
-import { v } from project:once
+import { v } from module:once
 
 stdout.printStr("Never printed.\n")
 v

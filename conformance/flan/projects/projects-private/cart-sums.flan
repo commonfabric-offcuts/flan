@@ -1,0 +1,8 @@
+import { taxOf } from project:cart.tax
+
+export fn sum(prices) {
+  let result = 0
+
+  prices.forEach(fn (-, price) { result += price + taxOf(price) })
+  return result
+}

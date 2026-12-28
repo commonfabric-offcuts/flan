@@ -427,10 +427,11 @@ _what_ is one of the following, each used in the situation it describes:
   * `end of statement`, or `` end of statement or `}` `` in a block or a class's
     body -- after a statement or a member which no operator may go on with, when
     something follows it on its line: an [import](./imports.md#imports), the
-    [declaration of a project](./imports.md#declaring-a-project), a `let`
-    with no value (`let ?x 1`), a class's member, and a statement which ends
-    with a [guard check](./guards.md#guard-checks) (`x :: Int y`). Always the
-    `Unexpected token` form.
+    [declaration of a project](./imports.md#declaring-a-project), an [export of
+    a module](./imports.md#exporting-a-module), a `let` with no value (`let ?x
+    1`), a class's member, and a statement which ends with a [guard
+    check](./guards.md#guard-checks) (`x :: Int y`). Always the `Unexpected
+    token` form.
   * `` `)` ``, `` `]` ``, `` `,` or `)` ``, `` `,` or `]` ``, and
     `` `,` or `}` `` -- after an expression inside a delimiter, when what
     follows neither goes on with the expression nor is one of those: `` `)` ``
@@ -864,7 +865,10 @@ keyword:
   [declaration of a project](./imports.md#declaring-a-project) has, or a
   `project` in a program which cannot declare one, with the message the syntax
   error for the same program's text has (see [imports](./imports.md#errors));
-  located at the `project`.
+  located at the `project`. The same goes for `moduleExports` in a program which
+  can export no module.
+* ``Cannot export the module `<name>` twice.`` -- two of a `Program`'s
+  `moduleExports` with one `name`; located at the second.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.

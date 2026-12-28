@@ -1,6 +1,6 @@
 import { nope } from core:base
-import { other } from project:good
-import { value } from project:importsNowhere
+import { other } from module:good
+import { value } from module:importsNowhere
 
 stdout.printStr("Never printed.\n")
 [nope, other, value]

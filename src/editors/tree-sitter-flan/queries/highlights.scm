@@ -207,6 +207,7 @@
   "project"
   "import"
   "export"
+  "module"
   "unused"
   "const"
   "let"

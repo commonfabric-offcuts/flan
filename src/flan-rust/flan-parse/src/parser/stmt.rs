@@ -3,7 +3,8 @@
 
 use flan_ast::{
     AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, ImportBinding,
-    ImportDecl, LetDecl, Project, RecordEntry, RecordKey, Statement, core_ast::is_module_scheme,
+    ImportDecl, LetDecl, ModuleExportDecl, NotInProject, Project, RecordEntry, RecordKey,
+    Statement, core_ast::is_module_scheme,
 };
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, is_identifier};
@@ -494,6 +495,7 @@ impl<'a> Parser<'a> {
                 let is_top_level_stmt = at_top && self.mode == ParseMode::TopLevel;
                 if first.is_word(self.src(), "import")
                     || self.is_project_start(&first)
+                    || self.is_module_export_start(&first)
                     || (!is_top_level_stmt && (first.is_punct("=>") || first.is_punct("?")))
                 {
                     return Err(self.doc_comment_not_expected(doc_pos));
@@ -547,6 +549,11 @@ impl<'a> Parser<'a> {
                     first.pos,
                     "Cannot use `import` except at the top of a program, before its other statements.",
                 ));
+            } else if self.is_module_export_start(&first) {
+                let export = self.parse_module_export_rest(&first, at_top)?;
+                self.module_exports.push(export);
+                self.consume_punct(";")?;
+                continue;
             } else if at_top {
                 if self.is_prelude {
                     return Err(self.syn_msg(first.pos, "A prelude has import statements only."));
@@ -1301,6 +1308,68 @@ impl<'a> Parser<'a> {
     /// Without that, it is a reserved word where a variable is meant.
     pub(super) fn is_project_start(&mut self, token: &FlanToken) -> bool {
         token.is_word(self.src(), "project") && self.lexer.peek_token().is_punct("{")
+    }
+
+    /// Tells whether a token, just read, begins the export of a module, whether or
+    /// not one may be there: the word `export`, with the word `module` after it.
+    fn is_module_export_start(&mut self, token: &FlanToken) -> bool {
+        token.is_word(self.src(), "export") && self.lexer.peek_token().is_word(self.src(), "module")
+    }
+
+    /// Parses the export of a module, after its `export`: the word `module`, and the
+    /// module's name, an identifier, which may be a reserved word, as a part of an
+    /// import's source may. It must come among the program's imports, in a program
+    /// which can export a module.
+    fn parse_module_export_rest(
+        &mut self,
+        keyword: &FlanToken,
+        at_top: bool,
+    ) -> Result<ModuleExportDecl, ParseError> {
+        let refusal = self
+            .not_in_project
+            .and_then(NotInProject::module_export_message);
+        if at_top && self.is_prelude {
+            return Err(self.syn_msg(keyword.pos, "A prelude has import statements only."));
+        } else if at_top && let Some(message) = refusal {
+            return Err(self.syn_msg(keyword.pos, message));
+        } else if !(at_top && self.imports_open) {
+            return Err(self.syn_msg(
+                keyword.pos,
+                "Cannot use `export module` except at the top of a program, among its imports.",
+            ));
+        }
+
+        self.lexer.next_token()?;
+        let name_tok = self.lexer.next_token()?;
+        let name = match name_tok.kind {
+            FlanTokenKind::Word { is_identifier: id }
+                if id || is_identifier(name_tok.text(self.src())) =>
+            {
+                FlanStringAtom::from(name_tok.text(self.src()))
+            }
+            _ => return Err(self.mismatch(&name_tok, "a module's name")),
+        };
+
+        let end = self.lexer.peek_token();
+        if end.is_punct(".") {
+            return Err(self.syn_msg(
+                end.pos,
+                "Cannot use `.` in the name of an exported module; a module exports only the modules directly in it.",
+            ));
+        } else if end.kind != FlanTokenKind::End && !end.is_punct(";") {
+            return Err(self.mismatch(&end, "end of statement"));
+        } else if self.module_exports.iter().any(|e| e.name == name) {
+            let shown = name_tok.text(self.src());
+            return Err(self.syn_msg(
+                name_tok.pos,
+                format!("Cannot export the module `{shown}` twice."),
+            ));
+        }
+
+        Ok(ModuleExportDecl {
+            name,
+            span: self.span_from(keyword.pos),
+        })
     }
 
     /// Makes the error for a `project` where the declaration of a project may

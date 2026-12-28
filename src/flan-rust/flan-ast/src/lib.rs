@@ -29,6 +29,7 @@ pub const RESERVED_WORDS: &[&str] = &[
     "project",
     "import",
     "export",
+    "module",
     "unused",
     "const",
     "let",
@@ -121,6 +122,15 @@ pub struct ImportDecl {
     pub span: Span,
 }
 
+/// An export of a module at the top of a program, `export module <name>`.
+#[derive(Clone, Debug)]
+pub struct ModuleExportDecl {
+    /// The module's name.
+    pub name: FlanStringAtom,
+    /// Whole statement span.
+    pub span: Span,
+}
+
 /// A reference `<ns>.<key>` to an outer namespace (such as a command-line
 /// prelude namespace or a REPL session namespace from an earlier entry).
 #[derive(Clone, Debug)]
@@ -149,6 +159,8 @@ pub struct Program {
     pub project: Option<(Project, Span)>,
     /// Top-of-program `import` declarations in source order.
     pub imports: Vec<ImportDecl>,
+    /// The modules which the program exports, in source order.
+    pub module_exports: Vec<ModuleExportDecl>,
     /// References `<ns>.<key>` to outer (prelude or prior REPL) namespaces.
     pub namespace_refs: Vec<NamespaceRefUse>,
     /// Statements in evaluation order.

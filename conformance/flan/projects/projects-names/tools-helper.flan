@@ -1,6 +1,3 @@
-let count = 0
+import { next } from project:counter
 
-export fn help() {
-  count += 1
-  return `help ${count}`
-}
+export fn help() => `help ${next()}`

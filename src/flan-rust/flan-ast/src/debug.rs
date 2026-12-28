@@ -8,9 +8,10 @@ use flan_util::{FlanStringAtom, Span};
 use crate::{
     ArrayIndexedEntry, ArrayIndexedValue, ArrayItem, AssignStmt, BinaryOp, BlockResult, CallArg,
     CatchBinding, CheckGuard, ClassDef, ClassVarDecl, CompoundOp, ConstDecl, Expr, FnDef, GuardRef,
-    ImportDecl, KeywordArg, KeywordArgValue, LetDecl, MessageName, NamespaceRefUse, ParamDecl,
-    PickleTag, Program, Project, RecordEntry, RecordKey, RecordPair, RecordValue, ResultGuard,
-    Statement, TemplateExpr, TemplateHole, ThrowExpr, ThrowKeyword, TryExpr, UnaryOp,
+    ImportDecl, KeywordArg, KeywordArgValue, LetDecl, MessageName, ModuleExportDecl,
+    NamespaceRefUse, ParamDecl, PickleTag, Program, Project, RecordEntry, RecordKey, RecordPair,
+    RecordValue, ResultGuard, Statement, TemplateExpr, TemplateHole, ThrowExpr, ThrowKeyword,
+    TryExpr, UnaryOp,
 };
 
 enum AstDebugTask<'a> {
@@ -64,6 +65,7 @@ enum AstDebugTask<'a> {
     OptCompoundOp(Option<CompoundOp>),
     Params(&'a [ParamDecl]),
     Imports(&'a [ImportDecl]),
+    ModuleExports(&'a [ModuleExportDecl]),
     NamespaceRefs(&'a [NamespaceRefUse]),
     Atom(&'a FlanStringAtom),
     Span(&'a Span),
@@ -90,6 +92,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
             AstDebugTask::OptCatchBinding(b) => fmt::Debug::fmt(&b, f)?,
             AstDebugTask::Params(p) => fmt::Debug::fmt(&p, f)?,
             AstDebugTask::Imports(i) => fmt::Debug::fmt(&i, f)?,
+            AstDebugTask::ModuleExports(e) => fmt::Debug::fmt(&e, f)?,
             AstDebugTask::NamespaceRefs(n) => fmt::Debug::fmt(&n, f)?,
             AstDebugTask::Atom(s) => fmt::Debug::fmt(s, f)?,
             AstDebugTask::Atoms(s) => fmt::Debug::fmt(s, f)?,
@@ -173,6 +176,8 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", statements: ["));
                 stack.push(AstDebugTask::NamespaceRefs(&p.namespace_refs));
                 stack.push(AstDebugTask::Str(", namespace_refs: "));
+                stack.push(AstDebugTask::ModuleExports(&p.module_exports));
+                stack.push(AstDebugTask::Str(", module_exports: "));
                 stack.push(AstDebugTask::Imports(&p.imports));
                 stack.push(AstDebugTask::Str(", imports: "));
                 stack.push(AstDebugTask::Project(p.project.as_ref()));

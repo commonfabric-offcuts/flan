@@ -1,0 +1,7 @@
+import { x: other } from module:notLooked.at
+
+export module quiet
+
+export const x = other
+
+throw #my.Loud@1 {}

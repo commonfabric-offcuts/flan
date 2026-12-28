@@ -1,0 +1,1 @@
+export fn note(total, tax) => `${total}, of which tax ${tax}\n`

@@ -1,4 +1,4 @@
-import { fail } from project:failing
+import { fail } from module:failing
 
 stdout.printStr("Before.\n")
 fail(5)

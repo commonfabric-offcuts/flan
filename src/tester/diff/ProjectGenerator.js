@@ -4,11 +4,11 @@ import { CorpusItem } from './CorpusItem.js';
 /** @typedef {import('./GeneratorRandom.js').GeneratorRandom} GeneratorRandom */
 
 /**
- * Generator of programs which declare a project, and import from sources of
- * every form, with small mutations of them, so that the errors of both, and
- * where they are located, are compared. Some of the programs hold such a text,
- * and parse it with `flanCode.parse()`, in each of its forms, and write the AST
- * or the error.
+ * Generator of programs which declare a project, export modules, and import
+ * from sources of every form, with small mutations of them, so that the errors
+ * of both, and where they are located, are compared. Some of the programs hold
+ * such a text, and parse it with `flanCode.parse()`, in each of its forms, and
+ * write the AST or the error.
  */
 export class ProjectGenerator extends BaseGenerator {
   /** Constructs an instance. */
@@ -47,7 +47,7 @@ export class ProjectGenerator extends BaseGenerator {
   static #REPLACEMENTS = Object.freeze([
     '(', ')', '[', '{', '}', ',', ';', ':', '::', '?', '=>', '=', '.', '..',
     '...', '#', '@', '"', '\n', ' ', '//', '/* c */', '-', '0', '1.5', 'x',
-    'if', 'this', 'project', 'project ', 'import ', 'export ', 'unused ',
+    'if', 'this', 'project', 'project ', 'module', 'module ', 'import ', 'export ', 'unused ',
     'suffixes', '#ident("project")', '---\nD.\n---\n', '\u00e9'
   ]);
 
@@ -93,6 +93,8 @@ export class ProjectGenerator extends BaseGenerator {
   /** @type {ReadonlyArray<string>} The sources of imports. */
   static #SOURCES = Object.freeze([
     'project:a', 'project:a.b', 'this:a', 'this:a.b.c', 'core:base', 'core:',
+    'module:a', 'module:a.b.c', 'module:', 'module:module.module', 'module',
+    'module:a/b', 'module: a',
     'core:a.b', 'x:a.b', 'x:', 'project:', 'this:', 'sys:a.b', 'project:a.',
     'project:a..b', 'project:.a', 'project: a', 'project :a', 'project:a .b',
     'project:a. b', 'project:if.class.project', 'project:a.1', 'project:a.b1',
@@ -105,8 +107,22 @@ export class ProjectGenerator extends BaseGenerator {
 
   /** @type {ReadonlyArray<string>} Well-formed sources, none of them real. */
   static #GOOD_SOURCES = Object.freeze([
-    'project:a', 'project:a.b', 'this:a', 'this:a.b.c', 'x:a.b',
+    'project:a', 'project:a.b', 'this:a', 'this:a.b.c', 'x:a.b', 'module:a.b',
     'project:if.class.project'
+  ]);
+
+  /** @type {ReadonlyArray<string>} Exports of modules, of every form. */
+  static #MODULE_EXPORTS = Object.freeze([
+    'export module a', 'export module if', 'export module a; export module b',
+    'export module module', 'export  module /* c */ project', 'export module',
+    'export module a; export module a', 'export module a.b', 'export module .',
+    'export module a .b', 'export module "a"', 'export module #ident("a")',
+    'export module \u00e9', 'export module a b', 'export module { a }',
+    'export module a from this:a', 'export module a:', 'export module 1',
+    'export\nmodule a', 'export module\na', 'export unused module a',
+    '---\nD.\n---\nexport module a', 'unused export module a', 'module a',
+    '{ export module a }', 'fn f() { export module a }', 'f(export module a)',
+    'const x = export module a', '=> export module a', 'export module module: a'
   ]);
 
   /** @type {ReadonlyArray<string>} The statements after the imports. */
@@ -121,6 +137,8 @@ export class ProjectGenerator extends BaseGenerator {
     '{ project: 1 }.project()', 'f(:project)', 'const project = 1',
     'export const x = 1\nexport fn g() => x\n=> 1',
     'project { suffixes: { ".x": @flanCode } }',
+    'export module a', '1; export module a', 'module', 'const module = 1',
+    '{ module: 1 }.module()', '#ident("module")', 'f(:module)',
     'project', 'project = 1', '1 + project', '[project]', 'project "a',
     'f(project { suffixes: { ".x": @flanCode } })',
     '(project\n{ suffixes: { ".x": @flanCode } })', 'project()'
@@ -161,6 +179,15 @@ export class ProjectGenerator extends BaseGenerator {
         end());
     }
 
+    const pushModuleExport = () => {
+      if (random.chance(0.25)) {
+        parts.push(pick(ProjectGenerator.#MODULE_EXPORTS.slice(0, 5),
+          ProjectGenerator.#MODULE_EXPORTS), end());
+      }
+    };
+
+    pushModuleExport();
+
     if (random.chance(0.6)) {
       parts.push('import { a } from ',
         pick(ProjectGenerator.#GOOD_SOURCES, ProjectGenerator.#SOURCES), end());
@@ -172,6 +199,8 @@ export class ProjectGenerator extends BaseGenerator {
         pick(ProjectGenerator.#GOOD_SOURCES, ProjectGenerator.#SOURCES), end());
       used.push('n.x');
     }
+
+    pushModuleExport();
 
     const all = `[${used.join(', ')}]`;
 

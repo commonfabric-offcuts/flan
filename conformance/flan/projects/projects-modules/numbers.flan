@@ -1,4 +1,4 @@
-import { things } from project:things
+import { things } from module:things
 
 const own = intrinsics.iota()
 

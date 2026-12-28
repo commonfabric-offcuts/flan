@@ -2,9 +2,9 @@
 The check of the word `void` where a value is required.
 ---
 
-import { isLiteral, isVoidNode, madeName } from project:flanParser.nodes
-import { shownName, stop } from project:flanParser.problems
-import { itemsOf, partsOf, sharedOf, walk } from project:flanParser.scopes
+import { isLiteral, isVoidNode, madeName } from module:nodes
+import { shownName, stop } from module:problems
+import { itemsOf, partsOf, sharedOf, walk } from module:scopes
 
 ---
 Gets the name of the method which a call calls.

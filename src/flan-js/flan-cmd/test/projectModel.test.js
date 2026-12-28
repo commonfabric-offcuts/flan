@@ -1,6 +1,7 @@
 /**
- * Compares which module an import leads to with what a small model has for it,
- * for every name there could be in each of many small projects.
+ * Compares which module an import leads to, and which modules can be exported,
+ * with what a small model has for them, for the names there could be in each of
+ * many small projects.
  */
 
 import { Flan } from '@this/flan';
@@ -10,6 +11,9 @@ import { InProcessBuild } from 'flan-tester/diff/InProcessBuild.js';
 import { ProjectModel } from 'flan-tester/unit/ProjectModel.js';
 
 import { FlanCmd } from '#x/FlanCmd';
+
+/** @type {string} The path of the project file. */
+const PROJECT_FILE = 'project.flan';
 
 /** @type {ReadonlyArray<string>} What there may be for a part of a name. */
 const PARTS = Object.freeze(['a', 'b', 'project']);
@@ -29,8 +33,11 @@ const PROBLEMS = Object.freeze([
   [/: there are both a file and a directory for one name: /, '(both)'],
   [/: there is no `.* or directory `.*`[.]$/, '(absent)'],
   [/ is the directory of another project, as it has a /, '(other project)'],
+  [/ does not export the module /, '(private)'],
+  [/ is not a module, so what is in it is private to /, '(private)'],
   [/ is the file `.*`, with no modules in it[.]$/, '(below a file)'],
-  [/: there is no `.*`, so the directory `.*` is not a module[.]$/, '(directory)']
+  [/: there is no `.*`, so the directory `.*` is not a module[.]$/,
+    '(directory)']
 ]);
 
 /** @type {InProcessBuild} The `flan` to run. */
@@ -41,94 +48,211 @@ beforeAll(async () => {
 });
 
 /**
- * Picks the paths of a project's modules.
+ * Picks the paths of a project's files.
  *
  * @param {GeneratorRandom} random The random source.
- * @returns {Array<string>} The paths, from the project's directory.
+ * @returns {Array<string>} The paths, from the project's directory, the first
+ *   of which is the project file.
  */
 function pathsOf(random) {
   const result = NAMES.filter((name) => !name.startsWith('project'))
     .filter(() => random.chance(0.3))
     .map((name) => `${name.replaceAll('.', '/')}${
-      random.chance(0.9) ? '.flan' : '/'}`)
-    .filter((path) => !path.endsWith('/project/'));
+      random.chance(0.9) ? '.flan' : '/'}`);
 
   // Most projects have few others in them.
-  return result.filter((path) =>
-    !path.endsWith('/project.flan') || random.chance(0.2));
+  return [PROJECT_FILE, ...result.filter((path) =>
+    !/[/]project([.]flan|[/])$/.test(path) || random.chance(0.2))];
 }
 
 /**
- * Runs a project's program.
+ * Indicates whether a file is one which can export modules: the project file,
+ * or that of a directory module.
  *
- * @param {Array<string>} paths The paths of the project's modules, each of
- *   which exports its path, but for the importer.
- * @param {string} importer The path of the file which has the import, the
- *   program's or a module's.
- * @param {string} source The source which it is from.
- * @param {string} route The source which leads to the importer, if that is a
- *   module.
- * @returns {Promise<string>} The path which the import gives, or what is wrong.
+ * @param {string} path The file's path.
+ * @returns {boolean} Whether it is.
  */
-async function resultOf(paths, importer, source, route) {
-  const files = new Map(paths.map((path) =>
-    [path, path.endsWith('/') ? '' : `export const v = "${path}"`]));
+const canExport = (path) =>
+  (path === PROJECT_FILE) || /(^|[/])(\w+)[/]\2[.]flan$/.test(path);
 
-  files.set('project.flan',
-    `import { v } from ${route}\nstdout.printStr(v)`);
-  files.set(importer, (importer === 'project.flan')
-    ? `import { v } from ${source}\nstdout.printStr(v)`
-    : `import { v: w } from ${source}\nexport const v = w`);
+/**
+ * Picks the modules which each file of a project exports, all of which there
+ * are.
+ *
+ * @param {GeneratorRandom} random The random source.
+ * @param {Array<string>} paths The paths of the project's files.
+ * @returns {Map<string, Array<string>>} The names of the modules, by the file's
+ *   path.
+ */
+function exportsOf(random, paths) {
+  const model = new ProjectModel(paths);
+
+  return new Map(paths.filter(canExport).map((path) => [
+    path,
+    PARTS.filter((name) =>
+      !model.exportOf(name, path).startsWith('(') && random.chance(0.7))
+  ]));
+}
+
+/**
+ * Runs a project.
+ *
+ * @param {Array<string>} paths The paths of the project's files.
+ * @param {ReadonlyMap<string, ReadonlyArray<string>>} exports The names of the
+ *   modules which each file exports, by its path.
+ * @param {ReadonlyMap<string, string>} imports The source which each file
+ *   imports from, by its path. A file which imports from none has its own path
+ *   as its value, and any other has the value of what it imports. The program
+ *   prints its own.
+ * @returns {Promise<string>} What the program prints, or what is wrong, as the
+ *   model has it, and after that how else to import a module which is private,
+ *   if the message says.
+ */
+async function resultOf(paths, exports, imports) {
+  const textOf = (/** @type {string} */ path) => {
+    const source = imports.get(path);
+    const lines  = (exports.get(path) ?? []).map((n) => `export module ${n}`);
+    const value  = (source === undefined) ? `"${path}"` : 'w';
+
+    return [
+      ...lines,
+      ...((source === undefined) ? [] : [`import { v: w } from ${source}`]),
+      (path === PROJECT_FILE)
+        ? `stdout.printStr(${value})`
+        : `export const v = ${value}`
+    ].join('\n');
+  };
 
   const { status, stdout, stderr } = await FLAN.run(
-    ['project.flan'], new Uint8Array(0),
-    new Map([...files].map(([path, text]) => [path, Utf8.encode(text)])));
+    [PROJECT_FILE], new Uint8Array(0),
+    new Map(paths.map((path) =>
+      [path, Utf8.encode(path.endsWith('/') ? '' : textOf(path))])));
 
   if (status === 0) {
     return stdout;
   }
 
   const found = PROBLEMS.find(([regex]) => regex.test(stderr.trimEnd()));
+  const hint  = stderr.match(/; from here, use `(.*)`[.]\n$/);
 
-  return found?.[1] ?? stderr;
+  return (found === undefined)
+    ? stderr
+    : `${found[1]}${(hint === null) ? '' : ` ${hint[1]}`}`;
+}
+
+/**
+ * Gets what the model has for an import, with how else to import a module which
+ * is private, if it can be.
+ *
+ * @param {ProjectModel} model The model.
+ * @param {string} importer The path of the file which has the import.
+ * @param {string} source The source which it is from.
+ * @returns {string} The path of the module, or what is wrong.
+ */
+function expectedOf(model, importer, source) {
+  const result = model.resultOf(source, importer);
+
+  if (result !== '(private)') {
+    return result;
+  }
+
+  const partsOf = (/** @type {string} */ path) =>
+    path.split('/').filter((part) => part !== '');
+
+  const [scheme, name] = source.split(':');
+  const module = partsOf(model.moduleOf(importer));
+  const start  = {
+    module,
+    this: importer.split('/').slice(0, -1)
+  }[scheme] ?? [];
+  const whole  = [...start, ...name.split('.')];
+  const other  = `module:${whole.slice(module.length).join('.')}`;
+  const found  = model.resultOf(other, importer);
+
+  // There is no use in one which leads to the importer itself.
+  return ((whole.length > module.length)
+      && module.every((part, i) => part === whole[i])
+      && !found.startsWith('(') && (found !== importer))
+    ? `(private) ${other}`
+    : '(private)';
 }
 
 test('an import leads to what the model has for it', async () => {
   const random = new GeneratorRandom(1, 'projectModel');
   const seen   = new Set();
 
-  for (let i = 0; i < 150; i++) {
-    const paths = pathsOf(random);
-    const model = new ProjectModel(['project.flan', ...paths]);
+  for (let i = 0; i < 250; i++) {
+    const paths   = pathsOf(random);
+    const exports = exportsOf(random, paths);
+    const model   = new ProjectModel(paths, exports);
 
-    // What each file which can be reached imports, by every name.
-    const importers = [['project.flan', '']];
+    // What each file which the program can reach imports, by every name.
+    const routes = new Map([[PROJECT_FILE, '']]);
 
     for (const name of NAMES) {
-      const source = `project:${name}`;
-      const module = model.resultOf(source, 'project.flan');
+      for (const source of [`project:${name}`, `module:${name}`]) {
+        const module = model.resultOf(source, PROJECT_FILE);
 
-      if (!module.startsWith('(')) {
-        importers.push([module, source]);
+        if (!module.startsWith('(')) {
+          routes.set(module, source);
+        }
       }
     }
 
-    for (const [importer, route] of importers) {
+    for (const [importer, route] of routes) {
       for (const name of NAMES.filter(() => random.chance(0.3))) {
-        const source   = `${random.pick(['project', 'this'])}:${name}`;
-        const expected = model.resultOf(source, importer);
+        const scheme   = random.pick(['project', 'module', 'this']);
+        const source   = `${scheme}:${name}`;
+        const expected = expectedOf(model, importer, source);
 
         // One which imports itself is a cycle, which the model does not have.
         if (expected !== importer) {
-          const got = await resultOf(paths, importer, source, route);
+          const imports = new Map([[PROJECT_FILE, route], [importer, source]]);
+          const result  = await resultOf(paths, exports, imports);
+          const about   = { paths, exports, importer, source };
 
-          seen.add(got.replace(/^[^(].*/, 'a module'));
-          expect({ paths, importer, source, result: got })
-            .toStrictEqual({ paths, importer, source, result: expected });
+          seen.add(result.replace(/^[^(].*/, 'a module').replace(/ m.*:.*/, '+'));
+          expect({ ...about, result })
+            .toStrictEqual({ ...about, result: expected });
         }
       }
     }
   }
 
-  expect(seen.size).toBe(PROBLEMS.length + 1);
+  // Each of the problems, a module, and a private one with how to import it.
+  expect(seen.size).toBe(new Set(PROBLEMS.map(([, name]) => name)).size + 2);
+});
+
+test('the modules which can be exported are those the model has', async () => {
+  const random = new GeneratorRandom(2, 'projectModel');
+  const seen   = new Set();
+
+  for (let i = 0; i < 600; i++) {
+    const paths = pathsOf(random);
+    const model = new ProjectModel(paths);
+
+    for (const name of PARTS) {
+      const exporter = random.pick(paths.filter(canExport));
+      const route    =
+        `module:${exporter.split('/').slice(0, -1).join('.')}`;
+
+      // The file is one which the program can import.
+      if ((exporter === PROJECT_FILE)
+          || (model.resultOf(route, PROJECT_FILE) === exporter)) {
+        const imports = new Map(
+          (exporter === PROJECT_FILE) ? [] : [[PROJECT_FILE, route]]);
+        const result  =
+          await resultOf(paths, new Map([[exporter, [name]]]), imports);
+        const module  = model.exportOf(name, exporter);
+        const about   = { paths, exporter, name };
+
+        seen.add(module.replace(/^[^(].*/, 'a module'));
+        expect({ ...about, result }).toStrictEqual(
+          { ...about, result: module.startsWith('(') ? module : exporter });
+      }
+    }
+  }
+
+  // All but what is private, and what is below a file.
+  expect(seen.size).toBe(new Set(PROBLEMS.map(([, name]) => name)).size - 1);
 });

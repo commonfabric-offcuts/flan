@@ -9,6 +9,8 @@
 #   `parser.tokenizer` and `parser.cutter`.
 # * `tools/helper.flan` is the module `tools.helper`. The directory `tools` is
 #   no module, as it has no `tools.flan`.
+# * `counter.flan` is the module `counter`, which `tools/helper.flan` and
+#   `parser/tokenizer.flan` import from. The project exports it, for that.
 #
 
 #
@@ -75,28 +77,28 @@ $ bash tree.txt d gen.flan && cd d && flan "$(pwd)"
 $ bash tree.txt e gen.flan && cp parser-cutter.flan e/parser.flan && flan e
 --
 stderr:
-e/project.flan:2:1-36: Cannot import from `project:parser`: there are both a file and a directory for one name: `e/parser.flan` and `e/parser/`.
+e/project.flan:2:1-20: Cannot export the module `project:parser`: there are both a file and a directory for one name: `e/parser.flan` and `e/parser/`.
 --
 exit 1
 
 $ bash tree.txt f gen.flan && mkdir f/tools/helper && flan f
 --
 stderr:
-f/project.flan:1:1-38: Cannot import from `this:tools.helper` (`project:tools.helper`): there are both a file and a directory for one name: `f/tools/helper.flan` and `f/tools/helper/`.
+f/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.helper`): there are both a file and a directory for one name: `f/tools/helper.flan` and `f/tools/helper/`.
 --
 exit 1
 
 $ bash tree.txt g gen.flan && cp parser-cutter.flan g/tools.flan && flan g
 --
 stderr:
-g/project.flan:1:1-38: Cannot import from `this:tools.helper` (`project:tools.helper`): there are both a file and a directory for one name: `g/tools.flan` and `g/tools/`.
+g/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.helper`): there are both a file and a directory for one name: `g/tools.flan` and `g/tools/`.
 --
 exit 1
 
 $ bash tree.txt h gen.flan && mkdir h/parser/parser && flan h
 --
 stderr:
-h/project.flan:2:1-36: Cannot import from `project:parser`: there are both a file and a directory for one name: `h/parser/parser.flan` and `h/parser/parser/`.
+h/project.flan:2:1-20: Cannot export the module `project:parser`: there are both a file and a directory for one name: `h/parser/parser.flan` and `h/parser/parser/`.
 --
 exit 1
 
@@ -115,35 +117,35 @@ exit 1
 $ bash tree.txt j gen.flan && rm -r j/tools && flan j
 --
 stderr:
-j/project.flan:1:1-38: Cannot import from `this:tools.helper` (`project:tools.helper`): there is no `j/tools.flan` or directory `j/tools/`.
+j/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.helper`): there is no `j/tools.flan` or directory `j/tools/`.
 --
 exit 1
 
 $ bash tree.txt k gen.flan && rm -r k/tools && echo > k/tools && flan k
 --
 stderr:
-k/project.flan:1:1-38: Cannot import from `this:tools.helper` (`project:tools.helper`): there is no `k/tools.flan` or directory `k/tools/`.
+k/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.helper`): there is no `k/tools.flan` or directory `k/tools/`.
 --
 exit 1
 
 $ bash tree.txt l gen.flan && rm l/parser/parser.flan && flan l
 --
 stderr:
-l/project.flan:2:1-36: Cannot import from `project:parser`: there is no `l/parser/parser.flan`, so the directory `l/parser/` is not a module.
+l/project.flan:2:1-20: Cannot export the module `project:parser`: there is no `l/parser/parser.flan`, so the directory `l/parser/` is not a module.
 --
 exit 1
 
 $ bash tree.txt plain plain.flan && flan plain
 --
 stderr:
-plain/project.flan:1:1-34: Cannot import from `project:tools`: there is no `plain/tools/tools.flan`, so the directory `plain/tools/` is not a module.
+plain/project.flan:1:1-33: Cannot import from `module:tools` (`project:tools`): there is no `plain/tools/tools.flan`, so the directory `plain/tools/` is not a module.
 --
 exit 1
 
 $ bash tree.txt belowFile belowFile.flan && flan belowFile
 --
 stderr:
-belowFile/project.flan:1:1-46: Cannot import from `project:tools.helper.more`: `project:tools.helper` is the file `belowFile/tools/helper.flan`, with no modules in it.
+belowFile/project.flan:1:1-45: Cannot import from `module:tools.helper.more` (`project:tools.helper.more`): `project:tools.helper` is the file `belowFile/tools/helper.flan`, with no modules in it.
 --
 exit 1
 
@@ -155,14 +157,14 @@ exit 1
 $ bash tree.txt m gen.flan && echo > m/tools/project.flan && flan m
 --
 stderr:
-m/project.flan:1:1-38: Cannot import from `this:tools.helper` (`project:tools.helper`): `m/tools/` is the directory of another project, as it has a `project.flan`.
+m/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.helper`): `m/tools/` is the directory of another project, as it has a `project.flan`.
 --
 exit 1
 
 $ bash tree.txt n gen.flan && echo > n/parser/project.fval1 && flan n
 --
 stderr:
-n/project.flan:2:1-36: Cannot import from `project:parser`: `n/parser/` is the directory of another project, as it has a `project.fval1`.
+n/project.flan:2:1-20: Cannot export the module `project:parser`: `n/parser/` is the directory of another project, as it has a `project.fval1`.
 --
 exit 1
 
@@ -174,7 +176,7 @@ exit 1
 $ bash tree.txt second second.flan && flan second
 --
 stderr:
-second/project.flan:1:1-43: Cannot import from `project:parser.parser`: that would be a second name for the module `project:parser`.
+second/project.flan:1:1-42: Cannot import from `module:parser.parser` (`project:parser.parser`): that would be a second name for the module `project:parser`.
 --
 exit 1
 
@@ -219,7 +221,7 @@ $ bash tree.txt o gen.flan && rm o/tools/helper.flan \
   && mkdir o/tools/helper.flan && flan o
 --
 stderr:
-o/project.flan:1:1-38: Cannot import from `this:tools.helper` (`project:tools.helper`): `o/tools/helper.flan`: Cannot read: EISDIR.
+o/project.flan:4:1-40: Cannot import from `module:tools.helper` (`project:tools.helper`): `o/tools/helper.flan`: Cannot read: EISDIR.
 --
 exit 1
 

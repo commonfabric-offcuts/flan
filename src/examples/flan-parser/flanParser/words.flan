@@ -32,8 +32,8 @@ The other reserved words, as the keys of a record.
 const OTHER_WORDS = {
   as: true, breaker: true, catch: true, const: true, delete: true, else: true,
   export: true, extends: true, finally: true, hole: true, import: true,
-  instanceof: true, let: true, new: true, project: true, public: true,
-  static: true, super: true, this: true, unused: true, void: true
+  instanceof: true, let: true, module: true, new: true, project: true,
+  public: true, static: true, super: true, this: true, unused: true, void: true
 }
 
 ---

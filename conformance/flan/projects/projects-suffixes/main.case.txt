@@ -22,7 +22,7 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
   body: #core.flan.ast.Block@1 {
     span: {
       length: 29,
-      start: 78
+      start: 77
     },
     statements: [
       #core.flan.ast.Call@1 {
@@ -32,14 +32,14 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
               name: @v,
               span: {
                 length: 1,
-                start: 97
+                start: 96
               }
             },
             #core.flan.ast.VarRef@1 {
               name: @stdout,
               span: {
                 length: 6,
-                start: 100
+                start: 99
               }
             }
           ],
@@ -47,13 +47,13 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
         },
         span: {
           length: 29,
-          start: 78
+          start: 77
         },
         target: #core.flan.ast.VarRef@1 {
           name: @debugger,
           span: {
             length: 8,
-            start: 78
+            start: 77
           }
         }
       }
@@ -67,9 +67,9 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
           name: @v
         }
       ],
-      source: "project:once",
+      source: "module:once",
       span: {
-        length: 30,
+        length: 29,
         start: 46
       }
     }
@@ -80,7 +80,7 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
     }
   },
   span: {
-    length: 107,
+    length: 106,
     path: "debugAst/project.flan",
     start: 0
   }
@@ -205,7 +205,7 @@ $ bash tree.txt stray stray.flan && flan stray
 $ bash tree.txt twice twice.flan && flan twice
 --
 stderr:
-twice/project.flan:3:1-30: Cannot import from `project:once`: there is more than one file for one name: `twice/once.flan` and `twice/once.fval1`.
+twice/project.flan:3:1-29: Cannot import from `module:once` (`project:once`): there is more than one file for one name: `twice/once.flan` and `twice/once.fval1`.
 --
 exit 1
 
@@ -213,14 +213,14 @@ $ bash tree.txt twoOfThree twoOfThree.flan && cp shared.txt twoOfThree \
   && flan twoOfThree
 --
 stderr:
-twoOfThree/project.flan:3:1-32: Cannot import from `project:shared`: there is more than one file for one name: `twoOfThree/shared.flan` and `twoOfThree/shared.txt`.
+twoOfThree/project.flan:3:1-31: Cannot import from `module:shared` (`project:shared`): there is more than one file for one name: `twoOfThree/shared.flan` and `twoOfThree/shared.txt`.
 --
 exit 1
 
 $ bash tree.txt none none.flan && flan none
 --
 stderr:
-none/project.flan:3:1-33: Cannot import from `project:nowhere`: there is no `none/nowhere.flan`, `none/nowhere.fval1`, `none/nowhere.x`, or directory `none/nowhere/`.
+none/project.flan:3:1-32: Cannot import from `module:nowhere` (`project:nowhere`): there is no `none/nowhere.flan`, `none/nowhere.fval1`, `none/nowhere.x`, or directory `none/nowhere/`.
 --
 exit 1
 
@@ -231,7 +231,7 @@ $ bash tree.txt onlyAst onlyAst.flan && flan onlyAst
 $ bash tree.txt onlyAstNone onlyAstNone.flan && flan onlyAstNone
 --
 stderr:
-onlyAstNone/project.flan:3:1-32: Cannot import from `project:shapes`: there is no `onlyAstNone/shapes.fval1` or directory `onlyAstNone/shapes/`.
+onlyAstNone/project.flan:3:1-31: Cannot import from `module:shapes` (`project:shapes`): there is no `onlyAstNone/shapes.fval1` or directory `onlyAstNone/shapes/`.
 --
 exit 1
 
@@ -243,21 +243,21 @@ exit 1
 $ bash tree.txt oddSuffix oddSuffix.flan && flan oddSuffix
 --
 stderr:
-oddSuffix/project.flan:3:1-30: Cannot import from `project:once`: there is no `oddSuffix/once.\u{a,200b}` or directory `oddSuffix/once/`.
+oddSuffix/project.flan:3:1-29: Cannot import from `module:once` (`project:once`): there is no `oddSuffix/once.\u{a,200b}` or directory `oddSuffix/once/`.
 --
 exit 1
 
 $ bash tree.txt surrogateSuffix surrogateSuffix.flan && flan surrogateSuffix
 --
 stderr:
-surrogateSuffix/project.flan:3:1-30: Cannot import from `project:once`: `surrogateSuffix/once.\u{d800}`: Cannot open file: EILSEQ.
+surrogateSuffix/project.flan:3:1-29: Cannot import from `module:once` (`project:once`): `surrogateSuffix/once.\u{d800}`: Cannot open file: EILSEQ.
 --
 exit 1
 
 $ bash tree.txt nulSuffix nulSuffix.flan && flan nulSuffix
 --
 stderr:
-nulSuffix/project.flan:3:1-30: Cannot import from `project:once`: `nulSuffix/once.\u{0}`: Cannot open file: EINVAL.
+nulSuffix/project.flan:3:1-29: Cannot import from `module:once` (`project:once`): `nulSuffix/once.\u{0}`: Cannot open file: EINVAL.
 --
 exit 1
 
@@ -344,7 +344,7 @@ $ mkdir k && cp otherSuffix.txt k/project.flan \
   && echo 'export const v = 1' > k/project.txt && flan k
 --
 stderr:
-k/project.flan:3:1-33: Cannot import from `project:project`: that is the project file, and not a module.
+k/project.flan:3:1-32: Cannot import from `module:project` (`project:project`): that is the project file, and not a module.
 --
 exit 1
 
@@ -371,7 +371,7 @@ $ mkdir -p m/foo && cp belowProject.flan m/project.flan \
   && echo > m/foo/project.flan && flan m
 --
 stderr:
-m/project.flan:3:1-37: Cannot import from `project:foo.project`: `m/foo/` is the directory of another project, as it has a `project.flan`.
+m/project.flan:3:1-36: Cannot import from `module:foo.project` (`project:foo.project`): `m/foo/` is the directory of another project, as it has a `project.flan`.
 --
 exit 1
 

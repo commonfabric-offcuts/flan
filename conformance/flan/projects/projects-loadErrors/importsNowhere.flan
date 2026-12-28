@@ -1,3 +1,3 @@
-import { value: inner } from project:nowhere
+import { value: inner } from module:nowhere
 
 export const value = inner

@@ -1,0 +1,3 @@
+import { x: other } from project:careless.deep.inner
+
+export const x = other

@@ -1,5 +1,5 @@
 //! Iterative lowering from surface [`flan_ast::Program`] to canonical
-//! [`flan_ast::core_ast::CoreProgram`] (the 26 `core.flan.ast.*@1` types),
+//! [`flan_ast::core_ast::CoreProgram`] (the 27 `core.flan.ast.*@1` types),
 //! mirroring JS `FlanParser`, `LanguageParser`, `LanguageValueParser`,
 //! `UniversalPrelude`, `CommandLinePrelude`, and `FreeVariables`.
 //!
@@ -11,9 +11,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use flan_ast::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
     CoreClass, CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport,
-    CoreImportBinding, CoreIsVoid, CoreLoop, CoreMessage, CoreOptionalGuard, CoreProgram,
-    CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry, CoreVarDef,
-    CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, non_empty_span,
+    CoreImportBinding, CoreIsVoid, CoreLoop, CoreMessage, CoreModuleExport, CoreOptionalGuard,
+    CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct, CoreThrow, CoreTry,
+    CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler, non_empty_span,
 };
 use flan_ast::{
     ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CLASS_NAME, CallArg, CheckGuard, ClassDef,
@@ -183,12 +183,28 @@ fn lower_program_inner(
         })
         .collect();
 
-    // The spans of what comes before the program's statements.
+    let module_exports: Vec<CoreModuleExport> = program
+        .module_exports
+        .iter()
+        .map(|export| CoreModuleExport {
+            name: export.name.clone(),
+            span: opt_span(&export.span),
+        })
+        .collect();
+
+    // The spans of what comes before the program's statements. The imports and the
+    // exports of modules are in any order.
+    let mut among_imports: Vec<Option<Span>> = written_imports
+        .iter()
+        .map(|i| i.span.clone())
+        .chain(module_exports.iter().map(|e| e.span.clone()))
+        .collect();
+    among_imports.sort_by_key(|span| span.as_ref().and_then(|s| s.start));
     let head_spans: Vec<Option<Span>> = program
         .project
         .iter()
         .map(|(_, span)| opt_span(span))
-        .chain(written_imports.iter().map(|i| i.span.clone()))
+        .chain(among_imports)
         .collect();
 
     let is_top_level = top_level_item.is_some();
@@ -266,6 +282,7 @@ fn lower_program_inner(
         program: CoreProgram {
             project: program.project.as_ref().map(|(project, _)| project.clone()),
             imports,
+            module_exports,
             body: Box::new(body),
             exports: program.exports.clone(),
             doc: program.doc.clone(),

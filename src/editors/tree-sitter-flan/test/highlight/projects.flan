@@ -1,8 +1,12 @@
-// The word `project` is a keyword where it begins a declaration, and a name
-// where any reserved word is one.
+// The word `project` is a keyword where it begins a declaration, as `module` is
+// after an `export`, and each is a name where any reserved word is one.
 project { suffixes: { ".flan": @flanCode } }
 // ^ keyword
 //        ^ property
+export module parser
+// ^ keyword
+//     ^ keyword
+//            ^ string.special
 import { a } from project:parser.tokenizer
 // ^ keyword
 const r = { project: a.project }

@@ -101,6 +101,59 @@ describe('the declaration of a project', () => {
   });
 });
 
+describe('the export of a module', () => {
+  test('is among the imports, in any order with them', () => {
+    const text = 'export module if\nimport { a } from module:b.c\n'
+      + 'export module b; a';
+
+    for (const program of [
+      FlanParser.parseProgram(text, 'p'), FlanParser.parseModule(text, 'p')
+    ]) {
+      expect(program.moduleExports.map(({ name, span }) => ({ name, span })))
+        .toStrictEqual([
+          { name: 'if', span: { start: 0, length: 16 } },
+          { name: 'b', span: { start: 46, length: 15 } }
+        ]);
+      expect(program.imports[0].source).toBe('module:b.c');
+      expect(program.span)
+        .toStrictEqual({ path: 'p', start: 0, length: text.length });
+      expect(FlanAst.programFromValue(program).equals(program)).toBe(true);
+    }
+  });
+
+  test('may be all that a program has', () => {
+    const program = FlanParser.parseProgram(' export module a // c');
+
+    expect(program.moduleExports.length).toBe(1);
+    expect(program.span).toStrictEqual({ start: 1, length: 15 });
+  });
+
+  test.each`
+    what                         | parse
+    ${'a program from stdin'}    | ${(t) => FlanParser.parseProgram(t, null, { notInProject: 'stdin' })}
+    ${'one in another file'}     | ${(t) => FlanParser.parseProgram(t, null, { notInProject: 'otherFile' })}
+    ${'a top-level program'}     | ${(t) => FlanParser.parseTopLevelProgram(t)}
+    ${'a program for `--eval`'}  | ${(t) => FlanParser.parseEvalProgram(t)}
+    ${'a program of an expression'} | ${(t) => FlanParser.parseExpressionProgram(t)}
+    ${'an entry of a session'}   | ${(t) => FlanParser.parseReplEntry(t)}
+  `('is an error in $what', ({ parse }) => {
+    expect(() => parse('export module a')).toThrow(FlanSyntaxError);
+    expect(() => parse('export module a'))
+      .toThrow(/^1:1: Cannot export a module in /);
+    expect(() => parse('{ export module a }')).toThrow(
+      '1:3: Cannot use `export module` except at the top of a program, among its imports.');
+  });
+
+  test.each`
+    what               | parse
+    ${'a lone block'}  | ${() => FlanParser.parseBlock('export module a')}
+    ${'a prelude'}     | ${() => FlanParser.parseImports('export module a')}
+  `('is an error in $what', ({ parse }) => {
+    expect(parse).toThrow(
+      /^1:1: (Cannot use `export module` except |A prelude has import )/);
+  });
+});
+
 describe('`parseModule()` with a prelude', () => {
   test('gives the module the imports which it uses', () => {
     const prelude = FlanParser.parseImports(

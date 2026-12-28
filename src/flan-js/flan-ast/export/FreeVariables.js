@@ -16,6 +16,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/Message').Message} Message */
+/** @typedef {import('#x/ModuleExport').ModuleExport} ModuleExport */
 /** @typedef {import('#x/OptionalGuard').OptionalGuard} OptionalGuard */
 /** @typedef {import('#x/Program').Program} Program */
 /** @typedef {import('#x/StaticRef').StaticRef} StaticRef */
@@ -31,8 +32,8 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|GuardCheck|If|Import
- *   |Intrinsics|IsVoid|Literal|Loop|Message|OptionalGuard|Program|StaticRef
- *   |Super|SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard
+ *   |Intrinsics|IsVoid|Literal|Loop|Message|ModuleExport|OptionalGuard|Program
+ *   |StaticRef|Super|SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard
  *   |VoidWrangler} FlanNode
  * A node of a parsed program or expression.
  */
@@ -294,9 +295,10 @@ export class FreeVariables {
 
       case 'import':
       case 'intrinsics':
-      case 'literal': {
+      case 'literal':
+      case 'moduleExport': {
         // An import refers to no variable: it binds names, which its
-        // program's body sees.
+        // program's body sees. An export of a module does neither.
         break;
       }
 

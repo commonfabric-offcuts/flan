@@ -2,15 +2,15 @@
 The checks of what a program's blocks and loops give, and of what ends them.
 ---
 
-import { madeName } from project:flanParser.nodes
-import { shownName, stop } from project:flanParser.problems
+import { madeName } from module:nodes
+import { shownName, stop } from module:problems
 import {
   declaredIn, itemsOf, partsOf, sharedOf, startOf, walk
-} from project:flanParser.scopes
+} from module:scopes
 import {
   LOOP_BREAK, LOOP_CONTINUE, RETURN_BREAKER
-} from project:flanParser.specialNames
-import { isIdentifier } from project:flanParser.words
+} from module:specialNames
+import { isIdentifier } from module:words
 
 ---
 Checks that each `break` and `continue` has a loop around it in its function.

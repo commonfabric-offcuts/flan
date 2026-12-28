@@ -1,6 +1,6 @@
 project { suffixes: { ".fval1": @flanAst } }
 
-import { v } from project:shapes
+import { v } from module:shapes
 
 stdout.printStr("Never printed.\n")
 v

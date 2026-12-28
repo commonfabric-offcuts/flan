@@ -1,4 +1,4 @@
-import { other } from project:importsItself
+import { other } from module:importsItself
 
 stdout.printStr("Never printed.\n")
 other

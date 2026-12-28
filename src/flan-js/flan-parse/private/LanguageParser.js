@@ -6,7 +6,7 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
-  IsVoid, Literal, Loop, Message, OptionalGuard, Program, Project,
+  IsVoid, Literal, Loop, Message, ModuleExport, OptionalGuard, Program, Project,
   ReservedWords, StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
   UnusedBindings, VarDef, VarRef, VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
@@ -220,6 +220,13 @@ export class LanguageParser extends LanguageValueParser {
    * @type {?Project}
    */
   #project = null;
+
+  /**
+   * The modules which the program exports, as far as the parse has read.
+   *
+   * @type {Array<ModuleExport>}
+   */
+  #moduleExports = [];
 
   /**
    * The span of the declaration of the project, or `null` for none so far.
@@ -457,6 +464,14 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * @returns {ReadonlyArray<ModuleExport>} The modules which the program
+   * exports, in order, as far as the parse has read.
+   */
+  get moduleExports() {
+    return this.#moduleExports;
+  }
+
+  /**
    * @returns {?Project} The project which the program declares, as far as the
    * parse has read, or `null` for none.
    */
@@ -566,6 +581,10 @@ export class LanguageParser extends LanguageValueParser {
     } else if (this.#isProjectStart(first)) {
       throw (docToken === null)
         ? this.#projectNotAllowed(first, this.#outerScopes.length === 0)
+        : FlanSyntaxError.docCommentNotExpected(docToken.location);
+    } else if (this.#isModuleExportStart(first)) {
+      throw (docToken === null)
+        ? this.#moduleExportNotAllowed(first, this.#outerScopes.length === 0)
         : FlanSyntaxError.docCommentNotExpected(docToken.location);
     }
 
@@ -749,9 +768,10 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Notes that the text is a whole program, whose top may begin with the
-   * declaration of its project (see {@link #project}), or that it is one which
-   * cannot declare a project. Without this, a `project` anywhere is a syntax
-   * error.
+   * declaration of its project (see {@link #project}), and which may export
+   * modules, or that it is one which cannot declare a project. Of those, only a
+   * module can export modules. Without this, a `project` or an `export module`
+   * anywhere is a syntax error.
    *
    * @param {?NotInProject} notInProject The kind of program, if it is one which
    *   cannot declare a project, or `null` if it can.
@@ -1012,7 +1032,8 @@ export class LanguageParser extends LanguageValueParser {
    * name one around it declares, and may declare a name only once itself. At a
    * module's top (see {@link #openModule}), a `const`, function, or class
    * statement may be written with `export` first, and there is no `=>`
-   * statement.
+   * statement. The modules which a program exports are in {@link
+   * #moduleExports}, and not in the result.
    *
    * @param {?string} closer The closing delimiter, `}`, or `null` for a
    *   block without braces, which the end of the text ends.
@@ -1082,6 +1103,7 @@ export class LanguageParser extends LanguageValueParser {
 
           if (this.#isImportStart(first)
               || this.#isProjectStart(first)
+              || this.#isModuleExportStart(first)
               || first.isPunctuation(LanguageParser.#RESULT_ARROW)
               || first.isPunctuation('?')) {
             throw FlanSyntaxError.docCommentNotExpected(docToken.location);
@@ -1109,6 +1131,10 @@ export class LanguageParser extends LanguageValueParser {
           // An import's `;` is not counted in `separated`, which tells
           // whether the statements after the imports were separated.
           imports.push(this.#parseImportRest(first));
+          this._prot_consumePunctuation(';');
+          continue;
+        } else if (this.#isModuleExportStart(first)) {
+          this.#moduleExports.push(this.#parseModuleExportRest(first, atTop));
           this._prot_consumePunctuation(';');
           continue;
         } else if (atTop) {
@@ -2069,6 +2095,84 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses the export of a module, after its `export`: the word `module`, and
+   * the module's name, an identifier, which may be a reserved word, as a part
+   * of an import's source may. It must come among the program's imports, in a
+   * program which can export a module (see {@link #openProject}). What follows
+   * the name must end the statement.
+   *
+   * @param {Token} keyword The `export`.
+   * @param {boolean} atTop Whether it begins a statement of a program's top.
+   * @returns {ModuleExport} The export.
+   */
+  #parseModuleExportRest(keyword, atTop) {
+    if (!(atTop && this.#importsOpen) || this.#isPrelude
+        || ((this.#notInProject ?? 'module') !== 'module')) {
+      throw this.#moduleExportNotAllowed(keyword, atTop);
+    }
+
+    this._prot_next();
+
+    const name = this._prot_next();
+
+    if ((name.kind !== 'word') || !LanguageParser.#isIdentifier(name)) {
+      throw this._prot_mismatch(name, 'a module\'s name');
+    }
+
+    const end = this._prot_peek();
+
+    if (end.isPunctuation('.')) {
+      throw FlanSyntaxError.moduleExportDot(end.location);
+    } else if ((end.kind !== 'end') && !end.isPunctuation(';')) {
+      throw this._prot_mismatch(end, 'end of statement');
+    } else if (this.#moduleExports.some((e) => e.name === name.text)) {
+      throw FlanSyntaxError.moduleExportTwice(name.text, name.location);
+    }
+
+    return ModuleExport.of(name.text, this.#spanOf(keyword.position));
+  }
+
+  /**
+   * Makes the error for an `export module` where no module may be exported.
+   *
+   * @param {Token} keyword The `export`.
+   * @param {boolean} atTop Whether it begins a statement of a program's top.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #moduleExportNotAllowed(keyword, atTop) {
+    const where = this.#notInProject;
+
+    if (atTop && this.#isPrelude) {
+      return FlanSyntaxError.preludeNotImports(keyword.location);
+    } else if (atTop && (where !== null) && (where !== 'module')) {
+      return FlanSyntaxError.projectProblem(
+        Project.moduleExportNotAllowedMessageOf(where), keyword.location);
+    }
+
+    return FlanSyntaxError.moduleExportNotAtTop(keyword.location);
+  }
+
+  /**
+   * Tells whether the next token is of some kind. Text that does not tokenize
+   * is none.
+   *
+   * @param {(token: Token) => boolean} isIt Function which tells, of the token.
+   * @returns {boolean} Whether it is.
+   */
+  #isAhead(isIt) {
+    return this._prot_lookAhead(() => {
+      try {
+        return isIt(this._prot_next());
+      } catch (e) {
+        if (e instanceof FlanSyntaxError) {
+          return false;
+        }
+        throw e;
+      }
+    });
+  }
+
+  /**
    * Makes the error for a `project` where the declaration of a project may not
    * be.
    *
@@ -2099,17 +2203,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   #isProjectStart(token) {
     return (token.kind === 'word') && (token.text === Project.KEYWORD)
-      && this._prot_lookAhead(() => {
-        try {
-          return this._prot_next().isPunctuation('{');
-        } catch (e) {
-          // Text that does not tokenize is no `{`.
-          if (e instanceof FlanSyntaxError) {
-            return false;
-          }
-          throw e;
-        }
-      });
+      && this.#isAhead((next) => next.isPunctuation('{'));
   }
 
   /**
@@ -2121,6 +2215,19 @@ export class LanguageParser extends LanguageValueParser {
    */
   #isImportStart(first) {
     return (first.kind === 'word') && (first.text === Import.KEYWORD);
+  }
+
+  /**
+   * Tells whether a token, just read, begins the export of a module, whether or
+   * not one may be there: the word `export`, with the word `module` after it.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it does.
+   */
+  #isModuleExportStart(token) {
+    return LanguageParser.#isExportWord(token)
+      && this.#isAhead((next) =>
+        (next.kind === 'word') && (next.text === ModuleExport.KEYWORD));
   }
 
   /**

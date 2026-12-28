@@ -2,7 +2,7 @@
 Shapes, and their areas.
 ---
 
-import { label } from project:units
+import { label } from module:units
 
 ---
 A square.

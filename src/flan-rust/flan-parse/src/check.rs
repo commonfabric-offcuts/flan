@@ -533,7 +533,7 @@ fn check_core_loop_breaks_impl(
             CoreNode::OptionalGuard(og) => {
                 stack.push(LoopBreakWork::GuardRef(&og.guard, og.span.as_ref()));
             }
-            CoreNode::Import(_) | CoreNode::VoidGuard(_) => {}
+            CoreNode::Import(_) | CoreNode::ModuleExport(_) | CoreNode::VoidGuard(_) => {}
         }
     }
     let mut fn_boundary: usize = 1;
@@ -994,6 +994,7 @@ fn check_core_ignored_results_impl(
                 stack.push(IgnoredWork::Expr(&vs.expr, None, false, vs.span.as_ref()));
             }
             CoreNode::Import(_)
+            | CoreNode::ModuleExport(_)
             | CoreNode::Arg(_)
             | CoreNode::ClassVar(_)
             | CoreNode::OptionalGuard(_)
@@ -1666,6 +1667,7 @@ fn check_core_own_declaration_uses_impl(
             }
             CoreNode::VarSet(vs) => stack.push(OwnUseWork::Expr(&vs.expr, vs.span.as_ref())),
             CoreNode::Import(_)
+            | CoreNode::ModuleExport(_)
             | CoreNode::Arg(_)
             | CoreNode::ClassVar(_)
             | CoreNode::OptionalGuard(_)
@@ -2069,7 +2071,10 @@ fn check_core_unused_bindings_impl(
                 }
             }
             CoreNode::OptionalGuard(og) => stack.push(UnusedWork::GuardRef(&og.guard)),
-            CoreNode::Import(_) | CoreNode::ClassVar(_) | CoreNode::VoidGuard(_) => {}
+            CoreNode::Import(_)
+            | CoreNode::ModuleExport(_)
+            | CoreNode::ClassVar(_)
+            | CoreNode::VoidGuard(_) => {}
         }
     }
 

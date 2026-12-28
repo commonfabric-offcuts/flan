@@ -31,8 +31,8 @@ import { AstPayload } from '#p/AstPayload';
  * A source is written `<scheme>:<path>`, the path being identifiers joined by
  * `.`, or possibly empty (a scheme alone, such as `core:`, names the root of
  * its namespace): `core:base`, `project:parser.tokenizer`, `core:`, and so on.
- * With the schemes of a program's own modules, `project:` and `this:`, the path
- * is never empty.
+ * With the schemes of a program's own modules, `project:`, `module:`, and
+ * `this:`, the path is never empty.
  *
  * As a value, it is the pickle
  * `core.flan.ast.Import@1 { source, namespace?, bindings? }` (see the
@@ -173,9 +173,10 @@ export class Import extends FabricPickle {
   /**
    * @type {ReadonlyArray<string>} The schemes of a program's own modules, a
    * source of which always has a path: `project:`, for a module by its whole
-   * name, and `this:`, for one by its name from beside the importing one.
+   * name; `module:`, for one by its name in the module which the importing file
+   * is in; and `this:`, for one by its name in the directory which that is in.
    */
-  static #MODULE_SCHEMES = Object.freeze(['project', 'this']);
+  static #MODULE_SCHEMES = Object.freeze(['project', 'module', 'this']);
 
   /**
    * @type {RegExp} A source: a scheme, an identifier, then `:`, then a
@@ -186,7 +187,7 @@ export class Import extends FabricPickle {
 
   /**
    * Indicates whether a scheme is one of a program's own modules, a source of
-   * which always has a path: `project` or `this`.
+   * which always has a path: `project`, `module`, or `this`.
    *
    * @param {string} scheme The scheme.
    * @returns {boolean} `true` iff it is.
