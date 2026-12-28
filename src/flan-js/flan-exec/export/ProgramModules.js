@@ -427,14 +427,19 @@ export class ProgramModules {
       (name !== '') && !this.#found.get(name)?.isDirectory;
 
     for (const node of program.moduleExports) {
-      const whole   = ProgramModules.#joined(name, node.name);
-      const why   = isFile
-        ? `\`${ProgramModules.pathOf(name)}\` ${this.#isFile(name)}`
-        : this.#findElseNull(whole, name)?.why;
+      const whole = ProgramModules.#joined(name, node.name);
+      /** @type {?NameFound} */
+      const result = isFile
+        ? { why: `\`${ProgramModules.pathOf(name)}\` ${this.#isFile(name)}` }
+        : this.#findElseNull(whole, name);
 
-      if (why !== undefined) {
+      if (result === null) {
+        // Why is reported already.
+        this.#badExports.add(whole);
+      } else if (result.why !== undefined) {
         this.#note(FlanRuntimeError.withSpan(
-          FlanRuntimeError.moduleNotExported(ProgramModules.pathOf(whole), why),
+          FlanRuntimeError.moduleNotExported(
+            ProgramModules.pathOf(whole), result.why),
           FlanAst.nearestSpanOf(program, node)));
         this.#badExports.add(whole);
       }

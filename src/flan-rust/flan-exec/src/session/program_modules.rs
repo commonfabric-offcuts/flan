@@ -1318,7 +1318,30 @@ mod tests {
     fn reports_every_problem_and_none_which_follows_from_another() {
         /// The modules, the program, and the reports.
         type Case<'a> = (Vec<(&'a str, &'a str)>, &'a str, Vec<&'a str>);
-        let cases: [Case<'_>; 9] = [
+        let cases: [Case<'_>; 11] = [
+            // An export for which that can't be told is one which isn't there.
+            (
+                vec![
+                    ("m", "export module n\nexport const b = 1"),
+                    ("m.n", "unknown"),
+                ],
+                "import { a } from module:m.n\nimport { b } from module:m\nimport { c } from project:m.n\n=> [a, b, c]",
+                vec![
+                    "p:1:1-28: Cannot import from `module:m.n` (`project:m.n`): `(m.n)`: Cannot look.",
+                ],
+            ),
+            // A module in a directory which isn't one has a `module:` which is known.
+            (
+                vec![
+                    ("d.m", "import { z } from module:zork\nexport const y = z"),
+                    ("d.m.o", ""),
+                ],
+                "import d from module:d\nimport { y } from module:d.m\n=> [d.x, y]",
+                vec![
+                    "p:1:1-22: Cannot import from `module:d` (`project:d`): the test has none.",
+                    "(d.m):1:1-29: Cannot import from `module:zork` (`project:d.m.zork`): there is no `(d.m.zork)`.",
+                ],
+            ),
             // What can't be told of a name is reported once.
             (
                 vec![("a", "unknown")],

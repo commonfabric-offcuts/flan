@@ -71,6 +71,16 @@ describe('gives every problem which each check finds', () => {
       ]
     ],
     [
+      'a `break` with no loop, once if the value is `void`',
+      'break void\nwhile (a) { (fn () { break (void) })() }\nbreak a(void)',
+      [
+        '1:1: Cannot use `break` outside a loop.',
+        '2:22: Cannot use `break` here: no loop encloses it in this function.',
+        '3:1: Cannot use `break` outside a loop.',
+        '3:9: Cannot use an expression which produces `void` as an argument.'
+      ]
+    ],
+    [
       'a result which is not used',
       '{ => { => a }.b }\nif (a) { => b } else { => c }\nblock k { break k 1 }; 1',
       [

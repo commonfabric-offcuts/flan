@@ -203,6 +203,7 @@ fn check_core_syntax_each(
     let of_parser: HashSet<usize> = class_problems.iter().map(|p| p.class_start).collect();
     // Where in the text each problem so far is.
     let mut places: HashSet<usize> = HashSet::new();
+    // Where each `break` is which is reported.
     let mut breaks = HashSet::new();
     let mut ended: Option<ParseError> = None;
     let mut note = |problem: CoreCheckProblem| {
@@ -222,7 +223,11 @@ fn check_core_syntax_each(
         })
     };
 
-    let result = check_core_loop_breaks(program, &mut note)
+    let mut note_break = |problem: CoreCheckProblem| {
+        breaks.insert(problem.span.as_ref().and_then(|span| span.start));
+        note(problem)
+    };
+    let result = check_core_loop_breaks(program, &mut note_break)
         .and_then(|()| check_core_unreachable(program, source, &mut note))
         .and_then(|()| check_core_ignored_results(program, &mut breaks, &mut note))
         .and_then(|()| check_core_plain_voids(program, &breaks, &mut note))
@@ -4350,6 +4355,13 @@ export class Box {
                     "2:2: Unbound variable: `q`.",
                 ],
             ),
+            (
+                "fn f() { const q = [q]; => q }\nfn g(a :: q) => a\n[f, g]",
+                vec![
+                    "1:21: Cannot use `q` in its own declaration.",
+                    "2:11: Unbound variable: `q`.",
+                ],
+            ),
             // A `break` which may not have a value is one mistake with `void`.
             (
                 "while (true) { break void }\nwhile (true) { break 1(void) }",
@@ -4357,6 +4369,16 @@ export class Box {
                     "1:16: Cannot `break` with a value out of a `while` whose value is not used.",
                     "2:16: Cannot `break` with a value out of a `while` whose value is not used.",
                     "2:24: Cannot use an expression which produces `void` as an argument.",
+                ],
+            ),
+            // It is one where no loop is, too.
+            (
+                "break void\nwhile (true) { (fn () { break (void) })() }\nbreak 1.foo(void)",
+                vec![
+                    "1:1: Cannot use `break` outside a loop.",
+                    "2:25: Cannot use `break` here: no loop encloses it in this function.",
+                    "3:1: Cannot use `break` outside a loop.",
+                    "3:13: Cannot use an expression which produces `void` as an argument.",
                 ],
             ),
             // Each of a class's two constructors has its first problem given.

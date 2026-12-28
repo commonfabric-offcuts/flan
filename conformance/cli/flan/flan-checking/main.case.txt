@@ -17,8 +17,8 @@ $ flan --check -- good.flan --check -
 # If anything is wrong, all of it is reported, each problem as a run would report
 # it if it were the first. First come the problems of the text by itself, check
 # by check. Of the statements of a block which are unreachable, the first is
-# reported. A `break` with a `void`, whose value is not used in any case, has one
-# report.
+# reported. A `break` which may not have a value, or which no loop encloses, has
+# one report if its value is `void`.
 #
 
 $ flan --check statements.flan

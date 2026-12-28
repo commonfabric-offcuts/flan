@@ -721,7 +721,11 @@ export class FlanParser {
       }
     };
 
+    /** @type {Set<?number>} Where each `break` is which is reported. */
+    const breaks = new Set();
+
     for (const found of LoopBreaks.allOf(tree)) {
+      breaks.add(found.span?.start ?? null);
       note(FlanSyntaxError.loopBreak(LoopBreaks.messageOf(found),
         locationOf(found.span)));
     }
@@ -730,9 +734,6 @@ export class FlanParser {
       note(FlanSyntaxError.unreachableStatement(parser.valueFormBefore(found),
         locationOf(/** @type {*} */ (found.statement).span)));
     }
-
-    /** @type {Set<?number>} Where each `break` is whose value is not used. */
-    const breaks = new Set();
 
     for (const found of IgnoredResults.allOf(tree)) {
       if (found.kind === 'break') {
@@ -743,7 +744,8 @@ export class FlanParser {
         locationOf(found.span)));
     }
 
-    // A `break` which may not have a value, and has `void`, is one mistake.
+    // A `break` which may not be there, or may not have a value, is one mistake
+    // with the value `void`.
     for (const found of PlainVoids.allOf(tree)) {
       if (!breaks.has(found.escapeStart)) {
         note(FlanSyntaxError.plainVoid(PlainVoids.messageOf(found),

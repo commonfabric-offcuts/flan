@@ -10,6 +10,6 @@ fn g(c) {
 
 while (true) { break void }
 try { throw 1; 2; 3 } finally { if (true) { throw 4; 5 } }
-break
+break void
 f(void, 1)
 g(1)

@@ -516,6 +516,40 @@ describe('with a function to call with each problem', () => {
     ]);
   });
 
+  test('reports no import of an export for which that cannot be told', () => {
+    expect(problemsOf('import { a } from module:m.n\n'
+      + 'import { b } from module:m\nimport { c } from project:m.n\n'
+      + '=> [a, b, c]',
+    { 'm': 'export module n\nexport const b = 1', 'm.n': 'unknown' }))
+      .toStrictEqual([
+        'p: Cannot import from `module:m.n` (`project:m.n`): `(m.n)`: Cannot look.'
+      ]);
+  });
+
+  test('checks a module in a directory which is not one', () => {
+    expect(problemsOf(
+      'import d from module:d\nimport { y } from module:d.m\n=> [d.x, y]',
+      {
+        'd.m':   'import { z } from module:zork\nexport const y = z',
+        'd.m.o': ''
+      })).toStrictEqual([
+      'p: Cannot import from `module:d` (`project:d`): the test has none.',
+      '(d.m): Cannot import from `module:zork` (`project:d.m.zork`): there is no '
+        + '`(d.m.zork)`.'
+    ]);
+  });
+
+  test('reports a name whose first use is in a function, in its declaration', () => {
+    const text = 'fn f() { const q = [q]; => q }\nfn g(a :: q) => a\n'
+      + 'export const x = [f, g]';
+
+    expect(problemsOf('import n from module:a\n=> n.x', { a: text }))
+      .toStrictEqual([
+        '(a):1:21: Cannot use `q` in its own declaration.',
+        '(a): Unbound variable: `q`.'
+      ]);
+  });
+
   test('reports no import by `module:` in a directory meant as a module', () => {
     const modules = {
       'a.b':   'import { x } from module:no\nimport { y } from this:nor\n'

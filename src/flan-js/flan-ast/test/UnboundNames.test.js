@@ -1,5 +1,6 @@
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
+import { Function } from '#x/Function';
 import { UnboundNames } from '#x/UnboundNames';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
@@ -38,6 +39,16 @@ describe('UnboundNames.allOf()', () => {
     const tree  = block([], [
       block([def('a', ref('a'))], [ref('a')]), later, ref('a')
     ]);
+    const found = UnboundNames.allOf(tree, () => false);
+
+    expect(found).toHaveLength(1);
+    expect(found[0]).toBe(later);
+  });
+
+  test('gives a later use where the first is in a function', () => {
+    const later = ref('q');
+    const inner = block([def('q', ref('q'))], [ref('q')]);
+    const tree  = block([], [Function.of(null, [], inner), later]);
     const found = UnboundNames.allOf(tree, () => false);
 
     expect(found).toHaveLength(1);
