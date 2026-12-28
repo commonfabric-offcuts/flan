@@ -761,15 +761,19 @@ describe('FlanRuntimeError, as problems', () => {
 describe('SpanText', () => {
   test.each`
     text            | path    | span                                  | expected
-    ${null}         | ${'p'}  | ${{ start: 3, length: 4 }}            | ${'p@3+4'}
+    ${null}         | ${null} | ${{ path: 'p', start: 3, length: 4 }} | ${'p@3+4'}
+    ${null}         | ${'p'}  | ${{ start: 3, length: 4 }}            | ${'@3+4'}
     ${null}         | ${null} | ${{ start: 3 }}                       | ${'@3'}
-    ${null}         | ${'p'}  | ${{}}                                 | ${'p'}
+    ${null}         | ${null} | ${{ path: 'p' }}                      | ${'p'}
+    ${'ab'}         | ${'p'}  | ${{ path: 'p' }}                      | ${'p'}
+    ${'ab'}         | ${'p'}  | ${{}}                                 | ${null}
     ${null}         | ${null} | ${{}}                                 | ${null}
-    ${'ab\ncdef'}   | ${'p'}  | ${{ start: 3, length: 3 }}            | ${'p:2:1-3'}
+    ${'ab\ncdef'}   | ${'p'}  | ${{ path: 'p', start: 3, length: 3 }} | ${'p:2:1-3'}
+    ${'ab\ncdef'}   | ${'p'}  | ${{ start: 3, length: 3 }}            | ${'@3+3'}
     ${'ab\ncdef'}   | ${null} | ${{ start: 1, length: 4 }}            | ${'1:2-2:2'}
-    ${'ab\ncdef'}   | ${'p'}  | ${{ path: 'q', start: 1 }}            | ${null}
-    ${'ab\r\ncd'}   | ${'p'}  | ${{ start: 4, length: 1 }}            | ${'p:2:1'}
-    ${null}         | ${'a\x1b'} | ${{ start: 3, length: 4 }}          | ${'a\\u{1b}@3+4'}
+    ${'ab\ncdef'}   | ${'p'}  | ${{ path: 'q', start: 1 }}            | ${'q@1'}
+    ${'ab\r\ncd'}   | ${'p'}  | ${{ path: 'p', start: 4, length: 1 }} | ${'p:2:1'}
+    ${null}         | ${null} | ${{ path: 'a\x1b', start: 3 }}        | ${'a\\u{1b}@3'}
     ${'ab'}         | ${null} | ${{ path: '\u2028', start: 1 }}       | ${'\\u{2028}:1:2'}
   `('locates $span in $text at $path as $expected',
     ({ text, path, span, expected }) => {

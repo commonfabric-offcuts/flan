@@ -42,8 +42,11 @@ parse gives it. A node's span may also give a `path` where a node around it
 does, whether or not the two paths are the same. Inheritance stops at a
 [literal](./LiteralAst.md): an AST held as a literal's value is data, not part
 of the tree around it, and its spans are its own. Where no node around it gives
-one either, a span has no path: a stack's spans leave it out, and only a host's
-report of an error names the program in its place.
+one either, a span has no path: a stack's spans leave it out, and a [location
+made from it](../errors.md#runtime-errors) begins with `@`. That is so of an AST
+which a program makes a vat of. In a program which `flan` is itself [given as an
+AST](../../tools/flan.md#running-an-ast), such a span has the program's name as
+its path.
 
 The text a span covers is the node's own, from the start of its first token
 through the end of its last. A comment is not a token, so no span begins or ends

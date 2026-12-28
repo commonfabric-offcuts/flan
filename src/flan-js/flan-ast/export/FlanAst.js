@@ -262,6 +262,28 @@ export class FlanAst {
   }
 
   /**
+   * Gets a program in which each span has a path, its own or one which it
+   * inherits: the given one where there is none. A node with no span is left
+   * without one.
+   *
+   * @param {Program} program The program.
+   * @param {string} path The path.
+   * @returns {Program} The program with the path.
+   */
+  static withPathWhereNone(program, path) {
+    return FlanAst.rewritten(program, (node) => {
+      const { span } = node;
+
+      if (span === null) {
+        return null;
+      }
+
+      // What is inside the node inherits its path.
+      return (span.path === undefined) ? FlanAst.withPath(node, path) : node;
+    });
+  }
+
+  /**
    * Gets a node with a different span of its own: the same node, its fields
    * and the nodes inside it unchanged, with the given span in place of its
    * own.

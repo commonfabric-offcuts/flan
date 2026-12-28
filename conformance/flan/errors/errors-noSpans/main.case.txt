@@ -102,12 +102,13 @@ $ flan inTry.fval1
 --
 
 #
-# Where no node around a span gives a `path`, the span in a stack leaves it out
-# (`locationOf()` begins with `@`), while an uncaught error names the program.
+# Where no node around a span gives a `path`, the span has the program's name for
+# one, both in a stack (and so in what `locationOf()` gives) and where an uncaught
+# error is reported.
 #
 
 $ flan noPath.fval1
-"@52+7"
+"noPath.fval1@52+7"
 --
 
 $ flan noPathUncaught.fval1
@@ -118,14 +119,68 @@ noPathUncaught.fval1@52+7: Index must be an `Int`; got a value of class `Symbol`
 exit 1
 
 #
-# So it does where the error is of a system module written in Flan, whose own
-# spans have a `path`: here the frame of the program's call of `parse()`.
+# The name is that of a program with no file, too. A `path` which the AST has,
+# here in a span inside the outermost, is as it was.
+#
+
+$ flan - < noPathUncaught.fval1
+--
+stderr:
+(stdin)@52+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval "$(cat noPathUncaught.fval1)"
+--
+stderr:
+(program)@52+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { span: { start: 0, length: 9 }, body: #core.flan.ast.VarRef@1 { name: @x, span: { path: "inner", start: 3, length: 1 } } }'
+--
+stderr:
+inner@3+1: Unbound variable: `x`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @x, span: { start: 3, length: 1 } } }'
+--
+stderr:
+(program)@3+1: Unbound variable: `x`.
+--
+exit 1
+
+#
+# An AST with no spans has nothing to locate an error by, nor does a span which
+# states nothing.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: 1 }, then: #core.flan.ast.Literal@1 { value: 2 } } }'
+--
+stderr:
+A test must be a `Boolean`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { span: {}, body: #core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: 1 }, then: #core.flan.ast.Literal@1 { value: 2 } } }'
+--
+stderr:
+A test must be a `Boolean`; got a value of class `Int`.
+--
+exit 1
+
+#
+# A stack has the program's name where the error is of a system module written in
+# Flan, whose own spans have a `path`: here, in the frame of the program's call of
+# `parse()`.
 #
 
 $ flan --eval "$(cat noPathCaller.fval1)"
 {
   span: {
     length: 20,
+    path: "(program)",
     start: 7
   }
 }

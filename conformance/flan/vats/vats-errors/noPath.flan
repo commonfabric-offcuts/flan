@@ -1,0 +1,35 @@
+import { Vat } from core:base
+import { flanCode } from core:dataFormats
+import { locationOf } from core:errors
+
+---
+Makes a vat of a program whose spans have no path: the body of what is parsed,
+taken out of the `Program` which has the path in its span.
+
+* args:
+  * text: The program's text.
+* returns: The vat.
+---
+fn vatOf(text :: String) :: Vat => vats.make(
+  #core.flan.ast.Program@1 { body: flanCode.parse(text).payload[@body] }
+)
+
+const text = {
+  callback: "\n\n=> fn (x) => x[@y]",
+  ends:     "\n\n1 << 600000",
+  throws:   "\n\n[1][@x]"
+}[args[0] as Symbol]
+
+const isCaught = (args[1] ?? "") == "caught"
+
+try {
+  const result = vatOf(text).init()
+
+  result([1])
+} catch (e) {
+  if (!isCaught) {
+    throw e.cause ?? e
+  }
+
+  stdout.printStr(`${locationOf(e.cause ?? e)}\n`)
+}

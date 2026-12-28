@@ -308,7 +308,7 @@ export class FlanRepl {
         parsed.program, session.boundNames)[0] ?? null;
     } catch (e) {
       // Nothing of the entry has run, so there is no checkpoint to restore.
-      this.#writeError(this.#formatError(e, path));
+      this.#writeError(this.#formatError(e));
       return this.#result(null);
     }
 
@@ -349,7 +349,7 @@ export class FlanRepl {
 
       return this.#result(null);
     } catch (e) {
-      return this.#handleError(e, vat, path, printing);
+      return this.#handleError(e, vat, printing);
     }
   }
 
@@ -357,22 +357,21 @@ export class FlanRepl {
    * Formats an error, looking up the source text of the entry where a runtime
    * error's span originated (including functions defined in earlier entries). A
    * span of any other source, such as a child vat's program, has no text here.
-   * An error which is not a `FlanError`, such as a stack overflow's
-   * `RangeError`, is a failure of the engine, formatted as the problem
-   * `EngineFailure`.
+   * Neither does a span with no path. An error which is not a `FlanError`, such
+   * as a stack overflow's `RangeError`, is a failure of the engine, formatted
+   * as the problem `EngineFailure`.
    *
    * @param {*} error The thrown value.
-   * @param {string} currentPath The current entry's path.
    * @returns {string} The formatted error line.
    */
-  #formatError(error, currentPath) {
+  #formatError(error) {
     if (!(error instanceof FlanError)) {
       return FlanRuntimeError.engineFailure(error).message;
     } else if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
-      const spanPath = error.span.path ?? currentPath;
-      const text     = this.#sources.get(spanPath) ?? null;
+      const path = error.span.path ?? null;
+      const text = (path === null) ? null : (this.#sources.get(path) ?? null);
 
-      return SpanLocations.messageOf(error, text, spanPath);
+      return SpanLocations.messageOf(error, text, path);
     }
 
     return error.message;
@@ -383,12 +382,11 @@ export class FlanRepl {
    *
    * @param {*} error The thrown value.
    * @param {Vat} vat The vat it ran in.
-   * @param {string} path The entry's path.
    * @param {boolean} printing Whether the error occurred while printing the
    *   completed entry's value rather than while evaluating the entry.
    * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The outcome.
    */
-  #handleError(error, vat, path, printing) {
+  #handleError(error, vat, printing) {
     const status = vat.exitStatusOf(error);
 
     if (status !== null) {
@@ -408,7 +406,7 @@ export class FlanRepl {
     }
 
     if (ReplSession.endsVat(error)) {
-      this.#writeError(this.#formatError(error, path));
+      this.#writeError(this.#formatError(error));
 
       if (!printing) {
         this.#writeError(FlanRepl.#RESTORED_NOTE);
@@ -417,7 +415,7 @@ export class FlanRepl {
       return this.#result(null);
     }
 
-    this.#writeError(this.#formatError(error, path));
+    this.#writeError(this.#formatError(error));
     return this.#result(null);
   }
 

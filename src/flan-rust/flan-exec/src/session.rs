@@ -158,24 +158,24 @@ pub enum EvalError {
 
 impl EvalError {
     /// Formats the error with its source location resolved against `text`.
-    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+    pub fn format_with_source(&self, text: Option<&str>, source_path: Option<&str>) -> String {
         match self {
-            Self::Parse(e) => e.format_with_source(text, default_path),
-            Self::Ast { path, error } => match path.as_deref().or(default_path) {
+            Self::Parse(e) => e.format_with_source(text, source_path),
+            Self::Ast { path, error } => match path.as_deref().or(source_path) {
                 Some(p) => format!("{}: {}", visible_of(p), error.message),
                 None => error.message.clone(),
             },
             Self::Load(e) => match e
                 .span
                 .as_ref()
-                .and_then(|span| format_span_location(text, default_path, span))
+                .and_then(|span| format_span_location(text, source_path, span))
                 .filter(|location| !location.is_empty())
             {
                 Some(location) => format!("{location}: {}", e.message),
                 None => e.message.clone(),
             },
-            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
-            Self::Thrown(e) => e.format_uncaught(text, default_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
+            Self::Thrown(e) => e.format_uncaught(text, source_path),
             Self::Interrupted => "Interrupted.".to_string(),
             Self::ReaderGone | Self::Exit(_) => String::new(),
             Self::Unsupported(msg) => msg.clone(),
@@ -356,6 +356,26 @@ impl UnboundCheck {
                     result.unbound.push(UnboundName { name, span, error });
                 }
                 BindingError::MutableGuard { .. } => result.mutable_guards.push(error),
+            }
+        }
+        result
+    }
+
+    /// Checks a program as [`Self::of`] does, where each error whose span has no
+    /// path is located at the program's `path`.
+    fn located(
+        program: &CoreProgram,
+        path: Option<&str>,
+        prelude: &ScopeBindings,
+        grants: &ScopeBindings,
+        top_level: &ScopeBindings,
+    ) -> Self {
+        let mut result = Self::of(program, prelude, grants, top_level);
+        let of_names = result.unbound.iter_mut().map(|unbound| &mut unbound.error);
+        for error in of_names.chain(&mut result.mutable_guards) {
+            if let ParseError::Runtime(runtime) = error {
+                let span = attach_path(runtime.span(), path);
+                *error = ParseError::Runtime(runtime.clone().with_replaced_span(span));
             }
         }
         result
@@ -1044,17 +1064,18 @@ impl Session {
 
     /// Formats a [`RuntimeError`] using recorded source text when its span
     /// points to an earlier REPL entry (e.g. `entry1:1:13-17` while evaluating
-    /// `entry2`), falling back to `current_text` / `default_path`.
+    /// `entry2`), or else `current_text`, which is that of the source whose path
+    /// is `source_path`. One whose span has no path is in neither.
     pub fn format_runtime_error(
         &self,
         err: &RuntimeError,
         current_text: Option<&str>,
-        default_path: Option<&str>,
+        source_path: Option<&str>,
     ) -> String {
-        let default_path = self.run_path.as_deref().or(default_path);
+        let source_path = self.run_path.as_deref().or(source_path);
         if let Some(span_path) = err.span().and_then(|s| s.path.as_deref()) {
-            if Some(span_path) == default_path && current_text.is_some() {
-                return flan_fval1::format_runtime_error(err, current_text, default_path);
+            if Some(span_path) == source_path && current_text.is_some() {
+                return flan_fval1::format_runtime_error(err, current_text, source_path);
             }
             if let Some(entry) = self.sources.get(span_path) {
                 return flan_fval1::format_runtime_error(
@@ -1065,7 +1086,7 @@ impl Session {
             }
             return flan_fval1::format_runtime_error(err, None, Some(span_path));
         }
-        flan_fval1::format_runtime_error(err, current_text, default_path)
+        flan_fval1::format_runtime_error(err, current_text, source_path)
     }
 
     /// Formats an [`EvalError`], resolving runtime error spans inside functions
@@ -1074,34 +1095,34 @@ impl Session {
         &self,
         err: &EvalError,
         current_text: Option<&str>,
-        default_path: Option<&str>,
+        source_path: Option<&str>,
     ) -> String {
-        let default_path = self.run_path.as_deref().or(default_path);
+        let source_path = self.run_path.as_deref().or(source_path);
         match err {
             EvalError::Runtime(re) | EvalError::Parse(ParseError::Runtime(re)) => {
-                self.format_runtime_error(re, current_text, default_path)
+                self.format_runtime_error(re, current_text, source_path)
             }
             EvalError::Thrown(e) => {
                 if let Some(span_path) = e.first_span().and_then(|s| s.path) {
-                    if Some(span_path.as_str()) == default_path && current_text.is_some() {
-                        return e.format_uncaught(current_text, default_path);
+                    if Some(span_path.as_str()) == source_path && current_text.is_some() {
+                        return e.format_uncaught(current_text, source_path);
                     }
                     if let Some(entry) = self.sources.get(&span_path) {
                         return e.format_uncaught(entry.text.as_deref(), Some(&span_path));
                     }
                     return e.format_uncaught(None, Some(&span_path));
                 }
-                e.format_uncaught(current_text, default_path)
+                e.format_uncaught(current_text, source_path)
             }
             EvalError::Load(load) if load.span.is_some() => {
                 // It may be located in a module.
                 let path = load.span.as_ref().and_then(|span| span.path.as_deref());
                 match path.and_then(|path| self.sources.get(path)) {
                     Some(entry) => err.format_with_source(entry.text.as_deref(), None),
-                    None => err.format_with_source(current_text, default_path),
+                    None => err.format_with_source(current_text, source_path),
                 }
             }
-            other => other.format_with_source(current_text, default_path),
+            other => other.format_with_source(current_text, source_path),
         }
     }
 
@@ -1210,16 +1231,20 @@ impl Session {
                     path: path.map(str::to_string),
                     error,
                 })?;
+            // Each span with no path, nor any around it to inherit, gets the
+            // program's.
             let ast_path = program.span.as_ref().and_then(|s| s.path.clone());
+            let ast_path = ast_path.as_deref().or(path);
             let empty = HashMap::new();
-            let check = UnboundCheck::of(&program, &empty, &self.grants_scope, &empty);
+            let grants = &self.grants_scope;
+            let check = UnboundCheck::located(&program, ast_path, &empty, grants, &empty);
             for unbound in check.unbound {
                 self.note(unbound.error.into())?;
             }
             return self.eval_core_program(
                 &mut program,
                 None,
-                ast_path.as_deref(),
+                ast_path,
                 false,
                 0,
                 0,
@@ -1309,8 +1334,9 @@ impl Session {
             CoreCheckOptions::default()
         };
 
-        let check = UnboundCheck::of(
+        let check = UnboundCheck::located(
             &lowered.program,
+            path,
             prelude_scope,
             &grants_with_auto,
             top_scope,
@@ -1443,14 +1469,8 @@ impl Session {
     ) -> Result<Option<RuntimeValue>, EvalError> {
         self.sources.clear_error_pins();
 
-        // Text programs inherit their source path; AST programs only inherit a
-        // path named by the AST itself (never the host's fallback program name).
         let span_path = program.span.as_ref().and_then(|s| s.path.clone());
-        let effective_path = if source.is_some() {
-            path.or(span_path.as_deref())
-        } else {
-            span_path.as_deref()
-        };
+        let effective_path = path.or(span_path.as_deref());
 
         let modules = if is_repl {
             ProgramModules::default()

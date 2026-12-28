@@ -497,8 +497,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
 
     // Where the program's spans point: into the text, or, for an AST, into
     // the source it was parsed from, which this run does not have. Its
-    // locations are then the spans' own (`<path>@<start>+<length>`), the
-    // path inherited from the root's span, if it has one.
+    // locations are then the spans' own (`<path>@<start>+<length>`).
     const sourceText = isAst ? null : text;
     let   sourcePath = name;
     /** @type {Map<string, string>} */
@@ -576,10 +575,6 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
         : FlanRunner.#failWith(io, e, isAst ? null : text, name);
     }
 
-    if (isAst) {
-      sourcePath = program.span?.path ?? name;
-    }
-
     if (debugAst) {
       const printer = FlanRunner.#astPrinterFor(tty, io, queryBackground);
 
@@ -601,9 +596,12 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
     const vats       = vat.capabilityElseNull('vats');
     const isProject  = (notInProject === null);
 
-    if (isProject && isAst) {
-      // Whatever is in the spans, it is this file which is loaded.
-      program = FlanAst.withOnePath(program, name);
+    if (isAst) {
+      // Whatever is in the spans of a project's program, it is this file which
+      // is loaded. Any other program keeps the paths which its spans have.
+      program = isProject
+        ? FlanAst.withOnePath(program, name)
+        : FlanAst.withPathWhereNone(program, name);
     }
 
     try {

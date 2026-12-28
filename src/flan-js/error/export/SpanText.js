@@ -20,33 +20,27 @@ export class SpanText {
   //
 
   /**
-   * Gets the text of where a span is. With the source text, a span of
-   * another source than the path given has none (`null`), as its lines are
-   * not that text's; a span without a path is taken to be in it.
+   * Gets the text of where a span is. A span whose path is not that of the
+   * source text is given as it is without the text, since its lines are not
+   * that text's.
    *
    * @param {?string} text The source text, or `null` if it is not to hand.
-   * @param {?string} path The source's path, which a span without one is
-   *   taken to have, or `null` for none.
+   * @param {?string} path The source text's path, or `null` to take the span
+   *   to be in the text whatever its own path is.
    * @param {ErrorSpan} span The span.
-   * @returns {?string} The text, or `null` if the span is of another
-   *   source than the text's.
+   * @returns {?string} The text, or `null` if the span has neither a start nor
+   *   a path.
    */
   static locationOf(text, path, span) {
     const startIndex = span.start ?? null;
     const length     = span.length ?? 0;
-    const given      = span.path ?? path;
+    const given      = span.path ?? null;
     const where      = (given === null) ? null : MessageText.visibleOf(given);
-    const prefix     = (where === null) ? '' : where;
 
-    if (text === null) {
-      return (startIndex === null)
-        ? where
-        : `${prefix}@${startIndex}${(length > 0) ? `+${length}` : ''}`;
-    } else if ((span.path !== undefined) && (path !== null)
-        && (span.path !== path)) {
-      return null;
-    } else if (startIndex === null) {
+    if (startIndex === null) {
       return where;
+    } else if ((text === null) || ((path !== null) && (given !== path))) {
+      return `${where ?? ''}@${startIndex}${(length > 0) ? `+${length}` : ''}`;
     }
 
     const start = SpanText.positionOf(text, startIndex);

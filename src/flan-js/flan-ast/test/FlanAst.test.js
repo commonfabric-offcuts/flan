@@ -59,3 +59,45 @@ describe('FlanAst.nearestSpanOf()', () => {
       .toBe(false);
   });
 });
+
+describe('FlanAst.withPathWhereNone()', () => {
+  const START  = { start: 5, length: 1 };
+  const useOf  = (/** @type {?object} */ span = null) => VarRef.of('x', span);
+  const progOf = (/** @type {*} */ body, /** @type {?object} */ span) =>
+    FlanAst.withPathWhereNone(Program.of([], body, span), 'p');
+
+  test('gives the path to the outermost span alone, for the rest to inherit', () => {
+    const { body, span } = progOf(useOf(START), { start: 0, length: 9 });
+
+    expect(span).toEqual({ path: 'p', start: 0, length: 9 });
+    expect(body.span).toEqual(START);
+  });
+
+  test('gives the path to each span with none around it', () => {
+    const inner   = Call.of(useOf(START), 'foo', [], { start: 4, length: 9 });
+    const program = progOf(Block.of([], inner), null);
+    const { result, span } = /** @type {*} */ (program.body);
+
+    expect(program.span).toBeNull();
+    expect(span).toBeNull();
+    expect(result.span).toEqual({ path: 'p', start: 4, length: 9 });
+    expect(result.target.span).toEqual(START);
+  });
+
+  test('keeps the paths which there are', () => {
+    const own = { path: 'q', ...START };
+
+    expect(progOf(useOf(START), { path: 'q' }).span).toEqual({ path: 'q' });
+    expect(progOf(useOf(START), { path: 'q' }).body.span).toEqual(START);
+    expect(progOf(useOf(own), { start: 0 }).span)
+      .toEqual({ path: 'p', start: 0 });
+    expect(progOf(useOf(own), { start: 0 }).body.span).toEqual(own);
+  });
+
+  test('gives none to a program with no spans', () => {
+    const { body, span } = progOf(useOf(), null);
+
+    expect(span).toBeNull();
+    expect(body.span).toBeNull();
+  });
+});
