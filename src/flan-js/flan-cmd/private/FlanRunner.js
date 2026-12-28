@@ -231,8 +231,9 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
    * @param {object} io The I/O environment.
    * @param {*} error What was thrown.
    * @param {?string} sourceText The program's text, or `null` if this run does
-   *   not have it.
-   * @param {string} sourcePath The program's path, as its spans name it.
+   *   not have it, or if the error is of another vat's code.
+   * @param {?string} sourcePath The program's path, as its spans name it, or
+   *   `null` if `sourceText` is.
    * @param {ReadonlyMap<string, string>} [moduleTexts] The texts of the
    *   program's modules, by the path which their spans have; none by default.
    * @returns {never} Never returns.
@@ -670,7 +671,9 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
         partialLine.end();
       }
 
-      return FlanRunner.#failWith(io, e, sourceText, sourcePath, moduleTexts);
+      return vat.hasStackOf(e)
+        ? FlanRunner.#failWith(io, e, sourceText, sourcePath, moduleTexts)
+        : FlanRunner.#failWith(io, e, null, null);
     } finally {
       vat.finish();
 

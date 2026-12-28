@@ -1,0 +1,8 @@
+---
+Calls a function.
+
+* args:
+  * func: The function.
+* returns: What it gives.
+---
+export fn called(func :: Any) :: ?Any => ?func()

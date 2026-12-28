@@ -1481,6 +1481,18 @@ manual's `try` and `throw`).
   found. The cost on every call is one small object, a few stores, and the
   `try`/`finally`; measured, the recursion depth of the deepest shape fell by
   about 2% (365 to 359 calls), and the simplest's by about 6% (1203 to 1125).
+* **Which vat a stack is of** matters to a host, since it has only the texts of
+  the program which it runs, and a vat which that makes can have sources with
+  the same paths. So an error made again in another vat records which vat its
+  stack is of (`FabricError#stackVat`, and `stack_vat` of the Rust's
+  `ErrorObject`), and keeps that in each vat after. So does the cause of a
+  `VatEnded`, whose stack is the ended vat's. A host asks `Vat#hasStackOf()`
+  before it uses a text. (In the Rust, `ErrorObject::format_uncaught()` checks.)
+  No program can observe the record. A stack which a program gives an error is
+  only data, so it counts as one of that program's vat. If the program copied it
+  from an error of another vat, a report can have lines of the wrong text.
+  `fvi` needs none of this: its program isn't granted `vats`, and so an error
+  which it reports is always one of that program's.
 * **An error with no span** is given one as it leaves each part of the program
   (`FlanRuntimeError.withSpan()`), innermost first. So one in a part with no
   span has that of the nearest part around it, up to the program's own. A part

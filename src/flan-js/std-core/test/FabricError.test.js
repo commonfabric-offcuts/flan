@@ -34,6 +34,16 @@ describe('FabricError', () => {
     expect(error['_model_get class']()).toBe(FabricError.CLASS);
   });
 
+  test('has the vat which its stack is of only if that is another', () => {
+    const other = new IotaFactory();
+    const own   = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, []);
+    const error =
+      new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, [], other);
+
+    expect(own.stackVat).toBeNull();
+    expect(error.stackVat).toBe(other);
+  });
+
   test('makes its stack from raw frames once, on first read', () => {
     const error = new FabricError(iotas.makeIota(), SLICE_PROBLEM, null, [
       { span: { path: 'q' }, name: 'm', builtIn: true },

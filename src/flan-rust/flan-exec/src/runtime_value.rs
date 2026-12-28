@@ -1185,6 +1185,12 @@ pub struct ErrorObject {
     pub cause: Option<Arc<ErrorObject>>,
     /// Captured or explicitly supplied stack (`e.stack`).
     pub stack: ErrorStack,
+    /// The vat whose code the stack is of, which is another than `vat_id` for an
+    /// error which crossed from that one. It's for a host, whose texts are those of
+    /// one vat, since the paths in a stack don't say which vat's they are. No
+    /// program can observe it. A stack which a program gives an error counts as one
+    /// of that program's vat, even if it's copied from an error of another.
+    pub(crate) stack_vat: VatId,
     /// Lazily materialized `.stack` array for [`ErrorStack::Raw`] so repeated
     /// reads of `e.stack` return the exact same `Array` value (`Arc` identity).
     cached_stack: std::sync::OnceLock<FabricArray>,
@@ -1201,7 +1207,7 @@ impl ErrorObject {
         Self::in_vat(iota, VatId::ROOT, problem, cause, stack)
     }
 
-    /// Constructs a new [`ErrorObject`] owned by `vat_id`.
+    /// Constructs a new [`ErrorObject`] owned by `vat_id`, whose code the stack is of.
     pub fn in_vat(
         iota: i64,
         vat_id: VatId,
@@ -1215,8 +1221,21 @@ impl ErrorObject {
             problem,
             cause,
             stack,
+            stack_vat: vat_id,
             cached_stack: std::sync::OnceLock::new(),
         }
+    }
+
+    /// Returns this `Error` with a stack which is of the code of `stack_vat`.
+    pub(crate) fn with_stack_of(mut self, stack_vat: VatId) -> Self {
+        self.stack_vat = stack_vat;
+        self
+    }
+
+    /// Returns whether the stack is of the code of the vat which this `Error` is in,
+    /// and not of one which it crossed from.
+    pub(crate) fn has_own_stack(&self) -> bool {
+        self.stack_vat == self.vat_id
     }
 }
 
@@ -1426,8 +1445,10 @@ impl ErrorObject {
     /// both pure-data pickles and runtime pickles with extra non-data fields),
     /// falling back to the compact `debug` form wrapped in `visible_of`,
     /// prefixed with the first non-built-in stack frame's location (preserving
-    /// WTF-8 paths).
+    /// WTF-8 paths). `text` is that of a source of the vat which this `Error` is in, so
+    /// it's not used for one whose stack is of another vat's code.
     pub fn format_uncaught(&self, text: Option<&str>, source_path: Option<&str>) -> String {
+        let text = text.filter(|_| self.has_own_stack());
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
@@ -1482,13 +1503,16 @@ impl ErrorObject {
         vat_id: VatId,
         cause: Option<Arc<ErrorObject>>,
     ) -> Arc<ErrorObject> {
-        Arc::new(ErrorObject::in_vat(
-            iota,
-            vat_id,
-            self.problem.clone(),
-            cause,
-            self.stack.clone(),
-        ))
+        Arc::new(
+            ErrorObject::in_vat(
+                iota,
+                vat_id,
+                self.problem.clone(),
+                cause,
+                self.stack.clone(),
+            )
+            .with_stack_of(self.stack_vat),
+        )
     }
 
     /// Returns `.stack` as a pure data `Value::Array`, caching the

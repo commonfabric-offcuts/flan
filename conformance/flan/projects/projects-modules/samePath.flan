@@ -1,0 +1,6 @@
+import { flanCode } from core:dataFormats
+import { called } from module:calls
+
+const program = flanCode.parse("\n\n=> fn () => [1][@x]", path: args[0])
+
+called(vats.make(program).init())

@@ -1761,6 +1761,55 @@ mod tests {
     }
 
     #[test]
+    fn an_error_keeps_which_vat_its_stack_is_of_in_each_vat_it_crosses_into() {
+        let (mut heap, mut vats) = make_heap_and_vats();
+        let ids: Vec<VatId> = (1..=4)
+            .map(|n| {
+                let exit = heap.alloc_exit_breaker(1, VatId(n));
+                vats.create_child(exit.id, false)
+            })
+            .collect();
+        let (first, second) = (ids[0], ids[1]);
+        let error_in = |vat_id, cause| {
+            Arc::new(ErrorObject::in_vat(
+                50,
+                vat_id,
+                RuntimeValue::Data(Value::int(1)),
+                cause,
+                ErrorStack::Raw(Vec::new()),
+            ))
+        };
+        let crossed = |error: &Arc<ErrorObject>, from, to, vats: &mut VatTable| {
+            let error = RuntimeValue::Error(Arc::clone(error));
+            match crate::vat_crossing::cross_value(&error, from, to, vats, None) {
+                RuntimeValue::Error(crossed) => crossed,
+                _ => panic!("an error crosses as one"),
+            }
+        };
+
+        let error = error_in(first, None);
+        let passed = crossed(&error, first, second, &mut vats);
+        let around = error_in(second, Some(Arc::clone(&passed)));
+        assert_eq!(error.stack_vat, first);
+        assert_eq!(passed.stack_vat, first);
+        assert!(error.has_own_stack() && !passed.has_own_stack());
+
+        // It's made again from the original while there is one, and once the first vat has
+        // ended, from what the second has.
+        let third = crossed(&passed, second, ids[2], &mut vats);
+        assert_eq!(third.stack_vat, first);
+        crate::vat_crossing::end_vat_tree(
+            &mut vats,
+            &mut heap,
+            first,
+            VatEnding::new(Problem::EndedByController {}, Vec::new()),
+        );
+        let again = crossed(&around, second, ids[3], &mut vats);
+        assert_eq!(again.stack_vat, second);
+        assert_eq!(again.cause.as_ref().expect("it has one").stack_vat, first);
+    }
+
+    #[test]
     fn ephemeron_chain_scales_linearly_at_10k_and_40k() {
         let code = make_dummy_code();
 

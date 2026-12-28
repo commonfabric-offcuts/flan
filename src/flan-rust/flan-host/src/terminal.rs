@@ -1585,13 +1585,8 @@ mod unix {
             };
             let max_fd = winch_fd.map_or(libc::STDIN_FILENO, |wfd| wfd.max(libc::STDIN_FILENO));
 
-            let remaining = match deadline {
-                None => None,
-                Some(dl) => match dl.checked_duration_since(Instant::now()) {
-                    None => return WaitPromptEvent::Timeout,
-                    left => left,
-                },
-            };
+            // Even once the time is up, what has come by now is to be found.
+            let remaining = deadline.map(|dl| dl.saturating_duration_since(Instant::now()));
 
             let rc = held.select(max_fd + 1, fds, remaining);
             if rc < 0 {

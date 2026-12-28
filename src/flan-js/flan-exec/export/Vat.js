@@ -1,5 +1,5 @@
 import { FabricRecord, IotaFactory } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
 
@@ -245,6 +245,22 @@ export class Vat {
    */
   finish() {
     this.#exit.finish();
+  }
+
+  /**
+   * Indicates whether an error which reached this vat's host is of this vat's
+   * own code, so that the path in its span is that of one of this vat's
+   * sources. An error which a program did not catch may be of another vat's
+   * code, whose sources can have the same paths. So a host which has the texts
+   * of what it runs in this vat uses them only for an error of this vat's.
+   *
+   * @param {*} error The error.
+   * @returns {boolean} Whether it is.
+   */
+  hasStackOf(error) {
+    const value = (error instanceof FlanRuntimeError) ? error.value : null;
+
+    return (value?.stackVat ?? this.#iotaFactory) === this.#iotaFactory;
   }
 
   /**
