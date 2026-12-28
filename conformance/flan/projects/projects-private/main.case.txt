@@ -62,7 +62,9 @@ exit 1
 # which imports it, or is being loaded for what it imports.
 #
 
-$ bash tree.txt onBroken onBroken.flan && flan onBroken
+$ bash tree.txt onBroken onBroken.flan \
+  && echo 'export const = 1' > onBroken/unread/broken/broken.flan \
+  && flan onBroken
 --
 stderr:
 onBroken/project.flan:1:1-45: Cannot import from `project:unread.broken.below`: the project file does not export the module `unread`.
