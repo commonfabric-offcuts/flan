@@ -3433,8 +3433,8 @@ fn check_core_classes_in_expr(
                         stack.push(Frame::ShadowLocal(n.clone()));
                     }
                 }
-                if binds_own_name && let Some(ref n) = f.name {
-                    stack.push(Frame::ShadowLocal(n.clone()));
+                if binds_own_name {
+                    stack.push(Frame::ShadowLocal(f.own_name()));
                 }
                 // Guards resolve in the enclosing scope (before ShadowLocal pushes).
                 if let Some(g) = f.result_guard_ref() {

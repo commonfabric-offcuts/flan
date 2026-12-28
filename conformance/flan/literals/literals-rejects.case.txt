@@ -29,6 +29,96 @@ stderr:
 --
 exit 2
 
+#
+# A word which is a value is a format prefix there too, a record's value
+# included.
+#
+
+$ fvi 'true: 1' < null.fval
+--
+stderr:
+(program):1:1: Cannot use the format prefix `true:` in an expression.
+--
+exit 2
+
+$ fvi '{ a: x: 1 }' < null.fval
+--
+stderr:
+(program):1:6: Cannot use the format prefix `x:` in an expression.
+--
+exit 2
+
+$ fvi '{ a: true: 1 }' < null.fval
+--
+stderr:
+(program):1:6: Cannot use the format prefix `true:` in an expression.
+--
+exit 2
+
+$ fvi '{ a: 1, b: false: c }' < null.fval
+--
+stderr:
+(program):1:12: Cannot use the format prefix `false:` in an expression.
+--
+exit 2
+
+$ fvi '{ a: null: 1 }' < null.fval
+--
+stderr:
+(program):1:6: Cannot use the format prefix `null:` in an expression.
+--
+exit 2
+
+$ fvi '{ a: undefined: 1 }' < null.fval
+--
+stderr:
+(program):1:6: Cannot use the format prefix `undefined:` in an expression.
+--
+exit 2
+
+$ fvi '{ a: infinity: 1 }' < null.fval
+--
+stderr:
+(program):1:6: Cannot use the format prefix `infinity:` in an expression.
+--
+exit 2
+
+$ fvi '#T@1 { "a": nan: 1 }' < null.fval
+--
+stderr:
+(program):1:13: Cannot use the format prefix `nan:` in an expression.
+--
+exit 2
+
+#
+# With whitespace before the `:`, or a sign before the word, it isn't one.
+#
+
+$ fvi '{ a: true : 1 }' < null.fval
+--
+stderr:
+(program):1:11: Unexpected token `:`; expected `,` or `}`.
+--
+exit 2
+
+$ fvi '{ a: -infinity: 1 }' < null.fval
+--
+stderr:
+(program):1:15: Unexpected token `:`; expected `,` or `}`.
+--
+exit 2
+
+#
+# Nor does an ordinary FVAL1 record take one, where it is just a `:`.
+#
+
+$ fvi <<<'{ a: true: 1 }'
+--
+stderr:
+(stdin):1:10: Unexpected token `:`; expected `,` or `}`.
+--
+exit 1
+
 $ fvi 'x' < null.fval
 --
 stderr:

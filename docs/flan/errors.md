@@ -865,7 +865,9 @@ keyword:
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
   name, two of an `Import`'s `bindings` with one `name`, or two of a
-  function's arguments; located at the second.
+  function's arguments; located at the second. Names which the nodes of an array
+  declare are compared once all of those nodes are read, so what is wrong with
+  any one of them comes first.
 * A record in a `Program`'s `project` which is not of the form which the
   [declaration of a project](./imports.md#declaring-a-project) has, or a
   `project` in a program which cannot declare one, with the message the syntax

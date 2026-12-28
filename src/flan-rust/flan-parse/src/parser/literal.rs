@@ -1512,6 +1512,11 @@ impl<'a> Parser<'a> {
         sep: &FlanToken,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
+        let val_text = &self.src()[start..val_end];
+        if sep.is_punct(":") && sep.pos == val_end && is_identifier(val_text) {
+            // A literal which is a word, such as `true`, has been read as a value already.
+            return Err(self.format_prefix_error(start, &format!("{val_text}:")));
+        }
         let given = self.prepare_continue_value(val, start, val_end, sep, "`,` or `}`")?;
         stack.push(ParseFrame::ValueRecord {
             depth,

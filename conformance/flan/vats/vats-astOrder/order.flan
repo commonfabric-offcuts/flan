@@ -1,0 +1,86 @@
+import { flanCode, fval1 } from core:dataFormats
+
+---
+Makes a program's AST, and gives why it isn't one.
+---
+fn whyOf(program) {
+  return try {
+    vats.make(program)
+    => "It was made."
+  } catch (e) {
+    => e.problem.payload[@why]
+  }
+}
+
+---
+Changes a field of a node.
+---
+fn withField(node, key, value) => (
+  intrinsics.pickleFrom(node.tag, node.payload.with(key, value)))
+
+---
+Gives why it isn't an AST once the variable which a program declares first, and
+gives, has the name `w`.
+---
+fn whyOfRenamed(text) {
+  const program  = flanCode.parse(text)
+  const body     = program.payload[@body]
+  const vars     = body.payload[@vars]
+  const renamed  = withField(vars[0], @name, @w)
+  const withVars = withField(body, @vars, vars.with(0, renamed))
+  const changed  = withField(
+    withVars, @result, #core.flan.ast.VarRef@1 { name: @w })
+  return whyOf(withField(program, @body, changed))
+}
+
+// Where a class uses the name of the variable whose value it is: in guards of
+// variables, and in code.
+const classes = [
+  """
+    static let c :: w = 1
+    static public m() { c = 2; => c }
+    public h() => w
+    """,
+  """
+    static let c :: w = 1
+    static public m() { c = 2; => c }
+    constructor(unused a :: w) {}
+    """,
+  """
+    static let c :: w = w
+    static public m() { c = w; => c }
+    """,
+  """
+    let i :: w = 1
+    static let c :: w = 1
+    public m() { i = w; => [i, class.c] }
+    """
+]
+classes.forEach(fn (-, members) {
+  const text = `const v = (class {\n${members}\n})\n=> v`
+  fval1.write(stdout, whyOfRenamed(text))
+})
+
+// Names declared twice, before a node which is wrong.
+const body = #core.flan.ast.Block@1 { statements: [] }
+const a    = #core.flan.ast.Import@1 { source: "core:base", namespace: @a }
+const b    = #core.flan.ast.Import@1 {
+  source: "core:base", bindings: [{ key: @Int, name: @a }]
+}
+const bad  = #core.flan.ast.Import@1 [1]
+const programs = [
+  { :body, imports: [a, b, bad] },
+  { :body, imports: [a, b, a] },
+  { body: 1, imports: [a, b] },
+  {
+    :body,
+    moduleExports: [
+      #core.flan.ast.ModuleExport@1 { name: @a },
+      #core.flan.ast.ModuleExport@1 { name: @a },
+      1
+    ]
+  }
+]
+programs.forEach(fn (-, fields) {
+  fval1.write(stdout, whyOf(#core.flan.ast.Program@1(fields)))
+})

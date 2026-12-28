@@ -6188,7 +6188,9 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Gets the name that the next tokens write, if they begin a `name` (see
    * {@link #nameFrom}): the word, or the name a `#ident("<name>")` gives.
-   * Checks nothing else about it, and consumes nothing.
+   * Checks nothing else about it, and consumes nothing. If anything is wrong
+   * after a `#ident`, even text that does not tokenize, then it is not a name.
+   * The caller's error is at the `#`, which comes first.
    *
    * @returns {?string} The name, or `null` if what follows begins none.
    */
@@ -6203,18 +6205,25 @@ export class LanguageParser extends LanguageValueParser {
         return null;
       }
 
-      this._prot_stream.advance(VarRef.FORM_WORD.length);
+      try {
+        this._prot_stream.advance(VarRef.FORM_WORD.length);
 
-      if (!this._prot_next().isPunctuation('(')) {
-        return null;
+        if (!this._prot_next().isPunctuation('(')) {
+          return null;
+        }
+
+        const nameToken = this._prot_next();
+
+        return ((nameToken.kind === 'string')
+            && this._prot_next().isPunctuation(')'))
+          ? /** @type {string} */ (nameToken.value)
+          : null;
+      } catch (e) {
+        if (e instanceof FlanSyntaxError) {
+          return null;
+        }
+        throw e;
       }
-
-      const nameToken = this._prot_next();
-
-      return ((nameToken.kind === 'string')
-          && this._prot_next().isPunctuation(')'))
-        ? /** @type {string} */ (nameToken.value)
-        : null;
     });
   }
 

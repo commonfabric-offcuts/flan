@@ -1590,13 +1590,7 @@ impl<'a> Parser<'a> {
                             "An indexed entry's index must be an `int` literal or in parentheses.",
                         ));
                     }
-                    return Err(self.syn_msg(
-                        token.pos,
-                        format!(
-                            "Cannot use the format prefix `{}` in an expression.",
-                            visible_of(&prefix)
-                        ),
-                    ));
+                    return Err(self.format_prefix_error(token.pos, &prefix));
                 }
 
                 match word {

@@ -1093,11 +1093,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     }
                 }
                 if binds_own_name {
-                    let own = f
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                    stack.push(FreeWork::Declare(own));
+                    stack.push(FreeWork::Declare(f.own_name()));
                 }
                 stack.push(FreeWork::PushScope);
                 if let Some(g) = f.result_guard_ref() {
