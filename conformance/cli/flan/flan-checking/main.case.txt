@@ -154,37 +154,37 @@ exit 1
 # which nothing binds, but no import leads to it.
 #
 
-$ bash tree.txt tree main.flan && echo 'export const z = = 1' > tree/broken.flan && flan --check tree
+$ bash tree.txt checked main.flan && echo 'export const z = = 1' > checked/broken.flan && flan --check checked
 --
 stderr:
-tree/project.flan:4:17: Unused import `pares`: use it, or remove it.
-tree/project.flan:10:16-17: Unbound variable: `zz`.
-tree/project.flan:2:1-21: Cannot export the module `project:missing`: there is no `tree/missing.flan` or directory `tree/missing/`.
-tree/parser/parser.flan:2:10: Unused import `z`: use it, or remove it.
-tree/parser/parser.flan:5:23-28: Unbound variable: `stdout`; a module is granted nothing.
-tree/parser/tokens.flan:1:17: Unused import `tokens`: use it, or remove it.
-tree/parser/tokens.flan:1:1-44: Cannot import from `project:parser`: that makes a cycle of imports, in which `project:parser` imports `project:parser.tokens`, which imports `project:parser`.
-tree/parser/tokens.flan:1:1-44: Cannot import `tokens` from `project:parser`: it has no `tokens`.
-tree/parser/parser.flan:2:1-31: Cannot import from `module:broken` (`project:parser.broken`): there is no `tree/parser/broken.flan` or directory `tree/parser/broken/`.
-tree/parser/parser.flan:3:1-32: Cannot import from `project:broken`: the project file does not export the module `broken`.
-tree/project.flan:6:1-39: Cannot import from `project:parser.tokens`: `project:parser` does not export the module `tokens`.
-tree/broken.flan:1:18: Unexpected token `=`; expected an expression.
-tree/lone.flan:4:1: Unused variable `three`: use it, or mark it `unused`.
-tree/project.flan:4:1-43: Cannot import `pares` from `project:parser`: it has no `pares`.
-tree/project.flan:12:1-8: Cannot import `lone.two`: `module:lone` has no `two`.
+checked/project.flan:4:17: Unused import `pares`: use it, or remove it.
+checked/project.flan:10:16-17: Unbound variable: `zz`.
+checked/project.flan:2:1-21: Cannot export the module `project:missing`: there is no `checked/missing.flan` or directory `checked/missing/`.
+checked/parser/parser.flan:2:10: Unused import `z`: use it, or remove it.
+checked/parser/parser.flan:5:23-28: Unbound variable: `stdout`; a module is granted nothing.
+checked/parser/tokens.flan:1:17: Unused import `tokens`: use it, or remove it.
+checked/parser/tokens.flan:1:1-44: Cannot import from `project:parser`: that makes a cycle of imports, in which `project:parser` imports `project:parser.tokens`, which imports `project:parser`.
+checked/parser/tokens.flan:1:1-44: Cannot import `tokens` from `project:parser`: it has no `tokens`.
+checked/parser/parser.flan:2:1-31: Cannot import from `module:broken` (`project:parser.broken`): there is no `checked/parser/broken.flan` or directory `checked/parser/broken/`.
+checked/parser/parser.flan:3:1-32: Cannot import from `project:broken`: the project file does not export the module `broken`.
+checked/project.flan:6:1-39: Cannot import from `project:parser.tokens`: `project:parser` does not export the module `tokens`.
+checked/broken.flan:1:18: Unexpected token `=`; expected an expression.
+checked/lone.flan:4:1: Unused variable `three`: use it, or mark it `unused`.
+checked/project.flan:4:1-43: Cannot import `pares` from `project:parser`: it has no `pares`.
+checked/project.flan:12:1-8: Cannot import `lone.two`: `module:lone` has no `two`.
 --
 exit 1
 
-$ bash tree.txt tree main.flan && echo 'export const z = = 1' > tree/broken.flan && flan tree
+$ bash tree.txt ran main.flan && echo 'export const z = = 1' > ran/broken.flan && flan ran
 --
 stderr:
-tree/project.flan:4:17: Unused import `pares`: use it, or remove it.
+ran/project.flan:4:17: Unused import `pares`: use it, or remove it.
 --
 exit 1
 
-$ flan --check tree/project.flan > /dev/null 2>&1; echo $?
-1
+$ bash tree.txt byFile main.flan && flan --check byFile/project.flan 2> /dev/null
 --
+exit 1
 
 #
 # A program in a file of any other name has no modules, which is reported of each
@@ -223,10 +223,10 @@ stderr:
 --
 exit 1
 
-$ echo 'fval1: #core.flan.ast.Program@1 {}' > bad.fval1 && flan --check bad.fval1
+$ echo 'fval1: #core.flan.ast.Program@1 {}' > badAst.txt && flan --check badAst.txt
 --
 stderr:
-bad.fval1: At the root: Missing field `body` of a `Program`.
+badAst.txt: At the root: Missing field `body` of a `Program`.
 --
 exit 1
 
