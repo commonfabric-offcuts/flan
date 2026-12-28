@@ -20,6 +20,7 @@ Contents:
 * [Operators on bare `class`](./operators-on-bare-class.md)
 * [Sub-namespaces of `core:`](./sub-namespaces-of-core.md)
 * [Sharing `core:` modules across vats](./sharing-core-modules.md)
+* [Data files as modules](./data-files-as-modules.md)
 * [Void contagion](./void-contagion.md)
 * [Stack traces and vats](./stack-traces-and-vats.md)
 * [Eliding large things](./eliding-large-things.md)
