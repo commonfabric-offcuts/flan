@@ -283,7 +283,7 @@ export class FabricInt extends BaseFabricValue {
    * intrinsics object's `infix as`): given the class `Float`, this value as a
    * `float`, exactly, so only a value which a `float` holds exactly converts;
    * given the class `Char`, the `char` whose code point this is; and given
-   * anything else, `void`, which is no answer (the coercion goes on to the
+   * anything else, `void`, which is not an answer (the coercion goes on to the
    * target's side).
    *
    * @param {BaseFabricValue} cls What to convert to.

@@ -12,7 +12,7 @@ fn show(value) :: void {
   fval1.write(stdout, problem, layout: @compact)
 }
 
-// Not a record, and keys which are no options, which are all named.
+// Not a record, and keys which are not options, which are all named.
 show([])
 show({ depth: @rgb })
 show({ depth: @rgb, color: @auto, a: 1 })

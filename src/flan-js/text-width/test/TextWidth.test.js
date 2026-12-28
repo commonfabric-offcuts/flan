@@ -307,7 +307,7 @@ describe('escape sequences, against a direct reading of the forms', () => {
   // point above `U+00FF`, among them) if one comes before any `ESC`, `CAN`,
   // or `SUB`, and otherwise up to that or the end of the text; and any other
   // two-character sequence with a final byte. A malformed control sequence
-  // is none of these.
+  // is not any of these.
   const SEQUENCE = new RegExp(
     '\\x1b(?:\\[[\\x30-\\x3f]*[\\x20-\\x2f]*[\\x40-\\x7e]'
       + '|\\][^\\x07\\x18\\x1a\\x1b]*(?:\\x07|\\x1b\\\\)?'

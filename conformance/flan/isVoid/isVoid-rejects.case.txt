@@ -3,10 +3,9 @@
 #
 
 #
-# The test is written after its operand; a `?` where an operand begins is
-# no operator (a `?` before a statement, an argument, an element, or a
-# result marks it instead). `??` is one token, which no operand begins with
-# either.
+# The test is written after its operand; a `?` where an operand begins is not an
+# operator (a `?` before a statement, an argument, an element, or a result marks
+# it instead). `??` is one token, which no operand begins with either.
 #
 
 $ fvi --no-read '1 + ?x'

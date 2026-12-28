@@ -287,7 +287,7 @@ export class ProblemCatalog {
    * has it.
    *
    * @param {string} tag The tag, as its text (`core.problem.<name>@1`).
-   * @returns {?string} The name, or `null` if it is no catalogued problem's
+   * @returns {?string} The name, or `null` if it is not a catalogued problem's
    *   tag.
    */
   static nameOfTag(tag) {

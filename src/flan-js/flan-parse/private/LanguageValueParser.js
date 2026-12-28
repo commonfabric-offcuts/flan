@@ -398,7 +398,7 @@ export class LanguageValueParser extends BaseValueParser {
    * @param {number} end The position just past the value's last token.
    * @param {string} position The position: `element` or `recordValue`.
    * @returns {?(NodeBox|IndexedItem)} The expression, in a box, or the
-   *   indexed entry; or `null` if the value is none of those.
+   *   indexed entry; or `null` if the value is not any of those.
    */
   _impl_continueValue(value, start, end, position) {
     if (position === 'element') {

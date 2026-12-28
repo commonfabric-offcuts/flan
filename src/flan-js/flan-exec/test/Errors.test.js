@@ -318,7 +318,7 @@ describe('evaluation', () => {
       .toThrow(/nesting too deep/);
   });
 
-  test('an error past a limit is no `Error` and ends the run', () => {
+  test('an error past a limit is not an `Error` and ends the run', () => {
     const error = FlanRuntimeError.intTooLarge(524288);
 
     expect(ErrorValues.endsRun(error)).toBe(true);
@@ -640,7 +640,7 @@ describe('evaluation', () => {
       .toThrow(/Cannot use keyword `nope` in a `throw`/);
   });
 
-  test('a `Throw`\'s keywords which are no record are an error, located', () => {
+  test('a `Throw`\'s keywords which are not a record are an error, located', () => {
     const problem = /** @type {*} */ (FlanParser.parseExpression('#a@1(1)'));
     const inner   = { path: 'p', start: 5, length: 1 };
     const outer   = { path: 'p', start: 0, length: 9 };
@@ -706,7 +706,7 @@ describe('Vat.problemOf()', () => {
     expect(problem.payload.getElseNull('line')?.value).toBe(1n);
   });
 
-  test('gives `null` for an error which is no catalogued problem', () => {
+  test('gives `null` for an error which is not a catalogued problem', () => {
     expect(Vat.problemOf(new Error('x'))).toBeNull();
     expect(Vat.problemOf(new FlanRuntimeError('x'))).toBeNull();
   });

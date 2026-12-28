@@ -2,7 +2,7 @@ import { FabricIota } from '#x/FabricIota';
 
 /**
  * @typedef {{ makeIota: (name?: ?string) => FabricIota }} IotaMaker
- * What makes the `iota`s of objects, each of a name, or of none: a vat's
+ * What makes the `iota`s of objects, each with a name or without one: a vat's
  * `IotaFactory`, or one of those which {@link SystemIotas} gives.
  */
 

@@ -2287,7 +2287,8 @@ impl<'a> Parser<'a> {
 
     /// Makes the error for a token which follows a complete operand and which
     /// neither goes on with the expression nor ends it. `may_go_on` is whether
-    /// an operator could follow the operand, as none can a guard check's guard.
+    /// an operator could follow the operand; none can follow a guard check's
+    /// guard.
     #[cold]
     fn after_operand_error(
         &self,

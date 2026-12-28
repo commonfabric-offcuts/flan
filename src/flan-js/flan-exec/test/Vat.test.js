@@ -380,7 +380,7 @@ describe('the exit breaker', () => {
     expect(() => run(text)).toThrow(message);
   });
 
-  test('an escape by another breaker, or an error, is no exit', () => {
+  test('an escape by another breaker, or an error, is not an exit', () => {
     const vat = new Vat(ImportSources.CORE);
 
     expect(vat.exitStatusOf(new Error('x'))).toBe(null);

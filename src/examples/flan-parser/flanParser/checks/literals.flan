@@ -15,7 +15,7 @@ const BAD_CHAR_CONTENT = """
   -"""
 
 ---
-The message for a run of holes whose count is none.
+The message for a run of holes whose count is not a valid one.
 ---
 export const BAD_HOLE_COUNT = "Hole count must be a positive integer."
 
@@ -104,7 +104,7 @@ Checks the key of a record's entry, or a keyword, which is in parentheses.
 ---
 export fn checkKey(node :: Pickle, isSet :: Boolean) :: void {
   checkPart(node, "a record key", fn (key) {
-    // This is an error if a key can be of no such class.
+    // This is an error if a key can't be of such a class.
     const ?value = {}[key]
 
     return value ?? (isSet ? intrinsics.record(key, 1) : key)

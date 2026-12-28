@@ -125,7 +125,7 @@ export class TagSyntax {
   static #SHAPE_DEFER = -1;
 
   /**
-   * @type {number} Shape ({@link #shapeOf}): the text is in none of the
+   * @type {number} Shape ({@link #shapeOf}): the text is not in any of the
    * syntaxes, an unquoted record key included.
    */
   static #SHAPE_NONE = 0;
@@ -370,10 +370,10 @@ export class TagSyntax {
   /**
    * The hand scanner: finds the shape of a text, in one pass over its character
    * codes, for the common texts, and otherwise defers to the regexes. The shape
-   * is {@link #SHAPE_DEFER}; {@link #SHAPE_NONE}, for a text in none of the
-   * syntaxes; or {@link #SHAPE_UNQUOTED}, for a text in the unquoted form, with
-   * {@link #SHAPE_VERSIONED} added if it has a version and
-   * {@link #SHAPE_PREFIXED} if it has more than one component. From that, each
+   * is {@link #SHAPE_DEFER}; {@link #SHAPE_NONE}, for a text which is not in
+   * any of the syntaxes; or {@link #SHAPE_UNQUOTED}, for a text in the unquoted
+   * form, with {@link #SHAPE_VERSIONED} added if it has a version and {@link
+   * #SHAPE_PREFIXED} if it has more than one component. From that, each
    * predicate's result follows by the rule in the class header.
    *
    * The result is exact, that is the regexes' own, by these steps:

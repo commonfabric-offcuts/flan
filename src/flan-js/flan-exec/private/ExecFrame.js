@@ -27,7 +27,7 @@ export class ExecFrame {
 
   /**
    * @type {?IotaFactory} The maker of the `iota`s of the vat this activation
-   * runs in, or `null` if it is of none.
+   * runs in, or `null` if it does not run in one.
    */
   #iotaFactory;
 
@@ -62,7 +62,7 @@ export class ExecFrame {
 
   /**
    * @returns {?IotaFactory} The maker of the `iota`s of the vat this
-   * activation runs in, or `null` if it is of none.
+   * activation runs in, or `null` if it does not run in one.
    */
   get iotaFactory() {
     return this.#iotaFactory;

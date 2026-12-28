@@ -136,7 +136,7 @@ belowItself/project.flan:1:1-39: Cannot import from `this:project.good` (`projec
 exit 1
 
 #
-# The text is parsed as a module's is, so that a program is none.
+# The text is parsed as a module's is, and a program's text is not a module's.
 #
 
 $ bash tree.txt resultInModule resultInModule.flan && flan resultInModule

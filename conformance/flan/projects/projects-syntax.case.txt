@@ -160,7 +160,7 @@ stderr:
 exit 1
 
 #
-# It is no definition, for a doc comment to document.
+# It is not a definition, so a doc comment can't document it.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \
@@ -261,7 +261,7 @@ stderr:
 exit 1
 
 #
-# What is no record has the errors of one.
+# Text which is not a well-formed record has the errors of any such text.
 #
 
 $ flan --eval 'dataFormats.flanCode.parse(args[0]).payload[@project]' \

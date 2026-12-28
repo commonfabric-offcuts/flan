@@ -152,7 +152,7 @@ describe('the `sys:` sources', () => {
       .toBeNull();
   });
 
-  test('are no other vat\'s, nor of any resolution outside a vat', () => {
+  test('are not another vat\'s, or those of a resolution outside a vat', () => {
     const vat = new Vat(ImportSources.CORE);
 
     for (const source of ['sys:', 'sys:ttyPolicy', 'sys:fviOptions']) {

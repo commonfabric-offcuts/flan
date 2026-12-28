@@ -244,7 +244,7 @@ the doc comment, at the place named:
   line of its own after it.`` -- Text after `* args:` on its line. Located at
   the text.
 * ``Expected an entry of `* args:`, `* <name>: <text>` indented by two
-  spaces.`` -- An indented line right after `* args:` which is no entry.
+  spaces.`` -- An indented line right after `* args:` which is not an entry.
   Located after the line's spaces.
 * ``Expected an entry of `* args:`, `* <name>: <text>` indented by two
   spaces, or a line of an entry's text, indented by four.`` -- The same,

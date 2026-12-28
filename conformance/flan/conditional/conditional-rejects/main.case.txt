@@ -60,7 +60,7 @@ stderr:
 exit 2
 
 #
-# A keyword form is no part of a conditional except in parentheses.
+# A keyword form can't be part of a conditional except in parentheses.
 #
 
 $ fvi --no-read 'true ? if (true) { => 1 } : 2'

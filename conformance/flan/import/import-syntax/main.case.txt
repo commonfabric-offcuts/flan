@@ -273,7 +273,7 @@ $ flan --debug-ast --eval 'import { fval1: f, json: j } from core:dataFormats; =
 # A namespace import, `import <namespace> from <source>`: the namespace's
 # name is written only before a `.` and the name of one of the source's
 # bindings, `<namespace>.<name>`, which is a reference to that binding,
-# found when the program is prepared. The name alone is no value.
+# found when the program is prepared. The name alone is not a value.
 #
 
 $ flan ns.flan
@@ -315,7 +315,7 @@ stderr:
 exit 1
 
 #
-# A shorthand takes a name alone, so a `.` after it is no part of it.
+# A shorthand takes a name alone, so a `.` after it is not part of it.
 #
 
 $ flan --eval 'import fmts from core:dataFormats; => f(:fmts.json)'

@@ -21,7 +21,7 @@ import { marked } from 'marked';
  * not. Text which is valid Markdown, but is surely not what its author meant,
  * is a problem. It notes each, and goes on, so that one reading finds them all:
  * a line which begins with a `>`, which makes a quotation; a tag in a paragraph
- * which is none of those below, such as a `<name>` meant as text; an HTML
+ * which is not any of those below, such as a `<name>` meant as text; an HTML
  * element which is not closed where it was opened; a backtick which is not a
  * code span's; and a second title.
  *

@@ -197,7 +197,8 @@ export class TerminalReply {
    * Gets the signal which a terminal in line mode sends for a key.
    *
    * @param {number} byte The key's byte, as the terminal gives it in raw mode.
-   * @returns {?string} The signal's name, or `null` if the key is for none.
+   * @returns {?string} The signal's name, or `null` if the key does not send
+   *   one.
    */
   static signalOfKey(byte) {
     return TerminalReply.#SIGNAL_KEYS.get(byte) ?? null;

@@ -296,7 +296,7 @@ newlines or at null characters, as the splitting variant specifies. A newline is
 * `newline-terminated` and `null-terminated`: each string ends with its
   terminator and includes it, exactly as read: `x\ny\rz\r\n` is the three
   strings `"x\n"`, `"y\r"`, and `"z\r\n"`. So the strings, one after another,
-  are the input. An empty input is no strings at all, `a\nb\n` is two, and
+  are the input. An empty input gives no strings at all, `a\nb\n` gives two, and
   text after the last terminator is a final string, which has none: `a\nb` is
   `"a\n"` and `"b"`. The strings are processed as the input arrives.
 
@@ -1108,7 +1108,7 @@ A usage error (status `2`) is any of:
   needs being what its usage line calls its value (``fvi: `--write-to` needs a
   path.``). `--read-value` takes text to read, so an empty value is read,
   and is the syntax error of an empty text (or, with `--read-format=string`,
-  the empty string). `--tty`'s empty value is no record, so it is this
+  the empty string). `--tty`'s empty value is not a record, so it is this
   error: ``fvi: `--tty` needs a record.``
 * An option is unrecognized, malformed, or combined with an incompatible
   option (such as `--read-value` with `--read-from`, with `--no-read`, or with a

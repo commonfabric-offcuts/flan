@@ -131,7 +131,7 @@ describe('TtyOptions', () => {
       expect(options.widthFor(facts(true, {}, 0))).toBe(80);
     });
 
-    test('is no limit off a terminal', () => {
+    test('is unlimited off a terminal', () => {
       expect(TtyOptions.DEFAULT.widthFor(facts(false, {}, 120))).toBe(Infinity);
     });
 

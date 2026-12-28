@@ -149,7 +149,7 @@ describe('problems', () => {
       'Cannot have `g` in a skeleton: what it does not export must be a guard.'
     ],
     [
-      'a constant which is no guard',
+      'a constant which is not a guard',
       `unused const g = [1]\n\n${declared('')}`, { f },
       'Cannot have `g` in a skeleton: what it does not export must be a guard.'
     ],

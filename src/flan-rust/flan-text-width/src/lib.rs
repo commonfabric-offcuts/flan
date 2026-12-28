@@ -585,7 +585,8 @@ fn cluster_width(cluster: &str, raw_wtf8: Option<&[u8]>) -> usize {
     }
 
     // A narrow cluster is still double if it is a syllable or an emoji. (A
-    // stand-in for a lone surrogate is in no emoji, so needs no test here.)
+    // stand-in for a lone surrogate is not in any emoji, so needs no test
+    // here.)
     if jamo >= 2 || pictographs >= 2 || is_rgi_emoji(cluster) || is_bare_keycap(cluster) {
         2
     } else {

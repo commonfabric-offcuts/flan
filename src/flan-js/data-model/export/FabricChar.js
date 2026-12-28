@@ -111,8 +111,8 @@ export class FabricChar extends BaseFabricValue {
   /**
    * The method `op as`, a `char`'s side of the coercion protocol (see the
    * intrinsics object's `infix as`): its code point as an `int`, or the
-   * `string` or the `symbol` of just that code point. Any other target is no
-   * answer.
+   * `string` or the `symbol` of just that code point. For any other target,
+   * there is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for no
@@ -191,7 +191,7 @@ export class FabricChar extends BaseFabricValue {
    * @param {BaseFabricValue} value The value.
    * @param {bigint|string} content The number, or the text.
    * @returns {FabricChar} The `char`.
-   * @throws {FlanRuntimeError} Thrown if the value is no code point.
+   * @throws {FlanRuntimeError} Thrown if the value is not a code point.
    */
   static forAs(value, content) {
     const isInt  = (typeof content === 'bigint');

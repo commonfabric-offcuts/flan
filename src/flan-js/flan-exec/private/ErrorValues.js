@@ -25,10 +25,10 @@ import { Frames } from '#p/Frames';
  * arose in (on the way out of it) or at the `try` it reaches first. So does a
  * syntax error raised at run time (a data format's `parse` or `read`), as the
  * problem `NotWellFormed`, its first frame the call which raised it. An error
- * which ends the run (see {@link #endsRun}) becomes no `Error`: it passes
- * through every `try`. Its stack is captured all the same, where an `Error`'s
- * would be, for the vat's controller to see in the `VatEnded` error's cause
- * (see {@link #endingStackOf}).
+ * which ends the run (see {@link #endsRun}) does not become an `Error`: it
+ * passes through every `try`. Its stack is captured all the same, where an
+ * `Error`'s would be, for the vat's controller to see in the `VatEnded` error's
+ * cause (see {@link #endingStackOf}).
  *
  * It is also where an `Error` is made on purpose ({@link #makeError}): by
  * `new Error(...)` (the class's `op new`, registered with `FabricClass`
@@ -83,7 +83,7 @@ export class ErrorValues {
    * @param {?IotaFactory} iotaFactory The factory of the vat's identities,
    *   or `null` if there is none (and so no `Error` can be made).
    * @param {boolean} [fromUnlocated] Whether the error is on its way out of
-   *   a function which has no span, being none of a program's text (code
+   *   a function which has no span, as it is not part of a program's text (code
    *   which a desugaring made): an error which ends the run, and which
    *   nothing in that function located, is then located by nothing outside
    *   it either (see `FlanRuntimeError.unlocated()`), as the function's
@@ -178,8 +178,8 @@ export class ErrorValues {
    * more of the vat's program run: an error which ends the run (see {@link
    * #endsRun}), a call of the vat's `exit`, a failure of the engine, or any
    * other error of which no `Error` is made (an internal error, say). A
-   * breaker's escape is none of these: it ends what it ends once each `finally`
-   * on its way has run.
+   * breaker's escape is not any of these: it ends what it ends once each
+   * `finally` on its way has run.
    *
    * @param {*} thrown What was thrown.
    * @returns {boolean} `true` if it ends the vat.
@@ -279,7 +279,7 @@ export class ErrorValues {
    * its problem `NotWellFormed`, of the syntax error's facts, and its stack's
    * first frame the call which raised it, which the error carries (see
    * `FlanSyntaxError#callSpan`): what the program has called since, as in a
-   * `finally` on the error's way, is no part of the stack.
+   * `finally` on the error's way, is not part of the stack.
    *
    * @param {FlanSyntaxError} error The syntax error.
    * @param {IotaFactory} iotaFactory The factory of the vat's identities.

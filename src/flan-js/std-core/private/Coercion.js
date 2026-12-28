@@ -36,10 +36,10 @@ export class Coercion {
    *    under it), as the class's method `op instanceof from` determines, is the
    *    result itself.
    * 2. The value's own side: its method `op as`, which every value has,
-   *    with the class. A result other than `void` is the answer; `void` is
-   *    no answer, which is what the default method gives.
+   *    with the class. A result other than `void` is the answer; `void` is not
+   *    an answer, which is what the default method gives.
    * 3. The target's side: the class's method `op as from`, which every
-   *    class has, with the value. Again, `void` is no answer.
+   *    class has, with the value. Again, `void` is not an answer.
    * 4. With no answer, an error naming both.
    *
    * An answer which is not an instance of the class is an error. A

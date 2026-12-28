@@ -35,9 +35,9 @@ class BreakSignal {
 }
 
 /**
- * What a call of an exit breaker's `break` throws to end its vat. It is no
- * breaker's escape: as with a failure of the engine, no code of the vat's
- * takes it, a `finally` included, and what runs the vat catches it (see {@link
+ * What a call of an exit breaker's `break` throws to end its vat. It is not a
+ * breaker's escape: as with a failure of the engine, no code of the vat's takes
+ * it, a `finally` included, and what runs the vat catches it (see {@link
  * FabricBreaker#exitStatusOf}).
  */
 class ExitSignal {
@@ -216,10 +216,10 @@ export class FabricBreaker extends FabricObject {
   /**
    * Gets the breaker whose escape a thrown value is, if it is one: what a
    * call of any breaker's `break` throws, but for a vat's exit breaker's, which
-   * is no escape.
+   * is not an escape.
    *
    * @param {*} thrown A value which was thrown.
-   * @returns {?FabricBreaker} The breaker, or `null` if `thrown` is no
+   * @returns {?FabricBreaker} The breaker, or `null` if `thrown` is not a
    *   breaker's escape.
    */
   static escapeBreakerElseNull(thrown) {

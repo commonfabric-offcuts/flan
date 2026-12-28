@@ -75,24 +75,23 @@ import { ImportSources } from '#x/ImportSources';
  * first time any vat asks for it: checked to name nothing but what it
  * imports, and prepared with the built-in `core:` sources alone (and the
  * standard intrinsics). What it imports of another module's exports (or the
- * record of another module's source, from the naked `core:`) is no built-in
- * member: it is left out of what is prepared, to be bound around the
- * module's evaluation, and that module is prepared first, so that a cycle of
- * imports is found then (see {@link #prepare}). A module importing its own
- * source imports only the source's built-in members. What is prepared holds
- * nothing of any vat's: its imports of built-in members have the same values
- * in every vat, and what it makes as it runs (its functions) takes its
- * identity from the environment it runs in. It is evaluated once per vat,
- * the first time the vat asks for it (each module whose exports it imports
- * first, likewise), so that what it makes is the vat's own, though it takes no
- * number of the vat's sequence: what it exports has numbers of its own (see
- * `IotaPlan`), and what else its code makes, as it loads or later, has
- * internal ones, from the environment's maker of `iota`s, since no program can
- * reach it. An `Error` which leaves the module's code is the exception, and is
- * numbered then (see `ErrorValues.carrierOf()`). A module is
- * the implementation's own code, so one which fails to load (or which
- * exports a name its source has built in, or whose imports form a cycle) is
- * a bug: a `FlanInternalError`.
+ * record of another module's source, from the naked `core:`) is not a built-in
+ * member: it is left out of what is prepared, to be bound around the module's
+ * evaluation, and that module is prepared first, so that a cycle of imports is
+ * found then (see {@link #prepare}). A module importing its own source imports
+ * only the source's built-in members. What is prepared holds nothing of any
+ * vat's: its imports of built-in members have the same values in every vat, and
+ * what it makes as it runs (its functions) takes its identity from the
+ * environment it runs in. It is evaluated once per vat, the first time the vat
+ * asks for it (each module whose exports it imports first, likewise), so that
+ * what it makes is the vat's own, though it takes no number of the vat's
+ * sequence: what it exports has numbers of its own (see `IotaPlan`), and what
+ * else its code makes, as it loads or later, has internal ones, from the
+ * environment's maker of `iota`s, since no program can reach it. An `Error`
+ * which leaves the module's code is the exception, and is numbered then (see
+ * `ErrorValues.carrierOf()`). A module is the implementation's own code, so one
+ * which fails to load (or which exports a name its source has built in, or
+ * whose imports form a cycle) is a bug: a `FlanInternalError`.
  */
 export class FlanModules {
   /**

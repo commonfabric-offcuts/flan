@@ -1,6 +1,6 @@
 #
 # `export`: a module marks what it exports by writing `export` before a
-# top-level `const`, function statement, or class statement. A program is no
+# top-level `const`, function statement, or class statement. A program is not a
 # module, so an `export` anywhere in its text is a syntax error.
 #
 

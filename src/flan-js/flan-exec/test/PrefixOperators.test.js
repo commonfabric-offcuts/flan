@@ -184,7 +184,7 @@ describe('the prefix operators', () => {
     expect(value('[-1][0]')).toBe(-1n);
   });
 
-  test('apply to what follows the operand, where the sign is no part of a number', () => {
+  test('apply to what follows the operand, where the sign is not part of a number', () => {
     expect(() => run('- 1 .class.name'))
       .toThrow('`- 1 .class.name`: Cannot call `."op -"()` on a value of class `Symbol`.');
     expect(() => run('-n.class.name'))

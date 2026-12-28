@@ -1,6 +1,6 @@
 #
 # Expressions at value positions that are syntax errors. A word which is not an
-# identifier is no variable; after an expression, only more of it (`[`, `.`,
+# identifier is not a variable; after an expression, only more of it (`[`, `.`,
 # or `(`), a `,`, or the closing bracket may follow; nothing applies to a
 # literal hole count; and a word
 # at a record key is the key itself.

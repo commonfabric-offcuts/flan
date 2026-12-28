@@ -112,7 +112,8 @@ $ fvi --no-read --write-format=compact 'let n = 0; while (true) { try { n += 1; 
 --
 
 #
-# `exit` ends the run, and is no escape: neither a `catch` nor a `finally` runs.
+# `exit` ends the run, and is not an escape: neither a `catch` nor a `finally`
+# runs.
 #
 
 $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdout, x) }; try { exit.break(3) } catch (unused e) { say(@caught) } finally { say(@fin) }'

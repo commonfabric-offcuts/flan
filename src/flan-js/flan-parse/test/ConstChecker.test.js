@@ -167,7 +167,7 @@ describe('the fields of a record', () => {
       ['The doc of `x` gives `x[@a]` the type `String`; it is of class `Int`.']
     ],
     [
-      'one with a type which is no class',
+      'one with a type which is not a class',
       '* `a :: Int | @b`: An a.\n* `b :: Record`: A b.',
       ['The doc of `x` must give `x[@a]` a class of `core:base` as its type; '
         + 'got `Int | @b`.']

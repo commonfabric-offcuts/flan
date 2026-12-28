@@ -334,8 +334,8 @@ export class StreamProtocol {
   /**
    * Releases a mark, on the way out of a read. If the read failed, its error is
    * the one to go on, and an error in the release is dropped, except for one
-   * which is no error of the language, such as a failure of the engine, where
-   * the read's is one: a failure which ends a vat is never dropped.
+   * which is not an error of the language, such as a failure of the engine,
+   * where the read's is one: a failure which ends a vat is never dropped.
    *
    * @param {PublicMark} mark The mark.
    * @param {*} failure What the read threw, or `null` if it did not fail.
@@ -366,7 +366,7 @@ export class StreamProtocol {
   /**
    * Indicates whether an error of a forwarder's `get location` says that the
    * forwarded object lacks that getter. Such an error is of the call, and so is
-   * no `Error` yet, as one which the getter's own code raised is.
+   * not an `Error` yet, as one which the getter's own code raised is.
    *
    * @param {*} error The error.
    * @returns {boolean} `true` if it does.

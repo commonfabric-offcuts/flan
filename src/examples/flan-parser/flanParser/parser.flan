@@ -86,7 +86,7 @@ const STATIC_MEMBER = """
   -"""
 
 ---
-The message for a `this` which is of no object.
+The message for a `this` which does not refer to an object.
 ---
 const THIS_MISPLACED = "Cannot use `this` outside a class's code."
 
@@ -194,8 +194,8 @@ The binary operators, by their text. Each has:
 * `isComparison`: Whether it is a comparison, two of which do not chain.
 * `isFromRight`: Whether it joins from the right.
 
-The `::` of a guard check is here too. It is no operator, but it is read as one
-in a group by itself, so that no operator stands beside it.
+The `::` of a guard check is here too. It is not an operator, but it is read as
+one in a group by itself, so that no operator stands beside it.
 ---
 const BINARY_OPERATORS = {
   "!=":       { group: @logic, isComparison: true, level: 3 },
@@ -265,7 +265,7 @@ export const Form = oneOf(
   @program, @topLevel, @expression, @module, name: @Form)
 
 ---
-The message for an item of an array which is no index, where one is wanted.
+The message for an item of an array which is not an index, where one is wanted.
 ---
 const BAD_INDEX = """
   An indexed entry's index must be an `int` literal or in parentheses.
@@ -1955,7 +1955,7 @@ export class Parser {
 
   * args:
     * index: The index of the statement's first token.
-  * returns: The name, or `void` if it is no such statement.
+  * returns: The name, or `void` if it is not such a statement.
   ---
   fn definedNameAt(index :: Int) :: ?String {
     const first = tokens[index][@text]
@@ -3575,7 +3575,7 @@ export class Parser {
     // The class's own name is bound in its code, unless a member has it.
     enterScope()
     declare(name, @class, :members)
-    // An assignment is of no binding of what `class` or `this` refers to.
+    // An assignment can't be to the binding which `class` or `this` refers to.
     declare(CLASS_NAME, @class, :members, since: tokens[at][@start])
     enterScope()
     declare(THIS_NAME, @class, since: tokens[at][@start])

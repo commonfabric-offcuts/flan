@@ -27,7 +27,8 @@ pub(crate) fn is_project_file(path: &str) -> bool {
 /// directory, that of the project file in it, and otherwise the path itself. If
 /// there is no program to run, this gives the line which reports it.
 pub(crate) fn program_path_of(path: &str) -> Result<String, String> {
-    // If the path is of nothing, or can't be used, the opening of it reports that.
+    // If there is nothing at the path, or it can't be used, the opening of it
+    // reports that.
     if !std::fs::metadata(path).is_ok_and(|about| about.is_dir()) {
         return Ok(path.to_string());
     }

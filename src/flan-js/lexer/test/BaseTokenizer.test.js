@@ -16,7 +16,7 @@ describe('BaseTokenizer.atEnd()', () => {
 });
 
 describe('BaseTokenizer.peek()', () => {
-  test('gives what is no token as `malformed`, and `next()` throws its error', () => {
+  test('gives what is not a token as `malformed`, and `next()` throws its error', () => {
     const tokenizer = new ValueTokenizer(new CharStream('"abc'));
     const token     = tokenizer.peek();
 

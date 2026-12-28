@@ -220,7 +220,8 @@ $ fvi --no-read --write-format=compact 'try { throw #a@1(1) } catch { 1 }; 2'
 --
 
 #
-# An unreachable statement in an AST given as data is no error. It never runs.
+# An unreachable statement in an AST given as data is not an error. It never
+# runs.
 #
 
 $ flan unreachable.fval1

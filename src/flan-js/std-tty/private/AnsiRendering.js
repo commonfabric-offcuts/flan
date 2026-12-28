@@ -63,8 +63,8 @@ export class AnsiRendering {
   #line = new RenderedLine();
 
   /**
-   * @type {boolean} Whether anything has been added yet: a rendering of
-   * nothing is no text at all, not even a border.
+   * @type {boolean} Whether anything has been added yet: a rendering of nothing
+   * has no text at all, not even a border.
    */
   #started = false;
 

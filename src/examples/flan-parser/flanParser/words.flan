@@ -95,7 +95,7 @@ Finds what kind of tag text is, of those which are written without quotes.
 * args:
   * text: The text.
 * returns: A record of whether it has a prefix, `isPrefixed`, and a version,
-  `isVersioned`; or `void` if it is no such tag.
+  `isVersioned`; or `void` if it is not such a tag.
 ---
 export fn tagShapeOf(text :: String) :: ?Record {
   const parts      = text.split("@")

@@ -253,14 +253,14 @@ describe('Function', () => {
         FlanRuntimeError)).toMatch(/as the result of this function/);
     });
 
-    test('is no error where a `return` with no value leaves it', () => {
+    test('is not an error where a `return` with no value leaves it', () => {
       expect(run('const f = fn (b) => b ? 1 : (return); => f(false) ?? 2'))
         .toBe(2n);
       expect(run('const f = fn () { => { => [(return)] } }; => f() ?? 2'))
         .toBe(2n);
     });
 
-    test('is no error where marked, or for a block\'s function', () => {
+    test('is not an error where marked, or for a block\'s function', () => {
       expect(run('const f = fn () => ?void; => f() ?? 1')).toBe(1n);
       expect(run('const f = fn () { void }; => f() ?? 2')).toBe(2n);
     });

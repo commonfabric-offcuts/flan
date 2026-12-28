@@ -565,8 +565,8 @@ impl<'a> Parser<'a> {
                 if !(at_top && self.mode == ParseMode::Module) {
                     return Err(self.syn_msg(
                         first.pos,
-                        // An entry of a session is no program, whose text could be a
-                        // module's.
+                        // An entry of a session is not a program, so its text
+                        // is not taken for a module's.
                         if at_top && !matches!(self.mode, ParseMode::Module | ParseMode::Repl) {
                             "Cannot use `export` in a program; this text is a module's, to be imported by a program."
                         } else {

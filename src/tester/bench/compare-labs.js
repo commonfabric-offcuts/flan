@@ -26,7 +26,7 @@
  * fetching a dependency Deno has not cached), and leaves `labs`' lockfile
  * as it is (`--frozen`). If the `labs` checkout has uncommitted changes, we
  * print why and exit with status 2 without timing anything, since what we
- * time would then be no commit of `labs`.
+ * time would then not be a commit of `labs`.
  *
  * Usage: `node compare-labs.js <tree-dir> --labs=<dir> [--deno=<path>]
  * [--rounds=<n>] [--time=<ms>] [--only=<text>]`, where `<tree-dir>` is a

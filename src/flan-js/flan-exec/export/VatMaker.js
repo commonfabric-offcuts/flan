@@ -41,9 +41,9 @@ import { Vat } from '#x/Vat';
  *   problem and stack (and cause, made again too).
  * * The new vat ends, and every later call of it raises the same
  *   `VatEnded` error, when its program calls `exit`, raises an error which ends
- *   the run, or has an engine failure (an error which is no `FlanError`, such
- *   as a stack overflow's `RangeError`), or an internal error. The `VatEnded`
- *   error's cause is an `Error` of the problem which ended it.
+ *   the run, or has an engine failure (an error which is not a `FlanError`,
+ *   such as a stack overflow's `RangeError`), or an internal error. The
+ *   `VatEnded` error's cause is an `Error` of the problem which ended it.
  */
 export class VatMaker {
   /** @type {ImportSources} The resolution the vats are made of. */
@@ -76,8 +76,8 @@ export class VatMaker {
    *   makes one of its user's program, in which case an error in
    *   preparing the program reaches it as it is, located in the program's
    *   text, which the host has. What `iotaFactory` makes the identities of is
-   *   then the host's, which is no vat, so that the vat's program may call the
-   *   host's functions while the host waits on it (see `VatSide#isHost`).
+   *   then the host's, which is not a vat, so that the vat's program may call
+   *   the host's functions while the host waits on it (see `VatSide#isHost`).
    * @param {?FabricRecord} [grant] What the vat is granted, as values of the
    *   making vat: what the program's free names are bound to, each to the
    *   entry of that name; or `null` (the default) for an empty record.

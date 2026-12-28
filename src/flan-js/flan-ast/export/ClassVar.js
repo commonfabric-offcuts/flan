@@ -24,8 +24,8 @@ import { VarRef } from '#x/VarRef';
  * guard if it has one, whether it may hold `void`, whether it is mutable,
  * whether it is a member class's slot, whether it is marked `unused` (see
  * `UnusedBindings`), and its doc comment's text. Its initializer, if it has
- * one, is an assignment in the class's constructor or static constructor. It
- * is no expression: it stands only in a `Class`'s `instanceVars` and
+ * one, is an assignment in the class's constructor or static constructor. It is
+ * not an expression: it stands only in a `Class`'s `instanceVars` and
  * `staticVars`. Make one with {@link ClassVar.of}.
  *
  * As a value, it is the pickle `core.flan.ast.ClassVar@1 { name, guard?, opt?,

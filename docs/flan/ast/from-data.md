@@ -31,22 +31,21 @@ other means. Before it is evaluated, the value is checked against the
   `name`, and each `name` an identifier; an `Import`'s `source` of the form
   <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `name`
   twice, and at least one unless it has a `namespace`; no reference, in a
-  `Program`'s `body`, to one of its namespace imports' names, which are no
+  `Program`'s `body`, to one of its namespace imports' names, which are not
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's arguments in their order, no name or keyword twice, and a
   placeholder (an `Arg` with no `name`) with no `doc`; a `ClassVar` with
-  `memberClass: true` having no `guard`; a `Function` whose
-  `resultGuard` is a `VoidGuard` having `resultOpt: true`, a `Block` body with
-  no `result` (either directly or inside its `break return` wrapper block),
-  and no unshadowed use of `break return` other than a bare `break()` with no
-  arguments; a `Try`'s `handler` or `finally`, and its `catchArg` (a
-  `@required` `Arg` with a `name` and no `doc`) only with a `handler`; a
-  `Message`'s `keywords` in pairs, no keyword twice; a `Program`'s
-  `exports` each a `const`, function, or class its `body` defines at its top
-  level, none twice (``At `exports[0]`: Cannot export `<name>`: it is not
-  defined at the program's top level.``, or ``it is a `let`, which cannot be
-  exported``, or `it is an optional declaration, which cannot be exported`, or
-  `it is exported twice`), and then no `result` at the
+  `memberClass: true` having no `guard`; a `Function` whose `resultGuard` is a
+  `VoidGuard` having `resultOpt: true`, a `Block` body with no `result` (either
+  directly or inside its `break return` wrapper block), and no unshadowed use of
+  `break return` other than a bare `break()` with no arguments; a `Try`'s
+  `handler` or `finally`, and its `catchArg` (a `@required` `Arg` with a `name`
+  and no `doc`) only with a `handler`; a `Message`'s `keywords` in pairs, no
+  keyword twice; a `Program`'s `exports` each a `const`, function, or class its
+  `body` defines at its top level, none twice (``At `exports[0]`: Cannot export
+  `<name>`: it is not defined at the program's top level.``, or ``it is a `let`,
+  which cannot be exported``, or `it is an optional declaration, which cannot be
+  exported`, or `it is exported twice`), and then no `result` at the
   `body`'s top level (``At the root: A `Program` with `exports` has no
   result at its top level.``); a `VoidWrangler`'s two or more operands; and no `object` or `iota` in a `Literal`'s value, at any depth,
   since those have identity and are never data written as itself. A literal's

@@ -229,7 +229,7 @@ $ fvi --write-format=compact 'it.displayWidth' < value-10.fval
 # An emoji counts two: an RGI emoji, a keycap without its variation selector,
 # and a ZWJ sequence with two or more pictographs, however long. A character
 # which is wide counts two whatever its presentation, and an emoji presentation
-# sequence which is no RGI emoji and an invalid flag count one. A skin tone
+# sequence which is not an RGI emoji and an invalid flag count one. A skin tone
 # modifier which modifies nothing is a cluster of its own.
 #
 

@@ -67,7 +67,7 @@ export class CollectionGenerator extends BaseGenerator {
     '{}', '{ a: 1 }', '{ b: 2, a: 1 }', '{ "x y": [2], b: @c }'
   ]);
 
-  /** @type {ReadonlyArray<string>} Values which are no collection. */
+  /** @type {ReadonlyArray<string>} Values which are not collections. */
   static #OTHERS =
     Object.freeze(['1', '1.5', '@s', 'true', 'null', 'Int', '#a@1 { k: 1 }']);
 

@@ -77,7 +77,7 @@ const OPERATOR_COUNTS = {
 }
 
 ---
-The message for the word `class` where it is no part of anything.
+The message for the word `class` where it is not part of anything.
 ---
 const CLASS_MISPLACED = """
   Cannot use `class` except to begin a class or `class.<name>`.

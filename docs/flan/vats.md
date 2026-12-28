@@ -395,8 +395,8 @@ of the same release, and a replay must be of the release of the run which it
 replays.
 
 What comes into a vat from outside it is its **input**, which may differ from
-one run, and from one implementation, to another. That is no divergence, and a
-replay gives a vat its input again, from a log. The input is:
+one run, and from one implementation, to another. That is not a divergence, and
+a replay gives a vat its input again, from a log. The input is:
 
 * `args`, `argv`, and `env`, as the host makes them (see [`args`, `argv`, and
   `env`](./grant.md#args-argv-and-env)).

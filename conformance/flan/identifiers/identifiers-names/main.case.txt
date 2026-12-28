@@ -48,7 +48,7 @@ $ fvi --no-read --write-format=compact 'import { json: #ident("j j"), #ident("fv
 --
 
 #
-# A reserved word is no `name`, wherever one is.
+# A reserved word is not a `name`, wherever one is.
 #
 
 $ fvi --no-read 'fn if() => 1'
@@ -95,10 +95,10 @@ exit 2
 
 #
 # Where a `name` refers to something rather than declaring it, a reserved
-# word is the error of a reference: as a variable, where the word is no form
-# of an expression of its own (`unused` and `export`, in each place an
-# operand is read), as the name of a shorthand entry or of a keyword
-# argument's shorthand, and after `breaker` and a named `break`.
+# word is the error of a reference: as a variable, where the word is not a form
+# of an expression of its own (`unused` and `export`, in each place an operand
+# is read), as the name of a shorthand entry or of a keyword argument's
+# shorthand, and after `breaker` and a named `break`.
 #
 
 $ fvi --no-read '[unused]'
@@ -186,7 +186,7 @@ $ fvi --no-read --write-format=compact 'import { "json": j } from core:dataForma
 --
 
 #
-# `#ident(...)` is no `memberName`.
+# `#ident(...)` is not a `memberName`.
 #
 
 $ fvi --no-read 'fn f(...: k) => k; f(#ident("a"): 1)'

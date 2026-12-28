@@ -33,7 +33,7 @@ $ flan --eval "$(cat thrown.flan)"
 #
 # An error's stack is data, frames of spans and names, so it crosses as it
 # is; a stack holding anything else, an object of the calling vat included,
-# is no stack, and the error is not made.
+# is not a stack, and the error is not made.
 #
 
 $ flan --eval "$(cat stack.flan)"
@@ -151,7 +151,7 @@ $ flan --eval "$(cat child.flan exit.flan)"
 ]
 --
 
-# Errors in making a vat: a value which is no program, a program declaring
+# Errors in making a vat: a value which is not a program, a program declaring
 # `main` with an unbound variable (any other program takes its free names
 # from its grant), an import of what is not there, and a program which
 # declares `main` and has a result of its own.

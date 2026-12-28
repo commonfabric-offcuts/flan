@@ -93,7 +93,7 @@ $ flan --eval '`${"\u{115f,1161}".displayWidth} ${"\u{1160,11a8}".displayWidth} 
 --
 
 #
-# A digit, a `#`, or a `*` with emoji presentation is no emoji.
+# A digit, a `#`, or a `*` with emoji presentation is not an emoji.
 #
 
 $ flan --eval '`${"0\u{fe0f}".displayWidth} ${"#\u{fe0f}".displayWidth} ${"*\u{fe0f}".displayWidth}`'

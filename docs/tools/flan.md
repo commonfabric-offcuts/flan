@@ -43,9 +43,9 @@ without its braces: its statements, and optionally a final `=>` statement. With
 `--eval`, it may instead be one expression, after any
 [imports](../flan/imports.md#imports): a single statement which is an
 expression, with no `;` and no `=>` (a [function
-statement](../flan/functions.md#function-statements) is no expression). The path
-`-` means stdin. With `--eval`, _program_ is the program's text itself, and `-`
-is then just that text.
+statement](../flan/functions.md#function-statements) is not an expression). The
+path `-` means stdin. With `--eval`, _program_ is the program's text itself, and
+`-` is then just that text.
 
 A program in a file `project.flan` or `project.fval1`, and only such a one, is
 that of a [project](../flan/imports.md#projects), and can import from modules of
@@ -256,8 +256,8 @@ Running `flan` with no program argument when stdin is a terminal starts an
 interactive session in one vat, printing a one-line banner and prompting with
 `> `. `--tty` applies to the session. `--eval` and `--debug-ast` require a
 program, so with either and none, `flan` starts no session: that is a usage
-error, whether or not stdin is a terminal, and so is no program at all when
-stdin is not a terminal (see [errors and exit
+error, whether or not stdin is a terminal, and so is giving no program at all
+when stdin is not a terminal (see [errors and exit
 status](#errors-and-exit-status)).
 
 ```

@@ -240,8 +240,8 @@ describe('VatMaker', () => {
       throw new Error('Did not throw.');
     };
 
-    // It is no `Error` until it leaves the calling vat's code, and arose in no
-    // built-in.
+    // It is not an `Error` until it leaves the calling vat's code, and arose in
+    // no built-in.
     for (const [args, problem] of [
       [[], 'ArgCount'],
       [[new FabricString('x')], 'NotAccepted']
@@ -920,7 +920,7 @@ describe('VatMaker', () => {
       expect(error.problem?.facts.span).toEqual(
         { path: 'made', start, length });
 
-      // Its own location is none: it is located in the making program.
+      // It has no location of its own: it is located in the making program.
       expect(error.span).toBeNull();
     });
 });
@@ -996,7 +996,7 @@ describe('initializing a vat', () => {
       const { handle } = make('=> 1', null, false);
       const error      = errorOf(() => handle.init(args, keywords));
 
-      // A problem which is no `Error` yet, with no span, as a built-in
+      // A problem which is not an `Error` yet, with no span, as a built-in
       // method's own error is.
       expect(error.value).toBeNull();
       expect(error.span).toBeNull();

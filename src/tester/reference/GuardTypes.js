@@ -85,7 +85,7 @@ export class GuardTypes {
 
   /**
    * Gets the members of the union which a call of a guard constructor makes
-   * (one, if it is no union).
+   * (one, if it is not a union).
    *
    * @param {*} node The node of the call.
    * @returns {?Array<string>} The members, each as a type; or `null`.
@@ -130,8 +130,8 @@ export class GuardTypes {
   }
 
   /**
-   * Gets the members of the union which a guard's expression makes (one, if
-   * it is no union).
+   * Gets the members of the union which a guard's expression makes (one, if it
+   * is not a union).
    *
    * @param {*} node The expression's node.
    * @returns {?Array<string>} The members, each as a type; or `null`.
@@ -145,7 +145,7 @@ export class GuardTypes {
   }
 
   /**
-   * Gets the members of the union which a name is bound to (one, if it is no
+   * Gets the members of the union which a name is bound to (one, if it is not a
    * union).
    *
    * @param {string} name The name.

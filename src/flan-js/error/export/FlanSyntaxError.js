@@ -623,7 +623,7 @@ export class FlanSyntaxError extends FlanError {
   /**
    * The word which begins a declaration, `const` or `let`, anywhere but at
    * the start of a statement: it begins a declaration, which is a statement
-   * and not an expression, and it is no variable's name.
+   * and not an expression, and it is not a variable's name.
    *
    * @param {string} word The word.
    * @param {object} location Where the word is.
@@ -833,7 +833,7 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A result guard `:: ?void`: `?` is for a guard whose function may also
-   * produce `void`, and `void` is no guard.
+   * produce `void`, and `void` is not a guard.
    *
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
@@ -2181,7 +2181,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * An assignment to a name which is no variable where the assignment is:
+   * An assignment to a name which is not a variable where the assignment is:
    * a `const`, an argument, a catch name, a function's name, a class's name,
    * an import's name, or a name which no `let` visible there declares (one
    * never declared, one a later `let` declares, and one the environment
@@ -2236,8 +2236,8 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * The word `unused` before something which defines no name it could mark:
-   * a statement which is no `const`, `let`, function, or class statement, or
-   * a class's member which is no variable, helper function, or member class.
+   * a statement other than a `const`, `let`, function, or class statement, or a
+   * class's member other than a variable, a helper function, or a member class.
    *
    * @param {object} location Where the `unused` is.
    * @returns {FlanSyntaxError} The error.
@@ -2458,7 +2458,7 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * The name of a namespace import (`import <namespace> from <source>`) used
-   * as a value: a namespace is no value, and its name is written only before
+   * as a value: a namespace is not a value, and its name is written only before
    * a `.` and the name of one of its bindings.
    *
    * @param {string} name The namespace's name, as a reference to it is

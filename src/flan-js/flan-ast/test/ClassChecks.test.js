@@ -205,7 +205,7 @@ describe('ClassChecks.firstOf()', () => {
     ['`op as`', method('op as', [arg('c')])],
     ['`op []` with two arguments', method('op []', [arg('a'), arg('b')])],
     ['`op ()` with a rest argument', method('op ()', [arg('r', 'rest')])],
-    ['a name which is no identifier', method('a b', [])]
+    ['a name which is not an identifier', method('a b', [])]
   ])('passes %s', (label_unused, m) => {
     expect(messageOf(cls([], null, [m]))).toBeNull();
   });

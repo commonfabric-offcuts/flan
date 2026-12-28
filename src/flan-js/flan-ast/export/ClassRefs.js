@@ -195,7 +195,7 @@ export class ClassRefs {
    * a call (or of a `StaticRef`): given the target node and the names
    * declared around it within the part of the class's code it is in (see
    * {@link #resolverOf}), it gives whether the target is `class` (rather
-   * than the class's name), or `null` if the target is no reference to this
+   * than the class's name), or `null` if the target is not a reference to this
    * class: neither `class` nor the class's name, where nothing declared hides
    * it (as a class inside this one hides `class`).
    *
@@ -229,7 +229,7 @@ export class ClassRefs {
    * the class's code, and the names declared around it within the part of
    * the class's code it is in (as a walk of the part from an empty set
    * finds them; see {@link #partsOf}), it gives the reference the node is,
-   * or `null` if the node is none (see the class's doc). Within a class
+   * or `null` if the node is not one (see the class's doc). Within a class
    * inside this one, `class` is that class's, so no reference to this one.
    *
    * @param {Class} node The class statement.

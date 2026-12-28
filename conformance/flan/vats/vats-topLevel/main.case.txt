@@ -134,7 +134,7 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 ]
 --
 
-# Those are for the writing alone, and are no names of the program's: one which
+# Those are for the writing alone, and are not names of the program's: one which
 # it uses free is the grant's entry, as any other is.
 
 $ flan --eval "$(cat named.flan)"

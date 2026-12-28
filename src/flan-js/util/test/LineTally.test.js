@@ -49,7 +49,7 @@ describe('LineTally', () => {
 
   test('counts every short text as a walk of its characters does, split anywhere', () => {
     // A walk of the code units, by the rule: `\r` is a break; `\n` is one
-    // unless it ends a CRLF pair; the low half of a surrogate pair is no
+    // unless it ends a CRLF pair; the low half of a surrogate pair is not a
     // column of its own; nor is one `U+FFFF` of those between two halves, of
     // which one is a mark (see `FlanText`), as counted once the low half comes.
     const walk = (text) => {

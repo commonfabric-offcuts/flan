@@ -5,8 +5,8 @@
 # literal is a level deeper than the one it is written in where it is an
 # element or a record's value, where it begins one, and where it is a
 # pickle's payload in brackets or braces; any other element or value is an
-# expression, which is no level and does not end the count, and a literal
-# inside an expression is counted from its own first level. Each program
+# expression, which does not count as a level and does not end the count, and a
+# literal inside an expression is counted from its own first level. Each program
 # below nests 512 levels, the limit, or 513, one past it, which is a syntax
 # error located where the level past the limit begins.
 #
@@ -80,8 +80,8 @@ pickles-past.flan:1:1281: Nesting too deep: more than 512 levels.
 exit 2
 
 #
-# An element which is an expression, such as a variable, is no level and
-# does not end the count: `[x, [x, ...]]` has a level for each array.
+# An element which is an expression, such as a variable, does not count as a
+# level and does not end the count: `[x, [x, ...]]` has a level for each array.
 #
 variables.flan:
 const x = 0; [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, [x, x]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]].length
@@ -127,7 +127,7 @@ exit 2
 
 #
 # A literal inside an expression (here, in parentheses) is counted from its
-# own first level: 511 levels around two are no error, and 513 inside one
+# own first level: 511 levels around two are not an error, and 513 inside one
 # are, located in the inner literal.
 #
 expression.flan:

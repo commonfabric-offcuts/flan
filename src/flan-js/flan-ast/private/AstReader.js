@@ -1266,7 +1266,7 @@ export class AstReader {
         const namespaces = new Set(imports.flatMap(
           (i) => (i.namespace === null) ? [] : [i.namespace]));
 
-        // A namespace's name is no value: nothing binds it, and a reference
+        // A namespace's name is not a value: nothing binds it, and a reference
         // to it in the body is an error, as it is in a program's text.
         if (namespaces.size !== 0) {
           const used = free.find((n) => namespaces.has(n));
@@ -1278,7 +1278,7 @@ export class AstReader {
         }
 
         // `class` (as in `class.<name>`) is written only in a class's code
-        // (inside which it is no free name), as in a program's text.
+        // (inside which it is not a free name), as in a program's text.
         if (free.includes(Class.CLASS_NAME)) {
           throw FlanAstErrors.sideRefOutsideClass(
             FlanAstErrors.pathText(at('body')));

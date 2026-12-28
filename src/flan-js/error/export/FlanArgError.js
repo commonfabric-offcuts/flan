@@ -237,7 +237,7 @@ export class FlanArgError extends FlanError {
   }
 
   /**
-   * An argument which is of none of the types it may be.
+   * An argument which is not of any of the types it may be.
    *
    * @param {string} argName The argument.
    * @param {ReadonlyArray<string>} typeNames The allowed types, as JS or
@@ -254,7 +254,7 @@ export class FlanArgError extends FlanError {
   }
 
   /**
-   * A part of a Flan value which is an instance of none of the classes it
+   * A part of a Flan value which is not an instance of any of the classes it
    * may be, named as a message names a value of a class (`a \`Record\``).
    *
    * @param {string} argName The part.

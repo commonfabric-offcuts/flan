@@ -2,10 +2,10 @@
  * A running count of lines and columns over text, as the manual's errors page
  * defines a location: a line break is a newline, a carriage return, or the pair
  * of them (counted once); a column counts code points, so a surrogate pair is
- * one column, and a mark (see `FlanText`) is none; every other character, tab
- * included, is one column. An instance is mutable, and is fed the text in
- * order, in pieces of any size: a pair split between pieces counts the same as
- * a whole one.
+ * one column, and a mark (see `FlanText`) does not count as one; every other
+ * character, tab included, is one column. An instance is mutable, and is fed
+ * the text in order, in pieces of any size: a pair split between pieces counts
+ * the same as a whole one.
  */
 export class LineTally {
   /** @type {number} The 1-based line just past the text so far. */
@@ -22,7 +22,7 @@ export class LineTally {
    * column. That is so if the text so far ends with a high surrogate, which it
    * would pair with. It is so too if the text ends with a high surrogate and
    * then `U+FFFF`s: each has been counted as a column, and one of them would
-   * then be a mark, which is none.
+   * then be a mark, which does not count as one.
    */
   #afterHighSurrogate = false;
 

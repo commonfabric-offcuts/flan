@@ -4,7 +4,7 @@
 # `limits.md`), so every implementation reads it and writes it back. Its
 # levels are, over and over, an array (with a hole), a record whose key
 # FVJ1 escapes, a record, and a pickle; the deepest is a pickle whose
-# payload is a `hash`, which is no level.
+# payload is a `hash`, which does not count as a level.
 #
 
 deep.fval:

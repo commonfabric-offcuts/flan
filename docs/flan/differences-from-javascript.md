@@ -172,7 +172,7 @@ Defined in:
 A JavaScript array may be sparse, and reading one of its holes gives
 `undefined`. A Flan
 [array](../../src/flan-system/skeletons/core/base/Array.flan) may have holes
-too, written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is no value:
+too, written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is not a value:
 reading one produces [`void`](#absence-void). A record literal's entry which
 removes a key is written `delete` (`{ ...r, a: delete }`).
 
@@ -209,11 +209,11 @@ Defined in:
 In JavaScript, `undefined` both means "no value here" and is a value: a
 missing property reads as `undefined`, which can be stored, passed, and
 found far from where it arose. In Flan, absence is
-[`void`](./evaluation.md#producing-void), which is no value and is never
-stored. A lookup of a missing key, or of an array's hole, produces `void`,
-and so does a function that returns nothing. Where a value is required
-(an argument, an element, an operand, a declaration's value), an
-expression that produces `void` is a runtime error.
+[`void`](./evaluation.md#producing-void), which is not a value and is never
+stored. A lookup of a missing key, or of an array's hole, produces `void`, and
+so does a function that returns nothing. Where a value is required (an argument,
+an element, an operand, a declaration's value), an expression that produces
+`void` is a runtime error.
 
 Why: "death before confusion." Since `void` is never stored, an absent value
 cannot go unnoticed and then cause an error somewhere else later. So a lookup

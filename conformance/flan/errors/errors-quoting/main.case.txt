@@ -80,7 +80,7 @@ exit 2
 
 #
 # The runtime errors: a keyword a method does not take; a method's and a
-# getter's name, which is no identifier, after the `.`, as Flan writes it;
+# getter's name, which is not an identifier, after the `.`, as Flan writes it;
 # and a pickle's tag, which FVAL1 cannot write.
 #
 
@@ -116,8 +116,8 @@ exit 1
 # What a problem's own text quotes, as the message quotes it: the key of a
 # hole's record which `interpolate` does not take; a palette record's span
 # kind, a style record's key, and a color record's depth, which `core:tty`
-# does not know, and a color which is no color, which it quotes as a string
-# literal, with a quote and a backslash besides; a key which an options
+# does not know, and a color which is not a valid one, which it quotes as a
+# string literal, with a quote and a backslash besides; a key which an options
 # description of `core:options` does not take; and `fvi`'s `--tty` with a
 # palette record's span kind which it does not know.
 #

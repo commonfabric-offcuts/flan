@@ -238,14 +238,15 @@ of _name_ (an identifier, or a string literal for any other name): the same as a
 name imported by itself would be, found when the program is prepared. The `.` is
 part of the reference, not a property or a method call, so
 `formats.json.write(...)` calls the method `write` of the source's `json`. The
-namespace's name is written only before a `.` and a name; anywhere else it is no
-value, and a syntax error. A declaration of the same name in a scope inside the
-program's (a function's argument, say) hides the namespace there, as it would
-any import. But a namespace may not be used in code where a declaration further
-down is in scope: a function or class statement may not declare a name which a
-function or class before it in its [run](./functions.md#function-statements)
-uses as a namespace, nor may a class's member (a variable, a helper function, or
-a member class) declare one which the class's body does above. (What each reference is made of is on
+namespace's name is written only before a `.` and a name; anywhere else it is
+not a value, and is a syntax error. A declaration of the same name in a scope
+inside the program's (a function's argument, say) hides the namespace there, as
+it would any import. But a namespace may not be used in code where a declaration
+further down is in scope: a function or class statement may not declare a name
+which a function or class before it in its
+[run](./functions.md#function-statements) uses as a namespace, nor may a class's
+member (a variable, a helper function, or a member class) declare one which the
+class's body does above. (What each reference is made of is on
 [desugaring](./desugaring.md#programs-and-imports).)
 
 ```console
@@ -816,8 +817,8 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   project's record: `<key>` and `<key>`.`` -- Every key other than
   `suffixes`. As with [any such
   record](./functions.md#unknown-keywords-and-keys), this comes before an error
-  in a value, so a value may be no literal; but if a key is no literal, or there
-  is a spread, that is the error.
+  in a value, so a value need not be a literal; but if a key is not a literal,
+  or there is a spread, that is the error.
 * ``A project's record must have `suffixes`; without the declaration, the one
   suffix is `.flan`.``
 * ``A project's `suffixes` must be a `Record`; got a value of class
@@ -825,12 +826,12 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
 * ``A project's `suffixes` must not be empty; without the declaration, the one
   suffix is `.flan`.``
 * ``Each suffix of a project must be a `.` with something after it, and no `/`;
-  got `"<key>"`.`` -- The first key of the `suffixes` which is no suffix. As
+  got `"<key>"`.`` -- The first key of the `suffixes` which is not a suffix. As
   with any record, its keys are in [their own
   order](../../src/flan-system/skeletons/core/base/Record.flan), and not that of
   the text.
 * ``The suffix `"<suffix>"` of a project must be `@flanCode` or `@flanAst`; got
-  `@<symbol>`.``, or ``got a value of class `<class>`.`` for what is no
+  `@<symbol>`.``, or ``got a value of class `<class>`.`` for anything but a
   `symbol`. -- The first which is neither, once every key is a suffix. `@fval1`
   is reserved, for a file which holds an FVAL1 literal. For it, the message ends
   with ``; `@fval1` is not supported yet.``

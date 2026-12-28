@@ -101,7 +101,7 @@ $ flan crossing.flan
 
 #
 # Importing from a `core:` source changes no number of the program's, whether
-# the source is built in or written in Flan, and nor does calling what it
+# the source is built in or written in Flan, and neither does calling what it
 # exports.
 #
 
@@ -189,9 +189,9 @@ $ flan face.flan
 #
 # What the program makes takes a number as it is made: a function, a class and
 # then its metaclass, and an object and then its helper functions, those of the
-# topmost class first, in the order of the text. A method takes none, being
-# nothing which the program can reach, and nor does a breaker unless the
-# program refers to it other than to `break` it.
+# topmost class first, in the order of the text. A method takes none, as the
+# program can't reach it, and neither does a breaker unless the program refers
+# to it other than to `break` it.
 #
 
 $ flan made.flan

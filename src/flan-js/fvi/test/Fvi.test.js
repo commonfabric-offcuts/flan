@@ -716,7 +716,7 @@ describe('--tty', () => {
   });
 
   describe('`--tty=none`', () => {
-    test('is no color and no layout, on a terminal too', () => {
+    test('means no color and no layout, on a terminal too', () => {
       const long   = `"${'x'.repeat(200)}"`;
       const result = run([...ARGS, '--tty=none', long], {},
         { COLORTERM: 'truecolor' }, { isTTY: true, columns: 60 });

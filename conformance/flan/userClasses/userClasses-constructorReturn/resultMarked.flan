@@ -1,4 +1,4 @@
-// Nor has it a marked one.
+// It can't have a marked one either.
 
 class A {
   constructor(x) {

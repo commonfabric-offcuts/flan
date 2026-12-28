@@ -218,7 +218,7 @@ went away.`;
   /**
    * Ends the run with status 1, reporting an error thrown in handling the
    * program: in parsing it, checking it, running it, or writing its value or
-   * its AST. An error which is no `FlanError`, such as a stack overflow's
+   * its AST. An error which is not a `FlanError`, such as a stack overflow's
    * `RangeError`, is a failure of the engine, and is reported as the runtime
    * error it is in the language, the problem `EngineFailure`, as a vat's
    * controller sees it. An {@link Exit} is the end of a run whose failure has

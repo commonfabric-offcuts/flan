@@ -72,7 +72,7 @@ import { Loop } from '#x/Loop';
  * An escape refers to a breaker by name, as a reference to a variable does: the
  * name is that of its nearest binding. A program may declare a variable with a
  * breaker's name (by `#ident(...)`). Where a name is that variable's, a call of
- * `break` on it is no escape, and may do anything.
+ * `break` on it is not an escape, and may do anything.
  *
  * In the tree of a top-level program, each statement which is an expression is
  * the argument of a call which emits its value. This treats such a call as the
@@ -634,7 +634,7 @@ export class Completion {
    *
    * @param {*} node The node.
    * @returns {ReadonlyArray<?string>} The names, with `null` for each
-   *   declaration of none.
+   *   declaration without one.
    */
   static #namesOf(node) {
     const nameOf = Completion.#nameOf;

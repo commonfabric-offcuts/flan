@@ -62,8 +62,8 @@ export class Fvi {
    *   (its contents kept), creating it if absent, as `{ write(text),
    *   writeBytes(bytes), close(), isTTY, columns }` (`writeBytes` optional, as
    *   for `io`, and both failing as `write` does; the last two as for stdout,
-   *   both optional, for a file that is no terminal), or throws an `Error` as
-   *   `openSource()` does. The output is written in batches, each `write()`
+   *   both optional, for a file that is not a terminal), or throws an `Error`
+   *   as `openSource()` does. The output is written in batches, each `write()`
    *   carrying many results, and all of it before `run()` returns or throws.
    * @returns {number} The exit status.
    */

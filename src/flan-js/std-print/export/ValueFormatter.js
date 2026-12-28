@@ -119,7 +119,7 @@ export class ValueFormatter {
    *   not laid out.
    * @throws {FlanRuntimeError} Thrown if the palette record is not
    *   well-formed, if the width is not one a renderer takes, or if the palette
-   *   names `border` and the width is no limit.
+   *   names `border` and the width is unlimited.
    */
   static rendererFor(format) {
     const { style, width } = format;

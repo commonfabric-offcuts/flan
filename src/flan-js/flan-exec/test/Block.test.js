@@ -236,7 +236,7 @@ describe('Block', () => {
         /as the result of this block/);
     });
 
-    test('is no error where a `break` with no value leaves it', () => {
+    test('is not an error where a `break` with no value leaves it', () => {
       expect(run('block k { if (true) { break k }; => 1 }')).toBeNull();
       expect(run('block k { => (break k) }')).toBeNull();
       expect(run('block k { => { => [1, (break k)] } }')).toBeNull();
@@ -266,7 +266,7 @@ describe('Block', () => {
       }
     });
 
-    test('is no error where marked `=> ?`', () => {
+    test('is not an error where marked `=> ?`', () => {
       expect(run('{ => ?void }')).toBeNull();
       expect(run('block k { if (true) { break k }; => ?1 }')).toBeNull();
       expect(/** @type {*} */ (FlanParser.parseExpression('{ => ?x }'))

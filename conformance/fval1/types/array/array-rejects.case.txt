@@ -311,7 +311,7 @@ stderr:
 exit 1
 
 #
-# A hole is written `hole`; `void` is not a value, and is no hole.
+# A hole is written `hole`; `void` is not a value or a hole.
 #
 
 reject-29.fval:

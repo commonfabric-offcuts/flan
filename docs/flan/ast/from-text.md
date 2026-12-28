@@ -26,13 +26,13 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
 * An [export of a module](../imports.md#exporting-a-module), `export module
   foo`, parses to a [`ModuleExport`](./ModuleExportAst.md), one of the
   `moduleExports` of the `Program`, whose span covers it too.
-* The word [`unused`](../declarations.md#unused-bindings) is no node: it
+* The word [`unused`](../declarations.md#unused-bindings) is not a node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's
   `ClassVar` or helper function's `Function`, or an argument's `Arg`, a
   catch name's included).
-* A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
-  `doc` of what it documents (the `Program` for the file's, the `VarDef` or
+* A [doc comment](../doc-comments.md#doc-comments) is not a node: its text is
+  the `doc` of what it documents (the `Program` for the file's, the `VarDef` or
   function statement's `Function`, the `Class`, or a class's instance or
   static variable's `ClassVar` or constructor's, method's, static method's,
   helper function's, or static helper function's `Function`), and the text of
@@ -278,12 +278,12 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   escape, its value included, and the `VarRef` that of just the words which say
   which breaker it is: `break`, `continue`, `return`, or <code>break
   <i>name</i></code>. (The `Call` which ends a `while`, where its test is
-  `false`, has no text of its own, and so no span, and nor has its `VarRef`.)
-  None of these names is an identifier, so no declaration written with an
-  identifier binds one; a `VarDef`, an argument, or a `Function` in a `Block`'s
-  `funcs` may still bind one (written with `#ident()`, or given in an AST), and
-  then the escapes in its scope call `break` on whatever it binds, as any
-  `Call` would.
+  `false`, has no text of its own, and so no span, and neither does its
+  `VarRef`.) None of these names is an identifier, so no declaration written
+  with an identifier binds one; a `VarDef`, an argument, or a `Function` in a
+  `Block`'s `funcs` may still bind one (written with `#ident()`, or given in an
+  AST), and then the escapes in its scope call `break` on whatever it binds, as
+  any `Call` would.
 * `void` as an expression is the empty `Block`: no statements and no
   `result`.
 * A variable reference is a `VarRef`.
@@ -423,8 +423,8 @@ carrying the operand's span: so `[...y]` is
 `[].concat(intrinsics."infix as"(y, intrinsics.Array))`. The conversion is the
 syntax's: `concat` itself converts nothing. A spread of a `Literal` array
 is the `Literal` itself, which needs no conversion. An optional element is a
-spread of an array of its operand's value or of none, as an optional argument
-is: so `[a, ?b]` is <code>[].concat(intrinsics.array(a), <i>the
+spread of an array which holds its operand's value or is empty, as an optional
+argument is: so `[a, ?b]` is <code>[].concat(intrinsics.array(a), <i>the
 Block</i>)</code>.
 
 The last call (or the one piece) has the literal's span; each call before it in

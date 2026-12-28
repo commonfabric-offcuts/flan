@@ -1,4 +1,4 @@
-// Nor has it `void` for one.
+// It can't have a marked `void` either.
 
 class A {
   constructor() {

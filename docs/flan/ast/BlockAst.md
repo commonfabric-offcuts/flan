@@ -55,5 +55,5 @@ runtime error in the block is not caught. A block with no breaker makes none.
   located at the result. If the result is a nested `Block`, which a definition
   after a statement [begins](./from-text.md), the error is located at the nested
   one's result, which is the expression of the `=>` statement in the text.
-  `resultOpt` is not about what the block's breaker is given, which may always
-  be no value.
+  `resultOpt` is not about what the block's breaker is given: that need not be a
+  value, with or without this.

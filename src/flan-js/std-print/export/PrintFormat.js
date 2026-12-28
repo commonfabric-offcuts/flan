@@ -48,7 +48,7 @@ export class PrintFormat {
   /**
    * @type {number|bigint} The output width the text is laid out to: a
    * number of columns, or {@link PrintFormat.UNLIMITED_WIDTH}; or, as the
-   * options gave it, an integer which is no number of columns, which a
+   * options gave it, an integer which is not a number of columns, which a
    * renderer reports (see {@link PrintFormat.widthOption}).
    */
   #width;
@@ -222,7 +222,7 @@ export class PrintFormat {
   /**
    * @returns {number|bigint} The output width the text is laid out to: a
    * number of columns, or {@link PrintFormat.UNLIMITED_WIDTH}; or, as the
-   * options gave it, an integer which is no number of columns.
+   * options gave it, an integer which is not a number of columns.
    */
   get width() {
     return this.#width;
@@ -697,7 +697,7 @@ export class PrintFormat {
       case 'int': {
         // A width past the safe integers is far out of range, and stays a
         // `bigint`, so that it never reads as another integer, or as
-        // `Infinity`, which is no limit.
+        // `Infinity`, which means no limit.
         const width = /** @type {bigint} */ (value.value);
 
         return ((width >= PrintFormat.#MIN_SAFE)

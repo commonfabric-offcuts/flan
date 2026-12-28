@@ -156,9 +156,8 @@ kid@0+15: Function `main` takes 1 argument; got 0.
 --
 exit 1
 
-# An initialization which raises an error ends the vat (it is in no state to
-# run): the error reaches `init`'s caller, and the vat's end reason is
-# `VatInitFailed`.
+# An initialization which raises an error ends the vat (it can't run): the error
+# reaches `init`'s caller, and the vat's end reason is `VatInitFailed`.
 
 $ flan --eval "$(cat initFails.flan)"
 [

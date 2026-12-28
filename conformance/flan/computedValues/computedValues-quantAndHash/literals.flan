@@ -14,8 +14,8 @@ fn kindOf(text :: String) :: String {
   "#hash[fid1: (#base64[AQI])]", "[#hash[fid1: #0x[]], #quant(m: (1))]"
 ].map(fn (-, text) => kindOf(text))
 
-// Any other is a call: with a part for its unit or tag, or with what is no
-// literal, or a literal of another class.
+// Any other is a call: with a part for its unit or tag, or with something other
+// than a literal, or a literal of another class.
 [
   "#quant((@m): 1)", "#quant(m: - 1)", "#quant(m: 1 + 1)", "#quant(m: x)",
   "#quant(m: \"1\"[0])", "#hash[(@fid1): #0x[]]", "#hash[fid1: x]",

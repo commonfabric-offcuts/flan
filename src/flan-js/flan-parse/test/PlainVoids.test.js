@@ -49,7 +49,7 @@ describe('a `void` which is allowed', () => {
     'fn () { => ?void }', 'fn () { return ?void }', 'fn () { return }',
     'fn () { unused const ?a = void }', 'fn () { void; 1 }', '`${void}`',
     '`${?void}`', '`${1, minWidth: void}`', '`${1, (x): void, k: void}`'
-  ])('is no error: %s', (text) => {
+  ])('is not an error: %s', (text) => {
     expect(() => parse(text)).not.toThrow();
   });
 });

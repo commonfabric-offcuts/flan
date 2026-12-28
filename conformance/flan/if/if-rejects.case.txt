@@ -115,7 +115,7 @@ stderr:
 exit 2
 
 #
-# An `if` is no operand, but in parentheses.
+# An `if` can't be an operand except in parentheses.
 #
 
 $ fvi --no-read 'if (true) { => @a }.name'

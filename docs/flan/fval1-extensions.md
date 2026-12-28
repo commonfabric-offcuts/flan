@@ -115,7 +115,7 @@ chapter specifies them. The additions:
   of two `int`s or two `float`s, and `+` and `-` also take a `char`, as the
   [arithmetic operators](./operators.md#arithmetic-operators) section describes:
   `it.length - 1`. In FVAL1, `+` and `-` are only a number's sign, `/`, `%`, and
-  `**` are no tokens, and `*` is only part of a run of holes.
+  `**` are not tokens, and `*` is only part of a run of holes.
 * **Bitwise operators.** `a << b`, `a >> b`, `a & b`, `a ^ b`, and `a | b`
   are the shifts and the bitwise "and", "exclusive or", and "or" of two
   `int`s, as the [bitwise operators](./operators.md#bitwise-operators) section

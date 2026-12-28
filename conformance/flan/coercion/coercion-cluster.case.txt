@@ -99,7 +99,7 @@ stderr:
 exit 2
 
 #
-# `as` is no operand of `&&` or `||`, nor of a comparison.
+# `as` can't be an operand of `&&`, `||`, or a comparison.
 #
 
 $ fvi --no-read 'true as Boolean && true'

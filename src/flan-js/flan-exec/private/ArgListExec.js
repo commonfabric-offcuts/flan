@@ -29,15 +29,15 @@ import { MethodCaller } from '#p/MethodCaller';
  * (`f(a, ?x, ...ys)`, as the parser desugars it: a call of `concat` on the
  * empty array, whose arguments are calls of `intrinsics.array` and literal
  * arrays, for each optional argument a block which binds its operand's value
- * and makes an array of it or of none, and for each spread its conversion to
- * an array; or one of these alone), made into a list of pieces to evaluate
- * directly. Evaluating it gives what evaluating that expression would, as the
- * arguments: each piece evaluated once, left to right, an optional argument
- * omitted where it produces `void`, a plain one which produces `void` the same
- * error, at the same place, and arguments longer than an array may be the same
- * error, at the call of `concat` which would make them; but it makes no arrays
- * and binds no names along the way. Arguments with a hole are left to the
- * caller to report (see {@link #valuesOf}). `Translator` makes one where it
+ * and makes an array which holds it or is empty, and for each spread its
+ * conversion to an array; or one of these alone), made into a list of pieces to
+ * evaluate directly. Evaluating it gives what evaluating that expression would,
+ * as the arguments: each piece evaluated once, left to right, an optional
+ * argument omitted where it produces `void`, a plain one which produces `void`
+ * the same error, at the same place, and arguments longer than an array may be
+ * the same error, at the call of `concat` which would make them; but it makes
+ * no arrays and binds no names along the way. Arguments with a hole are left to
+ * the caller to report (see {@link #valuesOf}). `Translator` makes one where it
  * recognizes that shape (see `ApplyExec`).
  */
 export class ArgListExec {

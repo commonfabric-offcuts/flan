@@ -17,7 +17,7 @@ $ fvi --no-read --write-format=compact '[(while (true) { break }) ?? @none, whil
 --
 
 #
-# A value which begins with a name that is no block's is a loop's `break`'s,
+# A value which begins with a name that is not a block's is a loop's `break`'s,
 # even inside a block.
 #
 

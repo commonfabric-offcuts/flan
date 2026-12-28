@@ -21,11 +21,11 @@ import { AstPayload } from '#p/AstPayload';
  * `<namespace>.<key>` is a binding of the import, of the key, under a name of
  * its own (the parser's is `<namespace>.<key>`), so that a namespace import
  * binds only the keys a program uses, and nothing binds the namespace's name:
- * it is no value. An import stands only in a `Program`'s `imports` (the syntax
- * puts imports before any other statement of a program, and nowhere else).
- * Which sources there are, and what each binds, is up to whatever prepares the
- * program for evaluation; a source or a key it does not have is an error then,
- * before anything is evaluated. Make one with {@link Import.of} or
+ * it is not a value. An import stands only in a `Program`'s `imports` (the
+ * syntax puts imports before any other statement of a program, and nowhere
+ * else). Which sources there are, and what each binds, is up to whatever
+ * prepares the program for evaluation; a source or a key it does not have is an
+ * error then, before anything is evaluated. Make one with {@link Import.of} or
  * {@link Import.namespaceOf}.
  *
  * A source is written `<scheme>:<path>`, the path being identifiers joined by
@@ -53,7 +53,7 @@ export class Import extends FabricPickle {
   #bindings;
 
   /**
-   * @type {?string} The namespace's name, or `null` if this is no namespace
+   * @type {?string} The namespace's name, or `null` if this is not a namespace
    * import.
    */
   #namespace;

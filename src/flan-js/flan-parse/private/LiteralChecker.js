@@ -49,7 +49,7 @@ export class LiteralChecker {
 
   /**
    * Checks the arguments of a call, or a message's name and arguments. A call
-   * is no literal, but its spreads and computed keywords are read as a
+   * is not a literal, but its spreads and computed keywords are read as a
    * literal's are, and checked alike; what else its arguments are is not.
    *
    * @param {Array<*>} args The arguments: each an expression, or a

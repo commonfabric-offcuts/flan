@@ -197,7 +197,7 @@ describe('StandardImports.of()', () => {
     ${'a bad terminal facility'} | ${{ terminal: {} }}
     ${'a bad vat facility'}      | ${{ vats: {} }}
     ${'a bad debugger flag'}     | ${{ debugger: 1 }}
-    ${'exit, which is no option'} | ${{ exit: true }}
+    ${'exit, not an option'}      | ${{ exit: true }}
     ${'a bad file opener'}       | ${{ fileSystem: {} }}
     ${'intrinsics not so'}       | ${{ intrinsics: {} }}
     ${'argv not an array'}       | ${{ argv: 'fvi' }}

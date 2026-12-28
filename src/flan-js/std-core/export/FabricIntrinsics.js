@@ -38,11 +38,11 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * {@link #withOverrides} derives another from it, with some methods
  * replaced.
  *
- * The standard set itself ({@link FabricIntrinsics.INSTANCE}) is of no
- * vat, and has no `iota()` to make (a `core:` module is evaluated with it);
- * its `iota` is a shared one (see `SystemIotas`). Each vat has its own copy
- * of the set it is given ({@link #forVat}), whose `iota` is minted from the
- * vat's own `IotaFactory` and whose `iota()` makes the vat's `iota`s.
+ * The standard set itself ({@link FabricIntrinsics.INSTANCE}) does not belong
+ * to any vat, and has no `iota()` to make (a `core:` module is evaluated with
+ * it); its `iota` is a shared one (see `SystemIotas`). Each vat has its own
+ * copy of the set it is given ({@link #forVat}), whose `iota` is minted from
+ * the vat's own `IotaFactory` and whose `iota()` makes the vat's `iota`s.
  */
 export class FabricIntrinsics extends FabricObject {
   // @defaultConstructor
@@ -50,13 +50,14 @@ export class FabricIntrinsics extends FabricObject {
   /**
    * @type {?IotaFactory} The maker of the `iota`s of the vat these are of,
    * which `iota()` makes its `iota`s with (see {@link #forVat}), or `null`
-   * for a set of no vat's.
+   * for a set which is not a vat's.
    */
   #vatIotas = null;
 
   /**
    * @type {?FabricBreaker} The exit breaker of the vat these are of, which
-   * `exit` gives (see {@link #forVat}), or `null` for a set of no vat's.
+   * `exit` gives (see {@link #forVat}), or `null` for a set which is not a
+   * vat's.
    */
   #vatExit = null;
 
@@ -82,7 +83,7 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * @returns {?IotaFactory} The maker of the `iota`s of the vat these are
-   * of, or `null` for a set of no vat's.
+   * of, or `null` for a set which is not a vat's.
    */
   get vatIotas() {
     return this.#vatIotas;
@@ -90,7 +91,7 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * @returns {?FabricBreaker} The exit breaker of the vat these are of, or
-   * `null` for a set of no vat's.
+   * `null` for a set which is not a vat's.
    */
   get vatExit() {
     return this.#vatExit;
@@ -222,11 +223,11 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * The getter `exit`: the exit breaker of the vat these intrinsics are of,
-   * whose `break` ends the vat's run. A set of no vat's has no exit, as if
-   * it had no such getter.
+   * whose `break` ends the vat's run. A set which is not a vat's has no exit,
+   * as if it had no such getter.
    *
    * @returns {FabricBreaker} The breaker.
-   * @throws {FlanRuntimeError} Thrown if this set is of no vat.
+   * @throws {FlanRuntimeError} Thrown if this set is not a vat's.
    */
   ['_model_get exit']() {
     if (this.#vatExit === null) {
@@ -239,12 +240,12 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * The method `iota`: makes a new `iota`, with the next sequence number of
-   * the vat these intrinsics are of. A set of no vat's (the standard set
-   * itself, which a `core:` module is evaluated with) has no `iota` to
+   * the vat these intrinsics are of. A set which is not a vat's (the standard
+   * set itself, which a `core:` module is evaluated with) has no `iota` to
    * make, as if it had no such method.
    *
    * @returns {import('@this/data-model').FabricIota} The new `iota`.
-   * @throws {FlanRuntimeError} Thrown if this set is of no vat.
+   * @throws {FlanRuntimeError} Thrown if this set is not a vat's.
    */
   _model_iota() {
     if (this.#vatIotas === null) {

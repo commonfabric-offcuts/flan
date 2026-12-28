@@ -37,7 +37,7 @@ import { AstPayload } from '#p/AstPayload';
  * to (see `Try`), which is one of kind `required`. It holds the name it binds,
  * its kind (see {@link ArgKind}), its keyword if it is a keyword argument, its
  * doc comment's text if it has one, and whether it is marked `unused` (see
- * `UnusedBindings`). It is no expression: it stands only in a `Function`'s
+ * `UnusedBindings`). It is not an expression: it stands only in a `Function`'s
  * `args` and a `Try`'s `catchArg`. Make one with {@link Arg.of}.
  *
  * An argument declaration with no name is a placeholder, written `-`: it takes
@@ -65,7 +65,7 @@ export class Arg extends FabricPickle {
   /** @type {ArgKind} Its kind. */
   #argKind;
 
-  /** @type {?string} Its keyword, or `null` if it is no keyword one. */
+  /** @type {?string} Its keyword, or `null` if it has none. */
   #key;
 
   /**
@@ -170,7 +170,7 @@ export class Arg extends FabricPickle {
     return this.#guard;
   }
 
-  /** @returns {?string} The keyword, or `null` if it is no keyword one. */
+  /** @returns {?string} The keyword, or `null` if it has none. */
   get key() {
     return this.#key;
   }

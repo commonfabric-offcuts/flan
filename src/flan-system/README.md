@@ -278,7 +278,7 @@ even for `-`.
   asks once in a run at most, and the answer holds for both streams. What the
   program asks of `terminal` itself does not affect this. With one palette, the
   host asks nothing.
-* If the width which the value ends up with is no limit, whoever gave it, the
+* If the width which the value ends up with is unlimited, whoever gave it, the
   stream's palette is used without its `border`. (A border in a palette which
   the program itself gives is an error there, as always.)
 

@@ -45,7 +45,7 @@ describe('FabricChar', () => {
   });
 
   test.each([-1, 0x110000, 1.5, NaN, 97n, 'a', null])(
-    'throws an argument error for what is no code point: %s', (value) => {
+    'throws an argument error for what is not a code point: %s', (value) => {
       expect(() => new FabricChar(/** @type {*} */ (value)))
         .toThrow(FlanArgError);
     });
@@ -87,7 +87,7 @@ describe('FabricChar', () => {
       expect(sub(char(97), char(99))).toBeInstanceOf(FabricInt);
     });
 
-    test('throw for a result which is no code point', () => {
+    test('throw for a result which is not a code point', () => {
       expect(() => add(char(0x10ffff), int(1)))
         .toThrow('Code point out of range: `1114112`.');
       expect(() => sub(char(0), int(1)))

@@ -584,6 +584,6 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   top-level program, `vatResultFile` and `VatFace`) are never names which the
   program uses. Where the program uses such a name, the desugaring adds a number
   to its own. What the desugaring adds is code like the program's own, but for
-  the numbers of the `iota`s of what it makes, which are none of the vat's
+  the numbers of the `iota`s of what it makes, which are not in the vat's
   sequence (see [sequence
   numbers](../../src/flan-system/skeletons/core/base/Iota.flan#the-systems-own)).

@@ -333,8 +333,8 @@ fn comparePieces(
           `(${piece})`, { form: @expression, path: name })
         const end    = result[@end]
 
-        // A span which the built-in parser refuses may also be no expression,
-        // but several arguments or elements, say.
+        // A span which the built-in parser refuses may also be something other
+        // than an expression: several arguments or elements, say.
         if ((end == @refused) || (end == @accepted) || (end == @otherwise)) {
           note(@partial, name)
         } else {

@@ -55,8 +55,8 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   assignment](./initialization.md#uses-before-assignment)).
 * **A failure of the engine ends the run** the same way: running out of stack,
   say (see [`EngineFailure`](./errors.md#enginefailure)).
-* **`exit` ends the run** the same way, though it is no error: no `catch` and no
-  `finally` runs (see [the exit
+* **`exit` ends the run** the same way, though it is not an error: no `catch`
+  and no `finally` runs (see [the exit
   breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is

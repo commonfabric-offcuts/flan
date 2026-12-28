@@ -7,8 +7,8 @@ value short, by its depth, its number of items, the length of its strings and
 to come:
 
 * **The rest of what can be long.** An `int` can have over 150,000 digits, and a
-  `hash` as many bytes as a `blob`. Neither is cut, and nor is a record key, a
-  tag, or a name.
+  `hash` as many bytes as a `blob`. Neither is cut, and a record key, a tag, or
+  a name is not cut either.
 * **Error messages that quote program text.** A syntax error quotes the
   whole token it is about (``Unexpected token `...` ``), however long, so
   such a message can be enormous, and near the

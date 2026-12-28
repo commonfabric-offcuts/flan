@@ -116,8 +116,8 @@ export class AstPayload {
 
   /**
    * Checks a span given to a node's constructor, and makes the frozen copy
-   * the node keeps, with just the fields given. A span with none of the
-   * fields is no span.
+   * the node keeps, with just the fields given. A span with none of the fields
+   * is the same as none.
    *
    * @param {*} span The span, or `null` (or `undefined`) for none.
    * @returns {?FlanSpan} The span, or `null` for none.

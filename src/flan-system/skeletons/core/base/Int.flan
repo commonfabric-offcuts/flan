@@ -394,7 +394,7 @@ export final class Int extends Value {
 
   Every `int` from `-(2 ** 53)` through `2 ** 53` converts, and beyond them only
   some do. One which a `float` cannot hold exactly is an error, and so is one
-  which is no code point, for `as Char`.
+  which is not a code point, for `as Char`.
 
   ```console
   $ flan

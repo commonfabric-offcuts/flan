@@ -282,7 +282,7 @@ describe('`without`', () => {
       FabricRecord.prototype._model_without)).toBe(true);
   });
 
-  test('leaves out the given keys, absent ones being no matter', () => {
+  test('leaves out the given keys, ignoring absent ones', () => {
     const result = rec(['a', 1], ['b', 2], ['c', 3])._model_without(
       [sym('a'), str('c'), sym('z')]);
 

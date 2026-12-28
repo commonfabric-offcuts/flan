@@ -70,8 +70,8 @@ export class UnicodeDataDir {
     Object.freeze([UnicodeDataDir.#README, UnicodeDataDir.#SUMS]);
 
   /**
-   * @type {string} The name of the license, the one listed file which is of
-   * no version of Unicode.
+   * @type {string} The name of the license, the one listed file which is not of
+   * a version of Unicode.
    */
   static #LICENSE = 'license.txt';
 

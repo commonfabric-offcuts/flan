@@ -71,8 +71,8 @@ export class FabricSymbol extends BaseFabricValue {
   /**
    * The method `op as`, a symbol's side of the coercion protocol (see the
    * intrinsics object's `infix as`): the symbol's string, as the getter
-   * `string` gives it, or the `char` which is the whole of that. Any other
-   * target is no answer.
+   * `string` gives it, or the `char` which is the whole of that. For any other
+   * target, there is no answer.
    *
    * @param {BaseFabricValue} cls The target.
    * @returns {?(FabricChar|FabricString)} The converted value, or `null`

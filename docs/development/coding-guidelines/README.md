@@ -428,7 +428,7 @@ messages are listing what the grammar allows, and are reworded first.
 A new message takes the form of its kind. Many problems can be stated as either
 of the first two kinds, since to do the wrong thing is also not to do the right
 one. Either form is correct then: write the one which reads more naturally. A
-problem which is none of the last four kinds is one of the first two. The
+problem which is not one of the last four kinds is one of the first two. The
 manual's [errors page](../../flan/errors.md) holds the texts themselves and the
 conventions of their writing.
 

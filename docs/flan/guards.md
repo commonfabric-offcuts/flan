@@ -124,7 +124,7 @@ not (`?x :: Int`).
 
 Two more things are syntax errors. The guard of a rest argument (`...xs ::
 Array`, `...: opts :: Record`) takes no `?`, since a rest argument is never
-`void`. And `void` is no guard, so there is no `:: ?void`, nor an `x :: void`
+`void`. And `void` is not a guard, so there is no `:: ?void`, nor an `x :: void`
 within an expression.
 
 ```console

@@ -314,7 +314,7 @@ export class VatHandle {
       return this.#invoke(init, args, keywords, callerIotas,
         VatMains.isTopLevel(program));
     } catch (e) {
-      // A vat whose initialization did not finish is in no state to run:
+      // A vat whose initialization did not finish can't run:
       // it ends, and the error reaches the caller.
       if (this.#ending === null) {
         this.#end({ name: 'VatInitFailed', facts: {} });

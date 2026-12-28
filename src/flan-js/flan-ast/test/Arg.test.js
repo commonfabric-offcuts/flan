@@ -66,12 +66,12 @@ describe('Arg', () => {
 
   test.each`
     what                             | make
-    ${'a name which is no string'}   | ${() => Arg.of(/** @type {*} */ (1), 'required')}
+    ${'a non-string name'}           | ${() => Arg.of(/** @type {*} */ (1), 'required')}
     ${'an unknown kind'}             | ${() => Arg.of('x', /** @type {*} */ ('maybe'))}
     ${'a keyword one with no key'}   | ${() => Arg.of('x', 'keyword')}
     ${'a positional one with a key'} | ${() => Arg.of('x', 'opt', { key: 'k' })}
-    ${'a doc which is no string'}    | ${() => Arg.of('x', 'rest', { doc: /** @type {*} */ (1) })}
-    ${'a guard which is no VarRef'}  | ${() => Arg.of('x', 'required', { guard: /** @type {*} */ (Literal.of(/** @type {*} */ (null))) })}
+    ${'a non-string doc'}            | ${() => Arg.of('x', 'rest', { doc: /** @type {*} */ (1) })}
+    ${'a non-VarRef guard'}          | ${() => Arg.of('x', 'required', { guard: /** @type {*} */ (Literal.of(/** @type {*} */ (null))) })}
     ${'a documented placeholder'}    | ${() => Arg.of(null, 'required', { doc: 'D.\n' })}
     ${'an unused placeholder'}       | ${() => Arg.of(null, 'required', { unused: true })}
   `('throws for $what', ({ make }) => {
@@ -126,12 +126,12 @@ describe('ClassVar', () => {
 
   test.each`
     what                                 | make
-    ${'a name which is no string'}       | ${() => ClassVar.of(/** @type {*} */ (1))}
+    ${'a non-string name'}               | ${() => ClassVar.of(/** @type {*} */ (1))}
     ${'a member class which is opt'}     | ${() => ClassVar.of('I', { memberClass: true, opt: true })}
     ${'a member class which is let'}     | ${() => ClassVar.of('I', { memberClass: true, mutable: true })}
-    ${'a guard which is no VarRef'}      | ${() => ClassVar.of('x', { guard: /** @type {*} */ ('Int') })}
+    ${'a non-VarRef guard'}              | ${() => ClassVar.of('x', { guard: /** @type {*} */ ('Int') })}
     ${'a guard on a member class'}       | ${() => ClassVar.of('I', { memberClass: true, guard: VarRef.of('Int') })}
-    ${'a doc which is no string'}        | ${() => ClassVar.of('x', { doc: /** @type {*} */ (1) })}
+    ${'a non-string doc'}                | ${() => ClassVar.of('x', { doc: /** @type {*} */ (1) })}
   `('throws for $what', ({ make }) => {
     expect(make).toThrow(FlanArgError);
   });
