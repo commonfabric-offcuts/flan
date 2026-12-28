@@ -249,17 +249,18 @@ pub fn message_of(problem: &FabricPickle) -> FlanStringAtom {
     FlanStringAtom::from(visible_of(&text))
 }
 
-/// Formats a [`RuntimeError`] with its span resolved against `text` (or
-/// `<path>@<start>+<length>` when `text` is `None`), using [`message_of`] so
+/// Formats a [`RuntimeError`] with its span resolved against `text`, that of the
+/// source whose path is `source_path` (or `<path>@<start>+<length>` when `text` is
+/// `None` or the span isn't in it), using [`message_of`] so
 /// arbitrary problem pickles render in compact `debug` form and leaving out
 /// the outer span for self-located problems.
 pub fn format_runtime_error(
     err: &RuntimeError,
     text: Option<&str>,
-    default_path: Option<&str>,
+    source_path: Option<&str>,
 ) -> String {
     let msg = message_of(err.problem()).to_string_lossy().into_owned();
-    match err.format_location(text, default_path) {
+    match err.format_location(text, source_path) {
         Some(loc) => format!("{loc}: {msg}"),
         None => msg,
     }

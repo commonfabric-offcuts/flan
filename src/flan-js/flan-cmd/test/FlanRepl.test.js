@@ -519,6 +519,19 @@ describe('FlanRepl', () => {
     repl.close();
   });
 
+  test('does not take a span with no path to be in the entry', () => {
+    const { repl, take } = makeRepl();
+    const body = 'dataFormats.flanCode.parse("\\n\\n[1][@x]").payload[@body]';
+
+    repl.evaluate(
+      `vats.make(#core.flan.ast.Program@1 { body: ${body} }).init()`);
+    expect(take()).toEqual({
+      stdout: '',
+      stderr: '@2+7: Index must be an `Int`; got a value of class `Symbol`.\n'
+    });
+    repl.close();
+  });
+
   test('handles `/help`, `/exit`, unknown commands, and passes non-commands to Flan', () => {
     const { repl, take, events } = makeRepl();
 

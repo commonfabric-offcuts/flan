@@ -31,6 +31,24 @@ $ session flan --tty=none -- \
 >
 --
 
+# An error whose span has no path is not in an entry: here it is in the program of
+# another vat, which is made of a part of what is parsed.
+
+$ session flan --tty=none -- \
+  'const ast = dataFormats.flanCode.parse("\n\n[1][@x]")' Enter \
+  'const body = ast.payload[@body]' Enter \
+  'const vat = vats.make(#core.flan.ast.Program@1 { :body })' Enter \
+  'vat.init()' Enter '[1][@x]' Enter Ctrl-D
+> const ast = dataFormats.flanCode.parse("\n\n[1][@x]")
+> const body = ast.payload[@body]
+> const vat = vats.make(#core.flan.ast.Program@1 { :body })
+> vat.init()
+@2+7: Index must be an `Int`; got a value of class `Symbol`.
+> [1][@x]
+(entry #5):1:1-7: Index must be an `Int`; got a value of class `Symbol`.
+>
+--
+
 # An entry whose error ends the run leaves a class's variable as it was. An
 # assignment which came too early is such an error, and is one however often it is
 # tried.

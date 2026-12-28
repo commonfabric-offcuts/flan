@@ -114,6 +114,23 @@ $ flan --debug-ast sum.flan
 --
 
 #
+# An AST is written as it was given, so one with no path in it does not get the
+# program's name as one.
+#
+
+$ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, span: { start: 0, length: 1 } }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Literal@1 {
+    value: 1
+  },
+  span: {
+    length: 1,
+    start: 0
+  }
+}
+--
+
+#
 # An AST written by hand, from a file, and one given with `--eval`, whose
 # value `--eval` prints.
 #

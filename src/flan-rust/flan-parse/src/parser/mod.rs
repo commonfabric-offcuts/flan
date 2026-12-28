@@ -96,10 +96,10 @@ pub enum ParseError {
 
 impl ParseError {
     /// Formats the error with its source location resolved against `text`.
-    pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
+    pub fn format_with_source(&self, text: Option<&str>, source_path: Option<&str>) -> String {
         match self {
             Self::Syntax(e) => e.to_string(),
-            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, default_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
         }
     }
 

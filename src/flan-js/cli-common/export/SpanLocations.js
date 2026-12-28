@@ -19,18 +19,20 @@ export class SpanLocations {
    * `<path>:<line>:<column>-<endLine>:<endColumn>` for one which crosses
    * lines, the end being the span's last character; and `<path>` alone for a
    * span with no start. With no text (a program given as its AST, whose
-   * source the host does not have), it is the span's own
+   * source the host does not have), or for a span which is not in the program,
+   * as one with no path is not, it is the span's own
    * `<path>@<start>+<length>`, as a runtime error's message gives it:
-   * `<path>@<start>` with no length or length `0`, and `<path>` alone with
-   * no start, the path being the span's or else the given one.
+   * `<path>@<start>` with no length or length `0`, `<path>` alone with no
+   * start, and with no path, what begins with the `@`.
    *
    * @param {?string} text The program's text, or `null` if the host does
    *   not have it.
-   * @param {string} path The program's path, as its spans name it.
+   * @param {?string} path The program's path, as its spans name it, or `null`
+   *   if `text` is.
    * @param {{ path?: string, start?: number, length?: number }} span The
-   *   span. One with no path is taken to be in the program.
-   * @returns {?string} The location, or `null` if the span is not in the
-   *   program.
+   *   span.
+   * @returns {?string} The location, or `null` if the span has neither a start
+   *   nor a path.
    */
   static locationOf(text, path, span) {
     return SpanText.locationOf(text, path, span);
@@ -39,7 +41,7 @@ export class SpanLocations {
 
   /**
    * Gets the message line for an error a program raised as it ran: a runtime
-   * error which carries a span in the program is located by it
+   * error which carries a span is located by it
    * (`<location>: <message>`, the message without a location of its own);
    * any other error, one whose location would be empty included, is given by
    * its message.
@@ -47,7 +49,8 @@ export class SpanLocations {
    * @param {Error} error The error.
    * @param {?string} text The program's text, or `null` if the host does
    *   not have it (see {@link #locationOf}).
-   * @param {string} path The program's path, as its spans name it.
+   * @param {?string} path The program's path, as its spans name it, or `null`
+   *   if `text` is.
    * @returns {string} The message line.
    */
   static messageOf(error, text, path) {
