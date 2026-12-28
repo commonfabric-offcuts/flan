@@ -1,7 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricNull,
-  FabricPickle, FabricRecord, FabricString, FabricSymbol, IotaFactory
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricMessage,
+  FabricNull, FabricPickle, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
@@ -47,6 +48,8 @@ function v(x) {
   return new FabricRecord(Object.entries(x).map(([k, e]) => [k, v(e)]));
 }
 
+const msg   = (args, keywords) => new FabricMessage(
+  new FabricSymbol('m'), v(args), v(keywords));
 const lit   = (value) => node('Literal', { value: v(value) });
 const ref   = (name) => node('VarRef', { name: `@${name}` });
 const intr  = () => new FabricPickle(
@@ -282,7 +285,10 @@ describe('FlanAst.fromValue()', () => {
     ['a class with no `instanceConstructor`', null, () => node('Class', { name: '@P', superclass: ref('Object'), staticConstructor: staticNode() }), 'At the root: Missing field `instanceConstructor` of a `Class`.'],
     ['a class with no `staticConstructor`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode() }), 'At the root: Missing field `staticConstructor` of a `Class`.'],
     ['a static constructor with arguments', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: node('Function', { args: [node('Arg', { name: '@a', kind: '@required' })], expr: lit(1) }) }), 'At `staticConstructor.args`: Expected an empty `array` (a static constructor has no arguments); got a value of class `Array`.'],
-    ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of class `Iota`.']
+    ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of class `Iota`.'],
+    ['a literal holding an `iota` in a message\'s argument', null, () => node('Literal', { value: msg([1, [new IotaFactory().makeIota()]], {}) }), 'At `value.args[1][0]`: A `Literal` cannot hold a value of class `Iota`.'],
+    ['a literal holding an `iota` in a message\'s keyword argument', null, () => node('Literal', { value: msg([1], { k: new IotaFactory().makeIota() }) }), 'At `value.keywords.k`: A `Literal` cannot hold a value of class `Iota`.'],
+    ['a literal holding an `iota` at a key which is not graphic', null, () => node('Literal', { value: { 'a\n\u{d800}': new IotaFactory().makeIota() } }), 'At `value.a\\n\\u{d800}`: A `Literal` cannot hold a value of class `Iota`.']
   ])('reports %s', (label_unused, base, make, message) => {
     const value = (base === null) ? make() : make(base);
 

@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBoolean, FabricInt, FabricPickle, FabricRecord,
-  FabricString, FabricSymbol
+  FabricArray, FabricBoolean, FabricInt, FabricMessage, FabricPickle,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { IdentifierUtil, MessageText } from '@this/text-syntax';
@@ -392,6 +392,10 @@ export class AstReader {
     } else if (value instanceof FabricPickle) {
       AstReader.#checkLiteralValue(value.payload,
         AstReader.#step(path, 'payload'));
+    } else if (value instanceof FabricMessage) {
+      AstReader.#checkLiteralValue(value.args, AstReader.#step(path, 'args'));
+      AstReader.#checkLiteralValue(value.keywords,
+        AstReader.#step(path, 'keywords'));
     }
   }
 

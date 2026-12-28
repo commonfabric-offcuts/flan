@@ -31,6 +31,7 @@ use crate::runtime_value::{
 };
 use crate::session::EvalError;
 use crate::source::SourceEntry;
+use crate::stand_ins::program_from_objects;
 use crate::system_iotas;
 use crate::system_modules::{self, ModuleLoadStep, PendingModuleEval};
 use crate::vats::{
@@ -891,31 +892,20 @@ pub(crate) fn begin_vat_make(
 
     // 2. Decode `program_val` as a `CoreProgram`.
     let given = match program_val {
-        RuntimeValue::Data(v) => program_from_value(v)
-            .and_then(|program| check_no_project(program, NotInProject::Vat))
-            .map_err(|e| {
-                EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-                    callee: FlanStringAtom::from("method"),
-                    name: FlanStringAtom::from("make"),
-                    index: BigInt::from(1),
-                    expected: FlanStringAtom::from("a `Program`"),
-                    why: FlanStringAtom::from(e.message),
-                }))
-            })?,
-        other => {
-            let why = format!(
-                "At the root: Expected a Flan AST node; got a value of class `{}`.",
-                flan_util::content_of_string(&other.class_name_atom())
-            );
-            return Err(EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
+        RuntimeValue::Data(v) => program_from_value(v),
+        other => program_from_objects(other),
+    };
+    let given = given
+        .and_then(|program| check_no_project(program, NotInProject::Vat))
+        .map_err(|e| {
+            EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
                 callee: FlanStringAtom::from("method"),
                 name: FlanStringAtom::from("make"),
                 index: BigInt::from(1),
                 expected: FlanStringAtom::from("a `Program`"),
-                why: FlanStringAtom::from(why),
-            })));
-        }
-    };
+                why: FlanStringAtom::from(e.message),
+            }))
+        })?;
 
     // Check free variables and mutable guards before moving `given` into
     // `vat_program_of` (preserving error order: `vat_program_of` checks run

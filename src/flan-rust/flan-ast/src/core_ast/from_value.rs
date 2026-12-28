@@ -9,11 +9,10 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::iter;
 
 use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value};
-use flan_util::{
-    FlanStringAtom, Span, content_of, content_of_string, is_identifier, name_text_of_atom,
-};
+use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier, name_text_of_atom};
 
 use crate::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
@@ -23,7 +22,8 @@ use crate::core_ast::{
     CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
     NodeKind, NodeSpec, Want, normalize_span,
 };
-use crate::{CLASS_NAME, NotInProject, Project, THIS_NAME, reference_text_of};
+use crate::stand_ins::class_text_of;
+use crate::{CLASS_NAME, NotInProject, Project, StandIns, THIS_NAME, reference_text_of};
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
 const MAX_SAFE_SPAN_INT: u64 = 9_007_199_254_740_991;
@@ -151,7 +151,7 @@ pub fn format_ast_path(steps: Option<&[PathStep]>) -> String {
                 if !text.is_empty() {
                     text.push('.');
                 }
-                text.push_str(&f.to_string_lossy());
+                text.push_str(&content_of_string(f));
             }
         }
     }
@@ -204,17 +204,6 @@ fn a_type(type_name: &str) -> String {
         "a"
     };
     format!("{article} `{type_name}`")
-}
-
-fn describe_value(value: &Value) -> String {
-    format!("a value of class `{}`", content_of(value.class_name()))
-}
-
-fn got_value(value: &Value) -> String {
-    match value {
-        Value::Boolean(b) => format!("`{b}`"),
-        _ => describe_value(value),
-    }
 }
 
 fn err_field_form(path: Option<&[PathStep]>, expected: &str, got: &str) -> AstError {
@@ -299,7 +288,7 @@ fn err_declared_twice(path: Option<&[PathStep]>, name: &FlanStringAtom) -> AstEr
 ///
 /// Use `flan_parse::node_from_value` for the full `FlanAst.fromValue` check.
 pub fn read_node_structure(value: &Value) -> Result<CoreNode, AstError> {
-    read_with_want(value, Want::Any, true)
+    read_with_want(value, Want::Any, true, None)
 }
 
 /// Structurally reads a canonical Flan AST expression from `value` without
@@ -308,7 +297,7 @@ pub fn read_node_structure(value: &Value) -> Result<CoreNode, AstError> {
 /// Use `flan_parse::expr_from_value` for the full `FlanAst.expressionFromValue`
 /// check.
 pub fn read_expr_structure(value: &Value) -> Result<CoreExpr, AstError> {
-    match read_with_want(value, Want::Expression, true)? {
+    match read_with_want(value, Want::Expression, true, None)? {
         CoreNode::Expr(e) => Ok(e),
         _ => unreachable!("Want::Expression yields CoreNode::Expr"),
     }
@@ -320,27 +309,46 @@ pub fn read_expr_structure(value: &Value) -> Result<CoreExpr, AstError> {
 /// Use `flan_parse::program_from_value` for the full
 /// `FlanAst.programFromValue` check.
 pub fn read_program_structure(value: &Value) -> Result<CoreProgram, AstError> {
-    program_with_want(value, true)
+    program_with_want(value, true, None)
+}
+
+/// Structurally reads a canonical Flan AST [`CoreProgram`], as
+/// [`read_program_structure`] does, from a copy of a value which has these stand-ins
+/// for the objects in it.
+pub fn read_program_structure_with_stand_ins(
+    value: &Value,
+    stand_ins: &StandIns,
+) -> Result<CoreProgram, AstError> {
+    program_with_want(value, true, Some(stand_ins))
 }
 
 /// Reads and validates the structure of a `core.flan.ast.Program@1` AST, as
 /// [`read_program_structure`] does, leaving out the `path` of every span.
 pub fn read_program_structure_without_paths(value: &Value) -> Result<CoreProgram, AstError> {
-    program_with_want(value, false)
+    program_with_want(value, false, None)
 }
 
-fn program_with_want(value: &Value, keeps_span_paths: bool) -> Result<CoreProgram, AstError> {
-    match read_with_want(value, Want::Program, keeps_span_paths)? {
+fn program_with_want(
+    value: &Value,
+    keeps_span_paths: bool,
+    stand_ins: Option<&StandIns>,
+) -> Result<CoreProgram, AstError> {
+    match read_with_want(value, Want::Program, keeps_span_paths, stand_ins)? {
         CoreNode::Program(p) => Ok(*p),
         _ => unreachable!("Want::Program yields CoreNode::Program"),
     }
 }
 
-fn read_with_want(value: &Value, want: Want, keeps_span_paths: bool) -> Result<CoreNode, AstError> {
-    match Reader::new(false, keeps_span_paths).read_root(value, want) {
+fn read_with_want(
+    value: &Value,
+    want: Want,
+    keeps_span_paths: bool,
+    stand_ins: Option<&StandIns>,
+) -> Result<CoreNode, AstError> {
+    match Reader::new(false, keeps_span_paths, stand_ins).read_root(value, want) {
         Ok(node) => Ok(node),
         Err(_) => {
-            let err = Reader::new(true, keeps_span_paths)
+            let err = Reader::new(true, keeps_span_paths, stand_ins)
                 .read_root(value, want)
                 .expect_err("second pass reproduces first-pass error");
             Err(err)
@@ -378,10 +386,54 @@ fn parse_ast_tag(tag: &str) -> Option<(&str, &str)> {
 // Iterative state machine
 // ---------------------------------------------------------------------------
 
-struct Reader {
+/// A part of a literal's value: a value, or what a message holds its arguments in.
+enum LiteralPart<'a> {
+    Value(&'a Value),
+    Args(&'a FabricArray),
+    Keywords(&'a FabricRecord),
+}
+
+/// The parts of a part of a literal's value, each with the step to it.
+type LiteralParts<'a> = Box<dyn Iterator<Item = (PathStep, LiteralPart<'a>)> + 'a>;
+
+impl<'a> LiteralPart<'a> {
+    fn parts(self) -> LiteralParts<'a> {
+        let of_array = |array: &'a FabricArray| -> LiteralParts<'a> {
+            let elements = array.elements();
+            Box::new(elements.map(|(i, value)| (PathStep::Index(i), Self::Value(value))))
+        };
+        let of_record = |record: &'a FabricRecord| -> LiteralParts<'a> {
+            let entries = record.iter();
+            Box::new(entries.map(|(k, value)| (PathStep::Field(k.clone()), Self::Value(value))))
+        };
+        match self {
+            Self::Args(array) | Self::Value(Value::Array(array)) => of_array(array),
+            Self::Keywords(record) | Self::Value(Value::Record(record)) => of_record(record),
+            Self::Value(Value::Pickle(pickle)) => Box::new(iter::once((
+                PathStep::Static("payload"),
+                Self::Value(pickle.payload()),
+            ))),
+            Self::Value(Value::Message(message)) => Box::new(
+                [
+                    (PathStep::Static("args"), Self::Args(message.args())),
+                    (
+                        PathStep::Static("keywords"),
+                        Self::Keywords(message.keywords()),
+                    ),
+                ]
+                .into_iter(),
+            ),
+            Self::Value(_) => Box::new(iter::empty()),
+        }
+    }
+}
+
+struct Reader<'s> {
     track_paths: bool,
     /// Whether to keep the `path` of a span.
     keeps_span_paths: bool,
+    /// What stands for the objects in the value, if it has any.
+    stand_ins: Option<&'s StandIns>,
     path: Vec<PathStep>,
 }
 
@@ -632,12 +684,59 @@ enum VarDefPhase {
     Expr,
 }
 
-impl Reader {
-    fn new(track_paths: bool, keeps_span_paths: bool) -> Self {
+impl<'s> Reader<'s> {
+    fn new(track_paths: bool, keeps_span_paths: bool, stand_ins: Option<&'s StandIns>) -> Self {
         Self {
             keeps_span_paths,
             track_paths,
+            stand_ins,
             path: Vec::new(),
+        }
+    }
+
+    /// Describes a value for a message (JS `AstReader.#got`).
+    fn got_value(&self, value: &Value) -> String {
+        match value {
+            Value::Boolean(b) => format!("`{b}`"),
+            _ => format!(
+                "a value of class `{}`",
+                class_text_of(value, self.stand_ins)
+            ),
+        }
+    }
+
+    /// Checks that no object is in a literal's value, at any depth (JS
+    /// `AstReader.#checkLiteralValue`). None can be if the reader has no stand-ins.
+    fn check_literal_value(&mut self, value: &Value) -> Result<(), AstError> {
+        let Some(stand_ins) = self.stand_ins else {
+            return Ok(());
+        };
+        self.push_static("value");
+        let mut stack = Vec::new();
+        let mut next = LiteralPart::Value(value);
+        loop {
+            if let LiteralPart::Value(value) = next
+                && stand_ins.class_name_of(value).is_some()
+            {
+                return Err(AstError::at_path(
+                    self.cur_path(),
+                    format!("A `Literal` cannot hold {}.", self.got_value(value)),
+                ));
+            }
+            stack.push(next.parts());
+            next = loop {
+                let Some(parts) = stack.last_mut() else {
+                    return Ok(());
+                };
+                if let Some((step, part)) = parts.next() {
+                    if self.track_paths {
+                        self.path.push(step);
+                    }
+                    break part;
+                }
+                stack.pop();
+                self.pop_steps(1);
+            };
         }
     }
 
@@ -733,7 +832,7 @@ impl Reader {
             _ => Err(err_field_form(
                 self.cur_path(),
                 "a `symbol`",
-                &got_value(value),
+                &self.got_value(value),
             )),
         }
     }
@@ -775,7 +874,11 @@ impl Reader {
         self.push_static(field);
         let res = match v {
             Value::String(s) => Ok(s.to_atom()),
-            _ => Err(err_field_form(self.cur_path(), "a `string`", &got_value(v))),
+            _ => Err(err_field_form(
+                self.cur_path(),
+                "a `string`",
+                &self.got_value(v),
+            )),
         };
         self.pop_steps(1);
         res
@@ -806,7 +909,7 @@ impl Reader {
             _ => Err(err_field_form(
                 self.cur_path(),
                 "`true` (or no such field)",
-                &got_value(v),
+                &self.got_value(v),
             )),
         };
         self.pop_steps(1);
@@ -823,7 +926,7 @@ impl Reader {
             let err = err_field_form(
                 self.cur_path(),
                 "no such field (only a name is marked unused)",
-                &got_value(v),
+                &self.got_value(v),
             );
             self.pop_steps(1);
             return Err(err);
@@ -840,7 +943,11 @@ impl Reader {
         non_empty: bool,
     ) -> Result<&'a FabricArray, AstError> {
         let Value::Array(arr) = value else {
-            return Err(err_field_form(self.cur_path(), expected, &got_value(value)));
+            return Err(err_field_form(
+                self.cur_path(),
+                expected,
+                &self.got_value(value),
+            ));
         };
         if let Some(hole_idx) = arr.first_hole() {
             self.push_index(hole_idx);
@@ -867,7 +974,7 @@ impl Reader {
             let err = err_field_form(
                 self.cur_path(),
                 "a span record `{ path?, start?, length? }`",
-                &got_value(value),
+                &self.got_value(value),
             );
             self.pop_steps(1);
             return Err(err);
@@ -888,7 +995,8 @@ impl Reader {
                                 .then(|| s.to_string_lossy().into_owned());
                         }
                         _ => {
-                            let err = err_field_form(self.cur_path(), "a `string`", &got_value(v));
+                            let err =
+                                err_field_form(self.cur_path(), "a `string`", &self.got_value(v));
                             self.pop_steps(2);
                             return Err(err);
                         }
@@ -899,14 +1007,20 @@ impl Reader {
                     let static_f: &'static str = if f == "start" { "start" } else { "length" };
                     self.push_static(static_f);
                     let Value::Int(n) = v else {
-                        let err =
-                            err_field_form(self.cur_path(), "a non-negative `int`", &got_value(v));
+                        let err = err_field_form(
+                            self.cur_path(),
+                            "a non-negative `int`",
+                            &self.got_value(v),
+                        );
                         self.pop_steps(2);
                         return Err(err);
                     };
                     if n < &zero {
-                        let err =
-                            err_field_form(self.cur_path(), "a non-negative `int`", &got_value(v));
+                        let err = err_field_form(
+                            self.cur_path(),
+                            "a non-negative `int`",
+                            &self.got_value(v),
+                        );
                         self.pop_steps(2);
                         return Err(err);
                     }
@@ -961,7 +1075,7 @@ impl Reader {
                 let err = err_field_form(
                     self.cur_path(),
                     "a binding record `{ key, name }`",
-                    &got_value(elem),
+                    &self.got_value(elem),
                 );
                 self.pop_steps(2);
                 return Err(err);
@@ -972,7 +1086,7 @@ impl Reader {
                     let err = err_field_form(
                         self.cur_path(),
                         "no such field (a binding has `key` and `name`)",
-                        &got_value(fv),
+                        &self.got_value(fv),
                     );
                     self.pop_steps(3);
                     return Err(err);
@@ -1056,7 +1170,7 @@ impl Reader {
             };
             if !ok {
                 self.push_index(i);
-                let err = err_field_form(self.cur_path(), what, &got_value(item));
+                let err = err_field_form(self.cur_path(), what, &self.got_value(item));
                 self.pop_steps(2);
                 return Err(err);
             }
@@ -1075,13 +1189,13 @@ impl Reader {
         };
         self.push_static("project");
         let result = match value {
-            Value::Record(record) => Project::from_record(record)
+            Value::Record(record) => Project::from_record(record, self.stand_ins)
                 .map(Some)
                 .map_err(|message| AstError::at_path(self.cur_path(), message)),
             _ => Err(err_field_form(
                 self.cur_path(),
                 "a `record`",
-                &got_value(value),
+                &self.got_value(value),
             )),
         };
         self.pop_steps(1);
@@ -1107,7 +1221,7 @@ impl Reader {
         };
         if arr.is_empty() {
             // Note: JS `#exports` uses `AstReader.#got(value)` here, not `"an empty `array`"`.
-            let err = err_field_form(self.cur_path(), expected, &got_value(value));
+            let err = err_field_form(self.cur_path(), expected, &self.got_value(value));
             self.pop_steps(1);
             return Err(err);
         }
@@ -1263,7 +1377,7 @@ impl Reader {
                         &path_text,
                         format!(
                             "Expected no `name` (a constructor has none); got {}.",
-                            got_value(name_v)
+                            self.got_value(name_v)
                         ),
                     ));
                 }
@@ -1311,7 +1425,7 @@ impl Reader {
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
         let Value::Pickle(pickle) = value else {
-            return Err(err_not_a_node(self.cur_path(), &got_value(value)));
+            return Err(err_not_a_node(self.cur_path(), &self.got_value(value)));
         };
 
         let tag = pickle.tag();
@@ -1343,7 +1457,7 @@ impl Reader {
                     self.cur_path(),
                     spec.name,
                     "`null`",
-                    &got_value(payload),
+                    &self.got_value(payload),
                 ));
             }
             return Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::Intrinsics)));
@@ -1354,7 +1468,7 @@ impl Reader {
                 self.cur_path(),
                 spec.name,
                 "a `record`",
-                &got_value(payload),
+                &self.got_value(payload),
             ));
         };
 
@@ -1385,8 +1499,8 @@ impl Reader {
                 CoreVoidGuard { span },
             )))),
             NodeKind::Literal => {
-                // Rust `Value` has no identity-bearing `object` or `iota`.
                 let val = rec_get(rec, "value").expect("required").clone();
+                self.check_literal_value(&val)?;
                 Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::Literal(
                     Box::new(CoreLiteral { value: val, span }),
                 ))))
@@ -1403,7 +1517,7 @@ impl Reader {
                     Value::String(s) => Ok(s.to_atom()),
                     _ => Err((
                         "a `string` source, `<scheme>:<path>`",
-                        got_value(source_val),
+                        self.got_value(source_val),
                     )),
                 };
                 let source = match source.and_then(|s| {
@@ -1469,7 +1583,7 @@ impl Reader {
                     let err = err_field_form(
                         self.cur_path(),
                         "one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, and `@keywordRest`",
-                        &got_value(kind_val),
+                        &self.got_value(kind_val),
                     );
                     self.pop_steps(1);
                     return Err(err);
@@ -1483,7 +1597,7 @@ impl Reader {
                     let err = err_field_form(
                         self.cur_path(),
                         "no `key` (only a keyword argument has one)",
-                        &got_value(kv),
+                        &self.got_value(kv),
                     );
                     self.pop_steps(1);
                     return Err(err);
@@ -2849,7 +2963,7 @@ impl Reader {
                         let err = err_field_form(
                             self.cur_path(),
                             "no such field (a constructor has no result guard)",
-                            &got_value(raw_rg),
+                            &self.got_value(raw_rg),
                         );
                         self.pop_steps(2);
                         return Err(err);
@@ -3040,7 +3154,7 @@ impl Reader {
                         let err = err_field_form(
                             self.cur_path(),
                             "an empty `array` (a static constructor has no arguments)",
-                            &got_value(raw_args),
+                            &self.got_value(raw_args),
                         );
                         self.pop_steps(2);
                         return Err(err);
@@ -3052,7 +3166,7 @@ impl Reader {
                         let err = err_field_form(
                             self.cur_path(),
                             "no such field (a static constructor has no result guard)",
-                            &got_value(raw_rg),
+                            &self.got_value(raw_rg),
                         );
                         self.pop_steps(2);
                         return Err(err);
@@ -3345,7 +3459,7 @@ impl Reader {
             let err = err_field_form(
                 self.cur_path(),
                 "no such field (only a named `Arg` has a doc comment)",
-                &got_value(doc_v),
+                &self.got_value(doc_v),
             );
             self.pop_steps(1);
             return Err(err);
@@ -3385,7 +3499,7 @@ impl Reader {
             let err = err_field_form(
                 self.cur_path(),
                 "no such field with `opt` or `mutable` (a member class's slot is neither)",
-                &got_value(mc_v),
+                &self.got_value(mc_v),
             );
             self.pop_steps(1);
             return Err(err);
@@ -3396,7 +3510,7 @@ impl Reader {
             let err = err_field_form(
                 self.cur_path(),
                 "no such field (a member class's slot has no guard)",
-                &got_value(g_v),
+                &self.got_value(g_v),
             );
             self.pop_steps(1);
             return Err(err);
@@ -3441,7 +3555,7 @@ impl Reader {
                 let err = err_field_form(
                     self.cur_path(),
                     "no such field (a `catchArg` has no guard)",
-                    &got_value(raw_g),
+                    &self.got_value(raw_g),
                 );
                 self.pop_steps(2);
                 return Err(err);

@@ -807,8 +807,11 @@ is an **AST error**. Its message begins with where in the tree the problem
 is: ``At `<path>`: ``, the path being the fields and array indexes from the
 root to the place, the fields joined by `.` and each index written
 <code>&#91;<i>index</i>&#93;</code> (`` At `statements[1].args[0]`: ``), or `At
-the root: ` for the root itself. A host reports it as it does a syntax error, at
-the source the value was read from (see the [`flan`
+the root: ` for the root itself. Inside the value of a `Literal`, the fields are
+the keys of a record, the `payload` of a pickle, and the `args` and the
+`keywords` of a message (`` At `body.value.keywords.k[0]`: ``). A key is quoted
+there [as a string](#quoting-in-messages). A host reports the error as it does a
+syntax error, at the source the value was read from (see the [`flan`
 manual](../tools/flan.md)).
 
 What follows <code>At <i>path</i>: </code>, as ``a `<type>` `` names a node's
