@@ -372,6 +372,10 @@ export class Parser {
   let usedNames = {}
   let hidesPrelude = false
 
+  // Whether the program has `exit` from its vat, as a top-level one does unless a
+  // prelude binds the name.
+  let hasVatExit = false
+
   // The namespaces which the text imports or has from a prelude, each with the
   // bindings of its import so far.
   let namespaces = {}
@@ -455,7 +459,7 @@ export class Parser {
     :prelude  :: Array
   ) :: Pickle {
     let ?parsed
-    let names = { intrinsics: { kind: @import } }
+    let names = { intrinsics: { depth: 0, kind: @import } }
 
     prelude.forEach(fn (-, node) {
       const ?namespace = node.payload[@namespace]
@@ -473,7 +477,9 @@ export class Parser {
       }
     })
 
-    if (form == @topLevel) {
+    hasVatExit = (form == @topLevel) && !names[@exit]?
+
+    if (hasVatExit) {
       preludeNames = { ...preludeNames, exit: true }
     }
 
@@ -647,10 +653,11 @@ export class Parser {
       return blockNode(parsed, ?span)
     }
 
-    // A program has `exit` from its vat, if it uses it where it is not its own.
+    // A program which uses the vat's `exit`, and not one of its own, needs it
+    // bound around it.
     const body = topLevelNode(statements, optName(), :?span, :?itemName)
 
-    return usedIn(body)[@exit]? ? withExit(body) : body
+    return (hasVatExit && usedIn(body)[@exit]?) ? withExit(body) : body
   }
 
   ---
@@ -2097,7 +2104,8 @@ export class Parser {
 
     // A `#ident("x")` is five tokens, and a namespace's name has two more.
     const nameEnd = nameAt + (isIdentForm(nameAt) ? 5 : 1)
-    const isWhole = (isNamespace(tokens[at][@text])
+    const ?name   = boundNameAt(at)
+    const isWhole = (name? && isNamespace(name)
       && (tokens[nameEnd][@text] == "."))
     const ?after  = tokens[isWhole ? nameEnd + 2 : nameEnd]
 
@@ -2218,10 +2226,13 @@ export class Parser {
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     }
 
+    const ?first   = boundNameAt(at)
     const target   = readReference(line)
     const name     = target.payload[@name]
     const ?found   = lookUp(name, true)
-    const isWhole  = name.string.locate(#char("."))? && !found?
+
+    // One of a namespace's names is that of the namespace and more.
+    const isWhole  = first? && (name.string != first) && !found?
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
     const shown    = isWhole ? name.string : shownName(name.string)
     const depth    = found? ? found[@depth] : -1
@@ -4530,10 +4541,10 @@ export class Parser {
     if (kind == @word) {
       parseWord(place, then)
     } else if (kind == @wanted) {
-      // It is a value so far, and what is after it is what is wrong. Past its
-      // `[`, a line break ends nothing.
+      // It is a value so far, and what is after it is what is wrong.
+      checkValue(place, token)
       at += 1
-      fail((token[@value] == "`[`") ? peek(place) : tokens[at], token[@value])
+      fail(tokens[at], token[@value])
     } else if (kind == @oddWord) {
       checkNoPrefix(place)
       go(then, readReference(place))

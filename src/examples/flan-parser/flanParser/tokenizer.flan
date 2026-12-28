@@ -137,6 +137,12 @@ const OPERAND_ENDS = {
 }
 
 ---
+The words which are not a pickle's tag right after a `#`, but begin a form of
+their own, and so end no operand: the keys of a record.
+---
+const FORM_TAGS = { char: true, hash: true, ident: true, quant: true }
+
+---
 The punctuation which is a token of its own wherever digits of a `blob` or a
 `hash` may be, as in FVAL1.
 ---
@@ -176,8 +182,8 @@ A reader of the tokens of a text. A token is a record of:
   record of its `text`; where each of the text's `lines` starts; and whether
   there is a blank line, a comment, or the end of the program right after it,
   `isApart`, `isInterrupted`, and `isLast`.
-* `baseBreakAt`: For a value, where there is a line break after its base, before
-  its `[`, if there is one.
+* `baseBreakAt`: For a value or a `@wanted`, where there is a line break after
+  the base, before the `[`, if there is one.
 * `problem`: For a value which is not a valid one, what is wrong with it.
 
 A template's text can be told from its holes only by matching braces, so the
@@ -210,6 +216,10 @@ export class Tokenizer {
 
   // Where the last token ended, if it is a `#`.
   let hashEnd = -1
+
+  // Where there is a line break after the base of the latest `blob` or `hash`,
+  // before its `[`, if there is one.
+  let ?baseBreakAt = void
 
   // The innermost hole which is open: a record of its template's `opener`, how
   // many braces are open in it, `depth`, and the hole `around` it.
@@ -464,7 +474,7 @@ export class Tokenizer {
         readDigitsForm()
       } catch (e) {
         // This is what is wrong only if a value may be here.
-        tokens.add({ ...token, end: at, problem: e.problem })
+        tokens.add({ ...token, :?baseBreakAt, end: at, problem: e.problem })
       }
     } else if ((c == #char("}")) && openHole? && (openHole[@depth] == 0)) {
       const opener = openHole[@opener]
@@ -479,22 +489,34 @@ export class Tokenizer {
   }
 
   ---
-  Reads a token of punctuation.
+  Finds what punctuation is next. Nothing is read past.
+
+  * returns: Its text, or `void` if something else is next.
   ---
-  fn readPunctuation() :: void {
+  fn punctuationAhead() :: ?String {
     const ?choices = PUNCTUATION[chars[at] as Symbol]
+    let i          = 0
 
     if (!choices?) {
-      stop(`Unexpected character: $`${visible(chars[at] as String)}$`.`, at)
+      return
     }
-
-    let i = 0
 
     while ((i < (choices.length - 1)) && !isTextAt(choices[i], at)) {
       i += 1
     }
 
-    const text = choices[i]
+    return choices[i]
+  }
+
+  ---
+  Reads a token of punctuation.
+  ---
+  fn readPunctuation() :: void {
+    const ?text = punctuationAhead()
+
+    if (!text?) {
+      stop(`Unexpected character: $`${visible(chars[at] as String)}$`.`, at)
+    }
 
     at += text.length
     add(@punctuation, text)
@@ -536,7 +558,11 @@ export class Tokenizer {
   fn readWord() :: void {
     if (hashEnd == at) {
       skipTag()
-      add(@tag, textOf(start, at))
+
+      const tag = textOf(start, at)
+
+      add(@tag, tag)
+      isAfterOperand = !FORM_TAGS[tag]?
       return
     }
 
@@ -670,6 +696,7 @@ export class Tokenizer {
     at          += 1
     isAfterBreak = false
     breakAt      = ?void
+    baseBreakAt  = ?void
     skipAll(WORD_CHARS)
 
     const base    = textOf(start + 1, at)
@@ -679,9 +706,8 @@ export class Tokenizer {
       stop(`Invalid tag: $`${base}$`.`, start + 1)
     }
 
-    skipSpace()
-
-    const ?baseBreakAt = breakAt
+    // A comment which does not end may be after the line break.
+    try { skipSpace() } finally { baseBreakAt = ?breakAt }
 
     // Adds a token for the form, up to here.
     fn addForm(kind :: Symbol, value) :: void {
@@ -776,7 +802,8 @@ export class Tokenizer {
 
       skipSpace()
 
-      if (chars[at] != #char(":")) {
+      // Another token may begin with a `:`, as `::` does.
+      if ((punctuationAhead() ?? "") != ":") {
         addForm(@wanted, "`:`")
         isAfterOperand = true
         return
