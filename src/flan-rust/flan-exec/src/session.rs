@@ -1253,8 +1253,9 @@ impl Session {
     }
 
     /// Finds what a program's imports are bound to, in order, or a module's; it is
-    /// in the directory of its project whose name is `directory`. Those of a REPL entry, whose own imports
-    /// start at `repl_import_start`, leave out what an earlier entry hides.
+    /// in the directory of its project whose name is `directory`. Those of a REPL
+    /// entry, whose own imports start at `repl_import_start`, leave out what an
+    /// earlier entry hides.
     fn resolve_imports(
         &mut self,
         program: &CoreProgram,

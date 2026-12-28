@@ -139,7 +139,7 @@ export class Project {
     ['module',
       'a module: a module is part of the project which it is loaded in'],
     ['otherFile',
-      `a program with any other file name: ${Project.#ONLY_FILES}`],
+      `a file with this name: ${Project.#ONLY_FILES}`],
     ['session',
       `an interactive session: ${Project.#ONLY_FILES}`],
     ['stdin',

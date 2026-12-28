@@ -226,35 +226,35 @@ Ran, with 2 arguments.
 $ flan declares.flan
 --
 stderr:
-declares.flan:5:1: Cannot declare a project in a program with any other file name: only the program in a `project.flan` or a `project.fval1` can declare one.
+declares.flan:5:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 
 $ flan --debug-ast declares.flan
 --
 stderr:
-declares.flan:5:1: Cannot declare a project in a program with any other file name: only the program in a `project.flan` or a `project.fval1` can declare one.
+declares.flan:5:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 
 $ cp project.fval1 declares.fval1 && flan declares.fval1
 --
 stderr:
-declares.fval1: At `project`: Cannot declare a project in a program with any other file name: only the program in a `project.flan` or a `project.fval1` can declare one.
+declares.fval1: At `project`: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 
 $ cp project.flan project.txt && flan project.txt
 --
 stderr:
-project.txt:5:1: Cannot declare a project in a program with any other file name: only the program in a `project.flan` or a `project.fval1` can declare one.
+project.txt:5:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 
 $ cp project.flan my-project.flan && flan ./my-project.flan
 --
 stderr:
-./my-project.flan:5:1: Cannot declare a project in a program with any other file name: only the program in a `project.flan` or a `project.fval1` can declare one.
+./my-project.flan:5:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
 --
 exit 1
 

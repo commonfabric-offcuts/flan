@@ -4,13 +4,14 @@
  */
 
 import { Flan } from '@this/flan';
+import { Utf8 } from '@this/util';
 import { GeneratorRandom } from 'flan-tester/diff/GeneratorRandom.js';
 import { InProcessBuild } from 'flan-tester/diff/InProcessBuild.js';
 import { ProjectModel } from 'flan-tester/unit/ProjectModel.js';
 
 import { FlanCmd } from '#x/FlanCmd';
 
-/** @type {ReadonlyArray<string>} The names there may be for a part of a name. */
+/** @type {ReadonlyArray<string>} What there may be for a part of a name. */
 const PARTS = Object.freeze(['a', 'b', 'project']);
 
 /** @type {ReadonlyArray<string>} Every name of up to three of those. */
@@ -34,9 +35,6 @@ const PROBLEMS = Object.freeze([
 
 /** @type {InProcessBuild} The `flan` to run. */
 const FLAN = new InProcessBuild('flan', FlanCmd, 'flan');
-
-/** @type {TextEncoder} Encoder of the files. */
-const ENCODER = new TextEncoder();
 
 beforeAll(async () => {
   await Flan.init();
@@ -84,13 +82,15 @@ async function resultOf(paths, importer, source, route) {
 
   const { status, stdout, stderr } = await FLAN.run(
     ['project.flan'], new Uint8Array(0),
-    new Map([...files].map(([path, text]) => [path, ENCODER.encode(text)])));
+    new Map([...files].map(([path, text]) => [path, Utf8.encode(text)])));
 
   if (status === 0) {
     return stdout;
   }
 
-  return PROBLEMS.find(([regex]) => regex.test(stderr.trimEnd()))?.[1] ?? stderr;
+  const found = PROBLEMS.find(([regex]) => regex.test(stderr.trimEnd()));
+
+  return found?.[1] ?? stderr;
 }
 
 test('an import leads to what the model has for it', async () => {

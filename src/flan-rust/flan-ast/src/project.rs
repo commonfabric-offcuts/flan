@@ -57,7 +57,7 @@ impl NotInProject {
             Self::Module => {
                 return "Cannot declare a project in a module: a module is part of the project which it is loaded in.".to_string();
             }
-            Self::OtherFile => "a program with any other file name",
+            Self::OtherFile => "a file with this name",
             Self::Session => "an interactive session",
             Self::Stdin => "a program read from stdin",
             Self::TopLevel => "a top-level program",

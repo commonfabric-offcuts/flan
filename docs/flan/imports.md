@@ -682,7 +682,7 @@ The syntax errors of the [declaration of a project](#declaring-a-project):
   declaration in a program which cannot have one, whether it is the first of the
   program's statements or a later one (`1; project { suffixes: ... }`). Located
   at the `project`. _where_ and _why_ are one of:
-  * `a program with any other file name`, ``a program given with `--eval` ``, `a
+  * `a file with this name`, ``a program given with `--eval` ``, `a
     program read from stdin`, `an interactive session`, `a top-level program`,
     ``a program of the form `@expression` `` (as `flanCode.parse()` calls it),
     or `a program which a vat is made of` (which is no syntax error, but one of
