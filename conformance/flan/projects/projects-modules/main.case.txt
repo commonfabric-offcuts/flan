@@ -307,7 +307,7 @@ project:project@14+7: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
-$ bash tree.txt samePath samePath.flan && flan samePath project:calls
+$ bash tree.txt samePathCalls samePath.flan && flan samePathCalls project:calls
 --
 stderr:
 project:calls@14+7: Index must be an `Int`; got a value of class `Symbol`.
