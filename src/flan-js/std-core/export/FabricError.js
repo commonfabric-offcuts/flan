@@ -7,6 +7,7 @@ import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
 import { MessageText } from '@this/text-syntax';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/error').FlanRuntimeError} RuntimeError */
 
 /**
@@ -49,6 +50,12 @@ export class FabricError extends FabricObject {
   /** @type {?FabricArray} The stack as a value, once made (or as given). */
   #stack;
 
+  /**
+   * @type {?IotaFactory} The maker of the `iota`s of the vat whose code the
+   * stack is of, or `null` if that is the vat which the error is in.
+   */
+  #stackVat;
+
   /** @type {?RuntimeError} The carrier, once made. */
   #carrier = null;
 
@@ -61,8 +68,11 @@ export class FabricError extends FabricObject {
    * @param {ReadonlyArray<RawFrame>|FabricArray} stack The stack: the raw
    *   frames captured where it was constructed, or a value given for it (an
    *   `array`, empty for none).
+   * @param {?IotaFactory} [stackVat] The maker of the `iota`s of the vat whose
+   *   code the stack is of, if that is not the vat which the error is in, but
+   *   one which it crossed from; or `null` (the default) if it is.
    */
-  constructor(iota, problem, cause, stack) {
+  constructor(iota, problem, cause, stack, stackVat = null) {
     super(iota);
 
     if (!(problem instanceof FabricPickle)) {
@@ -71,8 +81,9 @@ export class FabricError extends FabricObject {
       throw FlanArgError.mustBe('cause', 'FabricError|null');
     }
 
-    this.#problem = problem;
-    this.#cause   = cause;
+    this.#problem  = problem;
+    this.#cause    = cause;
+    this.#stackVat = stackVat;
 
     if (stack instanceof FabricArray) {
       this.#frames = null;
@@ -164,6 +175,18 @@ export class FabricError extends FabricObject {
     }
 
     return this.#stack;
+  }
+
+  /**
+   * @returns {?IotaFactory} The maker of the `iota`s of the vat whose code the
+   * stack is of, or `null` if that is the vat which the error is in. It is for
+   * a host, whose texts are those of one vat (see `Vat#hasStackOf()`), since
+   * the paths in a stack do not say which vat's they are. No program can
+   * observe it. A stack which a program gives an error counts as one of that
+   * program's vat, even if it is copied from an error of another.
+   */
+  get stackVat() {
+    return this.#stackVat;
   }
 
   /**

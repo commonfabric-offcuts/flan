@@ -525,13 +525,16 @@ fn finish_remade_error(
     vats: &mut VatTable,
     internal: Option<&mut InternalCrossing>,
 ) -> RuntimeValue {
-    let remade = RuntimeValue::Error(Arc::new(ErrorObject::in_vat(
-        new_iota,
-        to,
-        crossed_problem,
-        crossed_cause,
-        orig.stack.clone(),
-    )));
+    let remade = RuntimeValue::Error(Arc::new(
+        ErrorObject::in_vat(
+            new_iota,
+            to,
+            crossed_problem,
+            crossed_cause,
+            orig.stack.clone(),
+        )
+        .with_stack_of(orig.stack_vat),
+    ));
     let orig_val = RuntimeValue::Error(orig);
     vats.note_remade_origin(&remade, orig_from);
     vats.insert_origin(orig_from, remade.clone(), orig_val.clone());
@@ -786,13 +789,16 @@ pub(crate) fn make_vat_ended_error(
         (fallback.pickle, fallback.reason, Vec::new())
     };
 
-    let cause = Arc::new(ErrorObject::in_vat(
-        system_iotas::INTERNAL_ID,
-        caller_vat,
-        RuntimeValue::Data(Value::Pickle(cause_pickle)),
-        None,
-        ErrorStack::Raw(cause_stack),
-    ));
+    let cause = Arc::new(
+        ErrorObject::in_vat(
+            system_iotas::INTERNAL_ID,
+            caller_vat,
+            RuntimeValue::Data(Value::Pickle(cause_pickle)),
+            None,
+            ErrorStack::Raw(cause_stack),
+        )
+        .with_stack_of(callee_vat),
+    );
     let vat_ended_pickle = RuntimeError::try_new(Problem::VatEnded {
         reason: reason_text,
     })

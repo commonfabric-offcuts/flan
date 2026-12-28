@@ -355,10 +355,10 @@ export class FlanRepl {
   /**
    * Formats an error, looking up the source text of the entry where a runtime
    * error's span originated (including functions defined in earlier entries). A
-   * span of any other source, such as a child vat's program, has no text here.
-   * Neither does a span with no path. An error which is not a `FlanError`, such
-   * as a stack overflow's `RangeError`, is a failure of the engine, formatted
-   * as the problem `EngineFailure`.
+   * span of any other source has no text here, and neither does one with no
+   * path, or one of another vat's code, such as a child vat's program. An error
+   * which is not a `FlanError`, such as a stack overflow's `RangeError`, is a
+   * failure of the engine, formatted as the problem `EngineFailure`.
    *
    * @param {*} error The thrown value.
    * @returns {string} The formatted error line.
@@ -368,7 +368,9 @@ export class FlanRepl {
       return FlanRuntimeError.engineFailure(error).message;
     } else if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
       const path = error.span.path ?? null;
-      const text = (path === null) ? null : (this.#sources.get(path) ?? null);
+      const text = ((path !== null) && this.#vat?.hasStackOf(error))
+        ? (this.#sources.get(path) ?? null)
+        : null;
 
       return SpanLocations.messageOf(error, text, path);
     }

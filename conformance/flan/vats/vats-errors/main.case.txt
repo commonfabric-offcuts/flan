@@ -190,6 +190,117 @@ $ flan noPath.flan ends caught
 @2+11
 --
 
+# A path does not say which vat's program it is of. Here the program and those of
+# the vats which it makes have the same one. An error of another vat's code is
+# located by position, and not by the lines of this program's text, however it gets
+# here: uncaught, thrown again, thrown by a third vat (which was given it, or which
+# called what raised it), kept by a third vat until after the one which it is of has
+# ended, or as the cause of a `VatEnded`.
+
+$ flan samePath.flan uncaught
+--
+stderr:
+samePath.flan@14+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan rethrown
+--
+stderr:
+samePath.flan@14+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan raised
+--
+stderr:
+samePath.flan@14+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan throughThird
+--
+stderr:
+samePath.flan@14+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan outlives
+--
+stderr:
+samePath.flan@14+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan cause
+--
+stderr:
+samePath.flan@14+11: `int` too large: more than 524288 bits.
+--
+exit 1
+
+$ flan samePath.flan blocked
+--
+stderr:
+samePath.flan@13+3: Cannot call into a vat which is waiting on a call of its own.
+--
+exit 1
+
+# An error of the program's own code is located by its lines, even if another vat
+# throws it.
+
+$ flan samePath.flan own
+--
+stderr:
+samePath.flan:45:3-9: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan ownRaised
+--
+stderr:
+samePath.flan:45:3-9: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan samePath.flan ended
+--
+stderr:
+samePath.flan:71:25-32: The vat has ended: `int` too large: more than 524288 bits.
+--
+exit 1
+
+# A stack which a program gives an error counts as one of its own code. So one which
+# it copies from an error of another vat is located in this program's text.
+
+$ flan samePath.flan copied
+--
+stderr:
+samePath.flan:1:15-21: #my.P@1{}
+--
+exit 1
+
+# So it is for the program which `--eval` gives, whose path is `(program)`.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("\n\n[1][@x]", path: "(program)")).init()'
+--
+stderr:
+(program)@2+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+# A program cannot tell an error which crossed from another vat from one which it
+# makes of the same problem and stack, but by which it is: with the same number,
+# the two are written alike, and have the same hash.
+
+$ flan samePathSeen.flan crossed > crossed.txt && flan samePathSeen.flan own | diff crossed.txt - && head -n 5 crossed.txt
+#Error(14)
+#Error(14)
+[
+  14,
+  #base64[flan: lHC07jxRrQ15jM1tyrpGykJSt3ogJcldoyAW1XJqo6I],
+--
+
 # Errors in making a vat: a value which is not a program, a program declaring
 # `main` with an unbound variable (any other program takes its free names
 # from its grant), an import of what is not there, and a program which

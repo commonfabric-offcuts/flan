@@ -1036,7 +1036,9 @@ part's last character; a part of one character is given as its start alone,
 <code><i>path</i>@<i>start</i>+<i>length</i></code>: the span's start, as a
 count of code points from the start of the source, and its length in code points
 (`+1` for a part of one character), with the path the span gives or
-[inherits](./ast/spans.md). As much of that as the span has is given: with no
+[inherits](./ast/spans.md). That is so of an error in the program of a
+[vat](./vats.md) which the host's own program makes, even if the path is that of
+a source which the host has. As much of that as the span has is given: with no
 path to give, nor any inherited, the location begins `@`; with no length (or a
 length of `0`), it is the start alone
 (<code><i>path</i>:<i>line</i>:<i>column</i></code>, or

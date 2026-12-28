@@ -700,9 +700,10 @@ impl<'a> Vm<'a> {
     fn value_for_host(&self, stop: Stop) -> Result<Option<RuntimeValue>, EvalError> {
         match stop {
             Stop::Return(val) | Stop::Break { val, .. } | Stop::Breaker { val, .. } => Ok(val),
+            // One with a stack of another vat stays an `Error`, which says so.
             Stop::Error(err) => Err(match err.to_runtime_error() {
-                Some(re) => EvalError::Runtime(re),
-                None => EvalError::Thrown(err),
+                Some(re) if err.has_own_stack() => EvalError::Runtime(re),
+                _ => EvalError::Thrown(err),
             }),
             // With no error, this is only ever in a vat which something else has ended:
             // `call_into_vat()` makes it an `Error` in the first caller which hasn't. The vat here

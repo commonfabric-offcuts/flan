@@ -294,6 +294,34 @@ describe('VatMaker', () => {
       .toStrictEqual(new FabricArray([again]));
   });
 
+  test('keeps which vat the stack of an `Error` is of, in each vat it crosses into', () => {
+    const [first, second, third] =
+      [1, 2, 3].map(() => VatSides.of(new IotaFactory()));
+    const problem = new FabricPickle(
+      new FabricSymbol('my.Oops@1'), new FabricInt(1n));
+    const errorIn = (/** @type {*} */ side, /** @type {*} */ cause) =>
+      new FabricError(side.iotaFactory.makeIota(), problem, cause, []);
+
+    const error  = errorIn(first, null);
+    const passed = VatSides.remade(error, first, second);
+    const around = errorIn(second, passed);
+
+    expect(error.stackVat).toBeNull();
+    expect(passed.stackVat).toBe(first.iotaFactory);
+
+    // It is made again from the original while there is one, and once the first
+    // vat lets go of that, from what the second has.
+    expect(VatSides.remade(passed, second, third).stackVat)
+      .toBe(first.iotaFactory);
+    first.clear();
+
+    const fourth = VatSides.of(new IotaFactory());
+    const again  = VatSides.remade(around, second, fourth);
+
+    expect(again.stackVat).toBe(second.iotaFactory);
+    expect(again.cause?.stackVat).toBe(first.iotaFactory);
+  });
+
   test('closes a stream made again with its original, either way', () => {
     const from    = VatSides.of(new IotaFactory());
     const to      = VatSides.of(new IotaFactory());
