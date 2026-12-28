@@ -30,9 +30,13 @@ function projectOf(texts) {
 
       const form = text?.startsWith('#') ? 'flanAst' : 'flanCode';
 
-      const read = (text === null) ? null : () => ({ text, form });
-
-      return { isDirectory, read };
+      return {
+        isDirectory,
+        path: (text === null) ? null : `(${which})`,
+        read: () => (text === null)
+          ? { why: 'the test has none.' }
+          : { text, form }
+      };
     }
   };
 }
@@ -198,8 +202,8 @@ describe('the constructor', () => {
     ${'one in none there'}         | ${'import { x } from this:no.x'}      | ${'p@0+27: Cannot import from `this:no.x` (`project:no.x`): there is no `(no)`.'}
     ${'a directory\'s other name'} | ${'import { x } from this:j.j'}       | ${'p@0+26: Cannot import from `this:j.j` (`project:j.j`): that would be a second name for the module `project:j`.'}
     ${'one below such a name'}     | ${'import { x } from project:j.j.k'}  | ${'p@0+31: Cannot import from `project:j.j.k`: `project:j.j` would be a second name for the module `project:j`.'}
-    ${'one below a file'}          | ${'import { x } from project:a.k'}    | ${'p@0+29: Cannot import from `project:a.k`: `project:a` is a single file, with no modules in it.'}
-    ${'a mere directory'}          | ${'import { x } from project:j.l'}    | ${'p@0+29: Cannot import from `project:j.l`: that is a directory with no file of its own name, `l`, and so is not a module.'}
+    ${'one below a file'}          | ${'import { x } from project:a.k'}    | ${'p@0+29: Cannot import from `project:a.k`: `project:a` is the file `(a)`, with no modules in it.'}
+    ${'a mere directory'}          | ${'import { x } from project:j.l'}    | ${'p@0+29: Cannot import from `project:j.l`: the test has none.'}
     ${'a name not exported'}       | ${'import { y: x } from project:a'}   | ${'Cannot import `y` from `project:a`: it has no `y`.'}
     ${'a namespace\'s, likewise'}  | ${'import n from project:a; const x = n.y'} | ${'Cannot import `n.y`: `project:a` has no `y`.'}
     ${'a cycle'}                   | ${'import { x } from project:c'}      | ${'project:d@0+30: Cannot import from `project:c`: that makes a cycle of imports, in which `project:c` imports `project:d`, which imports `project:c`.'}
@@ -239,7 +243,7 @@ describe('the constructor', () => {
   test('throws for a module whose text cannot be had, with the reason', () => {
     const why     = '`(a)`: Cannot read: EIO.';
     const project =
-      { find: () => ({ isDirectory: false, read: () => ({ why }) }) };
+      { find: () => ({ isDirectory: false, path: '(a)', read: () => ({ why }) }) };
 
     expect(() => load('import { x } from project:a\n=> x', project))
       .toThrow('Cannot import from `project:a`: `(a)`: Cannot read: EIO.');

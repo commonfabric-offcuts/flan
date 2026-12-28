@@ -27,10 +27,10 @@ const PROBLEMS = Object.freeze([
   [/ is the project file, and not a module[.]$/, '(project file)'],
   [/ would be a second name for the module /, '(second name)'],
   [/: there are both a file and a directory for one name: /, '(both)'],
-  [/: there is no `/, '(absent)'],
+  [/: there is no `.* or directory `.*`[.]$/, '(absent)'],
   [/ is the directory of another project, as it has a /, '(other project)'],
-  [/ is a single file, with no modules in it[.]$/, '(below a file)'],
-  [/: that is a directory with no file of its own name, /, '(directory)']
+  [/ is the file `.*`, with no modules in it[.]$/, '(below a file)'],
+  [/: there is no `.*`, so the directory `.*` is not a module[.]$/, '(directory)']
 ]);
 
 /** @type {InProcessBuild} The `flan` to run. */

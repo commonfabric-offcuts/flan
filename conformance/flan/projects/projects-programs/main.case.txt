@@ -192,6 +192,12 @@ flan: g: Cannot run a directory with both `project.flan` and `project.fval1`.
 --
 exit 1
 
+$ mkdir n && cp plain.flan n/project.flan && cp project.fval1 n \
+  && flan n/project.flan && flan n/project.fval1
+Ran, with 0 arguments.
+Ran.
+--
+
 $ mkdir h && ln -s nowhere h/project.flan && cp project.fval1 h && flan h
 Ran.
 --

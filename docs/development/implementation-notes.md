@@ -907,9 +907,11 @@ The object has one method, `find()`, which takes a module's whole name, or the
 part of one before a `.`, and gives:
 
 * whether that is a directory, which has other modules in it;
-* what reads the text of the module of that name, and tells whether that is Flan
-  code or an AST, or nothing for a directory which is no module; or
-* if there is nothing usable of that name, why, for the message.
+* the path of the file which has the text of the module of that name, which is
+  just for messages, or nothing for a directory which is no module;
+* what reads the text, and tells whether that is Flan code or an AST, or else
+  says why it cannot, for the message; or
+* if there is nothing usable of that name, why, likewise.
 
 The loader takes a name from the left, and asks for each part once. All the
 rules which can be stated by names alone are the loader's: that the project file

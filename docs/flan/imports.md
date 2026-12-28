@@ -764,11 +764,11 @@ the left:
   program's file, such as `Cannot open file: EACCES.` (The code is `EILSEQ` for
   a suffix with an unpaired surrogate, and `EINVAL` for one with a NUL, since no
   file can have such a path.)
-* ``Cannot import from `<source>`: `<module>` is a single file, with no modules
-  in it.`` -- A part of the name before the last is that of a file.
-* ``Cannot import from `<source>`: that is a directory with no file of its own
-  name, `<name>`, and so is not a module.`` -- _name_ is the last part of the
-  module's.
+* ``Cannot import from `<source>`: `<module>` is the file `<path>`, with no
+  modules in it.`` -- A part of the name before the last is that of a file.
+* ``Cannot import from `<source>`: there is no `<path>`, so the directory
+  `<path>/` is not a module.`` -- The directory has no file of its own name. For
+  more than one suffix, there is a _path_ for each.
 
 These are found once the module is:
 

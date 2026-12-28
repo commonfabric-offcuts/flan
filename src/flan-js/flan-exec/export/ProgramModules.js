@@ -5,6 +5,7 @@ import {
   FlanAst, FreeVariables, Import, Program, Project, VarRef
 } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
+import { MessageText } from '@this/text-syntax';
 
 import { ModulePrograms } from '#p/ModulePrograms';
 import { Translator } from '#p/Translator';
@@ -23,15 +24,16 @@ import { Vat } from '#x/Vat';
  * AST, in FVAL1.
  */
 /**
- * @typedef {{ isDirectory: boolean, why?: undefined,
- *   read: ?((path: string) => (ModuleText|{ why: string })) }} ModuleFound
+ * @typedef {{ isDirectory: boolean, path: ?string, why?: undefined,
+ *   read: (source: string) => (ModuleText|{ why: string }) }} ModuleFound
  * What a project has of a name: whether that is a directory, which may have
- * other modules in it; and what gives the text of the module of the name, or
- * `null` if there is none, as for a directory which only holds others. `read()`
- * gives why instead, as {@link ModuleTexts} does, if the text cannot be read.
- * For text which is not well-formed UTF-8, it throws a `FlanSyntaxError`,
- * located in the `path` which it is given, by which every location in the
- * module names it.
+ * other modules in it; the path of the file which has the text of the module of
+ * the name, for a message, or `null` if there is no such module, as for a
+ * directory which only holds others; and what gives the text. That gives why
+ * instead, as {@link ModuleTexts} does, if there is no module, or if its text
+ * cannot be read. For text which is not well-formed UTF-8, it throws a
+ * `FlanSyntaxError`, located in the `source` which it is given, by which every
+ * location in the module names it.
  */
 /**
  * @typedef {{ find: (name: string) => (ModuleFound|{ why: string }) }}
@@ -274,9 +276,10 @@ export class ProgramModules {
    * @param {Loading} importer What imports from it.
    * @param {Import} node The import.
    * @param {string} name The module's whole name.
-   * @returns {ModuleFound} What there is, with a module of the name.
-   * @throws {FlanRuntimeError} Thrown if there is no such module, or the name
-   *   is not one by which it can be imported.
+   * @returns {ModuleFound} What there is, which may be a directory which is no
+   *   module.
+   * @throws {FlanRuntimeError} Thrown if there is nothing of the name, or it is
+   *   not one by which a module can be imported.
    */
   #find(importer, node, name) {
     const parts  = name.split('.');
@@ -301,7 +304,7 @@ export class ProgramModules {
 
       if (at === Project.FILE_MODULE_NAME) {
         throw problem('is the project file, and not a module.');
-      } else if ((within?.read ?? null) !== null && (part === parts[i - 1])) {
+      } else if ((within?.path ?? null) !== null && (part === parts[i - 1])) {
         // The file of a directory's own name is the module of the directory.
         throw problem('would be a second name for the module '
           + `\`${ProgramModules.pathOf(outer)}\`.`);
@@ -311,13 +314,10 @@ export class ProgramModules {
       within = found;
 
       if ((at !== name) && !found.isDirectory) {
-        throw problem('is a single file, with no modules in it.');
+        throw problem(`is the file \`${
+          MessageText.visibleOf(/** @type {string} */ (found.path))
+        }\`, with no modules in it.`);
       }
-    }
-
-    if (found?.read === null) {
-      throw problem('is a directory with no file of its own name, '
-        + `\`${parts.at(-1)}\`, and so is not a module.`);
     }
 
     return /** @type {ModuleFound} */ (found);
@@ -363,8 +363,7 @@ export class ProgramModules {
   #open(importer, node, name) {
     const path  = ProgramModules.pathOf(name);
     const found = this.#find(importer, node, name);
-    const got   = /** @type {NonNullable<ModuleFound['read']>} */ (
-      found.read)(path);
+    const got   = found.read(path);
 
     if (got.why !== undefined) {
       throw ProgramModules.#cannotImport(importer, node, got.why, path);

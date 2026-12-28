@@ -53,7 +53,8 @@ its own, in [other files](#the-files-of-a-project) there. If _program-path_ is
 that of a directory, with or without a `/` after it, `flan` runs the project in
 it: the program is the one project file in the directory. It is an error if
 there is none, or if there are both. No other name is looked for, and nothing is
-looked for anywhere else.
+looked for anywhere else. A project file which is given by its own path is the
+one which runs, whatever is beside it, the other one included.
 
 ```console
 $ flan /

@@ -348,6 +348,33 @@ k/project.flan:3:1-33: Cannot import from `project:project`: that is the project
 --
 exit 1
 
+$ bash tree.txt o main.flan && rm o/numbers.fval1 && mkdir o/numbers && flan o
+--
+stderr:
+project:shapes:1:1-35: Cannot import from `this:numbers` (`project:numbers`): there is no `o/numbers/numbers.flan` or `o/numbers/numbers.fval1`, so the directory `o/numbers/` is not a module.
+--
+exit 1
+
+#
+# In a directory below the project's, a file named `project` is that of another
+# project only with one of the two suffixes of a project file. With any other,
+# it is a module, `foo.project`.
+#
+
+$ mkdir -p l/foo && cp belowProject.flan l/project.flan \
+  && echo 'export const v = "foo.project"' > l/foo/project.x && flan l
+"foo.project"
+--
+
+$ mkdir -p m/foo && cp belowProject.flan m/project.flan \
+  && echo 'export const v = "foo.project"' > m/foo/project.x \
+  && echo > m/foo/project.flan && flan m
+--
+stderr:
+m/project.flan:3:1-37: Cannot import from `project:foo.project`: `m/foo/` is the directory of another project, as it has a `project.flan`.
+--
+exit 1
+
 #
 # An AST is checked as the text of a module is, with the errors of an AST. It
 # declares no project, and has no result, whether or not it has `exports`.

@@ -67,24 +67,29 @@ export class ProjectFiles {
       const file = this.#fileAt(base);
 
       if (file !== null) {
-        return { isDirectory: false, read: this.#readerOf(file) };
-      } else if (this.#kindOf(base) !== 'directory') {
-        const paths = [...this.#suffixes.keys()].map((s) => `\`${
-          MessageText.visibleOf(`${base}${s}`)}\``);
-
         return {
-          why: `there is no ${ProjectFiles.#joined(
-            [...paths, `directory \`${MessageText.visibleOf(base)}/\``], 'or')}.`
+          isDirectory: false, path: file.path, read: this.#readerOf(file)
         };
+      } else if (this.#kindOf(base) !== 'directory') {
+        const directory = `directory \`${MessageText.visibleOf(base)}/\``;
+
+        return { why: `there is no ${this.#noneOf(base, directory)}.` };
       }
 
       this.#checkNoProject(base);
 
-      const own = this.#fileAt(`${base}/${name.slice(name.lastIndexOf('.') + 1)}`);
+      const ownBase = `${base}/${name.slice(name.lastIndexOf('.') + 1)}`;
+      const own     = this.#fileAt(ownBase);
 
       return {
         isDirectory: true,
-        read:        (own === null) ? null : this.#readerOf(own)
+        path:        own?.path ?? null,
+        read:        (own === null)
+          ? () => ({
+            why: `there is no ${this.#noneOf(ownBase)}, so the directory \`${
+              MessageText.visibleOf(base)}/\` is not a module.`
+          })
+          : this.#readerOf(own)
       };
     } catch (e) {
       if (e instanceof Unusable) {
@@ -158,10 +163,26 @@ export class ProjectFiles {
   }
 
   /**
+   * Lists the files which there could be for a name, for the message that there
+   * is none.
+   *
+   * @param {string} base The path of each, without its suffix.
+   * @param {Array<string>} others What else there could be, as a message has
+   *   it.
+   * @returns {string} The list.
+   */
+  #noneOf(base, ...others) {
+    const paths = [...this.#suffixes.keys()].map(
+      (suffix) => `\`${MessageText.visibleOf(`${base}${suffix}`)}\``);
+
+    return ProjectFiles.#joined([...paths, ...others], 'or');
+  }
+
+  /**
    * Makes what reads the text of a module.
    *
    * @param {{ path: string, form: ModuleForm }} file The module's file.
-   * @returns {NonNullable<ModuleFound['read']>} It.
+   * @returns {ModuleFound['read']} It.
    */
   #readerOf({ path, form }) {
     return (source) => {

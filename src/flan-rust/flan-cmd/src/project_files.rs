@@ -133,17 +133,14 @@ impl ModuleTexts for ModuleFiles {
         if let Some(file) = self.file_at(&base)? {
             return Ok(ModuleFound {
                 is_directory: false,
-                reader: Some(reader_of(file)),
+                path: Some(file.0.clone()),
+                reader: reader_of(file),
             });
         }
 
         let base_path = FlanString::from(base.as_str());
         if usable_kind_of(&base_path)? != Some(Kind::Directory) {
-            let mut looked_for: Vec<String> = self
-                .suffixes
-                .keys()
-                .map(|suffix| shown(&base_path.join(suffix)))
-                .collect();
+            let mut looked_for = shown_files(&self.suffixes, &base);
             looked_for.push(format!("directory `{}/`", visible_of(&base)));
             return Err(format!("there is no {}.", joined(&looked_for, "or")));
         }
@@ -158,10 +155,25 @@ impl ModuleTexts for ModuleFiles {
         }
 
         let last = name.rsplit_once('.').map_or(name, |(_, last)| last);
-        let own = self.file_at(&format!("{base}/{last}"))?;
+        let own_base = format!("{base}/{last}");
+        if let Some(own) = self.file_at(&own_base)? {
+            return Ok(ModuleFound {
+                is_directory: true,
+                path: Some(own.0.clone()),
+                reader: reader_of(own),
+            });
+        }
+        let looked_for = self.suffixes.clone();
         Ok(ModuleFound {
             is_directory: true,
-            reader: own.map(reader_of),
+            path: None,
+            reader: Box::new(move |_| {
+                Err(ModuleTextError::Unavailable(format!(
+                    "there is no {}, so the directory `{}/` is not a module.",
+                    joined(&shown_files(&looked_for, &own_base), "or"),
+                    visible_of(&base)
+                )))
+            }),
         })
     }
 }
@@ -199,6 +211,16 @@ impl ModuleFiles {
         }
         Ok(Some(file))
     }
+}
+
+/// Shows the paths of the files which there could be for a name, given their path
+/// without the suffix.
+fn shown_files(suffixes: &Suffixes, base: &str) -> Vec<String> {
+    let base = FlanString::from(base);
+    suffixes
+        .keys()
+        .map(|suffix| shown(&base.join(suffix)))
+        .collect()
 }
 
 /// Makes what reads the text of a module from its file.
