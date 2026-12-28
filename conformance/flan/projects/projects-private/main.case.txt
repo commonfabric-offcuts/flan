@@ -39,7 +39,52 @@ inPrivate/project.flan:3:1-35: Cannot import from `project:cart.sums`: `project:
 exit 1
 
 #
-# So is what is in another module, by whichever scheme that is reached.
+# That another module has loaded it already makes no difference.
+#
+
+$ bash tree.txt inLoaded inLoaded.flan && flan inLoaded
+--
+stderr:
+inLoaded/project.flan:4:1-37: Cannot import from `project:cart.sums`: `project:cart` does not export the module `sums`.
+--
+exit 1
+
+$ bash tree.txt inLoadedByModule inLoadedByModule.flan && flan inLoadedByModule
+--
+stderr:
+inLoadedByModule/project.flan:4:1-36: Cannot import from `module:cart.sums` (`project:cart.sums`): `project:cart` does not export the module `sums`.
+--
+exit 1
+
+#
+# The message says nothing of how else to import it if that would be an error
+# too: if a module on the way is not well-formed, or if the module is the one
+# which imports it, or is being loaded for what it imports.
+#
+
+$ bash tree.txt onBroken onBroken.flan && flan onBroken
+--
+stderr:
+onBroken/project.flan:1:1-45: Cannot import from `project:unread.broken.below`: the project file does not export the module `unread`.
+--
+exit 1
+
+$ bash tree.txt toItself toItself.flan && flan toItself
+--
+stderr:
+project:vain.itself:1:1-44: Cannot import from `project:vain.itself`: the project file does not export the module `vain`.
+--
+exit 1
+
+$ bash tree.txt toImporter toImporter.flan && flan toImporter
+--
+stderr:
+project:vain.other:1:1-46: Cannot import from `project:vain.importer`: the project file does not export the module `vain`.
+--
+exit 1
+
+#
+# What is in another module is private, by whichever scheme that is reached.
 #
 
 $ bash tree.txt inPrivateByModule inPrivateByModule.flan \

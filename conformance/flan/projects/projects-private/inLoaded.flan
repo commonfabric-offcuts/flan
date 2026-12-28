@@ -1,0 +1,7 @@
+export module cart
+
+import { total } from project:cart
+import { sum } from project:cart.sums
+
+stdout.printStr("Never printed.\n")
+[total, sum]

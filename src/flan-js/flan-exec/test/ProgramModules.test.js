@@ -280,6 +280,44 @@ describe('the constructor', () => {
     expect(() => load(text, project)).toThrow(message);
   });
 
+  test.each`
+    what                | text
+    ${'by `project:`'}  | ${'export module a; import m from project:a; import n from project:a.b'}
+    ${'by `module:`'}   | ${'import m from module:a; import n from module:a.b'}
+  `('throws for a private one which is loaded already, $what', ({ text }) => {
+    const project = projectOf({
+      'a':   'import { x: y } from module:b; export const x = y',
+      'a.b': 'export const x = 1'
+    });
+
+    expect(() => load(`${text}; [m.x, n.x]`, project))
+      .toThrow('`project:a` does not export the module `b`.');
+  });
+
+  test('throws for a private one, if another on the way to it is not well-formed', () => {
+    const project = projectOf({
+      'a':     'export module b',
+      'a.b':   'export const = 1',
+      'a.b.c': 'export const x = 1'
+    });
+
+    expect(() => load('import n from project:a.b.c; n.x', project))
+      .toThrow('p@0+27: Cannot import from `project:a.b.c`: the project file does not export the module `a`.');
+  });
+
+  test('suggests no import which could only make a cycle', () => {
+    const load1 = (/** @type {string} */ source) => () =>
+      load('import n from module:a; n.x', projectOf({
+        'a':   'import { x: y } from module:b; export const x = y',
+        'a.b': `import { x: y } from ${source}; export const x = y`,
+        'a.c': 'export const x = 1'
+      }));
+
+    expect(load1('project:a.b')).toThrow(/does not export the module `a`[.]$/);
+    expect(load1('project:a.c'))
+      .toThrow(/does not export the module `a`; from here, use `module:c`[.]$/);
+  });
+
   test('throws for a module which is not well-formed', () => {
     const text = 'import { x } from module:a\n=> x';
 

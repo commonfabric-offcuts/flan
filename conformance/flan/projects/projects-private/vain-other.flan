@@ -1,0 +1,3 @@
+import { x: other } from project:vain.importer
+
+export const x = other

@@ -248,7 +248,7 @@ export class ProgramModules {
 
       const name = this.#wholeNameOf(loading, node);
 
-      this.#checkImport(loading, node, name);
+      this.#checkImport(loading, node, name, places);
 
       if (!this.#modules.has(name)) {
         ProgramModules.#checkNoCycle(underWay, places, node, name);
@@ -306,16 +306,20 @@ export class ProgramModules {
    * @param {Loading} importer What has the import.
    * @param {Import} node The import.
    * @param {string} name The module's whole name.
+   * @param {ReadonlyMap<string, number>} underWay The modules which are being
+   *   loaded, the importer among them, by whole name.
    * @throws {FlanRuntimeError} Thrown if it does not.
    */
-  #checkImport(importer, node, name) {
+  #checkImport(importer, node, name, underWay) {
     const [scheme] = node.source.split(':');
     const result   = this.#find(name, this.#baseOf(importer, scheme));
 
     if (result.why !== undefined) {
       throw ProgramModules.#cannotImport(importer, node,
         result.isPrivate
-          ? `${result.why}${this.#hintOf(importer, name)}.`
+          ? `${result.why}${
+            // One which is being loaded could only make a cycle.
+            underWay.has(name) ? '' : this.#hintOf(importer, name)}.`
           : result.why,
         ProgramModules.pathOf(name));
     }

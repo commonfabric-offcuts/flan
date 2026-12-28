@@ -366,59 +366,17 @@ import { Greeter } from project:greeter
 import { hello } from module:phrases
 ```
 
+`project:` is for a module which is public, as `greeter` is, since the project
+file exports it. `phrases` is private to the project, so it is imported by
+`module:`, which reaches what is private too, in the module or the project which
+the importing file is in. (See [the names of modules](#the-names-of-modules).)
+
 What makes a program that of a project is the name of its file, `project.flan`,
 or `project.fval1` for one given as its [AST](../tools/flan.md#running-an-ast).
 [`flan`](../tools/flan.md#the-program) can be given that file or its directory.
 A program in a file of any other name has no modules of its own, and nor has one
 which is in no file. Nothing looks for a project file: not in the current
 directory, nor above the program's.
-
-### Declaring a project
-
-The program of a project may begin with a declaration, which states what the
-project has other than by default:
-
-<pre>
-project { suffixes: <i>record</i> }
-</pre>
-
-* The declaration is the first statement of the program, after the [doc
-  comment](./doc-comments.md#doc-comments) of the file, if it has one. There is
-  at most one, and it is ended as a statement is. `project` is a [reserved
-  word](./grammar.md#reserved-words).
-* Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
-  literal, each part of which is a literal too, so nothing is evaluated to find
-  out what the project is. It has this key, and no other:
-  * `suffixes`: a record, not empty, whose keys are the suffixes which the files
-    of the project's modules may have, each a `.` with something after it, and
-    no `/`. The value of each is how a file with that suffix is read:
-    `@flanCode` for the text of a module, or `@flanAst` for a module's
-    [AST](#modules-as-asts).
-* A project whose program has no declaration has the suffixes `{ ".flan":
-  @flanCode }`. The suffixes are only those of the modules' files, and not of
-  the project file.
-* Only the program of a project can have a declaration, whether the file has the
-  program's text or its [AST](./ast/ProgramAst.md). In any other program, it is
-  an error: one in a file of any other name; one given with `--eval`, or read
-  from stdin; an entry of an [interactive
-  session](../tools/flan.md#interactive-session); a [top-level
-  program](./programs.md#top-level-programs), as `fvi` runs one, even from a
-  file; and one which a [vat](./vats.md) is made of.
-* The text of a program with a declaration can be parsed anywhere, to its AST,
-  as long as it is not run: by [`flanCode`'s
-  `parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan),
-  with the form `@program`, and its `readToEnd()`, and by `fvi`'s
-  [`--read-format=flan-code`](../tools/fvi.md#reading-flan-code).
-* A module declares no project, since it is part of the one which it is loaded
-  in.
-
-```console
-$ flan
-> project { suffixes: { ".flan": @flanCode } }
-(entry #1):1:1: Cannot declare a project in an interactive session: only the program in a `project.flan` or a `project.fval1` can declare one.
-> import { parse } from project:parser.tokenizer
-(entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
-```
 
 ### The names of modules
 
@@ -427,7 +385,8 @@ file or a directory, the first of them in the project's directory, and each
 other one in the directory which the part before it names. The name has no
 suffix, no `/`, and no `..`. The module `foo` is one of these:
 
-* **A file,** `foo.flan`, or one with any other of the project's suffixes.
+* **A file,** `foo.flan`, or one with any other of the project's
+  [suffixes](#declaring-a-project).
 * **A directory,** `foo/`, in which there is a file `foo.flan`, likewise. The
   module's text is in that file. Any other module in the directory has a name
   which begins with `foo.`, as `foo.bar` does.
@@ -436,6 +395,8 @@ These rules hold for each part of a name:
 
 * A directory which has no file of its own name is no module. It is only a part
   of the names of the modules in it.
+* What is in a directory which is no module can never be public. Only a module
+  can [export](#exporting-a-module) what is directly in it.
 * There is only one thing of a name. It is an error if there are two files, with
   different suffixes, or a file next to a directory, whatever is in that.
 * A directory with a project file of its own is that of **another project,**
@@ -455,10 +416,10 @@ another place, and reaches other modules:
   [exports](#exporting-a-module), or one which such a module exports, and so on.
   That is so for every file, one in the same module included.
 * <code>module:<i>name</i></code> begins from the directory of the **module
-  which the importing file is in**: the innermost directory on the way to the
-  file which is a module, whose own file is in it too. Where there is none, it
-  begins from the project's directory. It reaches everything in that module,
-  public or not.
+  which the importing file is in**. That is the nearest directory around the
+  file which has a file of its own name, and that file counts as being in it.
+  Where there is none, it begins from the project's directory. It reaches
+  everything in that module, public or not.
 * <code>this:<i>name</i></code> begins from the **directory which the importing
   file is in**, whether or not that is a module. It reaches everything there,
   public or not.
@@ -467,6 +428,10 @@ By `module:` and `this:`, a name can go on through a directory which is no
 module, and reach everything in that too. If it goes on through another module,
 it reaches only what that exports, as it would by `project:`. There is no way to
 begin from further up.
+
+Within the module which a file is in, or for a file in none, within the project,
+use `this:` for what is beside the file, and `module:` for the rest. Use
+`project:` for anything else.
 
 For example, a project has these files, and exports `parser`, and `parser`
 exports `tokenizer`:
@@ -522,11 +487,57 @@ export module <i>name</i>
   ... }` of the exporting module, or a namespace, has.
 * It is an error if there is no such module, whether or not anything imports it,
   and in a module which is a single file. A directory which is no module can't
-  be exported, so the modules in it are always private to the module which it is
-  in.
+  be exported either.
 * A program which is no project's can't have one, as it can't have the
   [declaration of a project](#declaring-a-project). Its text can be parsed
   anywhere, in the same way.
+
+### Declaring a project
+
+The program of a project may begin with a declaration, which states what the
+project has other than by default:
+
+<pre>
+project { suffixes: <i>record</i> }
+</pre>
+
+* The declaration is the first statement of the program, after the [doc
+  comment](./doc-comments.md#doc-comments) of the file, if it has one. There is
+  at most one, and it is ended as a statement is. `project` is a [reserved
+  word](./grammar.md#reserved-words).
+* Its [record](../../src/flan-system/skeletons/core/base/Record.flan) is a
+  literal, each part of which is a literal too, so nothing is evaluated to find
+  out what the project is. It has this key, and no other:
+  * `suffixes`: a record, not empty, whose keys are the suffixes which the files
+    of the project's modules may have, each a `.` with something after it, and
+    no `/`. The value of each is how a file with that suffix is read:
+    `@flanCode` for the text of a module, or `@flanAst` for a module's
+    [AST](#modules-as-asts).
+* A project whose program has no declaration has the suffixes `{ ".flan":
+  @flanCode }`. The suffixes are only those of the modules' files, and not of
+  the project file.
+* Only the program of a project can have a declaration, whether the file has the
+  program's text or its [AST](./ast/ProgramAst.md). In any other program, it is
+  an error: one in a file of any other name; one given with `--eval`, or read
+  from stdin; an entry of an [interactive
+  session](../tools/flan.md#interactive-session); a [top-level
+  program](./programs.md#top-level-programs), as `fvi` runs one, even from a
+  file; and one which a [vat](./vats.md) is made of.
+* The text of a program with a declaration can be parsed anywhere, to its AST,
+  as long as it is not run: by [`flanCode`'s
+  `parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan),
+  with the form `@program`, and its `readToEnd()`, and by `fvi`'s
+  [`--read-format=flan-code`](../tools/fvi.md#reading-flan-code).
+* A module declares no project, since it is part of the one which it is loaded
+  in.
+
+```console
+$ flan
+> project { suffixes: { ".flan": @flanCode } }
+(entry #1):1:1: Cannot declare a project in an interactive session: only the program in a `project.flan` or a `project.fval1` can declare one.
+> import { parse } from project:parser.tokenizer
+(entry #2):1:1-46: Cannot import from `project:parser.tokenizer`: no such source.
+```
 
 ### Modules as ASTs
 
@@ -813,9 +824,10 @@ These are found as a program's modules are [loaded](#how-modules-are-loaded), so
 no program can catch them, and they are not among the problems of the
 [catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
 the program or the module which has it, but for the last one. _source_ is as
-the import writes it, and where that is by `this:`, the module's whole name is
-after it, in parentheses. _module_ is a whole name, with its scheme. Each _path_
-is [as `flan` makes it](../tools/flan.md#the-files-of-a-project).
+the import writes it, and where that is by `module:` or `this:`, the module's
+whole name is after it, in parentheses. _module_ is a whole name, with its
+scheme. Each _path_ is [as `flan` makes
+it](../tools/flan.md#the-files-of-a-project).
 
 The first of these is for a program which is no project's:
 
@@ -865,7 +877,9 @@ the left:
   more than one suffix, there is a _path_ for each.
 
 If the file can import a private module after all, the message ends with how:
-``; from here, use `module:<name>`.``
+``; from here, use `module:<name>`.`` It does not if the module is the file's
+own, or is being loaded because it imports from the file, by way of others or
+not, as that import could only make a cycle.
 
 These are found once the module is:
 

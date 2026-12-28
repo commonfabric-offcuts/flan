@@ -1,0 +1,5 @@
+import { x: other } from module:importer
+
+export module itself
+
+export const x = other
