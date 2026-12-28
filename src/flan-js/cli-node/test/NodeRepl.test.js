@@ -1,12 +1,13 @@
 /* global TextEncoder */
 
-import * as childProcess from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import process from 'node:process';
 import { PassThrough } from 'node:stream';
 import { URL, fileURLToPath } from 'node:url';
+
+import { PythonPty } from './PythonPty.js';
 
 import { NodeRepl } from '#x/NodeRepl';
 
@@ -26,10 +27,37 @@ const NODE_REPL_MODULE = fileURLToPath(
   new URL('../export/NodeRepl.js', import.meta.url));
 
 /**
+ * @type {string} What a session writes for a new prompt, with nothing typed at
+ * it yet, where it edits the entry itself.
+ */
+const PROMPT = '> \x1b[K';
+
+/**
+ * @type {string} What a session writes for a new prompt where it leaves the
+ * editing to the terminal.
+ */
+const PLAIN_PROMPT = '\n> ';
+
+/**
+ * @type {string} A statement which shows, once the terminal has `running`, that
+ * the entry it is in has begun to run. The entry's own text does not have that
+ * word.
+ */
+const SAY_RUNNING = 'stdout.printStr(`run${"ning"}`);';
+
+/**
  * @type {string} Python helper that spawns a command attached to a real PTY,
- * feeds timed keystroke steps (passed as JSON in argv[1]), optionally sends a
+ * feeds keystroke steps (passed as JSON in argv[1]), optionally sends a
  * signal, checks `termios` `ECHO | ICANON` before and after, and returns a
  * JSON object `{ status, output, ttyRestored }`.
+ *
+ * After it types each step, and before the first, it waits until the command
+ * has written what the step is to bring (`until`, or by default, the prompt),
+ * or has ended. Waiting for that too long is an error.
+ *
+ * It leaves out every `^C`, which is the terminal's echo of a `Ctrl-C`: Linux
+ * sends the signal first, so the echo can come amid what the command writes
+ * for it.
  *
  * It types a `Ctrl-D` only once the terminal is in raw mode, as it is at the
  * session's prompt. While an entry runs, the terminal is in line mode, and
@@ -37,12 +65,11 @@ const NODE_REPL_MODULE = fileURLToPath(
  * mode gets as a `NUL`. So the session would never see it.
  */
 const PTY_DRIVER = [
-  'import fcntl, json, os, pty, select, signal, subprocess, sys, termios, time',
+  'import fcntl, json, os, select, signal, subprocess, sys, termios, time',
   'spec = json.loads(sys.argv[1])',
-  'cmd = spec["cmd"]',
-  'steps = spec["steps"]',
+  'prompt = spec["prompt"]',
   'sig_name = spec.get("signal")',
-  'master, slave = pty.openpty()',
+  'master, slave = open_pty()',
   'mask = termios.ECHO | termios.ICANON',
   'before_flags = termios.tcgetattr(master)[3] & mask',
   'env = os.environ.copy()',
@@ -51,137 +78,89 @@ const PTY_DRIVER = [
   '  os.setsid()',
   '  fcntl.ioctl(slave, termios.TIOCSCTTY, 0)',
   'proc = subprocess.Popen(',
-  '  cmd, stdin=slave, stdout=slave, stderr=slave, close_fds=True,',
+  '  spec["cmd"], stdin=slave, stdout=slave, stderr=slave, close_fds=True,',
   '  env=env, preexec_fn=setup_ctty)',
-  'os.close(slave)',
-  'chunks = []',
-  'def read_until(marker, timeout):',
-  '  deadline = time.time() + timeout',
-  '  while time.time() < deadline:',
-  '    if marker and (marker in b"".join(chunks)):',
-  '      return',
-  '    rem = max(0.0, deadline - time.time())',
-  '    r, _, _ = select.select([master], [], [], min(rem, 0.05))',
-  '    if not r:',
-  '      continue',
+  'output = b""',
+  'def read_some(wait):',
+  '  global output',
+  '  if select.select([master], [], [], wait)[0]:',
   '    try:',
-  '      data = os.read(master, 65536)',
-  '      if not data:',
-  '        return',
-  '      chunks.append(data)',
+  '      output += os.read(master, 65536)',
   '    except OSError:',
-  '      return',
-  'def await_raw_mode(timeout):',
-  '  deadline = time.time() + timeout',
-  '  while time.time() < deadline:',
-  '    if not (termios.tcgetattr(master)[3] & termios.ICANON):',
-  '      return',
-  '    read_until(None, 0.01)',
-  'read_until(b"> ", 5.0)',
-  'for step in steps:',
-  '  raw = step["send"].encode("utf-8")',
-  '  if raw.endswith(b"\\x04"):',
-  '    await_raw_mode(5.0)',
-  '  repeat = step.get("repeat", 1)',
-  '  interval = step.get("interval", 0.0)',
-  '  for idx in range(repeat):',
-  '    for off in range(0, len(raw), 512):',
-  '      os.write(master, raw[off:off + 512])',
-  '      if len(raw) > 512:',
-  '        read_until(None, 0.03)',
-  '    if interval and (idx + 1 < repeat):',
-  '      time.sleep(interval)',
-  '  until = step.get("until")',
-  '  if until is not None:',
-  '    read_until(until.encode("utf-8"), step.get("wait", 5.0))',
-  '  elif "sleep" in step:',
-  '    time.sleep(step["sleep"])',
-  '  else:',
-  '    read_until(None, step.get("wait", 0.25))',
-  'if sig_name:',
-  '  proc.send_signal(getattr(signal, sig_name))',
-  'deadline = time.time() + 5.0',
-  'while time.time() < deadline:',
-  '  r, _, _ = select.select([master], [], [], 0.05)',
-  '  if r:',
-  '    try:',
-  '      data = os.read(master, 65536)',
-  '      if not data:',
-  '        break',
-  '      chunks.append(data)',
-  '      continue',
-  '    except OSError:',
-  '      break',
+  // The terminal may have been taken away, as the command ends.
+  '      time.sleep(wait)',
+  'def wait_for(is_done, what):',
+  '  deadline = time.time() + LIMIT',
+  '  while (proc.poll() is None) and not is_done():',
+  '    if time.time() > deadline:',
+  '      proc.kill()',
+  '      sys.exit("Waited too long for %s; the terminal showed: %r"',
+  '        % (what, output))',
+  '    read_some(0.02)',
+  'def shows(text, start):',
+  '  return text.encode("utf-8") in output[start:].replace(b"^C", b"")',
+  'def is_raw():',
+  '  return not (termios.tcgetattr(master)[3] & termios.ICANON)',
+  'wait_for(lambda: shows(prompt, 0), "the first prompt")',
+  'for step in spec["steps"]:',
   '  if proc.poll() is not None:',
   '    break',
-  'if proc.poll() is None:',
-  '  proc.kill()',
-  'status = proc.wait()',
+  '  start = len(output)',
+  '  raw = step["send"].encode("utf-8")',
+  '  if raw.endswith(b"\\x04"):',
+  '    wait_for(is_raw, "raw mode")',
+  '  for off in range(0, len(raw), 512):',
+  '    os.write(master, raw[off:off + 512])',
+  '    if len(raw) > 512:',
+  '      read_some(0.03)',
+  '  until = step.get("until", prompt)',
+  '  wait_for(lambda: shows(until, start), "%r after %r" % (until, step["send"]))',
+  '  time.sleep(step.get("sleep", 0))',
+  'if sig_name and (proc.poll() is None):',
+  '  proc.send_signal(getattr(signal, sig_name))',
+  'wait_for(lambda: False, "the end")',
+  'output += read_rest(master, slave)',
   'after_flags = termios.tcgetattr(master)[3] & mask',
-  'os.close(master)',
   'print(json.dumps({',
-  '  "status": status,',
-  '  "output": b"".join(chunks).decode("utf-8", "replace"),',
+  '  "status": proc.returncode,',
+  '  "output": output.replace(b"^C", b"").decode("utf-8", "replace"),',
   '  "ttyRestored": (before_flags == after_flags)',
   '}))'
 ].join('\n');
 
 /**
- * Checks whether Python 3's `pty` module can spawn a pseudo-terminal.
- *
- * @returns {?string} Reason PTY tests cannot run, or `null` if available.
+ * @typedef {{ send: string, until?: string, sleep?: number }} Step What the
+ *   driver types; what it then waits for, which is the prompt by default; and
+ *   how long after that it reads nothing, in seconds, if at all.
  */
-function ptySkipReason() {
-  const probe = childProcess.spawnSync(
-    'python3',
-    ['-c', 'import os, pty; m, s = pty.openpty(); os.close(m); os.close(s)'],
-    { encoding: 'utf-8', timeout: 10_000 });
-
-  if (probe.error) {
-    return `python3 could not be run (${probe.error.message})`;
-  } else if (probe.status !== 0) {
-    return `python3 pty probe failed (status ${probe.status})`;
-  }
-
-  return null;
-}
 
 /**
- * Runs a command in a real PTY with timed keystroke steps.
+ * Runs a command in a real PTY with keystroke steps.
  *
  * @param {Array<string>} cmd Command and arguments.
- * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
- *   repeat?: number, interval?: number }>} steps Keystroke steps.
- * @param {{ signal?: string, term?: string }} [opts] Optional signal to deliver
- *   after steps, and value of `TERM` (`xterm-256color` by default).
+ * @param {Array<Step>} steps Keystroke steps.
+ * @param {{ signal?: string, term?: string, prompt?: string }} [opts] Optional
+ *   signal to deliver after steps; value of `TERM` (`xterm-256color` by
+ *   default); and what the command writes for a new prompt ({@link PROMPT} by
+ *   default).
  * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
  */
 function runCmdPty(cmd, steps, opts = {}) {
-  const spec = JSON.stringify({
+  return PythonPty.run(PTY_DRIVER, {
     cmd, steps,
     signal: opts.signal ?? null,
-    term:   opts.term ?? 'xterm-256color'
+    term:   opts.term ?? 'xterm-256color',
+    prompt: opts.prompt ?? PROMPT
   });
-  const res  = childProcess.spawnSync('python3', ['-c', PTY_DRIVER, spec], {
-    encoding: 'utf-8',
-    timeout:  30_000
-  });
-
-  if (res.status !== 0) {
-    throw new Error(`PTY driver failed (${res.status}): ${res.stderr}`);
-  }
-
-  return JSON.parse(res.stdout);
 }
 
 /**
- * Runs `flan` in a real PTY with timed keystroke steps.
+ * Runs `flan` in a real PTY with keystroke steps.
  *
  * @param {Array<string>} args CLI arguments for `flan`.
- * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
- *   repeat?: number, interval?: number }>} steps Keystroke steps.
- * @param {{ signal?: string, term?: string }} [opts] The options of
- *   {@link runCmdPty}.
+ * @param {Array<Step>} steps Keystroke steps.
+ * @param {{ signal?: string, term?: string, prompt?: string }} [opts] The
+ *   options of {@link runCmdPty}.
  * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
  */
 function runFlanPty(args, steps, opts = {}) {
@@ -391,7 +370,7 @@ describe('NodeRepl (in-process)', () => {
 });
 
 describe('NodeRepl (real PTY end-to-end)', () => {
-  const reason = ptySkipReason();
+  const reason = PythonPty.skipReason();
 
   if (reason !== null) {
     test(`is skipped: ${reason}`, () => {
@@ -494,7 +473,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       { send: '"🍮a"\x7f\x7fb"\r' },
       { send: '"a🍮"\x7f\x7fb"\r' },
       { send: '\x1b[200~"🍮🍮"\x1b[201~\r' },
-      { send: `("${longStr}").length\r`, wait: 0.5 },
+      { send: `("${longStr}").length\r` },
       { send: '\x04' }
     ]);
 
@@ -511,8 +490,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     const res     = runFlanPty(['--tty=none'], [
       {
         send: `const s = "${line100}\\n"; let i = 0; `
-          + 'while (i < 2000) { stdout.printStr(s); i += 1 }; "DONE"\r',
-        wait: 2.0
+          + 'while (i < 2000) { stdout.printStr(s); i += 1 }; "DONE"\r'
       },
       { send: '40 + 2\r' },
       { send: '\x04' }
@@ -535,8 +513,8 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       const res = runFlanPty(['--tty=none'], [
         { send: '\x1b[200~let a = 7\na * 6\x1b[201~\r' },
         { send: `const f = fileSystem.openWrite("${outPath}"); f.printStr("before\\n")\r` },
-        { send: `a = 999; const f2 = fileSystem.openWrite("${newPath}"); f2.printStr("part\\n"); while (true) {}\r`, wait: 0.25 },
-        { send: '\x03', wait: 0.35 },
+        { send: `a = 999; const f2 = fileSystem.openWrite("${newPath}"); f2.printStr("part\\n"); ${SAY_RUNNING} while (true) {}\r`, until: 'running' },
+        { send: '\x03' },
         { send: 'f.printStr("after\\n"); a + 1\r' },
         { send: '\x03' },
         { send: '\x03' }
@@ -568,32 +546,30 @@ describe('NodeRepl (real PTY end-to-end)', () => {
      * @returns {string} The session's output from the interrupted entry on.
      */
     const outputAfter = (entry) => {
-      const spin  = 'while (true) {}';
+      const spin  = 'stdout.printStr(`running`); while (true) {}';
       const face  = 'fn (?g) { try { if (!g?) { ' + spin + ' }; '
         + 'return (g instanceof Int) ? g * 70 : g() } finally { 1 } }';
       const child = `fn main() => ${face}`;
-      const maker = 'const made = vats.make(child); const f = made.init(); '
+      const maker = 'const made = vats.make(child, grant: { :stdout }); const f = made.init(); '
         + `fn main() => [${face}, f]`;
       const ended = '[one, two, one.children[0], fresh]'
         + '.map(fn (unused i, v) => v.ended ? v.endReason.tag : @live)';
       const res   = runFlanPty(['--tty=none'], [
         {
-          send: `const child = dataFormats.flanCode.parse("${child}")\r`,
-          wait: 0.25
+          send: `const child = dataFormats.flanCode.parse("${child}")\r`
         },
         {
           send: `const one = vats.make(dataFormats.flanCode.parse("${maker}"), `
-            + 'grant: { :child, :vats })\r',
-          wait: 0.25
+            + 'grant: { :child, :stdout, :vats })\r'
         },
-        { send: 'const faces = one.init(); f1 = faces[0]; f3 = faces[1]\r', wait: 0.25 },
-        { send: 'const two = vats.make(child); f2 = two.init()\r', wait: 0.25 },
-        { send: 'const fresh = vats.make(dataFormats.flanCode.parse("fn main() { while (true) {} }"))\r', wait: 0.25 },
-        { send: `${entry}\r`, wait: 0.35 },
-        { send: '\x03', wait: 0.35 },
-        { send: `${ended}\r`, wait: 0.35 },
-        { send: 'f2(60)\r', wait: 0.35 },
-        { send: 'f1(60)\r', wait: 0.35 },
+        { send: 'const faces = one.init(); f1 = faces[0]; f3 = faces[1]\r' },
+        { send: 'const two = vats.make(child, grant: { :stdout }); f2 = two.init()\r' },
+        { send: `const fresh = vats.make(dataFormats.flanCode.parse("fn main() { ${spin} }"), grant: { :stdout })\r` },
+        { send: `${entry}\r`, until: 'running' },
+        { send: '\x03' },
+        { send: `${ended}\r` },
+        { send: 'f2(60)\r' },
+        { send: 'f1(60)\r' },
         { send: '\x04' }
       ]);
 
@@ -649,17 +625,18 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     const readLine = 'dataFormats.string.reader('
       + 'new base.RewindableInputStream(stdin)).read()\r';
     const res = runFlanPty(['--tty=none'], [
-      { send: 'sIn = new base.RewindableInputStream(stdin); rIn = dataFormats.string.reader(sIn)\r', wait: 0.25 },
-      { send: 'rIn.read()\r', wait: 0.25 },
-      { send: 'from terminal\r', wait: 0.25 },
+      { send: 'sIn = new base.RewindableInputStream(stdin); rIn = dataFormats.string.reader(sIn)\r' },
+      { send: `${SAY_RUNNING} rIn.read()\r`, until: 'running' },
+      { send: 'from terminal\r' },
       // Interrupt while waiting for typed input: old wrapper/reader close,
-      // but `stdin` itself stays open for a new wrapper.
-      { send: 'rIn.read()\r', wait: 0.25 },
-      { send: '\x03', wait: 0.35 },
-      { send: 'rIn.read()\r', wait: 0.25 },
-      { send: readLine, wait: 0.25 },
-      { send: 'second line\r', wait: 0.25 },
-      { send: 'intrinsics.exit.break(5)\r', wait: 0.25 }
+      // but `stdin` itself stays open for a new wrapper. Nothing shows when the
+      // read has begun, so this gives it time to.
+      { send: `${SAY_RUNNING} rIn.read()\r`, until: 'running', sleep: 0.25 },
+      { send: '\x03' },
+      { send: 'rIn.read()\r' },
+      { send: `${SAY_RUNNING} ${readLine}`, until: 'running' },
+      { send: 'second line\r' },
+      { send: 'intrinsics.exit.break(5)\r' }
     ]);
 
     expect(res.status).toBe(5);
@@ -684,7 +661,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
      */
     const outputOfLast = (...entries) => {
       const res = runFlanPty(['--tty=none'], entries.map(
-        (entry) => ({ send: `${entry}\r`, wait: 0.35 })));
+        (entry) => ({ send: `${entry}\r` })));
 
       expect(res.status).toBe(1);
       expect(res.ttyRestored).toBe(true);
@@ -719,8 +696,8 @@ describe('NodeRepl (real PTY end-to-end)', () => {
 
     test('ends after `Ctrl-C`', () => {
       const res = runFlanPty(['--tty=none'], [
-        { send: 'stdin.close(); while (true) {}\r', wait: 0.35 },
-        { send: '\x03', wait: 0.35 }
+        { send: `stdin.close(); ${SAY_RUNNING} while (true) {}\r`, until: 'running' },
+        { send: '\x03' }
       ]);
 
       expect(res.status).toBe(1);
@@ -757,12 +734,12 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       { send: '1 + 9\x7f2\r' },
       { send: '20\x1b\r' },
       { send: 'typed\x03', until: '/exit)\r\n> ' },
-      { send: 'while (true) {}\r' },
+      { send: `${SAY_RUNNING} while (true) {}\r`, until: 'running' },
       { send: '\x03', until: 'this entry.\r\n> ' },
       { send: '30 + 4\r' },
       { send: '\x03' },
       { send: '\x03' }
-    ], { term: 'dumb' });
+    ], { term: 'dumb', prompt: PLAIN_PROMPT });
 
     expect(res.status).toBe(0);
     expect(res.ttyRestored).toBe(true);
@@ -776,7 +753,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
 
   test.each([
     ['at the prompt', { send: '1 + 1\r', until: '2\r\n> ' }],
-    ['as an entry runs', { send: 'while (true) {}\r' }]
+    ['as an entry runs', { send: `${SAY_RUNNING} while (true) {}\r`, until: 'running' }]
   ])('is ended by Ctrl-C %s, as by `SIGINT`, where stdout is not a terminal', (when_unused, step) => {
     // The session's stdout is a pipe. The shell which says how it ended goes
     // on after the `SIGINT`, which the terminal sends to all of these.
@@ -784,7 +761,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     const res    = runCmdPty(['sh', '-c', script, process.execPath, FLAN], [
       step,
       { send: '\x03', until: 'status 130' }
-    ]);
+    ], { prompt: PLAIN_PROMPT });
 
     expect(res.output).toContain('status 130');
     expect(res.output).not.toContain('Interrupted');
@@ -799,13 +776,11 @@ describe('NodeRepl (real PTY end-to-end)', () => {
         // `Ctrl-C` comes, since nothing is read from the terminal meanwhile.
         send: 'let s = "x"; let k = 0; while (k < 10) { s = `${s}${s}`; k += 1 }; '
           + 'let r = []; while (r.length < 100) { r = [...r, s] }; '
-          + 'let a = []; while (a.length < 9) { a = [...a, r] }\r',
-        wait: 2.0
+          + 'let a = []; while (a.length < 9) { a = [...a, r] }\r'
       },
-      { send: 'const kept = a.length; a\r', until: '[\r\n  [', wait: 5.0 },
-      { send: '', sleep: 0.25 },
-      { send: '\x03', wait: 0.6 },
-      { send: '[kept, _.length]\r', wait: 0.3 },
+      { send: 'const kept = a.length; a\r', until: '[\r\n  [', sleep: 0.25 },
+      { send: '\x03' },
+      { send: '[kept, _.length]\r' },
       { send: '\x04' }
     ]);
 
@@ -817,10 +792,12 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(printRes.output).toContain('[\r\n  9,\r\n  9\r\n]');
 
     const followUpRes = runFlanPty(['--tty=none'], [
-      { send: 'const alive = 42\r', wait: 0.25 },
-      { send: 'while (true) {}\r', wait: 0.25 },
-      { send: '\x03', repeat: 2, interval: 0.05, wait: 0.5 },
-      { send: 'alive\r', wait: 0.3 },
+      { send: 'const alive = 42\r' },
+      { send: `${SAY_RUNNING} while (true) {}\r`, until: 'running' },
+      // The second comes as the session deals with the first, or just after.
+      { send: '\x03', until: '', sleep: 0.05 },
+      { send: '\x03', until: 'this entry.' },
+      { send: 'alive\r', until: '42\r\n' },
       { send: '\x04' }
     ]);
 

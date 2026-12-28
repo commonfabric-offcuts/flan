@@ -9,11 +9,11 @@ mod unix_tests {
     use std::fs::OpenOptions;
     use std::io::{Read, Write};
     use std::os::fd::FromRawFd;
+    use std::os::unix::process::CommandExt;
     use std::process::{Child, Command, ExitStatus, Stdio};
-    use std::sync::{Mutex, PoisonError};
     use std::time::{Duration, Instant};
 
-    use crate::common::read_rest;
+    use crate::common::{LIMIT, open_pty as open_pty_size, read_rest, without_ctrl_c_echo};
 
     fn flan_bin() -> &'static str {
         env!("CARGO_BIN_EXE_flan")
@@ -25,6 +25,15 @@ mod unix_tests {
             .env_remove("FLAN_TTY")
             .env("TERM", "xterm-256color")
             .env("NO_COLOR", "1");
+        // A shell which runs these tests in the background may have `SIGINT` ignored in all that it
+        // starts, and `flan` leaves it so where stdout isn't a terminal.
+        // SAFETY: `signal` is async-signal-safe.
+        unsafe {
+            cmd.pre_exec(|| {
+                libc::signal(libc::SIGINT, libc::SIG_DFL);
+                Ok(())
+            });
+        }
         cmd
     }
 
@@ -35,33 +44,6 @@ mod unix_tests {
             let _ = self.0.kill();
             let _ = self.0.wait();
         }
-    }
-
-    /// Held while a pseudo-terminal is opened: on macOS, `openpty` fails now and
-    /// then where two threads, as of two tests, call it at once.
-    static OPENING_PTY: Mutex<()> = Mutex::new(());
-
-    fn open_pty_size(cols: u16, rows: u16) -> (libc::c_int, libc::c_int) {
-        let _opening = OPENING_PTY.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut master: libc::c_int = -1;
-        let mut slave: libc::c_int = -1;
-        let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
-        ws.ws_col = cols;
-        ws.ws_row = rows;
-        // SAFETY: `openpty` writes valid file descriptors on success.
-        // Pass `&raw mut ws` because `winp` is `*mut winsize` on macOS and
-        // `*const winsize` on Linux.
-        let rc = unsafe {
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                &raw mut ws,
-            )
-        };
-        assert_eq!(rc, 0, "openpty failed");
-        (master, slave)
     }
 
     fn open_pty() -> (libc::c_int, libc::c_int) {
@@ -81,7 +63,8 @@ mod unix_tests {
     );
 
     /// Reads from `master_fd` into `transcript` until `transcript[from..]`
-    /// contains `needle` or `timeout` elapses.
+    /// contains `needle` or `timeout` elapses. That leaves out the terminal's echo of any
+    /// `Ctrl-C`, which can come late (see `without_ctrl_c_echo()`).
     fn read_until(
         master_fd: libc::c_int,
         transcript: &mut Vec<u8>,
@@ -92,7 +75,7 @@ mod unix_tests {
         let deadline = Instant::now() + timeout;
         let mut chunk = [0u8; 512];
         loop {
-            if String::from_utf8_lossy(&transcript[from..]).contains(needle) {
+            if without_ctrl_c_echo(&transcript[from..]).contains(needle) {
                 return true;
             }
             if Instant::now() >= deadline {
@@ -109,10 +92,10 @@ mod unix_tests {
                 if n > 0 {
                     transcript.extend_from_slice(&chunk[..n as usize]);
                 } else {
-                    return String::from_utf8_lossy(&transcript[from..]).contains(needle);
+                    return without_ctrl_c_echo(&transcript[from..]).contains(needle);
                 }
             } else if rc > 0 && (pfd.revents & libc::POLLHUP) != 0 {
-                return String::from_utf8_lossy(&transcript[from..]).contains(needle);
+                return without_ctrl_c_echo(&transcript[from..]).contains(needle);
             }
         }
     }
@@ -183,13 +166,7 @@ mod unix_tests {
         assert_eq!(rc, 0);
 
         let mut transcript = Vec::new();
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut transcript,
-            Duration::from_secs(5),
-        );
+        let status = wait_draining(&mut child.0, master, slave, &mut transcript, LIMIT);
         // SAFETY: Both are open, and not used after this.
         unsafe {
             libc::close(slave);
@@ -225,7 +202,7 @@ mod unix_tests {
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
         assert!(
-            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+            read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
             "missing initial prompt: {:?}",
             String::from_utf8_lossy(&log)
         );
@@ -244,7 +221,7 @@ mod unix_tests {
                 &mut log,
                 mark1,
                 &format!("m123\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "arrow key edit failed: {:?}",
             String::from_utf8_lossy(&log[mark1..])
@@ -259,7 +236,7 @@ mod unix_tests {
                 &mut log,
                 mark2,
                 &format!("m12\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "mid-line Ctrl-D failed: {:?}",
             String::from_utf8_lossy(&log[mark2..])
@@ -274,7 +251,7 @@ mod unix_tests {
                 &mut log,
                 mark3,
                 &format!("m20\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "CRLF paste failed: {:?}",
             String::from_utf8_lossy(&log[mark3..])
@@ -293,13 +270,7 @@ mod unix_tests {
         let mark4 = log.len();
         master_file.write_all(b"abc\x03").unwrap();
         assert!(
-            read_until(
-                master,
-                &mut log,
-                mark4,
-                "abc\r\r\n\r> \x1b[K",
-                Duration::from_secs(5)
-            ),
+            read_until(master, &mut log, mark4, "abc\r\r\n\r> \x1b[K", LIMIT),
             "Ctrl-C screen check failed: {:?}",
             String::from_utf8_lossy(&log[mark4..])
         );
@@ -307,6 +278,10 @@ mod unix_tests {
         assert!(
             !seg4.contains("\x1b[2K"),
             "Ctrl-C must not erase line in place: {seg4:?}"
+        );
+        assert!(
+            !seg4.contains("^C"),
+            "the terminal must not echo Ctrl-C at the prompt: {seg4:?}"
         );
 
         // 5. Two back-to-back entries evaluate cleanly while restoring line mode per entry.
@@ -318,7 +293,7 @@ mod unix_tests {
                 &mut log,
                 mark5,
                 &format!("m42\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "back-to-back evaluation failed: {:?}",
             String::from_utf8_lossy(&log[mark5..])
@@ -331,19 +306,13 @@ mod unix_tests {
 
         // Exit cleanly and verify exact termios restoration (no PENDIN left).
         master_file.write_all(b"/exit\r").unwrap();
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut log,
-            Duration::from_secs(5),
-        )
-        .unwrap_or_else(|| {
-            panic!(
-                "flan did not exit after /exit; transcript={:?}",
-                String::from_utf8_lossy(&log)
-            )
-        });
+        let status =
+            wait_draining(&mut child.0, master, slave, &mut log, LIMIT).unwrap_or_else(|| {
+                panic!(
+                    "flan did not exit after /exit; transcript={:?}",
+                    String::from_utf8_lossy(&log)
+                )
+            });
         assert_eq!(status.code(), Some(0));
 
         let mut after: libc::termios = unsafe { std::mem::zeroed() };
@@ -380,7 +349,7 @@ mod unix_tests {
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
         assert!(
-            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+            read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
             "missing initial prompt: {:?}",
             String::from_utf8_lossy(&log)
         );
@@ -396,7 +365,7 @@ mod unix_tests {
                 &mut log,
                 m1,
                 &format!("m30\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "Opt-Enter multi-line failed: {:?}",
             String::from_utf8_lossy(&log[m1..])
@@ -413,7 +382,7 @@ mod unix_tests {
                 &mut log,
                 m2,
                 &format!("  2\r\n]\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "4-line array entry failed: {:?}",
             String::from_utf8_lossy(&log[m2..])
@@ -428,7 +397,7 @@ mod unix_tests {
                 &mut log,
                 m2b,
                 &format!("  20\r\n]\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "multi-line history edit failed: {:?}",
             String::from_utf8_lossy(&log[m2b..])
@@ -445,7 +414,7 @@ mod unix_tests {
                 &mut log,
                 m3,
                 &format!("\"🍮b\"\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "bracketed paste + cluster edit failed: {:?}",
             String::from_utf8_lossy(&log[m3..])
@@ -463,7 +432,7 @@ mod unix_tests {
                 &mut log,
                 m4,
                 &format!("m\"a\"\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "Tab ignore + cluster backspace failed: {:?}",
             String::from_utf8_lossy(&log[m4..])
@@ -476,7 +445,7 @@ mod unix_tests {
                 &mut log,
                 m4b,
                 &format!("m3\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "Opt-Backspace failed: {:?}",
             String::from_utf8_lossy(&log[m4b..])
@@ -489,7 +458,7 @@ mod unix_tests {
             .write_all(b"\x1b[200~[\n1,\n2,\n3,\n4,\n5,\n6\n]\x1b[201~")
             .unwrap();
         assert!(
-            read_until(master, &mut log, m5, "| ]", Duration::from_secs(5)),
+            read_until(master, &mut log, m5, "| ]", LIMIT),
             "tall entry viewport draw failed: {:?}",
             String::from_utf8_lossy(&log[m5..])
         );
@@ -501,7 +470,7 @@ mod unix_tests {
                 &mut log,
                 m5b,
                 &format!("  6\r\n]\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "tall entry submit failed: {:?}",
             String::from_utf8_lossy(&log[m5b..])
@@ -518,7 +487,7 @@ mod unix_tests {
         let m6 = log.len();
         master_file.write_all(b"100000 + 200000 + 300000").unwrap();
         assert!(
-            read_until(master, &mut log, m6, "300000", Duration::from_secs(5)),
+            read_until(master, &mut log, m6, "300000", LIMIT),
             "pre-resize typing failed: {:?}",
             String::from_utf8_lossy(&log[m6..])
         );
@@ -537,7 +506,7 @@ mod unix_tests {
                 &mut log,
                 m6_resize,
                 "> 100000 + 200000 + 300000\x1b[K",
-                Duration::from_secs(5)
+                LIMIT
             ),
             "SIGWINCH resize redraw failed: {:?}",
             String::from_utf8_lossy(&log[m6_resize..])
@@ -550,7 +519,7 @@ mod unix_tests {
                 &mut log,
                 m6_eval,
                 &format!("m600000\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "post-resize eval failed: {:?}",
             String::from_utf8_lossy(&log[m6_eval..])
@@ -558,14 +527,8 @@ mod unix_tests {
 
         // 7. Trailing input after Ctrl-D in the same write is never evaluated.
         master_file.write_all(b"\x04999 + 1\r").unwrap();
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut log,
-            Duration::from_secs(5),
-        )
-        .expect("flan did not exit on Ctrl-D");
+        let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+            .expect("flan did not exit on Ctrl-D");
         assert_eq!(status.code(), Some(0));
         assert!(
             !String::from_utf8_lossy(&log).contains("1000\r\n"),
@@ -603,7 +566,7 @@ mod unix_tests {
 
         let mut log = Vec::new();
         assert!(
-            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+            read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
             "missing initial prompt: {:?}",
             String::from_utf8_lossy(&log)
         );
@@ -611,14 +574,8 @@ mod unix_tests {
         let mark = log.len();
         let pid = child.0.id() as libc::pid_t;
         assert_eq!(unsafe { libc::kill(pid, libc::SIGTERM) }, 0);
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut log,
-            Duration::from_secs(5),
-        )
-        .expect("flan did not exit on SIGTERM");
+        let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+            .expect("flan did not exit on SIGTERM");
         assert_eq!(status.signal(), Some(libc::SIGTERM));
         assert!(
             String::from_utf8_lossy(&log[mark..]).contains("\x1b[?2004l\x1b[>4;0m"),
@@ -768,8 +725,6 @@ mod unix_tests {
     }
 
     fn spawn_ctty_session(slave: libc::c_int, extra_args: &[&str], term: &str) -> ChildGuard {
-        use std::os::unix::process::CommandExt;
-
         let slave_in = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
         let slave_out = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
         let slave_err = unsafe { std::fs::File::from_raw_fd(libc::dup(slave)) };
@@ -799,8 +754,6 @@ mod unix_tests {
 
     #[test]
     fn pty_session_ctrl_z_suspends_with_restored_tty_and_resumes_on_sigcont() {
-        use std::os::unix::process::CommandExt;
-
         // Part 1: Orphaned process group (no parent shell) resumes after the
         // 100 ms fallback timeout and preserves keys sent after Ctrl-Z.
         {
@@ -809,7 +762,7 @@ mod unix_tests {
             let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
             let mut log = Vec::new();
             assert!(
-                read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+                read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
                 "missing initial prompt: {:?}",
                 String::from_utf8_lossy(&log)
             );
@@ -822,7 +775,7 @@ mod unix_tests {
                     &mut log,
                     mark,
                     &format!("m456\r\n{PROMPT_READY}"),
-                    Duration::from_secs(5)
+                    LIMIT
                 ),
                 "orphaned Ctrl-Z did not resume and finish entry: {:?}",
                 String::from_utf8_lossy(&log[mark..])
@@ -838,14 +791,8 @@ mod unix_tests {
             );
 
             master_file.write_all(b"\x04").unwrap();
-            let status = wait_draining(
-                &mut child.0,
-                master,
-                slave,
-                &mut log,
-                Duration::from_secs(5),
-            )
-            .expect("child did not exit");
+            let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+                .expect("child did not exit");
             assert_eq!(status.code(), Some(0));
 
             let mut after: libc::termios = unsafe { std::mem::zeroed() };
@@ -887,7 +834,7 @@ mod unix_tests {
             let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
             let mut log = Vec::new();
             assert!(
-                read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+                read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
                 "missing initial prompt: {:?}",
                 String::from_utf8_lossy(&log)
             );
@@ -896,7 +843,7 @@ mod unix_tests {
             master_file.write_all(b"45\x1a").unwrap();
 
             // Wait until the child stops with SIGTSTP while draining the PTY.
-            let deadline = Instant::now() + Duration::from_secs(5);
+            let deadline = Instant::now() + LIMIT;
             let mut stopped_status: libc::c_int = 0;
             let mut stopped = false;
             let mut chunk = [0u8; 512];
@@ -969,7 +916,7 @@ mod unix_tests {
                     &mut log,
                     mark_resume,
                     "\x1b[?2004h\x1b[>4;1m\r> 45\x1b[K",
-                    Duration::from_secs(5)
+                    LIMIT
                 ),
                 "did not redraw preserved entry after SIGCONT: {:?}",
                 String::from_utf8_lossy(&log[mark_resume..])
@@ -983,21 +930,15 @@ mod unix_tests {
                     &mut log,
                     mark_finish,
                     &format!("m456\r\n{PROMPT_READY}"),
-                    Duration::from_secs(5)
+                    LIMIT
                 ),
                 "resumed entry evaluation failed: {:?}",
                 String::from_utf8_lossy(&log[mark_finish..])
             );
 
             master_file.write_all(b"\x04").unwrap();
-            let status = wait_draining(
-                &mut child.0,
-                master,
-                slave,
-                &mut log,
-                Duration::from_secs(5),
-            )
-            .expect("resumed child did not exit");
+            let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+                .expect("resumed child did not exit");
             assert_eq!(status.code(), Some(0));
             unsafe { libc::close(slave) };
             drop(master_file);
@@ -1011,7 +952,7 @@ mod unix_tests {
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
         assert!(
-            read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+            read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
             "missing initial prompt: {:?}",
             String::from_utf8_lossy(&log)
         );
@@ -1024,7 +965,7 @@ mod unix_tests {
             )
             .unwrap();
         assert!(
-            read_until(master, &mut log, m1, PROMPT_READY, Duration::from_secs(5)),
+            read_until(master, &mut log, m1, PROMPT_READY, LIMIT),
             "setup entry failed: {:?}",
             String::from_utf8_lossy(&log[m1..])
         );
@@ -1035,7 +976,7 @@ mod unix_tests {
             .write_all(b"stdout.printStr(\"spin\"); a = 99; while (true) {}\r")
             .unwrap();
         assert!(
-            read_until(master, &mut log, m2, "mspin", Duration::from_secs(5)),
+            read_until(master, &mut log, m2, "mspin", LIMIT),
             "loop entry never started: {:?}",
             String::from_utf8_lossy(&log[m2..])
         );
@@ -1047,12 +988,12 @@ mod unix_tests {
                 &mut log,
                 m2_int,
                 &format!("Note: Checkpoint restored from before this entry.\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "Ctrl-C did not interrupt infinite loop: {:?}",
             String::from_utf8_lossy(&log[m2_int..])
         );
-        let seg2 = String::from_utf8_lossy(&log[m2_int..]).into_owned();
+        let seg2 = without_ctrl_c_echo(&log[m2_int..]);
         assert!(
             seg2.contains(
                 "\r\nInterrupted.\r\nNote: Checkpoint restored from before this entry.\r\n"
@@ -1069,7 +1010,7 @@ mod unix_tests {
                 &mut log,
                 m3,
                 &format!("m1\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "checkpoint did not restore `a`: {:?}",
             String::from_utf8_lossy(&log[m3..])
@@ -1081,7 +1022,7 @@ mod unix_tests {
             .write_all(b"stdout.printStr(\"burst\"); while (true) {}\r")
             .unwrap();
         assert!(
-            read_until(master, &mut log, m4, "mburst", Duration::from_secs(5)),
+            read_until(master, &mut log, m4, "mburst", LIMIT),
             "second loop did not start: {:?}",
             String::from_utf8_lossy(&log[m4..])
         );
@@ -1093,7 +1034,7 @@ mod unix_tests {
                 &mut log,
                 m4_int,
                 &format!("Note: Checkpoint restored from before this entry.\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "rapid double Ctrl-C did not return to prompt: {:?}",
             String::from_utf8_lossy(&log[m4_int..])
@@ -1106,7 +1047,7 @@ mod unix_tests {
                 &mut log,
                 m4_after,
                 &format!("m42\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "session did not stay alive after rapid double Ctrl-C: {:?}",
             String::from_utf8_lossy(&log[m4_after..])
@@ -1119,7 +1060,7 @@ mod unix_tests {
             .write_all(b"stdout.printStr(\"wait\"); rIn.read()\r")
             .unwrap();
         assert!(
-            read_until(master, &mut log, m5, "mwait", Duration::from_secs(5)),
+            read_until(master, &mut log, m5, "mwait", LIMIT),
             "blocking read did not start: {:?}",
             String::from_utf8_lossy(&log[m5..])
         );
@@ -1131,7 +1072,7 @@ mod unix_tests {
                 &mut log,
                 m5_int,
                 &format!("Note: Checkpoint restored from before this entry.\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "Ctrl-C did not interrupt blocking stdin read: {:?}",
             String::from_utf8_lossy(&log[m5_int..])
@@ -1147,7 +1088,7 @@ mod unix_tests {
                 &format!(
                     "Cannot read from this reader of `stdin`: a read of it was stopped. Make a new one.\r\n{PROMPT_READY}"
                 ),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "stopped reader did not report StreamReadStopped: {:?}",
             String::from_utf8_lossy(&log[m5_r..])
@@ -1163,7 +1104,7 @@ mod unix_tests {
                 &format!(
                     "Cannot read from this rewindable stream of `stdin`: a read of it was stopped. Make a new one.\r\n{PROMPT_READY}"
                 ),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "stopped rewindable stream did not report StreamReadStopped: {:?}",
             String::from_utf8_lossy(&log[m5_s..])
@@ -1176,7 +1117,7 @@ mod unix_tests {
             )
             .unwrap();
         assert!(
-            read_until(master, &mut log, m5_new, "mread2", Duration::from_secs(5)),
+            read_until(master, &mut log, m5_new, "mread2", LIMIT),
             "fresh reader did not start: {:?}",
             String::from_utf8_lossy(&log[m5_new..])
         );
@@ -1187,7 +1128,7 @@ mod unix_tests {
                 &mut log,
                 m5_new,
                 &format!("\"hello\"\r\n{PROMPT_READY}"),
-                Duration::from_secs(5)
+                LIMIT
             ),
             "fresh reader over plain stdin failed: {:?}",
             String::from_utf8_lossy(&log[m5_new..])
@@ -1197,7 +1138,7 @@ mod unix_tests {
         let m6 = log.len();
         master_file.write_all(b"/help\r").unwrap();
         assert!(
-            read_until(master, &mut log, m6, PROMPT_READY, Duration::from_secs(5)),
+            read_until(master, &mut log, m6, PROMPT_READY, LIMIT),
             "missing prompt after /help: {:?}",
             String::from_utf8_lossy(&log[m6..])
         );
@@ -1209,14 +1150,8 @@ mod unix_tests {
         );
 
         master_file.write_all(b"\x04").unwrap();
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut log,
-            Duration::from_secs(5),
-        )
-        .expect("child did not exit");
+        let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+            .expect("child did not exit");
         assert_eq!(status.code(), Some(0));
         unsafe { libc::close(slave) };
         drop(master_file);
@@ -1234,7 +1169,7 @@ mod unix_tests {
             let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
             let mut log = Vec::new();
             assert!(
-                read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+                read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
                 "missing initial prompt for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log)
             );
@@ -1245,7 +1180,7 @@ mod unix_tests {
                 .unwrap();
             // Wait until the result array itself has started streaming (past the echoed entry).
             assert!(
-                read_until(master, &mut log, m1, "[\r\n  [", Duration::from_secs(5)),
+                read_until(master, &mut log, m1, "[\r\n  [", LIMIT),
                 "huge array result lines did not stream for {extra_args:?}"
             );
             let m1_int = log.len();
@@ -1256,7 +1191,7 @@ mod unix_tests {
                     &mut log,
                     m1_int,
                     &format!("Interrupted while printing.\r\n{PROMPT_READY}"),
-                    Duration::from_secs(5)
+                    LIMIT
                 ),
                 "Ctrl-C did not interrupt result printing for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log[m1_int..])
@@ -1273,7 +1208,7 @@ mod unix_tests {
                 .write_all(b"(_.length * 1000) + kept\r")
                 .unwrap();
             assert!(
-                read_until(master, &mut log, m2, PROMPT_READY, Duration::from_secs(5)),
+                read_until(master, &mut log, m2, PROMPT_READY, LIMIT),
                 "missing prompt after `(_.length * 1000) + kept` for {extra_args:?}: {:?}",
                 String::from_utf8_lossy(&log[m2..])
             );
@@ -1284,14 +1219,8 @@ mod unix_tests {
             );
 
             master_file.write_all(b"\x04").unwrap();
-            let status = wait_draining(
-                &mut child.0,
-                master,
-                slave,
-                &mut log,
-                Duration::from_secs(5),
-            )
-            .expect("child did not exit");
+            let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+                .expect("child did not exit");
             assert_eq!(status.code(), Some(0));
             unsafe { libc::close(slave) };
             drop(master_file);
@@ -1305,7 +1234,7 @@ mod unix_tests {
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
         assert!(
-            read_until(master, &mut log, 0, "\r\n> ", Duration::from_secs(5)),
+            read_until(master, &mut log, 0, "\r\n> ", LIMIT),
             "missing dumb initial prompt: {:?}",
             String::from_utf8_lossy(&log)
         );
@@ -1313,7 +1242,7 @@ mod unix_tests {
         let m1 = log.len();
         master_file.write_all(b"let a = 1\r").unwrap();
         assert!(
-            read_until(master, &mut log, m1, "\r\n> ", Duration::from_secs(5)),
+            read_until(master, &mut log, m1, "\r\n> ", LIMIT),
             "dumb setup failed"
         );
 
@@ -1323,13 +1252,7 @@ mod unix_tests {
             .write_all(b"stdout.printStr(\"dumb-spin\"); a = 2; while (true) {}\r")
             .unwrap();
         assert!(
-            read_until(
-                master,
-                &mut log,
-                m2,
-                "\r\ndumb-spin",
-                Duration::from_secs(5)
-            ),
+            read_until(master, &mut log, m2, "\r\ndumb-spin", LIMIT),
             "dumb loop did not start: {:?}",
             String::from_utf8_lossy(&log[m2..])
         );
@@ -1341,7 +1264,7 @@ mod unix_tests {
                 &mut log,
                 m2_int,
                 "Interrupted.\r\nNote: Checkpoint restored from before this entry.\r\n> ",
-                Duration::from_secs(5)
+                LIMIT
             ),
             "dumb Ctrl-C eval interrupt failed: {:?}",
             String::from_utf8_lossy(&log[m2_int..])
@@ -1350,7 +1273,7 @@ mod unix_tests {
         let m3 = log.len();
         master_file.write_all(b"a\r").unwrap();
         assert!(
-            read_until(master, &mut log, m3, "\r\n1\r\n> ", Duration::from_secs(5)),
+            read_until(master, &mut log, m3, "\r\n1\r\n> ", LIMIT),
             "dumb checkpoint did not restore `a`: {:?}",
             String::from_utf8_lossy(&log[m3..])
         );
@@ -1361,7 +1284,7 @@ mod unix_tests {
             .write_all(format!("{LONG_RESULT_ENTRY}\r").as_bytes())
             .unwrap();
         assert!(
-            read_until(master, &mut log, m4, "[\r\n  [", Duration::from_secs(5)),
+            read_until(master, &mut log, m4, "[\r\n  [", LIMIT),
             "dumb huge array did not start streaming: {:?}",
             String::from_utf8_lossy(&log[m4..])
         );
@@ -1373,7 +1296,7 @@ mod unix_tests {
                 &mut log,
                 m4_int,
                 "Interrupted while printing.\r\n> ",
-                Duration::from_secs(5)
+                LIMIT
             ),
             "dumb Ctrl-C print interrupt failed: {:?}",
             String::from_utf8_lossy(&log[m4_int..])
@@ -1386,20 +1309,14 @@ mod unix_tests {
         let m5 = log.len();
         master_file.write_all(b"_.length\r").unwrap();
         assert!(
-            read_until(master, &mut log, m5, "\r\n9\r\n> ", Duration::from_secs(5)),
+            read_until(master, &mut log, m5, "\r\n9\r\n> ", LIMIT),
             "dumb `_` not kept after interrupted print: {:?}",
             String::from_utf8_lossy(&log[m5..])
         );
 
         master_file.write_all(b"\x04").unwrap();
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut log,
-            Duration::from_secs(5),
-        )
-        .expect("dumb child did not exit");
+        let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+            .expect("dumb child did not exit");
         assert_eq!(status.code(), Some(0));
         unsafe { libc::close(slave) };
         drop(master_file);
@@ -1438,7 +1355,7 @@ mod unix_tests {
             let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
             let mut log = Vec::new();
             assert!(
-                read_until(master, &mut log, 0, PROMPT_READY, Duration::from_secs(5)),
+                read_until(master, &mut log, 0, PROMPT_READY, LIMIT),
                 "did not see initial prompt for `{entry}`: {:?}",
                 String::from_utf8_lossy(&log)
             );
@@ -1446,19 +1363,13 @@ mod unix_tests {
             master_file
                 .write_all(format!("{entry}\r").as_bytes())
                 .unwrap();
-            let status = wait_draining(
-                &mut child.0,
-                master,
-                slave,
-                &mut log,
-                Duration::from_secs(5),
-            )
-            .unwrap_or_else(|| {
-                panic!(
-                    "session did not exit for `{entry}`; output={:?}",
-                    String::from_utf8_lossy(&log)
-                )
-            });
+            let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+                .unwrap_or_else(|| {
+                    panic!(
+                        "session did not exit for `{entry}`; output={:?}",
+                        String::from_utf8_lossy(&log)
+                    )
+                });
             assert_eq!(
                 status.code(),
                 Some(expected_status),
@@ -1520,7 +1431,6 @@ mod unix_tests {
 
         // `Ctrl-C` after `stdin.close()` prints interrupt + checkpoint note,
         // then exits with status 1 and the closed-stream message.
-        use std::os::unix::process::CommandExt;
         let (master, slave) = open_pty();
         let slave_in = unsafe { libc::dup(slave) };
         let slave_out = unsafe { libc::dup(slave) };
@@ -1546,13 +1456,7 @@ mod unix_tests {
         let mut child = ChildGuard(cmd.spawn().expect("spawn flan in PTY"));
         let mut master_file = unsafe { std::fs::File::from_raw_fd(master) };
         let mut log = Vec::new();
-        assert!(read_until(
-            master,
-            &mut log,
-            0,
-            PROMPT_READY,
-            Duration::from_secs(5)
-        ));
+        assert!(read_until(master, &mut log, 0, PROMPT_READY, LIMIT));
         let mark = log.len();
         master_file
             .write_all(
@@ -1560,21 +1464,15 @@ mod unix_tests {
             )
             .unwrap();
         assert!(
-            read_until(master, &mut log, mark, "spin\r\n", Duration::from_secs(5)),
+            read_until(master, &mut log, mark, "spin\r\n", LIMIT),
             "did not see spin output: {:?}",
             String::from_utf8_lossy(&log[mark..])
         );
         master_file.write_all(b"\x03").unwrap();
-        let status = wait_draining(
-            &mut child.0,
-            master,
-            slave,
-            &mut log,
-            Duration::from_secs(5),
-        )
-        .expect("Ctrl-C session did not exit");
+        let status = wait_draining(&mut child.0, master, slave, &mut log, LIMIT)
+            .expect("Ctrl-C session did not exit");
         assert_eq!(status.code(), Some(1));
-        let text = String::from_utf8_lossy(&log).replace("\r\n", "\n");
+        let text = without_ctrl_c_echo(&log).replace("\r\n", "\n");
         assert!(
             text.contains(&format!(
                 "Interrupted.\nNote: Checkpoint restored from before this entry.\n{STREAMS_REQUIRED} `stdin` is now closed.\n"

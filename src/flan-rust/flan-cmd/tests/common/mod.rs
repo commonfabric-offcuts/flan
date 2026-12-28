@@ -1,7 +1,59 @@
 //! What the tests which use a pseudo-terminal share.
 
+use std::io;
 use std::os::fd::RawFd;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+/// How long to wait for a thing which is to happen. A test passes without waiting this long, so
+/// it's far longer than anything takes, even on a machine which is very busy.
+pub const LIMIT: Duration = Duration::from_secs(30);
+
+/// Opens a pseudo-terminal of the given size, and returns its master and its slave.
+///
+/// On macOS, `openpty` fails now and then where another thread or another process calls it at once.
+/// So only one thread here does at a time, and it tries again.
+pub fn open_pty(cols: u16, rows: u16) -> (RawFd, RawFd) {
+    static OPENING: Mutex<()> = Mutex::new(());
+
+    let _opening = OPENING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut master: RawFd = -1;
+    let mut slave: RawFd = -1;
+    let mut size = libc::winsize {
+        ws_row: rows,
+        ws_col: cols,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    let deadline = Instant::now() + LIMIT;
+
+    loop {
+        // SAFETY: `openpty` writes a descriptor to each of `master` and `slave`. `size` is passed as
+        // a raw pointer since that is `*mut` on macOS and `*const` on Linux.
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &raw mut size,
+            )
+        };
+        if rc == 0 {
+            return (master, slave);
+        }
+        let err = io::Error::last_os_error();
+        assert!(Instant::now() < deadline, "openpty failed: {err}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Returns what a terminal shows, without its echo of any `Ctrl-C`. Linux sends the signal first,
+/// so the echo can come anywhere amid what the program writes for it.
+#[allow(dead_code, reason = "not every test program types a `Ctrl-C`")]
+pub fn without_ctrl_c_echo(shown: &[u8]) -> String {
+    String::from_utf8_lossy(shown).replace("^C", "")
+}
 
 /// Reads into `output` the rest of what was written to a pseudo-terminal, by processes
 /// which have ended or write no more. Even once a process has ended, some of what it wrote may not
@@ -12,7 +64,7 @@ use std::time::{Duration, Instant};
 /// read once no process has it open.
 pub fn read_rest(master: RawFd, slave: RawFd, output: &mut Vec<u8>) {
     const MARK: &[u8] = b"<nothing more>";
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + LIMIT;
 
     // What's there already goes first, so that there's room for the mark.
     while is_readable(master, 0) && read_some(master, output) {}
