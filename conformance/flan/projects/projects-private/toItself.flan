@@ -1,0 +1,4 @@
+import { x } from module:vain.itself
+
+stdout.printStr("Never printed.\n")
+x

@@ -167,10 +167,12 @@ function expectedOf(model, importer, source) {
   }[scheme] ?? [];
   const whole  = [...start, ...name.split('.')];
   const other  = `module:${whole.slice(module.length).join('.')}`;
+  const found  = model.resultOf(other, importer);
 
+  // There is no use in one which leads to the importer itself.
   return ((whole.length > module.length)
       && module.every((part, i) => part === whole[i])
-      && !model.resultOf(other, importer).startsWith('('))
+      && !found.startsWith('(') && (found !== importer))
     ? `(private) ${other}`
     : '(private)';
 }

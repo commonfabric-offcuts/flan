@@ -1,0 +1,3 @@
+import { x: other } from module:other
+
+export const x = other

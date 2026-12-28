@@ -391,6 +391,7 @@ impl Session {
                 &name,
                 &loading.directory,
                 span.as_ref(),
+                &places,
                 &mut loaded,
                 texts.as_ref(),
             )?;
@@ -441,13 +442,16 @@ impl Session {
     }
 
     /// Checks that an import leads to a module, by a name which its importer, in the
-    /// directory of the given name, may use.
+    /// directory of the given name, may use. The modules which are being
+    /// loaded, the importer among them, are in `under_way`, by whole name.
+    #[allow(clippy::too_many_arguments)]
     fn check_import(
         &mut self,
         source: &str,
         name: &str,
         directory: &str,
         span: Option<&Span>,
+        under_way: &HashMap<String, usize>,
         loaded: &mut ProgramModules,
         texts: &dyn ModuleTexts,
     ) -> Result<(), EvalError> {
@@ -457,6 +461,8 @@ impl Session {
             Ok(()) => return Ok(()),
             Err(NameProblem::Error(error)) => return Err(error),
             Err(NameProblem::Unusable(why)) => why,
+            // One which is being loaded could only make a cycle.
+            Err(NameProblem::Private(why)) if under_way.contains_key(name) => format!("{why}."),
             Err(NameProblem::Private(why)) => {
                 let hint = self.private_hint(name, directory, loaded, texts);
                 format!("{why}{hint}.")
@@ -980,6 +986,51 @@ mod tests {
             ("export const x = nope", "(a.b):1:18-21: Unbound variable: `nope`."),
         ] {
             assert_eq!(run(&[("a.b", text)], program), message);
+        }
+    }
+
+    #[test]
+    fn refuses_a_private_module_whatever_is_loaded_or_wrong() {
+        let not_exported = "`project:a` does not export the module `b`";
+        for (texts, program, message) in [
+            // The module is loaded already, by the one which it is private to.
+            (
+                vec![
+                    ("a", "import { v: w } from module:b\nexport const v = w"),
+                    ("a.b", "export const v = 1"),
+                ],
+                "export module a\nimport { v: w } from project:a\nimport { v } from project:a.b\n=> [v, w]",
+                format!("p:3:1-29: Cannot import from `project:a.b`: {not_exported}."),
+            ),
+            (
+                vec![
+                    ("a", "import { v: w } from module:b\nexport const v = w"),
+                    ("a.b", "export const v = 1"),
+                ],
+                "import { v: w } from module:a\nimport { v } from module:a.b\n=> [v, w]",
+                format!("p:2:1-28: Cannot import from `module:a.b` (`project:a.b`): {not_exported}."),
+            ),
+            // What is wrong is on the way by the name which would be suggested.
+            (
+                vec![
+                    ("a", "export module b"),
+                    ("a.b", "export const = 1"),
+                    ("a.b.c", "export const v = 1"),
+                ],
+                "import { v } from project:a.b.c\n=> v",
+                "p:1:1-31: Cannot import from `project:a.b.c`: the project file does not export the module `a`.".to_string(),
+            ),
+            // The one which would be suggested is being loaded.
+            (
+                vec![
+                    ("a", "import { v: w } from module:b\nexport const v = w"),
+                    ("a.b", "import { v: w } from project:a.b\nexport const v = w"),
+                ],
+                "import { v } from module:a\n=> v",
+                "(a.b):1:1-32: Cannot import from `project:a.b`: the project file does not export the module `a`.".to_string(),
+            ),
+        ] {
+            assert_eq!(run(&texts, program), message);
         }
     }
 

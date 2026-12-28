@@ -1,0 +1,4 @@
+import names from project:unread.broken.below
+
+stdout.printStr("Never printed.\n")
+names.x
