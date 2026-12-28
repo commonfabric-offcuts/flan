@@ -81,14 +81,14 @@ describe('gives every problem which each check finds', () => {
     ],
     [
       'a binding which is not used, or is and is marked',
-      'import { Class, Iota } from core:base\nconst a = 1\nunused const b = 1; b\nfn f(x) => 1',
+      'import { Class,\n  Iota: I } from core:base\nconst a = 1\nunused const b = 1; b\nfn f(x) => 1',
       [
-        '1:1: Unused import `Class`: use it, or remove it.',
-        '1:1: Unused import `Iota`: use it, or remove it.',
-        '2:1: Unused variable `a`: use it, or mark it `unused`.',
-        '3:8: Cannot mark `b` unused: it is used.',
-        '4:1: Unused function `f`: use it, or mark it `unused`.',
-        '4:6: Unused argument `x`: use it, or mark it `unused`.'
+        '1:10: Unused import `Class`: use it, or remove it.',
+        '2:9: Unused import `I`: use it, or remove it.',
+        '3:1: Unused variable `a`: use it, or mark it `unused`.',
+        '4:8: Cannot mark `b` unused: it is used.',
+        '5:1: Unused function `f`: use it, or mark it `unused`.',
+        '5:6: Unused argument `x`: use it, or mark it `unused`.'
       ]
     ]
   ])('%s', (label_unused, text, expected) => {

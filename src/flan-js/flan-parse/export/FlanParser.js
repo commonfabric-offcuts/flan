@@ -692,9 +692,8 @@ export class FlanParser {
    *   which is built in, for `ClassChecks.allOf()` (none by default).
    * @param {?OnProblem} [onProblem] Function to call with each problem, or
    *   `null` (the default) to throw the first. It is called with every problem
-   *   which the checks find, except that once a check has found one at a place
-   *   in the text, no other check's is given for that place. A second one there
-   *   would most often be of the same mistake.
+   *   which the checks find, but with only the first of those at one place in
+   *   the text. A second one there would most often be of the same mistake.
    * @returns {T} The root, with the path in its span if there is one.
    * @throws {FlanSyntaxError} Thrown if a check fails, by default.
    */
@@ -709,24 +708,16 @@ export class FlanParser {
         : parser.locationOfSpan({ start, length: span?.length ?? 0 });
     };
 
-    const report = (/** @type {FlanSyntaxError} */ problem) => {
+    /** @type {Set<string>} */
+    const places = new Set();
+    const note   = (/** @type {FlanSyntaxError} */ problem) => {
+      const place = `${problem.line}:${problem.column}`;
+
       if (onProblem === null) {
         throw problem;
-      }
-
-      onProblem(problem);
-    };
-
-    /** @type {Set<string>} */
-    const places  = new Set();
-    const placeOf = (/** @type {FlanSyntaxError} */ problem) =>
-      `${problem.line}:${problem.column}`;
-    const note    = (/** @type {FlanSyntaxError} */ problem) => {
-      const place = placeOf(problem);
-
-      if (!places.has(place)) {
+      } else if (!places.has(place)) {
         places.add(place);
-        report(problem);
+        onProblem(problem);
       }
     };
 
@@ -782,13 +773,12 @@ export class FlanParser {
     }
 
     for (const found of UnusedBindings.allOf(tree, unusedOptions)) {
-      const error = FlanSyntaxError.unusedBinding(
-        UnusedBindings.messageOf(found), locationOf(found.span));
+      const { name, span, what } = found;
 
-      // Several names of an import which are not used are at one place.
-      if (!places.has(placeOf(error))) {
-        report(error);
-      }
+      note(FlanSyntaxError.unusedBinding(UnusedBindings.messageOf(found),
+        (what === 'import')
+          ? parser.locationOfImportedName(/** @type {TextSpan} */ (span), name)
+          : locationOf(span)));
     }
 
     return (path === null) ? root : FlanAst.withPath(root, path);

@@ -41,8 +41,8 @@ $ flan --check names.flan
 --
 stderr:
 names.flan:6:15: Cannot use `self` in its own declaration.
-names.flan:1:1: Unused import `Class`: use it, or remove it.
-names.flan:1:1: Unused import `nope`: use it, or remove it.
+names.flan:1:10: Unused import `Class`: use it, or remove it.
+names.flan:1:17: Unused import `nope`: use it, or remove it.
 names.flan:5:1: Unused variable `unread`: use it, or mark it `unused`.
 names.flan:6:1: Unused variable `self`: use it, or mark it `unused`.
 names.flan:5:16-20: Unbound variable: `first`.
@@ -50,6 +50,23 @@ names.flan:6:21-26: Unbound variable: `second`.
 names.flan:1:1-37: Cannot import `nope` from `core:base`: it has no `nope`.
 names.flan:7:1-13: Cannot import `formats.jsonn`: `core:dataFormats` has no `jsonn`.
 names.flan:3:1-28: Cannot import from `here:there`: no such source.
+--
+exit 1
+
+#
+# Each name of an import which is not used is reported, at the name.
+#
+
+$ flan --check imports.flan
+--
+stderr:
+imports.flan:2:3: Unused import `Class`: use it, or remove it.
+imports.flan:3:9: Unused import `Other`: use it, or remove it.
+imports.flan:5:3: Unused import `Vat`: use it, or remove it.
+imports.flan:5:8: Unused import `nope`: use it, or remove it.
+imports.flan:7:8: Unused import `formats`: use it, or remove it.
+imports.flan:9:3: Unused import `jsonc`: use it, or remove it.
+imports.flan:1:1-6:16: Cannot import `nope` from `core:base`: it has no `nope`.
 --
 exit 1
 
@@ -140,12 +157,12 @@ exit 1
 $ bash tree.txt tree main.flan && echo 'export const z = = 1' > tree/broken.flan && flan --check tree
 --
 stderr:
-tree/project.flan:4:1: Unused import `pares`: use it, or remove it.
+tree/project.flan:4:17: Unused import `pares`: use it, or remove it.
 tree/project.flan:10:16-17: Unbound variable: `zz`.
 tree/project.flan:2:1-21: Cannot export the module `project:missing`: there is no `tree/missing.flan` or directory `tree/missing/`.
-tree/parser/parser.flan:2:1: Unused import `z`: use it, or remove it.
+tree/parser/parser.flan:2:10: Unused import `z`: use it, or remove it.
 tree/parser/parser.flan:5:23-28: Unbound variable: `stdout`; a module is granted nothing.
-tree/parser/tokens.flan:1:1: Unused import `tokens`: use it, or remove it.
+tree/parser/tokens.flan:1:17: Unused import `tokens`: use it, or remove it.
 tree/parser/tokens.flan:1:1-44: Cannot import from `project:parser`: that makes a cycle of imports, in which `project:parser` imports `project:parser.tokens`, which imports `project:parser`.
 tree/parser/tokens.flan:1:1-44: Cannot import `tokens` from `project:parser`: it has no `tokens`.
 tree/parser/parser.flan:2:1-31: Cannot import from `module:broken` (`project:parser.broken`): there is no `tree/parser/broken.flan` or directory `tree/parser/broken/`.
@@ -161,7 +178,7 @@ exit 1
 $ bash tree.txt tree main.flan && echo 'export const z = = 1' > tree/broken.flan && flan tree
 --
 stderr:
-tree/project.flan:4:1: Unused import `pares`: use it, or remove it.
+tree/project.flan:4:17: Unused import `pares`: use it, or remove it.
 --
 exit 1
 
@@ -184,8 +201,9 @@ undeclared.flan:2:1-30: Cannot import `nope` from `core:base`: it has no `nope`.
 exit 1
 
 #
-# A program may be given as its AST. What is wrong with that as an AST is one
-# report.
+# A program may be given as its AST. As in a run, the name of the program is the
+# path of each span which has none, and an error with no span has no location. What
+# is wrong with it as an AST is one report.
 #
 
 $ flan --check ast.fval1
@@ -193,6 +211,15 @@ $ flan --check ast.fval1
 stderr:
 flan: Unbound variable: `first`.
 ast.fval1@5+6: Unbound variable: `second`.
+elsewhere@7+5: Unbound variable: `third`.
+ast.fval1@0+30: Cannot import `nope` from `core:base`: it has no `nope`.
+--
+exit 1
+
+$ sed 's/@first/@stdout/' ast.fval1 | flan -
+--
+stderr:
+(stdin)@5+6: Unbound variable: `second`.
 --
 exit 1
 

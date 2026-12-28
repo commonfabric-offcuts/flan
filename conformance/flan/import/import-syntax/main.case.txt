@@ -177,28 +177,28 @@ exit 1
 $ fvi --no-read 'import { Breaker } from core:base'
 --
 stderr:
-(program):1:1: Unused import `Breaker`: use it, or remove it.
+(program):1:10: Unused import `Breaker`: use it, or remove it.
 --
 exit 2
 
 $ fvi --no-read --load-from=importsOnly.flan
 --
 stderr:
-importsOnly.flan:1:1: Unused import `Breaker`: use it, or remove it.
+importsOnly.flan:1:10: Unused import `Breaker`: use it, or remove it.
 --
 exit 2
 
 $ flan importsOnly.flan
 --
 stderr:
-importsOnly.flan:1:1: Unused import `Breaker`: use it, or remove it.
+importsOnly.flan:1:10: Unused import `Breaker`: use it, or remove it.
 --
 exit 1
 
 $ flan --eval 'import { Breaker } from core:base'
 --
 stderr:
-(program):1:1: Unused import `Breaker`: use it, or remove it.
+(program):1:10: Unused import `Breaker`: use it, or remove it.
 --
 exit 1
 

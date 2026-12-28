@@ -441,7 +441,7 @@ are reported.
   at its whole form (`?x`, `k: v`, `...: kws`), and a class's variable's at
   its declaration.
 * ``Unused import `<name>`: use it, or remove it.`` -- An import which
-  nothing reads. Located at the import.
+  nothing reads. Located at the name.
 * ``Cannot mark `<name>` unused: it is used.`` -- A binding marked
   `unused` which something reads, a constructor's argument named like an
   instance variable included. Located as for an unused one.

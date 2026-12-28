@@ -550,6 +550,7 @@ impl<'a> Checker<'a> {
                 message: msg.into(),
                 span: span.cloned(),
                 is_of_name,
+                name_index: 0,
                 target: Some(target),
             },
         ));
@@ -1537,6 +1538,7 @@ impl<'a> Checker<'a> {
                     ),
                     span: span.cloned(),
                     is_of_name: false,
+                    name_index: 0,
                     target: Some(node_ptr),
                 });
             }

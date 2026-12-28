@@ -1,0 +1,6 @@
+import {
+  messageOf,
+  locationOf
+} from core:errors
+
+=> messageOf(new Error(#example.Problem@1 {}))

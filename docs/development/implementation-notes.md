@@ -990,8 +990,7 @@ Going on past a problem needs these rules:
   those over when it checks the imported names.
 * **One report for a place.** Several of the checks which are made of a whole
   parsed text (see `FlanParser`'s `#rooted()`) can find the same mistake, each
-  in its own way. Once one of them has found a problem at a place in the text,
-  what the later ones find there is dropped.
+  in its own way. Only the first problem at a place in the text is kept.
 * **Flow analysis stops.** `ClassChecks` follows what a constructor has assigned
   from its start. After the first problem, what it knows of the variables isn't
   what the class was meant to do, so it gives just that one for each
