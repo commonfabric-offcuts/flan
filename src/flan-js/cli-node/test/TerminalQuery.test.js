@@ -4,17 +4,17 @@
  * the background query, with a line typed ahead at it, to check where that
  * line goes: to whatever reads the terminal next (stdin when stdin is the
  * terminal, a file opened as `/dev/tty`, or a `flan` session's prompt),
- * whichever output the answer is for. The pseudo-terminal comes from Python's
- * `pty` module, since Node has no way to make one; where there is no
- * `python3`, the tests are skipped, and one test, named for the reason, stands
- * in for them. It also types the keys which send a signal, such as `Ctrl-C`,
- * during the exchange. This package is Node-only, so these tests never run in a
- * browser.
+ * whichever output the answer is for. The pseudo-terminal comes from Python
+ * (see `PythonPty`); where there is no `python3`, the tests are skipped, and
+ * one test, named for the reason, stands in for them. It also types the keys
+ * which send a signal, such as `Ctrl-C`, during the exchange. This package is
+ * Node-only, so these tests never run in a browser.
  */
 
-import * as childProcess from 'node:child_process';
 import process from 'node:process';
 import { URL, fileURLToPath } from 'node:url';
+
+import { PythonPty } from './PythonPty.js';
 
 /** @type {string} The path of the `flan` CLI, in its package's `bin/`. */
 const FLAN = fileURLToPath(
@@ -55,21 +55,20 @@ const LATE = 2;
  * written (`afterAnswer`), the terminal in canonical mode (`canonical`), and
  * text written to the terminal (`until`). A step with a `signal` sends that
  * signal, rather than typing, to the process whose ID the terminal shows after
- * `pid:`. A step which waits for ten seconds ends the run. It prints a JSON
- * object `{ status, queries, terminal, stdout }`: the exit status, how many
- * queries the command made, and what the command wrote to the terminal and to
- * a stdout pipe.
+ * `pid:`. A step which waits for too long is an error. It prints a JSON object
+ * `{ status, queries, terminal, stdout }`: the exit status, how many queries
+ * the command made, and what the command wrote to the terminal and to a stdout
+ * pipe.
  */
 const PTY_DRIVER = [
-  'import fcntl, json, os, pty, re, select, signal, subprocess, sys, termios',
-  'import time',
+  'import fcntl, json, os, re, select, signal, subprocess, sys, termios, time',
   'spec = json.loads(sys.argv[1])',
   'query = b"\\x1b]11;?\\x07\\x1b[c"',
   'parts = [(delay, text.encode("utf-8")) for delay, text in',
   '  spec.get("answerParts", [[0, spec["answer"]]])]',
   'scheduled = []',
   'steps = spec["steps"]',
-  'master, slave = pty.openpty()',
+  'master, slave = open_pty()',
   'env = {"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color"}',
   'def setup_ctty():',
   '  os.setsid()',
@@ -81,7 +80,6 @@ const PTY_DRIVER = [
   'proc = subprocess.Popen(spec["cmd"], stdin=stream(spec["stdin"]),',
   '  stdout=stream(spec["stdout"]), stderr=stream(spec["stderr"]),',
   '  close_fds=True, env=env, preexec_fn=setup_ctty)',
-  'os.close(slave)',
   'chunks = {master: []}',
   'names = {master: "terminal"}',
   'for name in ("stdout", "stderr"):',
@@ -95,16 +93,19 @@ const PTY_DRIVER = [
   'step = 0',
   'mark = 0',
   'queries_at = 0',
-  'step_deadline = time.time() + 10',
-  'deadline = time.time() + 30',
+  'deadline = time.time() + LIMIT',
+  'def give_up(what):',
+  '  proc.kill()',
+  '  sys.exit("Waited too long for %s; the terminal showed: %r"',
+  '    % (what, b"".join(chunks[master])))',
   'def canonical():',
   '  try:',
   '    return bool(termios.tcgetattr(master)[3] & termios.ICANON)',
   '  except termios.error:',
   '    return False',
-  'while reading and (time.time() < deadline):',
+  'while reading:',
   '  exited = proc.poll() is not None',
-  '  wait = 0.2 if exited else 0.01',
+  '  wait = 0 if exited else 0.01',
   '  if scheduled:',
   '    wait = max(0, min(wait, scheduled[0][0] - time.time()))',
   '  r, _, _ = select.select(reading, [], [], wait)',
@@ -139,21 +140,26 @@ const PTY_DRIVER = [
   '      ready = s["until"].encode("utf-8") in written[mark:]',
   '    if ready and s.get("canonical"):',
   '      ready = canonical()',
+  '    pid = re.search(rb"pid:(\\d+)\\s", written)',
+  '    if ready and ("signal" in s):',
+  '      ready = pid is not None',
   '    if ready:',
   '      if "signal" in s:',
-  '        pid = int(re.search(rb"pid:(\\d+)", written)[1])',
-  '        os.kill(pid, getattr(signal, s["signal"]))',
+  '        os.kill(int(pid[1]), getattr(signal, s["signal"]))',
   '      else:',
   '        os.write(master, s["send"].encode("utf-8"))',
   '      step += 1',
   '      mark = len(written)',
   '      queries_at = queries',
-  '      step_deadline = time.time() + 10',
-  '    elif time.time() > step_deadline:',
-  '      break',
-  'if proc.poll() is None:',
-  '  proc.kill()',
-  'status = proc.wait()',
+  '      deadline = time.time() + LIMIT',
+  '  if time.time() > deadline:',
+  '    give_up("step %d" % step if step < len(steps) else "the end")',
+  'while proc.poll() is None:',
+  '  if time.time() > deadline:',
+  '    give_up("the end")',
+  '  time.sleep(0.01)',
+  'status = proc.returncode',
+  'chunks[master].append(read_rest(master, slave))',
   'os.close(master)',
   'def text(fd):',
   '  return b"".join(chunks.get(fd, [])).decode("utf-8", "replace")',
@@ -164,26 +170,6 @@ const PTY_DRIVER = [
   '  "stdout": text(proc.stdout.fileno()) if proc.stdout else ""',
   '}))'
 ].join('\n');
-
-/**
- * Finds why the tests here cannot run, if they cannot.
- *
- * @returns {?string} The reason, or `null` if they can run.
- */
-function skipReason() {
-  const probe = childProcess.spawnSync(
-    'python3',
-    ['-c', 'import os, pty; m, s = pty.openpty(); os.close(m); os.close(s)'],
-    { encoding: 'utf-8', timeout: 10_000 });
-
-  if (probe.error) {
-    return `\`python3\` could not be run (${probe.error.message})`;
-  } else if (probe.status !== 0) {
-    return `\`python3\` could not make a pseudo-terminal (status ${probe.status})`;
-  }
-
-  return null;
-}
 
 /**
  * @typedef {{ send?: string, signal?: string, afterQuery?: boolean,
@@ -207,7 +193,8 @@ function skipReason() {
  */
 function runOnTerminal(cmd, spec) {
   const { later, steps, ...rest } = spec;
-  const json   = JSON.stringify({
+
+  return PythonPty.run(PTY_DRIVER, {
     ...rest,
     cmd,
     answer: ANSWER,
@@ -215,16 +202,6 @@ function runOnTerminal(cmd, spec) {
       ? []
       : [{ afterQuery: true, canonical: true, send: later }])
   });
-  const result = childProcess.spawnSync('python3', ['-c', PTY_DRIVER, json], {
-    encoding: 'utf-8',
-    timeout:  60_000
-  });
-
-  if (result.status !== 0) {
-    throw new Error(`The driver failed (${result.status}): ${result.stderr}`);
-  }
-
-  return JSON.parse(result.stdout);
 }
 
 /**
@@ -307,7 +284,7 @@ function withoutControls(text) {
 }
 
 describe('with a terminal which answers', () => {
-  const reason = skipReason();
+  const reason = PythonPty.skipReason();
 
   if (reason !== null) {
     test(`is skipped: ${reason}`, () => {
@@ -359,16 +336,19 @@ describe('with a terminal which answers', () => {
   });
 
   test('`flan` gives a program\'s stdin what was typed ahead, when it asks for the program\'s stderr with stdout piped', () => {
-    const result = runOnTerminal([process.execPath, FLAN, '--eval',
-      'dataFormats.debug.write(stderr, 1); => stdin.readSome(100)'], {
+    const program = 'dataFormats.debug.write(stderr, 1); '
+      + 'const typed = stdin.readSome(100); stderr.printStr("read"); '
+      + '=> [typed, stdin.readSome(100)]';
+    const result = runOnTerminal([process.execPath, FLAN, '--eval', program], {
       stdin: 'terminal', stdout: 'pipe', stderr: 'terminal', typed: 'typed\n',
-      later: 'later\n'
+      steps: [{ until: 'read', send: 'later\n' }]
     });
 
     expect(result.status).toBe(0);
     expect(result.queries).toBe(1);
-    // The bytes of `typed\n`.
-    expect(result.stdout).toBe('#0x[74797065 640a]\n');
+    // The bytes of `typed\n`, and of `later\n`.
+    expect(result.stdout)
+      .toBe('[\n  #0x[74797065 640a],\n  #0x[6c617465 720a]\n]\n');
   });
 
   test('`fvi --read-from=/dev/tty` reads what was typed ahead, whatever stdin is', () => {
@@ -535,7 +515,7 @@ describe('with a terminal which answers', () => {
 });
 
 describe('a key which sends a signal, typed as a terminal which does not answer is asked', () => {
-  const reason = skipReason();
+  const reason = PythonPty.skipReason();
 
   if (reason !== null) {
     test(`is skipped: ${reason}`, () => {
@@ -672,8 +652,11 @@ describe('a key which sends a signal, typed as a terminal which does not answer 
      * control does, until it has stopped; takes the terminal back; has the
      * command go on in the background until it stops again, if told to; and
      * then kills it as a shell's `kill` does. The command comes after `stopped`
-     * or `background`, and the signal's name. It ends with the number of the
-     * signal which ended the command, or else with 99.
+     * or `background`, and the signal's name. It ends with the status a shell
+     * gives for a command which a signal ended, or else with 99.
+     *
+     * On macOS, a signal can end a stopped process before it is told to go on,
+     * and there is then nothing left to tell.
      */
     const JOB_KILLER = [
       'import os, signal, sys',
@@ -694,21 +677,24 @@ describe('a key which sends a signal, typed as a terminal which does not answer 
       'if not os.WIFSTOPPED(status):',
       '  sys.exit(99)',
       'os.killpg(pid, getattr(signal, sys.argv[2]))',
-      'os.killpg(pid, signal.SIGCONT)',
+      'try:',
+      '  os.killpg(pid, signal.SIGCONT)',
+      'except (PermissionError, ProcessLookupError):',
+      '  pass',
       'status = wait()',
       'if os.WIFSTOPPED(status):',
       '  os.killpg(pid, signal.SIGKILL)',
       '  wait()',
       '  sys.exit(99)',
-      'sys.exit(os.WTERMSIG(status) if os.WIFSIGNALED(status) else 99)'
+      'sys.exit(128 + os.WTERMSIG(status) if os.WIFSIGNALED(status) else 99)'
     ].join('\n');
 
     test.each([
-      ['stopped',    'SIGTERM', 15],
-      ['stopped',    'SIGHUP',  1],
-      ['background', 'SIGTERM', 15],
-      ['background', 'SIGHUP',  1]
-    ])('is ended by it, when %s, by `%s`', (where, signal, number) => {
+      ['stopped',    'SIGTERM', 143],
+      ['stopped',    'SIGHUP',  129],
+      ['background', 'SIGTERM', 143],
+      ['background', 'SIGHUP',  129]
+    ])('is ended by it, when %s, by `%s`', (where, signal, status) => {
       const cmd = ['python3', '-c', JOB_KILLER, where, signal,
         process.execPath, FLAN];
       const streams = {
@@ -727,8 +713,8 @@ describe('a key which sends a signal, typed as a terminal which does not answer 
         ]
       });
 
-      expect(atPrompt.status).toBe(number);
-      expect(asking.status).toBe(number);
+      expect(atPrompt.status).toBe(status);
+      expect(asking.status).toBe(status);
     });
   });
 
@@ -802,7 +788,7 @@ describe('a key which sends a signal, typed as a terminal which does not answer 
 });
 
 describe('with a terminal which answers late', () => {
-  const reason = skipReason();
+  const reason = PythonPty.skipReason();
 
   if (reason !== null) {
     test(`is skipped: ${reason}`, () => {

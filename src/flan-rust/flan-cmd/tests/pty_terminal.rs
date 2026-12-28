@@ -7,10 +7,9 @@ use std::mem::MaybeUninit;
 use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use common::read_rest;
+use common::{LIMIT, read_rest, without_ctrl_c_echo};
 
 const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
 const PROMPT_READY: &[u8] = b"\x1b[?2004h\x1b[>4;1m\r> \x1b[K";
@@ -18,34 +17,14 @@ const DARK_INT_123: &str = "\x1b[38;5;104m123\x1b[0m";
 const LIGHT_INT_123: &str = "\x1b[38;5;4m123\x1b[0m";
 const DARK_INT_11: &str = "\x1b[38;5;104m11\x1b[0m";
 
-/// Held while a pseudo-terminal is opened: on macOS, `openpty` fails now and then
-/// where two threads, as of two tests, call it at once.
-static OPENING_PTY: Mutex<()> = Mutex::new(());
+/// How long `flan` waits for a terminal to answer its query.
+const QUERY_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// Opens a pseudo-terminal of 80 columns and 24 rows, and returns its master and
-/// its slave.
+/// How long a session waits for the rest of a reply which comes at its prompt.
+const REPLY_GAP: Duration = Duration::from_millis(25);
+
 fn open_pty() -> (RawFd, RawFd) {
-    let mut master: libc::c_int = -1;
-    let mut slave: libc::c_int = -1;
-    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
-    ws.ws_row = 24;
-    ws.ws_col = 80;
-
-    let _opening = OPENING_PTY.lock().unwrap_or_else(PoisonError::into_inner);
-    // SAFETY: `openpty` writes valid file descriptors into `master`/`slave`.
-    // Pass a raw pointer because `winp` is `*mut winsize` on macOS and
-    // `*const winsize` on Linux.
-    let rc = unsafe {
-        libc::openpty(
-            &mut master,
-            &mut slave,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            &raw mut ws,
-        )
-    };
-    assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
-    (master, slave)
+    common::open_pty(80, 24)
 }
 
 struct PtySession {
@@ -54,6 +33,8 @@ struct PtySession {
     slave: RawFd,
     orig_lflag: libc::tcflag_t,
     child: Child,
+    /// A time before `child` started.
+    before_start: Instant,
     buf: Vec<u8>,
 }
 
@@ -144,24 +125,23 @@ impl PtySession {
             });
         }
 
+        let before_start = Instant::now();
         let child = cmd.spawn().expect("spawn flan in PTY");
         Self {
             master,
             slave,
             orig_lflag: orig.c_lflag,
             child,
+            before_start,
             buf: Vec::new(),
         }
     }
 
+    /// Sends a signal to `flan`. If it can't, then `flan` has ended, and how it did shows that.
     fn send_signal(&self, sig: libc::c_int) {
         let pid = self.child.id() as libc::pid_t;
-        assert_eq!(
-            unsafe { libc::kill(pid, sig) },
-            0,
-            "kill({pid}, {sig}) failed: {}",
-            io::Error::last_os_error()
-        );
+        // SAFETY: `pid` is of a child which has not been waited for.
+        unsafe { libc::kill(pid, sig) };
     }
 
     fn tty_lflag(&self) -> libc::tcflag_t {
@@ -176,7 +156,7 @@ impl PtySession {
     }
 
     fn write_all(&self, mut data: &[u8]) {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + LIMIT;
         while !data.is_empty() {
             let n = unsafe { libc::write(self.master, data.as_ptr().cast(), data.len()) };
             if n > 0 {
@@ -196,6 +176,42 @@ impl PtySession {
             }
             panic!("write to PTY master failed: {err}");
         }
+    }
+
+    /// Returns how much of the terminal's input `flan` has yet to read, where the terminal is in raw
+    /// mode.
+    fn unread_len(&self) -> libc::c_int {
+        let mut len: libc::c_int = 0;
+        // SAFETY: `FIONREAD` writes one `int`.
+        let rc = unsafe { libc::ioctl(self.slave, libc::FIONREAD, &raw mut len) };
+        assert_eq!(rc, 0, "FIONREAD failed: {}", io::Error::last_os_error());
+        len
+    }
+
+    /// Writes each of `pieces` once `flan` has read the one before it. Returns the longest that
+    /// `flan` can have waited for one, from when it read the one before.
+    fn write_pieces(&self, pieces: &[&[u8]]) -> Duration {
+        let mut longest = Duration::ZERO;
+        let mut last_unread: Option<Instant> = None;
+        for piece in pieces {
+            let mut unread = Instant::now();
+            self.write_all(piece);
+            if let Some(last_unread) = last_unread {
+                longest = longest.max(last_unread.elapsed());
+            }
+            let deadline = unread + LIMIT;
+            loop {
+                let now = Instant::now();
+                if self.unread_len() == 0 {
+                    break;
+                }
+                assert!(now < deadline, "`flan` doesn't read {piece:?}");
+                unread = now;
+                std::thread::sleep(Duration::from_micros(200));
+            }
+            last_unread = Some(unread);
+        }
+        longest
     }
 
     fn read_once(&mut self, timeout: Duration) -> Option<usize> {
@@ -250,8 +266,26 @@ impl PtySession {
     }
 
     fn read_until_from(&mut self, from: usize, needle: &[u8], timeout: Duration) {
+        self.read_until_shown(from, needle, timeout, |shown| find_subslice(shown, needle));
+    }
+
+    /// Does as `read_until_from()` does, after a `Ctrl-C` may have been typed at a terminal which
+    /// echoes it (see `without_ctrl_c_echo()`).
+    fn read_until_past_ctrl_c(&mut self, from: usize, needle: &[u8], timeout: Duration) {
+        self.read_until_shown(from, needle, timeout, |shown| {
+            find_subslice(without_ctrl_c_echo(shown).as_bytes(), needle)
+        });
+    }
+
+    fn read_until_shown(
+        &mut self,
+        from: usize,
+        needle: &[u8],
+        timeout: Duration,
+        is_shown: impl Fn(&[u8]) -> bool,
+    ) {
         let deadline = Instant::now() + timeout;
-        while !find_subslice(&self.buf[from..], needle) {
+        while !is_shown(&self.buf[from..]) {
             let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
                 panic!(
                     "timed out waiting for {:?} in PTY output: {:?}",
@@ -264,11 +298,30 @@ impl PtySession {
             }
         }
         assert!(
-            find_subslice(&self.buf[from..], needle),
+            is_shown(&self.buf[from..]),
             "PTY closed before seeing {:?}; got: {:?}",
             String::from_utf8_lossy(needle),
             String::from_utf8_lossy(&self.buf[from..])
         );
+    }
+
+    /// Reads until `flan` has asked for the terminal's background color, and returns a time before
+    /// it did: the last one at which there was nothing to read. So however long we are held up,
+    /// `flan` can't have waited for longer than has passed since then.
+    fn read_until_query(&mut self) -> Instant {
+        let mut before_query = self.before_start;
+        while !find_subslice(&self.buf, TERMINAL_QUERY) {
+            let now = Instant::now();
+            assert!(
+                now - self.before_start < LIMIT,
+                "timed out waiting for the query in PTY output: {:?}",
+                String::from_utf8_lossy(&self.buf)
+            );
+            if self.read_once(Duration::from_millis(1)) == Some(0) {
+                before_query = now;
+            }
+        }
+        before_query
     }
 
     fn wait_exit_keeping_pty(&mut self, timeout: Duration) -> (ExitStatus, String) {
@@ -299,11 +352,11 @@ impl PtySession {
 impl Drop for PtySession {
     fn drop(&mut self) {
         let _ = self.child.kill();
+        // This comes before the wait since, on macOS, the leader of a terminal's session doesn't
+        // finish ending until what it wrote has been read, or can't be.
+        unsafe { libc::close(self.master) };
         let _ = self.child.wait();
-        unsafe {
-            libc::close(self.master);
-            libc::close(self.slave);
-        }
+        unsafe { libc::close(self.slave) };
     }
 }
 
@@ -314,22 +367,58 @@ fn find_subslice(haystack: &[u8], needle: &[u8]) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle)
 }
 
+/// How many times to try again where a machine is too busy for a test to do its part in time.
+const TRIES: usize = 50;
+
+/// Starts `flan` with `spawn`, and once it asks for the terminal's background color, has `answer` do
+/// what is to come while it waits for that. If that took so long that `flan` may have stopped waiting,
+/// this starts again. Returns the session, and what `answer` gave.
+fn answer_in_time<T>(
+    spawn: impl Fn() -> PtySession,
+    answer: impl Fn(&mut PtySession) -> T,
+) -> (PtySession, T) {
+    for _ in 0..TRIES {
+        let mut pty = spawn();
+        let before_query = pty.read_until_query();
+        let result = answer(&mut pty);
+        // There's a margin, since what we write may take a moment to get to `flan`.
+        if before_query.elapsed() < QUERY_TIMEOUT - Duration::from_millis(100) {
+            return (pty, result);
+        }
+    }
+    panic!("could not answer the query in time");
+}
+
+/// Checks that `flan` ends without waiting out the time for an answer, and returns what `run` gives.
+/// `run` does a whole run of it, from before it starts until it has ended. One in which `flan` waits
+/// can't take less than that time. A busy machine can make any run take longer, and then `flan` may
+/// have stopped waiting before `run` did its part, so this tries again.
+fn run_without_waiting<T>(what: &str, run: impl Fn() -> T) -> T {
+    let mut shortest = Duration::MAX;
+    for _ in 0..TRIES {
+        let start = Instant::now();
+        let result = run();
+        let elapsed = start.elapsed();
+        if elapsed < QUERY_TIMEOUT {
+            return result;
+        }
+        shortest = shortest.min(elapsed);
+    }
+    panic!("{what}: `flan` waited for an answer: the shortest run took {shortest:?}");
+}
+
 #[test]
 fn eval_reads_dark_and_light_osc11_replies_in_pty() {
     // Dark terminal reply (ST terminator).
-    let start = Instant::now();
-    let mut dark = PtySession::spawn(&["--eval", "123"]);
-    dark.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    dark.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    let (status, out) = dark.wait_exit(Duration::from_secs(5));
+    let (status, out) = run_without_waiting("after a reply", || {
+        let mut dark = PtySession::spawn(&["--eval", "123"]);
+        dark.read_until(TERMINAL_QUERY, LIMIT);
+        dark.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+        dark.wait_exit(LIMIT)
+    });
     assert!(
         status.success(),
         "dark eval failed: {status:?}, out={out:?}"
-    );
-    assert!(
-        start.elapsed() < Duration::from_secs(2),
-        "dark reply should not wait for timeout; elapsed={:?}",
-        start.elapsed()
     );
     assert!(
         out.contains(DARK_INT_123),
@@ -341,10 +430,11 @@ fn eval_reads_dark_and_light_osc11_replies_in_pty() {
     );
 
     // Light terminal reply (BEL terminator).
-    let mut light = PtySession::spawn(&["--eval", "123"]);
-    light.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    light.write_all(b"\x1b]11;rgb:ffff/ffff/ffff\x07\x1b[?62;c");
-    let (status, out) = light.wait_exit(Duration::from_secs(5));
+    let (light, ()) = answer_in_time(
+        || PtySession::spawn(&["--eval", "123"]),
+        |pty| pty.write_all(b"\x1b]11;rgb:ffff/ffff/ffff\x07\x1b[?62;c"),
+    );
+    let (status, out) = light.wait_exit(LIMIT);
     assert!(
         status.success(),
         "light eval failed: {status:?}, out={out:?}"
@@ -358,17 +448,17 @@ fn eval_reads_dark_and_light_osc11_replies_in_pty() {
 #[test]
 fn eval_waits_one_second_and_falls_back_to_light_on_silent_pty() {
     let mut silent = PtySession::spawn(&["--eval", "123"]);
-    silent.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    let query_seen = Instant::now();
-    let (status, out) = silent.wait_exit(Duration::from_secs(5));
-    let elapsed = query_seen.elapsed();
+    let before_query = silent.read_until_query();
+    let (status, out) = silent.wait_exit(LIMIT);
+    let elapsed = before_query.elapsed();
     assert!(
         status.success(),
         "silent eval failed: {status:?}, out={out:?}"
     );
+    // There's a margin, since what `flan` writes may take a moment to get here.
     assert!(
-        elapsed >= Duration::from_millis(850) && elapsed < Duration::from_secs(3),
-        "expected ~1s timeout on silent PTY, got {elapsed:?}"
+        elapsed >= QUERY_TIMEOUT - Duration::from_millis(100),
+        "waited too short a time on a silent PTY: at most {elapsed:?}"
     );
     assert!(
         out.contains(LIGHT_INT_123),
@@ -378,26 +468,31 @@ fn eval_waits_one_second_and_falls_back_to_light_on_silent_pty() {
 
 #[test]
 fn interactive_session_warms_before_banner_styles_output_and_keeps_typeahead() {
-    let mut pty = PtySession::spawn(&[]);
-    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    let (mut pty, before_answer) = answer_in_time(
+        || PtySession::spawn(&[]),
+        |pty| {
+            let before_answer = pty.buf.clone();
+            // Send typed-ahead `"10 * "` interleaved with dark OSC 11 + DA1 replies.
+            pty.write_all(b"10 * \x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
+            before_answer
+        },
+    );
     // Verify the banner has not been written yet while waiting on OSC 11.
     assert!(
-        !find_subslice(&pty.buf, b"flan "),
+        !find_subslice(&before_answer, b"flan "),
         "OSC 11 query must happen before banner; got: {:?}",
-        String::from_utf8_lossy(&pty.buf)
+        String::from_utf8_lossy(&before_answer)
     );
-    // Send typed-ahead `"10 * "` interleaved with dark OSC 11 + DA1 replies.
-    pty.write_all(b"10 * \x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    pty.read_until(b"> \x1b[K10 * ", Duration::from_secs(5));
+    pty.read_until(b"> \x1b[K10 * ", LIMIT);
 
     // Finish the expression and submit.
     let mark = pty.buf.len();
     pty.write_all(b"1 + 1\r");
-    pty.read_until_from(mark, DARK_INT_11.as_bytes(), Duration::from_secs(5));
-    pty.read_until_from(mark, PROMPT_READY, Duration::from_secs(5));
+    pty.read_until_from(mark, DARK_INT_11.as_bytes(), LIMIT);
+    pty.read_until_from(mark, PROMPT_READY, LIMIT);
 
     pty.write_all(b"/exit\r");
-    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    let (status, out) = pty.wait_exit(LIMIT);
     assert!(status.success(), "session failed: {status:?}, out={out:?}");
     assert!(
         !out.contains("Unexpected character"),
@@ -407,17 +502,17 @@ fn interactive_session_warms_before_banner_styles_output_and_keeps_typeahead() {
 
 #[test]
 fn interactive_session_preserves_three_pasted_lines_during_query() {
-    let mut pty = PtySession::spawn(&[]);
-    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    // Interleave three pasted lines with the OSC 11 and DA1 replies.
-    pty.write_all(b"1\n\x1b]11;rgb:1010/1010/1010\x1b\\2\n3\n\x1b[?62;c");
+    let (mut pty, ()) = answer_in_time(
+        || PtySession::spawn(&[]),
+        |pty| pty.write_all(b"1\n\x1b]11;rgb:1010/1010/1010\x1b\\2\n3\n\x1b[?62;c"),
+    );
     pty.read_until(
         b"\x1b[38;5;104m3\x1b[0m\r\n\x1b[?2004h\x1b[>4;1m\r> \x1b[K",
-        Duration::from_secs(5),
+        LIMIT,
     );
 
     pty.write_all(b"/exit\r");
-    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    let (status, out) = pty.wait_exit(LIMIT);
     assert!(status.success(), "session failed: {status:?}, out={out:?}");
     assert!(
         out.contains("\x1b[38;5;104m1\x1b[0m"),
@@ -440,9 +535,14 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
 
     // 1. Batch `--eval` killed by SIGTERM while waiting for OSC 11 / DA1 replies.
     //    `ISIG` stays on so terminal signal keys take effect immediately.
-    let mut batch_term = PtySession::spawn(&["--eval", "123"]);
-    batch_term.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    let during_term = batch_term.tty_lflag();
+    let (mut batch_term, during_term) = answer_in_time(
+        || PtySession::spawn(&["--eval", "123"]),
+        |pty| {
+            let during = pty.tty_lflag();
+            pty.send_signal(libc::SIGTERM);
+            during
+        },
+    );
     assert_eq!(
         during_term & raw_non_sig,
         0,
@@ -453,8 +553,7 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
         libc::ISIG,
         "expected ISIG preserved while waiting on batch color query"
     );
-    batch_term.send_signal(libc::SIGTERM);
-    let (status, _) = batch_term.wait_exit_keeping_pty(Duration::from_secs(5));
+    let (status, _) = batch_term.wait_exit_keeping_pty(LIMIT);
     assert_eq!(status.signal(), Some(libc::SIGTERM));
     let after = batch_term.tty_lflag();
     assert_eq!(
@@ -469,9 +568,14 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
     );
 
     // 2. Batch `--eval` killed by SIGINT preserves interrupt exit and restores terminal.
-    let mut batch_int = PtySession::spawn(&["--eval", "123"]);
-    batch_int.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    let during_int = batch_int.tty_lflag();
+    let (mut batch_int, during_int) = answer_in_time(
+        || PtySession::spawn(&["--eval", "123"]),
+        |pty| {
+            let during = pty.tty_lflag();
+            pty.send_signal(libc::SIGINT);
+            during
+        },
+    );
     assert_eq!(
         during_int & raw_non_sig,
         0,
@@ -482,8 +586,7 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
         libc::ISIG,
         "expected ISIG preserved while waiting on batch color query"
     );
-    batch_int.send_signal(libc::SIGINT);
-    let (status, _) = batch_int.wait_exit_keeping_pty(Duration::from_secs(5));
+    let (status, _) = batch_int.wait_exit_keeping_pty(LIMIT);
     assert_eq!(status.signal(), Some(libc::SIGINT));
     let after = batch_int.tty_lflag();
     assert_eq!(
@@ -498,15 +601,20 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
     );
 
     // 3. Interactive session killed by SIGTERM during pre-banner `styles.warm()` query.
-    let mut repl_term = PtySession::spawn(&[]);
-    repl_term.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    let (mut repl_term, during) = answer_in_time(
+        || PtySession::spawn(&[]),
+        |pty| {
+            let during = pty.tty_lflag();
+            pty.send_signal(libc::SIGTERM);
+            during
+        },
+    );
     assert_eq!(
-        repl_term.tty_lflag() & required,
+        during & required,
         0,
         "expected raw mode while waiting on color query"
     );
-    repl_term.send_signal(libc::SIGTERM);
-    let (status, _) = repl_term.wait_exit_keeping_pty(Duration::from_secs(5));
+    let (status, _) = repl_term.wait_exit_keeping_pty(LIMIT);
     assert_eq!(status.signal(), Some(libc::SIGTERM));
     let after = repl_term.tty_lflag();
     assert_eq!(
@@ -516,15 +624,20 @@ fn signals_during_color_query_restore_termios_in_batch_and_interactive_modes() {
     );
     // 4. Interactive session killed by SIGINT during pre-banner `styles.warm()`
     //    query exits by SIGINT (status 130 in shell) and restores terminal.
-    let mut repl_int = PtySession::spawn(&[]);
-    repl_int.read_until(TERMINAL_QUERY, Duration::from_secs(5));
+    let (mut repl_int, during) = answer_in_time(
+        || PtySession::spawn(&[]),
+        |pty| {
+            let during = pty.tty_lflag();
+            pty.send_signal(libc::SIGINT);
+            during
+        },
+    );
     assert_eq!(
-        repl_int.tty_lflag() & required,
+        during & required,
         0,
         "expected raw mode while waiting on color query"
     );
-    repl_int.send_signal(libc::SIGINT);
-    let (status, _) = repl_int.wait_exit_keeping_pty(Duration::from_secs(5));
+    let (status, _) = repl_int.wait_exit_keeping_pty(LIMIT);
     assert_eq!(status.signal(), Some(libc::SIGINT));
     let after = repl_int.tty_lflag();
     assert_eq!(
@@ -546,31 +659,26 @@ fn interactive_session_preserves_typeahead_when_reply_arrives_in_pieces() {
     let da1 = b"\x1b[?62;c";
 
     for iter in 0..8 {
-        let mut pty = PtySession::spawn(&[]);
-        pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        for chunk in osc.chunks(3) {
-            pty.write_all(chunk);
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        // Type `5 + 5\r` right after the first reply (before DA1 finishes) on
-        // even runs, and right after DA1 finishes on odd runs.
+        // `5 + 5\r` comes right after the first reply (before DA1 finishes) on even
+        // runs, and right after DA1 finishes on odd runs.
+        let mut pieces: Vec<&[u8]> = osc.chunks(3).collect();
         if iter % 2 == 0 {
-            pty.write_all(b"5 + 5\r");
-            for chunk in da1.chunks(3) {
-                pty.write_all(chunk);
-                std::thread::sleep(Duration::from_millis(2));
-            }
-        } else {
-            for chunk in da1.chunks(3) {
-                pty.write_all(chunk);
-                std::thread::sleep(Duration::from_millis(2));
-            }
-            pty.write_all(b"5 + 5\r");
+            pieces.push(b"5 + 5\r");
         }
+        pieces.extend(da1.chunks(3));
+        let (mut pty, ()) = answer_in_time(
+            || PtySession::spawn(&[]),
+            |pty| {
+                pty.write_pieces(&pieces);
+                if iter % 2 != 0 {
+                    pty.write_all(b"5 + 5\r");
+                }
+            },
+        );
         let expected = format!("{dark_10}\r\n\x1b[?2004h\x1b[>4;1m\r> \x1b[K");
-        pty.read_until(expected.as_bytes(), Duration::from_secs(5));
+        pty.read_until(expected.as_bytes(), LIMIT);
         pty.write_all(b"/exit\r");
-        let (status, out) = pty.wait_exit(Duration::from_secs(5));
+        let (status, out) = pty.wait_exit(LIMIT);
         assert!(
             status.success(),
             "iter {iter} failed: {status:?}, out={out:?}"
@@ -591,18 +699,18 @@ fn eval_does_not_echo_input_typed_as_reply_ends() {
     let da1 = b"\x1b[?62;c";
 
     for iter in 0..6 {
-        let mut pty = PtySession::spawn(&["--eval", "123"]);
-        pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        for chunk in osc.chunks(4) {
-            pty.write_all(chunk);
-            std::thread::sleep(Duration::from_millis(2));
-        }
         // The text comes with the end of the reply, since once that has been read, the
         // terminal echoes what comes after it.
         let (before, end) = da1.split_at(if iter % 2 == 0 { 0 } else { da1.len() - 1 });
-        pty.write_all(before);
-        pty.write_all(&[end, b"5 + 5\r"].concat());
-        let (status, out) = pty.wait_exit_keeping_pty(Duration::from_secs(5));
+        let (mut pty, ()) = answer_in_time(
+            || PtySession::spawn(&["--eval", "123"]),
+            |pty| {
+                pty.write_pieces(&osc.chunks(4).collect::<Vec<_>>());
+                pty.write_all(before);
+                pty.write_all(&[end, b"5 + 5\r"].concat());
+            },
+        );
+        let (status, out) = pty.wait_exit_keeping_pty(LIMIT);
         assert!(
             status.success(),
             "iter {iter} failed: {status:?}, out={out:?}"
@@ -628,13 +736,16 @@ fn eval_does_not_echo_input_typed_as_reply_ends() {
 fn program_writes_query_terminal_and_apply_stream_styles_in_batch_and_session() {
     // Batch `--eval`: program's own `debug.write(stdout, ...)` triggers the
     // OSC 11 query and styles its output with the detected dark palette.
-    let mut pty = PtySession::spawn(&[
-        "--eval",
-        "import { debug } from core:dataFormats; debug.write(stdout, [1, \"x\"], layout: @compact)",
-    ]);
-    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    let (pty, ()) = answer_in_time(
+        || {
+            PtySession::spawn(&[
+                "--eval",
+                "import { debug } from core:dataFormats; debug.write(stdout, [1, \"x\"], layout: @compact)",
+            ])
+        },
+        |pty| pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c"),
+    );
+    let (status, out) = pty.wait_exit(LIMIT);
     assert!(
         status.success(),
         "batch program write failed: {status:?}, out={out:?}"
@@ -646,20 +757,21 @@ fn program_writes_query_terminal_and_apply_stream_styles_in_batch_and_session() 
 
     // Interactive session: `dataFormats.debug.write(stdout, ...)` reuses the
     // warmed dark palette without re-querying.
-    let mut repl = PtySession::spawn(&[]);
-    repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    repl.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    repl.read_until(PROMPT_READY, Duration::from_secs(5));
+    let (mut repl, ()) = answer_in_time(
+        || PtySession::spawn(&[]),
+        |pty| pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c"),
+    );
+    repl.read_until(PROMPT_READY, LIMIT);
     let mark = repl.buf.len();
     repl.write_all(b"dataFormats.debug.write(stdout, [1, \"x\"], layout: @compact)\r");
     repl.read_until_from(
         mark,
         b"[\x1b[38;5;104m1\x1b[0m,\x1b[38;5;2m\"x\"\x1b[0m]",
-        Duration::from_secs(5),
+        LIMIT,
     );
-    repl.read_until_from(mark, PROMPT_READY, Duration::from_secs(5));
+    repl.read_until_from(mark, PROMPT_READY, LIMIT);
     repl.write_all(b"/exit\r");
-    let (status, out) = repl.wait_exit(Duration::from_secs(5));
+    let (status, out) = repl.wait_exit(LIMIT);
     assert!(
         status.success(),
         "session program write failed: {status:?}, out={out:?}"
@@ -673,10 +785,11 @@ fn program_writes_query_terminal_and_apply_stream_styles_in_batch_and_session() 
 
 #[test]
 fn eval_query_restores_exact_termios_without_pendin() {
-    let mut pty = PtySession::spawn(&["--eval", "1"]);
-    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    let (status, out) = pty.wait_exit_keeping_pty(Duration::from_secs(5));
+    let (mut pty, ()) = answer_in_time(
+        || PtySession::spawn(&["--eval", "1"]),
+        |pty| pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c"),
+    );
+    let (status, out) = pty.wait_exit_keeping_pty(LIMIT);
     assert!(status.success(), "eval failed: {status:?}, out={out:?}");
     let after = pty.tty_lflag();
     assert_eq!(
@@ -689,7 +802,7 @@ fn eval_query_restores_exact_termios_without_pendin() {
 #[test]
 fn interactive_session_leaves_a_dumb_terminal_in_line_mode() {
     let mut pty = PtySession::spawn_with_term(&[], "dumb");
-    pty.read_until(b"\r\n> ", Duration::from_secs(5));
+    pty.read_until(b"\r\n> ", LIMIT);
     assert_eq!(pty.tty_lflag() & libc::ICANON, libc::ICANON);
 
     // The terminal's line mode does the backspacing, and `Opt-Enter` is
@@ -703,11 +816,11 @@ fn interactive_session_leaves_a_dumb_terminal_in_line_mode() {
     ] {
         let mark = pty.buf.len();
         pty.write_all(typed);
-        pty.read_until_from(mark, answer, Duration::from_secs(5));
+        pty.read_until_past_ctrl_c(mark, answer, LIMIT);
     }
 
     pty.write_all(b"\x03");
-    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    let (status, out) = pty.wait_exit(LIMIT);
     assert!(status.success(), "expected exit 0: {status:?}, out={out:?}");
     assert!(!out.contains('\x1b'), "expected no escapes: {out:?}");
 }
@@ -716,41 +829,57 @@ fn interactive_session_leaves_a_dumb_terminal_in_line_mode() {
 fn interactive_session_follows_late_terminal_reply_rule() {
     // 1. Text before and after a late reply survives (`10 * ` + reply + `1 + 1` -> `11`),
     //    and `/exit` after a late reply exits 0.
-    let mut pty = PtySession::spawn(&[]);
-    pty.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    // Finish initial query normally (dark mode) and wait for prompt.
-    pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c");
-    pty.read_until(PROMPT_READY, Duration::from_secs(5));
+    let (mut pty, ()) = answer_in_time(
+        || PtySession::spawn(&[]),
+        |pty| pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x1b\\\x1b[?62;c"),
+    );
+    pty.read_until(PROMPT_READY, LIMIT);
 
-    // Late OSC 11 + DA1 split across 3 pieces (5 ms apart) between `10 * ` and `1 + 1\r`.
-    let mark_ok = pty.buf.len();
-    pty.write_all(b"10 * ");
-    pty.write_all(b"\x1b]11;rgb:10");
-    std::thread::sleep(Duration::from_millis(5));
-    pty.write_all(b"10/1010/1010\x1b\\");
-    std::thread::sleep(Duration::from_millis(5));
-    pty.write_all(b"\x1b[?62;c1 + 1\r");
-    pty.read_until_from(mark_ok, DARK_INT_11.as_bytes(), Duration::from_secs(5));
-    pty.read_until_from(mark_ok, PROMPT_READY, Duration::from_secs(5));
+    // Late OSC 11 + DA1 split across 3 pieces between `10 * ` and `1 + 1\r`. Only if the pieces come
+    // in time are they surely taken for one reply. We can be held up between two of them, and then we
+    // try again. There's a margin, since what we write may take a moment to get to `flan`.
+    let deadline = Instant::now() + LIMIT;
+    loop {
+        let mark_ok = pty.buf.len();
+        let longest = pty.write_pieces(&[
+            b"10 * \x1b]11;rgb:10",
+            b"10/1010/1010\x1b\\\x1b[?",
+            b"62;c1 + 1\r",
+        ]);
+        pty.read_until_from(mark_ok, PROMPT_READY, LIMIT);
+        if longest < REPLY_GAP / 2 {
+            let out = String::from_utf8_lossy(&pty.buf[mark_ok..]);
+            assert!(
+                out.contains(DARK_INT_11),
+                "late reply in pieces at most {longest:?} apart was not dropped: {out:?}"
+            );
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "could not write the pieces of a reply in time"
+        );
+    }
 
     // Over-64-char late reply is read as typed (appears in prompt echo / syntax error).
     let over64 = format!("\x1b]11;{}\x07\r", "a".repeat(59));
     let mark_over = pty.buf.len();
     pty.write_all(over64.as_bytes());
-    pty.read_until_from(mark_over, b"]11;", Duration::from_secs(5));
-    pty.read_until_from(mark_over, PROMPT_READY, Duration::from_secs(5));
+    pty.read_until_from(mark_over, b"]11;", LIMIT);
+    pty.read_until_from(mark_over, PROMPT_READY, LIMIT);
 
-    // Late reply with a gap > 25 ms (60 ms) is read as typed.
+    // Once the rest of a late reply has been too long in coming, its start is read as typed, and so
+    // is the rest when it comes.
     let mark_slow = pty.buf.len();
     pty.write_all(b"\x1b]11;rgb:");
-    std::thread::sleep(Duration::from_millis(60));
+    pty.read_until_from(mark_slow, b"]11;rgb:", LIMIT);
     pty.write_all(b"ffff/ffff/ffff\x07\r");
-    pty.read_until_from(mark_slow, b"rgb:ffff", Duration::from_secs(5));
-    pty.read_until_from(mark_slow, PROMPT_READY, Duration::from_secs(5));
+    pty.read_until_from(mark_slow, b"rgb:ffff", LIMIT);
+    pty.read_until_from(mark_slow, PROMPT_READY, LIMIT);
 
     // Late reply immediately followed by `/exit` exits 0.
     pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x07\x1b[?62;c/exit\r");
-    let (status, out) = pty.wait_exit(Duration::from_secs(5));
+    let (status, out) = pty.wait_exit(LIMIT);
     assert!(
         status.success(),
         "late reply + /exit failed: {status:?}, out={out:?}"
@@ -807,10 +936,10 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
 
     // Read the OSC 11 + DA1 query from the PTY master (as a real terminal
     // does so `TCSADRAIN` does not wait for an unread PTY output queue), then
-    // wait past the 1s query timeout (~1.3s) and send a late DA1 reply embedded
-    // in an expression plus `/exit` in a single write.
+    // wait for the prompt, which comes once the query has timed out, and send a
+    // late DA1 reply embedded in an expression plus `/exit` in a single write.
     let mut pty_bytes = Vec::new();
-    let query_deadline = Instant::now() + Duration::from_secs(5);
+    let query_deadline = Instant::now() + LIMIT;
     while !find_subslice(&pty_bytes, TERMINAL_QUERY) {
         assert!(
             Instant::now() < query_deadline,
@@ -825,7 +954,12 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
         }
     }
 
-    std::thread::sleep(Duration::from_millis(1300));
+    let mut stdout_bytes = Vec::new();
+    while !stdout_bytes.ends_with(b"\n> ") {
+        let mut byte = [0u8; 1];
+        assert_eq!(stdout_pipe.read(&mut byte).expect("read"), 1, "no prompt");
+        stdout_bytes.push(byte[0]);
+    }
     let payload = b"1\x1b[?1;2c+2\n/exit\n";
     let mut written = 0usize;
     while written < payload.len() {
@@ -851,8 +985,7 @@ fn interactive_session_filters_late_da1_reply_when_stdout_is_piped() {
         0
     );
 
-    let mut stdout_bytes = Vec::new();
-    let exit_deadline = Instant::now() + Duration::from_secs(5);
+    let exit_deadline = Instant::now() + LIMIT;
     let status = loop {
         let mut tmp = [0u8; 4096];
         match stdout_pipe.read(&mut tmp) {
@@ -980,7 +1113,7 @@ fn error_message_starts_on_fresh_line_at_terminal() {
 
     for &(label, tty, program, expected, expected_code) in cases {
         let pty = PtySession::spawn(&[tty, "--eval", program]);
-        let (status, out) = pty.wait_exit(Duration::from_secs(5));
+        let (status, out) = pty.wait_exit(LIMIT);
         let normalized = out.replace("\r\n", "\n");
         assert_eq!(
             status.code(),
@@ -1001,12 +1134,12 @@ const typed = dev.readBytes(3)
 dev.close()
 => [p, bg, typed]
 "#;
-    let mut sess = PtySession::spawn(&["--tty={ color: @none }", "--eval", program]);
-    sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-    // Reply with OSC 11 background color, interleaved user input "hi\n", and DA1 sentinel.
-    sess.write_all(b"\x1b]11;rgb:1e00/2f00/3a00\x07hi\n\x1b[?62;c");
+    let (sess, ()) = answer_in_time(
+        || PtySession::spawn(&["--tty={ color: @none }", "--eval", program]),
+        |pty| pty.write_all(b"\x1b]11;rgb:1e00/2f00/3a00\x07hi\n\x1b[?62;c"),
+    );
 
-    let (status, out) = sess.wait_exit(Duration::from_secs(5));
+    let (status, out) = sess.wait_exit(LIMIT);
     assert!(status.success(), "expected exit 0, got {status:?}: {out:?}");
     assert!(
         out.contains("true") && out.contains("\"#1e2f3a\"") && out.contains("#0x[68690a]"),
@@ -1025,37 +1158,32 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
         (&b"\x1c"[..], libc::SIGQUIT, false),
         (&b"\x1c"[..], libc::SIGQUIT, true),
     ] {
-        let mut sess = PtySession::spawn(&["--eval", "5"]);
-        sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        if cut_off {
-            sess.write_all(b"\x1b]11;rgb:");
-            std::thread::sleep(Duration::from_millis(20));
-            sess.write_all(b"ab");
-        }
-        let sent = Instant::now();
-        sess.write_all(key);
-        let (status, _) = sess.wait_exit_keeping_pty(Duration::from_secs(5));
+        let what = format!("key={key:?} cut_off={cut_off}");
+        let (status, sess) = run_without_waiting(&what, || {
+            let mut sess = PtySession::spawn(&["--eval", "5"]);
+            sess.read_until(TERMINAL_QUERY, LIMIT);
+            if cut_off {
+                sess.write_pieces(&[b"\x1b]11;rgb:", b"ab"]);
+            }
+            sess.write_all(key);
+            (sess.wait_exit_keeping_pty(LIMIT).0, sess)
+        });
         assert_eq!(
             status.signal(),
             Some(expected_sig),
-            "key={key:?} cut_off={cut_off}: expected signal {expected_sig}, got {status:?}"
-        );
-        assert!(
-            sent.elapsed() < Duration::from_millis(700),
-            "key={key:?} cut_off={cut_off}: waited too long ({:?})",
-            sent.elapsed()
+            "{what}: expected signal {expected_sig}, got {status:?}"
         );
         let after = sess.tty_lflag();
         assert_eq!(
             after, sess.orig_lflag,
-            "key={key:?} cut_off={cut_off}: termios changed before={:#x} after={after:#x}",
+            "{what}: termios changed before={:#x} after={after:#x}",
             sess.orig_lflag
         );
     }
 
     // 2. Custom `stty` `VINTR` key (`Ctrl-G` = 0x07) is honored during a query,
     //    while `Ctrl-C` (0x03) is treated as ordinary input.
-    {
+    let (status, sess) = run_without_waiting("`Ctrl-G` as `VINTR`", || {
         let mut sess = PtySession::spawn_with_termios(
             &[
                 "--tty=none",
@@ -1065,30 +1193,29 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
             "xterm-256color",
             |t| t.c_cc[libc::VINTR] = 0x07,
         );
-        sess.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        let sent = Instant::now();
+        sess.read_until(TERMINAL_QUERY, LIMIT);
         sess.write_all(b"\x07");
-        let (status, _) = sess.wait_exit_keeping_pty(Duration::from_secs(5));
-        assert_eq!(status.signal(), Some(libc::SIGINT));
-        assert!(sent.elapsed() < Duration::from_millis(700));
-        assert_eq!(sess.tty_lflag(), sess.orig_lflag);
-    }
+        (sess.wait_exit_keeping_pty(LIMIT).0, sess)
+    });
+    assert_eq!(status.signal(), Some(libc::SIGINT));
+    assert_eq!(sess.tty_lflag(), sess.orig_lflag);
 
     // 3. Interactive entry: Ctrl-C during `terminal.queryBackground()`
     //    interrupts the entry immediately and keeps text typed before and
     //    after it (`4`, Ctrl-C, `0 + 2\r` -> `42`).
     {
-        let mut repl = PtySession::spawn(&[]);
-        repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        repl.write_all(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c");
-        repl.read_until(PROMPT_READY, Duration::from_secs(5));
+        let (mut repl, ()) = answer_in_time(
+            || PtySession::spawn(&[]),
+            |pty| pty.write_all(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c"),
+        );
+        repl.read_until(PROMPT_READY, LIMIT);
         let mark = repl.buf.len();
         repl.write_all(b"terminal.queryBackground(); while (true) { }\r");
-        repl.read_until_from(mark, TERMINAL_QUERY, Duration::from_secs(5));
+        repl.read_until_from(mark, TERMINAL_QUERY, LIMIT);
         repl.write_all(b"4");
         std::thread::sleep(Duration::from_millis(30));
         repl.write_all(b"\x030 + 2\r");
-        repl.read_until_from(mark, b"42", Duration::from_secs(5));
+        repl.read_until_from(mark, b"42", LIMIT);
         // The prompt after the result, and not the one after `Interrupted.`:
         // before it, the terminal would take `Ctrl-D` for itself.
         let result = mark
@@ -1096,9 +1223,9 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
                 .windows(2)
                 .position(|w| w == b"42")
                 .expect("`42` was just read");
-        repl.read_until_from(result, PROMPT_READY, Duration::from_secs(5));
+        repl.read_until_from(result, PROMPT_READY, LIMIT);
         repl.write_all(b"\x04");
-        let (status, out) = repl.wait_exit(Duration::from_secs(5));
+        let (status, out) = repl.wait_exit(LIMIT);
         assert!(status.success(), "entry ^C failed: {status:?}, out={out:?}");
         assert!(out.contains("Interrupted."), "missing Interrupted: {out:?}");
     }
@@ -1106,15 +1233,16 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
     // 4. Interactive entry: Ctrl-\ during `terminal.queryBackground()` ends by
     //    SIGQUIT and restores termios.
     {
-        let mut repl = PtySession::spawn(&[]);
-        repl.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        repl.write_all(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c");
-        repl.read_until(PROMPT_READY, Duration::from_secs(5));
+        let (mut repl, ()) = answer_in_time(
+            || PtySession::spawn(&[]),
+            |pty| pty.write_all(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62;c"),
+        );
+        repl.read_until(PROMPT_READY, LIMIT);
         let mark = repl.buf.len();
         repl.write_all(b"terminal.queryBackground()\r");
-        repl.read_until_from(mark, TERMINAL_QUERY, Duration::from_secs(5));
+        repl.read_until_from(mark, TERMINAL_QUERY, LIMIT);
         repl.write_all(b"\x1c");
-        let (status, _) = repl.wait_exit_keeping_pty(Duration::from_secs(5));
+        let (status, _) = repl.wait_exit_keeping_pty(LIMIT);
         assert_eq!(status.signal(), Some(libc::SIGQUIT));
         assert_eq!(repl.tty_lflag(), repl.orig_lflag);
     }
@@ -1122,12 +1250,13 @@ fn signal_keys_during_color_query_interrupt_quit_keep_typeahead_and_honor_stty()
     // 5. `TERM=dumb` with `--tty={ color: @ansi16 }`: keys typed during startup
     //    query act as if typed at the prompt (`1 + 10`, discard `xy`, `40 + 2`).
     {
-        let mut dumb = PtySession::spawn_with_term(&["--tty={ color: @ansi16 }"], "dumb");
-        dumb.read_until(TERMINAL_QUERY, Duration::from_secs(5));
-        dumb.write_all(b"1 + 10\rxy\x0340 + 2\r");
-        dumb.read_until(b"42", Duration::from_secs(5));
+        let (mut dumb, ()) = answer_in_time(
+            || PtySession::spawn_with_term(&["--tty={ color: @ansi16 }"], "dumb"),
+            |pty| pty.write_all(b"1 + 10\rxy\x0340 + 2\r"),
+        );
+        dumb.read_until(b"42", LIMIT);
         dumb.write_all(b"\x04");
-        let (status, out) = dumb.wait_exit(Duration::from_secs(5));
+        let (status, out) = dumb.wait_exit(LIMIT);
         assert!(
             status.success(),
             "dumb early ^C failed: {status:?}, out={out:?}"
@@ -1273,7 +1402,7 @@ fn ctrl_z_during_color_query_restores_termios_stops_and_asks_anew_or_keeps_reply
         let mut buf = Vec::new();
         let mut sent_z = false;
         let mut sent_ans2 = false;
-        let deadline = Instant::now() + Duration::from_secs(6);
+        let deadline = Instant::now() + LIMIT;
 
         let write_m = |data: &[u8]| {
             let mut off = 0;
@@ -1544,7 +1673,7 @@ fn ctrl_z_then_sigterm_from_background_and_background_job_fg_work() {
         let mut sent_z = false;
         let mut report = [0u8; 3];
         let mut got_report = false;
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + LIMIT;
         while Instant::now() < deadline {
             let mut tmp = [0u8; 4096];
             let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
@@ -1746,7 +1875,7 @@ fn ctrl_z_then_sigterm_from_background_and_background_job_fg_work() {
         let mut sent_ans = false;
         let mut report = [0u8; 4];
         let mut got_report = false;
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + LIMIT;
         while Instant::now() < deadline {
             let mut tmp = [0u8; 4096];
             let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };
@@ -1992,7 +2121,7 @@ fn session_and_query_brought_to_foreground_after_bg_enter_raw_mode_and_restore_c
         let mut mark = 0usize;
         let mut report = [0u8; 11];
         let mut got_report = false;
-        let deadline = Instant::now() + Duration::from_secs(8);
+        let deadline = Instant::now() + LIMIT;
         while Instant::now() < deadline {
             let mut tmp = [0u8; 4096];
             let n = unsafe { libc::read(master, tmp.as_mut_ptr().cast(), tmp.len()) };

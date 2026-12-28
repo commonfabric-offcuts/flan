@@ -1,49 +1,32 @@
 #![cfg(unix)]
 
+#[path = "../../flan-cmd/tests/common/mod.rs"]
+mod common;
+
 use std::io;
 use std::mem::MaybeUninit;
 use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+use common::{LIMIT, open_pty, read_rest};
 
 const TERMINAL_QUERY: &[u8] = b"\x1b]11;?\x07\x1b[c";
 const DARK_INT_123: &str = "\x1b[38;5;104m123\x1b[0m";
 const LIGHT_INT_123: &str = "\x1b[38;5;4m123\x1b[0m";
 
-static OPENING_PTY: Mutex<()> = Mutex::new(());
-
-fn open_pty() -> (RawFd, RawFd) {
-    let mut master: libc::c_int = -1;
-    let mut slave: libc::c_int = -1;
-    let mut ws: libc::winsize = unsafe { std::mem::zeroed() };
-    ws.ws_row = 24;
-    ws.ws_col = 80;
-
-    let _opening = OPENING_PTY.lock().unwrap_or_else(PoisonError::into_inner);
-    let rc = unsafe {
-        libc::openpty(
-            &mut master,
-            &mut slave,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            &raw mut ws,
-        )
-    };
-    assert_eq!(rc, 0, "openpty failed: {}", io::Error::last_os_error());
-    (master, slave)
-}
-
 struct PtyRun {
     master: RawFd,
+    /// The slave, which is kept open for `read_rest()`.
+    slave: RawFd,
     child: Child,
     buf: Vec<u8>,
 }
 
 impl PtyRun {
     fn spawn(args: &[&str]) -> Self {
-        let (master, slave) = open_pty();
+        let (master, slave) = open_pty(80, 24);
         let flags = unsafe { libc::fcntl(master, libc::F_GETFL) };
         assert!(flags >= 0);
         assert_eq!(
@@ -55,7 +38,6 @@ impl PtyRun {
         let slave_out = unsafe { libc::dup(slave) };
         let slave_err = unsafe { libc::dup(slave) };
         assert!(slave_in >= 0 && slave_out >= 0 && slave_err >= 0);
-        unsafe { libc::close(slave) };
 
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_fvi"));
         cmd.args(args)
@@ -89,6 +71,7 @@ impl PtyRun {
         let child = cmd.spawn().expect("spawn fvi in PTY");
         Self {
             master,
+            slave,
             child,
             buf: Vec::new(),
         }
@@ -165,7 +148,7 @@ impl PtyRun {
         let status = loop {
             self.drain_once(Duration::from_millis(20));
             if let Some(st) = self.child.try_wait().expect("try_wait") {
-                while self.drain_once(Duration::from_millis(20)) {}
+                read_rest(self.master, self.slave, &mut self.buf);
                 break st;
             }
             assert!(
@@ -182,8 +165,11 @@ impl PtyRun {
 impl Drop for PtyRun {
     fn drop(&mut self) {
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        // This comes before the wait since, on macOS, the leader of a terminal's session doesn't
+        // finish ending until what it wrote has been read, or can't be.
         unsafe { libc::close(self.master) };
+        let _ = self.child.wait();
+        unsafe { libc::close(self.slave) };
     }
 }
 
@@ -192,12 +178,12 @@ fn fvi_queries_osc11_background_and_styles_output_in_pty() {
     // Dark background reply -> dark xterm-256 palette for int 123.
     let mut dark = PtyRun::spawn(&["--no-read", "--write-format=compact", "123"]);
     assert!(
-        dark.wait_for(TERMINAL_QUERY, Duration::from_secs(5)),
+        dark.wait_for(TERMINAL_QUERY, LIMIT),
         "expected OSC 11 query; got {:?}",
         String::from_utf8_lossy(&dark.buf)
     );
     dark.write_master(b"\x1b]11;rgb:0000/0000/0000\x07\x1b[?62c");
-    let (st, out) = dark.wait_exit(Duration::from_secs(5));
+    let (st, out) = dark.wait_exit(LIMIT);
     assert_eq!(st.code(), Some(0));
     assert!(
         out.contains(DARK_INT_123),
@@ -206,9 +192,9 @@ fn fvi_queries_osc11_background_and_styles_output_in_pty() {
 
     // Light background reply -> light xterm-256 palette for int 123.
     let mut light = PtyRun::spawn(&["--no-read", "--write-format=compact", "123"]);
-    assert!(light.wait_for(TERMINAL_QUERY, Duration::from_secs(5)));
+    assert!(light.wait_for(TERMINAL_QUERY, LIMIT));
     light.write_master(b"\x1b]11;rgb:ffff/ffff/ffff\x07\x1b[?62c");
-    let (st, out) = light.wait_exit(Duration::from_secs(5));
+    let (st, out) = light.wait_exit(LIMIT);
     assert_eq!(st.code(), Some(0));
     assert!(
         out.contains(LIGHT_INT_123),
@@ -217,7 +203,7 @@ fn fvi_queries_osc11_background_and_styles_output_in_pty() {
 
     // `--tty=none` suppresses OSC 11 query and ANSI escapes completely.
     let none = PtyRun::spawn(&["--no-read", "--tty=none", "--write-format=compact", "123"]);
-    let (st, out) = none.wait_exit(Duration::from_secs(5));
+    let (st, out) = none.wait_exit(LIMIT);
     assert_eq!(st.code(), Some(0));
     assert!(
         !out.contains('\x1b'),
@@ -234,7 +220,7 @@ fn fvi_starts_error_on_fresh_line_at_terminal_and_respects_tty_none_and_closed_s
         "--tty={ color: @none }",
         "stdout.printStr(\"part\"); [1][@x]",
     ]);
-    let (st, out) = p.wait_exit(Duration::from_secs(5));
+    let (st, out) = p.wait_exit(LIMIT);
     assert_eq!(st.code(), Some(1));
     let norm = out.replace("\r\n", "\n");
     assert!(
@@ -248,7 +234,7 @@ fn fvi_starts_error_on_fresh_line_at_terminal_and_respects_tty_none_and_closed_s
         "--tty=none",
         "stdout.printStr(\"part\"); [1][@x]",
     ]);
-    let (st, out) = p_none.wait_exit(Duration::from_secs(5));
+    let (st, out) = p_none.wait_exit(LIMIT);
     assert_eq!(st.code(), Some(1));
     let norm = out.replace("\r\n", "\n");
     assert!(
@@ -262,7 +248,7 @@ fn fvi_starts_error_on_fresh_line_at_terminal_and_respects_tty_none_and_closed_s
         "--tty={ color: @none }",
         "stdout.printStr(\"part\"); stderr.close(); [1][@x]",
     ]);
-    let (st, out) = p_closed.wait_exit(Duration::from_secs(5));
+    let (st, out) = p_closed.wait_exit(LIMIT);
     assert_eq!(st.code(), Some(1));
     let norm = out.replace("\r\n", "\n");
     assert_eq!(norm, "part", "expected only 'part' with closed stderr");
