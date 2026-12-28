@@ -3,9 +3,14 @@ The reading of the parts of a function's doc comment which are about its
 arguments and its result.
 ---
 
-import { BLANKS, END_CHAR, isAllOf, SPACE } from this:characters
+import { BLANKS, END_CHAR, isAllOf } from this:characters
 import { Strings } from this:lists
 import { shownName, stop, visible } from this:problems
+
+---
+The characters which end the name in an argument's entry.
+---
+const NAME_ENDS = `${BLANKS}:`
 
 ---
 What the last part of a function's doc comment says of its arguments and its
@@ -36,7 +41,7 @@ export class DocParts {
     let ?indentation
 
     texts.forEach(fn (index, text) {
-      const spaces = blanksIn(text, SPACE)
+      const spaces = blanksIn(text, " ")
       const at     = lines[index]
       const word   = partOf(text)
 
@@ -185,8 +190,7 @@ export class DocParts {
     const written = text[blanksIn(text, BLANKS)..]
     const ?after  = written[name.length]
 
-    if (written.startsWithSeq(name) && (!after?
-        || { "\t": true, " ": true, ":": true }[after as Symbol]?)) {
+    if (written.startsWithSeq(name) && (!after? || NAME_ENDS.locate(after)?)) {
       stop(
         ```
           The entry of `${name}` in `* args:` must be written \
@@ -246,7 +250,7 @@ export fn docPartsOf(token :: Record) :: ?DocParts {
 
   // What looks like a part in a block of code is not one.
   texts.forEach(fn (i, text) {
-    const spaces = blanksIn(text, SPACE)
+    const spaces = blanksIn(text, " ")
     const mark   = text[spaces] ?? END_CHAR
     let end      = spaces
 
@@ -279,13 +283,13 @@ Counts the characters which some text begins with of those of a set.
 
 * args:
   * text: The text.
-  * set: The characters, as the keys of a record.
+  * set: The characters.
 * returns: How many there are.
 ---
-fn blanksIn(text :: String, set :: Record) :: Int {
+fn blanksIn(text :: String, set :: String) :: Int {
   let i = 0
 
-  while ((i < text.length) && set[text[i] as Symbol]?) {
+  while ((i < text.length) && set.locate(text[i])?) {
     i += 1
   }
 
@@ -335,7 +339,6 @@ before the name.
 fn entryName(text :: String) :: String {
   const written = text[blanksIn(text, BLANKS)..]
   const nameAt  = prefixLength(written)
-  const ends    = { "\t": true, " ": true, ":": true }
   let end       = nameAt
 
   if (written[nameAt..].startsWithSeq("#ident")) {
@@ -354,7 +357,7 @@ fn entryName(text :: String) :: String {
     }
   }
 
-  while ((end < written.length) && !ends[written[end] as Symbol]?) {
+  while ((end < written.length) && !NAME_ENDS.locate(written[end])?) {
     end += 1
   }
 

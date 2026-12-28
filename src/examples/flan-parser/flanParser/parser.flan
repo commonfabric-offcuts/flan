@@ -5,7 +5,7 @@ grammar: the operators, and the messages for what is out of place.
 
 import { fval1 } from core:dataFormats
 import { oneOf } from core:guards
-import { DIGITS, END_CHAR, WORD_CHARS } from this:characters
+import { DIGITS, WORD_CHARS } from this:characters
 import { argumentProblemOf } from this:checks.arguments
 import { checkBindings, checkOwnUses } from this:checks.bindings
 import { checkClasses, CLASS_METHODS } from this:checks.classes
@@ -1512,7 +1512,7 @@ export class Parser {
         && !tokens[end - 1][@text].locate(#char("@"))?
         && { number: true, oddWord: true, word: true }[
           tokens[end + 1][@kind]]?
-        && WORD_CHARS[tokens[end + 1][@text][0] as Symbol]?) {
+        && WORD_CHARS.locate(tokens[end + 1][@text][0])?) {
       end += 2
     }
 
@@ -4261,10 +4261,9 @@ export class Parser {
 
     // The number may have a sign of its own already.
     const number = tokens[at + 1]
-    const first  = number[@text][0] ?? END_CHAR
 
     return ((number[@start] == token[@end])
-      && (((number[@kind] == @number) && DIGITS[first as Symbol]?)
+      && (((number[@kind] == @number) && DIGITS.locate(number[@text][0])?)
         || (number[@text] == "infinity") || (number[@text] == "nan")))
   }
 

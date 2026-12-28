@@ -65,7 +65,7 @@ Tells whether text is an identifier.
 ---
 export fn isIdentifier(text :: String) :: Boolean => (
   (text != "") && (text.length <= MAX_IDENTIFIER_LENGTH)
-    && LETTERS[text[0] as Symbol]? && isAllOf(text, WORD_CHARS))
+    && LETTERS.locate(text[0])? && isAllOf(text, WORD_CHARS))
 
 ---
 Tells whether a word is reserved.
