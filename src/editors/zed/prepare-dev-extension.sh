@@ -2,7 +2,8 @@
 #
 # Builds the Flan, FVAL1, and case file Tree-sitter grammars under `out/` and
 # stages a local Zed dev extension under `out/zed-flan/`, backed by local Git
-# snapshots of the built grammars under `out/`.
+# snapshots of the built grammars under `out/`. The extension's version is that
+# of the `flan` package, which is the project's.
 #
 # Usage:
 #     src/editors/zed/prepare-dev-extension.sh
@@ -38,6 +39,8 @@ set -euo pipefail
 
 extSrc="${projectDir}/src/editors/zed"
 extDir="${outDir}/zed-flan"
+version=$(node -p 'require(process.argv[1]).version' \
+  "${srcDir}/flan-js/flan/package.json")
 
 snapshot_grammar() {
   local name="$1"
@@ -84,7 +87,7 @@ done
 cat > "${extDir}/extension.toml" << EOF
 id = "flan"
 name = "Flan"
-version = "0.1.0"
+version = "${version}"
 schema_version = 1
 authors = ["Common Fabric"]
 description = "Syntax highlighting for Flan, FVAL1, and conformance case files."
@@ -103,5 +106,5 @@ repository = "file://${flanCaseRepo}"
 rev = "${flanCaseRev}"
 EOF
 
-echo "Staged local Zed dev extension at: ${extDir}"
+echo "Staged local Zed dev extension, version ${version}, at: ${extDir}"
 echo "In Zed, run 'zed: install dev extension' and select that directory."
