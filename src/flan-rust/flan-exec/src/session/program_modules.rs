@@ -983,7 +983,10 @@ mod tests {
                 "export const x = [1]",
                 "project:project:2:4-8: Index must be an `Int`; got a value of class `Symbol`.",
             ),
-            ("export const x = nope", "(a.b):1:18-21: Unbound variable: `nope`."),
+            (
+                "export const x = nope",
+                "(a.b):1:18-21: Unbound variable: `nope`.",
+            ),
         ] {
             assert_eq!(run(&[("a.b", text)], program), message);
         }
