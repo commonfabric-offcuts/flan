@@ -1,0 +1,71 @@
+#
+# A value which is given as a program's AST, with an object in it, where there
+# can be none. The error of `vats.make()` says where the object is, and what
+# class it is of.
+#
+
+$ flan places.flan
+"At the root: Expected a Flan AST node; got a value of class `Function`."
+"At the root: Expected a Flan AST node; got a value of class `Iota`."
+"At the root: Expected a Flan AST node; got a value of class `Array`."
+"At the root: Expected a Flan AST node; got a value of class `Record`."
+"At the root: Expected a Flan AST node; got a pickle tagged `other.Thing@1`."
+"At `body`: Expected a Flan AST node; got a value of class `Function`."
+"At `body`: Expected the payload of a `VarRef` to be a `record`; got a value of class `Function`."
+"At `body.name`: Expected a `symbol`; got a value of class `metaclass C`."
+"At `body`: Expected the payload of an `Intrinsics` to be `null`; got a value of class `Function`."
+"At `body.statements`: Expected an `array` of expressions and `VarSet`s; got a value of class `Function`."
+"At `body.statements[1]`: Expected a Flan AST node; got a value of class `Function`."
+"At `body.resultOpt`: Expected `true` (or no such field); got a value of class `C`."
+"At `body`: Unexpected field `other` in a `Block`."
+"At `body.span`: Expected a span record `{ path?, start?, length? }`; got a value of class `Function`."
+"At `body.span.start`: Expected a non-negative `int`; got a value of class `Function`."
+"At `doc`: Expected a `string`; got a value of class `Function`."
+"At `exports[0]`: Expected a `symbol`; got a value of class `Function`."
+"At `imports`: Expected a non-empty `array` of `Import`s (or no such field); got a value of class `Function`."
+"At `imports[0]`: Expected a Flan AST node; got a value of class `Function`."
+"At `imports[0].source`: Expected a `string` source, `<scheme>:<path>`; got a value of class `Function`."
+"At `imports[0].bindings[0].name`: Expected a `symbol`; got a value of class `Function`."
+"At `moduleExports[0]`: Expected a Flan AST node; got a value of class `Function`."
+"At `project`: Expected a `record`; got a value of class `Function`."
+"At `project`: A project's `suffixes` must be a `Record`; got a value of class `Function`."
+"At `project`: The suffix `\".flan\"` of a project must be `@flanCode` or `@flanAst`; got a value of class `Function`."
+--
+
+#
+# In a literal's value, the way to an object is through the elements of arrays,
+# the entries of records, the payloads of pickles, and the arguments of messages.
+# A key is written there as a string's content.
+#
+
+$ flan literals.flan
+"At `body.value`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value`: A `Literal` cannot hold a value of class `Iota`."
+"At `body.value`: A `Literal` cannot hold a value of class `a`b\\n`."
+"At `body.value[3][0]`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.b.c`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.a b\\n\\\"[0]`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.payload.a`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.args[1][0]`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.keywords.k[1]`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.payload.name`: A `Literal` cannot hold a value of class `Function`."
+--
+
+#
+# What is wrong first in the tree is what is reported, whether or not it is an
+# object.
+#
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: 1, exports: [stdout] })'
+--
+stderr:
+(program):1:1-66: Argument 1 of `.make()` must be a `Program`: At `body`: Expected a Flan AST node; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'vats.make(#core.flan.ast.Program@1 { body: vats, exports: [1] })'
+--
+stderr:
+(program):1:1-64: Argument 1 of `.make()` must be a `Program`: At `body`: Expected a Flan AST node; got a value of class `Vats`.
+--
+exit 1

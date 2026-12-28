@@ -3,7 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use flan_data_model::{FabricRecord, FabricSymbol, Value};
-use flan_util::{FlanStringAtom, content_of, content_of_string, list_of, name_text_of_atom};
+use flan_util::{FlanStringAtom, content_of_string, list_of, name_text_of_atom};
+
+use crate::StandIns;
+use crate::stand_ins::class_text_of;
 
 /// The names of a file which make its program that of a project, whose directory
 /// is the project's.
@@ -136,8 +139,12 @@ impl Default for Project {
 impl Project {
     /// Makes a project from a declaration's record, or gives the message for
     /// what is wrong with the record: first the keys which it may not have, then
-    /// missing `suffixes`, and then what is wrong with those.
-    pub fn from_record(record: &FabricRecord) -> Result<Self, String> {
+    /// missing `suffixes`, and then what is wrong with those. `stand_ins` has what
+    /// stands for the objects in the record, if it could have any.
+    pub fn from_record(
+        record: &FabricRecord,
+        stand_ins: Option<&StandIns>,
+    ) -> Result<Self, String> {
         if let Some(problem) = Self::key_problem(record.keys()) {
             return Err(problem);
         }
@@ -146,7 +153,7 @@ impl Project {
                 "A project's record must have `suffixes`; {WITHOUT}."
             )),
             Some(suffixes) => Ok(Self {
-                suffixes: suffixes_of(suffixes)?,
+                suffixes: suffixes_of(suffixes, stand_ins)?,
             }),
         }
     }
@@ -189,12 +196,12 @@ impl Project {
 /// Reads the `suffixes` of a declaration's record, or gives the message for what
 /// is wrong with them: first a key which is not a suffix, and then a value
 /// which is not a form.
-fn suffixes_of(value: &Value) -> Result<Suffixes, String> {
+fn suffixes_of(value: &Value, stand_ins: Option<&StandIns>) -> Result<Suffixes, String> {
     let what = "A project's `suffixes` must";
     let Value::Record(record) = value else {
         return Err(format!(
             "{what} be a `Record`; got a value of class `{}`.",
-            content_of(value.class_name())
+            class_text_of(value, stand_ins)
         ));
     };
     if record.is_empty() {
@@ -222,7 +229,7 @@ fn suffixes_of(value: &Value) -> Result<Suffixes, String> {
         let Value::Symbol(name) = form else {
             return Err(format!(
                 "{must}; got a value of class `{}`.",
-                content_of(form.class_name())
+                class_text_of(form, stand_ins)
             ));
         };
         let name = name.clone().into_atom();

@@ -19,6 +19,7 @@ mod session;
 mod site;
 mod source;
 mod stack;
+mod stand_ins;
 mod streams;
 mod system_iotas;
 mod system_modules;

@@ -460,8 +460,9 @@ export class FlanAstErrors {
 
   /**
    * Makes the text of a path in a tree, as a message cites it: the fields
-   * from the root, joined by `.`, an array's index as `[<index>]`
-   * (`statements[1].args[0]`), in backticks; or `the root` for the root.
+   * from the root, each as a string's content, joined by `.`, an array's index
+   * as `[<index>]` (`statements[1].args[0]`), in backticks; or `the root` for
+   * the root.
    *
    * @param {?ReadonlyArray<string|number>} steps The steps from the root: a
    *   field's name, or an array index; or `null` for a reading which keeps
@@ -482,7 +483,8 @@ export class FlanAstErrors {
       if (typeof step === 'number') {
         text += `[${step}]`;
       } else {
-        text += (text === '') ? step : `.${step}`;
+        const field = MessageText.contentOf(step);
+        text += (text === '') ? field : `.${field}`;
       }
     }
 
