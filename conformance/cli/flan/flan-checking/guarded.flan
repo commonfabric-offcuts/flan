@@ -1,0 +1,6 @@
+import { b, no } from module:unread
+import { nono } from core:base
+
+let g = Int
+
+export fn a(x :: g) => [x, b, no, nono]

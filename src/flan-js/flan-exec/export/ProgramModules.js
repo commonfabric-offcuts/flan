@@ -108,14 +108,15 @@ import { Vat } from '#x/Vat';
  * @typedef {{ name: ?string, directory: string,
  *   imports: ReadonlyArray<KeptImport>, at: number,
  *   prepared: ?PreparedExpression, guards: ReadonlyArray<FlanRuntimeError>,
- *   unusable: Set<KeptImport> }} Loading
+ *   failure: ?Error, unusable: Set<KeptImport> }} Loading
  * A program or a module whose loading is under way, with nothing of its AST: a
  * module's whole name, or `null` for the program; the name of the directory
  * which it is in, `''` for the project's own; its imports; how many of those
  * have been taken so far; what evaluates it, or `null` if there is a problem
- * which keeps it from being prepared; what is wrong with its guards; and those
- * of its imports which are of modules whose exports are not known, because of a
- * problem which is reported.
+ * which keeps it from being prepared; what is wrong with its guards; what made
+ * the preparing fail, if that is anything else, such as a failure of the
+ * engine; and those of its imports which are of modules whose exports are not
+ * known, because of a problem which is reported.
  */
 /**
  * @typedef {{ why?: undefined }|{ why: string,
@@ -554,6 +555,10 @@ export class ProgramModules {
       this.#note(problem);
     }
 
+    if (loading.failure !== null) {
+      throw loading.failure;
+    }
+
     return Object.freeze({
       prepared: loading.prepared,
       bindings: Object.freeze(bindings)
@@ -935,8 +940,8 @@ export class ProgramModules {
   #loadingOf(name, directory, program) {
     const isModule = (/** @type {Import} */ { source }) =>
       Import.isModuleScheme(source.split(':')[0]);
-    const { prepared, problems, guards } = this.#preparedOf(name, program,
-      program.imports.filter((node) => !isModule(node)));
+    const { prepared, problems, guards, failure } = this.#preparedOf(
+      name, program, program.imports.filter((node) => !isModule(node)));
 
     return {
       name,
@@ -953,6 +958,7 @@ export class ProgramModules {
       at:       0,
       prepared,
       guards,
+      failure,
       unusable: new Set()
     };
   }
@@ -1001,9 +1007,10 @@ export class ProgramModules {
    * @param {Array<Import>} imports Its imports other than those from modules.
    * @returns {{ prepared: ?PreparedExpression,
    *   problems: ReadonlyMap<Import, Array<FlanRuntimeError>>,
-   *   guards: Array<FlanRuntimeError> }} It, prepared; or `null` if something
-   *   is wrong which keeps it from that: with those imports, by each, or with
-   *   its guards.
+   *   guards: Array<FlanRuntimeError>, failure: ?Error }} It, prepared; or
+   *   `null` if something is wrong which keeps it from that: with those
+   *   imports, by each, or with its guards; or if it failed in some other way,
+   *   what was thrown.
    */
   #preparedOf(name, program, imports) {
     const toRun = (/** @type {Array<Import>} */ kept) => ((name !== null)
@@ -1018,10 +1025,14 @@ export class ProgramModules {
           ProgramModules.pathOf(name ?? Project.FILE_MODULE_NAME))
         : toRun(imports));
 
-      return { prepared, problems, guards: [] };
+      return { prepared, problems, guards: [], failure: null };
     } catch (e) {
+      const failure = {
+        prepared: null, problems, guards: [], failure: /** @type {Error} */ (e)
+      };
+
       if (!(e instanceof FlanRuntimeError)) {
-        throw e;
+        return failure;
       }
 
       // What is wrong is found again, to have all of it, and with the path of
@@ -1045,13 +1056,14 @@ export class ProgramModules {
       });
 
       if (areThere && (guards.length === 0)) {
-        throw e;
+        return failure;
       }
 
       return {
         prepared: null,
         problems,
-        guards:   ProgramModules.#reportedOf(program, guards)
+        guards:   ProgramModules.#reportedOf(program, guards),
+        failure:  null
       };
     }
   }

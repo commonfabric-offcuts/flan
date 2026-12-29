@@ -1243,6 +1243,10 @@ mod tests {
                         let why = "`(unreadable)`: Cannot read: EIO.".to_string();
                         return Err(ModuleTextError::Unavailable(why));
                     }
+                    if text == "malformed" {
+                        let message = format!("({name}):1:1: Invalid UTF-8.");
+                        return Err(ModuleTextError::Malformed(message));
+                    }
                     let form = if text.starts_with('#') {
                         ModuleForm::FlanAst
                     } else {
@@ -1269,10 +1273,15 @@ mod tests {
         run_with(Texts(texts, Rc::default()), program)
     }
 
-    fn run_with(texts: Texts, program: &str) -> String {
+    fn session_of(texts: Texts) -> Session {
         let sink = || Box::new(std::io::sink());
         let mut session = Session::with_streams(sink(), false, None, sink(), false, None);
         session.set_project_host(Rc::new(texts));
+        session
+    }
+
+    fn run_with(texts: Texts, program: &str) -> String {
+        let mut session = session_of(texts);
         match session.eval(program, Some("p"), flan_parse::ParseMode::Program) {
             Ok(Some(value)) => session
                 .stringify_debug_with_state(&value, flan_fval1::Layout::Compact)
@@ -1618,7 +1627,7 @@ mod tests {
     fn reports_every_problem_and_none_which_follows_from_another() {
         /// The modules, the program, and the reports.
         type Case<'a> = (Vec<(&'a str, &'a str)>, &'a str, Vec<&'a str>);
-        let cases: [Case<'_>; 11] = [
+        let cases: [Case<'_>; 12] = [
             // An export for which that can't be told is one which isn't there.
             (
                 vec![
@@ -1685,6 +1694,16 @@ mod tests {
                     "p:1:1-26: Cannot import from `module:a` (`project:a`): `(unreadable)`: Cannot read: EIO.",
                 ],
             ),
+            // So does one which isn't well-formed UTF-8, there or on the way to others.
+            (
+                vec![
+                    ("a", "malformed"),
+                    ("a.b", "export const x = 1"),
+                    ("b", "import { x } from module:a\nexport const z = x"),
+                ],
+                "export module a\nimport { x } from module:a\nimport { y } from this:a\nimport { z } from module:b\nimport { x: w } from project:a.b\n=> [x, y, z, w]",
+                vec!["(a):1:1: Invalid UTF-8."],
+            ),
             // So does one which can't be parsed, and is on the way to others.
             (
                 vec![
@@ -1747,6 +1766,23 @@ mod tests {
             assert_eq!(check(&texts, program), expected, "{program}");
             assert_eq!(run(&texts, program), expected[0], "{program}");
         }
+    }
+
+    #[test]
+    fn keeps_texts_only_by_the_names_of_modules_which_run() {
+        let texts = [
+            ("a", "export module b"),
+            ("a.b", "import { y } from module:c\nexport const x = y"),
+            ("a.c", "export const y = 1"),
+        ];
+        let texts = texts.map(|(name, text)| (name.to_string(), text.to_string()));
+        let mut session = session_of(Texts(HashMap::from(texts), Rc::default()));
+        let program = "export module a\nimport { x } from project:a.b\nx";
+        let mode = flan_parse::ParseMode::Program;
+        session.eval(program, Some("p"), mode).expect("it runs");
+        let mut paths: Vec<&str> = session.texts().modules.keys().map(String::as_str).collect();
+        paths.sort_unstable();
+        assert_eq!(paths, ["project:a.b", "project:a.c", "project:project"]);
     }
 
     #[test]
