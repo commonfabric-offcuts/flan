@@ -186,10 +186,16 @@ export class ModuleLoader {
   #toLoad = [];
 
   /**
-   * @type {Set<string>} The whole names in {@link #found} and {@link #read}
-   * which are new in this addition.
+   * @type {Set<string>} The whole names in {@link #found} which are new in this
+   * addition.
    */
-  #fresh = new Set();
+  #freshFound = new Set();
+
+  /**
+   * @type {Set<string>} The whole names of the modules in {@link #read} which
+   * were read, or whose AST was taken, in this addition.
+   */
+  #freshRead = new Set();
 
   /**
    * @type {Set<string>} The whole names of the modules which are exported and
@@ -291,25 +297,25 @@ export class ModuleLoader {
   addModule(name, program, path = null) {
     this.checkAddable(name, 'module');
 
-    const need = this.#need;
+    const need  = this.#need;
+    const found = /** @type {Exclude<NameKind, { why: string }>|undefined} */ (
+      this.#found.get(name));
+
+    if (found === undefined) {
+      this.#setFound(name,
+        { isDirectory: false, isModule: true, path, whyNot: null });
+    } else if (found.path === null) {
+      // This is the first to say where it is.
+      this.#found.set(name, Object.freeze({ ...found, path }));
+    }
 
     if ((need !== null) && (need.what === 'module')) {
-      const found = /** @type {Exclude<NameKind, { why: string }>} */ (
-        this.#found.get(name));
-
-      this.#found.set(name,
-        Object.freeze({ ...found, path: found.path ?? path }));
       this.#goOn({ program });
       return;
     }
 
     this.#given.set(name, program);
     this.#toLoad.push(name);
-
-    if (!this.#found.has(name)) {
-      this.#setFound(name,
-        { isDirectory: false, isModule: true, path, whyNot: null });
-    }
 
     if (need === null) {
       this.#steps = this.#loadGiven();
@@ -478,7 +484,8 @@ export class ModuleLoader {
   /**
    * Ends the addition under way, dropping whatever of it is not finished. A
    * module which is finished stays, and with it, what there is of each name on
-   * the way to it or which it exports, and what each module on the way exports.
+   * the way to it or which it exports. What there is of a name which an earlier
+   * addition had stays too.
    */
   abandon() {
     const kept = new Set();
@@ -493,10 +500,8 @@ export class ModuleLoader {
       }
     }
 
-    for (const name of this.#fresh) {
-      const hasAst = ((this.#read.get(name)?.program ?? null) !== null);
-
-      if (!(this.#modules.has(name) || (hasAst && kept.has(name)))) {
+    for (const name of this.#freshRead) {
+      if (!this.#modules.has(name)) {
         this.#read.delete(name);
       }
     }
@@ -507,7 +512,7 @@ export class ModuleLoader {
       }
     }
 
-    for (const name of this.#fresh) {
+    for (const name of this.#freshFound) {
       if (!kept.has(name)) {
         this.#found.delete(name);
       }
@@ -523,7 +528,8 @@ export class ModuleLoader {
     this.#isAddingProgram = false;
     this.#toLoad.length   = 0;
     this.#given.clear();
-    this.#fresh.clear();
+    this.#freshFound.clear();
+    this.#freshRead.clear();
   }
 
   /**
@@ -629,7 +635,7 @@ export class ModuleLoader {
    */
   #setFound(name, kind) {
     this.#found.set(name, Object.freeze({ ...kind }));
-    this.#fresh.add(name);
+    this.#freshFound.add(name);
   }
 
   /**
@@ -641,7 +647,7 @@ export class ModuleLoader {
    */
   #setRead(name, module) {
     this.#read.set(name, module);
-    this.#fresh.add(name);
+    this.#freshRead.add(name);
   }
 
   /**
@@ -716,7 +722,9 @@ export class ModuleLoader {
    */
   *#loadProgram(program, toRun, iotaPlan) {
     if (this.#hasModules) {
-      this.#setRead('', ModuleLoader.#readModuleOf(program));
+      // Only what it exports is ever looked up.
+      this.#setRead('', Object.freeze(
+        { ...ModuleLoader.#readModuleOf(program), program: null }));
       yield* this.#checkModuleExports('', program);
     }
 

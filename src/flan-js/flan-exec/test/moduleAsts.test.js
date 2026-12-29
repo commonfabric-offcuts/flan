@@ -12,14 +12,17 @@ const PROCESS = globalThis.process ?? null;
 const PRELUDE = `
   import { queryObjects } from 'node:v8';
   import { Program } from '@this/flan-ast';
-  import { ImportSources, ProgramModules, Vat } from '@this/flan-exec';
+  import { IotaFactory } from '@this/data-model';
+  import {
+    ImportSources, PreparedExpression, ProgramModules, Vat, VatMaker
+  } from '@this/flan-exec';
   import { FlanParser } from '@this/flan-parse';
 
   const begin = (text) => new ProgramModules(new Vat(ImportSources.CORE),
     FlanParser.parseProgram(text, 'p'), true);
   const counts = [];
-  const count  = () => {
-    counts.push(queryObjects(Program, { format: 'count' }));
+  const count  = (cls = Program) => {
+    counts.push(queryObjects(cls, { format: 'count' }));
   };
 `;
 
@@ -27,7 +30,8 @@ const PRELUDE = `
  * Runs code which counts the ASTs held at some points.
  *
  * @param {string} code The code, which calls `begin(text)` to begin to load a
- *   program, assigned to `loaded`, and `count()` at each point.
+ *   program, assigned to `loaded`, and `count()` at each point, or `count(cls)`
+ *   for the objects of another class.
  * @returns {Array<number>} How many there are at each.
  */
 function countsOf(code) {
@@ -81,5 +85,32 @@ describe('the loading of modules', () => {
       loaded.addModule('c', 'export const y = 1', 'flanCode');
       count();
     `)).toStrictEqual([1, 2, 2, 1]);
+  });
+
+  testInNode('holds nothing of the code of a vat which is evaluated', () => {
+    const [before, loadedCount, after, asts] = countsOf(`
+      const iotas  = new IotaFactory();
+      const loaded = { need: null };
+      const handle = VatMaker.STANDARD.make(null, iotas);
+      // This is a function so that nothing here holds what it parses.
+      const add    = () => {
+        const loader = handle.loader();
+        loader.addProgram(
+          FlanParser.parseProgram('import { x } from module:a; => x'), null);
+        loader.addModule(
+          'a', FlanParser.parseModule('export const x = 1'), null);
+      };
+      count(PreparedExpression);
+      add();
+      count(PreparedExpression);
+      handle.init([], null, iotas);
+      count(PreparedExpression);
+      count();
+    `);
+
+    // One for the program, and one for the module.
+    expect(loadedCount - before).toBe(2);
+    expect(after).toBe(before);
+    expect(asts).toBe(0);
   });
 });

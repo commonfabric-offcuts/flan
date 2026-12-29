@@ -26,10 +26,11 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  *     name: string, kind: NameKind, path: ?string, why: ?string
  *   ) => ?CodeNeed,
  *   addProgram: (program: BaseFabricValue, path: ?string) => ?CodeNeed,
- *   fail: (name: string, why: string) => void
+ *   fail: (name: string, why: string) => void,
+ *   need: ?CodeNeed
  * }} CodeLoader
  * The host side of a loader. Each method of a loader calls the one here of the
- * same name.
+ * same name, and so does its getter `need`.
  */
 
 /**
@@ -65,6 +66,14 @@ export class FabricLoader extends FabricObject {
   //
   // Instance members
   //
+
+  /**
+   * @returns {?FabricRecord} The model method `get need`: what is needed next,
+   * or `null` (`void`) for nothing.
+   */
+  ['_model_get need']() {
+    return FabricLoader.#recordOf(this.#loaderOf().need);
+  }
 
   /**
    * Applies the model method `addModule`: adds a module. If nothing needed it,

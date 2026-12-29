@@ -218,8 +218,11 @@ pub(crate) struct ProgramModules {
     /// The whole names of the modules which were given before anything needed them, and
     /// are yet to be loaded.
     to_load: VecDeque<String>,
-    /// The whole names which are new in what is being loaded.
-    fresh: HashSet<String>,
+    /// The whole names of what is being loaded, for which what there is is new.
+    fresh_found: HashSet<String>,
+    /// The whole names of the modules which were read, or whose AST was taken, in what is
+    /// being loaded.
+    fresh_read: HashSet<String>,
     /// What is being loaded, the program first, each of which imports from the next.
     under_way: Vec<Loading>,
     /// Where each module is in `under_way`, by whole name.
@@ -357,12 +360,12 @@ impl ProgramModules {
     /// Sets what there is of a name, which is new.
     fn set_found(&mut self, name: &str, kind: NameKind) {
         self.found.insert(name.to_string(), Rc::new(kind));
-        self.fresh.insert(name.to_string());
+        self.fresh_found.insert(name.to_string());
     }
 
     /// Ends the loading under way, dropping whatever isn't finished. A module which is
     /// finished stays, and with it, what there is of each name on the way to it or which
-    /// it exports, and what each module on the way exports.
+    /// it exports. What there is of a name which was loaded before stays too.
     pub(crate) fn abandon(&mut self) {
         let mut kept: HashSet<String> = HashSet::new();
         for name in &self.done {
@@ -375,9 +378,8 @@ impl ProgramModules {
         if self.is_adding_program {
             self.module_exports.remove("");
         }
-        for name in &self.fresh {
-            let has_ast = self.waiting.contains_key(name);
-            if !(self.done.contains(name) || (has_ast && kept.contains(name))) {
+        for name in &self.fresh_read {
+            if !self.done.contains(name) {
                 self.exports.remove(name);
                 self.module_exports.remove(name);
                 self.waiting.remove(name);
@@ -392,7 +394,7 @@ impl ProgramModules {
             })
             .collect();
         kept.extend(exported);
-        for name in &self.fresh {
+        for name in &self.fresh_found {
             if !kept.contains(name) {
                 self.found.remove(name);
             }
@@ -407,7 +409,8 @@ impl ProgramModules {
         self.root = None;
         self.given.clear();
         self.to_load.clear();
-        self.fresh.clear();
+        self.fresh_found.clear();
+        self.fresh_read.clear();
         self.under_way.clear();
         self.places.clear();
         self.unusable_names.clear();
@@ -856,7 +859,7 @@ impl ModuleLoader<'_> {
     ) -> Result<(), EvalError> {
         let is_needed = matches!(&loaded.need, Some(need) if need.what == NeedKind::Module);
         if let Some(found) = loaded.found.get_mut(name) {
-            if is_needed && found.path.is_none() {
+            if found.path.is_none() {
                 Rc::make_mut(found).path = path;
             }
         } else {
@@ -1018,7 +1021,13 @@ impl ModuleLoader<'_> {
             self.note_name_problem(name, problem, loaded, error_of)?;
             return Ok(false);
         }
-        let module = loaded.waiting.remove(name).expect("it was just read");
+        let Some(module) = loaded.waiting.remove(name) else {
+            // What it exports is known, but its AST is gone. So it's to be given again.
+            loaded.exports.remove(name);
+            loaded.module_exports.remove(name);
+            return Err(needed(name, NeedKind::Module));
+        };
+        loaded.fresh_read.insert(name.to_string());
         loaded
             .places
             .insert(name.to_string(), loaded.under_way.len());
@@ -1225,7 +1234,7 @@ impl ModuleLoader<'_> {
         loaded
             .module_exports
             .insert(name.to_string(), Rc::new(names.collect()));
-        loaded.fresh.insert(name.to_string());
+        loaded.fresh_read.insert(name.to_string());
         Ok(())
     }
 

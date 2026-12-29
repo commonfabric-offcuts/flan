@@ -98,11 +98,17 @@ impl VatCode {
         });
     }
 
-    /// Returns every value which it has, for the collector.
+    /// Returns the values which it has, for the collector, but for those which the program
+    /// imports. The vat's system modules, which are its own as long as it lives, have those,
+    /// or they're built in.
     pub(crate) fn values(&self) -> impl Iterator<Item = &RuntimeValue> {
-        let imports = self.program.iter().flat_map(|p| p.imports.values());
         let bound = [&self.grants, &self.prelude];
-        bound.into_iter().flat_map(HashMap::values).chain(imports)
+        bound.into_iter().flat_map(HashMap::values)
+    }
+
+    /// Gets what is needed next, as the loader's methods return it.
+    pub(crate) fn need(&self) -> Option<RuntimeValue> {
+        self.modules.need().map(record_of)
     }
 
     /// Gets the universal prelude's values, which a module has too.
@@ -208,7 +214,7 @@ impl VatCode {
             }
             _ => unreachable!("the caller checked the name"),
         }
-        Ok(self.modules.need().map(record_of))
+        Ok(self.need())
     }
 
     fn add_program(
@@ -218,7 +224,8 @@ impl VatCode {
         value: &RuntimeValue,
         path: Option<FlanString>,
     ) -> Result<(), EvalError> {
-        if self.program.is_some() || self.adding.is_some() || self.modules.has_program() {
+        // The names which a program exports are there from the start of its addition.
+        if self.modules.has_program() && self.adding.is_none() {
             let problem = Problem::ProgramAlreadyAdded {};
             return Err(EvalError::Runtime(problem_err(problem)));
         } else if let need @ Some(_) = self.modules.need() {
@@ -346,6 +353,7 @@ pub(crate) fn check_loader_call(
         Some("addProgram") => (1, &["path"]),
         Some("addModule") => (2, &["path"]),
         Some("addName") => (2, &["path", "why"]),
+        Some("get need") => (0, &[]),
         _ => (2, &[]),
     };
     check_positional_count(name, count, Some(count), args.len())?;

@@ -2592,6 +2592,12 @@ impl<'a> Vm<'a> {
                 }
                 true
             }
+            RuntimeValue::Loader(loader) => {
+                if name.as_ascii() == Some("need") {
+                    return self.loader_need(*loader, site, &CallBuiltIns::none());
+                }
+                true
+            }
             _ => true,
         };
         if !is_built_in {
@@ -3255,7 +3261,7 @@ impl<'a> Vm<'a> {
             ) => self.control_vat(vat, &name, &pos_args, &keywords, call_site, &built_ins),
             (
                 RuntimeValue::Loader(loader),
-                Some("addModule" | "addName" | "addProgram" | "fail"),
+                Some("addModule" | "addName" | "addProgram" | "fail" | "get need"),
             ) => self.call_loader(*loader, &name, &pos_args, &keywords, call_site, &built_ins),
             (RuntimeValue::Breaker(breaker), Some("break")) => {
                 self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
@@ -4243,6 +4249,21 @@ impl<'a> Vm<'a> {
         Ok(result)
     }
 
+    /// Gets what a `Loader`'s vat needs next.
+    fn loader_need(
+        &mut self,
+        loader: LoaderHandle,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let vat_id = loader.target_vat();
+        if self.vats.is_ended(vat_id) {
+            let name = BuiltInName::from("get need");
+            return Err(self.error_of_refused_call(vat_id, &name, call_site, built_ins));
+        }
+        Ok(self.code_of(vat_id).need())
+    }
+
     /// Calls a method of a `Loader`. That runs none of the vat's own code, so it makes no
     /// difference whether the vat is blocked.
     #[inline(never)]
@@ -4257,6 +4278,9 @@ impl<'a> Vm<'a> {
     ) -> Evaluated {
         check_loader_call(name, pos_args, keywords)
             .map_err(|e| self.error_of_call(e, call_site, built_ins))?;
+        if name.as_ascii() == Some("get need") {
+            return self.loader_need(loader, call_site, built_ins);
+        }
         let vat_id = loader.target_vat();
         if self.vats.is_ended(vat_id) {
             let name = BuiltInName::from(name.clone());

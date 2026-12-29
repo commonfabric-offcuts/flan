@@ -334,7 +334,8 @@ export class ProblemDocs {
       ['CodeNeeded', {
         doc:
           'A [vat](./vats.md) which has not been given all of the code that '
-          + 'something takes: that of its program, for its `init()`. _name_ is '
+          + 'something takes: that of its program, for its `init()`, or what an '
+          + 'addition under way still needs, for a program to be added. _name_ is '
           + 'that of the [module or directory](./vats.md#giving-a-vat-its-code) '
           + 'which is needed next, or absent where there is no program yet.',
         forms: [{ name: null }, {}]
@@ -1121,8 +1122,8 @@ export class ProblemDocs {
         doc:
           'A program given to the '
           + '[loader](../../src/flan-system/skeletons/core/base/Loader.flan) of a '
-          + '[vat](./vats.md) which has one, or whose program is still being '
-          + 'added: a vat has one program.'
+          + '[vat](./vats.md) which has one: a vat has one program. (While one '
+          + 'is still being added, another is [`CodeNeeded`](#codeneeded).)'
       }],
 
       ['QuantUnitNotWritable', {

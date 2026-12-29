@@ -229,7 +229,10 @@ while (need?) {
 
 Here, each module is a file of its own. For the files of a project, the loop looks
 for each name instead, and finds a file, a directory, or neither, which it says by
-the loader's `.fail()`.
+the loader's `.fail()`. An error of anything in the loop, such as a syntax error in
+a module's text, leaves the vat in the middle of the addition. A program which is to
+use the vat after that [ends the addition
+first](../../src/flan-system/skeletons/core/base/Loader.flan#an-addition).
 
 The names of the modules, what is private, the order in which they are loaded, and
 the errors of the code are as for [any project](./imports.md#projects). The

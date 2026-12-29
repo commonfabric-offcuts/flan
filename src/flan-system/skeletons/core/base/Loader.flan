@@ -18,14 +18,18 @@ those about files. What is said there of the project file is so of the program.
 ## What is needed
 
 The loader looks for nothing itself. Each method which adds something returns
-what the vat needs next, a record, or `void` once nothing is needed:
+what the vat needs next, a record, or `void` once nothing is needed (and
+[`.need`](#need) gives the same again):
 
 * `name`: the whole name of a module or a directory.
 * `what`: what is needed of it:
   * `@kind`: what there is of the name, which [`.addName()`](#addname) says.
   * `@module`: the module, which [`.addModule()`](#addmodule) adds. That can also
     be done at once where only the kind is needed, if the module is a single
-    file.
+    file. But then the module is loaded too, with all that it imports from, even
+    if nothing else would have needed that. Of a module which is only
+    [exported](../../../../../docs/flan/imports.md#exporting-a-module), say, just
+    the kind is needed.
 
 Where there is nothing usable to give, [`.fail()`](#fail) says so.
 
@@ -41,10 +45,15 @@ code.
 * **Until it's done,** nothing which isn't needed can be added.
 * **Once it's done,** another can begin, with something which nothing has needed
   yet. So a module can come before the program, too, and after the vat is
-  initialized. What was added isn't asked for again.
+  initialized. What was added isn't asked for again. (Until there is a program,
+  nothing is public, so an import by `project:` is an error.)
 * **If it fails,** it ends: with an error in the code, or by `.fail()`. The vat
   goes on. Each module which already had all that it needs stays. The rest is
   dropped, and can be added again, the same or not.
+* **To give up on it,** as when there turns out to be a syntax error in the text of
+  the module which is needed, end it by [`.fail()`](#fail), and catch the error
+  which that is. Otherwise, it stays as it is, and nothing else can be added. There
+  is no need to if the vat won't be used any more.
 
 Nothing can be replaced, or taken away.
 
@@ -199,6 +208,28 @@ export final class Loader extends Object {
   }
 
   ---
+  What is [needed](#what-is-needed) next, as the last call which added something
+  returned it, or `void` if nothing is. It's `void` after a failure, too.
+
+  ```console
+  $ flan
+  > const v = vats.make()
+  > v.loader.need?
+  false
+  > v.loader.addName("a", @file)
+  {
+    name: "a",
+    what: @module
+  }
+  > v.loader.need[@name]
+  "a"
+  ```
+  ---
+  public "get need"() :: ?Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
   Says that there is nothing usable of the name which is needed, and so ends the
   addition. This is always an error: that of whatever needs the name.
 
@@ -219,8 +250,10 @@ export final class Loader extends Object {
   * args:
     * name: The whole name, which must be the one which is needed.
     * why: Why, as the end of a sentence, with its period. It must not be empty.
-      An error in the text of a module isn't a reason to give here. Let that go on
-      to whoever is to know of it.
+      For an error in the text of a module, it's that error which someone should
+      know of, and not the one which this makes. So whoever is to use the vat again
+      calls this just to end the addition, whatever the reason given, and drops
+      the error of this call.
   ---
   public fail(unused name :: String, unused why :: String) :: void {
     throw #core.DocSkeleton@1 {}

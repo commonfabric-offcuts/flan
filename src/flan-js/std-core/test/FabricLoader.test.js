@@ -22,7 +22,8 @@ function loaderOver(need = null) {
     addModule:  note('addModule'),
     addName:    note('addName'),
     addProgram: note('addProgram'),
-    fail:       note('fail')
+    fail:       note('fail'),
+    need
   };
 
   return {
@@ -70,6 +71,9 @@ test('what is needed next is a record', () => {
   expect(loader._model_addProgram(new FabricInt(1n))).toStrictEqual(
     new FabricRecord([['name', str('a.b')], ['what', sym('kind')]]));
   expect(loaderOver().loader._model_addProgram(new FabricInt(1n))).toBeNull();
+  expect(loader['_model_get need']()).toStrictEqual(
+    new FabricRecord([['name', str('a.b')], ['what', sym('kind')]]));
+  expect(loaderOver().loader['_model_get need']()).toBeNull();
 });
 
 test.each([

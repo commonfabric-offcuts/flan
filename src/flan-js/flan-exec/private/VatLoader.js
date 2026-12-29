@@ -57,6 +57,11 @@ export class VatLoader {
   // Instance members
   //
 
+  /** @returns {?ModuleNeed} What is needed next, or `null` for nothing. */
+  get need() {
+    return this.#loader.need;
+  }
+
   /**
    * @returns {?Program} The program, as given, or `null` if there is none yet,
    * or once the vat's initialization has begun.
@@ -115,7 +120,7 @@ export class VatLoader {
   addProgram(value, path) {
     const loader = this.#loader;
 
-    if (loader.hasProgram || loader.isAddingProgram) {
+    if (loader.hasProgram) {
       throw FlanRuntimeError.ofProblem('ProgramAlreadyAdded', {});
     } else if (loader.need !== null) {
       throw VatLoader.#codeNeeded(loader.need.name);

@@ -1,0 +1,88 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text) => flanCode.parse(text, form: @module)
+
+// Prints what an attempt gives, or what is wrong.
+fn attempt(what, work) {
+  try {
+    const ?result = work()
+    stdout.printStr(`${what}: ${result? ? result : @void}\n`)
+  } catch (e) {
+    stdout.printStr(`${what}: ${messageOf(e)}\n`)
+  }
+}
+
+const one = ast("export const x = 1")
+
+// What there is of a name stays as an earlier addition had it, whatever fails.
+const kinds = vats.make().loader
+
+attempt("e.y", fn () => ?kinds.addName("e.y", @plainDirectory))
+attempt("e", fn () => ?kinds.addName("e", @directory))
+attempt("bad e", fn () => ?kinds.addModule("e", ast(
+  "import { x: z } from this:y; export const x = z"
+)))
+attempt("e as a file", fn () => ?kinds.addName("e", @file))
+attempt("good e", fn () => ?kinds.addModule("e", one))
+
+// A module which was read, for what it exports, can be mended, though it's on the
+// way to another which is finished.
+const read    = vats.make().loader
+const program = flanCode.parse(
+  "export module d; import { x } from project:d.x; => x"
+)
+
+attempt("d.y", fn () => ?read.addModule("d.y", one))
+attempt("d", fn () => ?read.addName("d", @directory))
+attempt("program", fn () => ?read.addProgram(program))
+attempt("d.x", fn () => ?read.addName("d.x", @file))
+attempt("d without x", fn () => ?read.addModule("d", ast("export module y")))
+attempt("program", fn () => ?read.addProgram(program))
+attempt("d.x", fn () => ?read.addName("d.x", @file))
+attempt("d with x", fn () => ?read.addModule("d", ast("export module x")))
+attempt("d.x", fn () => ?read.addModule("d.x", one))
+
+// One which was read by an earlier addition, and begun by one which failed, is
+// asked for again.
+const begun = vats.make().loader
+const uses  = ast("import { z } from module:d; export const w = z")
+const inner = ast("export module y; import { x } from this:x; export const z = x")
+
+begun.addModule("e", ast("import { x } from module:d.y; export const w = x"))
+begun.addName("d", @directory)
+begun.addName("d.y", @file)
+begun.addModule("d", inner)
+begun.addModule("d.y", one)
+attempt("uses d", fn () => ?begun.addModule("uses", uses))
+attempt("no d.x", fn () => ?begun.fail("d.x", "it is gone."))
+attempt("goes by way of d", fn () => ?begun.addModule("way", ast(
+  "import { x } from module:d.y; export const w = x"
+)))
+attempt("d as it was", fn () => ?begun.addModule("d", inner))
+attempt("uses d again", fn () => ?begun.addModule("uses", uses))
+attempt("d again", fn () => ?begun.addModule("d", inner))
+
+// The path of a module's file can come with the module, even if an earlier
+// addition had what there is of the name.
+const paths = vats.make().loader
+
+paths.addProgram(flanCode.parse("export module f; => 1"))
+paths.addName("f", @file)
+paths.addModule("f", one, path: "src/f.flan")
+attempt("below f", fn () => ?paths.addModule("f.g", one))
+
+// What is needed can be asked for. An addition is given up by `fail()`.
+const late = vats.make().loader
+
+attempt("nothing yet", fn () => ?late.need)
+attempt("module", fn () => ?late.addModule("a", uses))
+attempt("needed", fn () => ?late.need)
+attempt("program too soon", fn () => ?late.addProgram(program))
+attempt("give up", fn () => ?late.fail("d", "never mind."))
+attempt("nothing now", fn () => ?late.need)
+attempt("program", fn () => ?late.addProgram(
+  flanCode.parse("import { x } from module:d; => x")
+))
+attempt("another", fn () => ?late.addProgram(program))
+attempt("needed", fn () => ?late.need)
