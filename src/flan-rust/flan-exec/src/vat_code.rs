@@ -118,7 +118,7 @@ impl VatCode {
     }
 
     /// Gets what is needed next, as the loader's methods return it.
-    pub(crate) fn need(&self) -> Option<RuntimeValue> {
+    pub(crate) fn need_next(&self) -> Option<RuntimeValue> {
         self.modules.need().map(record_of)
     }
 
@@ -269,7 +269,8 @@ impl VatCode {
             Some("addModule") => {
                 let module_name = string_arg(name, 1, &args[0])?;
                 let path = string_option(keywords, "path")?;
-                self.add_module(library, name, &module_name, &args[1], path)?;
+                let is_public = scope_option(keywords)? == "public";
+                self.add_module(library, name, &module_name, &args[1], path, is_public)?;
             }
             Some("addName") => {
                 let whole = string_arg(name, 1, &args[0])?;
@@ -310,7 +311,7 @@ impl VatCode {
             }
             _ => unreachable!("the caller checked the name"),
         }
-        Ok(self.need())
+        Ok(self.need_next())
     }
 
     fn add_program(
@@ -407,6 +408,7 @@ impl VatCode {
         name: &FlanStringAtom,
         value: &RuntimeValue,
         path: Option<FlanString>,
+        is_public: bool,
     ) -> Result<(), EvalError> {
         self.check_addable(name, NeedKind::Module)?;
         let module = read_program(value, path.clone(), module_from_value).map_err(|error| {
@@ -419,7 +421,7 @@ impl VatCode {
             return Err(not_addable(name.clone(), why));
         }
         self.adding(library, |loader, program, modules| {
-            loader.add_module(program, &text_of(name), module, path, modules)
+            loader.add_module(program, &text_of(name), module, path, is_public, modules)
         })
     }
 
@@ -506,10 +508,10 @@ pub(crate) fn check_loader_call(
 ) -> Result<(), RuntimeError> {
     let (count, allowed): (usize, &[&str]) = match name.as_ascii() {
         Some("addProgram") => (1, &["path"]),
-        Some("addModule") => (2, &["path"]),
+        Some("addModule") => (2, &["path", "scope"]),
         Some("addName") => (2, &["path", "why"]),
         Some("exportsOf") => (1, &["allowPrivate"]),
-        Some("get need") => (0, &[]),
+        Some("get needNext") => (0, &[]),
         _ => (2, &[]),
     };
     check_positional_count(name, count, Some(count), args.len())?;
@@ -638,17 +640,52 @@ fn kind_arg(
         .into_iter()
         .find(|kind| given.as_ascii() == Some(kind));
     kind.ok_or_else(|| {
-        let mut actual = FlanStringAtomBuf::from("`@");
-        actual.push_string(given);
-        actual.push_str("`");
         EvalError::Runtime(problem_err(Problem::ArgWrongValue {
             callee: FlanStringAtom::from("method"),
             name: method.clone(),
             index: BigInt::from(index),
             expected: FlanStringAtom::from("`@file`, `@directory`, or `@plainDirectory`"),
-            actual: actual.into_atom(),
+            actual: quoted_symbol(given),
         }))
     })
+}
+
+/// Gets the scope of a module which is given: `public`, or `module`, which is the default.
+fn scope_option(
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<&'static str, EvalError> {
+    let key = FlanStringAtom::from("scope");
+    let subject = FlanStringAtom::from("keyword");
+    let given = match keywords.get(&key) {
+        None => return Ok("module"),
+        Some(RuntimeValue::Data(Value::Symbol(symbol))) => symbol.as_atom(),
+        Some(other) => {
+            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+                subject,
+                key,
+                expected: vec![FlanStringAtom::from("Symbol")],
+                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+            })));
+        }
+    };
+    let mut scopes = ["public", "module"].into_iter();
+    let scope = scopes.find(|scope| given.as_ascii() == Some(scope));
+    scope.ok_or_else(|| {
+        EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+            subject,
+            key,
+            expected: FlanStringAtom::from("`@public` or `@module`"),
+            actual: quoted_symbol(given),
+        }))
+    })
+}
+
+/// Shows a symbol as a message quotes it.
+fn quoted_symbol(symbol: &FlanStringAtom) -> FlanStringAtom {
+    let mut result = FlanStringAtomBuf::from("`@");
+    result.push_string(symbol);
+    result.push_str("`");
+    result.into_atom()
 }
 
 /// Gets the string which a keyword argument is, if there is one. It must not be empty.

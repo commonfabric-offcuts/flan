@@ -275,8 +275,9 @@ $ flan
 |   import { flanCode } from core:dataFormats
 |
 |   fn main(loader) => fn (name, text) {
-|     loader.addModule(name, flanCode.parse(text, form: @module))
-|     return loader.exportsOf(name, allowPrivate: true)[@run]()
+|     loader.addModule(
+|       name, flanCode.parse(text, form: @module), scope: @public)
+|     return loader.exportsOf(name)[@run]()
 |   }
 | """)
 > const vat = vats.make(program)
@@ -295,8 +296,13 @@ $ flan
 
 In the vat itself, what a module exports is the vat's own, so its program can call
 it as it does its own functions, and give it what it was granted. For any other
-vat, `.exportsOf()` is a call into the vat. A module which nothing exports is
-private, and the option `allowPrivate` says that it's meant.
+vat, `.exportsOf()` is a call into the vat.
+
+A module which nothing exports is private, and `.exportsOf()` doesn't give what that
+has unless it's asked to by an option. Here, `scope: @public` says that the module is
+[public](../../src/flan-system/skeletons/core/base/Loader.flan#public-modules), as if
+the program had exported it. So any module can import it, too, by `project:hello`,
+say.
 
 ## What crosses
 

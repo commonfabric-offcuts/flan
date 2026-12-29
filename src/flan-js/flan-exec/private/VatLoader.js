@@ -58,7 +58,7 @@ export class VatLoader {
   //
 
   /** @returns {?ModuleNeed} What is needed next, or `null` for nothing. */
-  get need() {
+  get needNext() {
     return this.#loader.need;
   }
 
@@ -77,16 +77,20 @@ export class VatLoader {
    * @param {BaseFabricValue} module It, as an AST.
    * @param {?string} path What errors are to call it as it is loaded, or `null`
    *   for the path which its AST has.
+   * @param {boolean} isPublic Whether it is public as if what it is directly in
+   *   had exported it.
    * @returns {?ModuleNeed} What is needed next, or `null` for nothing.
    */
-  addModule(name, module, path) {
+  addModule(name, module, path, isPublic) {
     const program = this.#checked(name, 'module', () =>
       VatLoader.programArg('addModule', 2, () =>
         FlanAst.moduleFromValue(module, path)));
 
     this.#loader.checkSameExports(name, program);
 
-    return this.#adding(() => { this.#loader.addModule(name, program, path); });
+    return this.#adding(() => {
+      this.#loader.addModule(name, program, path, isPublic);
+    });
   }
 
   /**

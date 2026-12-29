@@ -26,7 +26,7 @@ function loaderOver(need = null) {
     addName:    note('addName'),
     addProgram: note('addProgram'),
     fail:       note('fail'),
-    need
+    needNext:   need
   };
 
   const vat   = {
@@ -69,14 +69,18 @@ test('each method passes on what it is given', () => {
     str('a'), sym('plainDirectory'), keys({ path: 'p', why: 'w.' }));
   loader._model_addModule(str('a'), ast);
   loader._model_addModule(str('a'), ast, keys({ path: 'p' }));
+  loader._model_addModule(str('a'), ast, new Map([['scope', sym('public')]]));
+  loader._model_addModule(str('a'), ast, new Map([['scope', sym('module')]]));
   loader._model_fail(str('a'), str('w.'));
   expect(given).toStrictEqual([
     ['addProgram', ast, null],
     ['addProgram', ast, 'p'],
     ['addName', 'a', 'file', null, null],
     ['addName', 'a', 'plainDirectory', 'p', 'w.'],
-    ['addModule', 'a', ast, null],
-    ['addModule', 'a', ast, 'p'],
+    ['addModule', 'a', ast, null, false],
+    ['addModule', 'a', ast, 'p', false],
+    ['addModule', 'a', ast, null, true],
+    ['addModule', 'a', ast, null, false],
     ['fail', 'a', 'w.']
   ]);
 });
@@ -101,9 +105,9 @@ test('what is needed next is a record', () => {
   expect(loader._model_addProgram(new FabricInt(1n))).toStrictEqual(
     new FabricRecord([['name', str('a.b')], ['what', sym('kind')]]));
   expect(loaderOver().loader._model_addProgram(new FabricInt(1n))).toBeNull();
-  expect(loader['_model_get need']()).toStrictEqual(
+  expect(loader['_model_get needNext']()).toStrictEqual(
     new FabricRecord([['name', str('a.b')], ['what', sym('kind')]]));
-  expect(loaderOver().loader['_model_get need']()).toBeNull();
+  expect(loaderOver().loader['_model_get needNext']()).toBeNull();
 });
 
 test.each([

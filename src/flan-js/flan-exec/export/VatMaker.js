@@ -210,7 +210,7 @@ export class VatMaker {
           : loader.addLoneProgram(program, name);
       },
       fail:       loader.fail.bind(loader),
-      need:       loader.need
+      needNext:   loader.needNext
     });
   }
 

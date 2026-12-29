@@ -29,7 +29,7 @@ const program = ast("""
       give:   fn () => loader,
       isMine: fn (other) => other == loader,
       list:   fn () => [loader.class.name, loader.iota.sequence],
-      need:   fn () => loader.need,
+      need:   fn () => loader.needNext,
       raw:    fn (name) => (
         `${loader.exportsOf(name, allowPrivate: true)[@f].class.name}`)
     }
@@ -64,7 +64,7 @@ attempt("classes", fn () => [own[@raw]("a"), third[@raw]("a")])
 
 // What the vat needs is the same by each.
 loader.addModule("e", ast("import { f } from module:g; export const h = f", @module))
-attempt("need", fn () => [loader.need, own[@need](), third[@need]()])
+attempt("need", fn () => [loader.needNext, own[@need](), third[@need]()])
 attempt("give up", fn () => loader.fail("g", "never mind."))
 
 // While the vat waits on a call into another, code can be added to it, but

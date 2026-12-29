@@ -44,6 +44,65 @@ another: false
 --
 
 #
+# A module can be given as public, by `scope: @public`. Then it's as if what it's
+# directly in had exported it, for `exportsOf()` and for imports.
+#
+
+$ flan scope.flan
+shown: {x:1}
+hidden: Cannot import from `project:hidden`: the project file does not export the module `hidden`.
+same: Cannot import from `project:same`: the project file does not export the module `same`.
+uses shown: @void
+uses hidden: Cannot import from `project:hidden`: the project file does not export the module `hidden`; from here, use `module:hidden`.
+uses: {y:1}
+listed: @void
+listed: {x:1}
+bad: Unbound variable: `nope`.
+good: @void
+fails: Cannot import from `project:fails`: the project file does not export the module `fails`.
+whole: {name:"part",what:@kind}
+part: {name:"gone",what:@kind}
+gone: Cannot import from `module:gone` (`project:gone`): it is gone.
+part: {x:1}
+a.b in a private one: Cannot import from `project:a.b`: the project file does not export the module `a`.
+by way of module:: @void
+way: {y:1}
+c.d in a public one: {x:1}
+c.e: Cannot import from `project:c.e`: `project:c` does not export the module `e`.
+in a plain directory: Cannot import from `project:plain.f`: `project:plain` is not a module, so what is in it is private to the project.
+user: {name:"later",what:@kind}
+a name: Cannot import from `project:later`: the project file does not export the module `later`; from here, use `module:later`.
+user: {name:"later",what:@kind}
+the module: @void
+later: {x:1}
+no program: @void
+no program: Cannot import from `project:next`: there is no program yet, to export it.
+@public, on the way: {x:1}
+fails: Unbound variable: `nope`.
+@module, failed: {x:1}
+again: @void
+@module, again: {}
+@module, on the way: Cannot import from `project:m.n`: the project file does not export the module `m`.
+fails: Unbound variable: `nope`.
+@public, failed: Cannot import from `project:m.n`: the project file does not export the module `m`.
+again: @void
+@public, again: {}
+@module, on the way: Cannot import from `project:m.n`: the project file does not export the module `m`.
+fails: Unbound variable: `nope`.
+@module, failed: Cannot import from `project:m.n`: the project file does not export the module `m`.
+again: @void
+@module, again: Cannot import from `project:m`: the project file does not export the module `m`.
+@public, on the way: {x:1}
+fails: Unbound variable: `nope`.
+@public, failed: {x:1}
+again: @void
+@public, again: {}
+project: Keyword argument `scope` must be `@public` or `@module`; got `@project`.
+string: Keyword argument `scope` must be a `Symbol`; got a value of class `String`.
+z: @void
+--
+
+#
 # A module is evaluated when it's first asked for, unless the program needed it, and
 # after those which it imports from. None is evaluated twice.
 #
