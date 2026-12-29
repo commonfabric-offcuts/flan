@@ -1,0 +1,50 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form)
+
+// Prints what an attempt gives, or what is wrong.
+fn attempt(what, work) {
+  try {
+    stdout.printStr(`${what}: ${work()}\n`)
+  } catch (e) {
+    stdout.printStr(`${what}: ${e.problem.tag.string}: ${messageOf(e)}\n`)
+  }
+}
+
+// This vat makes another, and hands out its loader. After that, it waits on
+// nothing, so what it made can call it, to be ended.
+const maker = vats.make(ast("""
+  fn main(vats, ending, program) {
+    const vat = vats.make()
+
+    vat.loader.addModule("ending", ending)
+    vat.loader.addProgram(program)
+    vat.init(fn () { vat.end() })
+
+    return { loader: vat.loader, isEnded: fn () => vat.ended }
+  }
+""", @program))
+
+const made = maker.init(vats, ast("""
+  let doEnd = @none
+  export fn keep(theEnd) { doEnd = theEnd }
+  export fn end() { doEnd() }
+""", @module), ast("""
+  import { keep } from module:ending
+  fn main(end) { keep(end) }
+""", @program))
+
+const loader = made[@loader]
+
+loader.addModule("ends", ast("""
+  import { end } from module:ending
+  export const x = 1
+  end()
+""", @module))
+loader.addModule("uses", ast(
+  "import { x } from module:ends; export const y = x", @module))
+attempt("before", made[@isEnded])
+attempt("uses", fn () => loader.exportsOf("uses", allowPrivate: true))
+attempt("after", made[@isEnded])
+attempt("ends", fn () => loader.exportsOf("ends", allowPrivate: true))

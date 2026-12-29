@@ -1,10 +1,12 @@
 import {
-  FabricClass, FabricObject, FabricRecord, FabricString, FabricSymbol
+  FabricBoolean, FabricClass, FabricObject, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 
 /**
  * @typedef {{ name: string, what: 'kind'|'module' }} CodeNeed
@@ -34,33 +36,55 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  */
 
 /**
+ * @typedef {{
+ *   exportsOf: (
+ *     name: string, allowPrivate: boolean, callerIotas: IotaFactory
+ *   ) => BaseFabricValue,
+ *   loader: () => CodeLoader
+ * }} LoaderVat
+ * The host side of the vat which a loader is of. `exportsOf()` gives the record
+ * of what a module exports, as a value of the vat whose `iota`s `callerIotas`
+ * makes; and `loader()` gives what adds code, or throws if the vat has ended.
+ */
+
+/**
  * What adds code to a vat, as a value (see the manual's page on `vats`): its
  * program, and modules, each as an AST, a piece at a time. Each method gives
- * what is needed next. The vat's controller gets it from the `Vat`, by
- * `.loader`.
+ * what is needed next. And it gives what the modules export. The vat's
+ * controller gets it from the `Vat`, by `.loader`, and it crosses into any
+ * other vat, the one which it is of included, as another over the same host
+ * side.
  */
 export class FabricLoader extends FabricObject {
   /**
-   * @type {() => CodeLoader} Function which gets the host side of the loader,
-   * or throws if the vat has ended.
+   * @type {IotaFactory} The maker of the `iota`s of the vat holding this
+   * object, which tells that vat from the one that this is the loader of.
    */
-  #loaderOf;
+  #iotaFactory;
+
+  /** @type {LoaderVat} The host side of the vat. */
+  #vat;
 
   /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The object's `iota`, from the vat holding it.
-   * @param {() => CodeLoader} loaderOf Function which gets the host side of the
-   *   loader, or throws if the vat has ended.
+   * @param {IotaFactory} iotaFactory The maker of the `iota`s of the vat
+   *   holding this object.
+   * @param {LoaderVat} vat The host side of the vat which it is the loader of.
    */
-  constructor(iota, loaderOf) {
+  constructor(iota, iotaFactory, vat) {
     super(iota);
 
-    if (typeof loaderOf !== 'function') {
-      throw FlanArgError.mustBe('loaderOf', 'function');
+    if (typeof iotaFactory?.makeIota !== 'function') {
+      throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
+    } else if ((typeof vat?.exportsOf !== 'function')
+        || (typeof vat?.loader !== 'function')) {
+      throw FlanArgError.mustBe('vat', 'LoaderVat');
     }
 
-    this.#loaderOf = loaderOf;
+    this.#iotaFactory = iotaFactory;
+    this.#vat         = vat;
   }
 
   //
@@ -68,11 +92,19 @@ export class FabricLoader extends FabricObject {
   //
 
   /**
+   * @returns {LoaderVat} The host side of the vat which this is the loader of,
+   * which one made again in another vat is over too.
+   */
+  get vat() {
+    return this.#vat;
+  }
+
+  /**
    * @returns {?FabricRecord} The model method `get need`: what is needed next,
    * or `null` (`void`) for nothing.
    */
   ['_model_get need']() {
-    return FabricLoader.#recordOf(this.#loaderOf().need);
+    return FabricLoader.#recordOf(this.#vat.loader().need);
   }
 
   /**
@@ -88,7 +120,7 @@ export class FabricLoader extends FabricObject {
    *   nothing.
    */
   _model_addModule(name, module, keywords = null) {
-    return FabricLoader.#recordOf(this.#loaderOf().addModule(
+    return FabricLoader.#recordOf(this.#vat.loader().addModule(
       FabricLoader.#stringArg('addModule', 1, name), module,
       FabricLoader.#stringOption('path', keywords)));
   }
@@ -106,7 +138,7 @@ export class FabricLoader extends FabricObject {
    *   nothing.
    */
   _model_addName(name, kind, keywords = null) {
-    return FabricLoader.#recordOf(this.#loaderOf().addName(
+    return FabricLoader.#recordOf(this.#vat.loader().addName(
       FabricLoader.#stringArg('addName', 1, name),
       FabricLoader.#kindArg('addName', 2, kind),
       FabricLoader.#stringOption('path', keywords),
@@ -124,8 +156,35 @@ export class FabricLoader extends FabricObject {
    *   nothing.
    */
   _model_addProgram(program, keywords = null) {
-    return FabricLoader.#recordOf(this.#loaderOf().addProgram(
+    return FabricLoader.#recordOf(this.#vat.loader().addProgram(
       program, FabricLoader.#stringOption('path', keywords)));
+  }
+
+  /**
+   * Applies the model method `exportsOf`: gets what a module exports.
+   *
+   * @param {BaseFabricValue} name The module's whole name, a `string` value.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments, or `null` (the default) for none: `allowPrivate`, a `boolean`,
+   *   whether the module may be private.
+   * @returns {BaseFabricValue} The record of its exports.
+   */
+  _model_exportsOf(name, keywords = null) {
+    // As for the other methods, once the vat has ended, that is the error,
+    // whatever the arguments are.
+    this.#vat.loader();
+
+    const key          = 'allowPrivate';
+    const allowPrivate = keywords?.get(key) ?? FabricBoolean.FALSE;
+    const whole        = FabricLoader.#stringArg('exportsOf', 1, name);
+
+    if (!(allowPrivate instanceof FabricBoolean)) {
+      throw FlanRuntimeError.optionClass(
+        key, ['Boolean'], allowPrivate.className, 'keyword');
+    }
+
+    return this.#vat.exportsOf(
+      whole, (allowPrivate === FabricBoolean.TRUE), this.#iotaFactory);
   }
 
   /**
@@ -139,7 +198,7 @@ export class FabricLoader extends FabricObject {
    * @returns {null} Never returns.
    */
   _model_fail(name, why) {
-    this.#loaderOf().fail(
+    this.#vat.loader().fail(
       FabricLoader.#stringArg('fail', 1, name),
       FabricLoader.#filled(FabricLoader.#stringArg('fail', 2, why), () =>
         FlanRuntimeError.methodArgValue('fail', 2, ...FabricLoader.#EMPTY)));
@@ -265,6 +324,7 @@ export class FabricLoader extends FabricObject {
     this._prot_keywordArgs('addModule', ['path']);
     this._prot_keywordArgs('addName', ['path', 'why']);
     this._prot_keywordArgs('addProgram', ['path']);
+    this._prot_keywordArgs('exportsOf', ['allowPrivate']);
     Object.freeze(this);
   }
 }

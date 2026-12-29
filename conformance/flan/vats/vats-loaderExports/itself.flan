@@ -1,0 +1,30 @@
+import { flanCode } from core:dataFormats
+
+// The program is given its vat's loader, and adds modules to itself as it runs.
+const program = """
+  import { flanCode } from core:dataFormats
+
+  fn main(loader) => fn (name, text) {
+    const ?need = loader.addModule(name, flanCode.parse(text, form: @module))
+
+    return need? ? need : loader.exportsOf(name, allowPrivate: true)
+  }
+"""
+
+const vat  = vats.make(flanCode.parse(program))
+const load = vat.init(vat.loader)
+
+const shapes = load("shapes", """
+  export class Square { const side; constructor(side) {}; public area() => side * side }
+  export fn square(side) => new Square(side)
+""")
+
+stdout.printStr(`${shapes[@square](7).area()}\n`)
+
+const sums = load("sums", """
+  import { square } from module:shapes
+  export fn total(a, b) => square(a).area() + square(b).area()
+""")
+
+stdout.printStr(`${sums[@total](3, 4)}\n`)
+stdout.printStr(`${load("more.sums", "export const x = 1")}\n`)

@@ -123,6 +123,16 @@ pub(crate) enum NeedKind {
     Module,
 }
 
+impl NeedKind {
+    /// Returns its name, as a program sees it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Kind => "kind",
+            Self::Module => "module",
+        }
+    }
+}
+
 /// What there is of a name.
 #[derive(Clone)]
 pub(crate) struct NameKind {
@@ -141,6 +151,9 @@ pub(crate) struct NameKind {
 enum FindFor {
     /// To import from the module of the name, or to export that.
     Import,
+    /// Only to see what's there, so that a module which would have to be read is needed,
+    /// whether or not it was given.
+    Look,
     /// Only for a better message, so that no module is read for it.
     Hint,
     /// To add the module, which can be private.
@@ -200,8 +213,10 @@ pub(crate) struct ProgramToLoad<'a> {
 /// The modules of a program, or of a vat, whose loading may still be under way.
 #[derive(Default)]
 pub(crate) struct ProgramModules {
-    /// The modules which are loaded, in that order, until they are evaluated.
-    modules: Vec<LoadedModule>,
+    /// The modules which are loaded, by whole name, until they are evaluated.
+    unevaluated: HashMap<String, LoadedModule>,
+    /// The whole names of those of a program, in the order in which they're loaded.
+    order: Vec<String>,
     /// The whole names of the modules which are loaded, evaluated or not.
     done: HashSet<String>,
     /// What a program which is loaded imports from modules, if that was to be checked.
@@ -223,6 +238,8 @@ pub(crate) struct ProgramModules {
     /// The whole names of the modules which were read, or whose AST was taken, in what is
     /// being loaded.
     fresh_read: HashSet<String>,
+    /// The whole names whose path in `found` came with a module, in what is being loaded.
+    fresh_paths: HashSet<String>,
     /// What is being loaded, the program first, each of which imports from the next.
     under_way: Vec<Loading>,
     /// Where each module is in `under_way`, by whole name.
@@ -236,6 +253,10 @@ pub(crate) struct ProgramModules {
     /// The names of the modules which each module read so far exports, by its whole
     /// name, whether or not it is loaded, and those of the program, by an empty one.
     module_exports: HashMap<String, Rc<HashSet<FlanStringAtom>>>,
+    /// The names of the modules which each module exports that was only on the way to
+    /// another, in an addition which is done, by its whole name. If it's given again,
+    /// those stay.
+    settled_exports: HashMap<String, Rc<HashSet<FlanStringAtom>>>,
     /// The modules which are read, and for which it's yet to be checked that there is
     /// each module which they export, by whole name.
     parsed: HashMap<String, ParsedModule>,
@@ -276,38 +297,46 @@ impl ProgramModules {
     }
 
     /// Gives the modules of a program, in the order in which they are to be evaluated.
-    pub(crate) fn into_modules(self) -> Vec<LoadedModule> {
-        self.modules
+    pub(crate) fn into_modules(mut self) -> Vec<LoadedModule> {
+        let order = std::mem::take(&mut self.order).into_iter();
+        order.map(|name| self.take_module(&name)).collect()
     }
 
-    /// Takes out the modules with the names, and those which they import from, that
-    /// aren't evaluated yet, in the order in which they are to be: each after what it
-    /// imports from.
-    pub(crate) fn take_modules(&mut self, names: &[String]) -> Vec<LoadedModule> {
-        let mut result = Vec::new();
-        let mut places: HashMap<String, usize> = HashMap::new();
-        let mut modules: Vec<Option<LoadedModule>> = self.modules.drain(..).map(Some).collect();
-        for (at, module) in modules.iter().enumerate() {
-            places.insert(module.as_ref().expect("just put there").name.clone(), at);
+    /// Gets what a module which is loaded, and not evaluated, imports from: the whole
+    /// names of the modules, in order.
+    pub(crate) fn uses_of(&self, name: &str) -> &[String] {
+        let module = self.unevaluated.get(name);
+        module.map_or(&[], |module| &module.imports.uses)
+    }
+
+    /// Takes a module out, to evaluate it.
+    pub(crate) fn take_module(&mut self, name: &str) -> LoadedModule {
+        let module = self.unevaluated.remove(name);
+        module.expect("it's loaded, and not evaluated")
+    }
+
+    /// Returns whether a module is loaded, evaluated or not.
+    pub(crate) fn has_module(&self, name: &str) -> bool {
+        self.done.contains(name)
+    }
+
+    /// Lets go of the AST of each module which was only on the way to another. An AST
+    /// takes much memory, and may never be needed. If the module is to be loaded after all,
+    /// it's asked for again.
+    pub(crate) fn drop_unloaded(&mut self) {
+        for (name, _) in self.waiting.drain() {
+            let exports = self.module_exports[&name].clone();
+            self.settled_exports.insert(name, exports);
         }
-        // This is not recursion, so that a long chain of modules needs no more stack than
-        // a short one. Each is seen first to put what it imports from before it.
-        let mut stack: Vec<(usize, bool)> = Vec::new();
-        let push = |names: &[String], stack: &mut Vec<(usize, bool)>| {
-            let at = names.iter().rev().filter_map(|name| places.get(name));
-            stack.extend(at.map(|&at| (at, false)));
-        };
-        push(names, &mut stack);
-        while let Some((at, is_ready)) = stack.pop() {
-            if is_ready {
-                result.extend(modules[at].take());
-            } else if let Some(module) = &modules[at] {
-                stack.push((at, true));
-                push(&module.imports.uses, &mut stack);
-            }
-        }
-        self.modules = modules.into_iter().flatten().collect();
-        result
+    }
+
+    /// Returns whether a module exports the same modules as before, if it was given before,
+    /// only on the way to another. What is loaded relies on those.
+    pub(crate) fn has_same_exports(&self, name: &str, program: &CoreProgram) -> bool {
+        self.settled_exports.get(name).is_none_or(|before| {
+            let names = program.module_exports.iter().map(|export| &export.name);
+            names.collect::<HashSet<_>>() == before.iter().collect()
+        })
     }
 
     /// Gets what is needed next, if anything is.
@@ -342,8 +371,12 @@ impl ProgramModules {
         }
         let is_there = match what {
             NeedKind::Kind => self.found.contains_key(name),
+            // One which was only on the way to another, in an earlier addition, can be
+            // added now.
             NeedKind::Module => {
-                self.given.contains_key(name) || self.module_exports.contains_key(name)
+                self.given.contains_key(name)
+                    || self.done.contains(name)
+                    || (self.module_exports.contains_key(name) && self.fresh_read.contains(name))
             }
         };
         if is_there && !name.is_empty() {
@@ -399,6 +432,14 @@ impl ProgramModules {
                 self.found.remove(name);
             }
         }
+        for name in &self.fresh_paths {
+            // Another can be given in its place, from elsewhere.
+            if !self.done.contains(name)
+                && let Some(found) = self.found.get_mut(name)
+            {
+                Rc::make_mut(found).path = None;
+            }
+        }
         self.end_loading();
     }
 
@@ -410,6 +451,7 @@ impl ProgramModules {
         self.given.clear();
         self.to_load.clear();
         self.fresh_found.clear();
+        self.fresh_paths.clear();
         self.fresh_read.clear();
         self.under_way.clear();
         self.places.clear();
@@ -861,6 +903,7 @@ impl ModuleLoader<'_> {
         if let Some(found) = loaded.found.get_mut(name) {
             if found.path.is_none() {
                 Rc::make_mut(found).path = path;
+                loaded.fresh_paths.insert(name.to_string());
             }
         } else {
             let kind = NameKind {
@@ -870,6 +913,7 @@ impl ModuleLoader<'_> {
                 why_not: None,
             };
             loaded.set_found(name, kind);
+            loaded.fresh_paths.insert(name.to_string());
         }
         loaded.given.insert(name.to_string(), module);
         if !is_needed {
@@ -898,6 +942,41 @@ impl ModuleLoader<'_> {
             }
         }
         self.go_on(program, loaded)
+    }
+
+    /// Checks that there is a module which is loaded, by a name which can be used from
+    /// outside the program: a public one, or if that doesn't matter, any. Gives what there
+    /// would have to be first, if anything. This begins nothing. If there can be no such
+    /// module, or it's private, that is the error of an import from `project:` and the
+    /// name.
+    pub(crate) fn need_for_exports(
+        &mut self,
+        name: &str,
+        allows_private: bool,
+        loaded: &mut ProgramModules,
+    ) -> Result<Option<ModuleNeed>, EvalError> {
+        let source = path_of(name);
+        let error_of = |why: FlanStringAtom| cannot_import(&source, Some(name), None, why);
+        if !is_import_source(&source) {
+            return Err(error_of("that is not the name of a module.".into()));
+        }
+        let found = if allows_private {
+            self.find_module(name, Some(""), FindFor::Add, loaded)
+        } else {
+            self.find_module(name, None, FindFor::Look, loaded)
+        };
+        match found {
+            Ok(()) if loaded.has_module(name) => Ok(None),
+            Ok(()) => Ok(Some(ModuleNeed {
+                name: name.to_string(),
+                what: NeedKind::Module,
+            })),
+            Err(NameProblem::Stopped(Stop::Needed(need))) => Ok(Some(need)),
+            Err(NameProblem::Stopped(Stop::Error(error))) => Err(error),
+            Err(NameProblem::Unusable(why) | NameProblem::Fileless(why)) => Err(error_of(why)),
+            Err(NameProblem::Private(why)) => Err(error_of(format!("{why}.").into())),
+            Err(_) => unreachable!("that's only while something is being loaded"),
+        }
     }
 
     /// Goes on with the loading, up to the next thing which it needs, or to its end.
@@ -1017,12 +1096,18 @@ impl ModuleLoader<'_> {
         loaded: &mut ProgramModules,
         error_of: impl FnOnce(FlanStringAtom) -> EvalError,
     ) -> Result<bool, Stop> {
+        if !(loaded.waiting.contains_key(name) || loaded.parsed.contains_key(name)) {
+            // If it was read, it was only on the way to another, in an earlier addition.
+            loaded.exports.remove(name);
+            loaded.module_exports.remove(name);
+        }
         if let Err(problem) = self.read_module(name, loaded) {
             self.note_name_problem(name, problem, loaded, error_of)?;
             return Ok(false);
         }
         let Some(module) = loaded.waiting.remove(name) else {
-            // What it exports is known, but its AST is gone. So it's to be given again.
+            // What it exports is known, but its AST is gone. So it's to be given again. No
+            // order of calls is known which comes to this.
             loaded.exports.remove(name);
             loaded.module_exports.remove(name);
             return Err(needed(name, NeedKind::Module));
@@ -1303,11 +1388,18 @@ impl ModuleLoader<'_> {
                         owner.as_deref().unwrap_or("the project")
                     )));
                 }
-                if find_for == FindFor::Hint && !loaded.module_exports.contains_key(outer) {
-                    return Err(NameProblem::Noted);
+                if !loaded.settled_exports.contains_key(outer) {
+                    if find_for == FindFor::Hint && !loaded.module_exports.contains_key(outer) {
+                        return Err(NameProblem::Noted);
+                    }
+                    if find_for == FindFor::Look && !loaded.module_exports.contains_key(outer) {
+                        return Err(needed(outer, NeedKind::Module).into());
+                    }
+                    self.read_module(outer, loaded)?;
                 }
-                self.read_module(outer, loaded)?;
-                if !loaded.module_exports[outer].contains(&FlanStringAtom::from(part)) {
+                let settled = loaded.settled_exports.get(outer);
+                let exports = settled.unwrap_or_else(|| &loaded.module_exports[outer]);
+                if !exports.contains(&FlanStringAtom::from(part)) {
                     return Err(NameProblem::Private(format!(
                         "{} does not export the module `{part}`",
                         owner.as_deref().unwrap_or("the project file")
@@ -1509,13 +1601,15 @@ impl ModuleLoader<'_> {
             .texts
             .name_to_run(&mut program, &path_of(&name), &source_entry);
         loaded.done.insert(name.clone());
-        loaded.modules.push(LoadedModule {
-            name,
+        loaded.order.push(name.clone());
+        let module = LoadedModule {
+            name: name.clone(),
             program,
             top_block_depth,
             source_entry,
             imports,
-        });
+        };
+        loaded.unevaluated.insert(name, module);
         Ok(())
     }
 

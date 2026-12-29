@@ -43,6 +43,7 @@ module again: core.problem.ModuleNotAddable@1: Cannot add `a`: there is one alre
 program again: core.problem.ProgramAlreadyAdded@1: Cannot add a program to a vat which has one.
 init: 42
 ended: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+need, ended: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
 result in module: core.problem.ArgNotWellFormed@1: Argument 2 of `.addModule()` must be a `Program`: At the root: A module has no result at its top level.
 nothing needed: core.problem.ModuleNotAddable@1: Cannot add `a`: nothing needs it.
 --
@@ -115,13 +116,17 @@ program: {name:"d.x",what:@kind}
 d.x: {name:"d",what:@module}
 d with x: {name:"d.x",what:@module}
 d.x: @void
-uses d: {name:"d.x",what:@kind}
+uses d: {name:"d",what:@module}
+d: {name:"d.x",what:@kind}
 no d.x: Cannot import from `this:x` (`project:d.x`): it is gone.
-goes by way of d: {name:"d",what:@module}
-d as it was: @void
-uses d again: {name:"d.x",what:@kind}
-d again: Cannot add `d`: there is one already.
+goes by way of d: @void
+uses d again: {name:"d",what:@module}
+d again: {name:"d.x",what:@kind}
 below f: Cannot add `f.g`: `project:f` is the file `src/f.flan`, with no modules in it.
+bad g: Unbound variable: `nope`.
+next g: Cannot export the module `project:g.b`: `project:g` is the file `src/new.flan`, with no modules in it.
+bad d.e: Unbound variable: `nope`.
+next d.e: Cannot export the module `project:d.e.b`: `project:d.e` is the file `src/new.flan`, with no modules in it.
 nothing yet: @void
 module: {name:"d",what:@kind}
 needed: {name:"d",what:@kind}

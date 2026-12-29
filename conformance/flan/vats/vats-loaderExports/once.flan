@@ -1,0 +1,30 @@
+import { flanCode } from core:dataFormats
+
+fn parsed(text) => flanCode.parse(text, form: @module)
+
+// Each module has its place among the `iota`s of the vat.
+const vat    = vats.make()
+const loader = vat.loader
+
+loader.addProgram(flanCode.parse("""
+  import { at } from module:shared
+  fn main() => [at, intrinsics.iota().sequence]
+"""))
+loader.addName("shared", @file)
+loader.addModule("shared", parsed("export const at = intrinsics.iota().sequence"))
+stdout.printStr(`${vat.init()}\n`)
+
+fn add(name) {
+  loader.addModule(name, parsed("""
+    import { at: shared } from module:shared
+    import { at: other } from module:other
+    export const at = [shared, other, intrinsics.iota().sequence]
+  """))
+}
+
+loader.addModule("other", parsed("export const at = intrinsics.iota().sequence"))
+add("a")
+add("b")
+["b", "a", "b"].forEach(fn (-, name) {
+  stdout.printStr(`${name}: ${loader.exportsOf(name, allowPrivate: true)}\n`)
+})

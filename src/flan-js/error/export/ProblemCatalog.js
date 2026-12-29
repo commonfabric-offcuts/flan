@@ -527,7 +527,7 @@ export class ProblemCatalog {
 
       // What a vat's program, or whatever else needs it, does not have yet.
       // With no name, it is the program.
-      ['CodeNeeded', 'name?:string',
+      ['CodeNeeded', 'name?:string what?:symbol',
         (f) => (f.name === null)
           ? 'The vat has no program yet.'
           : `The vat still needs \`${text(f.name)}\`.`],
@@ -727,6 +727,10 @@ export class ProblemCatalog {
 
       ['ModuleNotAddable', 'name:string why:string+',
         (f) => `Cannot add \`${text(f.name)}\`: ${shown(f.why)}`],
+
+      ['ModuleNotReady', 'name:string',
+        (f) => `The module \`${text(f.name)}\` is not ready: its evaluation has`
+          + ' failed, or is not finished.'],
 
       ['MutableGuard', 'reference:string span?:span',
         (f) => `Cannot use \`${shown(f.reference)}\` as a guard: it is a`
@@ -1122,6 +1126,9 @@ export class ProblemCatalog {
 
       ['VatNotEnded', '',
         () => 'Cannot reap a vat which has not ended.'],
+
+      ['VatNotInitialized', '',
+        () => 'The vat has not been initialized.'],
 
       ['VoidResult', '',
         () => 'Cannot return `void` from this function.'],

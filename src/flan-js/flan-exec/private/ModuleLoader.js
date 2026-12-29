@@ -5,6 +5,8 @@ import {
 } from '@this/flan-ast';
 import { MessageText } from '@this/text-syntax';
 
+import { ErrorValues } from '#p/ErrorValues';
+import { Frames } from '#p/Frames';
 import { IotaPlan } from '#p/IotaPlan';
 import { ModulePrograms } from '#p/ModulePrograms';
 import { Translator } from '#p/Translator';
@@ -163,6 +165,15 @@ export class ModuleLoader {
    */
   #records = new Map();
 
+  /** @type {Set<string>} The whole names of the modules being evaluated. */
+  #evaluating = new Set();
+
+  /**
+   * @type {Set<string>} The whole names of the modules whose evaluation failed.
+   * There is never anything to be had of those.
+   */
+  #failed = new Set();
+
   /** @type {Map<string, NameKind>} What each name asked for so far is. */
   #found = new Map();
 
@@ -196,6 +207,19 @@ export class ModuleLoader {
    * were read, or whose AST was taken, in this addition.
    */
   #freshRead = new Set();
+
+  /**
+   * @type {Map<string, ReadonlySet<string>>} The names of the modules which
+   * each module exports that was only on the way to another, in an addition
+   * which is done, by its whole name. If it is given again, those stay.
+   */
+  #settledExports = new Map();
+
+  /**
+   * @type {Set<string>} The whole names whose path in {@link #found} came with
+   * a module, in this addition.
+   */
+  #freshPaths = new Set();
 
   /**
    * @type {Set<string>} The whole names of the modules which are exported and
@@ -309,6 +333,10 @@ export class ModuleLoader {
       this.#found.set(name, Object.freeze({ ...found, path }));
     }
 
+    if ((found?.path ?? null) === null) {
+      this.#freshPaths.add(name);
+    }
+
     if ((need !== null) && (need.what === 'module')) {
       this.#goOn({ program });
       return;
@@ -382,9 +410,12 @@ export class ModuleLoader {
       return;
     }
 
+    // One which was only on the way to another, in an earlier addition, can be
+    // added now.
     const isThere = (what === 'kind')
       ? this.#found.has(name)
-      : (this.#given.has(name) || this.#read.has(name));
+      : (this.#given.has(name) || this.#modules.has(name)
+        || (this.#read.has(name) && this.#freshRead.has(name)));
     let   why     = null;
 
     // The program is what has an empty name here.
@@ -420,6 +451,103 @@ export class ModuleLoader {
 
     return /** @type {PreparedExpression} */ (main.prepared).evaluateElseNull(
       this.#environmentOf(main, env));
+  }
+
+  /**
+   * Checks that a module exports the same modules as before, if it was given
+   * before, only on the way to another. What is loaded relies on those.
+   *
+   * @param {string} name The module's whole name.
+   * @param {Program} program The module, as it is given now.
+   * @throws {FlanRuntimeError} Thrown if it does not.
+   */
+  checkSameExports(name, program) {
+    const before = this.#settledExports.get(name) ?? null;
+
+    if (before === null) {
+      return;
+    }
+
+    const { moduleExports } = ModuleLoader.#readModuleOf(program);
+
+    if ((moduleExports.size !== before.size)
+        || [...moduleExports].some((part) => !before.has(part))) {
+      throw FlanRuntimeError.moduleNotAddable(name,
+        'it does not export the same modules as before.');
+    }
+  }
+
+  /**
+   * Checks that there is a module which is loaded, by a name which can be used
+   * from outside the program: a public one, or if that does not matter, any.
+   * This begins no addition.
+   *
+   * @param {string} name The module's whole name.
+   * @param {boolean} allowPrivate Whether it may be private.
+   * @returns {?ModuleNeed} What there would have to be first, or `null` for
+   *   nothing.
+   * @throws {FlanRuntimeError} Thrown if there can be no such module, or it is
+   *   private: the error of an import from `project:` and the name, which is
+   *   not located.
+   */
+  needForExports(name, allowPrivate) {
+    const path   = ModuleLoader.pathOf(name);
+    const result = Import.isSource(path)
+      ? this.#findElseNull(name, allowPrivate ? '' : null,
+        allowPrivate ? 'add' : 'look').next()
+      : { done: true, value: { why: 'that is not the name of a module.' } };
+
+    if (!result.done) {
+      return /** @type {ModuleNeed} */ (result.value);
+    }
+
+    const { why, isPrivate } = /** @type {*} */ (result.value);
+
+    if (why !== undefined) {
+      throw FlanRuntimeError.importNoModule(
+        path, name, isPrivate ? `${why}.` : why);
+    }
+
+    return this.#modules.has(name) ? null : { name, what: 'module' };
+  }
+
+  /**
+   * Checks that a module which is loaded can be evaluated, if it is not yet:
+   * that neither it nor any which it needs has failed, or is being evaluated.
+   *
+   * @param {string} name Its whole name.
+   * @throws {FlanRuntimeError} Thrown if it can't.
+   */
+  checkCanEvaluate(name) {
+    const names = new Set([name]);
+
+    // More are added meanwhile.
+    for (const at of names) {
+      if (!this.#records.has(at)) {
+        this.#checkReady(at);
+
+        const { uses } = /** @type {LoadedModule} */ (this.#modules.get(at));
+
+        for (const used of uses) {
+          names.add(used);
+        }
+      }
+    }
+  }
+
+  /**
+   * Gets what a module exports, evaluating it first if it is not yet, and
+   * whatever that needs. It must be loaded.
+   *
+   * @param {string} name Its whole name.
+   * @returns {FabricRecord} The record of its exports, the same one each time.
+   * @throws {FlanRuntimeError} Thrown if the evaluation of a module fails, or
+   *   failed before, or is under way.
+   */
+  exportsOf(name) {
+    this.#evaluateModules([name]);
+
+    return /** @type {FabricRecord} */ (this.#records.get(name));
   }
 
   /**
@@ -518,17 +646,50 @@ export class ModuleLoader {
       }
     }
 
+    for (const name of this.#freshPaths) {
+      const found = this.#found.get(name);
+
+      if ((found !== undefined) && !this.#modules.has(name)) {
+        // Another can be given in its place, from elsewhere.
+        this.#found.set(name, Object.freeze({ ...found, path: null }));
+      }
+    }
+
     this.#endAddition();
+  }
+
+  /**
+   * Checks that a module's evaluation has not failed, and is not under way.
+   *
+   * @param {string} name The module's whole name.
+   * @throws {FlanRuntimeError} Thrown if it has, or is.
+   */
+  #checkReady(name) {
+    if (this.#failed.has(name) || this.#evaluating.has(name)) {
+      throw FlanRuntimeError.ofProblem('ModuleNotReady', { name });
+    }
   }
 
   /** Ends the addition under way, all of which is finished or dropped. */
   #endAddition() {
+    // An AST takes much memory, and may never be needed. If the module is to be
+    // loaded after all, it is asked for again.
+    for (const name of this.#freshRead) {
+      const module = this.#read.get(name) ?? null;
+
+      if ((module !== null) && (module.program !== null)) {
+        this.#settledExports.set(name, module.moduleExports);
+        this.#read.set(name, Object.freeze({ ...module, program: null }));
+      }
+    }
+
     this.#steps           = null;
     this.#need            = null;
     this.#isAddingProgram = false;
     this.#toLoad.length   = 0;
     this.#given.clear();
     this.#freshFound.clear();
+    this.#freshPaths.clear();
     this.#freshRead.clear();
   }
 
@@ -565,7 +726,8 @@ export class ModuleLoader {
 
       if (level.at === level.names.length) {
         underWay.pop();
-        // The one which imports from these is next, if one does.
+        // The one which imports from these is next, if one does. Nothing has
+        // had it evaluated meanwhile, as it was not to be had without these.
         const outer = underWay.at(-1);
 
         if (outer !== undefined) {
@@ -573,8 +735,11 @@ export class ModuleLoader {
           outer.at++;
         }
       } else if (this.#records.has(level.names[level.at])) {
+        // What was evaluated since may have had this evaluated, too.
         level.at++;
       } else {
+        this.#checkReady(level.names[level.at]);
+
         const { uses } = /** @type {LoadedModule} */ (
           this.#modules.get(level.names[level.at]));
 
@@ -587,15 +752,35 @@ export class ModuleLoader {
    * Evaluates a module, those which it imports from being evaluated.
    *
    * @param {string} name Its whole name.
+   * @throws {*} Thrown if it fails, as an error of the vat's, whose stack has
+   *   nothing of what had the module evaluated.
    */
   #evaluateModule(name) {
-    const module = /** @type {LoadedModule} */ (this.#modules.get(name));
-    const record = /** @type {PreparedExpression} */ (module.prepared).evaluate(
-      this.#environmentOf(module, this.#vat.globalEnvironment));
+    const module   = /** @type {LoadedModule} */ (this.#modules.get(name));
+    const env      = this.#vat.globalEnvironment;
+    const state    = Frames.state;
+    const top      = state.top;
+    const callSite = state.callSite;
 
-    this.#records.set(name, /** @type {FabricRecord} */ (record));
     // Nothing needs its code again.
     this.#modules.set(name, ModuleLoader.#EVALUATED);
+    this.#evaluating.add(name);
+    state.top      = null;
+    state.callSite = null;
+
+    try {
+      this.#records.set(name, /** @type {FabricRecord} */ (
+        /** @type {PreparedExpression} */ (module.prepared).evaluate(
+          this.#environmentOf(module, env))));
+    } catch (e) {
+      this.#failed.add(name);
+      // It may have left no function, which would have taken its stack.
+      throw ErrorValues.carrierOf(e, env.iotaFactory);
+    } finally {
+      this.#evaluating.delete(name);
+      state.top      = top;
+      state.callSite = callSite;
+    }
   }
 
   /**
@@ -969,10 +1154,11 @@ export class ModuleLoader {
    * @param {?string} base The name of the directory which it begins from, `''`
    *   for the project's own, or `null` for a public name, which begins from
    *   what the project exports.
-   * @param {'import'|'hint'|'add'} [findFor] What this is for: to import from
-   *   the module or to export it (the default); only for a better message, in
-   *   which case no module is read for it; or to add the module, in which case
-   *   everything can be named.
+   * @param {'import'|'hint'|'look'|'add'} [findFor] What this is for: to import
+   *   from the module or to export it (the default); only for a better message,
+   *   in which case no module is read for it; only to look, in which case one
+   *   which would have to be read is needed, whether or not it was given; or to
+   *   add the module, in which case everything can be named.
    * @yields {ModuleNeed} What it needs.
    * @returns {Steps<?NameFound>} The steps, which give what there is, or `null`
    *   if that can't be told: because of a problem which is reported, or because
@@ -1044,17 +1230,29 @@ export class ModuleLoader {
           };
         }
 
-        const module = (findFor === 'hint')
-          ? (this.#read.get(outer) ?? null)
-          : yield* this.#readElseNull(outer);
+        let exports = this.#settledExports.get(outer) ?? null;
 
-        if (module === null) {
-          return null;
-        } else if ('why' in module) {
-          return {
-            why: module.why, onReport: () => this.#setRead(outer, null)
-          };
-        } else if (!module.moduleExports.has(part)) {
+        if (exports === null) {
+          if ((findFor === 'look') && !this.#read.has(outer)) {
+            yield { name: outer, what: 'module' };
+          }
+
+          const module = ((findFor === 'hint') || (findFor === 'look'))
+            ? (this.#read.get(outer) ?? null)
+            : yield* this.#readElseNull(outer);
+
+          if (module === null) {
+            return null;
+          } else if ('why' in module) {
+            return {
+              why: module.why, onReport: () => this.#setRead(outer, null)
+            };
+          }
+
+          exports = module.moduleExports;
+        }
+
+        if (!exports.has(part)) {
           return {
             why: `${owner ?? 'the project file'} does not export the module `
               + `\`${part}\``,
@@ -1190,6 +1388,11 @@ export class ModuleLoader {
    *   it cannot be read or parsed, which is then reported.
    */
   *#openElseNull(name, errorOf) {
+    if (this.#read.get(name)?.program === null) {
+      // It was only on the way to another, in an earlier addition.
+      this.#read.delete(name);
+    }
+
     const module = yield* this.#readElseNull(name);
 
     if (module === null) {

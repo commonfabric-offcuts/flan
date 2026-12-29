@@ -87,6 +87,43 @@ describe('the loading of modules', () => {
     `)).toStrictEqual([1, 2, 2, 1]);
   });
 
+  testInNode('holds none of a module once an addition to a vat is done', () => {
+    const [none, ofPlain, ofBoth, afterInit] = countsOf(`
+      const iotas   = new IotaFactory();
+      const loaded  = { need: null };
+      const add     = (program, modules) => {
+        const handle = VatMaker.STANDARD.make(null, iotas);
+        const loader = handle.loader();
+        loader.addProgram(FlanParser.parseProgram(program), null);
+        for (const [name, kind, text] of modules) {
+          loader.addName(name, kind, null, null);
+        }
+        for (const [name, kind, text] of modules) {
+          loader.addModule(name, FlanParser.parseModule(text), null);
+        }
+        return handle;
+      };
+      count();
+      const plain = add('=> 1', []);
+      count();
+      // The first of these is only on the way to the second.
+      const other = add('export module a; import { x } from project:a.b; => x', [
+        ['a', 'directory', 'export module b; export const y = 1'],
+        ['a.b', 'file', 'export const x = 1']
+      ]);
+      count();
+      plain.init([], null, iotas);
+      other.init([], null, iotas);
+      count();
+    `);
+
+    expect(none).toBe(0);
+    // Each has what there is of its program, until it is initialized.
+    expect(ofPlain).toBeGreaterThan(0);
+    expect(ofBoth).toBe(2 * ofPlain);
+    expect(afterInit).toBe(0);
+  });
+
   testInNode('holds nothing of the code of a vat which is evaluated', () => {
     const [before, loadedCount, after, asts] = countsOf(`
       const iotas  = new IotaFactory();

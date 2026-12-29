@@ -240,6 +240,43 @@ errors are those of the call which adds the code, for its caller to catch, and t
 vat lives on: the code can be given again. The modules are evaluated by
 `vat.init(...)`, before the program, in the vat. They are granted nothing.
 
+### Adding code to a running vat
+
+A module can be added after the vat is initialized too. The loader's
+[`.exportsOf()`](../../src/flan-system/skeletons/core/base/Loader.flan#exportsof)
+then gives what it exports, evaluating the module first if that isn't done. The
+loader can also be passed to another vat, or to the vat which it's for. So a
+program which is given its own vat's loader can take in code as it runs:
+
+```console
+$ flan
+> const program = dataFormats.flanCode.parse("""
+|   import { flanCode } from core:dataFormats
+|
+|   fn main(loader) => fn (name, text) {
+|     loader.addModule(name, flanCode.parse(text, form: @module))
+|     return loader.exportsOf(name, allowPrivate: true)[@run]()
+|   }
+| """)
+> const vat = vats.make(program)
+> const runModule = vat.init(vat.loader)
+> runModule("hello", "export fn run() => `Hello!`")
+"Hello!"
+> runModule("twice", """
+|   import { run: hello } from module:hello
+|   export fn run() => [hello(), hello()]
+| """)
+[
+  "Hello!",
+  "Hello!"
+]
+```
+
+In the vat itself, what a module exports is the vat's own, so its program can call
+it as it does its own functions, and give it what it was granted. For any other
+vat, `.exportsOf()` is a call into the vat. A module which nothing exports is
+private, and the option `allowPrivate` says that it's meant.
+
 ## What crosses
 
 Values cross between vats in both directions: a vat's grant, the arguments of
@@ -268,7 +305,9 @@ for it there is the receiving vat's own:
   it never becomes the vat's own full one, nor does a full one become the vat's
   own limited one; a
   terminal object is another reaching the same terminal; and a `debugger`'s
-  `format` is the `format` of its `debugger` made again. An output stream made
+  `format` is the `format` of its `debugger` made again. A vat's
+  [`Loader`](../../src/flan-system/skeletons/core/base/Loader.flan) is another for
+  that same vat, whichever vat it is in. An output stream made
   again writes through the same output in order with the original, with the same
   `.isTerminal` and `.columns` getters. An input stream made again (a plain
   `InputStream`; a

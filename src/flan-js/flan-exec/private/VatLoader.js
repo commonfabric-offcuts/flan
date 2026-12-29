@@ -2,7 +2,6 @@ import { FlanAstError, FlanRuntimeError } from '@this/error';
 import { FlanAst, FreeVariables, Project, VarRef } from '@this/flan-ast';
 import { VatMains } from '@this/flan-parse';
 
-import { ErrorValues } from '#p/ErrorValues';
 import { IotaPlan } from '#p/IotaPlan';
 import { ModuleLoader } from '#p/ModuleLoader';
 
@@ -84,6 +83,8 @@ export class VatLoader {
       VatLoader.programArg('addModule', 2, () =>
         FlanAst.moduleFromValue(module, path)));
 
+    this.#loader.checkSameExports(name, program);
+
     return this.#adding(() => { this.#loader.addModule(name, program, path); });
   }
 
@@ -123,7 +124,7 @@ export class VatLoader {
     if (loader.hasProgram) {
       throw FlanRuntimeError.ofProblem('ProgramAlreadyAdded', {});
     } else if (loader.need !== null) {
-      throw VatLoader.#codeNeeded(loader.need.name);
+      throw VatLoader.#codeNeeded(loader.need);
     }
 
     const program = VatLoader.programArg('addProgram', 1, () =>
@@ -152,10 +153,39 @@ export class VatLoader {
     const loader = this.#loader;
 
     if (!loader.hasProgram) {
-      throw VatLoader.#codeNeeded(loader.isAddingProgram
-        ? /** @type {ModuleNeed} */ (loader.need).name
-        : null);
+      throw VatLoader.#codeNeeded(loader.isAddingProgram ? loader.need : null);
     }
+  }
+
+  /**
+   * Checks that there is a module which is loaded, whose exports can be had by
+   * its name, from outside the vat's program.
+   *
+   * @param {string} name The module's whole name.
+   * @param {boolean} allowPrivate Whether it may be private.
+   * @throws {FlanRuntimeError} Thrown if not: the error of an import; or
+   *   `CodeNeeded` if the module or something on the way to it is not loaded;
+   *   or `ModuleNotReady` if it, or one which it needs, can't be evaluated.
+   */
+  checkHasExports(name, allowPrivate) {
+    const need = this.#loader.needForExports(name, allowPrivate);
+
+    if (need !== null) {
+      throw VatLoader.#codeNeeded(need);
+    }
+
+    this.#loader.checkCanEvaluate(name);
+  }
+
+  /**
+   * Gets what a module exports, evaluating it first if it is not yet, and
+   * whatever that needs. This is done in the vat.
+   *
+   * @param {string} name The module's whole name, which is checked already.
+   * @returns {FabricRecord} The record of its exports, the vat's own.
+   */
+  exportsOf(name) {
+    return this.#loader.exportsOf(name);
   }
 
   /**
@@ -182,13 +212,7 @@ export class VatLoader {
 
     this.#program = null;
 
-    try {
-      return /** @type {FabricFunction} */ (this.#loader.evaluateElseNull(env));
-    } catch (e) {
-      // It may have left no function, which would have taken the stack. So that
-      // is to be taken here, where it has no frame of the calling program's.
-      throw ErrorValues.carrierOf(e, env.iotaFactory);
-    }
+    return /** @type {FabricFunction} */ (this.#loader.evaluateElseNull(env));
   }
 
   /**
@@ -314,12 +338,12 @@ export class VatLoader {
   /**
    * Makes the error of something which needs code that is not there yet.
    *
-   * @param {?string} name The name of what is needed, or `null` for the
-   *   program.
+   * @param {?ModuleNeed} need What is needed, or `null` for the program.
    * @returns {FlanRuntimeError} The error.
    */
-  static #codeNeeded(name) {
-    return FlanRuntimeError.ofProblem('CodeNeeded', { name });
+  static #codeNeeded(need) {
+    return FlanRuntimeError.ofProblem('CodeNeeded',
+      { name: need?.name ?? null, what: need?.what ?? null });
   }
 
   static {

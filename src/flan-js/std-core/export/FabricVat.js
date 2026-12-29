@@ -9,7 +9,7 @@ import { FabricLoader } from '#x/FabricLoader';
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
-/** @typedef {import('#x/FabricLoader').CodeLoader} CodeLoader */
+/** @typedef {import('#x/FabricLoader').LoaderVat} LoaderVat */
 
 /**
  * @typedef {{
@@ -21,7 +21,8 @@ import { FabricLoader } from '#x/FabricLoader';
  *   children: () => ReadonlyArray<VatHandle>,
  *   reap: (child: VatHandle) => void,
  *   ended: boolean,
- *   loader: () => CodeLoader,
+ *   exportsOf: LoaderVat['exportsOf'],
+ *   loader: LoaderVat['loader'],
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => void,
  *   whenEnded: (listener: () => void) => void
@@ -35,8 +36,8 @@ import { FabricLoader } from '#x/FabricLoader';
  * vat's). `children()` gives the vats this vat made, in the order made,
  * ended ones included, until `reap()` drops one. `ended` is whether the vat has
  * ended; `endReasonElseNull()` gives the problem which ended it, a pickle, or
- * `null` while it has not; `loader()` gives what adds code to it, or throws if
- * it has ended; `end()` ends it, if it has not ended, releasing what it holds;
+ * `null` while it has not; `loader()` and `exportsOf()` are as for a
+ * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds;
  * and `whenEnded()` registers a function to call once it ends (at once, if it
  * has).
  */
@@ -150,7 +151,7 @@ export class FabricVat extends FabricObject {
    */
   ['_model_get loader']() {
     this.#loader ??= new FabricLoader(
-      this.#iotaFactory.makeIota(), () => this.#handle.loader());
+      this.#iotaFactory.makeIota(), this.#iotaFactory, this.#handle);
 
     return this.#loader;
   }
