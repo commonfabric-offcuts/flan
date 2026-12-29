@@ -53,11 +53,12 @@ code.
 * **Once it's done,** another can begin, with something which nothing has needed
   yet. So a module can come before the program, too. (Until there is a program, only
   what is [given as public](#public-modules) is so. An import of anything else by
-  `project:` is an error.) One can also come after the vat is initialized. What was added isn't asked for again, except for a
-  module which was only on the way to another, by the public name of that. It isn't
-  kept. If it's needed for itself later, it has to be added again, and then has to
-  export the same modules as before, since what is loaded relies on those. The
-  rest of it isn't compared. It's public if it was given so either time.
+  `project:` is an error.) One can also come after the vat is initialized. What was
+  added isn't asked for again, except for a module which was only on the way to
+  another, by the public name of that. It isn't kept. If it's needed for itself
+  later, it has to be added again, and then has to export the same modules as
+  before, since what is loaded relies on those. The rest of it isn't compared. It's
+  public if it was given so either time.
 * **If it fails,** it ends: with an error in the code, or by `.fail()`. The vat
   goes on. Each module which already had all that it needs stays. The rest is
   dropped, and can be added again, the same or not.
@@ -81,7 +82,8 @@ As in any project, a module is private to what it's directly in, unless that
 [exports](../../../../../docs/flan/imports.md#exporting-a-module) it. But one which
 is added to a vat as it runs is often one that no code there knows of. So
 [`.addModule()`](#addmodule) can give a module as public, by `scope: @public`. Then
-it's as if what it's directly in had exported it:
+it's as if what it's directly in had exported it, though that needn't be added
+first:
 
 * For a module at the top, such as `hello`, that's the program. An import by
   `project:hello` reaches it from anywhere, and [`.exportsOf()`](#exportsof) gives
@@ -269,15 +271,17 @@ export final class Loader extends Object {
   yet, after those which it imports from. The vat must be initialized, and the
   module must have been added, with all that it needs.
 
-  A **public** module is one which an import by `project:` could reach: one which
-  the program [exports](../../../../../docs/flan/imports.md#exporting-a-module), or
-  which such a module does, and so on, or one which was [given as
+  A **public** module is one which an import by `project:` could reach: one
+  which the program
+  [exports](../../../../../docs/flan/imports.md#exporting-a-module), or which
+  such a module does, and so on, or one which was [given as
   such](#public-modules). For a private one, this is the error which that import
-  has, unless `allowPrivate` is `true`. This is there to help code do the safe thing. A private module isn't offered by what it's in, which may change
-  it, or drop it, at any time. It isn't there to prevent anything: whoever has the
-  loader could add a module next to the private one, to export the same thing. If
-  you do mean to use a private module, such as one which you added yourself, the
-  option is how to say so.
+  has, unless `allowPrivate` is `true`. This is there to help code do the safe
+  thing. A private module isn't offered by what it's in, which may change it, or
+  drop it, at any time. It isn't there to prevent anything: whoever has the
+  loader could add a module next to the private one, to export the same thing.
+  If you do mean to use a private module, such as one which you added yourself,
+  the option is how to say so.
 
   In the vat itself, the exports are the vat's own values, the same ones which its
   modules import. In any other vat, this is a call into the vat, out of which they
