@@ -33,7 +33,7 @@ const hostOver = (tree, changes = {}) => {
       currentDirectory: () => tree.currentDirectory(),
       entryAt:          (path) => tree.entryAt(ask(path)),
       identityOf:       (path) => tree.identityOf(ask(path)),
-      realPathOf:       (path) => tree.identityOf(ask(path)),
+      realPathOf:       (path) => tree.realPathOf(ask(path)),
       openRealSource:   (path) => open(`read ${path}`),
       openRealOutput:   (path, append) =>
         open(`${append ? 'append' : 'write'} ${path}`),
@@ -79,9 +79,9 @@ const makeTree = () => new MemoryTree('/a')
  * @param {string} [path] The directory's path.
  * @param {boolean} [followLinks] Whether links are followed out of it.
  * @param {MemoryTree} [tree] The tree.
- * @returns {{ files: LimitedFiles, asked: Array<string>,
- *   opened: Array<string> }} The files, and the host's records, which begin
- *   after the files are made.
+ * @returns {{ files: LimitedFiles, host: *, asked: Array<string>,
+ *   opened: Array<string> }} The files; and the host, with its records, which
+ *   begin after the files are made.
  */
 const limited = (path = 'b', followLinks = false, tree = makeTree()) => {
   const { host, asked, opened } = hostOver(tree);
@@ -89,7 +89,7 @@ const limited = (path = 'b', followLinks = false, tree = makeTree()) => {
 
   asked.length = 0;
 
-  return { files, asked, opened };
+  return { files, host, asked, opened };
 };
 
 /**
@@ -217,6 +217,21 @@ describe('the part of a path which is the directory\'s own', () => {
 
       tree.add('toB', { link: 'b/.' });
       expect(files.kindOf('toB/file')).toBe('file');
+    }
+  });
+
+  test('has everything be refused once another directory is there', () => {
+    for (const followLinks of [false, true]) {
+      const tree              = makeTree();
+      const { files, opened } = limited('b', followLinks, tree);
+
+      tree.remove('/a/b');
+      expectOutside(files, 'b');
+      expectOutside(files, 'b/file');
+      tree.add('/a/b/file', 'file');
+      expectOutside(files, 'b');
+      expectOutside(files, 'b/file');
+      expect(opened).toStrictEqual([]);
     }
   });
 
@@ -428,10 +443,23 @@ describe('opening', () => {
       .toThrow(expect.objectContaining({ code: 'ENOENT' }));
   });
 
+  test('to write is `EISDIR` for a directory, by any path', () => {
+    const { files, opened } = limited('b', true, makeTree()
+      .add('/a/b/toRoot', { link: '/.' }));
+
+    for (const path of ['b', 'b/', 'b/in', 'b/toOutDir', 'b/toRoot']) {
+      expect(() => files.openOutput(path, false))
+        .toThrow(expect.objectContaining({ code: 'EISDIR' }));
+    }
+
+    expect(opened).toStrictEqual([]);
+  });
+
   test('gives the host what to check the real path with', () => {
     /** @type {Array<(path: string) => boolean>} */
     const checks   = [];
-    const { host } = hostOver(makeTree(), {
+    const tree     = makeTree();
+    const { host } = hostOver(tree, {
       openRealSource: (path_unused, isAllowed) => { checks.push(isAllowed); },
       openRealOutput: (path_unused, append_unused, isAllowed) => {
         checks.push(isAllowed);
@@ -446,6 +474,14 @@ describe('opening', () => {
     for (const isAllowed of checks) {
       expect(['/a/b', '/a/b/x', '/a/bc', '/a', '/'].map(isAllowed))
         .toStrictEqual([true, true, false, false, false]);
+    }
+
+    // Another directory at the limited one's path.
+    tree.remove('/a/b');
+    tree.add('/a/b', 'directory');
+
+    for (const isAllowed of checks) {
+      expect(isAllowed('/a/b/x')).toBe(false);
     }
   });
 });
@@ -525,6 +561,17 @@ describe('limits together', () => {
     expectOutside(files, 'b/toDir/deep');
   });
 
+  test('have everything be refused once another directory is at a later one\'s path', () => {
+    const tree  = makeTree();
+    const files = both(['b', false], ['b/in', false], tree);
+
+    expect(files.kindOf('b/in/deep')).toBe('file');
+    tree.remove('/a/b/in');
+    tree.add('/a/b/in/deep', 'file');
+    expectOutside(files, 'b/in/deep');
+    expectOutside(files, 'b/in');
+  });
+
   test('can\'t widen', () => {
     for (const one of [true, false]) {
       for (const two of [true, false]) {
@@ -578,13 +625,146 @@ describe('what the host makes of a path', () => {
     expect(kindOrCode(files, `b/n${most + 1}`)).toBe('ELOOP');
   });
 
-  test('has it be refused, if that is something else', () => {
-    const { host } = hostOver(makeTree(), {
-      identityOf: () => 'something else'
-    });
+  test('has it be refused, if that is something else than what the walk found', () => {
+    const tree            = makeTree().add('/a/b/other', 'file');
+    const { files, host } = limited('b', false, tree);
+    const { identityOf }  = host;
+    const setTo           = (/** @type {Function} */ now) => {
+      host.identityOf = (/** @type {string} */ path) =>
+        (path.startsWith('b/') ? now() : identityOf(path));
+    };
+    const setToFail       = (/** @type {string} */ code) => {
+      setTo(() => { throw MemoryTree.failure(code); });
+    };
 
-    expectOutside(LimitedFiles.subDirectoryOf(host, 'b', false), 'b/file');
-    expectOutside(LimitedFiles.subDirectoryOf(host, 'b', false), 'b/nothing');
+    setTo(() => tree.identityOf('/a/b/other'));
+    expectOutside(files, 'b/file');
+    expectOutside(files, 'b/nothing');
+    expect(files.kindOf('b/other')).toBe('file');
+
+    for (const code of ['ENOENT', 'ENOTDIR', 'EIO', 'EACCES']) {
+      setToFail(code);
+      expectOutside(files, 'b/file');
+    }
+
+    for (const code of ['ENOTDIR', 'EIO', 'EACCES']) {
+      setToFail(code);
+      expectOutside(files, 'b/nothing');
+    }
+
+    for (const code of ['ELOOP', 'ENAMETOOLONG']) {
+      setToFail(code);
+      expect(kindOrCode(files, 'b/file')).toBe(code);
+      expect(kindOrCode(files, 'b/nothing')).toBe(code);
+      expect(() => files.openOutput('b/nothing', false))
+        .toThrow(expect.objectContaining({ code }));
+    }
+  });
+
+  test('gives its own `EACCES` for what can\'t be searched', () => {
+    const tree            = makeTree();
+    const { files, host } = limited('b', false, tree);
+    const locked          = (/** @type {Function} */ real) =>
+      (/** @type {string} */ path) => {
+        if (path.includes('b/in/')) {
+          throw MemoryTree.failure('EACCES');
+        }
+        return real(path);
+      };
+
+    host.entryAt    = locked(host.entryAt);
+    host.identityOf = locked(host.identityOf);
+    expectOutside(files, 'b/in/deep');
+    expect(files.kindOf('b/in')).toBe('directory');
+  });
+
+  test('isn\'t asked for where the walk stops and the host might not', () => {
+    // Each of these is of a path which goes on to something outside, if the
+    // host gets past where the walk stopped. It mustn't show whether that is
+    // there.
+    const stops = [
+      // A failure which the host needn't have.
+      (/** @type {string} */ path) => {
+        if (path === '/a/b/in/deep') {
+          throw MemoryTree.failure('EIO');
+        }
+      },
+      // Something which the host can't tell of.
+      (/** @type {string} */ path) =>
+        ((path === '/a/b/in/deep') ? null : undefined),
+      // A real path which is too long.
+      (/** @type {string} */ path) => {
+        if (path.length >= '/a/b/in/deep'.length) {
+          throw MemoryTree.failure('ENAMETOOLONG');
+        }
+      }
+    ];
+
+    for (const stop of stops) {
+      const { asked, files, host } = limited();
+      const { entryAt }            = host;
+
+      host.entryAt = (/** @type {string} */ path) => {
+        const result = stop(path);
+
+        return (result === undefined) ? entryAt(path) : result;
+      };
+
+      for (const rest of ['', '/..', '/../../../out/file', '/../../../nothing']) {
+        const path = `b/in/deep${rest}`;
+
+        expectOutside(files, path);
+        expect(asked).not.toContain(path);
+      }
+    }
+  });
+
+  test('is given for a name which is too long by itself', () => {
+    const { asked, files, host } = limited();
+    const checked                = (/** @type {Function} */ real) =>
+      (/** @type {string} */ path) => {
+        if ((path.length > 60)
+            || path.split('/').some((name) => name.length > 20)) {
+          throw MemoryTree.failure('ENAMETOOLONG');
+        }
+        return real(path);
+      };
+
+    host.entryAt    = checked(host.entryAt);
+    host.identityOf = checked(host.identityOf);
+    expect(kindOrCode(files, `b/${'x'.repeat(21)}`)).toBe('ENAMETOOLONG');
+    expect(kindOrCode(files, `b/${'é'.repeat(21)}/more`)).toBe('ENAMETOOLONG');
+    expect(kindOrCode(files, `b/${'x'.repeat(100)}`)).toBe('ENAMETOOLONG');
+    expect(files.kindOf(`b/${'x'.repeat(20)}`)).toBeNull();
+    asked.length = 0;
+    expect(kindOrCode(files, `out/${'x'.repeat(21)}`)).toBe('EACCES');
+    expect(asked).toStrictEqual([]);
+  });
+
+  test('doesn\'t matter for what was moved out during the walk', () => {
+    for (const followLinks of [false, true]) {
+      const { files, host, opened } = limited('b', followLinks);
+      const { entryAt }             = host;
+
+      // `b/in` was swapped for a link to `out` once the walk had come to it.
+      host.entryAt = (/** @type {string} */ path) =>
+        entryAt(path.replace('/a/b/in/', '/a/out/'));
+
+      for (const path of ['b/in/file', 'b/in/bin', 'b/in/lib/..']) {
+        expect(kindOrCode(files, path)).toBe('EACCES');
+        expect(() => files.openOutput(path, false))
+          .toThrow(expect.objectContaining({ code: 'EACCES' }));
+      }
+
+      // Something new, made where the link leads.
+      if (!followLinks) {
+        host.identityOf = (/** @type {string} */ path) =>
+          entryAt(path.replace('b/in/', '/a/out/')).identity;
+        expect(kindOrCode(files, 'b/in/file')).toBe('EACCES');
+      }
+
+      expect(opened).toStrictEqual([]);
+    }
   });
 
   test('is thrown as it is, if it is a failure of the engine', () => {

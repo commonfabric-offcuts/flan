@@ -23,6 +23,7 @@ ln -s ../out/round        in/toOutRound
 ln -s ../out/bin/tool     in/toTool
 ln -s ../in/file.txt      in/outAndBack
 ln -s "$PWD/in/file.txt"  in/fromRoot
+ln -s /.                  in/toRoot
 ln -s missing.txt         in/toMissing
 ln -s round               in/round
 ln -s ../lib/tool         out/bin/tool

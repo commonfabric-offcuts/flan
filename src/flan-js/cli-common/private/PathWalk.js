@@ -1,3 +1,5 @@
+import { Utf8 } from '@this/util';
+
 import { PathFailure } from '#p/PathFailure';
 import { PathText } from '#p/PathText';
 
@@ -22,6 +24,11 @@ import { PathText } from '#p/PathText';
  * directory, even if the path then comes back, and nor can a link. A link which
  * leads to a path from the root goes above it, wherever that path leads.
  *
+ * If the walk can't go on, it has a `code` only if the host, given the whole
+ * path, would have to stop at the same name. Otherwise, the host might go on to
+ * what is past a limit, and the walk throws the same `PathFailure`. So whoever
+ * has a walk can ask the host about the whole path.
+ *
  * If a limit is one with links followed, a link may lead out of its directory,
  * and so may a further link there. A `..` in the path itself still can't go
  * above the directory, or go up from anywhere outside it. So whoever makes the
@@ -45,7 +52,7 @@ export class PathWalk {
   #at;
 
   /** @type {string} What is there, as a `FileKind`. */
-  #kind;
+  #kind = 'directory';
 
   /** @type {string} The host's identity of what is there. */
   #identity;
@@ -69,22 +76,20 @@ export class PathWalk {
    * Constructs an instance, and does the walk.
    *
    * @param {LimitHost} host The host.
-   * @param {Limit} limit The first limit.
+   * @param {Limit} limit The first limit, whose directory is there.
    * @param {ReadonlyArray<Step>} steps The steps to take from its directory.
    * @param {boolean} isDirectory Whether the path has a `/` at its end, so that
    *   only a directory can be there.
    * @throws {PathFailure} Thrown if the path is past a limit.
    */
   constructor(host, limit, steps, isDirectory) {
-    const { realPath } = limit;
-    const entry        = /** @type {*} */ (host.entryAt(realPath));
+    const { realPath, identity } = limit;
 
     this.#host        = host;
     this.#steps       = [{ limit }, ...steps];
     this.#isDirectory = isDirectory;
     this.#at          = realPath;
-    this.#kind        = entry.kind;
-    this.#identity    = entry.identity;
+    this.#identity    = identity;
 
     this.#walk();
     Object.seal(this);
@@ -137,7 +142,8 @@ export class PathWalk {
    * @throws {PathFailure} Thrown if the walk has come to anything else.
    */
   #begin(limit) {
-    if (limit.realPath !== this.#at) {
+    if ((limit.realPath !== this.#at)
+        || (limit.identity !== this.#identity)) {
       throw new PathFailure(PathFailure.OUTSIDE);
     }
 
@@ -162,23 +168,20 @@ export class PathWalk {
     try {
       entry = this.#host.entryAt(next);
     } catch (e) {
-      this.#code = PathFailure.codeOf(e);
-
-      if ((this.#steps.length === 0) && (name !== '.') && (name !== '..')) {
-        this.#at = next;
-      } else {
-        this.#isAtLastName = false;
-      }
-
+      this.#stop(PathFailure.codeOf(e), name);
       return;
     }
 
-    if (entry.kind === 'link') {
+    if (entry?.kind === 'link') {
       this.#goByLink(entry.target);
-    } else {
+    } else if ((entry !== null) && this.#isAllowed(entry.path)) {
       this.#at       = entry.path;
       this.#kind     = entry.kind;
       this.#identity = entry.identity;
+    } else {
+      // The host can't tell what it is, or it was moved after the walk came to
+      // the directory which it was in.
+      throw new PathFailure(PathFailure.OUTSIDE);
     }
   }
 
@@ -214,6 +217,43 @@ export class PathWalk {
   }
 
   /**
+   * Tells whether the walk may come to a real path.
+   *
+   * @param {string} path The path.
+   * @returns {boolean} Whether it may.
+   */
+  #isAllowed(path) {
+    return this.#limits.every(({ realPath, followLinks }) =>
+      followLinks || PathText.isWithin(realPath, path));
+  }
+
+  /**
+   * Tells whether the host's failure with `ENAMETOOLONG` is for a name itself,
+   * and not for the real path which the walk made with it. The path given may
+   * well be shorter than that.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} Whether it is.
+   */
+  #isNameTooLong(name) {
+    const padding = '/'.repeat(Utf8.encode(name).length + 1);
+    const isTaken = (/** @type {string} */ path) => {
+      try {
+        this.#host.entryAt(path);
+        return true;
+      } catch (e) {
+        PathFailure.codeOf(e);
+        return false;
+      }
+    };
+
+    // The first is a path of the directory itself which is as long as the one
+    // with the name in it. The second is a path of the root which is just as
+    // long as the name, so that if it is too long, any path with the name is.
+    return isTaken(`${this.#at}${padding}`) || !isTaken(padding);
+  }
+
+  /**
    * Tells whether every limit lets the walk go by a `..` from where it is.
    *
    * @param {boolean} isInLink Whether the `..` is in what a link leads to.
@@ -225,6 +265,29 @@ export class PathWalk {
     return this.#limits.every(({ realPath, followLinks }) =>
       ((at !== realPath) && PathText.isWithin(realPath, at))
         || (followLinks && isInLink));
+  }
+
+  /**
+   * Stops the walk at a name, for a failure of the host's.
+   *
+   * @param {string} code The host's error code.
+   * @param {string} name The name.
+   * @throws {PathFailure} Thrown if the host needn't stop there too, when it is
+   *   given the whole path.
+   */
+  #stop(code, name) {
+    if (!PathWalk.#STOPPING_CODES.includes(code)
+        && !((code === 'ENAMETOOLONG') && this.#isNameTooLong(name))) {
+      throw new PathFailure(PathFailure.OUTSIDE);
+    }
+
+    this.#code = code;
+
+    if ((this.#steps.length === 0) && (name !== '.') && (name !== '..')) {
+      this.#at = PathText.join(this.#at, name);
+    } else {
+      this.#isAtLastName = false;
+    }
   }
 
   /**
@@ -263,6 +326,12 @@ export class PathWalk {
    * reported (see `LimitedFiles`).
    */
   static #MAX_LINKS = 100;
+
+  /**
+   * @type {ReadonlyArray<string>} The codes of a failure for one name, whatever
+   * the path is by which the host comes to it.
+   */
+  static #STOPPING_CODES = Object.freeze(['EACCES', 'ENOENT', 'ENOTDIR']);
 
   static {
     Object.freeze(this);

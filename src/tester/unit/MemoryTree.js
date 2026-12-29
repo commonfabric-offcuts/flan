@@ -1,8 +1,8 @@
 /**
  * @typedef {{ kind: 'directory'|'file'|'other'|'link',
- * entries: Map<string, Node>, target: string }} Node What there is of one name
- * in a tree. Only a directory has any `entries`, and only a link has a
- * `target`.
+ * entries: Map<string, Node>, target: string, identity: string }} Node What
+ * there is of one name in a tree. Only a directory has any `entries`, and only
+ * a link has a `target`.
  */
 
 /**
@@ -99,20 +99,20 @@ export class MemoryTree {
       : {
         kind:     node.kind,
         path:     `/${names.join('/')}`,
-        identity: `/${names.join('/')}`
+        identity: node.identity
       };
   }
 
   /**
-   * Gets the identity of what is at a path, with links followed: its real path,
-   * as each thing in a tree has just one.
+   * Gets the identity of what is at a path, with links followed. Whatever is
+   * added has another, even at the same path.
    *
    * @param {string} path The path.
    * @returns {string} The identity.
    * @throws {Error} Thrown if there is nothing.
    */
   identityOf(path) {
-    return `/${this.#find(path, true).names.join('/')}`;
+    return this.#find(path, true).node.identity;
   }
 
   /**
@@ -132,6 +132,29 @@ export class MemoryTree {
 
       throw e;
     }
+  }
+
+  /**
+   * Gets the real path of what is at a path, with links followed.
+   *
+   * @param {string} path The path.
+   * @returns {string} The real path.
+   * @throws {Error} Thrown if there is nothing.
+   */
+  realPathOf(path) {
+    return `/${this.#find(path, true).names.join('/')}`;
+  }
+
+  /**
+   * Removes something.
+   *
+   * @param {string} path Its path, from the root.
+   */
+  remove(path) {
+    const at = path.lastIndexOf('/');
+
+    this.#find(path.slice(0, at + 1), true).node.entries
+      .delete(path.slice(at + 1));
   }
 
   /**
@@ -196,6 +219,9 @@ export class MemoryTree {
   /** @type {number} The most links which are followed for one path. */
   static MAX_LINKS = 32;
 
+  /** @type {number} How many nodes have been made. */
+  static #nodeCount = 0;
+
   /**
    * Makes the error of a failure, as a host does.
    *
@@ -224,6 +250,9 @@ export class MemoryTree {
    * @returns {Node} The node.
    */
   static #nodeOf(kind, target = '') {
-    return { kind, entries: new Map(), target };
+    return {
+      kind, entries: new Map(), target,
+      identity: `${++MemoryTree.#nodeCount}`
+    };
   }
 }

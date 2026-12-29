@@ -143,6 +143,23 @@ missing: EACCES
 --
 
 #
+# Nor does a link to a path which isn't UTF-8, whether or not there is a directory
+# of that name, as there can't be on every host. A program can't have the path.
+#
+
+$ bash tree.txt bytes && cd bytes && ln -s "$(printf 'a\377')" in/toBytes \
+  && { mkdir "in/$(printf 'a\377')" 2>/dev/null; true; } \
+  && flan ../probe.flan in stay in/toBytes in/toBytes/file.txt \
+  in/toBytes/../file.txt in/toBytes/../../out/file.txt \
+  in/toBytes/../../out/missing.txt
+in/toBytes: EACCES, EACCES
+in/toBytes/file.txt: EACCES, EACCES
+in/toBytes/../file.txt: EACCES, EACCES
+in/toBytes/../../out/file.txt: EACCES, EACCES
+in/toBytes/../../out/missing.txt: EACCES, EACCES
+--
+
+#
 # With `followLinks: true`, a link leads wherever it does without the limit, and
 # so does a further link there, whether or not it has a `..` in it.
 #
@@ -204,9 +221,11 @@ in/toOut: EACCES
 in/toOutMissing: EACCES
 in/toOutDir/new.txt: EACCES
 in/fromRoot: EACCES
+in/toRoot: EACCES
 
 in/toTool: ok
 in/toOutDir/new.txt: ok
+in/toRoot: EISDIR
 in/toOutDir/../new.txt: EACCES
 in/../new.txt: EACCES
 new.txt: EACCES
@@ -221,12 +240,20 @@ new.txt: EACCES
 --
 
 #
-# If the directory's own path comes to lead elsewhere, every path is refused.
+# If the directory's own path comes to lead elsewhere, or another directory is put
+# there, every path is refused.
 #
 
 $ bash tree.txt moved && cd moved && mkfifo ready go \
   && { (cat ready && rm link && ln -s out link && echo > go) & \
-  flan ../moved.flan; wait; }
+  flan ../moved.flan link; wait; }
+in
+EACCES
+--
+
+$ bash tree.txt replaced && cd replaced && mkfifo ready go \
+  && { (cat ready && mv in was && mv out in && echo > go) & \
+  flan ../moved.flan in; wait; }
 in
 EACCES
 --
@@ -267,42 +294,49 @@ $ bash tree.txt both && cd both && flan ../both.flan
 subDirectory, readOnly
   in/file.txt: ok, EROFS
   in/deep/file.txt: ok, EROFS
+  in/toDir/file.txt: ok, EROFS
   in/deep/toFile: ok, EROFS
   in/deep/toOut: EACCES, EROFS
   out/file.txt: EACCES, EROFS
 readOnly, subDirectory
   in/file.txt: ok, EROFS
   in/deep/file.txt: ok, EROFS
+  in/toDir/file.txt: ok, EROFS
   in/deep/toFile: ok, EROFS
   in/deep/toOut: EACCES, EROFS
   out/file.txt: EACCES, EROFS
 readOnly, readOnly
   in/file.txt: ok, EROFS
   in/deep/file.txt: ok, EROFS
+  in/toDir/file.txt: ok, EROFS
   in/deep/toFile: ok, EROFS
   in/deep/toOut: ok, EROFS
   out/file.txt: ok, EROFS
 stay, stay
   in/file.txt: EACCES, EACCES
   in/deep/file.txt: ok, ok
+  in/toDir/file.txt: EACCES, EACCES
   in/deep/toFile: EACCES, EACCES
   in/deep/toOut: EACCES, EACCES
   out/file.txt: EACCES, EACCES
 stay, follow
   in/file.txt: EACCES, EACCES
   in/deep/file.txt: ok, ok
+  in/toDir/file.txt: EACCES, EACCES
   in/deep/toFile: ok, ok
   in/deep/toOut: EACCES, EACCES
   out/file.txt: EACCES, EACCES
 follow, stay
   in/file.txt: EACCES, EACCES
   in/deep/file.txt: ok, ok
+  in/toDir/file.txt: EACCES, EACCES
   in/deep/toFile: EACCES, EACCES
   in/deep/toOut: EACCES, EACCES
   out/file.txt: EACCES, EACCES
 stay, itself
   in/file.txt: ok, ok
   in/deep/file.txt: ok, ok
+  in/toDir/file.txt: ok, ok
   in/deep/toFile: ok, ok
   in/deep/toOut: EACCES, EACCES
   out/file.txt: EACCES, EACCES

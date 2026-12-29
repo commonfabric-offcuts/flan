@@ -229,9 +229,15 @@ export class InProcessRun {
 
           return LimitedFiles.subDirectoryOf({
             currentDirectory: () => CURRENT_DIRECTORY,
-            entryAt:          (at) => treeNow().entryAt(at),
-            identityOf:       (at) => treeNow().identityOf(at),
-            realPathOf:       (at) => treeNow().identityOf(at),
+            // The tree is another at each call, so what stays the same of a
+            // file is its path.
+            entryAt:          (at) => {
+              const entry = treeNow().entryAt(at);
+
+              return { ...entry, identity: entry.path };
+            },
+            identityOf:       (at) => treeNow().realPathOf(at),
+            realPathOf:       (at) => treeNow().realPathOf(at),
             openRealSource:   (at) => files.openSource(at),
             openRealOutput:   (at, append) => files.openOutput(at, append)
           }, path, followLinks);

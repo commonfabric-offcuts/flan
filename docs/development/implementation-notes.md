@@ -920,13 +920,30 @@ Whether a path is within a limit is decided in one place: `LimitedFiles`, with
 its `PathWalk`, in `@this/cli-common`, and `limited_files.rs` in `flan-host`. It
 goes by one name of the path at a time, and asks the host only about the
 directory's own path and names in the directory, unless a link is followed out
-of it. The host's part, `RealFiles` of `@this/cli-node`, then opens the file by
-its real path. The two are as close to one operation as the host allows. On
-macOS, the opening follows no link anywhere in the path (`O_NOFOLLOW_ANY`).
-Elsewhere, it follows none as the last name. In either case, it then checks that
-what it opened is what is at the real path, and that this is still in the
-directory (unless links are followed), before it truncates the file or gives it
-to the program.
+of it. A walk which can't go on has the host's error code only if the host would
+have to stop at the same name. So the host can then be asked about the whole path,
+to compare, and shows nothing of what is outside.
+
+The host's part, `RealFiles` of `@this/cli-node`, opens the file by its real path.
+Finding that path and opening the file are two operations, and something else may
+move directories or links in between. What is done about it depends on the host:
+
+* On Linux, the opening is by a descriptor of the directory which the file is in,
+  as `/proc/self/fd/<n>/<name>`. Before that, `/proc/self/fd/<n>` tells where the
+  directory is. So a link which was put anywhere in the path has no effect, and
+  what is left is a move of that directory itself.
+* On macOS, the opening follows no link anywhere in the path (`O_NOFOLLOW_ANY`).
+  What was opened is then compared with what is at the path, by identity. What is
+  left is a directory on the way which is swapped for another at just that
+  moment, and then put back.
+* On any other host, the opening follows no link as the last name, and what was
+  opened is compared likewise.
+
+In each case, the directory of each limit has to be there still, by its identity,
+before the file is truncated or given to the program. An identity is of the device
+and the inode, so a limit is `EACCES` from then on if a file system gives a
+directory another. Of those which Linux has, `overlayfs` can do that, but only
+where its layers are of different file systems.
 
 ### A program's own modules
 

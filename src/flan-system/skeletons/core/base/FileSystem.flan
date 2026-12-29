@@ -55,8 +55,8 @@ is anything where it leads, and nothing there is looked at. No method, and no
 error, shows what is outside.
 
 The directory is the one which was at its path when `.subDirectory()` was called.
-If that path comes to lead anywhere else, as when a link in it is changed or the
-directory is moved, then every path is `EACCES`.
+If that path comes to lead anywhere else, as when a link in it is changed, or if
+another directory is put there, then every path is `EACCES`.
 
 **With `followLinks: true`**, a symbolic link may lead out of the directory, and
 so may a further link from there, just as they do in the file system which it is
@@ -72,8 +72,16 @@ do, so the new directory can't be outside of the first.
 
 **What isn't promised:**
 
-* If something else changes the directories or the links on the way to a file
-  just as the file is opened, the limit may not hold for that opening.
+* Something else may move or replace directories or links, on the way to a file,
+  just as a method looks at the path or opens the file. Then the limit may not
+  hold for that call: it may show whether there is something outside, and a file
+  outside may be read, emptied, written, or made.
+* On a host which has no way to tell one file from another at the same path, as
+  WebAssembly's has none, a directory which is moved or replaced isn't noticed.
+* A path in the directory may be `EACCES` too, where the host can't tell for sure
+  where it leads. That goes for a link to a path which isn't UTF-8, for a path
+  which leads to a real path longer than the host takes, and on macOS for some
+  pipes which have several names by hard links.
 * A hard link in the directory, or anything mounted there, counts as being in it,
   whatever else the file or the directory is.
 * The limit is on what paths can reach, and not on what a file does. A device or a
@@ -195,8 +203,8 @@ export final class FileSystem extends Object {
 
   ---
   Makes a file system which opens files only to read, and does all else as this
-  one does. With any path, its `.openWrite()` is an error with the code `EROFS`,
-  whatever is there.
+  one does. With any path which a file can have, its `.openWrite()` is an error
+  with the code `EROFS`, whatever is there.
 
   ```console
   $ echo 'one' >notes.txt

@@ -12,8 +12,8 @@ fn codeOf(act) {
 fn show(name, files) {
   stdout.printStr(`${name}\n`);
   [
-    "in/file.txt", "in/deep/file.txt", "in/deep/toFile", "in/deep/toOut",
-    "out/file.txt"
+    "in/file.txt", "in/deep/file.txt", "in/toDir/file.txt", "in/deep/toFile",
+    "in/deep/toOut", "out/file.txt"
   ].forEach(fn (-, path) {
     const read  = codeOf(fn () => files.openRead(path))
     const write = codeOf(fn () => files.openWrite(path, append: true))

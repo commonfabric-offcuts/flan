@@ -19,10 +19,12 @@ import { PathWalk } from '#p/PathWalk';
  */
 
 /**
- * @typedef {{ names: ReadonlyArray<string>, realPath: string,
+ * @typedef {{ names: ReadonlyArray<string>, realPath: string, identity: string,
  * followLinks: boolean }} Limit A limit to a directory: the names in the
  * directory's own path from the root, as it was given, without any `.`; its
- * real path at the time; and whether a link in it may lead out of it.
+ * real path and its identity at the time; and whether a link in it may lead out
+ * of it. Neither of those two is enough by itself. Another directory may be put
+ * at the real path, and the directory may be moved elsewhere.
  */
 
 /**
@@ -32,9 +34,10 @@ import { PathWalk } from '#p/PathWalk';
  * and has no links in it.
  * @property {() => string} currentDirectory Gets the current directory's real
  *   path.
- * @property {(path: string) => PathEntry} entryAt Gets what there is at a path,
- *   which is a real one but for its last name. That may be a link's, or `.` or
- *   `..`.
+ * @property {(path: string) => ?PathEntry} entryAt Gets what there is at a
+ *   path, which is a real one but for its last name. That may be a link's, or
+ *   `.` or `..`. It gives `null` if there is something, but the host can't tell
+ *   for sure what a link leads to, or what the real path is.
  * @property {(path: string) => string} identityOf Gets the identity of what is
  *   at a path of any form, with links followed.
  * @property {(path: string) => string} realPathOf Gets the real path of what is
@@ -125,6 +128,10 @@ export class LimitedFiles {
     const { code, walk } = this.#find(path);
     const outputPath     = walk?.outputPath ?? null;
 
+    if ((code === null) && (walk?.kind === 'directory')) {
+      throw new PathFailure('EISDIR');
+    }
+
     // If there's nothing there, the opening makes the file, or tells why it
     // can't.
     if ((outputPath === null)
@@ -158,7 +165,7 @@ export class LimitedFiles {
    *   is past a limit.
    */
   subDirectory(path, followLinks) {
-    const { kind, realPath } = this.#findElseThrow(path);
+    const { identity, kind, realPath } = this.#findElseThrow(path);
 
     if (kind !== 'directory') {
       throw new PathFailure('ENOTDIR');
@@ -167,8 +174,8 @@ export class LimitedFiles {
     const names = LimitedFiles.#namesFromRootOf(this.#host, path)
       .filter((name) => name !== '.');
 
-    return new LimitedFiles(
-      this.#host, [...this.#limits, { names, realPath, followLinks }]);
+    return new LimitedFiles(this.#host,
+      [...this.#limits, { names, realPath, identity, followLinks }]);
   }
 
   /**
@@ -192,27 +199,37 @@ export class LimitedFiles {
     const [limit] = this.#limits;
     const steps   = this.#stepsOf(path);
 
-    if (!LimitedFiles.#leadsTo(this.#host, limit)) {
+    if (!LimitedFiles.#isAt(this.#host, limit, `/${limit.names.join('/')}`)) {
       throw new PathFailure(PathFailure.OUTSIDE);
     }
 
     const walk = new PathWalk(this.#host, limit, steps, path.endsWith('/'));
-    let   identity;
+    /** @type {?string} */
+    let   code     = null;
+    /** @type {?string} */
+    let   identity = null;
 
-    // The walk kept to the limits, so to ask about the whole path shows nothing
-    // more. This finds, for one, whether it has more links than the host goes
-    // by.
+    // The walk either kept to the limits all the way, or stopped where the host
+    // has to stop too. So to ask the host about the whole path shows nothing of
+    // what is past a limit.
     try {
       identity = this.#host.identityOf(path);
     } catch (e) {
-      return { code: PathFailure.codeOf(e), walk };
+      code = PathFailure.codeOf(e);
     }
 
-    if ((walk.code !== null) || (identity !== walk.identity)) {
+    // The host may still go by fewer links than the walk, or take only a
+    // shorter path. If it makes anything else of the path, then something was
+    // changed meanwhile, or the walk isn't as the host's own.
+    const isAgreed = (code === null)
+      ? ((walk.code === null) && (identity === walk.identity))
+      : ((code === walk.code) || LimitedFiles.#HOST_LIMIT_CODES.includes(code));
+
+    if (!isAgreed) {
       throw new PathFailure(PathFailure.OUTSIDE);
     }
 
-    return { code: null, walk };
+    return { code, walk };
   }
 
   /**
@@ -235,11 +252,12 @@ export class LimitedFiles {
 
   /**
    * @returns {(path: string) => boolean} Whether the real path of an open file
-   * is allowed.
+   * is allowed, with each limit's directory still there.
    */
   get #isAllowed() {
-    return (path) => this.#limits.every(({ realPath, followLinks }) =>
-      followLinks || PathText.isWithin(realPath, path));
+    return (path) => this.#limits.every((limit) =>
+      (limit.followLinks || PathText.isWithin(limit.realPath, path))
+        && LimitedFiles.#isAt(this.#host, limit, limit.realPath));
   }
 
   /**
@@ -290,6 +308,12 @@ export class LimitedFiles {
   // Static members
   //
 
+  /**
+   * @type {ReadonlyArray<string>} The codes for a path which is past what the
+   * host takes, in links or in length.
+   */
+  static #HOST_LIMIT_CODES = Object.freeze(['ELOOP', 'ENAMETOOLONG']);
+
   /** @type {ReadonlyArray<string>} The codes for nothing being at a path. */
   static #NOTHING_CODES = Object.freeze(['ENOENT', 'ENOTDIR']);
 
@@ -322,26 +346,33 @@ export class LimitedFiles {
       throw new PathFailure(PathFailure.codeOf(e));
     }
 
-    if (entry.kind !== 'directory') {
+    if ((entry === null) || (entry.kind === 'link')) {
+      throw new PathFailure(PathFailure.OUTSIDE);
+    } else if (entry.kind !== 'directory') {
       throw new PathFailure('ENOTDIR');
     }
 
-    const names = LimitedFiles.#namesFromRootOf(host, path)
+    const { identity } = entry;
+    const names        = LimitedFiles.#namesFromRootOf(host, path)
       .filter((name) => name !== '.');
 
-    return new LimitedFiles(host, [{ names, realPath, followLinks }]);
+    return new LimitedFiles(
+      host, [{ names, realPath, identity, followLinks }]);
   }
 
   /**
-   * Tells whether a limit's own path still leads to its directory.
+   * Tells whether a path leads to a limit's directory: to the same place, and
+   * to the same directory there.
    *
    * @param {LimitHost} host The host.
    * @param {Limit} limit The limit.
+   * @param {string} path The path.
    * @returns {boolean} Whether it does.
    */
-  static #leadsTo(host, { names, realPath }) {
+  static #isAt(host, { identity, realPath }, path) {
     try {
-      return host.realPathOf(`/${names.join('/')}`) === realPath;
+      return (host.realPathOf(path) === realPath)
+        && (host.identityOf(path) === identity);
     } catch (e) {
       // There's nothing there. This throws any other failure again.
       PathFailure.codeOf(e);
