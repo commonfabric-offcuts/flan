@@ -23,7 +23,8 @@ const EMPTY_SOURCE = Object.freeze({ read: () => 0 });
 const NO_FILES = Object.freeze({
   openSource: () => { throw new Error('nope'); },
   openOutput: () => { throw new Error('nope'); },
-  kindOf:     () => null
+  kindOf:     () => null,
+  subDirectory: () => { throw new Error('unused'); }
 });
 
 /**

@@ -105,8 +105,10 @@ export class FlanCmd {
    *   a file to write, emptied first or appended to, as `{ write(text),
    *   writeBytes(bytes), close() }` (whose writes fail as `write` does), or
    *   throws as `openSource` does. With `openOutput`, the program has
-   *   `fileSystem`, which reaches files with these three; without it, it has
-   *   none.
+   *   `fileSystem`, which reaches files with these three and with
+   *   `subDirectory(path, followLinks)`, which gives an object with the same
+   *   four functions, limited to a directory as the `FileSystem` method of the
+   *   name is, or throws as `kindOf` does; without it, it has none.
    *   The output is written in batches: what is held is written before each
    *   read of stdin or of a file, and all of it before `run()` returns or
    *   throws.

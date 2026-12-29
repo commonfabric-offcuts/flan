@@ -231,6 +231,46 @@ pub trait FileOpener: Send + Sync {
     /// Finds out what is at `path`, with symbolic links followed, or that there
     /// is nothing (`None`). This opens nothing.
     fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, FileOpenError>;
+
+    /// Makes an opener which takes the same paths, and reaches only what is at or
+    /// under the directory at `path`, or with `follow_links`, what a link there
+    /// leads to. See the reference's page on `FileSystem`.
+    fn sub_directory(
+        &self,
+        path: &FlanString,
+        follow_links: bool,
+    ) -> Result<Arc<dyn FileOpener>, FileOpenError>;
+}
+
+/// A [`FileOpener`] which opens files only to read, by means of another. To open
+/// one to write is always a failure with the code `EROFS`, whatever the path is, so
+/// that the failure tells nothing of what is there.
+struct ReadOnlyOpener(Arc<dyn FileOpener>);
+
+impl FileOpener for ReadOnlyOpener {
+    fn open_read(&self, path: &FlanString) -> Result<Box<dyn ByteSource>, FileOpenError> {
+        self.0.open_read(path)
+    }
+
+    fn open_write(
+        &self,
+        _path: &FlanString,
+        _append: bool,
+    ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
+        Err(FileOpenError::new(Some("EROFS".to_string())))
+    }
+
+    fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
+        self.0.kind_of(path)
+    }
+
+    fn sub_directory(
+        &self,
+        path: &FlanString,
+        follow_links: bool,
+    ) -> Result<Arc<dyn FileOpener>, FileOpenError> {
+        Ok(Arc::new(Self(self.0.sub_directory(path, follow_links)?)))
+    }
 }
 
 /// Default [`FileOpener`] used when a session is constructed without host file
@@ -251,6 +291,14 @@ impl FileOpener for NoFileOpener {
     }
 
     fn kind_of(&self, _path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
+        Err(FileOpenError::new(Some("EACCES".to_string())))
+    }
+
+    fn sub_directory(
+        &self,
+        _path: &FlanString,
+        _follow_links: bool,
+    ) -> Result<Arc<dyn FileOpener>, FileOpenError> {
         Err(FileOpenError::new(Some("EACCES".to_string())))
     }
 }
@@ -1687,6 +1735,13 @@ impl fmt::Debug for FileSystemHandle {
     }
 }
 
+/// Makes the error of a path of which the host can't tell what is there.
+fn stat_failure(error: FileOpenError) -> RuntimeError {
+    problem_err(Problem::FileStatFailed {
+        why: error.code.map(FlanStringAtom::from),
+    })
+}
+
 impl FileSystemHandle {
     /// Creates a `FileSystem` handle with the given vat `iota` `id` and host
     /// [`FileOpener`].
@@ -1715,6 +1770,42 @@ impl FileSystemHandle {
             opener: Arc::clone(&self.opener),
             opened: Arc::new(Mutex::new(Vec::new())),
         }
+    }
+
+    /// Makes a `FileSystem` handle of the same vat, with an opener which can do less
+    /// than this one's. The two have one list of opened files, so whatever closes
+    /// this one's closes the other's too.
+    fn limited_to(&self, id: i64, opener: Arc<dyn FileOpener>) -> Self {
+        Self {
+            id,
+            uid: 0,
+            vat_id: self.vat_id,
+            opener,
+            opened: Arc::clone(&self.opened),
+        }
+    }
+
+    /// Makes a `FileSystem` handle with the `iota` `id` which opens files only to
+    /// read.
+    pub fn read_only(&self, id: i64) -> Self {
+        self.limited_to(id, Arc::new(ReadOnlyOpener(Arc::clone(&self.opener))))
+    }
+
+    /// Makes a `FileSystem` handle with the `iota` `id` which reaches only what is at
+    /// or under the directory at `path` (see [`FileOpener::sub_directory`]). The
+    /// failure is `FileStatFailed`, as for [`Self::kind_of`].
+    pub fn sub_directory(
+        &self,
+        path: &FlanString,
+        follow_links: bool,
+        id: i64,
+    ) -> Result<Self, RuntimeError> {
+        Self::check_path_to_stat(path)?;
+        let opener = self
+            .opener
+            .sub_directory(path, follow_links)
+            .map_err(stat_failure)?;
+        Ok(self.limited_to(id, opener))
     }
 
     /// Returns `true` if `other` wraps the exact same host [`FileOpener`].
@@ -1804,13 +1895,17 @@ impl FileSystemHandle {
     /// nothing. The failure is `FileStatFailed`, whose reason is `EILSEQ` for a
     /// path with an unpaired surrogate, which the host is not asked about.
     pub fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, RuntimeError> {
-        let failure = |why| problem_err(Problem::FileStatFailed { why });
+        Self::check_path_to_stat(path)?;
+        self.opener.kind_of(path).map_err(stat_failure)
+    }
+
+    /// Checks that `path` has no unpaired surrogate, as [`Self::check_path`] does, for
+    /// a method whose failure is `FileStatFailed`.
+    pub fn check_path_to_stat(path: &FlanString) -> Result<(), RuntimeError> {
         if path.to_utf8().is_none() {
-            return Err(failure(Some(FlanStringAtom::from("EILSEQ"))));
+            return Err(stat_failure(FileOpenError::new(Some("EILSEQ".to_string()))));
         }
-        self.opener
-            .kind_of(path)
-            .map_err(|e| failure(e.code.map(FlanStringAtom::from)))
+        Ok(())
     }
 
     /// Returns a watermark of currently tracked opened files (for REPL rollback).

@@ -1277,12 +1277,12 @@ Some objects' methods raise several of these, as follows:
   with the host's error code alone, such as `ENOENT` (or `Cannot open file.` if
   the host gives none); <code>Cannot get file status: <i>code</i>.</code> (or
   `Cannot get file status.`) likewise, for a path of which `stat` cannot tell
-  what is there; and for the keyword argument of `openWrite`, besides
-  the runtime's `` Method `.openWrite()` does not take the keyword argument
-  `<key>`. `` for any other,
-  `` Keyword argument `append` must be a `Boolean`; got a value of class
-  `<class>`. `` Each is located at the method call. Each has a problem,
-  listed under [the problems of options and
+  what is there, or at which `subDirectory` finds no directory; and for the
+  keyword arguments `append` of `openWrite` and `followLinks` of `subDirectory`,
+  besides the runtime's `` Method `.<name>()` does not take the keyword argument
+  `<key>`. `` for any other, `` Keyword argument `<key>` must be a `Boolean`;
+  got a value of class `<class>`. `` Each is located at the method call. Each
+  has a problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
 * For the keyword argument `from` of the search methods of the array-like
   types (`locate` and its kin), `` Keyword argument `from` must be an `Int`;

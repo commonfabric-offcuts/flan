@@ -8,6 +8,7 @@ import {
 import { TextPrintSink } from '@this/std-print';
 import { FlanText } from '@this/text-syntax';
 
+import { ReadOnlyOpener } from '#p/ReadOnlyOpener';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
 
@@ -26,16 +27,19 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
 /**
  * @typedef {{ openSource: (path: string) => (ByteSource
  * & { close?: () => void }), openOutput: (path: string, append: boolean)
- * => FileOutput, kindOf: (path: string) => ?FileKind }} FileOpener What a file
- * system reaches files with, which whatever makes it supplies (a host's: a
- * tool's `openSource()`, `openOutput()`, and `kindOf()` are these). Each takes
- * a path, which the host resolves. `openSource()` opens the file there to read,
- * and `openOutput()` to write, emptying the file first or, with `append`,
- * adding to its end, and creating it if it is not there. `kindOf()` opens
- * nothing, and gives what is at the path, with symbolic links followed, or
- * `null` for nothing. A failure of any of them is a thrown error: a `FlanError`
- * as it is, or an error whose `code` is the host's error code (such as
- * `EACCES`).
+ * => FileOutput, kindOf: (path: string) => ?FileKind,
+ * subDirectory: (path: string, followLinks: boolean) => FileOpener }}
+ * FileOpener What a file system reaches files with, which whatever makes it
+ * supplies (a host's: a tool's `openSource()`, `openOutput()`, `kindOf()`, and
+ * `subDirectory()` are these). Each takes a path, which the host resolves.
+ * `openSource()` opens the file there to read, and `openOutput()` to write,
+ * emptying the file first or, with `append`, adding to its end, and creating it
+ * if it is not there. `kindOf()` opens nothing, and gives what is at the path,
+ * with symbolic links followed, or `null` for nothing. `subDirectory()` makes
+ * an opener which takes the same paths, and reaches only what is at or under
+ * the directory at the path, as the manual specifies for the method of a
+ * `FileSystem`. A failure of any of them is a thrown error: a `FlanError` as it
+ * is, or an error whose `code` is the host's error code (such as `EACCES`).
  */
 
 /**
@@ -65,7 +69,8 @@ export class FabricFileSystem extends FabricObject {
 
   /**
    * @type {Array<FabricInputStream|FabricOutputStream>} The streams opened
-   * here, which {@link #closeAll} closes.
+   * here, which {@link #closeAll} closes. Those of every file system made from
+   * this one are here too, as they are all of one array.
    */
   #opened = [];
 
@@ -80,9 +85,7 @@ export class FabricFileSystem extends FabricObject {
   constructor(iota, iotaFactory, opener) {
     super(iota);
 
-    if ((typeof opener?.openSource !== 'function')
-        || (typeof opener?.openOutput !== 'function')
-        || (typeof opener?.kindOf !== 'function')) {
+    if (!FabricFileSystem.isOpener(opener)) {
       throw FlanArgError.mustBe('opener', 'FileOpener');
     }
 
@@ -116,13 +119,7 @@ export class FabricFileSystem extends FabricObject {
    * when a program ends.
    */
   closeAll() {
-    const opened = this.#opened;
-
-    this.#opened = [];
-
-    for (const stream of opened) {
-      stream.close();
-    }
+    this.closeSince(0);
   }
 
   /**
@@ -192,7 +189,8 @@ export class FabricFileSystem extends FabricObject {
   _model_openWrite(path, keywords = null) {
     const name   = FabricFileSystem.#pathOf(
       'openWrite', path, FlanRuntimeError.cannotOpenFile);
-    const append = FabricFileSystem.#appendOf(keywords);
+    const append =
+      FabricFileSystem.#flagOf(keywords, FabricFileSystem.#KEY_APPEND);
     const output = FabricFileSystem.#reaching(
       () => this.#opener.openOutput(name, append),
       FlanRuntimeError.cannotOpenFile);
@@ -227,6 +225,16 @@ export class FabricFileSystem extends FabricObject {
   }
 
   /**
+   * Applies the model method `readOnly`: makes a file system which opens files
+   * only to read.
+   *
+   * @returns {FabricFileSystem} The file system.
+   */
+  _model_readOnly() {
+    return this.#limitedTo(new ReadOnlyOpener(this.#opener));
+  }
+
+  /**
    * Applies the model method `stat`: gets what there is at a path, opening
    * nothing.
    *
@@ -246,6 +254,46 @@ export class FabricFileSystem extends FabricObject {
     return (kind === null)
       ? null
       : new FabricRecord([['type', new FabricSymbol(kind)]]);
+  }
+
+  /**
+   * Applies the model method `subDirectory`: makes a file system which reaches
+   * only what is at or under a directory.
+   *
+   * @param {BaseFabricValue} path The directory's path, a `string` value.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
+   *   arguments (see `_prot_keywordArgs()`), or `null` for none: the one
+   *   keyword, optional, is `followLinks` (a `boolean`; `false` without it).
+   * @returns {FabricFileSystem} The file system.
+   * @throws {FlanRuntimeError} Thrown if the path is not a string, if
+   *   `followLinks` is not a `boolean`, or if there is no directory which this
+   *   file system reaches at the path (``Cannot get file status: <code>.``).
+   */
+  _model_subDirectory(path, keywords = null) {
+    const name        = FabricFileSystem.#pathOf(
+      'subDirectory', path, FlanRuntimeError.cannotGetFileStatus);
+    const followLinks =
+      FabricFileSystem.#flagOf(keywords, FabricFileSystem.#KEY_FOLLOW_LINKS);
+
+    return this.#limitedTo(FabricFileSystem.#reaching(
+      () => this.#opener.subDirectory(name, followLinks),
+      FlanRuntimeError.cannotGetFileStatus));
+  }
+
+  /**
+   * Makes a file system of the same vat with an opener which can do less than
+   * this one's.
+   *
+   * @param {FileOpener} opener The opener.
+   * @returns {FabricFileSystem} The file system.
+   */
+  #limitedTo(opener) {
+    const result = new FabricFileSystem(
+      this.#iotaFactory.makeIota(this.name), this.#iotaFactory, opener);
+
+    result.#opened = this.#opened;
+
+    return result;
   }
 
   //
@@ -268,24 +316,46 @@ export class FabricFileSystem extends FabricObject {
   /** @type {string} The key of the option `append`. */
   static #KEY_APPEND = 'append';
 
+  /** @type {string} The key of the option `followLinks`. */
+  static #KEY_FOLLOW_LINKS = 'followLinks';
+
   /**
-   * Gets whether `openWrite` is to append, from its keyword arguments: the
-   * keyword `append`, a `boolean`, `false` without it.
+   * @type {ReadonlyArray<keyof FileOpener>} The names of the methods which
+   * every `FileOpener` has. As a file system takes no opener which lacks one,
+   * an opener which limits another can't leave a method out unnoticed.
+   */
+  static #OPENER_METHODS =
+    Object.freeze(['kindOf', 'openOutput', 'openSource', 'subDirectory']);
+
+  /**
+   * Tells whether a value is a `FileOpener`.
+   *
+   * @param {*} value The value.
+   * @returns {boolean} Whether it is.
+   */
+  static isOpener(value) {
+    return (typeof value === 'object') && (value !== null)
+      && FabricFileSystem.#OPENER_METHODS.every(
+        (name) => typeof value[name] === 'function');
+  }
+
+  /**
+   * Gets an option which is on or off from a method's keyword arguments.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, or `null` for none (the runtime has checked that `append`
-   *   is the only keyword).
-   * @returns {boolean} Whether to append.
-   * @throws {FlanRuntimeError} Thrown if `append` is not a `boolean`.
+   *   arguments, or `null` for none.
+   * @param {string} key The option's key.
+   * @returns {boolean} The option, which is `false` if it isn't given.
+   * @throws {FlanRuntimeError} Thrown if it is not a `boolean`.
    */
-  static #appendOf(keywords) {
-    const value = keywords?.get(FabricFileSystem.#KEY_APPEND);
+  static #flagOf(keywords, key) {
+    const value = keywords?.get(key);
 
     if (value === undefined) {
       return false;
     } else if (value.typeName !== 'boolean') {
       throw FlanRuntimeError.optionClass(
-        FabricFileSystem.#KEY_APPEND, ['Boolean'], value.className, 'keyword');
+        key, ['Boolean'], value.className, 'keyword');
     }
 
     return /** @type {*} */ (value).value;
@@ -371,7 +441,8 @@ export class FabricFileSystem extends FabricObject {
   }
 
   static {
-    this._prot_keywordArgs('openWrite', ['append']);
+    this._prot_keywordArgs('openWrite', [this.#KEY_APPEND]);
+    this._prot_keywordArgs('subDirectory', [this.#KEY_FOLLOW_LINKS]);
     Object.freeze(this);
   }
 }

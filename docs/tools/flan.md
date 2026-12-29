@@ -190,9 +190,11 @@ system](../../src/flan-system/skeletons/core/base/FileSystem.flan), which `flan`
 binds always: to read (<code>fileSystem.openRead(<i>path</i>)</code>) or to
 write (<code>fileSystem.openWrite(<i>path</i>)</code>, emptying the file first,
 or adding to it with `append: true`), each file a stream. It also tells what is
-at a path (<code>fileSystem.stat(<i>path</i>)</code>). A path is relative to the
-current directory. `flan` closes the files still open when the program ends,
-however it ends.
+at a path (<code>fileSystem.stat(<i>path</i>)</code>), and it can make a file
+system which is [limited to a
+directory](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems),
+or which is read-only. A path is relative to the current directory. `flan`
+closes the files still open when the program ends, however it ends.
 
 The program makes vats through `vats`, the [capability to make
 vats](../flan/vats.md), which `flan` binds always: each runs another

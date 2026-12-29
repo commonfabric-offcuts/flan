@@ -23,6 +23,9 @@ its I/O as arguments, so the tools run in the browser tests too.
 * Output batching (`OutputBuffer`), and what a tool grants a program beyond
   its streams (`HostGrants`): its `stdin`, and the file opener of its
   `fileSystem`, each writing out the output the tool holds before each read.
+* A host's files limited to a directory (`LimitedFiles`), for
+  `fileSystem.subDirectory()`: which paths are within the limit, over what the
+  host gives for looking at a path and for opening a file.
 * The writes to stdout and stderr, each after the output the tool holds, and
   what a write which fails means (`StandardStreams`): the end of the run, if the
   reader is gone, or else a runtime error.
