@@ -1,0 +1,21 @@
+// Uses a limited file system whose directory is given by a link, which is changed
+// between two reads of a file there. The pipe `ready` shows when to change the
+// link, and the pipe `go` when that is done.
+
+import dataFormats from core:dataFormats
+
+const files = fileSystem.subDirectory("link")
+
+fn show() {
+  try {
+    const text = dataFormats.string.readToEnd(files.openRead("link/file.txt"))
+    stdout.printStr(`${text}\n`)
+  } catch (e) {
+    stdout.printStr(`${e.problem.payload[@why]}\n`)
+  }
+}
+
+show()
+fileSystem.openWrite("ready").close()
+fileSystem.openRead("go").readAll()
+show()

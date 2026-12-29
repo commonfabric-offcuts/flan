@@ -33,6 +33,7 @@ async function main() {
     exit:            (exitStatus) => io.exit(exitStatus),
     openSource:      io.openSource,
     kindOf:          (path) => io.kindOf(path),
+    subDirectory:    (path, follow) => io.subDirectory(path, follow),
     openOutput:      io.openOutput
   };
 

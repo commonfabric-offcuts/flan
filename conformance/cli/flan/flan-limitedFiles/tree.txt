@@ -1,0 +1,31 @@
+# Makes a tree of files, in a new directory of the name given. `in` is what the
+# cases limit a file system to, and `out` and `inner` (whose name begins with that
+# of `in`) are beside it. `out/bin/tool` is as tools are often installed: a link,
+# by a path with a `..` in it, to where the tool itself is.
+set -e
+mkdir "$1"
+cd "$1"
+mkdir -p in/deep out/bin out/lib inner
+printf 'in'    > in/file.txt
+printf 'deep'  > in/deep/file.txt
+printf 'out'   > out/file.txt
+printf 'tool'  > out/lib/tool
+printf 'inner' > inner/file.txt
+ln -s deep/file.txt       in/toFile
+ln -s deep                in/toDir
+ln -s ../file.txt         in/deep/toFile
+ln -s ../../out/file.txt  in/deep/toOut
+ln -s ../out/file.txt     in/toOut
+ln -s ../out              in/toOutDir
+ln -s ../inner            in/toInner
+ln -s ../out/missing.txt  in/toOutMissing
+ln -s ../out/round        in/toOutRound
+ln -s ../out/bin/tool     in/toTool
+ln -s ../in/file.txt      in/outAndBack
+ln -s "$PWD/in/file.txt"  in/fromRoot
+ln -s missing.txt         in/toMissing
+ln -s round               in/round
+ln -s ../lib/tool         out/bin/tool
+ln -s ../in               out/toIn
+ln -s round               out/round
+ln -s in                  link

@@ -1,0 +1,51 @@
+const canText = dataFormats.string.readToEnd(
+  fileSystem.openRead("../can.flan"))
+
+---
+Makes a vat which has the given file system as its own, and gives its face:
+that file system, as `own`; a function which tells what another one can do
+there, and whether it is the vat's own; and one which limits another.
+---
+fn faceOf(files) => vats.make(
+  dataFormats.flanCode.parse(```
+    ${canText}
+    => {
+      own:   fileSystem,
+      tell:  fn (x) => [can(x), x == fileSystem],
+      limit: fn (x) => x.subDirectory("in").readOnly()
+    }
+    ```),
+  grant: { fileSystem: files }
+).init()
+
+const all = [
+  ["full",     fileSystem],
+  ["limited",  fileSystem.subDirectory("in")],
+  ["follows",  fileSystem.subDirectory("in", followLinks: true)],
+  ["readOnly", fileSystem.readOnly()],
+  ["both",     fileSystem.subDirectory("in").readOnly()],
+  ["again",    fileSystem.subDirectory("in")]
+]
+
+all.forEach(fn (-, granted) {
+  const own  = granted[1]
+  const face = faceOf(own)
+
+  // Its own is what was granted, and is that again when it comes back.
+  stdout.printStr(`${granted[0]}: ${face[@own] == own}\n`)
+
+  all.forEach(fn (-, given) {
+    const tell  = face[@tell]
+    const limit = face[@limit]
+    const told  = tell(given[1])
+    const back  = limit(given[1])
+
+    // What comes back is a limited one of the vat's.
+    stdout.printStr(`  ${given[0]}: ${told[0]}${told[1] ? ", own" : ""}; ${can(back)}\n`)
+  })
+})
+
+// By way of one vat into another.
+const passedOn = faceOf(fileSystem)[@tell](
+  faceOf(fileSystem.readOnly())[@limit](fileSystem))
+stdout.printStr(`passed on: ${passedOn[0]}${passedOn[1] ? ", own" : ""}\n`)

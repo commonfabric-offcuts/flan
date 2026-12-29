@@ -1,0 +1,39 @@
+// Writes files by way of limited file systems, within the limit and past it.
+
+fn write(files, path, ?append) {
+  try {
+    const file = files.openWrite(path, append: append ?? false)
+    file.printStr("!")
+    file.close()
+    stdout.printStr(`${path}: ok\n`)
+  } catch (e) {
+    stdout.printStr(`${path}: ${e.problem.payload[@why]}\n`)
+  }
+}
+
+const stay = fileSystem.subDirectory("in")
+
+write(stay, "in/new.txt")
+write(stay, "in/file.txt")
+write(stay, "in/toFile", true)
+write(stay, "in/toMissing")
+write(stay, "in")
+write(stay, "in/missing/new.txt")
+write(stay, "in/file.txt/..")
+write(stay, "new.txt")
+write(stay, "out/file.txt")
+write(stay, "inner/file.txt", true)
+write(stay, "in/../new.txt")
+write(stay, "in/toOut")
+write(stay, "in/toOutMissing")
+write(stay, "in/toOutDir/new.txt", true)
+write(stay, "in/fromRoot")
+
+const follow = fileSystem.subDirectory("in", followLinks: true)
+
+stdout.printStr("\n")
+write(follow, "in/toTool", true)
+write(follow, "in/toOutDir/new.txt")
+write(follow, "in/toOutDir/../new.txt")
+write(follow, "in/../new.txt")
+write(follow, "new.txt")

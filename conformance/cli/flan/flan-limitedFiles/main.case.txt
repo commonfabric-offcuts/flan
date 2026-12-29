@@ -1,0 +1,454 @@
+#
+# `fileSystem.subDirectory(<path>)` and `fileSystem.readOnly()`: file systems
+# which can do less than the one which they are made from. `tree.txt` makes a
+# tree of files with links in it, and `probe.flan` reports on what a limited file
+# system makes of some paths there. The cases which write a file show the tree
+# afterward.
+#
+
+#
+# A limited file system takes the same paths as the one it's made from, and what
+# is in the directory is as it is without the limit. A path has to begin with the
+# directory's own, by its text, once both are made into paths from the root.
+#
+
+$ bash tree.txt inside && cd inside && flan ../probe.flan in stay \
+  in in/ in/. in/file.txt "$PWD/in/file.txt" ./in//deep/./file.txt \
+  | sed "s|^$PWD/|(here)/|"
+in: directory, EISDIR
+in/: directory, EISDIR
+in/.: directory, EISDIR
+in/file.txt: file, in
+(here)/in/file.txt: file, in
+./in//deep/./file.txt: file, deep
+--
+
+$ bash tree.txt forms && cd forms && flan ../probe.flan "$PWD/./in/" stay \
+  in/file.txt "$PWD/in/file.txt" | sed "s|^$PWD/|(here)/|"
+in/file.txt: file, in
+(here)/in/file.txt: file, in
+--
+
+$ bash tree.txt byLink && cd byLink && flan ../probe.flan link stay \
+  link/file.txt ./link/deep/file.txt link/toFile in/file.txt
+link/file.txt: file, in
+./link/deep/file.txt: file, deep
+link/toFile: file, deep
+in/file.txt: EACCES, EACCES
+--
+
+$ bash tree.txt byDotDot && cd byDotDot \
+  && flan ../probe.flan out/../in stay out/../in/file.txt in/file.txt
+out/../in/file.txt: file, in
+in/file.txt: EACCES, EACCES
+--
+
+$ bash tree.txt current && cd current/in && flan ../../probe.flan . stay \
+  file.txt ./deep/file.txt "$PWD/file.txt" ../in/file.txt \
+  | sed "s|^$PWD/|(here)/|"
+file.txt: file, in
+./deep/file.txt: file, deep
+(here)/file.txt: file, in
+../in/file.txt: EACCES, EACCES
+--
+
+#
+# So any path which doesn't begin so is `EACCES`, whether or not there is anything
+# there, even if it leads into the directory by some other way.
+#
+
+$ bash tree.txt outside && cd outside && flan ../probe.flan in stay \
+  / . .. out out/file.txt inner/file.txt out/missing.txt out/file.txt/more \
+  out/round missing.txt link/file.txt out/toIn/file.txt out/../in/file.txt \
+  missing/../in/file.txt
+/: EACCES, EACCES
+.: EACCES, EACCES
+..: EACCES, EACCES
+out: EACCES, EACCES
+out/file.txt: EACCES, EACCES
+inner/file.txt: EACCES, EACCES
+out/missing.txt: EACCES, EACCES
+out/file.txt/more: EACCES, EACCES
+out/round: EACCES, EACCES
+missing.txt: EACCES, EACCES
+link/file.txt: EACCES, EACCES
+out/toIn/file.txt: EACCES, EACCES
+out/../in/file.txt: EACCES, EACCES
+missing/../in/file.txt: EACCES, EACCES
+--
+
+#
+# A `..` or a link is fine for as long as it stays in the directory.
+#
+
+$ bash tree.txt beneath && cd beneath && flan ../probe.flan in stay \
+  in/toFile in/toDir/file.txt in/toDir/../file.txt in/deep/../file.txt \
+  in/deep/toFile
+in/toFile: file, deep
+in/toDir/file.txt: file, deep
+in/toDir/../file.txt: file, in
+in/deep/../file.txt: file, in
+in/deep/toFile: file, in
+--
+
+#
+# As soon as either goes above the directory, it's `EACCES`, even if the path
+# would come back. So is any link to a path from the root. There is no difference
+# between a link to something and one to nothing.
+#
+
+$ bash tree.txt above && cd above && flan ../probe.flan in stay \
+  in/.. in/../in/file.txt in/../out/file.txt in/deep/../../in/file.txt \
+  in/toOut in/toOutDir/file.txt in/toOutMissing in/toOutDir/missing.txt \
+  in/toOutRound in/toTool in/outAndBack in/fromRoot
+in/..: EACCES, EACCES
+in/../in/file.txt: EACCES, EACCES
+in/../out/file.txt: EACCES, EACCES
+in/deep/../../in/file.txt: EACCES, EACCES
+in/toOut: EACCES, EACCES
+in/toOutDir/file.txt: EACCES, EACCES
+in/toOutMissing: EACCES, EACCES
+in/toOutDir/missing.txt: EACCES, EACCES
+in/toOutRound: EACCES, EACCES
+in/toTool: EACCES, EACCES
+in/outAndBack: EACCES, EACCES
+in/fromRoot: EACCES, EACCES
+--
+
+#
+# There is nothing at some paths in the directory, and the code is the host's own.
+#
+
+$ bash tree.txt nothing && cd nothing && flan ../probe.flan in stay \
+  in/missing.txt in/missing/file.txt in/file.txt/ in/file.txt/more \
+  in/file.txt/.. in/toMissing in/round ''
+in/missing.txt: void, ENOENT
+in/missing/file.txt: void, ENOENT
+in/file.txt/: void, ENOTDIR
+in/file.txt/more: void, ENOTDIR
+in/file.txt/..: void, ENOTDIR
+in/toMissing: void, ENOENT
+in/round: ELOOP, ELOOP
+: void, ENOENT
+--
+
+#
+# A name which is longer than a host takes shows nothing of what is outside.
+#
+
+$ bash tree.txt long && cd long && flan ../longNames.flan
+in: ENAMETOOLONG
+out: EACCES
+missing: EACCES
+--
+
+#
+# With `followLinks: true`, a link leads wherever it does without the limit, and
+# so does a further link there, whether or not it has a `..` in it.
+#
+
+$ bash tree.txt follow && cd follow && flan ../probe.flan in followLinks \
+  in/file.txt in/toFile in/toOut in/toOutDir/file.txt in/toTool \
+  in/toOutDir/bin/tool in/outAndBack in/fromRoot in/toOutMissing in/toOutRound
+in/file.txt: file, in
+in/toFile: file, deep
+in/toOut: file, out
+in/toOutDir/file.txt: file, out
+in/toTool: file, tool
+in/toOutDir/bin/tool: file, tool
+in/outAndBack: file, in
+in/fromRoot: file, in
+in/toOutMissing: void, ENOENT
+in/toOutRound: ELOOP, ELOOP
+--
+
+#
+# A path still has to begin with the directory's own, and a `..` in the path
+# itself can't go up from where a link led, or above the directory.
+#
+
+$ bash tree.txt climb && cd climb && flan ../probe.flan in followLinks \
+  out/file.txt link/file.txt in/.. in/../in/file.txt in/toOutDir/.. \
+  in/toOutDir/../in/file.txt in/toOutDir/bin/../file.txt \
+  in/toInner/../out/file.txt in/toOutDir/../missing.txt
+out/file.txt: EACCES, EACCES
+link/file.txt: EACCES, EACCES
+in/..: EACCES, EACCES
+in/../in/file.txt: EACCES, EACCES
+in/toOutDir/..: EACCES, EACCES
+in/toOutDir/../in/file.txt: EACCES, EACCES
+in/toOutDir/bin/../file.txt: EACCES, EACCES
+in/toInner/../out/file.txt: EACCES, EACCES
+in/toOutDir/../missing.txt: EACCES, EACCES
+--
+
+#
+# What is opened to write is just as limited. Nothing is made or changed past
+# the limit.
+#
+
+$ bash tree.txt write && cd write && flan ../write.flan \
+  && for f in $(find . -type f | LC_ALL=C sort); do echo "$f: $(cat "$f")"; done
+in/new.txt: ok
+in/file.txt: ok
+in/toFile: ok
+in/toMissing: ok
+in: EISDIR
+in/missing/new.txt: ENOENT
+in/file.txt/..: ENOTDIR
+new.txt: EACCES
+out/file.txt: EACCES
+inner/file.txt: EACCES
+in/../new.txt: EACCES
+in/toOut: EACCES
+in/toOutMissing: EACCES
+in/toOutDir/new.txt: EACCES
+in/fromRoot: EACCES
+
+in/toTool: ok
+in/toOutDir/new.txt: ok
+in/toOutDir/../new.txt: EACCES
+in/../new.txt: EACCES
+new.txt: EACCES
+./in/deep/file.txt: deep!
+./in/file.txt: !
+./in/missing.txt: !
+./in/new.txt: !
+./inner/file.txt: inner
+./out/file.txt: out
+./out/lib/tool: tool!
+./out/new.txt: !
+--
+
+#
+# If the directory's own path comes to lead elsewhere, every path is refused.
+#
+
+$ bash tree.txt moved && cd moved && mkfifo ready go \
+  && { (cat ready && rm link && ln -s out link && echo > go) & \
+  flan ../moved.flan; wait; }
+in
+EACCES
+--
+
+#
+# `readOnly()` gives one which can't write, and does all else as before. A write
+# is `EROFS`, whatever is there.
+#
+
+$ bash tree.txt readOnly && cd readOnly && flan ../readOnly.flan \
+  && cat in/file.txt && echo && ls
+in
+{type:@directory}
+in/file.txt: EROFS
+new.txt: EROFS
+in: EROFS
+missing/new.txt: EROFS
+: EROFS
+in
+in
+inner
+link
+out
+--
+
+$ flan --eval 'fileSystem.readOnly().openWrite("x.txt")'
+--
+stderr:
+(program):1:1-40: Cannot open file: EROFS.
+--
+exit 1
+
+#
+# The two go together, in either order, and each only takes away.
+#
+
+$ bash tree.txt both && cd both && flan ../both.flan
+subDirectory, readOnly
+  in/file.txt: ok, EROFS
+  in/deep/file.txt: ok, EROFS
+  in/deep/toFile: ok, EROFS
+  in/deep/toOut: EACCES, EROFS
+  out/file.txt: EACCES, EROFS
+readOnly, subDirectory
+  in/file.txt: ok, EROFS
+  in/deep/file.txt: ok, EROFS
+  in/deep/toFile: ok, EROFS
+  in/deep/toOut: EACCES, EROFS
+  out/file.txt: EACCES, EROFS
+readOnly, readOnly
+  in/file.txt: ok, EROFS
+  in/deep/file.txt: ok, EROFS
+  in/deep/toFile: ok, EROFS
+  in/deep/toOut: ok, EROFS
+  out/file.txt: ok, EROFS
+stay, stay
+  in/file.txt: EACCES, EACCES
+  in/deep/file.txt: ok, ok
+  in/deep/toFile: EACCES, EACCES
+  in/deep/toOut: EACCES, EACCES
+  out/file.txt: EACCES, EACCES
+stay, follow
+  in/file.txt: EACCES, EACCES
+  in/deep/file.txt: ok, ok
+  in/deep/toFile: ok, ok
+  in/deep/toOut: EACCES, EACCES
+  out/file.txt: EACCES, EACCES
+follow, stay
+  in/file.txt: EACCES, EACCES
+  in/deep/file.txt: ok, ok
+  in/deep/toFile: EACCES, EACCES
+  in/deep/toOut: EACCES, EACCES
+  out/file.txt: EACCES, EACCES
+stay, itself
+  in/file.txt: ok, ok
+  in/deep/file.txt: ok, ok
+  in/deep/toFile: ok, ok
+  in/deep/toOut: EACCES, EACCES
+  out/file.txt: EACCES, EACCES
+--
+
+#
+# A limited one can't give one which reaches more, or tell whether there is a
+# directory past its limit.
+#
+
+$ bash tree.txt wider && cd wider && flan ../wider.flan
+in/deep: ok, ok
+in: EACCES, EACCES
+.: EACCES, EACCES
+/: EACCES, EACCES
+in/deep/..: EACCES, EACCES
+out: EACCES, EACCES
+missing: EACCES, EACCES
+out/missing: EACCES, EACCES
+out/file.txt: EACCES, EACCES
+in/toDir: EACCES, EACCES
+--
+
+#
+# There has to be a directory at the path.
+#
+
+$ flan --eval 'fileSystem.subDirectory("missing")'
+--
+stderr:
+(program):1:1-34: Cannot get file status: ENOENT.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory("probe.flan")'
+--
+stderr:
+(program):1:1-37: Cannot get file status: ENOTDIR.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory("")'
+--
+stderr:
+(program):1:1-27: Cannot get file status: ENOENT.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory("a\u{0}b")'
+--
+stderr:
+(program):1:1-34: Cannot get file status: EINVAL.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory("a\u{d83d}b", followLinks: true)'
+--
+stderr:
+(program):1:1-56: Cannot get file status: EILSEQ.
+--
+exit 1
+
+#
+# The errors are located at the call, as those of the file system itself are.
+#
+
+$ flan --eval 'fileSystem.subDirectory(".").openRead("../x.txt")'
+--
+stderr:
+(program):1:1-49: Cannot open file: EACCES.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory(".").openRead("x.txt")'
+--
+stderr:
+(program):1:1-46: Cannot open file: ENOENT.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory(".").stat("../x.txt")'
+--
+stderr:
+(program):1:1-45: Cannot get file status: EACCES.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory(@a)'
+--
+stderr:
+(program):1:1-27: Argument 1 of `.subDirectory()` must be a `String`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory(".", followLinks: 1)'
+--
+stderr:
+(program):1:1-44: Keyword argument `followLinks` must be a `Boolean`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory(".", readOnly: true)'
+--
+stderr:
+(program):1:1-44: Method `.subDirectory()` does not take the keyword argument `readOnly`.
+--
+exit 1
+
+$ flan --eval 'fileSystem.readOnly(true)'
+--
+stderr:
+(program):1:1-25: Method `.readOnly()` takes 0 arguments; got 1.
+--
+exit 1
+
+#
+# Each is a new `FileSystem`, with the next `iota`, and the name of the one it is
+# made from. What it opens is named by the path given, as ever.
+#
+
+$ flan --eval 'const a = intrinsics.iota(); const files = fileSystem.subDirectory("."); const more = files.readOnly(); => [more.class.name, files.iota.name, files.iota.sequence - a.sequence, more.iota.sequence - a.sequence, files == files, files == fileSystem, more == files, files.openRead("./probe.flan").iota.name]'
+[
+  @FileSystem,
+  "fileSystem",
+  1,
+  2,
+  true,
+  false,
+  false,
+  "./probe.flan"
+]
+--
+
+#
+# A file which one opens is closed at the end of the program, as any other is.
+#
+
+$ mkdir closed && flan --eval 'fileSystem.subDirectory("closed").openWrite("closed/x.txt").printStr("left open\n")' \
+  && cat closed/x.txt
+left open
+--
+
+#
+# `fvi` has them too.
+#
+
+$ fvi --no-read --write-format=compact '[fileSystem.subDirectory(".").stat("probe.flan"), fileSystem.readOnly().stat(".")]'
+[{type:@file},{type:@directory}]
+--

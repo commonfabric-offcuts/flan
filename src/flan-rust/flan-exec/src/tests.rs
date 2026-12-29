@@ -6141,6 +6141,14 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
             let is_there = self.0.lock().unwrap().files.contains_key(&key);
             Ok(is_there.then_some(crate::FileKind::File))
         }
+
+        fn sub_directory(
+            &self,
+            _path: &flan_util::FlanString,
+            _follow_links: bool,
+        ) -> Result<Arc<dyn crate::FileOpener>, crate::FileOpenError> {
+            Ok(Arc::new(MockOpener(Arc::clone(&self.0))))
+        }
     }
 
     let state = Arc::new(std::sync::Mutex::new(MockFsState::default()));
@@ -6218,7 +6226,22 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
         "#0x[616263]"
     );
 
+    // A file opened by way of a limited `fileSystem` is closed too.
+    sess.eval(
+        r#"fileSystem.subDirectory("x").openWrite("limited.txt").printStr("d")"#,
+        Some("entry5"),
+        ParseMode::Repl,
+    )
+    .unwrap();
+
     sess.close_opened_files();
+    assert!(
+        state
+            .lock()
+            .unwrap()
+            .closed_writes
+            .contains(&"limited.txt".to_string())
+    );
     assert!(
         state
             .lock()
@@ -6260,6 +6283,14 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
             path: &flan_util::FlanString,
         ) -> Result<Option<crate::FileKind>, crate::FileOpenError> {
             panic!("opener should not be asked about: {:?}", path);
+        }
+
+        fn sub_directory(
+            &self,
+            path: &flan_util::FlanString,
+            _follow_links: bool,
+        ) -> Result<Arc<dyn crate::FileOpener>, crate::FileOpenError> {
+            panic!("opener should not be asked for a directory: {:?}", path);
         }
     }
 

@@ -1,0 +1,17 @@
+// Looks for a name which is too long, in directories which are and aren't within
+// a limit, and in one which isn't there.
+
+const files = fileSystem.subDirectory("in")
+let   name  = "x"
+
+while (name.length < 5000) {
+  name = name.concat(name)
+}
+
+["in", "out", "missing"].forEach(fn (-, directory) {
+  try {
+    files.stat(`${directory}/${name}`)
+  } catch (e) {
+    stdout.printStr(`${directory}: ${e.problem.payload[@why]}\n`)
+  }
+})

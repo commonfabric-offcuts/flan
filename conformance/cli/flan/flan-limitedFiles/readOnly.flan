@@ -1,0 +1,17 @@
+// Uses a file system which is read-only.
+
+import dataFormats from core:dataFormats
+
+const files = fileSystem.readOnly()
+
+stdout.printStr(
+  `${dataFormats.string.readToEnd(files.openRead("in/file.txt"))}\n`)
+stdout.printStr(`${files.stat("in")}\n`)
+
+["in/file.txt", "new.txt", "in", "missing/new.txt", ""].forEach(fn (-, path) {
+  try {
+    files.openWrite(path, append: true)
+  } catch (e) {
+    stdout.printStr(`${path}: ${e.problem.payload[@why]}\n`)
+  }
+})

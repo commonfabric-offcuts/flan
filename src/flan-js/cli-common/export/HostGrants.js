@@ -1,6 +1,12 @@
 import { FlanRuntimeError } from '@this/error';
 
 /**
+ * @typedef {{ openSource: Function, openOutput: Function, kindOf: Function,
+ * subDirectory: Function }} FileOpener What a program's `fileSystem` reaches
+ * files with, as `@this/std-core` has it.
+ */
+
+/**
  * What a command-line tool grants a program it runs from the host's I/O
  * environment, beyond its streams: the program's `stdin`, a byte source
  * which the tool shares, and the file opener of its `fileSystem`. Shared by
@@ -20,39 +26,20 @@ export class HostGrants {
   static #STDIN_NAME = 'stdin';
 
   /**
-   * Gets the file opener of the program's `fileSystem`: the host's opens and
-   * its `kindOf()`, if it has that and a way to open files to write; otherwise
-   * none, and the program has no `fileSystem`. A path is a path: `-` is the
-   * file of that name, not stdin.
+   * Gets the file opener of the program's `fileSystem`, made of the host's own
+   * functions; or none, if the host has no way to open files to write, and then
+   * the program has no `fileSystem`. A path is a path: `-` is the file of that
+   * name, not stdin.
    *
    * @param {object} io The I/O environment.
    * @param {() => void} flush Function that writes out the output the tool
    *   holds, called before each read of a file opened to read.
-   * @returns {?{ openSource: Function, openOutput: Function,
-   *   kindOf: Function }} The opener, or `null` for none.
+   * @returns {?FileOpener} The opener, or `null` for none.
    */
   static fileOpenerOf(io, flush) {
-    if ((typeof io.openOutput !== 'function')
-        || (typeof io.kindOf !== 'function')) {
-      return null;
-    }
-
-    return Object.freeze({
-      openSource: (/** @type {string} */ path) => {
-        const source = io.openSource((path === '-') ? './-' : path);
-
-        return Object.freeze({
-          read: (/** @type {Uint8Array} */ buffer) => {
-            flush();
-            return source.read(buffer);
-          },
-          close: () => source.close?.()
-        });
-      },
-      openOutput: (/** @type {string} */ path, /** @type {boolean} */ append) =>
-        io.openOutput(path, append),
-      kindOf: (/** @type {string} */ path) => io.kindOf(path)
-    });
+    return (typeof io.openOutput === 'function')
+      ? HostGrants.#fileOpenerOver(io, flush)
+      : null;
   }
 
   /**
@@ -103,6 +90,37 @@ export class HostGrants {
         return closed;
       },
       isTerminal: io.stdinIsTTY === true
+    });
+  }
+
+  /**
+   * Makes a file opener over what the host gives, or over the files which it
+   * gives for a directory.
+   *
+   * @param {object} files What has the functions of an opener.
+   * @param {() => void} flush Function that writes out the output the tool
+   *   holds, called before each read of a file opened to read.
+   * @returns {FileOpener} The opener.
+   */
+  static #fileOpenerOver(files, flush) {
+    return Object.freeze({
+      openSource: (/** @type {string} */ path) => {
+        const source = files.openSource((path === '-') ? './-' : path);
+
+        return Object.freeze({
+          read: (/** @type {Uint8Array} */ buffer) => {
+            flush();
+            return source.read(buffer);
+          },
+          close: () => source.close?.()
+        });
+      },
+      openOutput: (/** @type {string} */ path, /** @type {boolean} */ append) =>
+        files.openOutput(path, append),
+      kindOf: (/** @type {string} */ path) => files.kindOf(path),
+      subDirectory: (/** @type {string} */ path,
+          /** @type {boolean} */ followLinks) =>
+        HostGrants.#fileOpenerOver(files.subDirectory(path, followLinks), flush)
     });
   }
 

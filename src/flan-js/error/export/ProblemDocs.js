@@ -518,7 +518,10 @@ export class ProblemDocs {
           + 'cannot open. '
           + '_why_ is the host\'s error code (`ENOENT`, say), absent when the '
           + 'host gave none; it is `EILSEQ` for a path with an unpaired '
-          + 'surrogate.',
+          + 'surrogate, `EACCES` for one past the limit of a [limited file '
+          + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems), '
+          + 'and `EROFS` for one to write by a file system which is '
+          + 'read-only.',
         forms: [{}, { why: null }]
       }],
 
@@ -526,7 +529,7 @@ export class ProblemDocs {
         doc:
           'A path of which the [file '
           + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan) '
-          + 'cannot tell what is there. '
+          + 'cannot tell what is there, or at which it finds no directory. '
           + '_why_ is as for [`FileOpenFailed`](#fileopenfailed).',
         forms: [{}, { why: null }]
       }],
