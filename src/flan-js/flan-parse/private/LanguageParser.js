@@ -385,18 +385,10 @@ export class LanguageParser extends LanguageValueParser {
   #blockNames = [];
 
   /**
-   * @type {boolean} Whether `this` (and `super`) may be written where the
-   * text being parsed is: in a class's constructor, methods, helper
-   * functions, and static members (and the functions inside them), and
-   * nowhere else. (In the constructor, `this`, and `super` other than as
-   * `super(...)`, are errors which the checks of the parsed class find.)
-   */
-  #thisAllowed = false;
-
-  /**
-   * @type {boolean} Whether the text being parsed is in a class's body,
-   * where a class-side reference (`class.<name>`) may be made. Which of the
-   * class's code may make one, and what it may name, is `ClassChecks`'s.
+   * @type {boolean} Whether the text being parsed is in a class's body, where
+   * `this`, `super`, and a class-side reference (`class.<name>`) may be
+   * written. Which of the class's code may write `super(...)` or a class-side
+   * reference, and what that may name, is `ClassChecks`'s.
    */
   #inClass = false;
 
@@ -4300,7 +4292,6 @@ export class LanguageParser extends LanguageValueParser {
     const implicitInits = new Set();
     /** @type {?FlanFunction} */
     let   construct     = null;
-    const outerThis  = this.#thisAllowed;
     const outerClass = this.#inClass;
     // A member class (not a static one) is a slot of each object, which the
     // constructor assigns the class, made in the text's order among the
@@ -4348,9 +4339,8 @@ export class LanguageParser extends LanguageValueParser {
       LanguageParser.#CLASS_DECLARATION]]);
 
     this.#outerScopes.push(this.#declared);
-    this.#declared    = new Map();
-    this.#thisAllowed = false;
-    this.#inClass     = true;
+    this.#declared = new Map();
+    this.#inClass  = true;
     this.#nesting++;
 
     /** @type {ClassScope} */
@@ -4522,11 +4512,10 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#nesting--;
       this.#classScopes.pop();
-      this.#thisAllowed = outerThis;
-      this.#inClass     = outerClass;
-      this.#declared    = /** @type {Map<string, string>} */ (
+      this.#inClass  = outerClass;
+      this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
-      this.#declared    = /** @type {Map<string, string>} */ (
+      this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
 
@@ -4839,8 +4828,8 @@ export class LanguageParser extends LanguageValueParser {
    * the call of the superclass's construction (a `SuperConstruct`), or
    * `super.<name>` and `super.<name>(<args>)`, a getter call or a method
    * call on a `Super`, the superclass's method (with `this` unchanged).
-   * Only a class's code where `this` may be used may write it; which of
-   * that code may make which call is `ClassChecks`'s.
+   * Only a class's code may write it. Which of that code may make which call is
+   * `ClassChecks`'s.
    *
    * @param {Token} keyword The word `super`, just read.
    * @returns {Call|SuperConstruct} The call.
@@ -4848,8 +4837,6 @@ export class LanguageParser extends LanguageValueParser {
   #parseSuperRest(keyword) {
     if (!this.#inClass) {
       throw FlanSyntaxError.superOutsideClass(keyword.location);
-    } else if (!this.#thisAllowed) {
-      throw FlanSyntaxError.superNotAllowed(keyword.location);
     }
 
     const start  = keyword.position;
@@ -5053,9 +5040,8 @@ export class LanguageParser extends LanguageValueParser {
    * Parses an instance variable of a class's body, after its `const`:
    * its name, with a `?` before it if it may hold `void`; or its name and its
    * guard, with the `?` before the guard; and then an optional initializer,
-   * `= <expr>`; or a static variable, after its `static const`, the same, but
-   * with `this` (the class) usable in its initializer. Its name is declared
-   * for the members after it.
+   * `= <expr>`; or a static variable, after its `static const`, the same. Its
+   * name is declared for the members after it.
    *
    * @param {?string} doc The text of its doc comment, or `null`.
    * @param {boolean} isStaticVar Whether it is a static variable.
@@ -5105,13 +5091,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
       this._prot_tokenizer.atEnd();
 
-      this.#thisAllowed = true;
-
-      try {
-        result.expr = this.expressionOf(this.parseExpression(true, '}'));
-      } finally {
-        this.#thisAllowed = false;
-      }
+      result.expr = this.expressionOf(this.parseExpression(true, '}'));
     } else if (mutable && opt) {
       // `let ?<name>` (or `let <name> :: ?<guard>`) alone: the variable
       // starts out holding `void`, as a local one does, by an initializer of
@@ -5187,18 +5167,10 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    this.#thisAllowed = true;
     this.#memberStart = keyword.position;
 
-    let func;
-
-    try {
-      func = this.#parseFunctionRest(keyword, true, '}', false, isHelper,
-        memberName, docToken);
-    } finally {
-      this.#thisAllowed = false;
-    }
-
+    const func = this.#parseFunctionRest(keyword, true, '}', false, isHelper,
+      memberName, docToken);
     const name = func.name;
 
     if (isHelper) {
@@ -5226,20 +5198,11 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#checkStaticNotAfter(keyword.text, this._prot_peek());
 
-    // Its superclass expression is the outer class's code (the constructor's,
-    // or the static code's, for a static member class), where `this` may be
-    // used.
-    this.#thisAllowed = true;
     this.#memberStart = keyword.position;
 
-    let node;
-
-    try {
-      node = this.#parseClassRest(keyword, doc);
-    } finally {
-      this.#thisAllowed = false;
-    }
-
+    // Its superclass expression is the outer class's code (the constructor's,
+    // or the static code's, for a static member class).
+    const node = this.#parseClassRest(keyword, doc);
     const name = node.name;
 
     if (name === null) {
@@ -5311,14 +5274,12 @@ export class LanguageParser extends LanguageValueParser {
     const uses = { used: false, resultKind: 'staticBlock' };
 
     this.#returnUses.push(uses);
-    this.#thisAllowed = true;
 
     try {
       const block = this._impl_parseBlockRest(open, uses.resultKind);
 
       return uses.used ? LanguageParser.#returnBlockOf(block) : block;
     } finally {
-      this.#thisAllowed = false;
       this.#returnUses.pop();
     }
   }
@@ -6373,7 +6334,7 @@ export class LanguageParser extends LanguageValueParser {
           // So is the declaration of a project.
           throw FlanSyntaxError.projectNotAtTop(token.location);
         } else if (token.text === Class.THIS_KEYWORD) {
-          if (!this.#thisAllowed) {
+          if (!this.#inClass) {
             throw FlanSyntaxError.thisNotAllowed(token.location);
           }
 

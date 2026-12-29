@@ -1048,20 +1048,6 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * The word `super` in a class's body where `this` may not be used (an
-   * instance variable's initializer), as the object is not yet whole there.
-   *
-   * @param {object} location Where it is.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static superNotAllowed(location) {
-    return new FlanSyntaxError(
-      'Cannot use `super` except in a class\'s constructor, methods, helper '
-        + 'functions, and static members.',
-      location);
-  }
-
-  /**
    * A message applied with `*` other than as a call's only argument
    * (`<target>(*<message>)`): with other arguments, or in another list of
    * arguments.

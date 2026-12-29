@@ -1667,7 +1667,7 @@ impl<'a> Parser<'a> {
                         return Err(self.project_not_allowed(token.pos, false));
                     }
                     "this" => {
-                        if !self.this_allowed {
+                        if !self.in_class {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
@@ -1936,12 +1936,6 @@ impl<'a> Parser<'a> {
     ) -> Result<Step, ParseError> {
         if !self.in_class {
             return Err(self.syn_msg(keyword.pos, "Cannot use `super` outside a class's body."));
-        }
-        if !self.this_allowed {
-            return Err(self.syn_msg(
-                keyword.pos,
-                "Cannot use `super` except in a class's constructor, methods, helper functions, and static members.",
-            ));
         }
 
         if let Some(open) = self.consume_punct("(")? {

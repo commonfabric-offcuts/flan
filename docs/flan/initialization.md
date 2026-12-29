@@ -219,9 +219,9 @@ new Outer()'
 
 An object is **ready** once its construction is complete: when `new`
 returns it, after its own class's construction and every superclass's have
-run. Before then, the constructor's code may refer to `this` anywhere:
-store it, pass it, capture it in a function. What it may not do is use the
-object:
+run. Before then, the constructor's code, its initializers included, may refer
+to `this` anywhere: store it, pass it, capture it in a function, which may use
+the object once it is ready. What it may not do yet is use the object:
 
 * A call of one of the object's methods (a getter included), or of
   <code>super.<i>name</i></code> on it, before it is ready is an error which

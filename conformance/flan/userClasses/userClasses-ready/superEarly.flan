@@ -1,0 +1,11 @@
+class Shape {
+  public name() => "shape"
+}
+
+class Square extends Shape {
+  const shapeName = super.name()
+
+  public get() => shapeName
+}
+
+new Square().get()

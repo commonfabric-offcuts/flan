@@ -1032,9 +1032,10 @@ class and every class over it, and a subclass's `.superclass` is its superclass.
 
 Every class has a superclass, so `super` may be written in any class's
 code, a class with no `extends` included: there <code>super.<i>name</i></code>
-reaches `Object`'s methods, which are those every object has. `super` is a
-syntax error in an instance variable's initializer, outside every class's
-body, and anywhere but before `(` or `.`.
+reaches `Object`'s methods, which are those every object has. In a constructor
+or an instance variable's initializer, a call of <code>super.<i>name</i></code>
+uses the object, which must be [ready](#readiness) by then. `super` is a syntax
+error outside every class's body, and anywhere but before `(` or `.`.
 
 ## The class as an object
 
@@ -1243,9 +1244,6 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data.
   reference, which is a getter call. Located at the word `class`.
 * ``Cannot use `super` outside a class's body.`` -- `super` outside every
   class's code (the AST reader's too). Located at the word.
-* ``Cannot use `super` except in a class's constructor, methods, helper
-  functions, and static members.`` -- `super` in an instance variable's
-  initializer. Located at the word.
 * ``Cannot assign to `super.<name>`.`` -- an assignment to a call on
   `super`, which assigns nothing. Located at `super`.
 * ``Cannot use `extends` except after `class` or a class's name.`` -- the
