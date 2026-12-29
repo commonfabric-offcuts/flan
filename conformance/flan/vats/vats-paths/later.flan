@@ -1,4 +1,5 @@
 import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
 
 fn ast(text) => flanCode.parse(text, form: @module)
 
@@ -18,6 +19,12 @@ stdout.printStr(`${loader.exportsOf("more", allowPrivate: true)}\n`)
 
 // So it can with one which has no modules of its own.
 const lone = vats.make("lone/count.flan", fileSystem: fileSystem)
+
+try {
+  lone.loader.addProgram(flanCode.parse("=> 1"))
+} catch (e) {
+  stdout.printStr(`${messageOf(e)}\n`)
+}
 
 lone.loader.addModule("a", ast("import { x } from module:b; export const y = x"))
 lone.loader.addModule("b", ast("export const x = 1"))

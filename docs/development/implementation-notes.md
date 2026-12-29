@@ -1102,7 +1102,9 @@ takes none of the vat's numbers. That loader also takes the text of a file which
 no project's, as the parser has to know that for its message. `load()` gives back
 what is wrong, and doesn't throw it. The built-in makes the error, so its stack has
 nothing of the module. A path of the project's directory is never made any other way
-than by adding to its text, as a limited file system goes by that.
+than by adding to its text, as a limited file system goes by that. The module keeps
+the text of each file until it's done, as an error can be placed in any module whose
+loading isn't finished, and a file which is a pipe can be read just once.
 
 `conformance/cli/flan/flan-vatLoader/load.flan` is a program which loads a project's
 files by a vat's loader, and `flan-vatPaths/make.flan`, beside that, one which makes a

@@ -1481,6 +1481,10 @@ describe('makeOfPath()', () => {
       kindOf:       (at) => Object.hasOwn(texts, at) ? 'file' : null,
       openOutput:   () => { throw new Error('unexpected'); },
       openSource:   (at) => {
+        if (texts[at] === 'not opened') {
+          throw Object.assign(new Error('no'), { code: 'EACCES' });
+        }
+
         let bytes = Utf8.encode(texts[at]);
 
         // There is never more than one open.
@@ -1491,6 +1495,8 @@ describe('makeOfPath()', () => {
           read: (/** @type {Uint8Array} */ buffer) => {
             if (texts[at] === 'too deep') {
               throw new RangeError('Maximum call stack size exceeded');
+            } else if (texts[at] === 'not read') {
+              throw new Error('EIO');
             }
 
             const count = Math.min(bytes.length, buffer.length);
@@ -1538,8 +1544,24 @@ describe('makeOfPath()', () => {
     expect(error).toBeInstanceOf(FlanRuntimeError);
     expect(error.message).toBe('Cannot make a vat of `p.flan`: '
       + 'p.flan:1:4-7: Unbound variable: `zork`.');
-    // Once for the code, and once for the lines of a location.
-    expect([opened, closed]).toStrictEqual([2, 2]);
+    // The file isn't read again for the lines.
+    expect([opened, closed]).toStrictEqual([1, 1]);
+  });
+
+  test.each`
+    text            | opened | why
+    ${'not opened'} | ${1}   | ${'Cannot open file: EACCES.'}
+    ${'not read'}   | ${2}   | ${'Cannot read: EIO.'}
+  `('says which import needs a file which is $text', ({ text, opened, why }) => {
+    const result = makeOf({
+      'p/project.flan': 'import { x } from module:a; => x',
+      'p/a.flan':       text
+    }, 'p/project.flan');
+
+    expect(result.error.message).toBe('Cannot make a vat of `p/project.flan`: '
+      + 'p/project.flan:1:1-26: Cannot import from `module:a` (`project:a`): '
+      + `\`p/a.flan\`: ${why}`);
+    expect([result.opened, result.closed]).toStrictEqual([opened, opened]);
   });
 
   test('closes a file which the engine failed to read', () => {

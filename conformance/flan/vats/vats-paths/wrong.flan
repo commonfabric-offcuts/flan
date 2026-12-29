@@ -12,9 +12,11 @@ fn attempt(path, files) {
 }
 
 [
-  "wrong/syntax", "wrong/missing", "wrong/grant", "wrong/ast", "wrong/both",
-  "wrong/none", "wrong/offset", "lone/offset.fval1", "lone/imports.flan",
-  "lone/exports.flan", "no/such"
+  "wrong/syntax", "wrong/missing", "wrong/grant", "wrong/grant/", "wrong/ast",
+  "wrong/both", "wrong/none", "wrong/offset", "wrong/astModule",
+  "wrong/twoFiles", "wrong/unread", "lone/offset.fval1", "lone/noPath.txt",
+  "lone/noPlace.txt", "lone/declares.fval1", "lone/declares.flan",
+  "lone/imports.flan", "lone/exports.flan", "no/such"
 ].forEach(fn (-, path) { attempt(path, fileSystem) })
 
 // A limited file system can't reach what is outside of its directory.

@@ -120,9 +120,8 @@ $ flan
 @core.problem.NotWellFormed@1
 ```
 
-The files are read as the vat is made, and not again, but for an error's lines.
-Once it is made, it is like one whose [`.loader`](./Vat.flan#loader) was given the
-same code.
+Each file is read just once, as the vat is made. Once it is made, the vat is like
+one whose [`.loader`](./Vat.flan#loader) was given the same code.
 ---
 export final class Vats extends Object {
   ---

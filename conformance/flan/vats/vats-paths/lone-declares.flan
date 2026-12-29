@@ -1,0 +1,3 @@
+project { suffixes: { ".flan": @flanCode } }
+
+=> 1
