@@ -1087,6 +1087,11 @@ are these:
   which a loaded module or program imports are evaluated then too, where the JS does
   that as the importing code is added. No program can tell.)
 
+* **A module which is given as public** has its whole name in a set, and the lookup
+  of a name takes that as it does an `export module` of what the module is in. So
+  that needn't be read for it, nor even be there yet, if it's the program. A
+  failure takes back the names which the addition put there, but for modules which
+  are finished.
 * **An AST which is only for a module on the way to another** is let go of at the end
   of the addition. The names of what the module exports are kept. If it's to be loaded
   later, it's asked for again.

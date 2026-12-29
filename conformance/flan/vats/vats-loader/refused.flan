@@ -46,7 +46,7 @@ attempt("program again", fn () => ?loader.addProgram(ast("1", @program)))
 attempt("init", fn () => ?vat.init())
 vat.end()
 attempt("ended", fn () => ?loader.addName("b", @file))
-attempt("need, ended", fn () => ?loader.need)
+attempt("need, ended", fn () => ?loader.needNext)
 
 // What isn't a module's AST does end the addition.
 const other = vats.make().loader

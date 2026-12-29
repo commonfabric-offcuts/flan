@@ -517,6 +517,10 @@ export module <i>name</i>
 * It is an error if there is no such module, whether or not anything imports it,
   and in a module which is a single file. A directory that isn't a module can't
   be exported either.
+* A module which is added to a vat by [its
+  loader](./vats.md#adding-code-to-a-running-vat) can also be [given as
+  public](../../src/flan-system/skeletons/core/base/Loader.flan#public-modules), as
+  if there were such a line for it.
 * A program other than a project file can't have one, just as it can't have the
   [declaration of a project](#declaring-a-project). Its text can be parsed
   anywhere, in the same way.

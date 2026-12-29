@@ -22,17 +22,17 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 /**
  * @typedef {{
  *   addModule: (
- *     name: string, ast: BaseFabricValue, path: ?string
+ *     name: string, ast: BaseFabricValue, path: ?string, isPublic: boolean
  *   ) => ?CodeNeed,
  *   addName: (
  *     name: string, kind: NameKind, path: ?string, why: ?string
  *   ) => ?CodeNeed,
  *   addProgram: (program: BaseFabricValue, path: ?string) => ?CodeNeed,
  *   fail: (name: string, why: string) => void,
- *   need: ?CodeNeed
+ *   needNext: ?CodeNeed
  * }} CodeLoader
  * The host side of a loader. Each method of a loader calls the one here of the
- * same name, and so does its getter `need`.
+ * same name, and so does its getter `needNext`.
  */
 
 /**
@@ -100,11 +100,11 @@ export class FabricLoader extends FabricObject {
   }
 
   /**
-   * @returns {?FabricRecord} The model method `get need`: what is needed next,
-   * or `null` (`void`) for nothing.
+   * @returns {?FabricRecord} The model method `get needNext`: what is needed
+   * next, or `null` (`void`) for nothing.
    */
-  ['_model_get need']() {
-    return FabricLoader.#recordOf(this.#vat.loader().need);
+  ['_model_get needNext']() {
+    return FabricLoader.#recordOf(this.#vat.loader().needNext);
   }
 
   /**
@@ -115,14 +115,17 @@ export class FabricLoader extends FabricObject {
    * @param {BaseFabricValue} module The module, a `Program` AST.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments, or `null` (the default) for none: `path`, what errors are to
-   *   call the module until it is loaded.
+   *   call the module until it is loaded; and `scope`, a `symbol`, `@public`
+   *   for a module which is public as if what it is directly in had exported
+   *   it, or `@module` (the default) for one which is so only if that does.
    * @returns {?FabricRecord} What is needed next, or `null` (`void`) for
    *   nothing.
    */
   _model_addModule(name, module, keywords = null) {
     return FabricLoader.#recordOf(this.#vat.loader().addModule(
       FabricLoader.#stringArg('addModule', 1, name), module,
-      FabricLoader.#stringOption('path', keywords)));
+      FabricLoader.#stringOption('path', keywords),
+      FabricLoader.#isPublic(keywords)));
   }
 
   /**
@@ -225,6 +228,9 @@ export class FabricLoader extends FabricObject {
   /** @type {ReadonlyArray<string>} The kinds of thing a name may be of. */
   static #KINDS = Object.freeze(['file', 'directory', 'plainDirectory']);
 
+  /** @type {ReadonlyArray<string>} The scopes a module may be given with. */
+  static #SCOPES = Object.freeze(['public', 'module']);
+
   /**
    * Checks that a string is not empty.
    *
@@ -239,6 +245,31 @@ export class FabricLoader extends FabricObject {
     }
 
     return value;
+  }
+
+  /**
+   * Gets whether a module is given as public, by the keyword argument `scope`.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {boolean} Whether it is.
+   * @throws {FlanRuntimeError} Thrown if it is not one of the scopes.
+   */
+  static #isPublic(keywords) {
+    const key   = 'scope';
+    const value = keywords?.get(key) ?? null;
+
+    if (value === null) {
+      return false;
+    } else if (!(value instanceof FabricSymbol)) {
+      throw FlanRuntimeError.optionClass(
+        key, ['Symbol'], value.className, 'keyword');
+    } else if (!FabricLoader.#SCOPES.includes(value.string)) {
+      throw FlanRuntimeError.optionWrongValue(key, '`@public` or `@module`',
+        `\`@${value.string}\``, 'keyword');
+    }
+
+    return value.string === 'public';
   }
 
   /**
@@ -321,7 +352,7 @@ export class FabricLoader extends FabricObject {
   }
 
   static {
-    this._prot_keywordArgs('addModule', ['path']);
+    this._prot_keywordArgs('addModule', ['path', 'scope']);
     this._prot_keywordArgs('addName', ['path', 'why']);
     this._prot_keywordArgs('addProgram', ['path']);
     this._prot_keywordArgs('exportsOf', ['allowPrivate']);

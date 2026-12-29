@@ -26,7 +26,7 @@ those about files. What is said there of the project file is so of the program.
 
 The loader looks for nothing itself. Each method which adds something returns
 what the vat needs next, a record, or `void` once nothing is needed (and
-[`.need`](#need) gives the same again):
+[`.needNext`](#neednext) gives the same again):
 
 * `name`: the whole name of a module or a directory.
 * `what`: what is needed of it:
@@ -51,13 +51,13 @@ code.
 
 * **Until it's done,** nothing which isn't needed can be added.
 * **Once it's done,** another can begin, with something which nothing has needed
-  yet. So a module can come before the program, too. (Until there is a program,
-  nothing is public, so an import by `project:` is an error.) One can also come
-  after the vat is initialized. What was added isn't asked for again, except for a
+  yet. So a module can come before the program, too. (Until there is a program, only
+  what is [given as public](#public-modules) is so. An import of anything else by
+  `project:` is an error.) One can also come after the vat is initialized. What was added isn't asked for again, except for a
   module which was only on the way to another, by the public name of that. It isn't
   kept. If it's needed for itself later, it has to be added again, and then has to
   export the same modules as before, since what is loaded relies on those. The
-  rest of it isn't compared.
+  rest of it isn't compared. It's public if it was given so either time.
 * **If it fails,** it ends: with an error in the code, or by `.fail()`. The vat
   goes on. Each module which already had all that it needs stays. The rest is
   dropped, and can be added again, the same or not.
@@ -74,6 +74,46 @@ the program. The others wait until something asks for [what they
 export](#exportsof). That is also the only way to use what is added after the
 `.init()`. So code can be added to a vat while it [takes no
 calls](../../../../../docs/flan/vats.md#runs-are-synchronous).
+
+## Public modules
+
+As in any project, a module is private to what it's directly in, unless that
+[exports](../../../../../docs/flan/imports.md#exporting-a-module) it. But one which
+is added to a vat as it runs is often one that no code there knows of. So
+[`.addModule()`](#addmodule) can give a module as public, by `scope: @public`. Then
+it's as if what it's directly in had exported it:
+
+* For a module at the top, such as `hello`, that's the program. An import by
+  `project:hello` reaches it from anywhere, and [`.exportsOf()`](#exportsof) gives
+  what it exports.
+* For `a.b`, that's `a`. It's public to whatever can import `a`. If `a` is private,
+  then outside of what that is in, so is `a.b`. And if `a` is a directory which
+  isn't a module, nothing can import that, so `a.b` stays private.
+
+The other scope, `@module`, is the default, and says nothing more than the code
+does. It never makes a module less public: one which the code exports, or which was
+given as public before, is still so.
+
+The scope is settled by the call which adds the module, and goes with the module if
+the addition fails. An import by a public name is checked before its module is asked
+for. So it finds one which is given as public only if that was done before, or is
+done at once where just the kind of the name is needed.
+
+```console
+$ flan
+> const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+> v.init()
+1
+> const m = dataFormats.flanCode.parse("export const x = 1", form: @module)
+> v.loader.addModule("shown", m, scope: @public)
+> v.loader.addModule("hidden", m)
+> v.loader.exportsOf("shown")
+{
+  x: 1
+}
+> v.loader.exportsOf("hidden")
+(entry #7):1:1-28: Cannot import from `project:hidden`: the project file does not export the module `hidden`.
+```
 
 ## Errors
 
@@ -128,12 +168,16 @@ export final class Loader extends Object {
     * path: What errors call the module until it's loaded, as the `path` of their
       spans. Left out, it's the path which the AST has. If the module's
       `.addName()` had no `path`, this one is in its message too.
+    * scope: `@public` for a module which is [public](#public-modules) as if what
+      it's directly in had exported it, or `@module` for one which is so only if
+      that does. Left out, it's `@module`.
   * returns: What is needed next, or `void`.
   ---
   public addModule(
-    unused name  :: String,
-    unused ast   :: Pickle,
-    unused :path :: ?String
+    unused name   :: String,
+    unused ast    :: Pickle,
+    unused :path  :: ?String,
+    unused :scope :: ?Symbol
   ) :: ?Record {
     throw #core.DocSkeleton@1 {}
   }
@@ -227,9 +271,9 @@ export final class Loader extends Object {
 
   A **public** module is one which an import by `project:` could reach: one which
   the program [exports](../../../../../docs/flan/imports.md#exporting-a-module), or
-  which such a module does, and so on. For a private one, this is the error which
-  that import has, unless `allowPrivate` is `true`. This is there to help code do
-  the safe thing. A private module isn't offered by what it's in, which may change
+  which such a module does, and so on, or one which was [given as
+  such](#public-modules). For a private one, this is the error which that import
+  has, unless `allowPrivate` is `true`. This is there to help code do the safe thing. A private module isn't offered by what it's in, which may change
   it, or drop it, at any time. It isn't there to prevent anything: whoever has the
   loader could add a module next to the private one, to export the same thing. If
   you do mean to use a private module, such as one which you added yourself, the
@@ -294,18 +338,18 @@ export final class Loader extends Object {
   ```console
   $ flan
   > const v = vats.make()
-  > v.loader.need?
+  > v.loader.needNext?
   false
   > v.loader.addName("a", @file)
   {
     name: "a",
     what: @module
   }
-  > v.loader.need[@name]
+  > v.loader.needNext[@name]
   "a"
   ```
   ---
-  public "get need"() :: ?Record {
+  public "get needNext"() :: ?Record {
     throw #core.DocSkeleton@1 {}
   }
 

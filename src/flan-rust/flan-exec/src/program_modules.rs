@@ -240,6 +240,11 @@ pub(crate) struct ProgramModules {
     fresh_read: HashSet<String>,
     /// The whole names whose path in `found` came with a module, in what is being loaded.
     fresh_paths: HashSet<String>,
+    /// The whole names of the modules which were given as public: each is as if what it's
+    /// directly in had exported it.
+    public_names: HashSet<String>,
+    /// The whole names in `public_names` which are new in what is being loaded.
+    fresh_public: HashSet<String>,
     /// What is being loaded, the program first, each of which imports from the next.
     under_way: Vec<Loading>,
     /// Where each module is in `under_way`, by whole name.
@@ -446,6 +451,11 @@ impl ProgramModules {
                 Rc::make_mut(found).path = None;
             }
         }
+        for name in &self.fresh_public {
+            if !self.done.contains(name) {
+                self.public_names.remove(name);
+            }
+        }
         self.end_loading();
     }
 
@@ -458,6 +468,7 @@ impl ProgramModules {
         self.to_load.clear();
         self.fresh_found.clear();
         self.fresh_paths.clear();
+        self.fresh_public.clear();
         self.fresh_read.clear();
         self.under_way.clear();
         self.places.clear();
@@ -896,15 +907,20 @@ impl ModuleLoader<'_> {
     }
 
     /// Adds a module, given as its AST, every location in which has the one path. If
-    /// nothing needed it, this begins to load it.
+    /// nothing needed it, this begins to load it. It may be public, as if what it's directly
+    /// in had exported it.
     pub(crate) fn add_module(
         &mut self,
         program: Option<&ProgramToLoad<'_>>,
         name: &str,
         module: CoreProgram,
         path: Option<FlanString>,
+        is_public: bool,
         loaded: &mut ProgramModules,
     ) -> Result<(), EvalError> {
+        if is_public && loaded.public_names.insert(name.to_string()) {
+            loaded.fresh_public.insert(name.to_string());
+        }
         let is_needed = matches!(&loaded.need, Some(need) if need.what == NeedKind::Module);
         if let Some(found) = loaded.found.get_mut(name) {
             if found.path.is_none() {
@@ -1342,7 +1358,11 @@ impl ModuleLoader<'_> {
         find_for: FindFor,
         loaded: &mut ProgramModules,
     ) -> Result<(), NameProblem> {
-        if base.is_none() && !loaded.module_exports.contains_key("") {
+        let first = name.split_once('.').map_or(name, |(first, _)| first);
+        if base.is_none()
+            && !loaded.module_exports.contains_key("")
+            && !loaded.public_names.contains(first)
+        {
             let why = "there is no program yet, to export it.".to_string();
             return Err(NameProblem::Unusable(why.into()));
         }
@@ -1386,7 +1406,7 @@ impl ModuleLoader<'_> {
                     FlanStringAtom::from("that is a directory, and not a module.")
                 })));
             }
-            if !can_see_all {
+            if !(can_see_all || loaded.public_names.contains(at)) {
                 let owner = (!outer.is_empty()).then(|| format!("`{}`", path_of(outer)));
                 if !is_module {
                     return Err(NameProblem::Private(format!(

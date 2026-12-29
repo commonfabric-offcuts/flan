@@ -90,14 +90,14 @@ replace("d.e")
 // What is needed can be asked for. An addition is given up by `fail()`.
 const late = vats.make().loader
 
-attempt("nothing yet", fn () => ?late.need)
+attempt("nothing yet", fn () => ?late.needNext)
 attempt("module", fn () => ?late.addModule("a", uses))
-attempt("needed", fn () => ?late.need)
+attempt("needed", fn () => ?late.needNext)
 attempt("program too soon", fn () => ?late.addProgram(program))
 attempt("give up", fn () => ?late.fail("d", "never mind."))
-attempt("nothing now", fn () => ?late.need)
+attempt("nothing now", fn () => ?late.needNext)
 attempt("program", fn () => ?late.addProgram(
   flanCode.parse("import { x } from module:d; => x")
 ))
 attempt("another", fn () => ?late.addProgram(program))
-attempt("needed", fn () => ?late.need)
+attempt("needed", fn () => ?late.needNext)

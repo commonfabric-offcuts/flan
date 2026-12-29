@@ -1,0 +1,141 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text) => flanCode.parse(text, form: @module)
+
+// Prints what an attempt gives, or what is wrong.
+fn attempt(what, work) {
+  try {
+    const ?result = work()
+    stdout.printStr(`${what}: ${result? ? result : @void}\n`)
+  } catch (e) {
+    stdout.printStr(`${what}: ${messageOf(e)}\n`)
+  }
+}
+
+// Makes a vat with a program which exports the module `listed`.
+fn loaderOf(text) {
+  const vat = vats.make()
+
+  vat.loader.addProgram(flanCode.parse(text))
+
+  if (vat.loader.needNext?) {
+    vat.loader.addName("listed", @file)
+  }
+
+  vat.init()
+  return vat.loader
+}
+
+const one = ast("export const x = 1")
+
+// A public module can be used by its name from anywhere, as if the program had
+// exported it.
+const top = loaderOf("export module listed; => 1")
+
+top.addModule("shown", one, scope: @public)
+top.addModule("hidden", one)
+top.addModule("same", one, scope: @module)
+attempt("shown", fn () => ?top.exportsOf("shown"))
+attempt("hidden", fn () => ?top.exportsOf("hidden"))
+attempt("same", fn () => ?top.exportsOf("same"))
+attempt("uses shown", fn () => ?top.addModule("uses", ast(
+  "import { x } from project:shown; export const y = x"
+), scope: @public))
+attempt("uses hidden", fn () => ?top.addModule("fails", ast(
+  "import { x } from project:hidden; export const y = x"
+), scope: @public))
+attempt("uses", fn () => ?top.exportsOf("uses"))
+
+// It never makes one private. This one is exported by the program.
+attempt("listed", fn () => ?top.addModule("listed", one, scope: @module))
+attempt("listed", fn () => ?top.exportsOf("listed"))
+
+// It goes with a module which fails.
+attempt("bad", fn () => ?top.addModule("fails", ast("nope"), scope: @public))
+attempt("good", fn () => ?top.addModule("fails", one))
+attempt("fails", fn () => ?top.exportsOf("fails"))
+
+// But one which is done by then stays, and stays public.
+attempt("whole", fn () => ?top.addModule("whole", ast("""
+  import { x } from project:part
+  import { x: y } from module:gone
+  export const z = [x, y]
+""")))
+attempt("part", fn () => ?top.addModule("part", one, scope: @public))
+attempt("gone", fn () => ?top.fail("gone", "it is gone."))
+attempt("part", fn () => ?top.exportsOf("part"))
+
+// One which is in another module is public to whatever can import that.
+const inner = loaderOf("=> 1")
+
+inner.addName("a", @directory)
+inner.addModule("a", ast("export const x = 2"))
+inner.addModule("a.b", one, scope: @public)
+attempt("a.b in a private one", fn () => ?inner.exportsOf("a.b"))
+attempt("by way of module:", fn () => ?inner.addModule("way", ast(
+  "import { x } from module:a.b; export const y = x"
+), scope: @public))
+attempt("way", fn () => ?inner.exportsOf("way"))
+inner.addName("c", @directory)
+inner.addModule("c", ast("export const x = 3"), scope: @public)
+inner.addModule("c.d", one, scope: @public)
+inner.addModule("c.e", one)
+attempt("c.d in a public one", fn () => ?inner.exportsOf("c.d"))
+attempt("c.e", fn () => ?inner.exportsOf("c.e"))
+
+// Nothing can import a directory which is no module, or by way of it.
+inner.addModule("plain.f", one, scope: @public)
+inner.addName("plain", @plainDirectory)
+attempt("in a plain directory", fn () => ?inner.exportsOf("plain.f"))
+
+// An import by a public name finds one only if it was given as public before, or
+// is so where just what there is of its name is needed.
+const late = loaderOf("=> 1")
+const user = ast("import { x } from project:later; export const y = x")
+
+attempt("user", fn () => ?late.addModule("user", user))
+attempt("a name", fn () => ?late.addName("later", @file))
+attempt("user", fn () => ?late.addModule("user", user))
+attempt("the module", fn () => ?late.addModule("later", one, scope: @public))
+attempt("later", fn () => ?late.exportsOf("later"))
+
+// It needs no program.
+const early = vats.make().loader
+
+early.addModule("base", one, scope: @public)
+attempt("no program", fn () => ?early.addModule("next", ast(
+  "import { x } from project:base; export const y = x"
+)))
+attempt("no program", fn () => ?early.addModule("other", ast(
+  "import { y } from project:next; export const z = y"
+)))
+
+// A module which was only on the way is given again. It's public if it was given
+// so either time.
+fn wayTo(first, second) {
+  const loader = loaderOf("=> 1")
+
+  loader.addModule("way", ast("import { x } from module:m.n; export const y = x"))
+  loader.addName("m", @directory)
+  loader.addName("m.n", @file)
+  loader.addModule("m", ast("export module n"), scope: first)
+  loader.addModule("m.n", one)
+  attempt(`${first}, on the way`, fn () => ?loader.exportsOf("m.n"))
+  attempt("fails", fn () => ?loader.addModule("m", ast(
+    "export module n; nope"), scope: second))
+  attempt(`${second}, failed`, fn () => ?loader.exportsOf("m.n"))
+  attempt("again", fn () => ?loader.addModule("m", ast("export module n"),
+    scope: second))
+  attempt(`${second}, again`, fn () => ?loader.exportsOf("m"))
+}
+
+wayTo(@public, @module)
+wayTo(@module, @public)
+wayTo(@module, @module)
+wayTo(@public, @public)
+
+// Nothing else is a scope.
+attempt("project", fn () => ?top.addModule("z", one, scope: @project))
+attempt("string", fn () => ?top.addModule("z", one, scope: "public"))
+attempt("z", fn () => ?top.addModule("z", one))

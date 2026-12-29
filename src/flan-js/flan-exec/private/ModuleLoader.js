@@ -216,6 +216,18 @@ export class ModuleLoader {
   #settledExports = new Map();
 
   /**
+   * @type {Set<string>} The whole names of the modules which were given as
+   * public: each is as if what it is directly in had exported it.
+   */
+  #publicNames = new Set();
+
+  /**
+   * @type {Set<string>} The whole names in {@link #publicNames} which are new
+   * in this addition.
+   */
+  #freshPublic = new Set();
+
+  /**
    * @type {Set<string>} The whole names whose path in {@link #found} came with
    * a module, in this addition.
    */
@@ -315,11 +327,19 @@ export class ModuleLoader {
    * @param {Program} program It, every location in which has the one path.
    * @param {?string} [path] The path of its file, for a message, if that is not
    *   known already.
+   * @param {boolean} [isPublic] Whether it is public as if what it is directly
+   *   in had exported it. If not, it is so only if that does, or if it was
+   *   given as public before.
    * @throws {FlanError} Thrown for the first problem from here on, up to the
    *   next thing which is needed, if nothing is to be called with it.
    */
-  addModule(name, program, path = null) {
+  addModule(name, program, path = null, isPublic = false) {
     this.checkAddable(name, 'module');
+
+    if (isPublic && !this.#publicNames.has(name)) {
+      this.#publicNames.add(name);
+      this.#freshPublic.add(name);
+    }
 
     const need  = this.#need;
     const found = /** @type {Exclude<NameKind, { why: string }>|undefined} */ (
@@ -653,6 +673,12 @@ export class ModuleLoader {
       }
     }
 
+    for (const name of this.#freshPublic) {
+      if (!this.#modules.has(name)) {
+        this.#publicNames.delete(name);
+      }
+    }
+
     this.#endAddition();
   }
 
@@ -705,6 +731,7 @@ export class ModuleLoader {
     this.#given.clear();
     this.#freshFound.clear();
     this.#freshPaths.clear();
+    this.#freshPublic.clear();
     this.#freshRead.clear();
   }
 
@@ -1180,11 +1207,13 @@ export class ModuleLoader {
    *   a module on the way would have to be read just for a message.
    */
   *#findElseNull(name, base, findFor = 'import') {
-    if ((base === null) && !this.#read.has('')) {
+    const parts = name.split('.');
+
+    if ((base === null) && !this.#read.has('')
+        && !this.#publicNames.has(parts[0])) {
       return { why: 'there is no program yet, to export it.' };
     }
 
-    const parts     = name.split('.');
     let   at        = base ?? '';
     let   canSeeAll = (base !== null);
 
@@ -1232,7 +1261,7 @@ export class ModuleLoader {
           onReport:        () => this.#fileless.add(atHere),
           isDirectoryOnly: true
         };
-      } else if (!canSeeAll) {
+      } else if (!(canSeeAll || this.#publicNames.has(at))) {
         const owner = (outer === '')
           ? null
           : `\`${ModuleLoader.pathOf(outer)}\``;
