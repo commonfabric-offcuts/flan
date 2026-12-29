@@ -497,6 +497,44 @@ describe('the steps of the loading', () => {
       /does not export the module `a`[.]$/);
   });
 
+  test('end with a failure of the engine only after what is wrong with the imports', () => {
+    const { prototype }      = Vat;
+    const { prepareProgram } = prototype;
+    const failure            = new RangeError('the stack is used up');
+    const texts              = {
+      a: 'import { x } from module:b\nexport const y = x',
+      b: 'export const x = 1; nope'
+    };
+    /** @returns {*} The error of loading a program with those. */
+    const errorOf            = () => {
+      try {
+        load('import { y } from module:a; y', projectOf(texts));
+      } catch (e) {
+        return e;
+      }
+
+      return null;
+    };
+
+    prototype.prepareProgram = function (program, ...rest) {
+      if (program.span?.path === 'project:a') {
+        throw failure;
+      }
+
+      return prepareProgram.call(this, program, ...rest);
+    };
+
+    try {
+      expect(errorOf().message).toMatch(/Unbound variable: `nope`/);
+      texts.b = 'export const z = 1';
+      expect(errorOf().message).toMatch(/`module:b`: it has no `x`/);
+      texts.b = 'export const x = 1';
+      expect(errorOf()).toBe(failure);
+    } finally {
+      prototype.prepareProgram = prepareProgram;
+    }
+  });
+
   test('go on past a failure, if there is a function to call with it', () => {
     /** @type {Array<string>} */
     const problems = [];

@@ -945,7 +945,10 @@ keeps as the errors themselves. It also takes from the AST where each name of a
 namespace import from a module is first used, to locate an error there, and lets
 go of the AST. So a long chain of modules isn't held whole. The Rust can compile
 a module only once it has the values of what the module imports, and the compiled
-code is larger than the AST. So it keeps each AST until just then.
+code is larger than the AST. So it keeps each AST until just then. In both, a
+module which is only on the way to another keeps its AST until everything is
+loaded, since something may yet import from it, and the host is asked for a text
+just once.
 
 The path is only for a person to read. The loader reads a module with that as
 the path of its spans, so that every error found before the program runs is

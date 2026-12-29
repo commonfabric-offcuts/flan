@@ -220,6 +220,22 @@ loose/folder/other.flan:2:1-28: Cannot import from `this:words` (`project:folder
 exit 1
 
 #
+# What is wrong in the modules which one imports from comes before what is wrong
+# with its own imports, from modules and other sources, and its guards come after
+# all of those.
+#
+
+$ bash tree.txt inOrder inOrder.flan && flan --check inOrder
+--
+stderr:
+inOrder/unread.flan:2:1: Unused variable `u`: use it, or mark it `unused`.
+inOrder/guarded.flan:1:1-35: Cannot import `no` from `module:unread`: it has no `no`.
+inOrder/guarded.flan:2:1-30: Cannot import `nono` from `core:base`: it has no `nono`.
+inOrder/guarded.flan:6:18: Cannot use `g` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
 # What the system can't tell of a directory is reported once. Here, it can't tell
 # whether the directory is another project's, since the link leads to itself.
 #
