@@ -19,8 +19,13 @@ impl LineReader {
         Self::default()
     }
 
-    /// Whether the caller should call [`flush`] after the 25 ms timeout if no
-    /// more input arrives.
+    /// Whether what is held is surely the start of a reply of the terminal's, whose
+    /// rest may yet be a while in coming.
+    pub fn is_replying(&self) -> bool {
+        late_reply::is_sure_start(&self.held)
+    }
+
+    /// Whether the caller should call [`flush`] if no more input arrives soon.
     pub fn is_waiting(&self) -> bool {
         !self.held.is_empty()
     }

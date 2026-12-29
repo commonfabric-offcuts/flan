@@ -46,6 +46,14 @@ pub fn is_start(text: &str) -> bool {
     false
 }
 
+/// Returns `true` iff `text`, which is the start of a reply ([`is_start`]), has gone far
+/// enough that it can be nothing else, so that the rest is sure to come.
+///
+/// Matches `LateReply.isSureStart()` in `src/flan-js/session-editor/private/LateReply.js`.
+pub fn is_sure_start(text: &str) -> bool {
+    text.starts_with("\x1b]11;") || text.starts_with("\x1b[?")
+}
+
 /// Returns the byte length of a complete OSC 11 or DA1 reply at the start of
 /// `text` within the first [`MAX_LENGTH`] Unicode characters, or `0` if none.
 ///

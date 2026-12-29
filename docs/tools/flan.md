@@ -494,8 +494,10 @@ waits for, `ESC ] 11 ;` through the `BEL` or `ESC \` which ends it, or
 pasted text, and is not dropped. These may not be dropped either, and are then
 read as typed:
 
-* A reply longer than 64 characters, or which comes in pieces more than 25
-  milliseconds apart.
+* A reply longer than 64 characters.
+* A reply which comes in pieces too far apart. Once as much of it as `ESC ] 11 ;`
+  or `ESC [ ?` has come, which no key sends, the session waits 1 second for each
+  further piece. Before that, it waits only 25 milliseconds.
 * The rest of a reply whose start came while the asking still waited.
 
 A reply which comes while an entry runs, when the terminal is in line mode, is

@@ -20,8 +20,12 @@ const DARK_INT_11: &str = "\x1b[38;5;104m11\x1b[0m";
 /// How long `flan` waits for a terminal to answer its query.
 const QUERY_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// How long a session waits for the rest of a reply which comes at its prompt.
-const REPLY_GAP: Duration = Duration::from_millis(25);
+/// How long a session waits for the rest of a reply, once what has come at its prompt is surely the
+/// start of one.
+const REPLY_TIMEOUT: Duration = Duration::from_secs(1);
+
+/// How long a session waits for the rest of what may be the start of an escape sequence.
+const ESC_TIMEOUT: Duration = Duration::from_millis(25);
 
 fn open_pty() -> (RawFd, RawFd) {
     common::open_pty(80, 24)
@@ -191,9 +195,17 @@ impl PtySession {
     /// Writes each of `pieces` once `flan` has read the one before it. Returns the longest that
     /// `flan` can have waited for one, from when it read the one before.
     fn write_pieces(&self, pieces: &[&[u8]]) -> Duration {
+        self.write_pieces_apart(pieces, Duration::ZERO)
+    }
+
+    /// Does as `write_pieces()` does, with a pause of the given length before each piece but the first.
+    fn write_pieces_apart(&self, pieces: &[&[u8]], pause: Duration) -> Duration {
         let mut longest = Duration::ZERO;
         let mut last_unread: Option<Instant> = None;
         for piece in pieces {
+            if last_unread.is_some() {
+                std::thread::sleep(pause);
+            }
             let mut unread = Instant::now();
             self.write_all(piece);
             if let Some(last_unread) = last_unread {
@@ -835,19 +847,23 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     );
     pty.read_until(PROMPT_READY, LIMIT);
 
-    // Late OSC 11 + DA1 split across 3 pieces between `10 * ` and `1 + 1\r`. Only if the pieces come
-    // in time are they surely taken for one reply. We can be held up between two of them, and then we
-    // try again. There's a margin, since what we write may take a moment to get to `flan`.
+    // Late OSC 11 + DA1 split across 3 pieces between `10 * ` and `1 + 1\r`, which come further apart
+    // than those of an escape sequence may. Only if the pieces come in time are they surely taken for
+    // one reply. We can be held up between two of them, and then we try again. There's a margin, since
+    // what we write may take a moment to get to `flan`.
     let deadline = Instant::now() + LIMIT;
     loop {
         let mark_ok = pty.buf.len();
-        let longest = pty.write_pieces(&[
-            b"10 * \x1b]11;rgb:10",
-            b"10/1010/1010\x1b\\\x1b[?",
-            b"62;c1 + 1\r",
-        ]);
+        let longest = pty.write_pieces_apart(
+            &[
+                b"10 * \x1b]11;rgb:10",
+                b"10/1010/1010\x1b\\\x1b[?",
+                b"62;c1 + 1\r",
+            ],
+            ESC_TIMEOUT * 4,
+        );
         pty.read_until_from(mark_ok, PROMPT_READY, LIMIT);
-        if longest < REPLY_GAP / 2 {
+        if longest < REPLY_TIMEOUT / 2 {
             let out = String::from_utf8_lossy(&pty.buf[mark_ok..]);
             assert!(
                 out.contains(DARK_INT_11),
@@ -871,11 +887,35 @@ fn interactive_session_follows_late_terminal_reply_rule() {
     // Once the rest of a late reply has been too long in coming, its start is read as typed, and so
     // is the rest when it comes.
     let mark_slow = pty.buf.len();
+    let before_start = Instant::now();
     pty.write_all(b"\x1b]11;rgb:");
     pty.read_until_from(mark_slow, b"]11;rgb:", LIMIT);
+    let elapsed = before_start.elapsed();
+    assert!(
+        elapsed >= REPLY_TIMEOUT,
+        "waited too short a time for the rest of a reply: at most {elapsed:?}"
+    );
     pty.write_all(b"ffff/ffff/ffff\x07\r");
     pty.read_until_from(mark_slow, b"rgb:ffff", LIMIT);
     pty.read_until_from(mark_slow, PROMPT_READY, LIMIT);
+
+    // What may be the start of a reply, but may be typed too, is read as typed sooner. Any one time
+    // shorter than the wait for a reply shows that. `Ctrl-C` drops it, for the next.
+    let is_sooner = (0..TRIES).any(|_| {
+        let mark_typed = pty.buf.len();
+        let before_start = Instant::now();
+        pty.write_all(b"\x1b]1");
+        pty.read_until_from(mark_typed, b"]1", LIMIT);
+        let elapsed = before_start.elapsed();
+        let mark_dropped = pty.buf.len();
+        pty.write_all(b"\x03");
+        pty.read_until_from(mark_dropped, b"\r> \x1b[K", LIMIT);
+        elapsed < REPLY_TIMEOUT
+    });
+    assert!(
+        is_sooner,
+        "waited as long for what may be typed as for a reply"
+    );
 
     // Late reply immediately followed by `/exit` exits 0.
     pty.write_all(b"\x1b]11;rgb:1010/1010/1010\x07\x1b[?62;c/exit\r");
