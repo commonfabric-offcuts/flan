@@ -104,6 +104,31 @@ impl ModuleLibrary {
         self.text_of(scheme, name).is_some()
     }
 
+    /// Returns whether a `core:` source has a name, evaluating nothing.
+    pub(crate) fn has_core_name(
+        &self,
+        source: &FlanStringAtom,
+        key: &FlanStringAtom,
+    ) -> Result<bool, EvalError> {
+        let Some(path) = source.as_ascii().and_then(|s| s.strip_prefix("core:")) else {
+            return Ok(false);
+        };
+        if path.is_empty() {
+            return Ok(key
+                .as_ascii()
+                .is_some_and(|k| self.has("core", k) || builtin_core_record(k).is_some()));
+        }
+        if builtin_core_record(path).is_some_and(|rec| lookup_source_binding(&rec, key).is_some()) {
+            return Ok(true);
+        }
+        if !self.has("core", path) {
+            return Ok(false);
+        }
+        let (scope, _) = module_universal_prelude();
+        let module = self.get_or_parse("core", path, &format!("core:{path}"), &scope)?;
+        Ok(module.exports_set.contains(key))
+    }
+
     fn get_or_parse(
         &self,
         scheme: &str,

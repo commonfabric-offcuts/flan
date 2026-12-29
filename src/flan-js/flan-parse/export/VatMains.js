@@ -43,9 +43,9 @@ import { FlanParser } from '#x/FlanParser';
  * manual's page on `vats`): a program whose body evaluates to the vat's
  * _init function_, which the vat's `init` calls, once, with the arguments it
  * is given, and which gives the vat's _face_, what the outside then calls.
- * Making a vat evaluates that body once, which runs none of the program's own
- * code. The program's free names stay free, for the maker of the vat to bind
- * to the vat's grant. There are three kinds:
+ * That body is evaluated once, as the vat is initialized, and doing so runs
+ * none of the program's own code. The program's free names stay free, for the
+ * maker of the vat to bind to the vat's grant. There are three kinds:
  *
  * * A program which declares a function `main` at its top level: its init
  *   function evaluates the program's body (its top-level code, which defines

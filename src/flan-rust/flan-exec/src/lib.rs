@@ -13,11 +13,13 @@ mod hash;
 mod heap;
 mod higher_order;
 mod methods;
+mod program_modules;
 mod runtime_array;
 mod runtime_value;
 mod session;
 mod site;
 mod source;
+mod source_texts;
 mod stack;
 mod stand_ins;
 mod streams;
@@ -32,6 +34,9 @@ mod vm;
 
 pub use formats::reader::FormatReaderHandle;
 pub use heap::{BreakerHandle, FuncHandle};
+pub use program_modules::{
+    FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+};
 pub use runtime_array::RuntimeArrayObject;
 pub use runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, DebuggerFormatHandle, DebuggerHandle,
@@ -42,10 +47,10 @@ pub use runtime_value::{
     write_runtime_debug,
 };
 pub use session::{
-    EvalError, FindError, HostGrants, InterruptSource, LoadError, ModuleFound, ModuleReader,
-    ModuleText, ModuleTextError, ModuleTexts, ProjectHost, Session, SystemProgramOutcome,
+    EvalError, HostGrants, InterruptSource, LoadError, Session, SystemProgramOutcome,
     is_fval1_ast_source,
 };
+pub use source_texts::SourceTexts;
 pub use stack::{EVALUATOR_STACK_BYTES, declare_stack, spawn_evaluator};
 pub use streams::{
     ByteSource, EmptyByteSource, FileKind, FileOpenError, FileOpener, FileSystemHandle,

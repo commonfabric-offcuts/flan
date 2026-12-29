@@ -67,7 +67,7 @@ use crate::templates::{
 };
 use crate::vat_crossing::{
     InternalCrossing, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make, cross_args,
-    cross_value, end_all_children_of, end_vat_tree, finish_vat_make_init, make_vat_blocked_error,
+    cross_value, end_all_children_of, end_vat_tree, finish_vat_make, make_vat_blocked_error,
     make_vat_ended_error,
 };
 use crate::vats::{
@@ -3962,23 +3962,23 @@ impl<'a> Vm<'a> {
         );
         let mut state = state.map_err(|e| raise(self, e))?;
         let child_id = state.child_id;
-        // `make()` runs nothing of the program's but its top level, and system modules, so
-        // there's no end to what `state` holds but its own.
+        // `make()` runs nothing of the program's, and only system modules in its vat, so there's
+        // no end to what `state` holds but its own.
         loop {
             let step = advance_vat_make(&mut state, self.vats, self.heap);
             self.current_vat = caller_vat;
-            let (code, roots, pending) = match step.map_err(|e| raise(self, e))? {
-                VatMakeStep::EvalModule(pending) => {
-                    let mut roots = state.held_values();
-                    roots.extend(pending.extra_roots.iter().cloned());
-                    (Rc::clone(&pending.code), roots, Some(pending))
+            let pending = match step.map_err(|e| raise(self, e))? {
+                VatMakeStep::EvalModule(pending) => pending,
+                VatMakeStep::Ready => {
+                    return Ok(Some(RuntimeValue::Vat(finish_vat_make(state, self.vats))));
                 }
-                VatMakeStep::EvalInit { code, extra_roots } => (code, extra_roots, None),
             };
-            let result = self.keeping(roots, |vm| vm.run_for_vat(&code, child_id));
+            let mut roots = state.held_values();
+            roots.extend(pending.extra_roots.iter().cloned());
+            let result = self.keeping(roots, |vm| vm.run_for_vat(&pending.code, child_id));
             self.current_vat = caller_vat;
-            match (result, pending) {
-                (Ok(val), Some(pending)) => {
+            match result {
+                Ok(val) => {
                     let exports = val.expect("a module's exports are a record");
                     let done = finish_system_module_eval(&pending, exports, self.vats, child_id);
                     if let Err(err) = done {
@@ -3986,27 +3986,22 @@ impl<'a> Vm<'a> {
                         return Err(raise(self, err));
                     }
                 }
-                (Ok(val), None) => {
-                    let init_fn = val.expect("a vat's program gives its `init`");
-                    let vat = finish_vat_make_init(state, init_fn, self.vats);
-                    return Ok(Some(RuntimeValue::Vat(vat)));
-                }
-                (Err(stop), pending) => {
+                Err(stop) => {
                     abort_vat_make(child_id, self.vats, self.heap);
-                    return Err(match (stop, pending) {
+                    return Err(match stop {
                         // It ran out of stack, say. That's the maker's own failure, and not that of
                         // the vat being made.
-                        (Stop::EndedVat(err), _) if err.is_some() => {
+                        Stop::EndedVat(err) if err.is_some() => {
                             Stop::from(err.expect("checked just above"))
                         }
-                        (stop @ Stop::Error(_), Some(pending)) => {
+                        stop @ Stop::Error(_) => {
                             let err = self.value_for_host(stop).expect_err("an error");
                             Stop::Host(Box::new(format_module_eval_error(&pending, err)))
                         }
                         // This is not an `EndedVat`: one with no error arises only in a vat which
                         // something else has ended, and nothing else can end a vat that's being
                         // made.
-                        (stop, _) => stop,
+                        stop => stop,
                     });
                 }
             }
@@ -4019,12 +4014,18 @@ impl<'a> Vm<'a> {
             callee_vat: vat_id,
             call_base: self.call_stack.len(),
         });
-        self.push_root_frame(code, vat_id);
         self.current_vat = vat_id;
+        let result = self.run_in_vat(code, vat_id);
+        self.vat_calls.pop();
+        result
+    }
+
+    /// Evaluates a whole program's code in the current vat, in a frame of its own.
+    fn run_in_vat(&mut self, code: &Rc<CodeUnit>, vat_id: VatId) -> Evaluated {
+        self.push_root_frame(code, vat_id);
         self.handlers += 1;
         let result = self.eval_root(code);
         self.handlers -= 1;
-        self.vat_calls.pop();
         self.call_stack.pop();
         result
     }
@@ -4091,7 +4092,7 @@ impl<'a> Vm<'a> {
         let Some(VatInitState::Pending {
             declares_main,
             is_top_level,
-            init_fn,
+            program,
         }) = init_state
         else {
             return Err(raise(self, problem_err(Problem::VatAlreadyInitialized {})));
@@ -4114,8 +4115,13 @@ impl<'a> Vm<'a> {
             crossing.as_mut(),
         );
         let result = self.call_into_vat(callee_vat, true, &init, call_site, &built_ins, |vm| {
+            // The program's whole body is one function literal. Evaluating that never collects, so
+            // the arguments needn't be held meanwhile.
+            let code = program.compile();
+            drop(program);
+            let init_fn = vm.run_in_vat(&code, callee_vat)?;
             vm.call(
-                init_fn,
+                init_fn.expect("a vat's program gives its init function"),
                 None,
                 pos_args,
                 keywords,

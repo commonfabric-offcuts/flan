@@ -819,9 +819,12 @@ has bound to its member (`Vat#environmentFor()`). For a program which a host
 runs directly (`flan`), the grant is the vat's own, made from what its host
 hands it. For one which a vat is made of (`VatMaker`), it is what
 `vats.make(program, grant:)` is given, which crosses into the new vat as values
-cross (see below), all of it, before the program's desugaring (`VatMains`) is
-evaluated; that gives the init function, which `vat.init(...)` calls with its
-arguments, crossing likewise, and which gives the vat's face, crossing back.
+cross (see below), all of it. Nothing in the vat is evaluated yet, but for what
+its imports take. `vat.init(...)` evaluates the program's desugaring
+(`VatMains`), which gives the init function, and then calls that with its
+arguments, crossing likewise. That gives the vat's face, crossing back. Until
+then, the Rust keeps the program's AST (`UnrunProgram`), as it compiles only what
+it's about to run.
 For a program which declares `main`, the init function runs the top level and
 calls `main` with its arguments; for a top-level program, it takes the keyword
 arguments of the writing of results; and for any other, it takes none.
@@ -902,8 +905,8 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 
 `ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
 from a file, with the [modules of its project](../flan/imports.md#projects). The
-Rust has the same in `session/program_modules.rs` of `flan-exec`. Neither knows
-about paths, suffixes, or other projects.
+Rust has the same in `program_modules.rs` of `flan-exec`. Neither knows about
+paths, suffixes, or other projects.
 
 The loader looks for nothing itself. It stops at the first thing which it needs,
 and goes on once it's given that. There are two things which it can need of a
@@ -923,8 +926,8 @@ whatever gives the loader what it needs, and so is the first problem.
 
 For a project file, the host has one object which knows where the modules are
 (`ModuleTexts` in both), from which the loader is given everything
-(`ProgramModules#loadFrom()`, and `Session::load_program_modules()`). The object
-has one method, `find()`, which takes a name as above, and gives:
+(`ProgramModules#loadFrom()`, and `ModuleLoader::load()`). The object has one
+method, `find()`, which takes a name as above, and gives:
 
 * whether that is a directory, which has other modules in it;
 * the path of the file which has the text of the module of that name, or nothing
@@ -1010,7 +1013,7 @@ program's.
 which can be found, and a run only the first. Both use the same code, which is
 given what to do with a problem: throw it, or call a function with it and go on.
 (In the JS, that is the `onProblem` of `ProgramModules`, `Translator`, and
-`FlanParser`. In the Rust, `Session::note()` returns the problem as an `Err`,
+`FlanParser`. In the Rust, `ModuleLoader::note()` returns the problem as an `Err`,
 unless a `Session::check()` is under way.) So the first problem of a check is
 the one which a run ends with. The unit test `check.test.js`, in
 `@this/flan-cmd`, compares the two over many projects.
