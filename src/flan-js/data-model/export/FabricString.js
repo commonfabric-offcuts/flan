@@ -426,17 +426,18 @@ export class FabricString extends BaseFabricValue {
    * (between adjacent separators, and before a leading or after a trailing
    * one), and with no occurrence the result is this string alone. An
    * occurrence counts only whole code points, so a separator never matches
-   * half of a surrogate pair. An empty separator splits this string into its
-   * code points, each a string of its own, so the empty string
-   * splits into no pieces at all. The string is walked once; where nothing
-   * is split off, the one piece is this string, not a copy.
+   * half of a surrogate pair. A `char` splits as the string of just it does. An
+   * empty separator splits this string into its code points, each a string of
+   * its own, so the empty string splits into no pieces at all. The string is
+   * walked once; where nothing is split off, the one piece is this string, not
+   * a copy.
    *
-   * @param {BaseFabricValue} separator The separator, a `string`.
+   * @param {BaseFabricValue} separator The separator, a `string` or a `char`.
    * @returns {FabricArray} The pieces.
-   * @throws {FlanRuntimeError} Thrown if `separator` is not a `string`.
+   * @throws {FlanRuntimeError} Thrown if `separator` is neither.
    */
   _model_split(separator) {
-    const sep    = FabricString.#seqOf('split', separator);
+    const sep    = FabricString.#separatorOf(separator);
     const length = sep.length;
     const parts  = [];
 
@@ -1042,6 +1043,24 @@ export class FabricString extends BaseFabricValue {
     }
 
     return arg;
+  }
+
+  /**
+   * Gets the separator given to `split`, as a string to look for.
+   *
+   * @param {BaseFabricValue} arg The argument, a `string` or a `char`.
+   * @returns {FabricString} The string, which is just the `char` for one.
+   * @throws {FlanRuntimeError} Thrown if `arg` is neither.
+   */
+  static #separatorOf(arg) {
+    if (arg instanceof FabricString) {
+      return arg;
+    } else if (arg instanceof FabricChar) {
+      return new FabricString(arg.text);
+    }
+
+    throw FlanRuntimeError.methodArgClass(
+      'split', 1, ['String', 'Char'], arg.className);
   }
 
   /**

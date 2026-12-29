@@ -1896,9 +1896,9 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::Data(Value::String(s)), Some("split")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
-            let sep = expect_string_search_arg(name, 1, &args[0])?;
+            let sep = expect_separator_arg(name, &args[0])?;
             Ok(Some(RuntimeValue::Data(Value::Array(string_split(
-                s, sep,
+                s, &sep,
             )?))))
         }
         (RuntimeValue::Data(Value::String(s)), Some("append")) => {
@@ -2701,6 +2701,23 @@ fn expect_string_search_arg<'a>(
         ));
     };
     Ok(s)
+}
+
+/// Returns the separator given to `.split()`, a string or a `char`, as a string to look for.
+fn expect_separator_arg(
+    name: &FlanStringAtom,
+    arg: &RuntimeValue,
+) -> Result<FlanString, RuntimeError> {
+    match arg {
+        RuntimeValue::Data(Value::String(s)) => Ok(s.clone()),
+        RuntimeValue::Data(Value::Char(c)) => Ok(c.to_text().into()),
+        other => Err(arg_wrong_class(
+            name,
+            1,
+            &["String", "Char"],
+            other.class_name().as_ref(),
+        )),
+    }
 }
 
 fn expect_byte_arg(

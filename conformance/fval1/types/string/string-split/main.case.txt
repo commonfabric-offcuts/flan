@@ -1,0 +1,127 @@
+#
+# `.split()` of a `string`, at a string or at a `char`. A `char` splits as the
+# string of just it does, and the pieces are strings either way.
+#
+
+#
+# At the start and the end, several in a row, with no occurrence, only the
+# separator, and in an empty string.
+#
+
+$ fvi --no-read --write-format=compact \
+  '[",a", "a,", "a,b", "a,,b,", ",,,", "ab", ",", ""].map(fn (-, s) => s.split(","))'
+[["","a"],["a",""],["a","b"],["a","","b",""],["","","",""],["ab"],["",""],[""]]
+--
+
+$ fvi --no-read --write-format=compact \
+  '[",a", "a,", "a,b", "a,,b,", ",,,", "ab", ",", ""].map(fn (-, s) => s.split(#char(",")))'
+[["","a"],["a",""],["a","b"],["a","","b",""],["","","",""],["ab"],["",""],[""]]
+--
+
+#
+# Only a string can be a longer separator, or an empty one, by which an empty
+# string has no pieces.
+#
+
+$ fvi --no-read --write-format=compact \
+  '["a<>b<>".split("<>"), "aaa".split("aa"), "aé😀".split(""), "".split("")]'
+[["a","b",""],["","a"],["a","é","😀"],[]]
+--
+
+#
+# A separator beyond the Basic Multilingual Plane, and halves of surrogate
+# pairs. Half of a pair is found where it stands by itself, or beside another
+# half, and not in a whole pair.
+#
+
+$ fvi --no-read --write-format=compact \
+  '["a😀b😀", "😁a"].map(fn (-, s) => s.split(#char("😀")))'
+[["a","b",""],["😁a"]]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["a😀b", "a\u{d83d}b", "\u{d83d, de00}"].map(fn (-, s) => s.split(#char("\u{d83d}")))'
+[["a😀b"],["a","b"],["","\u{de00}"]]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["a😀b", "a\u{de00}b", "\u{d83d, de00}"].map(fn (-, s) => s.split(#char("\u{de00}")))'
+[["a😀b"],["a","b"],["\u{d83d}",""]]
+--
+
+$ fvi --no-read --write-format=compact \
+  '["a\u{d83d, de00}b".split(#char("😀")), "a\u{d83d, de00}b".split("😀")]'
+[["a\u{d83d,de00}b"],["a\u{d83d,de00}b"]]
+--
+
+#
+# Long texts, made of many parts: whether any of several characters splits one
+# in another way than the string of it does, and how many pieces `,` makes, for
+# each of three lengths of each text.
+#
+
+$ flan long.flan
+[[false,2],[false,41],[false,1001]]
+[[false,2],[false,41],[false,1001]]
+[[false,3],[false,81],[false,2001]]
+[[false,2],[false,41],[false,1001]]
+[[false,1],[false,1],[false,1]]
+--
+
+#
+# An element of a string is a `char`, so it can be a separator as it is.
+#
+
+$ fvi --no-read --write-format=compact 'const s = "-a-b"; s.split(s[0])'
+["","a","b"]
+--
+
+#
+# Wrong arguments. Nothing but a string or a `char` is taken for either.
+#
+
+$ fvi --no-read '"a1b".split(1)'
+--
+stderr:
+(program):1:1-14: Argument 1 of `.split()` must be a `String` or a `Char`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read '"a,b".split(@",")'
+--
+stderr:
+(program):1:1-17: Argument 1 of `.split()` must be a `String` or a `Char`; got a value of class `Symbol`.
+--
+exit 1
+
+$ fvi --no-read '"a,b".split([#char(",")])'
+--
+stderr:
+(program):1:1-25: Argument 1 of `.split()` must be a `String` or a `Char`; got a value of class `Array`.
+--
+exit 1
+
+$ fvi --no-read '"a,b".split()'
+--
+stderr:
+(program):1:1-13: Method `.split()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read '"a,b".split(#char(","), 1)'
+--
+stderr:
+(program):1:1-26: Method `.split()` takes 1 argument; got 2.
+--
+exit 1
+
+#
+# Only a string has the method.
+#
+
+$ fvi --no-read '[1, 2].split(1)'
+--
+stderr:
+(program):1:1-15: Cannot call `.split()` on a value of class `Array`.
+--
+exit 1

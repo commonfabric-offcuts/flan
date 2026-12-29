@@ -4,10 +4,11 @@
 import { Class } from core:base
 import { arrayOf, from, union } from core:guards
 
-const Chars     = arrayOf(Char)
-const Converted = union(Array, Char, Symbol)
-const Ints      = arrayOf(Int)
-const Strings   = arrayOf(String)
+const Chars        = arrayOf(Char)
+const Converted    = union(Array, Char, Symbol)
+const Ints         = arrayOf(Int)
+const StringOrChar = union(String, Char)
+const Strings      = arrayOf(String)
 
 ---
 Anything which can be called: a value with the method `op ()`. No class or union
@@ -541,7 +542,8 @@ the clamping of a slice's ends, and for the edge cases. The search methods
 compare code points, so a search never matches part of a surrogate pair: half of
 a pair is not found in a string holding the whole pair, though an unpaired
 surrogate is found where it stands alone. An item to look for or to add that is
-not a `char`, and a sequence that is not a `string`, are errors.
+not a `char`, and a sequence that is not a `string`, are errors. The separator
+of [`.split()`](#split) is the one argument which may be either.
 
 ```console
 $ flan
@@ -1007,6 +1009,11 @@ export final class String extends Value {
     "b",
     ""
   ]
+  > "a🎉b".split(#char("🎉"))
+  [
+    "a",
+    "b"
+  ]
   > "aé🎉".split("")
   [
     "a",
@@ -1016,7 +1023,8 @@ export final class String extends Value {
   ```
 
   * args:
-    * separator: The string to split at. An empty one splits the string into
+    * separator: The string to split at, or a `char`, which splits just as the
+      string of that one code point does. With an empty string, the pieces are
       strings of one code point each. (`as Array` gives the code points
       themselves.)
   * returns: The pieces between the occurrences, in order, the empty ones
@@ -1025,7 +1033,7 @@ export final class String extends Value {
     one piece is this string itself. With an empty separator, an empty string
     has no pieces.
   ---
-  public split(unused separator :: String) :: Strings {
+  public split(unused separator :: StringOrChar) :: Strings {
     throw #core.DocSkeleton@1 {}
   }
 

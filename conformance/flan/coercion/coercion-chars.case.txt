@@ -134,7 +134,8 @@ exit 1
 #
 # Nothing converts one without being asked: a `char` is not taken where a
 # `string`, an `int`, or a record's key is. (What an element of a `string` is
-# taken as is in `iteration-stringElements`.)
+# taken as is in `iteration-stringElements`. The one method which takes either a
+# `string` or a `char` is `split()`, in `string-split`.)
 #
 
 $ flan --eval 'const c = #char("c"); [..."ab", ...c]'
@@ -151,10 +152,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval '"ab".split(#char("b"))'
+$ flan --eval '"ab".locateSeq(#char("b"))'
 --
 stderr:
-(program):1:1-22: Argument 1 of `.split()` must be a `String`; got a value of class `Char`.
+(program):1:1-26: Argument 1 of `.locateSeq()` must be a `String`; got a value of class `Char`.
 --
 exit 1
 

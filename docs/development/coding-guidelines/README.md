@@ -381,7 +381,10 @@ An argument which is an element is one element of the receiver's type, as for
 `append`. An argument which is a sequence is a value of the receiver's own type,
 as for `concat`. A shortcut which suits only one type, such as an `append` of a
 whole string to a string, is not added. The tests of such a method include a
-function which is generic over the types.
+function which is generic over the types. The one method which takes either an
+element or a sequence as the same argument is a string's `.split()`, on purpose:
+only strings have it, so no other class's method has to match it, and a `char`
+can't be mistaken for a `string`.
 
 ## The form of an error message
 

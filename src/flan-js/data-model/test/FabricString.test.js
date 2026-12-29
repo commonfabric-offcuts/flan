@@ -1,5 +1,6 @@
 import {
-  FabricArray, FabricChar, FabricFunction, FabricInt, FabricIota, FabricString
+  FabricArray, FabricChar, FabricFunction, FabricInt, FabricIota, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { FlanText } from '@this/text-syntax';
@@ -178,12 +179,21 @@ describe('FabricString', () => {
     ${'_model_endsWithSeq'}
     ${'_model_locateSeq'}
     ${'_model_locateLastSeq'}
-    ${'_model_split'}
   `('$method throws for a non-string argument', ({ method }) => {
     const s = new FabricString('abc');
 
     expect(() => s[method](FabricInt.from(1))).toThrow(FlanRuntimeError);
     expect(() => s[method](char('a'))).toThrow(FlanRuntimeError);
+  });
+
+  test('`split` throws for what is neither a string nor a `char`', () => {
+    const s = new FabricString('abc');
+
+    for (const separator of [FabricInt.from(97), new FabricSymbol('a')]) {
+      expect(() => s._model_split(separator)).toThrow(
+        new FlanRuntimeError('Argument 1 of `.split()` must be a `String` or a'
+          + ` \`Char\`; got a value of class \`${separator.className}\`.`));
+    }
   });
 });
 
@@ -270,6 +280,10 @@ describe('FabricString with surrogates side by side', () => {
           .toBe(want.every((p, i) => (p === points[tail + i])));
 
         const pieces = textsOf(s._model_split(seq));
+
+        if (want.length === 1) {
+          expect(textsOf(s._model_split(char(want[0])))).toStrictEqual(pieces);
+        }
 
         expect(pieces[0]).toBe((first === undefined)
           ? s.text
@@ -995,15 +1009,25 @@ describe('FabricString `split`', () => {
     ${'a lone surrogate splits'}     | ${'a\ud83db'}            | ${'\ud83d'}  | ${['a', 'b']}
     ${'a pair as the separator'}     | ${'a\u{1f600}b'}         | ${'\u{1f600}'} | ${['a', 'b']}
   `('$label', ({ value, sep, pieces }) => {
-    const result = new FabricString(value)._model_split(new FabricString(sep));
+    /** @type {Array<FabricString|FabricChar>} */
+    const separators = [new FabricString(sep)];
 
-    expect(result).toBeInstanceOf(FabricArray);
-    expect(result.length).toBe(pieces.length);
+    if ([...sep].length === 1) {
+      separators.push(char(sep));
+    }
 
-    for (let i = 0; i < pieces.length; i++) {
-      const piece = /** @type {FabricString} */ (result.getElseNull(i));
+    for (const separator of separators) {
+      const result = new FabricString(value)._model_split(separator);
 
-      expect(piece.value).toBe(pieces[i]);
+      expect(result).toBeInstanceOf(FabricArray);
+      expect(result.length).toBe(pieces.length);
+
+      for (let i = 0; i < pieces.length; i++) {
+        const piece = /** @type {FabricString} */ (result.getElseNull(i));
+
+        expect(piece).toBeInstanceOf(FabricString);
+        expect(piece.value).toBe(pieces[i]);
+      }
     }
   });
 
@@ -1011,6 +1035,7 @@ describe('FabricString `split`', () => {
     const s = new FabricString('abc');
 
     expect(s._model_split(new FabricString(',')).getElseNull(0)).toBe(s);
+    expect(s._model_split(char(',')).getElseNull(0)).toBe(s);
   });
 
   test('by an empty separator gives strings, and no `char`s', () => {
