@@ -856,10 +856,9 @@ vat's loader](./vats.md#giving-a-vat-its-code), it can. Their problems are
 [`ExportNoModule`](./errors.md#exportnomodule), and
 [`NotGrantedToModule`](./errors.md#notgrantedtomodule). Each is located at the
 import, in the program or the module which has it, but for the last one. _source_
-is as
-the import writes it, and where that is by `module:` or `this:`, the module's
-whole name is after it, in parentheses. _module_ is a whole name, with its
-scheme. Each _path_ is [as `flan` makes
+is as the import writes it, and where that is by `module:` or `this:`, the
+module's whole name is after it, in parentheses. _module_ is a whole name, with
+its scheme. Each _path_ is [as `flan` makes
 it](../tools/flan.md#the-files-of-a-project).
 
 The first of these is for a program other than a project file:
