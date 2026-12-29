@@ -1294,53 +1294,6 @@ pub(crate) fn render_runtime_problem_message(problem: &RuntimeValue) -> Option<F
     flan_data_model::render_problem_message(&projected)
 }
 
-/// Reportable stack frame span preserving `path` as it is (including unpaired
-/// surrogates) so user-supplied paths are never corrupted by `to_string_lossy`.
-pub(crate) struct FirstFrameSpan {
-    pub(crate) path: Option<FlanStringAtom>,
-    pub(crate) start: Option<usize>,
-    pub(crate) length: Option<usize>,
-}
-
-impl FirstFrameSpan {
-    fn as_utf8_span(&self) -> Option<Span> {
-        let path = match &self.path {
-            None => None,
-            Some(p) => Some(p.to_utf8()?.into_owned()),
-        };
-        Some(Span {
-            path,
-            start: self.start,
-            length: self.length,
-        })
-    }
-
-    fn format_location(&self, text: Option<&str>, source_path: Option<&str>) -> Option<String> {
-        if let Some(sp) = self.as_utf8_span() {
-            return flan_util::format_span_location(text, source_path, &sp)
-                .filter(|s| !s.is_empty());
-        }
-        // Path contains unpaired surrogates (cannot match UTF-8 source text):
-        // escape via `visible_of_string` and append `@start[+length]`.
-        let mut out = self
-            .path
-            .as_ref()
-            .map(|path| flan_util::visible_of_string(path))
-            .unwrap_or_default();
-        if let Some(start) = self.start {
-            out.push('@');
-            out.push_str(&start.to_string());
-            if let Some(len) = self.length
-                && len > 0
-            {
-                out.push('+');
-                out.push_str(&len.to_string());
-            }
-        }
-        if out.is_empty() { None } else { Some(out) }
-    }
-}
-
 impl ErrorObject {
     /// Returns whether this error's problem carries its own location (such as
     /// `NotWellFormed`), so an error report omits any outer span location.
@@ -1355,7 +1308,7 @@ impl ErrorObject {
     /// Returns the span of the first stack frame which is not built in
     /// (`FabricError#reportSpan`), or `None` if there is no such frame, its
     /// span is empty, or this error's problem carries its own location.
-    pub(crate) fn report_frame_span(&self) -> Option<FirstFrameSpan> {
+    pub(crate) fn report_frame_span(&self) -> Option<Span> {
         if self.is_self_located() {
             return None;
         }
@@ -1366,11 +1319,7 @@ impl ErrorObject {
                 if sp.path.is_none() && sp.start.is_none() && sp.length.is_none() {
                     None
                 } else {
-                    Some(FirstFrameSpan {
-                        path: sp.path.as_deref().map(FlanStringAtom::from),
-                        start: sp.start,
-                        length: sp.length,
-                    })
+                    Some(sp.clone())
                 }
             }
             ErrorStack::Value(arr) => {
@@ -1410,7 +1359,7 @@ impl ErrorObject {
                     return if path.is_none() && start.is_none() && length.is_none() {
                         None
                     } else {
-                        Some(FirstFrameSpan {
+                        Some(Span {
                             path,
                             start,
                             length,
@@ -1422,38 +1371,35 @@ impl ErrorObject {
         }
     }
 
-    /// Returns the UTF-8 span of the first non-built-in stack frame, if any
-    /// (`FabricError#reportSpan`), returning `None` if the frame's path
-    /// contains unpaired surrogates or the problem is self-located.
-    pub fn first_span(&self) -> Option<Span> {
-        self.report_frame_span()?.as_utf8_span()
-    }
-
     /// Converts this `Error` into a [`RuntimeError`] when its problem is a
-    /// pure-data [`FabricPickle`] AND its display span (if needed) has a valid
-    /// UTF-8 path; otherwise returns `None` so callers format it via
-    /// [`ErrorObject::format_uncaught`] without losing runtime fields or WTF-8
-    /// surrogates.
+    /// pure-data [`FabricPickle`]; otherwise returns `None` so callers format it via
+    /// [`ErrorObject::format_uncaught`] without losing runtime fields.
     pub fn to_runtime_error(&self) -> Option<RuntimeError> {
         let RuntimeValue::Data(Value::Pickle(ref p)) = self.problem else {
             return None;
         };
-        let mut err = RuntimeError::thrown(p.clone());
-        if let Some(frame_span) = self.report_frame_span() {
-            let sp = frame_span.as_utf8_span()?;
-            err = err.with_span(sp);
-        }
-        Some(err)
+        let err = RuntimeError::thrown(p.clone());
+        Some(match self.report_frame_span() {
+            Some(span) => err.with_span(span),
+            None => err,
+        })
     }
 
     /// Formats this uncaught `Error` using the shared problem catalog (for
     /// both pure-data pickles and runtime pickles with extra non-data fields),
     /// falling back to the compact `debug` form wrapped in `visible_of`,
-    /// prefixed with the first non-built-in stack frame's location (preserving
-    /// WTF-8 paths). `text` is that of a source of the vat which this `Error` is in, so
-    /// it's not used for one whose stack is of another vat's code.
-    pub fn format_uncaught(&self, text: Option<&str>, source_path: Option<&str>) -> String {
+    /// prefixed with the first non-built-in stack frame's location. `text` is that of a
+    /// source of the vat which this `Error` is in, so it's not used for one whose stack is
+    /// of another vat's code.
+    pub fn format_uncaught(
+        &self,
+        text: Option<&str>,
+        source_path: Option<&FlanStringAtom>,
+    ) -> String {
         let text = text.filter(|_| self.has_own_stack());
+        let location_of = |span: &Span| {
+            flan_util::format_span_location(text, source_path, span).filter(|s| !s.is_empty())
+        };
         if let Some(projected) = project_problem_pickle(&self.problem) {
             let err = RuntimeError::thrown(projected);
             if let Some(catalog_msg) = err.message() {
@@ -1465,7 +1411,7 @@ impl ErrorObject {
                     };
                 }
                 if let Some(frame_span) = self.report_frame_span()
-                    && let Some(loc) = frame_span.format_location(text, source_path)
+                    && let Some(loc) = location_of(&frame_span)
                 {
                     return format!("{loc}: {msg}");
                 }
@@ -1476,7 +1422,7 @@ impl ErrorObject {
             stringify_runtime_debug(&self.problem, flan_fval1::Layout::Compact).unwrap_or_default();
         let msg = flan_util::visible_of(&compact);
         if let Some(frame_span) = self.report_frame_span()
-            && let Some(loc) = frame_span.format_location(text, source_path)
+            && let Some(loc) = location_of(&frame_span)
         {
             return format!("{loc}: {msg}");
         }
@@ -1536,10 +1482,8 @@ impl ErrorObject {
                                 span_map.insert(FlanStringAtom::from("length"), Value::int(len));
                             }
                             if let Some(ref p) = sp.path {
-                                span_map.insert(
-                                    FlanStringAtom::from("path"),
-                                    Value::string(p.as_str()),
-                                );
+                                span_map
+                                    .insert(FlanStringAtom::from("path"), Value::string(p.clone()));
                             }
                             if let Some(start) = sp.start {
                                 span_map.insert(FlanStringAtom::from("start"), Value::int(start));

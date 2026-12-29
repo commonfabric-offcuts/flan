@@ -5,7 +5,8 @@
 
 use std::fmt;
 
-use crate::message_text::visible_of;
+use crate::flan_string::FlanStringAtom;
+use crate::message_text::visible_of_string;
 
 /// A 1-based line and column position within a text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -34,7 +35,7 @@ impl fmt::Display for LineCol {
 #[derive(Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Span {
     /// Optional source path (e.g., `"(program)"`, `"(stdin)"`, `"(entry #1)"`).
-    pub path: Option<String>,
+    pub path: Option<FlanStringAtom>,
     /// Optional 0-based start offset in Unicode code points.
     pub start: Option<usize>,
     /// Optional length of the span in Unicode code points.
@@ -155,16 +156,16 @@ pub fn position_of(text: &str, index: usize) -> LineCol {
 /// or with none, isn't in it. With no `text_path`, every span is taken to be in `text`.
 pub fn format_span_location(
     text: Option<&str>,
-    text_path: Option<&str>,
+    text_path: Option<&FlanStringAtom>,
     span: &Span,
 ) -> Option<String> {
-    let where_path = span.path.as_deref().map(visible_of);
+    let where_path = span.path.as_deref().map(visible_of_string);
     let length = span.length.unwrap_or(0);
     let Some(start_index) = span.start else {
         return where_path;
     };
 
-    let is_in_text = text_path.is_none() || (span.path.as_deref() == text_path);
+    let is_in_text = text_path.is_none() || (span.path.as_ref() == text_path);
     let Some(text) = text.filter(|_| is_in_text) else {
         let prefix = where_path.unwrap_or_default();
         return Some(if length > 0 {
@@ -194,7 +195,9 @@ pub fn format_span_location(
 
 #[cfg(test)]
 mod tests {
-    use super::{LineCol, LineTally, Span, format_span_location, position_of};
+    use crate::FlanStringAtomBuf;
+
+    use super::{FlanStringAtom, LineCol, LineTally, Span, format_span_location, position_of};
 
     #[test]
     fn line_tally_handles_all_line_break_forms() {
@@ -230,20 +233,32 @@ mod tests {
     fn formats_span_locations_with_and_without_source() {
         let text = "first\nsecond line";
         let mk = |path: &str, start, length| Span {
-            path: Some(path.to_string()),
+            path: Some(FlanStringAtom::from(path)),
             start: Some(start),
             length: Some(length),
         };
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &mk("prog.flan", 0, 1)),
+            format_span_location(
+                Some(text),
+                Some(&FlanStringAtom::from("prog.flan")),
+                &mk("prog.flan", 0, 1)
+            ),
             Some("prog.flan:1:1".to_string())
         );
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &mk("prog.flan", 6, 6)),
+            format_span_location(
+                Some(text),
+                Some(&FlanStringAtom::from("prog.flan")),
+                &mk("prog.flan", 6, 6)
+            ),
             Some("prog.flan:2:1-6".to_string())
         );
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &mk("prog.flan", 2, 6)),
+            format_span_location(
+                Some(text),
+                Some(&FlanStringAtom::from("prog.flan")),
+                &mk("prog.flan", 2, 6)
+            ),
             Some("prog.flan:1:3-2:2".to_string())
         );
         assert_eq!(
@@ -264,16 +279,48 @@ mod tests {
             Some("1:4".to_string())
         );
         let path_only = Span {
-            path: Some("prog.flan".to_string()),
+            path: Some(FlanStringAtom::from("prog.flan")),
             ..Span::default()
         };
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &path_only),
+            format_span_location(
+                Some(text),
+                Some(&FlanStringAtom::from("prog.flan")),
+                &path_only
+            ),
             Some("prog.flan".to_string())
         );
         assert_eq!(
-            format_span_location(Some(text), Some("prog.flan"), &Span::default()),
+            format_span_location(
+                Some(text),
+                Some(&FlanStringAtom::from("prog.flan")),
+                &Span::default()
+            ),
             None
+        );
+    }
+
+    #[test]
+    fn keeps_a_surrogate_of_a_path() {
+        let path_of = |code_point| {
+            let mut path = FlanStringAtomBuf::from("a");
+            path.push_code_point(code_point).expect("a code point");
+            path.into_atom()
+        };
+        let span = Span {
+            path: Some(path_of(0xd800)),
+            start: Some(1),
+            length: Some(1),
+        };
+        let location_in = |path| format_span_location(Some("abc"), Some(&path), &span);
+        assert_eq!(
+            location_in(path_of(0xd800)).as_deref(),
+            Some("a\\u{d800}:1:2")
+        );
+        // Another surrogate makes it the path of another source.
+        assert_eq!(
+            location_in(path_of(0xd801)).as_deref(),
+            Some("a\\u{d800}@1+1")
         );
     }
 
@@ -281,12 +328,12 @@ mod tests {
     fn locates_a_span_of_another_source_by_code_points() {
         let text = "first\nsecond line";
         let other = Span {
-            path: Some("b.flan".to_string()),
+            path: Some(FlanStringAtom::from("b.flan")),
             start: Some(0),
             length: Some(1),
         };
         assert_eq!(
-            format_span_location(Some(text), Some("a.flan"), &other),
+            format_span_location(Some(text), Some(&FlanStringAtom::from("a.flan")), &other),
             Some("b.flan@0+1".to_string())
         );
         let pathless = Span {
@@ -295,7 +342,7 @@ mod tests {
             length: Some(3),
         };
         assert_eq!(
-            format_span_location(Some(text), Some("a.flan"), &pathless),
+            format_span_location(Some(text), Some(&FlanStringAtom::from("a.flan")), &pathless),
             Some("@7+3".to_string())
         );
     }

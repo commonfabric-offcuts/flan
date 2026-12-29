@@ -144,21 +144,19 @@ impl ModuleLibrary {
             .text_of(scheme, name)
             .expect("caller checked library.has")
             .to_string();
+        let path = FlanStringAtom::from(source_path);
         let empty_scope = ScopeBindings::new();
 
         self.parse_calls.set(self.parse_calls.get() + 1);
         let surface = parse_program(
             &text,
-            Some(source_path),
+            Some(&path),
             ParseMode::Module,
             prelude_scope,
             &empty_scope,
         )
         .map_err(|e| {
-            system_flan_error(
-                source_path,
-                e.format_with_source(Some(&text), Some(source_path)),
-            )
+            system_flan_error(source_path, e.format_with_source(Some(&text), Some(&path)))
         })?;
 
         let mut lowered = lower_repl_program(&surface, &[]);
@@ -166,17 +164,14 @@ impl ModuleLibrary {
         check_core_program(
             &lowered.program,
             &text,
-            Some(source_path),
+            Some(&path),
             CoreCheckOptions::default(),
             prelude_scope,
             &empty_scope,
             &empty_scope,
         )
         .map_err(|e| {
-            system_flan_error(
-                source_path,
-                e.format_with_source(Some(&text), Some(source_path)),
-            )
+            system_flan_error(source_path, e.format_with_source(Some(&text), Some(&path)))
         })?;
 
         // Synthesize the module's exports record once as its block result.
@@ -185,7 +180,7 @@ impl ModuleLibrary {
         let exports_set: HashSet<FlanStringAtom> =
             lowered.program.exports.iter().cloned().collect();
         let source_entry = Rc::new(SourceEntry {
-            path: Some(source_path.to_string()),
+            path: Some(path),
             text: Some(text.clone()),
         });
         let parsed = Rc::new(ParsedSystemModule {
@@ -317,7 +312,10 @@ pub(crate) fn load_source(
 pub(crate) fn format_module_eval_error(pending: &PendingModuleEval, err: EvalError) -> EvalError {
     system_flan_error(
         &pending.source_path,
-        err.format_with_source(Some(&pending.text), Some(&pending.source_path)),
+        err.format_with_source(
+            Some(&pending.text),
+            Some(&pending.source_path.as_str().into()),
+        ),
     )
 }
 

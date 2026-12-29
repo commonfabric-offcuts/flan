@@ -96,7 +96,11 @@ pub enum ParseError {
 
 impl ParseError {
     /// Formats the error with its source location resolved against `text`.
-    pub fn format_with_source(&self, text: Option<&str>, source_path: Option<&str>) -> String {
+    pub fn format_with_source(
+        &self,
+        text: Option<&str>,
+        source_path: Option<&FlanStringAtom>,
+    ) -> String {
         match self {
             Self::Syntax(e) => e.to_string(),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
@@ -145,7 +149,7 @@ pub use flan_ast::reference_text_of;
 /// [`crate::check_core_program`].
 pub fn parse_program(
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -163,7 +167,7 @@ pub fn parse_program(
 /// Parses `source` in `mode` with `prelude`, `prior_bindings`, and [`ParseOptions`].
 pub fn parse_program_with_options(
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -177,7 +181,7 @@ pub fn parse_program_with_options(
 /// `prior_bindings`, and [`ParseOptions`].
 pub fn parse_program_string_with_options(
     source: &FlanString,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -195,7 +199,7 @@ pub fn parse_program_string_with_options(
 fn parse_program_inner<'a>(
     source: &'a str,
     lexer: StatementLexer<'a>,
-    path: Option<&'a str>,
+    path: Option<&'a FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -258,7 +262,7 @@ fn parse_program_inner<'a>(
     };
 
     Ok(Program {
-        path: path.map(str::to_string),
+        path: path.cloned(),
         is_single_expr,
         project: parser.project,
         imports: parser.imports,
@@ -281,7 +285,7 @@ fn parse_program_inner<'a>(
 /// Parses a prelude text containing only `import` statements (`FlanParser.parseImports`).
 pub fn parse_imports(
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
     let lexer = StatementLexer::with_origin(source, path, Default::default());
@@ -291,7 +295,7 @@ pub fn parse_imports(
 /// Parses a possibly non-UTF-8 WTF-8 prelude text containing only `import` statements.
 pub fn parse_imports_string(
     source: &FlanString,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
     if let Some(utf8) = source.to_utf8() {
@@ -306,7 +310,7 @@ pub fn parse_imports_string(
 fn parse_imports_inner<'a>(
     source: &'a str,
     lexer: StatementLexer<'a>,
-    path: Option<&'a str>,
+    path: Option<&'a FlanStringAtom>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
     let mut parser = Parser::with_lexer(
@@ -319,13 +323,12 @@ fn parse_imports_inner<'a>(
     );
     parser.is_prelude = true;
     let _body = parser.parse_root()?;
-    if let Some(p) = path {
-        let path_str = p.to_string();
+    if let Some(path) = path {
         for imp in &mut parser.imports {
-            imp.span.path = Some(path_str.clone());
+            imp.span.path = Some(path.clone());
             for binding in &mut imp.bindings {
                 if binding.span.start.is_some() {
-                    binding.span.path = Some(path_str.clone());
+                    binding.span.path = Some(path.clone());
                 }
             }
         }
@@ -2472,7 +2475,7 @@ mod tests {
     fn parse_eval(src: &str) -> Result<Program, ParseError> {
         parse_program(
             src,
-            Some("test"),
+            Some(&"test".into()),
             ParseMode::Eval,
             &ScopeBindings::new(),
             &ScopeBindings::new(),
@@ -2484,7 +2487,7 @@ mod tests {
         let parse = |mode| {
             parse_program(
                 "project { suffixes: { \".a\": @flanAst } }\n",
-                Some("test"),
+                Some(&"test".into()),
                 mode,
                 &ScopeBindings::new(),
                 &ScopeBindings::new(),

@@ -4,14 +4,14 @@
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
-use flan_util::Span;
+use flan_util::{FlanStringAtom, Span};
 
 /// Immutable source text and optional display path shared by every compiled
 /// `CodeUnit` produced from an entry or file.
 #[derive(Clone, Debug)]
 pub(crate) struct SourceEntry {
     /// Display path of the source (e.g., `"(entry #1)"`, `"(program)"`, or file path).
-    pub(crate) path: Option<String>,
+    pub(crate) path: Option<FlanStringAtom>,
     /// Full UTF-8 source text used to convert byte/code-point offsets into
     /// line and column numbers, or `None` for AST programs loaded from FVAL1.
     pub(crate) text: Option<String>,
@@ -26,7 +26,7 @@ pub(crate) struct SourceEntry {
 /// indefinitely.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SourceStore {
-    entries: HashMap<String, Weak<SourceEntry>>,
+    entries: HashMap<FlanStringAtom, Weak<SourceEntry>>,
     /// Strong pins keeping sources needed to format the most recent `eval`
     /// error alive until the next `eval` begins.
     last_error_pins: Vec<Rc<SourceEntry>>,
@@ -52,35 +52,35 @@ impl SourceStore {
     /// diagnostic.
     pub(crate) fn record(
         &mut self,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         text: Option<&str>,
         persist: bool,
     ) -> Rc<SourceEntry> {
         let entry = Rc::new(SourceEntry {
-            path: path.map(str::to_string),
+            path: path.cloned(),
             text: text.map(str::to_string),
         });
         if persist && let Some(p) = path {
-            self.entries.insert(p.to_string(), Rc::downgrade(&entry));
+            self.entries.insert(p.clone(), Rc::downgrade(&entry));
         }
         entry
     }
 
     /// Looks up a previously recorded live source entry by path.
-    pub(crate) fn get(&self, path: &str) -> Option<Rc<SourceEntry>> {
+    pub(crate) fn get(&self, path: &FlanStringAtom) -> Option<Rc<SourceEntry>> {
         self.entries.get(path).and_then(Weak::upgrade)
     }
 
     /// Pins the source entry for `path` (if still live) so the caller can
     /// format a returned error even if its owning `CodeUnit` was just dropped.
-    pub(crate) fn pin_for_error(&mut self, path: &str) {
+    pub(crate) fn pin_for_error(&mut self, path: &FlanStringAtom) {
         if let Some(rc) = self.get(path) {
             self.last_error_pins.push(rc);
         }
     }
 
     /// Drops a single entry key immediately if no strong reference remains.
-    pub(crate) fn prune_if_dead(&mut self, path: &str) {
+    pub(crate) fn prune_if_dead(&mut self, path: &FlanStringAtom) {
         if self
             .entries
             .get(path)

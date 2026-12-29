@@ -1031,7 +1031,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
 
     let mut seen: HashSet<FlanStringAtom> = HashSet::new();
     let mut out: Vec<(FlanStringAtom, Option<Span>)> = Vec::new();
-    let prog_path = program.span.as_ref().and_then(|s| s.path.as_deref());
+    let prog_path = program.span.as_ref().and_then(|s| s.path.as_ref());
 
     let stamp = |sp: Option<&Span>| -> Option<Span> {
         let sp = sp?;
@@ -1039,7 +1039,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
             && let Some(p) = prog_path
         {
             Some(Span {
-                path: Some(p.to_string()),
+                path: Some(p.clone()),
                 start: sp.start,
                 length: sp.length,
             })
@@ -1296,7 +1296,7 @@ mod tests {
         let top = HashMap::new();
         let surface = parse_program_with_options(
             src,
-            Some("test.flan"),
+            Some(&"test.flan".into()),
             mode,
             &prelude,
             &top,
@@ -1474,8 +1474,8 @@ mod tests {
         let names: Vec<&str> = occs.iter().filter_map(|(n, _)| n.as_ascii()).collect();
         assert_eq!(names, vec!["b", "a"]);
         assert_eq!(
-            occs[0].1.as_ref().and_then(|s| s.path.as_deref()),
-            Some("test.flan")
+            occs[0].1.as_ref().and_then(|s| s.path.clone()),
+            Some("test.flan".into())
         );
 
         let checked = parse_core("(b :: g) + (a :: ?b)", ParseMode::Program, None);

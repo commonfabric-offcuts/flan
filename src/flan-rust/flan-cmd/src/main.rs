@@ -33,7 +33,7 @@ use flan::parse::{
     prelude_scope_bindings, program_from_value,
 };
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, TtyOptions};
-use flan::util::{SOURCE_PROGRAM, SOURCE_STDIN, source_entry, visible_of};
+use flan::util::{FlanStringAtom, SOURCE_PROGRAM, SOURCE_STDIN, source_entry, visible_of};
 use flan::{
     EvalError, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation, parse_value,
 };
@@ -111,7 +111,7 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
         })?;
         let text =
             decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {}", e.into_line(path)))?;
-        let parsed = parse_value(&text, Some(path)).map_err(|e| format!("--tty: {e}"))?;
+        let parsed = parse_value(&text, Some(&path.into())).map_err(|e| format!("--tty: {e}"))?;
         return TtyOptions::from_value(&parsed)
             .map_err(|why| format!("--tty: {}: {why}", flan::util::visible_of(path)));
     }
@@ -302,7 +302,7 @@ fn decode_source_utf8(bytes: Vec<u8>, path: &str) -> Result<String, ReadError> {
         Err(e) => {
             let valid_up_to = e.utf8_error().valid_up_to();
             let valid_prefix = std::str::from_utf8(&e.as_bytes()[..valid_up_to]).unwrap_or("");
-            let loc = SyntaxLocation::from_offset(valid_prefix, Some(path), valid_up_to);
+            let loc = SyntaxLocation::from_offset(valid_prefix, Some(&path.into()), valid_up_to);
             Err(ReadError::Malformed(format!(
                 "{loc}: Invalid UTF-8 byte sequence at byte {valid_up_to}."
             )))
@@ -443,9 +443,11 @@ fn run_debug_ast(
         }
     };
 
+    let source_name = FlanStringAtom::from(source_path.as_str());
+
     let is_ast = is_fval1_ast_source(&text);
     let core_prog = if is_ast {
-        let val = match parse_value(&text, Some(&source_path)) {
+        let val = match parse_value(&text, Some(&source_name)) {
             Ok(v) => v,
             Err(e) => {
                 let msg = e.to_string();
@@ -497,7 +499,7 @@ fn run_debug_ast(
 
         let program = match parse_program_with_options(
             &text,
-            Some(&source_path),
+            Some(&source_name),
             mode,
             &prelude_scope,
             &empty_top,
@@ -505,7 +507,7 @@ fn run_debug_ast(
         ) {
             Ok(p) => p,
             Err(e) => {
-                let msg = e.format_with_source(Some(&text), Some(&source_path));
+                let msg = e.format_with_source(Some(&text), Some(&source_name));
                 return match streams.write_stderr_line(&msg) {
                     Ok(()) => 1,
                     Err(code) => code,
@@ -517,11 +519,11 @@ fn run_debug_ast(
         if let Err(e) = check_core_syntax(
             &core_prog,
             &text,
-            Some(&source_path),
+            Some(&source_name),
             CoreCheckOptions::default(),
             &[],
         ) {
-            let msg = e.format_with_source(Some(&text), Some(&source_path));
+            let msg = e.format_with_source(Some(&text), Some(&source_name));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -533,7 +535,7 @@ fn run_debug_ast(
     let ast_value = match core_program_to_value(&core_prog) {
         Ok(v) => v,
         Err(e) => {
-            let msg = format_runtime_error(&e, err_source_text, Some(&source_path));
+            let msg = format_runtime_error(&e, err_source_text, Some(&source_name));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -574,7 +576,7 @@ fn run_debug_ast(
             }
         }
         Err(e) => {
-            let msg = format_runtime_error(&e, err_source_text, Some(&source_path));
+            let msg = format_runtime_error(&e, err_source_text, Some(&source_name));
             match streams.write_stderr_line(&msg) {
                 Ok(()) => RunStatus::Exit(1),
                 Err(READER_GONE_STATUS) => RunStatus::ReaderGone,

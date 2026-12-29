@@ -5,8 +5,6 @@
 //! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`) and iterative
 //! AST-path resolution on error.
 
-use std::borrow::Cow;
-
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
@@ -72,7 +70,7 @@ fn checked_program(program: CoreProgram) -> Result<CoreProgram, AstError> {
 
 /// Gets the path which the span of a program's AST has, given as a value, if it has
 /// one, and the value is such an AST.
-pub fn path_of_program_value(value: &Value) -> Option<String> {
+pub fn path_of_program_value(value: &Value) -> Option<FlanStringAtom> {
     let Value::Pickle(program) = value else {
         return None;
     };
@@ -83,7 +81,7 @@ pub fn path_of_program_value(value: &Value) -> Option<String> {
         return None;
     };
     match span.get(&FlanStringAtom::from("path")) {
-        Some(Value::String(path)) => path.to_utf8().map(Cow::into_owned),
+        Some(Value::String(path)) => Some(path.to_atom()),
         _ => None,
     }
 }
@@ -91,9 +89,12 @@ pub fn path_of_program_value(value: &Value) -> Option<String> {
 /// Reads a program's AST from a value, as [`program_from_value`] does, with one
 /// path for every location in it, whatever the spans of the AST have
 /// (`FlanAst.withOnePath`).
-pub fn program_from_value_at(value: &Value, path: Option<&str>) -> Result<CoreProgram, AstError> {
+pub fn program_from_value_at(
+    value: &Value,
+    path: Option<&FlanStringAtom>,
+) -> Result<CoreProgram, AstError> {
     let mut program = checked_program(read_program_structure_without_paths(value)?)?;
-    program.span.get_or_insert_with(Span::default).path = path.map(str::to_string);
+    program.span.get_or_insert_with(Span::default).path = path.cloned();
     Ok(program)
 }
 
@@ -102,7 +103,10 @@ pub fn program_from_value_at(value: &Value, path: Option<&str>) -> Result<CorePr
 /// project, and that its body is a block with no result at its top level, whether
 /// or not it has `exports`. Every location in it has the given path, whatever the
 /// spans of the AST have.
-pub fn module_from_value(value: &Value, path: Option<&str>) -> Result<CoreProgram, AstError> {
+pub fn module_from_value(
+    value: &Value,
+    path: Option<&FlanStringAtom>,
+) -> Result<CoreProgram, AstError> {
     let program = checked_program(read_program_structure_without_paths(value)?)?;
     let mut program = check_no_project(program, NotInProject::Module)?;
     if !matches!(*program.body, CoreExpr::Block(_)) {
@@ -118,7 +122,7 @@ pub fn module_from_value(value: &Value, path: Option<&str>) -> Result<CoreProgra
             "A module has no result at its top level.",
         ));
     }
-    program.span.get_or_insert_with(Span::default).path = path.map(str::to_string);
+    program.span.get_or_insert_with(Span::default).path = path.cloned();
     Ok(program)
 }
 
@@ -570,7 +574,7 @@ mod tests {
     use super::{expr_from_value, node_from_value, program_from_value};
 
     fn parse_fval(s: &str) -> Value {
-        parse_value(s, Some("test.fval1")).expect("valid fval1 test fixture")
+        parse_value(s, Some(&"test.fval1".into())).expect("valid fval1 test fixture")
     }
 
     #[test]
