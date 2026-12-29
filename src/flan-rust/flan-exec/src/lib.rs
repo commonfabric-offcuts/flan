@@ -53,9 +53,9 @@ pub use session::{
 pub use source_texts::SourceTexts;
 pub use stack::{EVALUATOR_STACK_BYTES, declare_stack, spawn_evaluator};
 pub use streams::{
-    ByteSource, EmptyByteSource, FileOpenError, FileOpener, FileSystemHandle, InputStreamHandle,
-    IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation, StreamMarkHandle,
-    StreamReadError, io_error_code,
+    ByteSource, EmptyByteSource, FileKind, FileOpenError, FileOpener, FileSystemHandle,
+    InputStreamHandle, IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation,
+    StreamMarkHandle, StreamReadError, io_error_code,
 };
 pub use vats::{ForwarderHandle, VatId, VatObjHandle, VatsHandle};
 

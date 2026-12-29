@@ -20,19 +20,20 @@ export class HostGrants {
   static #STDIN_NAME = 'stdin';
 
   /**
-   * Gets the file opener of the program's `fileSystem`: the host's opens,
-   * if it has a way to open files to write; otherwise none, and the program
-   * has no `fileSystem`. A path is a path: `-` is the file of that name, not
-   * stdin.
+   * Gets the file opener of the program's `fileSystem`: the host's opens and
+   * its `kindOf()`, if it has that and a way to open files to write; otherwise
+   * none, and the program has no `fileSystem`. A path is a path: `-` is the
+   * file of that name, not stdin.
    *
    * @param {object} io The I/O environment.
    * @param {() => void} flush Function that writes out the output the tool
    *   holds, called before each read of a file opened to read.
-   * @returns {?{ openSource: Function, openOutput: Function }} The opener,
-   *   or `null` for none.
+   * @returns {?{ openSource: Function, openOutput: Function,
+   *   kindOf: Function }} The opener, or `null` for none.
    */
   static fileOpenerOf(io, flush) {
-    if (typeof io.openOutput !== 'function') {
+    if ((typeof io.openOutput !== 'function')
+        || (typeof io.kindOf !== 'function')) {
       return null;
     }
 
@@ -49,7 +50,8 @@ export class HostGrants {
         });
       },
       openOutput: (/** @type {string} */ path, /** @type {boolean} */ append) =>
-        io.openOutput(path, append)
+        io.openOutput(path, append),
+      kindOf: (/** @type {string} */ path) => io.kindOf(path)
     });
   }
 

@@ -282,7 +282,8 @@ export class BuiltIns {
   static #isFileOpener(value) {
     return (typeof value === 'object')
       && (typeof value.openSource === 'function')
-      && (typeof value.openOutput === 'function');
+      && (typeof value.openOutput === 'function')
+      && (typeof value.kindOf === 'function');
   }
 
   /**

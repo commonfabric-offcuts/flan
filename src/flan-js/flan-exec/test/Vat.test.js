@@ -132,7 +132,8 @@ describe('Vat', () => {
   test.each([...BuiltIns.NAMES])('throws for a host grant with `%s` when the vat makes it from its facilities', (name) => {
     const opener  = Object.freeze({
       openSource: () => { throw new Error('nope'); },
-      openOutput: () => { throw new Error('nope'); }
+      openOutput: () => { throw new Error('nope'); },
+      kindOf:     () => null
     });
     const base    = StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 },
@@ -189,7 +190,8 @@ describe('Vat', () => {
   test('`intrinsics.iota()` and the streams `fileSystem` opens number from the vat\'s sequence', () => {
     const opener = Object.freeze({
       openSource: () => Object.freeze({ read: () => 0, close: () => null }),
-      openOutput: () => { throw new Error('nope'); }
+      openOutput: () => { throw new Error('nope'); },
+      kindOf:     () => null
     });
     const vat    = new Vat(StandardImports.of({ fileSystem: opener }));
     const program = FlanParser.parseProgram(
@@ -235,7 +237,8 @@ describe('Vat', () => {
 
     const opener = Object.freeze({
       openSource: () => { throw new Error('nope'); },
-      openOutput: () => { throw new Error('nope'); }
+      openOutput: () => { throw new Error('nope'); },
+      kindOf:     () => null
     });
     const full = new Vat(StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 },

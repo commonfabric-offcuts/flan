@@ -594,7 +594,8 @@ describe('VatMaker', () => {
     const quiet  = { printStr: () => null, printValue: () => null };
     const opener = {
       openSource: () => { throw new Error('unused'); },
-      openOutput: () => { throw new Error('unused'); }
+      openOutput: () => { throw new Error('unused'); },
+      kindOf:     () => null
     };
     const vatA   = new Vat(StandardImports.of({
       stdout: quiet, stderr: quiet, stdin: { read: () => 0 },
@@ -677,7 +678,8 @@ describe('VatMaker', () => {
   test('resolves `fileSystem` and `vats` to the receiving vat\'s own over the same facility, and remakes them over a different one', () => {
     const makeOpener = () => ({
       openSource: () => { throw new Error('unused'); },
-      openOutput: () => { throw new Error('unused'); }
+      openOutput: () => { throw new Error('unused'); },
+      kindOf:     () => null
     });
     const makeVatFacility = () => ({
       make: (/** @type {*} */ p, /** @type {*} */ i) =>
@@ -1129,7 +1131,8 @@ describe('ending a vat', () => {
     let closed   = 0;
     const opener = {
       openSource: () => { throw new Error('unused'); },
-      openOutput: () => ({ write: () => null, close: () => { closed++; } })
+      openOutput: () => ({ write: () => null, close: () => { closed++; } }),
+      kindOf:     () => null
     };
     const parent = new Vat(StandardImports.of({
       fileSystem: opener, vats: VatMaker.STANDARD

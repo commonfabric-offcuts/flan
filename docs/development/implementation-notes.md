@@ -798,10 +798,12 @@ vat: the `core:` sources, the intrinsics, the host's facilities
 (`ImportSources#facilities`, made by `StandardImports.of()` from print sinks, a
 byte source, a file opener, a terminal facility, a vat maker, and whether
 `debugger` is granted, which `fvi` and `flan` both use), and any data (`args`,
-`argv`, `env`) or mock entries in `ImportSources#grant`. In its constructor,
-before any program runs, each `Vat` constructs its own copy of the host's
-intrinsics, with its own exit breaker (`FabricIntrinsics#forVat()`), and then
-its own built-in capability objects from those facilities, via
+`argv`, `env`) or mock entries in `ImportSources#grant`. The file opener has all
+that a `fileSystem` needs of the host: to open a file to read or to write, and
+to tell what is at a path. A host gives all of it, or no file opener. In its
+constructor, before any program runs, each `Vat` constructs its own copy of the
+host's intrinsics, with its own exit breaker (`FabricIntrinsics#forVat()`), and
+then its own built-in capability objects from those facilities, via
 `BuiltIns.makeObjects()`; capabilities the host did not grant are omitted (see
 [sequence numbers](#sequence-numbers)). One host resolution can serve any number
 of vats, each with its own objects and sequence. A host's `grant` cannot collide

@@ -20,8 +20,8 @@ describe('kindOf()', () => {
 
   test.each`
     path              | expected
-    ${'a.flan'}       | ${'other'}
-    ${'./b/../a.flan'} | ${'other'}
+    ${'a.flan'}       | ${'file'}
+    ${'./b/../a.flan'} | ${'file'}
     ${'b'}            | ${'directory'}
     ${'b/c/'}         | ${'directory'}
     ${'.'}            | ${'directory'}

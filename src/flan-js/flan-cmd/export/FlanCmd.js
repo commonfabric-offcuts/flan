@@ -99,13 +99,14 @@ export class FlanCmd {
    *   read (`0` at the end), or throws an `Error` whose message says why it
    *   could not be opened (and whose `code`, if it has one, is the host's
    *   error code, such as `ENOENT`); `kindOf(path)`, which opens nothing, and
-   *   gives what is at the path, `'directory'`, or `'other'` for anything else,
-   *   or `null` for nothing, or throws as `openSource` does if it can't be
-   *   told; and `openOutput(path, append)` (optional), which opens a file to
-   *   write, emptied first or appended to, as `{ write(text),
+   *   gives what is at the path, `'file'`, `'directory'`, or `'other'` for
+   *   anything else, or `null` for nothing, or throws as `openSource` does if
+   *   it can't be told; and `openOutput(path, append)` (optional), which opens
+   *   a file to write, emptied first or appended to, as `{ write(text),
    *   writeBytes(bytes), close() }` (whose writes fail as `write` does), or
    *   throws as `openSource` does. With `openOutput`, the program has
-   *   `fileSystem`, which opens files with these two; without it, it has none.
+   *   `fileSystem`, which reaches files with these three; without it, it has
+   *   none.
    *   The output is written in batches: what is held is written before each
    *   read of stdin or of a file, and all of it before `run()` returns or
    *   throws.
