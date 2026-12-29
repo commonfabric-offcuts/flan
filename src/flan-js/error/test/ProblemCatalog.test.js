@@ -473,7 +473,20 @@ describe('the errors of imports', () => {
       'ImportNoNamespaceName',
       'Cannot import `ns.zip`: `core:base` has no `zip`.'],
     [() => FlanRuntimeError.importNoSource('nope:x'), 'ImportNoSource',
-      'Cannot import from `nope:x`: no such source.']
+      'Cannot import from `nope:x`: no such source.'],
+    [() => FlanRuntimeError.importNoModule('this:x', 'a.x', 'it is gone.'),
+      'ImportNoModule',
+      'Cannot import from `this:x` (`project:a.x`): it is gone.'],
+    [() => FlanRuntimeError.importNoModule('project:a.x', 'a.x', 'it is gone.'),
+      'ImportNoModule', 'Cannot import from `project:a.x`: it is gone.'],
+    [() => FlanRuntimeError.importNoModule('this:x', null, 'it is gone.'),
+      'ImportNoModule', 'Cannot import from `this:x`: it is gone.'],
+    [() => FlanRuntimeError.exportNoModule('a.x', 'it is gone.'),
+      'ExportNoModule', 'Cannot export the module `project:a.x`: it is gone.'],
+    [() => FlanRuntimeError.notGrantedToModule('stdout'), 'NotGrantedToModule',
+      'Unbound variable: `stdout`; a module is granted nothing.'],
+    [() => FlanRuntimeError.moduleNotAddable('a', 'it is gone.'),
+      'ModuleNotAddable', 'Cannot add `a`: it is gone.']
   ])('%# is a problem the catalog renders', (make, name, message) => {
     const error   = make();
     const problem = /** @type {*} */ (error.problem);

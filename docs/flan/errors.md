@@ -1156,7 +1156,9 @@ Their problems are [`ImportNoSource`](#importnosource),
 [`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make)
 finds in the program it is given is an error of that call, which the making
 program can catch, with the import's (or the reference's) span in the given
-program as `span`.
+program as `span`. So are all of these, a project's modules' included, where a
+vat's [loader](../../src/flan-system/skeletons/core/base/Loader.flan#errors) finds
+them.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) may
 hold an assignment the parser would reject, which fails when it is

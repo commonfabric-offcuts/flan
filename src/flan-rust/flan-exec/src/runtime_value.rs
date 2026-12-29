@@ -37,7 +37,7 @@ use crate::streams::{
     stream_object_name,
 };
 use crate::system_iotas;
-use crate::vats::{ForwarderHandle, VatId, VatObjHandle, VatsHandle};
+use crate::vats::{ForwarderHandle, LoaderHandle, VatId, VatObjHandle, VatsHandle};
 
 /// An identity-bearing `Iota` value with a unique sequence number and optional
 /// name.
@@ -191,6 +191,8 @@ pub enum BuiltinClass {
     Terminal,
     /// `ValueFormat`
     ValueFormat,
+    /// `Loader`
+    Loader,
     /// `Vat`
     Vat,
     /// `Vats`
@@ -240,6 +242,7 @@ impl BuiltinClass {
         Self::Undefined,
         Self::Value,
         Self::ValueFormat,
+        Self::Loader,
         Self::Vat,
         Self::Vats,
     ];
@@ -296,6 +299,7 @@ impl BuiltinClass {
             Self::StringFormat => "StringFormat",
             Self::Terminal => "Terminal",
             Self::ValueFormat => "ValueFormat",
+            Self::Loader => "Loader",
             Self::Vat => "Vat",
             Self::Vats => "Vats",
             Self::Array => "Array",
@@ -346,6 +350,7 @@ impl BuiltinClass {
             | Self::Intrinsics
             | Self::StreamMark
             | Self::Terminal
+            | Self::Loader
             | Self::Vat
             | Self::Vats => Some(Self::Object),
             Self::DebugFormat
@@ -2235,6 +2240,8 @@ pub enum RuntimeValue {
     Vats(VatsHandle),
     /// A `Vat` controller handle object.
     Vat(VatObjHandle),
+    /// A `Loader` object, which adds code to a vat.
+    Loader(LoaderHandle),
     /// A `Forwarder` object standing for an object of another vat.
     Forwarder(ForwarderHandle),
     /// A `FormatReader` object created by `DataFormat.reader()`.
@@ -2341,6 +2348,9 @@ impl RuntimeValue {
             Self::Vat(x) => {
                 matches!(other, Self::Vat(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
             }
+            Self::Loader(x) => {
+                matches!(other, Self::Loader(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+            }
             Self::Forwarder(x) => {
                 matches!(other, Self::Forwarder(y) if x.uid() == y.uid())
             }
@@ -2426,6 +2436,7 @@ fn drive_runtime_debug_stack(
                 RuntimeValue::Terminal(t) => write!(f, "Terminal({t:?})")?,
                 RuntimeValue::Vats(v) => write!(f, "Vats({v:?})")?,
                 RuntimeValue::Vat(v) => write!(f, "Vat({v:?})")?,
+                RuntimeValue::Loader(l) => write!(f, "Loader({l:?})")?,
                 RuntimeValue::Forwarder(fwd) => write!(f, "Forwarder({fwd:?})")?,
                 RuntimeValue::FormatReader(r) => write!(f, "FormatReader({r:?})")?,
                 RuntimeValue::Function(fh) => write!(f, "Function({fh:?})")?,
@@ -2715,6 +2726,7 @@ impl RuntimeValue {
             Self::Terminal(_) => ClassObject::Class(BuiltinClass::Terminal),
             Self::Vats(_) => ClassObject::Class(BuiltinClass::Vats),
             Self::Vat(_) => ClassObject::Class(BuiltinClass::Vat),
+            Self::Loader(_) => ClassObject::Class(BuiltinClass::Loader),
             Self::Forwarder(_) => ClassObject::Class(BuiltinClass::Forwarder),
             Self::FormatReader(_) => ClassObject::Class(BuiltinClass::FormatReader),
             Self::Function(_) => ClassObject::Class(BuiltinClass::Function),
@@ -2762,6 +2774,7 @@ impl RuntimeValue {
             | Self::Terminal(_)
             | Self::Vats(_)
             | Self::Vat(_)
+            | Self::Loader(_)
             | Self::Forwarder(_)
             | Self::FormatReader(_)
             | Self::Function(_)
@@ -2796,6 +2809,7 @@ impl RuntimeValue {
                 | Self::Terminal(_)
                 | Self::Vats(_)
                 | Self::Vat(_)
+                | Self::Loader(_)
                 | Self::Forwarder(_)
                 | Self::FormatReader(_)
                 | Self::Function(_)
@@ -2899,6 +2913,7 @@ impl RuntimeValue {
                 Some(FlanStringAtom::from("vats")),
             )),
             Self::Vat(v) => Some(IotaObject::in_vat(v.id(), v.vat_id(), None)),
+            Self::Loader(l) => Some(IotaObject::in_vat(l.id(), l.vat_id(), None)),
             Self::Forwarder(fwd) => Some(IotaObject::in_vat(
                 fwd.id(),
                 fwd.vat_id(),
@@ -2993,6 +3008,11 @@ impl RuntimeValue {
                 v.id(),
             )),
             Self::Vat(v) => Some((FlanStringAtom::from("Vat"), BuiltinClass::Vat.id(), v.id())),
+            Self::Loader(l) => Some((
+                FlanStringAtom::from("Loader"),
+                BuiltinClass::Loader.id(),
+                l.id(),
+            )),
             Self::Forwarder(fwd) => Some((
                 FlanStringAtom::from("Forwarder"),
                 BuiltinClass::Forwarder.id(),
@@ -3296,6 +3316,14 @@ fn data_equals_iter(root_a: ValueRef<'_>, root_b: ValueRef<'_>) -> Result<bool, 
                 ValueRef::Runtime(RuntimeValue::Vats(y)),
             ) => {
                 if x.id() != y.id() || x.uid() != y.uid() {
+                    return Ok(false);
+                }
+            }
+            (
+                ValueRef::Runtime(RuntimeValue::Loader(x)),
+                ValueRef::Runtime(RuntimeValue::Loader(y)),
+            ) => {
+                if x.id() != y.id() {
                     return Ok(false);
                 }
             }
@@ -4232,6 +4260,7 @@ impl RuntimeValue {
             Self::Terminal(t) => Some(IdentityKey::Capability(t.vat_id(), t.id(), t.uid())),
             Self::Vats(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
             Self::Vat(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
+            Self::Loader(l) => Some(IdentityKey::Capability(l.vat_id(), l.id(), 0)),
             Self::Forwarder(fwd) => Some(IdentityKey::Forwarder(fwd.uid())),
             Self::FormatReader(r) => Some(IdentityKey::Capability(r.vat_id(), r.id(), 0)),
             Self::Function(f) => Some(IdentityKey::Func(f.id)),
@@ -5331,6 +5360,9 @@ fn write_runtime_identity(val: &RuntimeValue, indented: bool, sink: &mut dyn Out
         }
         RuntimeValue::Vat(v) => {
             emit_identity_str("Vat", None, v.id(), indented, sink);
+        }
+        RuntimeValue::Loader(l) => {
+            emit_identity_str("Loader", None, l.id(), indented, sink);
         }
         RuntimeValue::Forwarder(fwd) => {
             emit_identity_str("Forwarder", fwd.iota_name(), fwd.id(), indented, sink);

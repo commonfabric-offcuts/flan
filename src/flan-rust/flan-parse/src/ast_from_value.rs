@@ -5,6 +5,8 @@
 //! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`) and iterative
 //! AST-path resolution on error.
 
+use std::borrow::Cow;
+
 use flan_ast::core_ast::{
     AstError, CoreArg, CoreBlockDef, CoreBlockStmt, CoreCheckGuard, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreImport, CoreNode, CoreProgram, CoreResultGuard, CoreVarDef,
@@ -14,7 +16,7 @@ use flan_ast::core_ast::{
 };
 use flan_ast::{NotInProject, StandIns};
 use flan_data_model::Value;
-use flan_util::Span;
+use flan_util::{FlanStringAtom, Span};
 
 use crate::check::{
     CoreCheckOptions, CoreCheckProblem, NodePtr, check_core_ignored_results_node,
@@ -68,6 +70,24 @@ fn checked_program(program: CoreProgram) -> Result<CoreProgram, AstError> {
     }
 }
 
+/// Gets the path which the span of a program's AST has, given as a value, if it has
+/// one, and the value is such an AST.
+pub fn path_of_program_value(value: &Value) -> Option<String> {
+    let Value::Pickle(program) = value else {
+        return None;
+    };
+    let Value::Record(fields) = program.payload() else {
+        return None;
+    };
+    let Some(Value::Record(span)) = fields.get(&FlanStringAtom::from("span")) else {
+        return None;
+    };
+    match span.get(&FlanStringAtom::from("path")) {
+        Some(Value::String(path)) => path.to_utf8().map(Cow::into_owned),
+        _ => None,
+    }
+}
+
 /// Reads a program's AST from a value, as [`program_from_value`] does, with one
 /// path for every location in it, whatever the spans of the AST have
 /// (`FlanAst.withOnePath`).
@@ -82,7 +102,7 @@ pub fn program_from_value_at(value: &Value, path: Option<&str>) -> Result<CorePr
 /// project, and that its body is a block with no result at its top level, whether
 /// or not it has `exports`. Every location in it has the given path, whatever the
 /// spans of the AST have.
-pub fn module_from_value(value: &Value, path: &str) -> Result<CoreProgram, AstError> {
+pub fn module_from_value(value: &Value, path: Option<&str>) -> Result<CoreProgram, AstError> {
     let program = checked_program(read_program_structure_without_paths(value)?)?;
     let mut program = check_no_project(program, NotInProject::Module)?;
     if !matches!(*program.body, CoreExpr::Block(_)) {
@@ -98,7 +118,7 @@ pub fn module_from_value(value: &Value, path: &str) -> Result<CoreProgram, AstEr
             "A module has no result at its top level.",
         ));
     }
-    program.span.get_or_insert_with(Span::default).path = Some(path.to_string());
+    program.span.get_or_insert_with(Span::default).path = path.map(str::to_string);
     Ok(program)
 }
 

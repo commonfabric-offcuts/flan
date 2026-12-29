@@ -1,0 +1,261 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+The object by which a vat is given its code: its program, and
+[modules](../../../../../docs/flan/imports.md#modules) of its own. Each is given
+as its AST, one at a time, wherever the giver has them from. The manual's section
+on [giving a vat its
+code](../../../../../docs/flan/vats.md#giving-a-vat-its-code) has an example.
+
+The controller of a vat has it as the vat's [`.loader`](./Vat.flan#loader).
+
+A module is known here by its **whole name**, as a string with no scheme, such
+as `"parser.tokenizer"`, whatever an import calls it. The rules of [the names of
+modules](../../../../../docs/flan/imports.md#the-names-of-modules) hold, but for
+those about files. What is said there of the project file is so of the program.
+
+## What is needed
+
+The loader looks for nothing itself. Each method which adds something returns
+what the vat needs next, a record, or `void` once nothing is needed (and
+[`.need`](#need) gives the same again):
+
+* `name`: the whole name of a module or a directory.
+* `what`: what is needed of it:
+  * `@kind`: what there is of the name, which [`.addName()`](#addname) says.
+  * `@module`: the module, which [`.addModule()`](#addmodule) adds. That can also
+    be done at once where only the kind is needed, if the module is a single
+    file. But then the module is loaded too, with all that it imports from, even
+    if nothing else would have needed that. Of a module which is only
+    [exported](../../../../../docs/flan/imports.md#exporting-a-module), say, just
+    the kind is needed.
+
+Where there is nothing usable to give, [`.fail()`](#fail) says so.
+
+## An addition
+
+What is added first, the program or something which nothing needs, begins an
+**addition**. It goes on until nothing is needed. The order is that of [how
+modules are loaded](../../../../../docs/flan/imports.md#how-modules-are-loaded):
+the imports of each piece in turn, each followed to its end before the next. So
+which thing is needed next, and which error is the first, depend only on the
+code.
+
+* **Until it's done,** nothing which isn't needed can be added.
+* **Once it's done,** another can begin, with something which nothing has needed
+  yet. So a module can come before the program, too, and after the vat is
+  initialized. What was added isn't asked for again. (Until there is a program,
+  nothing is public, so an import by `project:` is an error.)
+* **If it fails,** it ends: with an error in the code, or by `.fail()`. The vat
+  goes on. Each module which already had all that it needs stays. The rest is
+  dropped, and can be added again, the same or not.
+* **To give up on it,** as when there turns out to be a syntax error in the text of
+  the module which is needed, end it by [`.fail()`](#fail), and catch the error
+  which that is. Otherwise, it stays as it is, and nothing else can be added. There
+  is no need to if the vat won't be used any more.
+
+Nothing can be replaced, or taken away.
+
+Adding code runs none of it. The vat's [`.init()`](./Vat.flan#init) evaluates the
+modules which the program needs, each after those which it imports from, and then
+the program. So code can be added to a vat while it [takes no
+calls](../../../../../docs/flan/vats.md#runs-are-synchronous).
+
+## Errors
+
+What is wrong with the code is an error of the call which adds the last of what
+it takes to tell. These are the errors which [`vats.make()`](./Vats.flan#make)
+has, and besides them:
+
+* [`ImportNoModule`](../../../../../docs/flan/errors.md#importnomodule) and
+  [`ExportNoModule`](../../../../../docs/flan/errors.md#exportnomodule), for an
+  import from a module, or an `export module`, which can't be.
+* [`NotGrantedToModule`](../../../../../docs/flan/errors.md#notgrantedtomodule),
+  for a module which uses something that only the program is granted.
+
+The problem of each has the fact `span`, which says where in the code it is. The
+`path` there is the one that the piece was given with. (Once the code runs, it's
+the name of the module, as in [any
+project](../../../../../docs/flan/imports.md#locations-in-a-project).)
+
+A call which only comes at the wrong time, or has a name which nothing can be
+added by, is an error which changes nothing:
+[`ModuleNotAddable`](../../../../../docs/flan/errors.md#modulenotaddable),
+[`ProgramAlreadyAdded`](../../../../../docs/flan/errors.md#programalreadyadded),
+or for a program which is added while a module still needs something,
+[`CodeNeeded`](../../../../../docs/flan/errors.md#codeneeded).
+Once the vat has ended, every call of these methods is the error
+[`VatEnded`](../../../../../docs/flan/errors.md#vatended).
+---
+export final class Loader extends Object {
+  ---
+  Adds a module. If nothing needs it, this begins an addition, of the module and
+  of everything which it imports from.
+
+  ```console
+  $ flan
+  > const v = vats.make()
+  > const m = dataFormats.flanCode.parse("export const x = 1", form: @module)
+  > v.loader.addModule("a", m)
+  > v.loader.addModule("b.c", m)
+  {
+    name: "b",
+    what: @kind
+  }
+  > v.loader.addModule("d", m)
+  (entry #5):1:1-26: Cannot add `d`: `b` is needed first.
+  ```
+
+  * args:
+    * name: The module's whole name.
+    * ast: The module, as its AST, such as
+      [`.parse()`](./FlanCodeFormat.flan#parse) of `dataFormats.flanCode` gives
+      with the form `@module`.
+    * path: What errors call the module until it's loaded, as the `path` of their
+      spans. Left out, it's the path which the AST has. If the module's
+      `.addName()` had no `path`, this one is in its message too.
+  * returns: What is needed next, or `void`.
+  ---
+  public addModule(
+    unused name  :: String,
+    unused ast   :: Pickle,
+    unused :path :: ?String
+  ) :: ?Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Says what there is of a name. If nothing needs that, this begins an addition,
+  of the module of that name, if it is one.
+
+  `path` and `why` are only for messages:
+
+  ```console
+  $ flan
+  > const p = dataFormats.flanCode.parse("import { x } from module:a.b; => x")
+  > const v = vats.make()
+  > v.loader.addProgram(p)
+  {
+    name: "a",
+    what: @kind
+  }
+  > v.loader.addName("a", @file, path: "src/a.flan")
+  (entry #4):1:1-48: Cannot import from `module:a.b` (`project:a.b`): `project:a` is the file `src/a.flan`, with no modules in it.
+  > v.loader.addProgram(p)
+  {
+    name: "a",
+    what: @kind
+  }
+  > v.loader.addName("a", @file)
+  (entry #6):1:1-28: Cannot import from `module:a.b` (`project:a.b`): `project:a` is a file, with no modules in it.
+  ```
+
+  * args:
+    * name: The whole name.
+    * kind: What there is:
+      * `@file`: a module which has no others in it.
+      * `@directory`: a module which may have others in it.
+      * `@plainDirectory`: a directory which isn't a module, and may have some in
+        it.
+    * path: The path of the module's file. It is in the message for a name which
+      goes on past a `@file`: `` `project:a` is the file `src/a.flan`, with no
+      modules in it. `` Without it, the message has ``is a file, with no modules
+      in it.``
+    * why: Why a `@plainDirectory` isn't a module, as the end of a sentence, with
+      its period. It is the end of the message for a use of the directory as a
+      module: ``there is no `a/a.flan`, so the directory `a/` is not a module.``,
+      say. Without it, that is `that is a directory, and not a module.`
+  * returns: What is needed next, or `void`.
+  ---
+  public addName(
+    unused name  :: String,
+    unused kind  :: Symbol,
+    unused :path :: ?String,
+    unused :why  :: ?String
+  ) :: ?Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Adds the vat's program, to a vat which was made without one. It can import from
+  modules, and be of any [kind](../../../../../docs/flan/vats.md#initialization-and-the-face)
+  which [`vats.make()`](./Vats.flan#make) takes. As the program of a project, it
+  can also [export modules](../../../../../docs/flan/imports.md#exporting-a-module)
+  and [declare the
+  project](../../../../../docs/flan/imports.md#declaring-a-project), whose
+  `suffixes` are only for whoever reads the files. Each name which it uses free
+  must be granted.
+
+  ```console
+  $ flan
+  > const v = vats.make(grant: { width: 6 })
+  > v.loader.addProgram(dataFormats.flanCode.parse("=> width * 7"))
+  > v.init()
+  42
+  > v.loader.addProgram(dataFormats.flanCode.parse("=> width * 8"))
+  (entry #4):1:1-63: Cannot add a program to a vat which has one.
+  ```
+
+  * args:
+    * program: The program, as its AST.
+    * path: What errors call the program until it's loaded, as for
+      [`.addModule()`](#addmodule).
+  * returns: What is needed next, or `void`.
+  ---
+  public addProgram(unused program :: Pickle, unused :path :: ?String) :: ?Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  What is [needed](#what-is-needed) next, as the last call which added something
+  returned it, or `void` if nothing is. It's `void` after a failure, too.
+
+  ```console
+  $ flan
+  > const v = vats.make()
+  > v.loader.need?
+  false
+  > v.loader.addName("a", @file)
+  {
+    name: "a",
+    what: @module
+  }
+  > v.loader.need[@name]
+  "a"
+  ```
+  ---
+  public "get need"() :: ?Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Says that there is nothing usable of the name which is needed, and so ends the
+  addition. This is always an error: that of whatever needs the name.
+
+  ```console
+  $ flan
+  > const v = vats.make()
+  > v.loader.addProgram(
+  |   dataFormats.flanCode.parse("import { x } from module:a; => x")
+  | )
+  {
+    name: "a",
+    what: @kind
+  }
+  > v.loader.fail("a", "there is no such page.")
+  (entry #3):1:1-44: Cannot import from `module:a` (`project:a`): there is no such page.
+  ```
+
+  * args:
+    * name: The whole name, which must be the one which is needed.
+    * why: Why, as the end of a sentence, with its period. It must not be empty.
+      For an error in the text of a module, it's that error which someone should
+      know of, and not the one which this makes. So whoever is to use the vat again
+      calls this just to end the addition, whatever the reason given, and drops
+      the error of this call.
+  ---
+  public fail(unused name :: String, unused why :: String) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

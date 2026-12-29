@@ -1,6 +1,7 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
+import { Loader } from core:base
 import { arrayOf } from core:guards
 
 const Vats = arrayOf(Vat)
@@ -14,8 +15,8 @@ page on [making vats](../../../../../docs/flan/vats.md) specifies it.
 A program makes one with [`vats.make()`](./Vats.flan#make), which grants it what
 it is to have, and then initializes it, once, with [`.init()`](#init). That
 gives the vat's **face**, which is what the program calls from then on. The
-other methods are for controlling the vat: to end it, to find out why it ended,
-and to reach the vats which it made.
+other methods are for controlling the vat: to give it code, to end it, to find
+out why it ended, and to reach the vats which it made.
 
 ## The controller's power over its tree
 
@@ -144,6 +145,11 @@ export final class Vat extends Object {
   calls](../../../../../docs/flan/vats.md#runs-are-synchronous), not even from
   this vat.
 
+  A vat which was made with no program must first be given one, and each module
+  which that needs, by its [`.loader`](#loader). Until then, this is the error
+  [`CodeNeeded`](../../../../../docs/flan/errors.md#codeneeded), which leaves the
+  vat as it was. The modules are evaluated here too, before the program.
+
   It may be called once. A second call is the error
   [`VatAlreadyInitialized`](../../../../../docs/flan/errors.md#vatalreadyinitialized).
   An error which the initialization raises, or arguments which the program does
@@ -169,6 +175,24 @@ export final class Vat extends Object {
     gives none.
   ---
   public init(unused ...args, unused ...: keywords) :: ?Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  What [adds code](../../../../../docs/flan/vats.md#giving-a-vat-its-code) to the
+  vat. It is the same object each time.
+
+  ```console
+  $ flan
+  > const v = vats.make()
+  > v.init()
+  (entry #2):1:1-8: The vat has no program yet.
+  > v.loader.addProgram(dataFormats.flanCode.parse("=> 6 * 7"))
+  > v.init()
+  42
+  ```
+  ---
+  public "get loader"() :: Loader {
     throw #core.DocSkeleton@1 {}
   }
 

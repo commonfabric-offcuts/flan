@@ -1,0 +1,56 @@
+import { flanCode } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form, path: "p.flan")
+
+// Prints what an attempt gives, or what is wrong, and where in the code that is.
+fn attempt(what, work) {
+  try {
+    const ?result = work()
+    stdout.printStr(`${what}: ${result? ? result : @void}\n`)
+  } catch (e) {
+    const ?span = e.problem.payload[@span]
+    const at    = span? ? ` ${locationOf(span)}:` : ""
+    stdout.printStr(`${what}:${at} ${e.problem.tag.string}: ${messageOf(e)}\n`)
+  }
+}
+
+const vat    = vats.make(grant: { width: 6 })
+const loader = vat.loader
+
+attempt("no program", fn () => ?vat.init())
+attempt("nothing needed", fn () => ?loader.fail("a", "it is gone."))
+attempt("bad name", fn () => ?loader.addName("a.", @file))
+attempt("project", fn () => ?loader.addName("project", @file))
+attempt("no AST", fn () => ?loader.addProgram(#my.Program@1 {}))
+
+attempt("program", fn () => ?loader.addProgram(ast("""
+  export module a
+  import { height } from project:a
+  => width * height
+""", @program)))
+attempt("too early", fn () => ?vat.init())
+attempt("another program", fn () => ?loader.addProgram(ast("1", @program)))
+attempt("another module", fn () => ?loader.addModule("b", ast("1", @module)))
+attempt("another failure", fn () => ?loader.fail("b", "it is gone."))
+attempt("no reason", fn () => ?loader.fail("a", ""))
+attempt("no reason", fn () => ?loader.addName("a", @plainDirectory, why: ""))
+attempt("no such kind", fn () => ?loader.addName("a", @link))
+// None of those ended the addition.
+attempt("directory", fn () => ?loader.addName("a", @directory))
+attempt("same again", fn () => ?loader.addName("a", @directory))
+attempt("module", fn () => ?loader.addModule("a", ast(
+  "export const height = 7", @module)))
+attempt("module again", fn () => ?loader.addModule("a", ast("1", @module)))
+attempt("program again", fn () => ?loader.addProgram(ast("1", @program)))
+attempt("init", fn () => ?vat.init())
+vat.end()
+attempt("ended", fn () => ?loader.addName("b", @file))
+
+// What isn't a module's AST does end the addition.
+const other = vats.make().loader
+
+other.addProgram(ast("import { x } from module:a; => x", @program))
+other.addName("a", @file)
+attempt("result in module", fn () => ?other.addModule("a", ast("=> 1", @program)))
+attempt("nothing needed", fn () => ?other.fail("a", "it is gone."))

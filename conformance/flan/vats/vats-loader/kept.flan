@@ -1,0 +1,57 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form)
+
+const program = ast("""
+  export module d
+  import { x } from module:p.q
+  import { y } from module:d
+  import { z } from module:r
+  import { w } from project:d.e
+  => [x, y, z, w]
+""", @program)
+
+const kinds = { d: @directory, p: @plainDirectory }
+
+const codes = {
+  d:   "export module e; export const y = 2",
+  r:   "export const z = 3",
+  "d.e": "export const w = 4",
+  "p.q": "export const x = 1"
+}
+
+// Adds the program, and what it needs but for the module `gone`, printing each
+// need.
+fn load(loader, gone) {
+  try {
+    let ?need = loader.addProgram(program)
+
+    while (need?) {
+      const name = need[@name]
+
+      stdout.printStr(`${name} ${need[@what]}\n`)
+      need = ?((name == gone && need[@what] == @module)
+        ? loader.fail(name, "it is gone.")
+        : ((need[@what] == @kind)
+          ? loader.addName(name, kinds[name as Symbol] ?? @file)
+          : loader.addModule(name, ast(codes[name as Symbol], @module))))
+    }
+  } catch (e) {
+    stdout.printStr(`${messageOf(e)}\n`)
+  }
+}
+
+const vat = vats.make()
+
+load(vat.loader, "r")
+stdout.printStr("again\n")
+load(vat.loader, "none")
+stdout.printStr(`${vat.init()}\n`)
+
+// What is private is added without reading what it's in.
+const other = vats.make().loader
+
+other.addProgram(ast("export module d; => 1", @program))
+other.addName("d", @directory)
+stdout.printStr(`${other.addModule("d.private", ast("1", @module))?}\n`)

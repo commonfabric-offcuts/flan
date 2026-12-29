@@ -28,6 +28,7 @@ mod system_modules;
 mod templates;
 #[cfg(test)]
 mod tests;
+mod vat_code;
 mod vat_crossing;
 mod vats;
 mod vm;
@@ -57,7 +58,7 @@ pub use streams::{
     InputStreamHandle, IoByteSource, NoFileOpener, RewindableInputStreamHandle, StreamLocation,
     StreamMarkHandle, StreamReadError, io_error_code,
 };
-pub use vats::{ForwarderHandle, VatId, VatObjHandle, VatsHandle};
+pub use vats::{ForwarderHandle, LoaderHandle, VatId, VatObjHandle, VatsHandle};
 
 /// Constructs a [`RuntimeError`] from a catalog [`Problem`] without panicking.
 pub(crate) fn problem_err(problem: Problem) -> RuntimeError {

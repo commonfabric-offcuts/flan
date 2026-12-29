@@ -215,49 +215,55 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * An import from one of a program's own modules which cannot be loaded. Found
-   * when the program's modules are loaded, before anything is evaluated, so no
-   * program can catch it, and it is not a catalogued problem.
+   * as the code is loaded, before any of it is evaluated.
    *
    * @param {string} source The source, as the import writes it.
-   * @param {string} whole The source with the module's whole name, which the
-   *   message has too if it is not the same.
+   * @param {?string} module The module's whole name, or `null` if that is not
+   *   settled.
    * @param {string} why Why it cannot be, the end of the message, with its
    *   period.
    * @returns {FlanRuntimeError} The error.
    */
-  static importNotLoaded(source, whole, why) {
-    const shown = (source === whole)
-      ? `\`${source}\``
-      : `\`${source}\` (\`${whole}\`)`;
-
-    return new FlanRuntimeError(`Cannot import from ${shown}: ${why}`);
+  static importNoModule(source, module, why) {
+    return FlanRuntimeError.ofProblem('ImportNoModule',
+      { source, module, why });
   }
 
   /**
-   * An export of a module, `export module`, which cannot be. As with {@link
-   * #importNotLoaded}, it is not a catalogued problem.
+   * An export of a module, `export module`, which cannot be. Found as {@link
+   * #importNoModule} is.
    *
-   * @param {string} whole The module's whole name, with its scheme.
+   * @param {string} module The module's whole name.
    * @param {string} why Why it cannot be, the end of the message, with its
    *   period.
    * @returns {FlanRuntimeError} The error.
    */
-  static moduleNotExported(whole, why) {
-    return new FlanRuntimeError(
-      `Cannot export the module \`${whole}\`: ${why}`);
+  static exportNoModule(module, why) {
+    return FlanRuntimeError.ofProblem('ExportNoModule', { module, why });
   }
 
   /**
    * A variable reference in one of a program's own modules, whose name is that
-   * of something which the program is granted. Found when the module is loaded,
-   * so, as with {@link #importNotLoaded}, it is not a catalogued problem.
+   * of something which the program is granted. Found as {@link #importNoModule}
+   * is.
    *
    * @param {string} reference The reference, as a program writes it.
    * @returns {FlanRuntimeError} The error.
    */
   static notGrantedToModule(reference) {
-    return new FlanRuntimeError(
-      `Unbound variable: \`${reference}\`; a module is granted nothing.`);
+    return FlanRuntimeError.ofProblem('NotGrantedToModule', { reference });
+  }
+
+  /**
+   * Something given to a vat's loader by a name which can't be added, or not
+   * now.
+   *
+   * @param {string} name The whole name of the module or directory.
+   * @param {string} why Why not, the end of the message, with its period.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static moduleNotAddable(name, why) {
+    return FlanRuntimeError.ofProblem('ModuleNotAddable', { name, why });
   }
 
   /**

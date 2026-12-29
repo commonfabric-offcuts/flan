@@ -1,0 +1,11 @@
+project { suffixes: { ".ast": @flanAst, ".flan": @flanCode } }
+
+export module greeter
+
+import { Greeter } from project:greeter
+import { hello } from module:phrases
+import { mark } from this:signs.marks
+
+const greeter = new Greeter(hello, mark)
+
+stdout.printStr(greeter.greet())

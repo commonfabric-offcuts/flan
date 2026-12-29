@@ -331,6 +331,16 @@ export class ProblemDocs {
         forms: [{ subject: 'print' }]
       }],
 
+      ['CodeNeeded', {
+        doc:
+          'A [vat](./vats.md) which has not been given all of the code that '
+          + 'something takes: that of its program, for its `init()`, or what an '
+          + 'addition under way still needs, for a program to be added. _name_ is '
+          + 'that of the [module or directory](./vats.md#giving-a-vat-its-code) '
+          + 'which is needed next, or absent where there is no program yet.',
+        forms: [{ name: null }, {}]
+      }],
+
       ['CodePointOutOfRange', {
         doc:
           'A `+` or a `-` of a '
@@ -511,6 +521,16 @@ export class ProblemDocs {
           + 'in the vat that called it.'
       }],
 
+      ['ExportNoModule', {
+        doc:
+          'An [export of a module](./imports.md#exporting-a-module) which '
+          + 'cannot be: there is no such module in the one which exports it. '
+          + 'It is found as code is [loaded](./imports.md#how-modules-are-loaded), '
+          + 'before any of it is evaluated. _module_ is the module\'s whole '
+          + 'name, and _why_ says why it cannot be. _span_ is that of the '
+          + 'export in the program or module which has it.'
+      }],
+
       ['FileOpenFailed', {
         doc:
           'A file the [file '
@@ -621,6 +641,18 @@ export class ProblemDocs {
           + '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
           + 'raises it, is the import\'s span in the program the vat is made '
           + 'of.'
+      }],
+
+      ['ImportNoModule', {
+        doc:
+          'An [import](./imports.md#modules) from a module which cannot be '
+          + 'loaded, such as one which is not there, or is private. It is '
+          + 'found as code is [loaded](./imports.md#how-modules-are-loaded), '
+          + 'before any of it is evaluated. _source_ is the source as the '
+          + 'import writes it; _module_, the module\'s whole name, absent if '
+          + 'the program can have no modules; and _why_ says why it cannot be. '
+          + '_span_ is the import\'s, in the program or module which has it.',
+        forms: [{}, { module: null }]
       }],
 
       ['ImportNoNamespaceName', {
@@ -737,6 +769,15 @@ export class ProblemDocs {
           + 'result guard, declaration, assignment, or guard check).'
       }],
 
+      ['ModuleNotAddable', {
+        doc:
+          'Something given by name to a vat\'s '
+          + '[loader](../../src/flan-system/skeletons/core/base/Loader.flan) '
+          + 'which cannot be added, or not now: there is one of the name '
+          + 'already, another is needed first, or a module cannot have the '
+          + 'name. _name_ is the name, and _why_ says why it cannot be.'
+      }],
+
       ['MutableGuard', {
         doc:
           'A [guard](./guards.md#names-in-a-guard) whose name refers to a mutable '
@@ -789,6 +830,14 @@ export class ProblemDocs {
           { guardName: null, span: { path: META('span') } },
           { guardName: null, span: null }
         ]
+      }],
+
+      ['NotGrantedToModule', {
+        doc:
+          'A variable with no binding in scope, in a '
+          + '[module](./imports.md#modules), where the program is granted '
+          + 'something of the name: a module is granted nothing. Otherwise, it '
+          + 'is as [`UnboundVariable`](#unboundvariable) is.'
       }],
 
       ['NotAVariable', {
@@ -1070,6 +1119,14 @@ export class ProblemDocs {
       ['PrintLayoutUnknown', {
         doc:
           'A print layout name which names none.'
+      }],
+
+      ['ProgramAlreadyAdded', {
+        doc:
+          'A program given to the '
+          + '[loader](../../src/flan-system/skeletons/core/base/Loader.flan) of a '
+          + '[vat](./vats.md) which has one: a vat has one program. (While one '
+          + 'is still being added, another is [`CodeNeeded`](#codeneeded).)'
       }],
 
       ['QuantUnitNotWritable', {

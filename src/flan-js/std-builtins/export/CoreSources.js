@@ -2,8 +2,8 @@ import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricGuard, FabricGuards, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricRewindableInputStream, FabricStreamMark,
-  FabricTerminal, FabricTty, FabricVat, FabricVats
+  FabricLoader, FabricOutputStream, FabricRewindableInputStream,
+  FabricStreamMark, FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -67,6 +67,7 @@ export class CoreSources {
     ['Guard',                 FabricGuard.CLASS],
     ['InputStream',           FabricInputStream.CLASS],
     ['Intrinsics',            FabricIntrinsics.CLASS],
+    ['Loader',                FabricLoader.CLASS],
     ['Object',                FabricClass.OBJECT],
     ['OutputStream',          FabricOutputStream.CLASS],
     ['RewindableInputStream', FabricRewindableInputStream.CLASS],

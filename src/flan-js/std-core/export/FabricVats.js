@@ -12,14 +12,15 @@ import { FabricVat } from '#x/FabricVat';
 /**
  * @typedef {{
  *   make: (
- *     program: BaseFabricValue,
+ *     program: ?BaseFabricValue,
  *     iotaFactory: IotaFactory,
  *     forHost?: boolean,
  *     grant?: ?FabricRecord
  *   ) => VatHandle
  * }} VatFacility
  * The host's facility for making vats, which a `vats` object makes them
- * with: given the program (a `Program` AST, as a value), the factory of the
+ * with: given the program (a `Program` AST, as a value; or `null` for a vat
+ * which is to be given its program by its loader), the factory of the
  * making vat's identities (for the errors it raises there), whether a host
  * makes it (never, here), and the grant, a record of the making vat's (or
  * `null` for an empty one), which the program's free names are bound to, it
@@ -123,15 +124,19 @@ export class FabricVats extends FabricObject {
    * program uses free is bound to the entry of that name, and one with no
    * entry is an unbound variable, located in the program.
    *
-   * @param {BaseFabricValue} program The program, a `Program` AST.
+   * @param {?BaseFabricValue} [program] The program, a `Program` AST, or
+   *   `null` (the default) for none yet. An optional argument (see
+   *   `_prot_optArgs()`).
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments, or `null` (the default) for none.
    * @returns {FabricVat} The vat.
    * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
    *   vat, or if `grant` is not a record.
    */
-  _model_make(program, keywords = null) {
-    BaseFabricValue.mustBeValue(program);
+  _model_make(program = null, keywords = null) {
+    if (program !== null) {
+      BaseFabricValue.mustBeValue(program);
+    }
 
     const iotas  = this.#iotaFactory;
     const handle = this.#maker.make(program, iotas, false,
@@ -179,6 +184,7 @@ export class FabricVats extends FabricObject {
 
   static {
     this._prot_keywordArgs('make', [FabricVats.#GRANT]);
+    this._prot_optArgs('make', 1);
     Object.freeze(this);
   }
 }

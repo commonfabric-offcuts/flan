@@ -1,0 +1,194 @@
+#
+# A vat can be made with no program, and then be given one, and modules, by its
+# `loader`. Each thing which it is given tells what is needed next, one thing at a
+# time: what there is of a name, or the module of the name.
+#
+
+$ flan parts.flan
+{name:"greeter",what:@kind}
+{name:"greeter",what:@module}
+{name:"text",what:@kind}
+{name:"text.joining",what:@kind}
+{name:"text.joining",what:@module}
+{name:"text.marks",what:@kind}
+{name:"text.marks",what:@module}
+Hello, world!
+Hello, all!
+--
+
+#
+# What can't be given, or not now, is an error, which changes nothing. So is
+# `init()` before the program is there, with all that it needs. That doesn't end
+# the vat.
+#
+
+$ flan refused.flan
+no program: core.problem.CodeNeeded@1: The vat has no program yet.
+nothing needed: core.problem.ModuleNotAddable@1: Cannot add `a`: nothing needs it.
+bad name: core.problem.ModuleNotAddable@1: Cannot add `a.`: that is not the name of a module.
+project: core.problem.ModuleNotAddable@1: Cannot add `project`: that is the project file, and not a module.
+no AST: core.problem.ArgNotWellFormed@1: Argument 1 of `.addProgram()` must be a `Program`: At the root: Expected a Flan AST node; got a pickle tagged `my.Program@1`.
+program: {name:"a",what:@kind}
+too early: core.problem.CodeNeeded@1: The vat still needs `a`.
+another program: core.problem.CodeNeeded@1: The vat still needs `a`.
+another module: core.problem.ModuleNotAddable@1: Cannot add `b`: `a` is needed first.
+another failure: core.problem.ModuleNotAddable@1: Cannot add `b`: `a` is needed first.
+no reason: core.problem.ArgWrongValue@1: Argument 2 of `.fail()` must be a `String` which is not empty; got `""`.
+no reason: core.problem.OptionWrongValue@1: Keyword argument `why` must be a `String` which is not empty; got `""`.
+no such kind: core.problem.ArgWrongValue@1: Argument 2 of `.addName()` must be `@file`, `@directory`, or `@plainDirectory`; got `@link`.
+directory: {name:"a",what:@module}
+same again: core.problem.ModuleNotAddable@1: Cannot add `a`: there is one already.
+module: @void
+module again: core.problem.ModuleNotAddable@1: Cannot add `a`: there is one already.
+program again: core.problem.ProgramAlreadyAdded@1: Cannot add a program to a vat which has one.
+init: 42
+ended: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+result in module: core.problem.ArgNotWellFormed@1: Argument 2 of `.addModule()` must be a `Program`: At the root: A module has no result at its top level.
+nothing needed: core.problem.ModuleNotAddable@1: Cannot add `a`: nothing needs it.
+--
+
+#
+# What is wrong with the program or a module is an error of the call which adds the
+# last of what it takes to tell. The problem has the place, by the path of what was
+# added. That ends the addition, but not the vat, which can then be given the
+# program again. What was finished by then stays.
+#
+
+$ flan broken.flan
+main.flan@3+5: Unbound variable: `depth`.
+main.flan@0+30: Cannot import from `nowhere:else`: no such source.
+main.flan@0+30: Cannot import `nope` from `core:base`: it has no `nope`.
+main.flan@34+1: Cannot use `G` as a guard: it is a `let` variable.
+main.flan@0+26: Cannot import from `module:a` (`project:a`): it is not to be had.
+main.flan@0+27: Cannot import from `project:a`: the project file does not export the module `a`; from here, use `module:a`.
+main.flan@45+3: Cannot import `n.y`: `project:a` has no `y`.
+main.flan@0+15: Cannot export the module `project:a`: it is not to be had.
+a.flan@17+5: Unbound variable: `width`; a module is granted nothing.
+a.flan@17+5: Unbound variable: `depth`.
+b.flan@0+26: Cannot import from `module:a` (`project:a`): that makes a cycle of imports, in which `project:a` imports `project:b`, which imports `project:a`.
+c.flan@28+26: Cannot import from `module:e` (`project:e`): it is not to be had.
+loaded
+[6,3,4]
+--
+
+#
+# So a second addition asks for less. What there is of each name on the way to what
+# was finished, or which that exports, isn't asked for again either.
+#
+
+$ flan kept.flan
+d @kind
+p @kind
+p.q @kind
+p.q @module
+d @module
+d.e @kind
+r @kind
+r @module
+Cannot import from `module:r` (`project:r`): it is gone.
+again
+r @kind
+r @module
+d.e @module
+[1,2,3,4]
+false
+--
+
+#
+# A failure drops nothing which an earlier addition had settled, and nothing which it
+# drops is in the way of another try. What is needed can be asked for, and an
+# addition given up.
+#
+
+$ flan mended.flan
+e.y: {name:"e",what:@kind}
+e: @void
+bad e: Cannot import from `this:y` (`project:e.y`): that is a directory, and not a module.
+e as a file: Cannot add `e`: there is one already.
+good e: @void
+d.y: {name:"d",what:@kind}
+d: @void
+program: {name:"d.x",what:@kind}
+d.x: {name:"d",what:@module}
+d without x: Cannot import from `project:d.x`: `project:d` does not export the module `x`.
+program: {name:"d.x",what:@kind}
+d.x: {name:"d",what:@module}
+d with x: {name:"d.x",what:@module}
+d.x: @void
+uses d: {name:"d.x",what:@kind}
+no d.x: Cannot import from `this:x` (`project:d.x`): it is gone.
+goes by way of d: {name:"d",what:@module}
+d as it was: @void
+uses d again: {name:"d.x",what:@kind}
+d again: Cannot add `d`: there is one already.
+below f: Cannot add `f.g`: `project:f` is the file `src/f.flan`, with no modules in it.
+nothing yet: @void
+module: {name:"d",what:@kind}
+needed: {name:"d",what:@kind}
+program too soon: The vat still needs `d`.
+give up: Cannot import from `module:d` (`project:d`): never mind.
+nothing now: @void
+program: {name:"d",what:@kind}
+another: The vat still needs `d`.
+needed: {name:"d",what:@kind}
+--
+
+#
+# The path of a module's file, and why there is no module of a directory's name,
+# are for messages, which do without them otherwise.
+#
+
+$ flan words.flan
+Cannot import from `module:a.b` (`project:a.b`): `project:a` is a file, with no modules in it.
+Cannot import from `module:a.b` (`project:a.b`): `project:a` is the file `src/a.flan`, with no modules in it.
+Cannot import from `module:a.b` (`project:a.b`): that is a directory, and not a module.
+Cannot import from `module:a.b` (`project:a.b`): it has no `b.flan`.
+#my.Fine@1{}
+--
+
+#
+# A module can be given before anything needs it, whether or not there is a program,
+# and after the vat is initialized too. What is on the way to it may be asked for.
+# As the vat is initialized, only the modules which the program needs are
+# evaluated, each after those which it imports from.
+#
+
+$ flan ahead.flan
+b: @void
+unused: @void
+a: @void
+c.d: {name:"c",what:@kind}
+false
+false
+running
+[7,[4,3],[5,3],@x]
+{name:"b",what:@kind}
+later: @void
+--
+
+#
+# An error as a module is evaluated is one of the initialization, and so ends the
+# vat. A stack has the names of modules, and `project:project` for the program.
+#
+
+$ flan evaluated.flan
+loaded
+Cannot call `."op +"()` on a value of class `Array`.
+["core:base","project:a@18+7"]
+#core.problem.VatInitFailed@1{}
+loaded
+Index must be an `Int`; got a value of class `Symbol`.
+["core:base","project:a@19+6","project:project@45+6"]
+#core.problem.VatInitFailed@1{}
+--
+
+#
+# One which isn't caught is located at the call.
+#
+
+$ flan uncaught.flan
+--
+stderr:
+uncaught.flan:8:1-40: Cannot import from `module:a` (`project:a`): it is not to be had.
+--
+exit 1

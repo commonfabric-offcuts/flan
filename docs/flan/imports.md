@@ -109,7 +109,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](../../src/flan-system/skeletons/core/base/Class.flan), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Char`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
+| `core:base`        | The built-in [classes](../../src/flan-system/skeletons/core/base/Class.flan), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Char`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `Loader`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](../../src/flan-system/skeletons/core/dataFormats.flan), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](../../src/flan-system/skeletons/core/errors.flan): the functions `locationOf` and `messageOf` |
 | `core:guards`      | [Guards](../../src/flan-system/skeletons/core/guards.flan): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
@@ -220,10 +220,11 @@ $ flan
   of its own) may import from every `core:` and `sys:` source.
 * The program of a [project](#projects), which `flan` runs from the project's
   file, may import from the project's modules too, and so may those modules,
-  which import from `core:` as it does. No other program has these: one in a
-  file of any other name, one given with `--eval` or from stdin, one in a
-  session, one which `fvi` runs, or one which a vat is made of with
-  `vats.make()`.
+  which import from `core:` as it does. So may a program which a vat is [given by
+  its loader](./vats.md#giving-a-vat-its-code), with modules which are given the
+  same way. No other program has these: one in a file of any other name, one given
+  with `--eval` or from stdin, one in a session, one which `fvi` runs, or one
+  which is given to `vats.make()`.
 * A program which a program embedding the library runs, in a vat, has the
   `core:` sources and whatever sources the embedder gives. (The resolution
   the embedder makes, to hand the vat, has the built-in `core:` members
@@ -378,6 +379,11 @@ or `project.fval1` for one given as its [AST](../tools/flan.md#running-an-ast).
 Any other program has no modules of its own, whether it is in a file with
 another name or isn't in a file at all. Nothing looks for a project file: not in
 the current directory, nor above the program's.
+
+A program which a [vat](./vats.md) runs can have modules too, if it's given to the
+vat by [the vat's loader](./vats.md#giving-a-vat-its-code), as they are. They need
+not be in files. The rules here on names, exports, and loading are the same for
+those. What is said of files is only for a project which `flan` runs.
 
 ### The names of modules
 
@@ -843,13 +849,16 @@ $ flan --eval 'project { suffixes: { ".x": @flanCode } }; 1'
 
 ### Errors of a project's modules
 
-These are found as a program's modules are [loaded](#how-modules-are-loaded), so
-no program can catch them, and they are not among the problems of the
-[catalog](./errors.md#runtime-error-catalog). Each is located at the import, in
-the program or the module which has it, but for the last one. _source_ is as
-the import writes it, and where that is by `module:` or `this:`, the module's
-whole name is after it, in parentheses. _module_ is a whole name, with its
-scheme. Each _path_ is [as `flan` makes
+These are found as a program's modules are [loaded](#how-modules-are-loaded).
+Where `flan` loads them, no program can catch them, but where another does so by [a
+vat's loader](./vats.md#giving-a-vat-its-code), it can. Their problems are
+[`ImportNoModule`](./errors.md#importnomodule),
+[`ExportNoModule`](./errors.md#exportnomodule), and
+[`NotGrantedToModule`](./errors.md#notgrantedtomodule). Each is located at the
+import, in the program or the module which has it, but for the last one. _source_
+is as the import writes it, and where that is by `module:` or `this:`, the
+module's whole name is after it, in parentheses. _module_ is a whole name, with
+its scheme. Each _path_ is [as `flan` makes
 it](../tools/flan.md#the-files-of-a-project).
 
 The first of these is for a program other than a project file:

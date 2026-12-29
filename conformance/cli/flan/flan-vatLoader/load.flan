@@ -1,0 +1,215 @@
+---
+Runs a project in a vat, giving the vat its code from the project's files. It
+does as `flan <project>` does, by the same rules, and with the same messages for
+what is wrong with the code. (An error as the program runs is only reported by
+its message.)
+
+The first argument is the path of the project file.
+---
+
+import { flanCode, fval1, string } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+
+const PROJECT_FILES = ["project.flan", "project.fval1"]
+const SUFFIXES      = { ".flan": @flanCode }
+
+---
+Shows a path as a message does.
+---
+fn shown(path :: String) :: String => `$`${locationOf({ :path })}$``
+
+---
+Lists things as a sentence does, with a word before the last.
+---
+fn listOf(items :: Array, last :: String) :: String {
+  const list = { lastSep: `, ${last} `, pairSep: ` ${last} `, sep: ", " }
+
+  return `${items, array: list}`
+}
+
+---
+Reads the text of a file.
+---
+fn textOf(path :: String) :: String {
+  const stream = fileSystem.openRead(path)
+  const text   = string.readToEnd(stream)
+
+  stream.close()
+  return text
+}
+
+---
+Reads the AST of a program or a module from its file.
+---
+fn astOf(path :: String, isAst :: Boolean, form :: Symbol) :: Pickle {
+  const text = textOf(path)
+
+  return ((isAst || text.startsWithSeq("fval1:"))
+    ? fval1.parse(text, :path)
+    : flanCode.parse(text, :path, :form)) as Pickle
+}
+
+---
+Says why the host can't do something with a file.
+---
+fn failureAt(path :: String, why :: String) :: String => (
+  `${shown(path)}: ${messageOf(#core.problem.FileOpenFailed@1 { :why })}`)
+
+---
+Finds and reads the modules of a project for a loader, by their names.
+---
+class ProjectFiles {
+  const loader
+  const directory :: String
+  const suffixes  :: Record
+
+  ---
+  The file of each module which was found: its `path`, and its `form`.
+  ---
+  let files = {}
+
+  constructor(loader, directory, suffixes) {}
+
+  ---
+  Gives the loader what it needs, and gets what it needs next.
+  ---
+  public give(need :: Record) :: ?Record {
+    const name = need[@name]
+
+    return ?((need[@what] == @kind) ? giveName(name) : giveModule(name))
+  }
+
+  fn giveModule(name) :: ?Record {
+    const file = files[name as Symbol]
+    const path = file[@path]
+    const ast  = try {
+      => astOf(path, file[@form] == @flanAst, @module)
+    } catch (e) {
+      const ?why = e.problem.payload[@why]
+
+      if (e.problem.tag == @"core.problem.FileOpenFailed@1") {
+        loader.fail(name, failureAt(path, why))
+      } else if (e.problem.tag == @"core.problem.StreamReadFailed@1") {
+        loader.fail(name, `${shown(path)}: ${
+          messageOf(#core.problem.ReadFailed@1 { :why })}`)
+      }
+
+      throw e
+    }
+
+    return ?loader.addModule(name, ast, :path)
+  }
+
+  fn giveName(name) :: ?Record {
+    const base  = `${directory}${name.split(".") as Array, array: { sep: "/" }}`
+    const ?file = fileAt(name, base)
+
+    if (file?) {
+      files = files.with(name as Symbol, file)
+      return ?loader.addName(name, @file, path: file[@path])
+    } else if ((typeAt(name, base) ?? @none) != @directory) {
+      loader.fail(name, `there is no ${
+        listOf([...pathsOf(base), `directory ${shown(`${base}/`)}`], "or")}.`)
+    }
+
+    PROJECT_FILES.forEach(fn (-, other) {
+      if (typeAt(name, `${base}/${other}`)?) {
+        loader.fail(name, `${shown(`${base}/`)
+          } is the directory of another project, as it has a $`${other}$`.`)
+      }
+    })
+
+    const parts   = name.split(".") as Array
+    const ownBase = `${base}/${parts[parts.length - 1]}`
+    const ?own    = fileAt(name, ownBase)
+
+    if (own?) {
+      files = files.with(name as Symbol, own)
+      return ?loader.addName(name, @directory, path: own[@path])
+    }
+
+    return ?loader.addName(name, @plainDirectory, why: `there is no ${
+      listOf(pathsOf(ownBase), "or")}, so the directory ${
+      shown(`${base}/`)} is not a module.`)
+  }
+
+  ---
+  Finds the one file for a name, with any of the suffixes. There can't also be a
+  directory beside it.
+  ---
+  fn fileAt(name, base) :: ?Record {
+    const all = suffixes.keys().map(fn (-, suffix) => {
+      form: suffixes[suffix], path: `${base}${suffix.string}`
+    }).filter(fn (-, file) => typeAt(name, file[@path])?)
+
+    if (all.length > 1) {
+      loader.fail(name, `there is more than one file for one name: ${
+        listOf(all.map(fn (-, file) => shown(file[@path])), "and")}.`)
+    } else if (all.length == 0) {
+      return
+    } else if ((typeAt(name, base) ?? @none) == @directory) {
+      loader.fail(name, `there are both a file and a directory for one name: ${
+        shown(all[0][@path])} and ${shown(`${base}/`)}.`)
+    }
+
+    return all[0]
+  }
+
+  ---
+  Lists the files which there could be for a name.
+  ---
+  fn pathsOf(base) :: Array => (
+    suffixes.keys().map(fn (-, suffix) => shown(`${base}${suffix.string}`)))
+
+  ---
+  Finds out what is at a path.
+  ---
+  fn typeAt(name, path) :: ?Symbol {
+    try {
+      const ?found = fileSystem.stat(path)
+
+      return ?(found? ? found[@type] : void)
+    } catch (e) {
+      loader.fail(name, failureAt(path, e.problem.payload[@why]))
+    }
+  }
+}
+
+---
+Reports what is wrong with the project's code, as `flan` does.
+---
+fn report(e) :: void {
+  const ?span    = e.problem.payload[@span]
+  const location = span? ? `${locationOf(span, textOf(span[@path]))}: ` : ""
+
+  stderr.printStr(`${location}${messageOf(e)}\n`)
+}
+
+const path      = args[0]
+const parts     = path.split("/") as Array
+const directory = path[..!(path.length - parts[parts.length - 1].length)]
+const vat       = vats.make(grant: { :stdout })
+
+const isLoaded = try {
+  const program  = astOf(path, false, @program)
+  const suffixes = (program.payload[@project] ?? {})[@suffixes] ?? SUFFIXES
+  const files    = new ProjectFiles(vat.loader, directory, suffixes)
+  let ?need      = vat.loader.addProgram(program, :path)
+
+  while (need?) { need = ?files.give(need) }
+  => true
+} catch (e) {
+  report(e)
+  => false
+}
+
+if (isLoaded) {
+  try {
+    vat.init()
+  } catch (e) {
+    stderr.printStr(`${messageOf(e)}\n`)
+    intrinsics.exit.break(1)
+  }
+} else {
+  intrinsics.exit.break(1)
+}

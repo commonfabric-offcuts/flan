@@ -5,7 +5,9 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
-import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
+import {
+  ImportSources, PreparedExpression, StandardImports, Vat, VatMaker
+} from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
 import {
   BuiltIns, FabricDataFormats, FabricDebugger, FabricDebuggerFormat
@@ -996,6 +998,88 @@ describe('`vats`, as a vat has it', () => {
     expect(made._model_init([new FabricInt(1n)],
       new Map([['k', new FabricInt(2n)]]))).toStrictEqual(
       new FabricArray([new FabricInt(1n), new FabricInt(2n)]));
+  });
+});
+
+describe('a vat made with no program', () => {
+  /**
+   * Makes one, as a program does.
+   *
+   * @returns {{ vat: FabricVat, loader: * }} The vat, and its loader.
+   */
+  function makeEmpty() {
+    const maker = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats  = /** @type {FabricVats} */ (maker.capabilityElseNull('vats'));
+    const vat   = vats._model_make();
+
+    return { vat, loader: vat['_model_get loader']() };
+  }
+
+  test('has one loader, which takes a number only when it is asked for', () => {
+    const maker = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats  = /** @type {FabricVats} */ (maker.capabilityElseNull('vats'));
+    const vat   = vats._model_make();
+    const other = vats._model_make();
+    const seq   = (object) => object.iota.sequence;
+
+    expect(seq(other)).toBe(seq(vat) + 1n);
+    expect(seq(vat['_model_get loader']())).toBe(seq(vat) + 2n);
+    expect(vat['_model_get loader']()).toBe(vat['_model_get loader']());
+  });
+
+  test('evaluates a module only as it is initialized', () => {
+    const { vat, loader }        = makeEmpty();
+    const { prototype }          = PreparedExpression;
+    const { evaluateElseNull }   = prototype;
+    let   count                  = 0;
+
+    // This is all of the evaluating there is, but for that of system modules.
+    prototype.evaluateElseNull = function (env) {
+      count++;
+      return evaluateElseNull.call(this, env);
+    };
+
+    try {
+      loader._model_addProgram(
+        FlanParser.parseProgram('import { x } from module:a; => x'));
+      loader._model_addName(new FabricString('a'), new FabricSymbol('file'));
+      loader._model_addModule(new FabricString('a'),
+        FlanParser.parseModule('export const x = 5'));
+      expect(count).toBe(0);
+      expect(vat._model_init([])).toStrictEqual(new FabricInt(5n));
+      expect(count).toBe(2);
+    } finally {
+      prototype.evaluateElseNull = evaluateElseNull;
+    }
+  });
+
+  test('makes the init function only as it is initialized', () => {
+    const { prototype }        = PreparedExpression;
+    const { evaluateElseNull } = prototype;
+    let   count                = 0;
+
+    prototype.evaluateElseNull = function (env) {
+      count++;
+      return evaluateElseNull.call(this, env);
+    };
+
+    try {
+      const { handle } = make('=> 1', null, false);
+
+      expect(count).toBe(0);
+      expect(handle.init([], null)).toStrictEqual(new FabricInt(1n));
+      expect(count).toBe(1);
+    } finally {
+      prototype.evaluateElseNull = evaluateElseNull;
+    }
+  });
+
+  test('is not ended by an initialization which comes too early', () => {
+    const { vat, loader } = makeEmpty();
+
+    expect(() => vat._model_init([])).toThrow('The vat has no program yet.');
+    loader._model_addProgram(FlanParser.parseProgram('=> 5'));
+    expect(vat._model_init([])).toStrictEqual(new FabricInt(5n));
   });
 });
 

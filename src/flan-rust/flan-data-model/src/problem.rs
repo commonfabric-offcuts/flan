@@ -1173,6 +1173,111 @@ define_problems! {
         },
     },
 
+    /// Import from a module which can't be loaded.
+    ImportNoModule {
+        fields: {
+            /// The source, as the import writes it.
+            source: String = "source",
+            /// The module's whole name, if that is settled.
+            module: Opt(String) = "module",
+            /// Why it can't be, with a period.
+            why: NonEmptyString = "why",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot import from `");
+            out.push_str(&content_of_string(f.source));
+            out.push_char('`');
+            if let Some(module) = f.module {
+                let whole = format!("project:{}", content_of_string(module));
+                if whole != content_of_string(f.source) {
+                    out.push_str(&format!(" (`{whole}`)"));
+                }
+            }
+            out.push_str(": ");
+            out.push_str(&visible_of_string(f.why));
+        },
+    },
+
+    /// Export of a module which can't be exported.
+    ExportNoModule {
+        fields: {
+            /// The module's whole name.
+            module: String = "module",
+            /// Why it can't be, with a period.
+            why: NonEmptyString = "why",
+            /// Optional source span.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Cannot export the module `project:");
+            out.push_str(&content_of_string(f.module));
+            out.push_str("`: ");
+            out.push_str(&visible_of_string(f.why));
+        },
+    },
+
+    /// Reference in a module to something which only the program is granted.
+    NotGrantedToModule {
+        fields: {
+            /// Variable reference text.
+            reference: String = "reference",
+            /// Optional source span of the reference.
+            span: Opt(Span) = "span",
+        },
+        render: |f, out| {
+            let _ = &f.span;
+            out.push_str("Unbound variable: `");
+            out.push_str(&visible_of_string(f.reference));
+            out.push_str("`; a module is granted nothing.");
+        },
+    },
+
+    /// Something given to a vat's loader by a name which can't be added, or not now.
+    ModuleNotAddable {
+        fields: {
+            /// The whole name.
+            name: String = "name",
+            /// Why it can't be, with a period.
+            why: NonEmptyString = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot add `");
+            out.push_str(&content_of_string(f.name));
+            out.push_str("`: ");
+            out.push_str(&visible_of_string(f.why));
+        },
+    },
+
+    /// Code which a vat has not been given yet.
+    CodeNeeded {
+        fields: {
+            /// The whole name of what's needed next, or absent for the program.
+            name: Opt(String) = "name",
+        },
+        render: |f, out| {
+            match f.name {
+                None => out.push_str("The vat has no program yet."),
+                Some(name) => {
+                    out.push_str("The vat still needs `");
+                    out.push_str(&content_of_string(name));
+                    out.push_str("`.");
+                }
+            }
+        },
+    },
+
+    /// Second program added to a vat.
+    ProgramAlreadyAdded {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("Cannot add a program to a vat which has one.");
+        },
+    },
+
     /// Named import of a key absent from its source.
     ImportNoName {
         fields: {

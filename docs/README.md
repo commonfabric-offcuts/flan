@@ -125,6 +125,7 @@ manual. They are in [`development`](./development/README.md).
     * Vats
       * [`Vats`](../src/flan-system/skeletons/core/base/Vats.flan)
       * [`Vat`](../src/flan-system/skeletons/core/base/Vat.flan)
+      * [`Loader`](../src/flan-system/skeletons/core/base/Loader.flan)
       * [`Forwarder`](../src/flan-system/skeletons/core/base/Forwarder.flan)
       * [`Debugger`](../src/flan-system/skeletons/core/base/Debugger.flan)
   * [`core:dataFormats`](../src/flan-system/skeletons/core/dataFormats.flan)

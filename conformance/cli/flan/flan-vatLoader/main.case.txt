@@ -1,0 +1,76 @@
+#
+# A program which has a file system can load a project by a vat's `loader`. The
+# program `load.flan` maps the names of modules to the paths of files, and reads
+# those, as `flan` does. What it prints is what `flan` does for the same project.
+#
+
+$ bash tree.txt a main.flan \
+  && flan phrasesAst.flan > a/phrases.ast \
+  && flan load.flan a/project.flan
+Hello, world!
+--
+
+#
+# So are the errors, which are located in the files. What there is wrong with the
+# files of a name, the program says by the loader's `fail()`.
+#
+
+$ bash tree.txt b main.flan \
+  && flan phrasesAst.flan > b/phrases.ast \
+  && rm b/greeter/names.flan \
+  && flan load.flan b/project.flan
+--
+stderr:
+b/greeter/greeter.flan:1:1-33: Cannot import from `module:names` (`project:greeter.names`): there is no `b/greeter/names.ast`, `b/greeter/names.flan`, or directory `b/greeter/names/`.
+--
+exit 1
+
+$ bash tree.txt c main.flan \
+  && flan phrasesAst.flan > c/phrases.ast \
+  && echo > c/greeter.flan \
+  && flan load.flan c/project.flan
+--
+stderr:
+c/project.flan:3:1-21: Cannot export the module `project:greeter`: there are both a file and a directory for one name: `c/greeter.flan` and `c/greeter/`.
+--
+exit 1
+
+$ bash tree.txt d main.flan \
+  && flan phrasesAst.flan > d/phrases.ast \
+  && rm d/greeter/greeter.flan \
+  && flan load.flan d/project.flan
+--
+stderr:
+d/project.flan:3:1-21: Cannot export the module `project:greeter`: there is no `d/greeter/greeter.ast` or `d/greeter/greeter.flan`, so the directory `d/greeter/` is not a module.
+--
+exit 1
+
+$ bash tree.txt e main.flan \
+  && flan phrasesAst.flan > e/phrases.ast \
+  && echo > e/greeter/project.flan \
+  && flan load.flan e/project.flan
+--
+stderr:
+e/project.flan:3:1-21: Cannot export the module `project:greeter`: `e/greeter/` is the directory of another project, as it has a `project.flan`.
+--
+exit 1
+
+$ bash tree.txt f main.flan \
+  && flan phrasesAst.flan > f/phrases.ast \
+  && echo "export const name = 1 +" > f/greeter/names.flan \
+  && flan load.flan f/project.flan
+--
+stderr:
+f/greeter/names.flan:1:24: Expected an expression.
+--
+exit 1
+
+$ bash tree.txt g main.flan \
+  && flan phrasesAst.flan > g/phrases.ast \
+  && echo "export const name = stdout" > g/greeter/names.flan \
+  && flan load.flan g/project.flan
+--
+stderr:
+g/greeter/names.flan:1:21-26: Unbound variable: `stdout`; a module is granted nothing.
+--
+exit 1

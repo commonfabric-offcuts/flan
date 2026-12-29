@@ -309,6 +309,26 @@ pub fn init_error_for_flags(
     None
 }
 
+/// Checks that a vat can be made from a program: that if it declares `main`, it has no
+/// result of its own.
+pub fn check_vat_program(program: &CoreProgram) -> Result<(), AstError> {
+    match program.body.as_ref() {
+        CoreExpr::Block(body) if declares_main(program) => check_no_result(body),
+        _ => Ok(()),
+    }
+}
+
+/// Checks that the body of a program which declares `main` has no result.
+fn check_no_result(body: &CoreBlock) -> Result<(), AstError> {
+    let chain = top_level_block_chain(body);
+    if chain.last().expect("chain is non-empty").result.is_some() {
+        return Err(AstError {
+            message: "A program which declares `main` has no result of its own.".to_string(),
+        });
+    }
+    Ok(())
+}
+
 /// Desugars `program` into a [`VatProgram`] whose body evaluates to the vat's
 /// init function (`VatMains.vatProgramOf`).
 ///
@@ -449,13 +469,7 @@ fn main_init_of(
     span: Option<Span>,
     used: &mut HashSet<FlanStringAtom>,
 ) -> Result<CoreFunction, AstError> {
-    let chain = top_level_block_chain(&body);
-    let innermost = *chain.last().expect("chain is non-empty");
-    if innermost.result.is_some() {
-        return Err(AstError {
-            message: "A program which declares `main` has no result of its own.".to_string(),
-        });
-    }
+    check_no_result(&body)?;
 
     let args_name = fresh_name("vat args", used);
     let keywords_name = fresh_name("vat keywords", used);

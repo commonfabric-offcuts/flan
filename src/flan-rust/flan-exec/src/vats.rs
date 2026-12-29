@@ -9,19 +9,17 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use flan_data_model::{FabricPickle, Problem, RuntimeError};
 use flan_util::FlanStringAtom;
 
-use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
 use crate::heap::{BreakerId, FuncId, GuardId, UserClassId, UserObjectId};
 use crate::runtime_value::{ClassObject, IotaObject, RawStackFrame, RuntimeValue};
-use crate::source::SourceEntry;
 use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::ModuleLibrary;
+use crate::vat_code::VatCode;
 
 /// Strictly monotonic identifier of a vat within one host run.
 ///
@@ -146,6 +144,8 @@ pub struct VatObjHandle {
     vat_id: VatId,
     target_vat: VatId,
     children_cache: Arc<Mutex<HashMap<VatId, VatObjHandle>>>,
+    /// The number of the vat's `Loader`, once that's asked for.
+    loader_id: Arc<OnceLock<i64>>,
 }
 
 impl fmt::Debug for VatObjHandle {
@@ -167,6 +167,7 @@ impl VatObjHandle {
             vat_id,
             target_vat,
             children_cache: Arc::new(Mutex::new(HashMap::new())),
+            loader_id: Arc::default(),
         }
     }
 
@@ -188,6 +189,21 @@ impl VatObjHandle {
     /// Returns the [`VatId`] controlled by this `Vat` handle.
     pub const fn target_vat(&self) -> VatId {
         self.target_vat
+    }
+
+    /// Returns this vat's `Loader`, the same object each time, taking its number when
+    /// it's first asked for.
+    pub(crate) fn loader(&self, alloc_iota: impl FnOnce() -> i64) -> LoaderHandle {
+        LoaderHandle {
+            id: *self.loader_id.get_or_init(alloc_iota),
+            vat_id: self.vat_id,
+            target_vat: self.target_vat,
+        }
+    }
+
+    /// Returns this vat's `Loader`, if it has been asked for.
+    pub(crate) fn made_loader(&self) -> Option<LoaderHandle> {
+        self.loader_id.get().map(|&id| self.loader(|| id))
     }
 
     /// Returns (creating and caching as needed) this controller's `Vat` handle
@@ -308,65 +324,39 @@ impl ForwarderHandle {
     }
 }
 
+/// A `Loader` object, which adds code to a vat (`Vat.loader`).
+#[derive(Clone, Copy, Debug)]
+pub struct LoaderHandle {
+    id: i64,
+    vat_id: VatId,
+    target_vat: VatId,
+}
+
+impl LoaderHandle {
+    /// Returns this object's iota sequence ID.
+    pub const fn id(self) -> i64 {
+        self.id
+    }
+
+    /// Returns the vat which this object is of.
+    pub const fn vat_id(self) -> VatId {
+        self.vat_id
+    }
+
+    /// Returns the vat which this adds code to.
+    pub const fn target_vat(self) -> VatId {
+        self.target_vat
+    }
+}
+
 /// Initialization lifecycle state of a vat.
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(crate) enum VatInitState {
     /// Child vat created by `vats.make` whose `.init(...)` has not been called
     /// yet.
-    Pending {
-        /// Whether the original program declared top-level `main`.
-        declares_main: bool,
-        /// Whether the original program was a top-level (`form: @topLevel`) program.
-        is_top_level: bool,
-        /// What the init function is made from.
-        program: Box<UnrunProgram>,
-    },
+    Pending,
     /// Root vat or child vat whose `.init(...)` has already started/completed.
     Started,
-}
-
-/// The program of a vat which is made and not yet initialized, with what the names
-/// which it uses are bound to. It's compiled only as the vat is initialized, since
-/// compiling takes the values of what a program imports.
-pub(crate) struct UnrunProgram {
-    pub(crate) vat_prog: flan_parse::VatProgram,
-    /// The path of the program's own span, if it has one.
-    pub(crate) path: Option<String>,
-    pub(crate) imports: HashMap<FlanStringAtom, RuntimeValue>,
-    pub(crate) prelude: HashMap<FlanStringAtom, RuntimeValue>,
-    /// What the vat is granted, as its own values.
-    pub(crate) grants: HashMap<FlanStringAtom, RuntimeValue>,
-}
-
-impl UnrunProgram {
-    /// Returns every value which it has, for the collector.
-    pub(crate) fn values(&self) -> impl Iterator<Item = &RuntimeValue> {
-        let bound = [&self.imports, &self.prelude, &self.grants];
-        bound.into_iter().flat_map(HashMap::values)
-    }
-
-    /// Compiles the program, desugared, so that evaluating it gives the vat's init
-    /// function.
-    pub(crate) fn compile(&self) -> Rc<CodeUnit> {
-        let plan = IotaPlan::for_desugaring(&self.vat_prog);
-        let env = CompileEnv {
-            imports: &self.imports,
-            prelude: &self.prelude,
-            grants: &self.grants,
-            top_level: &HashMap::new(),
-            auto_last_value: false,
-            last_value: None,
-            is_repl: false,
-            top_block_depth: 0,
-            module_iota_source: None,
-            module_exports: None,
-            iota_plan: Some(&plan),
-        };
-        let source = SourceEntry {
-            path: self.path.clone(),
-            text: None,
-        };
-        compile_core_program(&self.vat_prog.program, Rc::new(source), &env)
-    }
 }
 
 /// Why a vat has ended: the problem pickle, rendered reason text, and optional
@@ -461,6 +451,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => Some(Self::Capability(t.vat_id(), t.id(), t.uid())),
             RuntimeValue::Vats(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
             RuntimeValue::Vat(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
+            RuntimeValue::Loader(l) => Some(Self::Capability(l.vat_id(), l.id(), 0)),
             RuntimeValue::HostFn(h) => Some(Self::Capability(h.vat_id(), h.id(), 0)),
             RuntimeValue::Forwarder(f) => Some(Self::Forwarder(f.uid())),
             RuntimeValue::Intrinsics {
@@ -522,6 +513,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => (t.vat_id(), t.id()),
             RuntimeValue::Vats(v) => (v.vat_id(), v.id()),
             RuntimeValue::Vat(v) => (v.vat_id(), v.id()),
+            RuntimeValue::Loader(l) => (l.vat_id(), l.id()),
             RuntimeValue::HostFn(h) => (h.vat_id(), h.id()),
             RuntimeValue::Forwarder(f) => (f.vat_id(), f.id()),
             RuntimeValue::Intrinsics {
@@ -574,6 +566,8 @@ pub(crate) struct VatState {
     /// and `.reap()` keep working on ended vats.
     pub(crate) ended_vats: Vec<VatsHandle>,
     pub(crate) init_state: VatInitState,
+    /// The vat's code, if another vat made it.
+    pub(crate) code: Option<Box<VatCode>>,
     pub(crate) ending: Option<VatEnding>,
     pub(crate) released: bool,
     /// Objects of other vats -> what stands for them in this vat.
@@ -666,6 +660,7 @@ impl VatState {
         self.file_system = None;
         self.extra_file_systems = Vec::new();
         self.init_state = VatInitState::Started;
+        self.code = None;
         self.locals = HashMap::new();
         self.origins = HashMap::new();
         self.iota_locals = HashMap::new();
@@ -1028,6 +1023,7 @@ impl VatTable {
                 extra_vats: Vec::new(),
                 ended_vats: Vec::new(),
                 init_state: VatInitState::Started,
+                code: None,
                 ending: None,
                 released: false,
                 locals: HashMap::new(),
@@ -1142,6 +1138,7 @@ impl VatTable {
                 extra_vats: Vec::new(),
                 ended_vats: Vec::new(),
                 init_state: VatInitState::Started,
+                code: None,
                 ending: None,
                 released: false,
                 locals: HashMap::new(),
@@ -1217,19 +1214,12 @@ impl VatTable {
         }
     }
 
-    /// Iterates over what the programs of live vats which aren't initialized yet have,
-    /// for GC root marking.
-    pub(crate) fn iter_init_roots(&self) -> impl Iterator<Item = &RuntimeValue> {
-        let programs = self.vats.values().filter_map(|v| {
-            if v.is_ended() {
-                return None;
-            }
-            match &v.init_state {
-                VatInitState::Pending { program, .. } => Some(program),
-                VatInitState::Started => None,
-            }
-        });
-        programs.flat_map(|program| program.values())
+    /// Iterates over what the code of live vats which others made has, for GC root
+    /// marking.
+    pub(crate) fn iter_code_roots(&self) -> impl Iterator<Item = &RuntimeValue> {
+        let live = self.vats.values().filter(|vat| !vat.is_ended());
+        live.filter_map(|vat| vat.code.as_ref())
+            .flat_map(|code| code.values())
     }
 
     /// Ends `id` (if present and not already ended) and releases its resources
@@ -3047,6 +3037,87 @@ while (i < 10) {
                 .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
                 .expect("stringify");
             assert_eq!(text, "0", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn what_a_vats_modules_make_is_kept_as_it_is_initialized() {
+        // The modules collect as they're evaluated, when nothing else holds the vat's grant,
+        // its arguments, or what an earlier module exports.
+        let src = r#"
+import { flanCode } from core:dataFormats
+const pad = "fn pad(n) { let i = 0; while (i < n) { i = (fn (x) => x + 1)(i) } }; pad(50); "
+const p = flanCode.parse("import { x } from module:a; import { y } from module:b; import { parse } from core:options\nfn main(a) => [f(), a(), x(), y(), parse.class.name]")
+const ma = flanCode.parse(`${pad}const one = [1]; export const x = fn () => one`, form: @module)
+const mb = flanCode.parse(`import { x } from module:a; ${pad}export const y = fn () => [x()]`, form: @module)
+const giver = vats.make(flanCode.parse("=> fn (n) => fn () => [n]")).init()
+let i = 0
+let bad = 0
+while (i < 5) {
+  const v = vats.make(grant: { f: giver(i) })
+  const loader = v.loader
+  loader.addProgram(p)
+  loader.addName("a", @file)
+  loader.addModule("a", ma)
+  loader.addName("b", @file)
+  loader.addModule("b", mb)
+  if (v.init(giver(i + 1)) != [[i], [i + 1], [1], [[1]], @Function]) { bad += 1 }
+  i += 1
+}
+=> bad
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let sink = || Box::new(Vec::new());
+            let mut session =
+                crate::Session::with_streams(sink(), false, None, sink(), false, None);
+            session.set_gc_mode_for_test(mode);
+            let val = session.eval(src, None, ParseMode::Program);
+            let val = val
+                .map_err(|e| session.format_error(&e, Some(src), None))
+                .expect("eval")
+                .expect("non-void");
+            let text = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(text, "0", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn a_loader_keeps_what_is_known_of_a_vat_which_ended() {
+        // Its maker has reaped the vat, and nothing else holds that.
+        let src = r#"
+import { flanCode } from core:dataFormats
+fn pad(n) { let i = 0; while (i < n) { i = (fn (x) => x + 1)(i) } }
+fn loaderOf() {
+  const maker = vats.make(flanCode.parse("vats.make(p)"), grant: { :vats, p: flanCode.parse("intrinsics.exit.break(3)") })
+  maker.init()
+  const v = maker.children[0]
+  try { v.init() } catch { }
+  maker.reap(v)
+  return v.loader
+}
+const loader = loaderOf()
+pad(100)
+=> try { => loader.addName("a", @file) } catch (e) { => e.cause.problem }
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let sink = || Box::new(Vec::new());
+            let mut session =
+                crate::Session::with_streams(sink(), false, None, sink(), false, None);
+            session.set_gc_mode_for_test(mode);
+            let val = session.eval(src, None, ParseMode::Program);
+            let val = val
+                .map_err(|e| session.format_error(&e, Some(src), None))
+                .expect("eval")
+                .expect("non-void");
+            let text = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(
+                text, "#core.problem.Exited@1{status:3}",
+                "failed under {mode:?}"
+            );
         }
     }
 

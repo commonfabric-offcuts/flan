@@ -1,11 +1,14 @@
 /**
  * Compares which module an import leads to, and which modules can be exported,
  * with what a small model has for them, for the names there could be in each of
- * many small projects.
+ * many small projects. Each is loaded in two ways: by `flan`, and, for some of
+ * the imports, by a program which `flan` runs, and which gives the project's
+ * code to a vat by its loader.
  */
 
 import { Flan } from '@this/flan';
 import { Utf8 } from '@this/util';
+import { CONFORMANCE_FILES } from 'flan-tester/conformance/generated/files.js';
 import { GeneratorRandom } from 'flan-tester/diff/GeneratorRandom.js';
 import { InProcessBuild } from 'flan-tester/diff/InProcessBuild.js';
 import { ProjectModel } from 'flan-tester/unit/ProjectModel.js';
@@ -14,6 +17,22 @@ import { FlanCmd } from '#x/FlanCmd';
 
 /** @type {string} The path of the project file. */
 const PROJECT_FILE = 'project.flan';
+
+/**
+ * @type {string} The path of the program which loads a project by a vat's
+ * loader. No name of a module leads to it.
+ */
+const LOADING_PROGRAM = 'load.flan';
+
+/** @type {Uint8Array} The text of that program. */
+const LOADING_TEXT = Utf8.encode(/** @type {string} */ (CONFORMANCE_FILES
+  .find(({ path }) => path === 'cli/flan/flan-vatLoader/load.flan')?.text));
+
+/**
+ * @type {number} How many of the imports tried in a project there are for each
+ * one which is also loaded by a vat's loader. That takes much longer.
+ */
+const LOADING_INTERVAL = 8;
 
 /** @type {ReadonlyArray<string>} What there may be for a part of a name. */
 const PARTS = Object.freeze(['a', 'b', 'project']);
@@ -104,11 +123,13 @@ function exportsOf(random, paths) {
  *   imports from, by its path. A file which does not import anything has its
  *   own path as its value, and any other has the value of what it imports. The
  *   program prints its own.
+ * @param {boolean} byLoader Whether to load the project by a vat's loader too,
+ *   which must do the same.
  * @returns {Promise<string>} What the program prints, or what is wrong, as the
  *   model has it, and after that how else to import a module which is private,
  *   if the message says.
  */
-async function resultOf(paths, exports, imports) {
+async function resultOf(paths, exports, imports, byLoader) {
   const textOf = (/** @type {string} */ path) => {
     const source = imports.get(path);
     const lines  = (exports.get(path) ?? []).map((n) => `export module ${n}`);
@@ -123,10 +144,19 @@ async function resultOf(paths, exports, imports) {
     ].join('\n');
   };
 
-  const { status, stdout, stderr } = await FLAN.run(
-    [PROJECT_FILE], new Uint8Array(0),
-    new Map(paths.map((path) =>
-      [path, Utf8.encode(path.endsWith('/') ? '' : textOf(path))])));
+  /** @type {Array<[string, Uint8Array]>} */
+  const files  = paths.map((path) =>
+    [path, Utf8.encode(path.endsWith('/') ? '' : textOf(path))]);
+  const run    = (/** @type {Array<string>} */ ...args) =>
+    FLAN.run(args, new Uint8Array(0),
+      new Map([...files, [LOADING_PROGRAM, LOADING_TEXT]]));
+  const result = await run(PROJECT_FILE);
+
+  if (byLoader) {
+    expect(await run(LOADING_PROGRAM, PROJECT_FILE)).toStrictEqual(result);
+  }
+
+  const { status, stdout, stderr } = result;
 
   if (status === 0) {
     return stdout;
@@ -200,6 +230,7 @@ test('an import leads to what the model has for it', async () => {
     const paths   = pathsOf(random);
     const exports = exportsOf(random, paths);
     const model   = new ProjectModel(paths, exports);
+    let   count   = 0;
 
     // What each file which the program can reach imports, by every name.
     const routes = new Map([[PROJECT_FILE, '']]);
@@ -223,7 +254,8 @@ test('an import leads to what the model has for it', async () => {
         // One which imports itself is a cycle, which the model does not have.
         if (expected !== importer) {
           const imports = new Map([[PROJECT_FILE, route], [importer, source]]);
-          const result  = await resultOf(paths, exports, imports);
+          const result  = await resultOf(paths, exports, imports,
+            (count++ % LOADING_INTERVAL) === 0);
           const about   = { paths, exports, importer, source };
 
           seen.add(result.replace(/^[^(].*/, 'a module').replace(/ m.*:.*/, '+'));
@@ -257,7 +289,8 @@ test('the modules which can be exported are those the model has', async () => {
         const imports = new Map(
           (exporter === PROJECT_FILE) ? [] : [[PROJECT_FILE, route]]);
         const result  =
-          await resultOf(paths, new Map([[exporter, [name]]]), imports);
+          await resultOf(paths, new Map([[exporter, [name]]]), imports,
+            name === PARTS[0]);
         const module  = model.exportOf(name, exporter);
         const about   = { paths, exporter, name };
 

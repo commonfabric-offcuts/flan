@@ -525,6 +525,13 @@ export class ProblemCatalog {
       ['ClassNotWritable', 'formatName:symbol+ className:symbol',
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
 
+      // What a vat's program, or whatever else needs it, does not have yet.
+      // With no name, it is the program.
+      ['CodeNeeded', 'name?:string',
+        (f) => (f.name === null)
+          ? 'The vat has no program yet.'
+          : `The vat still needs \`${text(f.name)}\`.`],
+
       ['CodePointOutOfRange', 'value:int',
         (f) => `Code point out of range: \`${f.value}\`.`],
 
@@ -614,6 +621,11 @@ export class ProblemCatalog {
       ['Exited', 'status:int',
         (f) => `The vat's program called \`exit\` with status ${f.status}.`],
 
+      // As for `ImportNoModule`.
+      ['ExportNoModule', 'module:string why:string+ span?:span',
+        (f) => `Cannot export the module \`project:${text(f.module)}\`:`
+          + ` ${shown(f.why)}`],
+
       ['FileOpenFailed', 'why?:string+',
         (f) => (f.why === null)
           ? 'Cannot open file.'
@@ -661,6 +673,18 @@ export class ProblemCatalog {
         (f) => `Cannot import \`${method(f.name)}\` from \`${text(f.source)}\`:`
           + ` it has no \`${method(f.name)}\`.`],
 
+      // The module which the import is from can't be loaded. `module` is its
+      // whole name, if that is settled.
+      ['ImportNoModule',
+        'source:string module?:string why:string+ span?:span',
+        (f) => {
+          const whole = (f.module === null) ? f.source : `project:${f.module}`;
+
+          return `Cannot import from \`${text(f.source)}\`${
+            (whole === f.source) ? '' : ` (\`${text(whole)}\`)`}: ${
+            shown(f.why)}`;
+        }],
+
       ['ImportNoNamespaceName',
         'reference:string name:symbol source:string span?:span',
         (f) => `Cannot import \`${shown(f.reference)}\`:`
@@ -701,12 +725,19 @@ export class ProblemCatalog {
       ['MarkReleased', '',
         () => 'Cannot rewind to a released mark.'],
 
+      ['ModuleNotAddable', 'name:string why:string+',
+        (f) => `Cannot add \`${text(f.name)}\`: ${shown(f.why)}`],
+
       ['MutableGuard', 'reference:string span?:span',
         (f) => `Cannot use \`${shown(f.reference)}\` as a guard: it is a`
           + ' `let` variable.'],
 
       ['NegativeExponent', 'exponent:int',
         (f) => `Exponent must not be negative; got \`${f.exponent}\`.`],
+
+      ['NotGrantedToModule', 'reference:string span?:span',
+        (f) => `Unbound variable: \`${shown(f.reference)}\`; a module is`
+          + ' granted nothing.'],
 
       ['NotAVariable', 'reference:string',
         (f) => `Cannot assign to \`${shown(f.reference)}\`: it is not a \`let\``
@@ -880,6 +911,9 @@ export class ProblemCatalog {
 
       ['PrintLayoutUnknown', 'name:symbol',
         (f) => `Unknown print layout: \`${text(f.name)}\`.`],
+
+      ['ProgramAlreadyAdded', '',
+        () => 'Cannot add a program to a vat which has one.'],
 
       ['QuantUnitNotWritable', 'formatName:symbol+ unit:symbol',
         (f) => `Cannot write the quant unit \`${text(f.unit)}\` as`

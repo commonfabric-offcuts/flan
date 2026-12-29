@@ -72,9 +72,14 @@ export final class Vats extends Object {
   A program which a vat cannot be made of is an error of this call, such as one
   with an import of something which does not exist, one which uses free a name
   which the grant has no entry for, or one which [declares a
-  project](../../../../../docs/flan/imports.md#declaring-a-project), as only a
-  program that `flan` runs from a file can. The section on [its
-  errors](#errors-of-make) has how to find where in the program it is.
+  project](../../../../../docs/flan/imports.md#declaring-a-project), or which
+  imports from [modules](../../../../../docs/flan/imports.md#projects) of its own.
+  The section on [its errors](#errors-of-make) has how to find where in the
+  program it is.
+
+  With no program, the vat has none yet. Its [`.loader`](./Vat.flan#loader) is to
+  be [given one](../../../../../docs/flan/vats.md#giving-a-vat-its-code), which can
+  have modules, before its `.init()`.
 
   ```console
   $ flan
@@ -90,7 +95,8 @@ export final class Vats extends Object {
       [`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md). That is
       what the [`.parse()`](./FlanCodeFormat.flan#parse) and
       [`.readToEnd()`](./FlanCodeFormat.flan#readtoend) of
-      `dataFormats.flanCode` give. One made from data is checked as text is.
+      `dataFormats.flanCode` give. One made from data is checked as text is. Left
+      out, the vat has no program yet.
     * grant: What the vat is granted, whose entries [cross into
       it](../../../../../docs/flan/vats.md#what-crosses). Each name
       which the program uses free is bound to the entry of that name. The
@@ -102,7 +108,7 @@ export final class Vats extends Object {
   * returns: The vat.
   ---
   public make(
-    unused program :: Pickle,
+    unused program :: ?Pickle,
     unused :grant  :: ?Record
   ) :: Vat {
     throw #core.DocSkeleton@1 {}
