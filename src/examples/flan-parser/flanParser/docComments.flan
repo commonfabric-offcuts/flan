@@ -329,6 +329,38 @@ fn prefixLength(text :: String) :: Int {
 }
 
 ---
+Counts the characters of the `#ident("...")` which some text begins with.
+
+* args:
+  * text: The text.
+* returns: How many there are, through the `)`, or `0` if it begins with none
+  which is well-formed.
+---
+fn identLength(text :: String) :: Int {
+  let i = 0
+
+  // Goes past some text, and any blanks before it, if it is what is next.
+  fn skipPart(part :: String) :: Boolean {
+    i += blanksIn(text[i..], BLANKS)
+
+    const isNext = text[i..].startsWithSeq(part)
+
+    i += isNext ? part.length : 0
+    return isNext
+  }
+
+  if (!(skipPart("#ident") && skipPart("(") && skipPart("\""))) {
+    return 0
+  }
+
+  while ((i < text.length) && (text[i] != #char("\""))) {
+    i += (text[i] == #char("\\")) ? 2 : 1
+  }
+
+  return (skipPart("\"") && skipPart(")")) ? i : 0
+}
+
+---
 Gets the name which an entry of a doc comment is written with, and what it has
 before the name.
 
@@ -339,22 +371,11 @@ before the name.
 fn entryName(text :: String) :: String {
   const written = text[blanksIn(text, BLANKS)..]
   const nameAt  = prefixLength(written)
+  const length  = identLength(written[nameAt..])
   let end       = nameAt
 
-  if (written[nameAt..].startsWithSeq("#ident")) {
-    // It goes on through the `)`, if it is well-formed.
-    const ?quote = written.locate(#char("\""), from: nameAt)
-    let i        = (quote ?? written.length) + 1
-
-    while ((i < written.length) && (written[i] != #char("\""))) {
-      i += (written[i] == #char("\\")) ? 2 : 1
-    }
-
-    i += 1 + blanksIn(written[i + 1..], BLANKS)
-
-    if ((written[i] ?? END_CHAR) == #char(")")) {
-      return written[..i]
-    }
+  if (length != 0) {
+    return written[..!nameAt + length]
   }
 
   while ((end < written.length) && !NAME_ENDS.locate(written[end])?) {
