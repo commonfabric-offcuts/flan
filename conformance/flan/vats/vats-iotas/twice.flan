@@ -1,0 +1,39 @@
+import { flanCode } from core:dataFormats
+
+---
+A vat's program, whose face takes a value which holds an `iota`, and the `iota`
+by itself, and renders them together. It makes an `iota` of its own each time.
+So its numbers grow faster than those of the vat which calls it, by one in each
+call, and in one of the calls, the `iota` has the same number in both vats.
+---
+const program = flanCode.parse("""
+  fn main() => fn (holder, alone) {
+    intrinsics.iota()
+    return [`${[holder, alone]}`, alone.sequence]
+  }
+  """)
+
+// Ways to hold a value.
+const holders = [
+  fn array(x) => [x],
+  fn record(x) => { k: x },
+  fn pickle(x) => #my.Holder@1(x),
+  fn argument(x) => #.m(x),
+  fn keyword(x) => #.m(k: x),
+  fn nested(x) => [1, { k: #.m([x]) }],
+  fn several(x) => [x, [x]]
+]
+
+// Each text which is rendered, once, through the call with the same number.
+holders.forEach(fn (-, holderOf) {
+  const face  = vats.make(program).init()
+  let texts   = []
+  let hadSame = false
+  while (!hadSame) {
+    const iota   = (fn thing() => 1).iota
+    const result = face(holderOf(iota), iota)
+    if (!texts.locate(result[0])?) { texts = texts.append(result[0]) }
+    hadSame = (result[1] >= iota.sequence)
+  }
+  texts.forEach(fn (-, text) { stdout.printStr(`${text}\n`) })
+})
