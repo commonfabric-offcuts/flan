@@ -189,8 +189,9 @@ The program opens files through `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), which `flan`
 binds always: to read (<code>fileSystem.openRead(<i>path</i>)</code>) or to
 write (<code>fileSystem.openWrite(<i>path</i>)</code>, emptying the file first,
-or adding to it with `append: true`), each file a stream. A path is relative to
-the current directory. `flan` closes the files still open when the program ends,
+or adding to it with `append: true`), each file a stream. It also tells what is
+at a path (<code>fileSystem.stat(<i>path</i>)</code>). A path is relative to the
+current directory. `flan` closes the files still open when the program ends,
 however it ends.
 
 The program makes vats through `vats`, the [capability to make

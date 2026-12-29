@@ -574,7 +574,8 @@ describe('FlanCmd: the streams\' terminal facts', () => {
       openOutput: () => ({
         write: () => { /* Nothing. */ }, close: () => { /* Nothing. */ },
         isTTY: true, columns: 80
-      })
+      }),
+      kindOf: () => 'file'
     };
 
     const status = FlanCmd.run(['--eval',

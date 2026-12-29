@@ -645,7 +645,8 @@ describe('ReplSession checkpoints', () => {
           stdin:      stdinSrc,
           fileSystem: {
             openSource: (p) => files[/** @type {keyof typeof files} */ (p)](),
-            openOutput: () => ({ write: () => null, close: () => null })
+            openOutput: () => ({ write: () => null, close: () => null }),
+            kindOf:     () => null
           },
           vats: VatMaker.STANDARD
         });
@@ -775,7 +776,8 @@ describe('ReplSession checkpoints', () => {
       const imports = StandardImports.of({
         fileSystem: {
           openSource: () => makeSource('1 [2, ]', 64),
-          openOutput: () => ({ write: () => null, close: () => null })
+          openOutput: () => ({ write: () => null, close: () => null }),
+          kindOf:     () => null
         }
       });
       const session = new ReplSession(new Vat(imports));

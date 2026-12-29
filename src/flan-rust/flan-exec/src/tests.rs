@@ -6132,6 +6132,15 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
                 fs: Arc::clone(&self.0),
             }))
         }
+
+        fn kind_of(
+            &self,
+            path: &flan_util::FlanString,
+        ) -> Result<Option<crate::FileKind>, crate::FileOpenError> {
+            let key = path.to_string_lossy().into_owned();
+            let is_there = self.0.lock().unwrap().files.contains_key(&key);
+            Ok(is_there.then_some(crate::FileKind::File))
+        }
     }
 
     let state = Arc::new(std::sync::Mutex::new(MockFsState::default()));
@@ -6174,6 +6183,21 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     assert_eq!(state.lock().unwrap().closed_writes, vec!["rolled.txt"]);
     sess.eval(r#"keep.printStr("b")"#, Some("entry3"), ParseMode::Repl)
         .unwrap();
+
+    // `stat()` tells of a file which is there, and gives `void` for one which
+    // isn't.
+    let kinds = sess
+        .eval(
+            r#"[fileSystem.stat("keep.txt"), fileSystem.stat("none.txt") ?? @none]"#,
+            Some("stat"),
+            ParseMode::Repl,
+        )
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        stringify_runtime_debug(&kinds, Layout::Compact).unwrap(),
+        "[{type:@file},@none]"
+    );
 
     // Append mode preserves existing content and `openRead` reads it back.
     let read_back = sess
@@ -6230,6 +6254,13 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
         ) -> Result<Box<dyn crate::StreamWriter>, crate::FileOpenError> {
             panic!("opener should not be asked to write: {:?}", path);
         }
+
+        fn kind_of(
+            &self,
+            path: &flan_util::FlanString,
+        ) -> Result<Option<crate::FileKind>, crate::FileOpenError> {
+            panic!("opener should not be asked about: {:?}", path);
+        }
     }
 
     let mut sess = Session::with_grants(crate::HostGrants {
@@ -6263,6 +6294,13 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
             "program: {prog}"
         );
     }
+
+    let prog = r#"fileSystem.stat("a\u{de00}b")"#;
+    let err = sess.eval(prog, Some("test"), ParseMode::Eval).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        format!("test@0+{}: Cannot get file status: EILSEQ.", prog.len())
+    );
 }
 
 #[test]

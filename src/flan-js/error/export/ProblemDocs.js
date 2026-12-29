@@ -522,6 +522,15 @@ export class ProblemDocs {
         forms: [{}, { why: null }]
       }],
 
+      ['FileStatFailed', {
+        doc:
+          'A path of which the [file '
+          + 'system](../../src/flan-system/skeletons/core/base/FileSystem.flan) '
+          + 'cannot tell what is there. '
+          + '_why_ is as for [`FileOpenFailed`](#fileopenfailed).',
+        forms: [{}, { why: null }]
+      }],
+
       ['Fvj1PayloadInvalid', {
         doc:
           'Writing as FVJ1 a pickle whose tag is one of the [standard pickle '

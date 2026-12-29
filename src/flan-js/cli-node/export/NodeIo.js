@@ -142,11 +142,11 @@ export class NodeIo {
    * Finds out what is at a path, opening nothing. A link is what it leads to.
    *
    * @param {string} path The path.
-   * @returns {?('directory'|'other')} What it is: a directory, or anything
-   *   else; or `null` if there is nothing, or a part of the path before the
-   *   last is not a directory.
-   * @throws {FlanRuntimeError} Thrown if the host can't tell, as {@link
-   *   #openSource} throws.
+   * @returns {?('file'|'directory'|'other')} What it is: an ordinary file, a
+   *   directory, or anything else; or `null` if there is nothing, or a part of
+   *   the path before the last is not a directory.
+   * @throws {FlanRuntimeError} Thrown if the host can't tell, saying so with
+   *   the host's error code (`Cannot get file status: EACCES.`).
    */
   kindOf(path) {
     try {
@@ -156,13 +156,17 @@ export class NodeIo {
         return null;
       }
 
-      return stats.isDirectory() ? 'directory' : 'other';
+      if (stats.isDirectory()) {
+        return 'directory';
+      }
+
+      return stats.isFile() ? 'file' : 'other';
     } catch (e) {
       if (/** @type {*} */ (e).code === 'ENOTDIR') {
         return null;
       }
 
-      throw NodeIo.#openFailureOf(e);
+      throw NodeIo.#reachFailureOf(e, FlanRuntimeError.cannotGetFileStatus);
     }
   }
 
@@ -407,16 +411,29 @@ export class NodeIo {
   }
 
   /**
-   * Gives the error to report for a file which could not be opened: the
-   * tools' message with the host's error code (such as `ENOENT`), if it gave
-   * one, and without it otherwise. A failure of the engine is given as it is.
-   * A path with a NUL in it is one which Node gives no host, so its own code
-   * for that becomes the one which a host gives for an argument it cannot use.
+   * Gives the error to report for a file which could not be opened, as {@link
+   * #reachFailureOf} does.
    *
    * @param {*} error The error opening threw.
    * @returns {*} The error to throw.
    */
   static #openFailureOf(error) {
+    return NodeIo.#reachFailureOf(error, FlanRuntimeError.cannotOpenFile);
+  }
+
+  /**
+   * Gives the error to report for a path which could not be used: the tools'
+   * message with the host's error code (such as `ENOENT`), if it gave one, and
+   * without it otherwise. A failure of the engine is given as it is. A path
+   * with a NUL in it is one which Node gives no host, so its own code for that
+   * becomes the one which a host gives for an argument it cannot use.
+   *
+   * @param {*} error The error which Node threw.
+   * @param {(code: ?string) => FlanRuntimeError} failureOf Function which makes
+   *   the error, given the code, or `null` for none.
+   * @returns {*} The error to throw.
+   */
+  static #reachFailureOf(error, failureOf) {
     if (FlanRuntimeError.isEngineError(error)) {
       return error;
     }
@@ -425,8 +442,7 @@ export class NodeIo {
       ? 'EINVAL'
       : error?.code;
 
-    return FlanRuntimeError.cannotOpenFile(
-      (typeof code === 'string') ? code : null);
+    return failureOf((typeof code === 'string') ? code : null);
   }
 
   static {

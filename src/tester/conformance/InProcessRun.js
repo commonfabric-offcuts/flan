@@ -163,11 +163,9 @@ export class InProcessRun {
           return inputOver(bytes);
         },
         kindOf: (path) => {
-          const name = PlainPath.of(path);
-
           checkPath(path);
           return PlainPath.kindOf(path,
-            (written.has(name) || file.fileNamed(name)) ? [name] : []);
+            [...written.keys(), ...file.files.map(({ name }) => name)]);
         },
         // The one directory here is the current one, which has the case's files
         // and those written so far.

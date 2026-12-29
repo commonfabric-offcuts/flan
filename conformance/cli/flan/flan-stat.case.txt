@@ -1,0 +1,173 @@
+#
+# `fileSystem.stat(<path>)`: what there is at a path, a record with its `type`,
+# or `void` for nothing. The cases which make directories, links, and pipes each
+# make their own, and are shell command lines beyond the in-process run's.
+#
+
+notes.txt:
+one
+--
+
+#
+# A file, and a directory; and nothing, by a name which is not there, or which
+# is under a file, or by no name at all.
+#
+
+$ flan --eval 'fileSystem.stat("notes.txt")'
+{
+  type: @file
+}
+--
+
+$ flan --eval '["notes.txt", "./notes.txt", ".", "./", "missing.txt", "missing/notes.txt", "notes.txt/", "notes.txt/more.txt", ""].map(fn (-, path) => (fileSystem.stat(path) ?? { type: @none })[@type])'
+[
+  @file,
+  @file,
+  @directory,
+  @directory,
+  @none,
+  @none,
+  @none,
+  @none,
+  @none
+]
+--
+
+$ flan --eval 'fileSystem.stat("missing.txt")?'
+false
+--
+
+#
+# `-` is a file's name like any other.
+#
+
+$ flan --eval 'fileSystem.stat("-")?'
+false
+--
+
+#
+# Anything other than a file or a directory is `@other`.
+#
+
+$ mkfifo pipe && flan --eval '["pipe", "/dev/null"].map(fn (-, path) => fileSystem.stat(path))'
+[
+  {
+    type: @other
+  },
+  {
+    type: @other
+  }
+]
+--
+
+#
+# A symbolic link is what it leads to, through any number of others. One which
+# leads to nothing is nothing.
+#
+
+$ mkdir -p a/dir && echo x > a/file && ln -s file a/toFile && ln -s dir a/toDir \
+  && ln -s toDir a/toLink && ln -s nowhere a/toNothing \
+  && flan --eval '["toFile", "toDir", "toLink", "toDir/../file", "toNothing"].map(fn (-, name) => (fileSystem.stat(`a/${name}`) ?? { type: @none })[@type])'
+[
+  @file,
+  @directory,
+  @directory,
+  @file,
+  @none
+]
+--
+
+#
+# What is there is found at each call.
+#
+
+$ flan --eval 'const before = fileSystem.stat("new.txt")?; fileSystem.openWrite("new.txt").close(); => [before, fileSystem.stat("new.txt")]' \
+  && cat new.txt
+[
+  false,
+  {
+    type: @file
+  }
+]
+--
+
+#
+# It opens nothing: a pipe which nothing writes to does not stop it, and it
+# takes no `iota`.
+#
+
+$ mkfifo quiet && flan --eval 'const a = intrinsics.iota(); fileSystem.stat("quiet"); => intrinsics.iota().sequence - a.sequence'
+1
+--
+
+#
+# Any other failure is an error at the call, with the host's code, which a
+# program can catch.
+#
+
+$ ln -s round round && flan --eval 'fileSystem.stat("round")'
+--
+stderr:
+(program):1:1-24: Cannot get file status: ELOOP.
+--
+exit 1
+
+$ flan --eval 'fileSystem.stat("a\u{0}b")'
+--
+stderr:
+(program):1:1-26: Cannot get file status: EINVAL.
+--
+exit 1
+
+$ flan --eval 'fileSystem.stat("a\u{d83d}")'
+--
+stderr:
+(program):1:1-28: Cannot get file status: EILSEQ.
+--
+exit 1
+
+$ flan --eval 'try { fileSystem.stat("a\u{0}b") } catch (e) { => e.problem }'
+#core.problem.FileStatFailed@1 {
+  why: "EINVAL"
+}
+--
+
+#
+# The path is a string, and there is nothing else to give.
+#
+
+$ flan --eval 'fileSystem.stat(@notes)'
+--
+stderr:
+(program):1:1-23: Argument 1 of `.stat()` must be a `String`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'fileSystem.stat()'
+--
+stderr:
+(program):1:1-17: Method `.stat()` takes 1 argument; got 0.
+--
+exit 1
+
+$ flan --eval 'fileSystem.stat("notes.txt", followLinks: false)'
+--
+stderr:
+(program):1:1-48: Method `.stat()` does not take the keyword argument `followLinks`.
+--
+exit 1
+
+#
+# A vat which is granted the file system has it too, and so has `fvi`'s
+# program.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> fileSystem.stat(\"notes.txt\")"), grant: { :fileSystem }).init()'
+{
+  type: @file
+}
+--
+
+$ fvi --no-read --write-format=compact '[fileSystem.stat("notes.txt"), fileSystem.stat("missing.txt")?]'
+[{type:@file},false]
+--

@@ -76,6 +76,7 @@ function makeRepl(opts = {}) {
       }
       throw new Error('Cannot open file: ENOENT.');
     },
+    kindOf:     () => null,
     openOutput: (path) => {
       events.push(`open ${path}`);
 

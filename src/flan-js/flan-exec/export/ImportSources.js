@@ -297,7 +297,8 @@ export class ImportSources {
     if ((fileOpener !== null)
         && ((typeof fileOpener !== 'object')
           || (typeof fileOpener.openSource !== 'function')
-          || (typeof fileOpener.openOutput !== 'function'))) {
+          || (typeof fileOpener.openOutput !== 'function')
+          || (typeof fileOpener.kindOf !== 'function'))) {
       throw FlanArgError.mustBe('fileOpener', 'FileOpener|null');
     }
 
