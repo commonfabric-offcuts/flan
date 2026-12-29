@@ -75,6 +75,15 @@ const openerOver = (files = {}) => {
       }
 
       return all.has(path) ? 'file' : null;
+    },
+    subDirectory: (path, followLinks) => {
+      log.push(`directory ${path}${followLinks ? ' followLinks' : ''}`);
+
+      if (path !== '.') {
+        throw failure('ENOTDIR');
+      }
+
+      return openerOver(files).opener;
     }
   };
 
@@ -125,12 +134,20 @@ describe('FabricFileSystem', () => {
     expect(() => new FabricFileSystem(iota, new IotaFactory(), null))
       .toThrow(FlanArgError);
     expect(() => new FabricFileSystem(iota, new IotaFactory(),
-      // @ts-expect-error: an opener without `openOutput`, on purpose
-      { openSource: () => null, kindOf: () => null }))
+      /** @type {*} */ ({
+        openSource: () => null, kindOf: () => null, subDirectory: () => null
+      })))
       .toThrow(FlanArgError);
     expect(() => new FabricFileSystem(iota, new IotaFactory(),
-      // @ts-expect-error: an opener without `kindOf`, on purpose
-      { openSource: () => null, openOutput: () => null }))
+      /** @type {*} */ ({
+        openSource: () => null, openOutput: () => null,
+        subDirectory: () => null
+      })))
+      .toThrow(FlanArgError);
+    expect(() => new FabricFileSystem(iota, new IotaFactory(),
+      /** @type {*} */ ({
+        openSource: () => null, openOutput: () => null, kindOf: () => null
+      })))
       .toThrow(FlanArgError);
   });
 
@@ -216,7 +233,8 @@ describe('FabricFileSystem', () => {
       new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
         openSource: (path) => { throw new Error(`Asked to open: ${path}`); },
         openOutput: (path) => { throw new Error(`Asked to open: ${path}`); },
-        kindOf:     (path) => { throw new Error(`Asked about: ${path}`); }
+        kindOf:     (path) => { throw new Error(`Asked about: ${path}`); },
+        subDirectory: (path) => { throw new Error(`Asked for: ${path}`); }
       });
     const expected = new FlanRuntimeError('Cannot open file: EILSEQ.');
 
@@ -227,6 +245,8 @@ describe('FabricFileSystem', () => {
       expect(() => fs._model_openWrite(path)).toThrow(expected);
       expect(() => fs._model_stat(path))
         .toThrow(new FlanRuntimeError('Cannot get file status: EILSEQ.'));
+      expect(() => fs._model_subDirectory(path))
+        .toThrow(new FlanRuntimeError('Cannot get file status: EILSEQ.'));
     }
   });
 
@@ -236,12 +256,15 @@ describe('FabricFileSystem', () => {
       new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
         openSource: () => { throw thrown; },
         openOutput: () => { throw thrown; },
-        kindOf:     () => { throw thrown; }
+        kindOf:     () => { throw thrown; },
+        subDirectory: () => { throw thrown; }
       });
 
     expect(() => fs._model_openRead(new FabricString('x'))).toThrow(thrown);
     expect(() => fs._model_openWrite(new FabricString('x'))).toThrow(thrown);
     expect(() => fs._model_stat(new FabricString('x'))).toThrow(thrown);
+    expect(() => fs._model_subDirectory(new FabricString('x')))
+      .toThrow(thrown);
   });
 
   test('an opener\'s failure without a code is reported without one; its `FlanError` goes as it is', () => {
@@ -249,18 +272,22 @@ describe('FabricFileSystem', () => {
     const plain   = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: () => { throw new Error('nope'); },
       openOutput: () => { throw new Error('nope'); },
-      kindOf:     () => { throw new Error('nope'); }
+      kindOf:     () => { throw new Error('nope'); },
+      subDirectory: () => { throw new Error('nope'); }
     });
     const thrown  = FlanRuntimeError.cannotOpenFile('EACCES');
     const passing = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: () => { throw thrown; },
       openOutput: () => { throw thrown; },
-      kindOf:     () => { throw thrown; }
+      kindOf:     () => { throw thrown; },
+      subDirectory: () => { throw thrown; }
     });
 
     expect(() => plain._model_openRead(new FabricString('x')))
       .toThrow(new FlanRuntimeError('Cannot open file.'));
     expect(() => plain._model_stat(new FabricString('x')))
+      .toThrow(new FlanRuntimeError('Cannot get file status.'));
+    expect(() => plain._model_subDirectory(new FabricString('x')))
       .toThrow(new FlanRuntimeError('Cannot get file status.'));
     expect(() => passing._model_openWrite(new FabricString('x')))
       .toThrow(thrown);
@@ -275,7 +302,8 @@ describe('FabricFileSystem', () => {
       openOutput: () => ({
         write: failed, writeBytes: failed, close: () => null
       }),
-      kindOf: failed
+      kindOf: failed,
+      subDirectory: failed
     });
     const stream = fs._model_openWrite(new FabricString('full.txt'));
     const error  = new FlanRuntimeError('Cannot write to `full.txt`: ENOSPC.');
@@ -298,7 +326,8 @@ describe('FabricFileSystem', () => {
         openOutput: () => ({
           write: () => { throw thrown; }, close: () => null
         }),
-        kindOf: () => { throw thrown; }
+        kindOf: () => { throw thrown; },
+        subDirectory: () => { throw thrown; }
       });
       const stream = fs._model_openWrite(new FabricString('x'));
 
@@ -325,7 +354,8 @@ describe('FabricFileSystem', () => {
         new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
           openSource: () => { throw new Error('unused'); },
           openOutput: () => { throw new Error('unused'); },
-          kindOf:     () => /** @type {*} */ (kind)
+          kindOf:     () => /** @type {*} */ (kind),
+          subDirectory: () => { throw new Error('unused'); }
         });
 
       expect(fs._model_stat(new FabricString('x'))?.equals(
@@ -355,11 +385,173 @@ describe('FabricFileSystem', () => {
           openOutput: () => { throw new Error('unused'); },
           kindOf:     () => {
             throw Object.assign(new Error('nope'), { code: 'EACCES' });
-          }
+          },
+          subDirectory: () => { throw new Error('unused'); }
         });
 
       expect(() => fs._model_stat(new FabricString('x')))
         .toThrow(new FlanRuntimeError('Cannot get file status: EACCES.'));
+    });
+  });
+
+  describe('a file system made from another', () => {
+    /**
+     * Makes a file system over an opener whose every function throws, but for
+     * `subDirectory()`, which gives a working one.
+     *
+     * @returns {{ fs: FabricFileSystem, log: Array<string> }} The file system,
+     *   and the record of the working opener.
+     */
+    const unusableOver = () => {
+      const { opener, log } = openerOver({ 'a.txt': 'hey' });
+      const unusable        = () => { throw new Error('The full opener!'); };
+
+      return {
+        log,
+        fs: new FabricFileSystem(
+          new FabricIota(-14n, 'fileSystem'), new IotaFactory(),
+          /** @type {*} */ ({
+            kindOf:       unusable,
+            openOutput:   unusable,
+            openSource:   unusable,
+            subDirectory: () => opener
+          }))
+      };
+    };
+
+    /**
+     * A use of each method which a `FileSystem` has, with what it gives in one
+     * which is limited to a directory. A new method has to be added here.
+     *
+     * @type {Record<string, (fs: *) => void>}
+     */
+    const USES = {
+      _model_openRead: (fs) => {
+        expect(fs._model_openRead(new FabricString('a.txt')))
+          .toBeInstanceOf(FabricInputStream);
+      },
+      _model_openWrite: (fs) => {
+        expect(fs._model_openWrite(new FabricString('b.txt')))
+          .toBeInstanceOf(FabricOutputStream);
+      },
+      _model_readOnly: (fs) => {
+        USES._model_openRead(fs._model_readOnly());
+      },
+      _model_stat: (fs) => {
+        expect(fs._model_stat(new FabricString('a.txt')))
+          .toBeInstanceOf(FabricRecord);
+      },
+      _model_subDirectory: (fs) => {
+        expect(fs._model_subDirectory(new FabricString('.')))
+          .toBeInstanceOf(FabricFileSystem);
+      }
+    };
+
+    test('has every method use the opener of its own', () => {
+      const names = Object.getOwnPropertyNames(FabricFileSystem.prototype)
+        .filter((name) => name.startsWith('_model_'));
+
+      expect(names.sort()).toStrictEqual(Object.keys(USES).sort());
+
+      for (const use of Object.values(USES)) {
+        const { fs, log } = unusableOver();
+
+        use(fs._model_subDirectory(new FabricString('x')));
+        expect(log.length).not.toBe(0);
+      }
+    });
+
+    test('has the next `iota`, and the name and class of the other', () => {
+      const { fs, factory } = fileSystemOver();
+
+      factory.makeIota();
+
+      const one = fs._model_subDirectory(new FabricString('.'));
+      const two = one._model_readOnly();
+
+      expect(one.iota.sequence).toBe(1n);
+      expect(two.iota.sequence).toBe(2n);
+      expect(two.name).toBe('fileSystem');
+      expect(two['_model_get class']()).toBe(FabricFileSystem.CLASS);
+      expect(new Set([fs.opener, one.opener, two.opener]).size).toBe(3);
+      expect(fs._model_readOnly().opener).not.toBe(fs._model_readOnly().opener);
+    });
+
+    test('has the opener limited to a directory, with links followed or not', () => {
+      const { fs, log } = fileSystemOver();
+      const path        = new FabricString('.');
+
+      fs._model_subDirectory(path);
+      fs._model_subDirectory(path, new Map([['followLinks', valueOf('false')]]));
+      fs._model_subDirectory(path, new Map([['followLinks', valueOf('true')]]));
+      expect(log).toStrictEqual(
+        ['directory .', 'directory .', 'directory . followLinks']);
+      expect(() => fs._model_subDirectory(new FabricString('x')))
+        .toThrow(new FlanRuntimeError('Cannot get file status: ENOTDIR.'));
+    });
+
+    test('checks the arguments of `subDirectory()`', () => {
+      const { fs } = fileSystemOver();
+
+      expect(() => fs._model_subDirectory(valueOf('@a')))
+        .toThrow(new FlanRuntimeError(
+          'Argument 1 of `.subDirectory()` must be a `String`; got a value of'
+          + ' class `Symbol`.'));
+      expect(() => fs._model_subDirectory(new FabricString('.'),
+        new Map([['followLinks', valueOf('1')]])))
+        .toThrow(new FlanRuntimeError(
+          'Keyword argument `followLinks` must be a `Boolean`; got a value of'
+          + ' class `Int`.'));
+      expect(BaseFabricValue.keywordArgsOf(
+        /** @type {*} */ (fs)._model_subDirectory))
+        .toStrictEqual(['followLinks']);
+    });
+
+    test('by `readOnly()` opens nothing to write, and asks nothing of the opener for that', () => {
+      const { fs, log } = fileSystemOver({ 'a.txt': 'hey' });
+      const expected    = new FlanRuntimeError('Cannot open file: EROFS.');
+      const readOnly    = fs._model_readOnly();
+
+      for (const path of ['a.txt', 'b.txt', '.', '', 'x/y']) {
+        expect(() => readOnly._model_openWrite(new FabricString(path)))
+          .toThrow(expected);
+      }
+
+      expect(log).toStrictEqual([]);
+      readOnly._model_openRead(new FabricString('a.txt'));
+      readOnly._model_stat(new FabricString('a.txt'));
+      expect(log).toStrictEqual(['read a.txt', 'kind a.txt']);
+
+      const both = [
+        readOnly._model_subDirectory(new FabricString('.')),
+        fs._model_subDirectory(new FabricString('.'))._model_readOnly(),
+        readOnly._model_readOnly()
+      ];
+
+      for (const one of both) {
+        expect(() => one._model_openWrite(new FabricString('a.txt')))
+          .toThrow(expected);
+      }
+    });
+
+    test('has its streams closed with those of the other, and dropped by `closeSince()`', () => {
+      const { fs }  = fileSystemOver({ 'a.txt': 'hey' });
+      const limited = fs._model_subDirectory(new FabricString('.'));
+      const path    = new FabricString('a.txt');
+      const first   = limited._model_openRead(path);
+      const count   = fs.openedCount;
+      const second  = limited._model_readOnly()._model_openRead(path);
+
+      expect(count).toBe(1);
+      fs.closeSince(count);
+      expect([first.closed, second.closed]).toStrictEqual([false, true]);
+      fs.closeAll();
+      expect(first.closed).toBe(true);
+
+      const third = limited._model_openRead(path);
+
+      fs.closeAll();
+      expect(third.closed).toBe(true);
     });
   });
 

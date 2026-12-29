@@ -1,3 +1,4 @@
+import { MemoryTree } from '../unit/MemoryTree.js';
 import { PlainPath } from './PlainPath.js';
 
 /**
@@ -40,6 +41,30 @@ class Output {
  */
 function openFailure(code) {
   return Object.assign(new Error(`Cannot open file: ${code}.`), { code });
+}
+
+/**
+ * The path which a program is told that the current directory has, where it can
+ * tell.
+ */
+const CURRENT_DIRECTORY = '/case';
+
+/**
+ * Gets a path which is from the current directory, of one which is from the
+ * root and leads by its text into the current directory.
+ *
+ * @param {string} path The path.
+ * @returns {string} The path from the current directory, or `path` itself if it
+ *   is not of that form.
+ */
+function inCurrentDirectory(path) {
+  if (path === CURRENT_DIRECTORY) {
+    return '.';
+  }
+
+  return path.startsWith(`${CURRENT_DIRECTORY}/`)
+    ? (path.slice(CURRENT_DIRECTORY.length + 1) || '.')
+    : path;
 }
 
 /**
@@ -122,9 +147,10 @@ export class InProcessRun {
   /**
    * Makes a runner over the given library pieces.
    *
-   * @param {{ Fvi: object, FlanCmd?: object, Utf8: object }} library The
-   *   library's `Fvi`, `FlanCmd` (optional: without it, a `flan` command
-   *   cannot be run), and `Utf8` classes.
+   * @param {{ Fvi: object, FlanCmd?: object, LimitedFiles?: object,
+   *   Utf8: object }} library The library's `Fvi`, `FlanCmd` (optional: without
+   *   it, a `flan` command cannot be run), `LimitedFiles` (optional: without
+   *   it, a program can't use `fileSystem.subDirectory()`), and `Utf8` classes.
    * @returns {{ runCommand: Function }} `runCommand(file, command, before)`
    *   runs a recognized command (a `CommandLine`) of a `CaseFile`, with the
    *   arguments `before` (an array, empty when absent) put ahead of the
@@ -132,7 +158,7 @@ export class InProcessRun {
    *   would report them under `set -o pipefail`.
    */
   static forLibrary(library) {
-    const { Fvi, FlanCmd = null, Utf8 } = library;
+    const { Fvi, FlanCmd = null, LimitedFiles = null, Utf8 } = library;
 
     const runTool = (tool, file, written, args, stdin, env) => {
       const output = new Output();
@@ -142,20 +168,12 @@ export class InProcessRun {
         throw new Error('No `FlanCmd` to run a `flan` command.');
       }
 
-      const status = run.run(args, {
-        version:         'test',
-        argv:            [tool, ...args],
-        isTTY:           false,
-        columns:         null,
-        env:             Object.fromEntries(env),
-        queryBackground: () => null,
-        write:           (fd, text) => output.write(fd, text),
-        openSource:      (path) => {
-          if (path === '-') {
-            return inputOver(stdin);
-          }
+      // These take a path in the current directory, or one from the root which
+      // is in it.
+      const files = {
+        openSource: (path) => {
           checkPath(path);
-          const name  = PlainPath.of(path);
+          const name  = PlainPath.of(inCurrentDirectory(path));
           const bytes = written.get(name) ?? file.fileNamed(name)?.bytes;
           if (!bytes) {
             throw openFailure('ENOENT');
@@ -164,22 +182,65 @@ export class InProcessRun {
         },
         kindOf: (path) => {
           checkPath(path);
-          return PlainPath.kindOf(path,
+          return PlainPath.kindOf(inCurrentDirectory(path),
             [...written.keys(), ...file.files.map(({ name }) => name)]);
         },
         // The one directory here is the current one, which has the case's files
         // and those written so far.
         openOutput: (path, append) => {
           checkPath(path);
-          if (path === '.') {
+          const name = inCurrentDirectory(path);
+          if (name === '.') {
             throw openFailure('EISDIR');
-          } else if ((path === '') || path.includes('/')) {
+          } else if ((name === '') || name.includes('/')) {
             throw openFailure('ENOENT');
           }
           const start = append
-            ? written.get(path) ?? file.fileNamed(path)?.bytes
+            ? written.get(name) ?? file.fileNamed(name)?.bytes
             : null;
-          return outputTo(written, path, start ?? new Uint8Array(0));
+          return outputTo(written, name, start ?? new Uint8Array(0));
+        }
+      };
+
+      const status = run.run(args, {
+        version:         'test',
+        argv:            [tool, ...args],
+        isTTY:           false,
+        columns:         null,
+        env:             Object.fromEntries(env),
+        queryBackground: () => null,
+        write:           (fd, text) => output.write(fd, text),
+        ...files,
+        openSource:      (path) =>
+          ((path === '-') ? inputOver(stdin) : files.openSource(path)),
+        subDirectory: (path, followLinks) => {
+          const treeNow = () => {
+            const tree = new MemoryTree(CURRENT_DIRECTORY);
+
+            for (const name of written.keys()) {
+              tree.add(name, 'file');
+            }
+            for (const { name } of file.files) {
+              tree.add(name, 'file');
+            }
+
+            return tree;
+          };
+
+          return LimitedFiles.subDirectoryOf({
+            currentDirectory: () => CURRENT_DIRECTORY,
+            // The tree is another at each call, so what stays the same of a
+            // file is its path.
+            entryAt:          (at) => {
+              const entry = treeNow().entryAt(at);
+
+              return { ...entry, identity: entry.path };
+            },
+            identityOf:       (at) => treeNow().realPathOf(at),
+            realPathOf:       (at) => treeNow().realPathOf(at),
+            openRealSource:   (at) => files.openSource(at),
+            openRealOutput:   (at, append) => files.openOutput(at, append)
+          }, path, followLinks);
         }
       });
 

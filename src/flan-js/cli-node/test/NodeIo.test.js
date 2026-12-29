@@ -1,6 +1,8 @@
 /* global TextDecoder */
 
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import { join } from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
 
 import { NodeIo } from '@this/cli-node';
@@ -94,6 +96,115 @@ describe('kindOf()', () => {
     const { path, error } = overflowingPath();
 
     expect(() => new NodeIo(16).kindOf(path)).toThrow(error);
+  });
+});
+
+describe('subDirectory()', () => {
+  /** @type {string} The path of a directory for each test, by a real path. */
+  let base = '';
+
+  beforeEach(() => {
+    base = fs.realpathSync(fs.mkdtempSync(join(os.tmpdir(), 'flan-io-')));
+    fs.mkdirSync(`${base}/in/Deep`, { recursive: true });
+    fs.mkdirSync(`${base}/out`);
+    fs.writeFileSync(`${base}/in/File`, 'inside');
+    fs.writeFileSync(`${base}/out/file`, 'outside');
+    fs.symlinkSync('Deep/../File', `${base}/in/link`);
+    fs.symlinkSync('../out/file', `${base}/in/toOut`);
+    fs.symlinkSync('in', `${base}/toIn`);
+  });
+
+  afterEach(() => {
+    fs.rmSync(base, { recursive: true });
+  });
+
+  /**
+   * Reads all of a file.
+   *
+   * @param {*} files What opens it.
+   * @param {string} name Its path from the test's directory.
+   * @returns {string} Its text.
+   */
+  const read = (files, name) => {
+    const input  = files.openSource(`${base}/${name}`);
+    const buffer = new Uint8Array(100);
+
+    try {
+      return new TextDecoder().decode(buffer.subarray(0, input.read(buffer)));
+    } finally {
+      input.close();
+    }
+  };
+
+  const failure = (/** @type {string} */ code) =>
+    expect.objectContaining({ code });
+
+  test('reads what is in the directory, and nothing else', () => {
+    const files = new NodeIo(16).subDirectory(`${base}/in`, false);
+
+    expect(read(files, 'in/File')).toBe('inside');
+    expect(read(files, 'in/link')).toBe('inside');
+    expect(files.kindOf(`${base}/in/Deep`)).toBe('directory');
+    expect(files.kindOf(`${base}/in/nothing`)).toBeNull();
+
+    for (const name of ['in/toOut', 'out/file', 'in/../out/file', 'toIn/File']) {
+      expect(() => read(files, name)).toThrow(failure('EACCES'));
+    }
+  });
+
+  test('follows a link out, if asked to', () => {
+    const files = new NodeIo(16).subDirectory(`${base}/in`, true);
+
+    expect(read(files, 'in/toOut')).toBe('outside');
+    expect(() => read(files, 'out/file')).toThrow(failure('EACCES'));
+  });
+
+  test('writes, truncating only when not appending', () => {
+    const files = new NodeIo(16).subDirectory(`${base}/toIn`, false);
+    const write = (/** @type {string} */ name, append = false) => {
+      const output = files.openOutput(`${base}/${name}`, append);
+
+      output.write('+');
+      output.close();
+    };
+
+    write('toIn/File', true);
+    expect(fs.readFileSync(`${base}/in/File`, 'utf-8')).toBe('inside+');
+    write('toIn/link');
+    expect(fs.readFileSync(`${base}/in/File`, 'utf-8')).toBe('+');
+    write('toIn/new');
+    expect(fs.readFileSync(`${base}/in/new`, 'utf-8')).toBe('+');
+    expect(() => write('toIn/toOut')).toThrow(failure('EACCES'));
+    expect(() => write('toIn/Deep')).toThrow(/EISDIR/);
+    expect(fs.readFileSync(`${base}/out/file`, 'utf-8')).toBe('outside');
+  });
+
+  test('takes names within the directory as the host does', () => {
+    const files     = new NodeIo(16).subDirectory(`${base}/in`, false);
+    const isSame    = fs.existsSync(`${base}/in/FILE`);
+    const isRefused = () => read(files, 'IN/File');
+
+    // On a host which has a file by its name in another case.
+    expect(files.kindOf(`${base}/in/deep/../FILE`)).toBe(isSame ? 'file' : null);
+    expect(isRefused).toThrow(failure('EACCES'));
+  });
+
+  test('refuses what is swapped for something else before it is opened', () => {
+    const io    = new NodeIo(16);
+    const files = io.subDirectory(`${base}/in`, false);
+
+    fs.mkdirSync(`${base}/other`);
+    fs.renameSync(`${base}/in`, `${base}/was`);
+    fs.symlinkSync('out', `${base}/in`);
+    expect(() => read(files, 'in/file')).toThrow(failure('EACCES'));
+  });
+
+  test('fails for what isn\'t a directory', () => {
+    const io = new NodeIo(16);
+
+    expect(() => io.subDirectory(`${base}/no`, false)).toThrow(failure('ENOENT'));
+    expect(() => io.subDirectory(`${base}/in/File`, true))
+      .toThrow(failure('ENOTDIR'));
   });
 });
 

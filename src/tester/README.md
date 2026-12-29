@@ -389,7 +389,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   reader, and `spanText.js`, which rewrites a runtime error's message to name
   the source text its span covers, so a test can say where an error arose; and
   `ProjectModel.js`, a small model of which module an import in a project leads
-  to, for the implementation to be compared with. A helper here imports nothing of the product tree, which it cannot reach.
+  to, for the implementation to be compared with; and `MemoryTree.js`, a tree of
+  files and links in memory, which the in-process run of the conformance suite
+  uses too. A helper here imports nothing of the product tree, which it cannot
+  reach.
 
 The same test files run in both places; write them to Jest's API and stay
 within what `shim.js` supports (see its header comment).
