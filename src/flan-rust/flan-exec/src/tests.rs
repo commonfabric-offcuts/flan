@@ -2524,6 +2524,35 @@ fn string_search_and_split_code_point_semantics() {
 }
 
 #[test]
+fn string_split_takes_a_char_as_the_string_of_it() {
+    for (src, expected) in [
+        (r#"",a,,b,".split(#char(","))"#, r#"["","a","","b",""]"#),
+        (r#""ab".split(#char(","))"#, r#"["ab"]"#),
+        (r#""".split(#char(","))"#, r#"[""]"#),
+        (r#""a😀b".split(#char("😀"))"#, r#"["a","b"]"#),
+        (r#""a😀b".split(#char("\u{d83d}"))"#, r#"["a😀b"]"#),
+        (r#""a\u{d83d}b".split(#char("\u{d83d}"))"#, r#"["a","b"]"#),
+    ] {
+        let (value, _) = eval_debug(src, ParseMode::Eval);
+        assert_eq!(value.as_deref(), Some(expected), "{src}");
+    }
+
+    // The storage of a string changes with its length and with what is in it.
+    for unit in ["a,", "é,b", "😀,,", "\\u{d83d},"] {
+        for count in [1, 20, 200, 3000] {
+            let src = format!(
+                "let s = \"\"; let i = 0; while (i < {count}) {{ s = s.concat(\"{unit}\"); i += 1 }}; \
+                 const c = s[0]; => [s.split(#char(\",\")) == s.split(\",\"), \
+                 s.split(c) == s.split(c as String), s.split(c).length]"
+            );
+            let (value, _) = eval_debug(&src, ParseMode::Eval);
+            let expected = format!("[true,true,{}]", count + 1);
+            assert_eq!(value, Some(expected), "{count} of {unit}");
+        }
+    }
+}
+
+#[test]
 fn arrays_changed_at_several_places_at_once() {
     for (src, expected) in [
         // Slots with others between them, in no order, and past the end.

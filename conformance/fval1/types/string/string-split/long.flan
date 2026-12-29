@@ -1,0 +1,43 @@
+import { fval1 } from core:dataFormats
+
+---
+Joins texts, with another between each two.
+---
+fn joined(texts, between) {
+  let result = texts[0]
+  texts[1..].forEach(fn (-, text) {
+    result = result.concat(between, text)
+  })
+  return result
+}
+
+---
+Tells whether a text is split the same by a `char` as by the string of it, and
+whether what is between the pieces is all that is missing from them.
+---
+fn isSplitWell(text, separator) {
+  const pieces = text.split(separator)
+  const string = separator as String
+  return pieces == text.split(string) && joined(pieces, string) == text
+}
+
+// Texts made of many parts, which are held in one way or another by how long
+// they are, and by what is in them.
+const units      = ["a,", "é,b", "😀,,", "\u{d83d},", "\u{de00}\u{d83d}"]
+const separators = [
+  #char("a"), #char(","), #char("é"), #char("😀"), #char("\u{d83d}"),
+  #char("\u{de00}"), #char("z")
+]
+units.forEach(fn (-, unit) {
+  const results = [1, 40, 1000].map(fn (-, count) {
+    let text = "x"
+    let i    = 0
+    while (i < count) {
+      text = text.concat(unit)
+      i += 1
+    }
+    const areWell = separators.map(fn (-, c) => isSplitWell(text, c))
+    return [areWell.locate(false)?, text.split(#char(",")).length]
+  })
+  fval1.write(stdout, results, layout: @compact)
+})
