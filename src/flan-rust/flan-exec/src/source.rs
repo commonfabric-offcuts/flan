@@ -33,14 +33,6 @@ pub(crate) struct SourceStore {
 }
 
 impl SourceStore {
-    /// Creates an empty [`SourceStore`].
-    pub(crate) fn new() -> Self {
-        Self {
-            entries: HashMap::new(),
-            last_error_pins: Vec::new(),
-        }
-    }
-
     /// Releases strong pins from the previous `eval`'s error diagnostic and
     /// immediately removes any entries whose weak references became dead.
     pub(crate) fn clear_error_pins(&mut self) {

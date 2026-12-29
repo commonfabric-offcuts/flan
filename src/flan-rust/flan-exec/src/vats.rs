@@ -9,13 +9,16 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use flan_data_model::{FabricPickle, Problem, RuntimeError};
 use flan_util::FlanStringAtom;
 
+use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
 use crate::heap::{BreakerId, FuncId, GuardId, UserClassId, UserObjectId};
 use crate::runtime_value::{ClassObject, IotaObject, RawStackFrame, RuntimeValue};
+use crate::source::SourceEntry;
 use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::ModuleLibrary;
@@ -314,11 +317,56 @@ pub(crate) enum VatInitState {
         declares_main: bool,
         /// Whether the original program was a top-level (`form: @topLevel`) program.
         is_top_level: bool,
-        /// Evaluated init closure produced by running the desugared program.
-        init_fn: RuntimeValue,
+        /// What the init function is made from.
+        program: Box<UnrunProgram>,
     },
     /// Root vat or child vat whose `.init(...)` has already started/completed.
     Started,
+}
+
+/// The program of a vat which is made and not yet initialized, with what the names
+/// which it uses are bound to. It's compiled only as the vat is initialized, since
+/// compiling takes the values of what a program imports.
+pub(crate) struct UnrunProgram {
+    pub(crate) vat_prog: flan_parse::VatProgram,
+    /// The path of the program's own span, if it has one.
+    pub(crate) path: Option<String>,
+    pub(crate) imports: HashMap<FlanStringAtom, RuntimeValue>,
+    pub(crate) prelude: HashMap<FlanStringAtom, RuntimeValue>,
+    /// What the vat is granted, as its own values.
+    pub(crate) grants: HashMap<FlanStringAtom, RuntimeValue>,
+}
+
+impl UnrunProgram {
+    /// Returns every value which it has, for the collector.
+    pub(crate) fn values(&self) -> impl Iterator<Item = &RuntimeValue> {
+        let bound = [&self.imports, &self.prelude, &self.grants];
+        bound.into_iter().flat_map(HashMap::values)
+    }
+
+    /// Compiles the program, desugared, so that evaluating it gives the vat's init
+    /// function.
+    pub(crate) fn compile(&self) -> Rc<CodeUnit> {
+        let plan = IotaPlan::for_desugaring(&self.vat_prog);
+        let env = CompileEnv {
+            imports: &self.imports,
+            prelude: &self.prelude,
+            grants: &self.grants,
+            top_level: &HashMap::new(),
+            auto_last_value: false,
+            last_value: None,
+            is_repl: false,
+            top_block_depth: 0,
+            module_iota_source: None,
+            module_exports: None,
+            iota_plan: Some(&plan),
+        };
+        let source = SourceEntry {
+            path: self.path.clone(),
+            text: None,
+        };
+        compile_core_program(&self.vat_prog.program, Rc::new(source), &env)
+    }
 }
 
 /// Why a vat has ended: the problem pickle, rendered reason text, and optional
@@ -1169,18 +1217,19 @@ impl VatTable {
         }
     }
 
-    /// Iterates all pending `init_fn` closures across live vats for GC root
-    /// marking.
+    /// Iterates over what the programs of live vats which aren't initialized yet have,
+    /// for GC root marking.
     pub(crate) fn iter_init_roots(&self) -> impl Iterator<Item = &RuntimeValue> {
-        self.vats.values().filter_map(|v| {
+        let programs = self.vats.values().filter_map(|v| {
             if v.is_ended() {
                 return None;
             }
             match &v.init_state {
-                VatInitState::Pending { init_fn, .. } => Some(init_fn),
+                VatInitState::Pending { program, .. } => Some(program),
                 VatInitState::Started => None,
             }
-        })
+        });
+        programs.flat_map(|program| program.values())
     }
 
     /// Ends `id` (if present and not already ended) and releases its resources
@@ -2963,6 +3012,41 @@ while (i < 200 && go(i) == i) { i += 1 }
                 .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
                 .expect("stringify");
             assert_eq!(rendered, "200", "failed under {mode:?}");
+        }
+    }
+
+    #[test]
+    fn what_a_made_vat_has_is_kept_until_it_is_initialized() {
+        // Nothing else holds what crossed into the vat, or its arguments as its program
+        // is evaluated.
+        let src = r#"
+import { flanCode } from core:dataFormats
+const p = flanCode.parse("import { parse } from core:options\nfn main(a, :b) => [f(), a(), b(), parse.class.name]")
+const giver = vats.make(flanCode.parse("=> fn (n) => fn () => [n]")).init()
+fn pad(n) { let i = 0; while (i < n) { i = (fn (x) => x + 1)(i) } }
+fn made(n) => vats.make(p, grant: { f: giver(n) })
+let i = 0
+let bad = 0
+while (i < 10) {
+  const all = [made(i), made(i + 1)]
+  pad(50)
+  const r = all[1].init(giver(i + 2), b: giver(i + 3))
+  if (r != [[i + 1], [i + 2], [i + 3], @Function]) { bad += 1 }
+  i += 1
+}
+=> bad
+"#;
+        for mode in [TestGcMode::Normal, TestGcMode::ForceEveryAlloc] {
+            let sink = || Box::new(Vec::new());
+            let mut session =
+                crate::Session::with_streams(sink(), false, None, sink(), false, None);
+            session.set_gc_mode_for_test(mode);
+            let val = session.eval(src, None, ParseMode::Program);
+            let val = val.expect("eval").expect("non-void");
+            let text = session
+                .stringify_debug_with_state(&val, flan_fval1::Layout::Compact)
+                .expect("stringify");
+            assert_eq!(text, "0", "failed under {mode:?}");
         }
     }
 

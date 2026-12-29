@@ -7,7 +7,6 @@
 //! values or vat hierarchies never overflow a 1 MiB Rust stack.
 
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::NotInProject;
@@ -20,7 +19,6 @@ use flan_util::{FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
-use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
 use crate::heap::SessionHeap;
 use crate::methods::record_map;
 use crate::problem_err;
@@ -30,13 +28,12 @@ use crate::runtime_value::{
     RuntimeMessageObject, RuntimePickleObject, RuntimeRecordObject, RuntimeValue,
 };
 use crate::session::EvalError;
-use crate::source::SourceEntry;
 use crate::stand_ins::program_from_objects;
 use crate::system_iotas;
 use crate::system_modules::{self, ModuleLoadStep, PendingModuleEval};
 use crate::vats::{
-    ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
-    VatsHandle,
+    ForwarderHandle, IdentityKey, UnrunProgram, VatEnding, VatId, VatInitState, VatObjHandle,
+    VatTable, VatsHandle,
 };
 
 /// Temporary local crossing tables used when crossing arguments internally
@@ -852,12 +849,8 @@ impl PendingVatMake {
 pub(crate) enum VatMakeStep {
     /// Evaluate an uncached system Flan module on the active VM in `child_id`.
     EvalModule(PendingModuleEval),
-    /// Evaluate the compiled desugared vat program on the active VM in
-    /// `child_id` to produce the `init` closure.
-    EvalInit {
-        code: Rc<CodeUnit>,
-        extra_roots: Vec<RuntimeValue>,
-    },
+    /// Nothing is left but [`finish_vat_make`].
+    Ready,
 }
 
 /// Validates `vats.make(program, grant: ?)` arguments, desugars `program`,
@@ -1108,70 +1101,52 @@ pub(crate) fn advance_vat_make(
         }
     }
 
-    // 7. Cross the entire `grant` record into `child_id` in canonical key order
-    //    (even unused entries take their sequence numbers!).
-    let mut child_grants: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
-    let mut crossed_grant_roots: Vec<RuntimeValue> = Vec::new();
-    for (k, v) in &state.grant_entries {
-        let cv = cross_value(v, state.caller_vat, state.child_id, vats, None);
-        crossed_grant_roots.push(cv.clone());
-        child_grants.insert(k.clone(), cv);
-    }
-
-    // 8. Compile `vat_prog.program` with `IotaPlan::for_desugaring(&vat_prog)`
-    //    for evaluation on the active VM in `child_id`.
-    let plan = IotaPlan::for_desugaring(&state.vat_prog);
-    let empty_top = HashMap::new();
-    let compile_env = CompileEnv {
-        imports: &state.resolved_imports,
-        prelude: &state.prelude_vals,
-        grants: &child_grants,
-        top_level: &empty_top,
-        auto_last_value: false,
-        last_value: None,
-        is_repl: false,
-        top_block_depth: 0,
-        module_iota_source: None,
-        module_exports: None,
-        iota_plan: Some(&plan),
-    };
-    let prog_path = state.given_span.as_ref().and_then(|s| s.path.as_deref());
-    let source_entry = Rc::new(SourceEntry {
-        path: prog_path.map(str::to_string),
-        text: None,
-    });
-    let code = compile_core_program(&state.vat_prog.program, source_entry, &compile_env);
-
-    let mut extra_roots: Vec<RuntimeValue> = state.resolved_imports.values().cloned().collect();
-    extra_roots.extend(crossed_grant_roots);
-    extra_roots.extend(state.prelude_vals.values().cloned());
-
-    Ok(VatMakeStep::EvalInit { code, extra_roots })
+    Ok(VatMakeStep::Ready)
 }
 
-/// Completes `vats.make()` once the active VM has evaluated the desugared vat
-/// program to `init_fn`, installing `VatInitState::Pending` on `child_id` and
-/// returning the caller's `VatObjHandle`.
-pub(crate) fn finish_vat_make_init(
-    state: PendingVatMake,
-    init_fn: RuntimeValue,
-    vats: &mut VatTable,
-) -> VatObjHandle {
-    let declares_main = state.vat_prog.declares_main;
-    let is_top_level = state.vat_prog.is_top_level;
-    if let Some(child_vat) = vats.get_mut(state.child_id) {
+/// Completes `vats.make()` once everything which the program imports is there: crosses
+/// the grant into the vat, whose program is then ready for `vat.init()`, and returns the
+/// caller's `VatObjHandle`.
+pub(crate) fn finish_vat_make(state: PendingVatMake, vats: &mut VatTable) -> VatObjHandle {
+    let PendingVatMake {
+        vats_handle,
+        caller_vat,
+        child_id,
+        grant_entries,
+        vat_prog,
+        given_span,
+        prelude_vals,
+        resolved_imports,
+        ..
+    } = state;
+
+    // The whole of the grant crosses, in canonical key order: even an entry which the
+    // program doesn't use takes its sequence numbers.
+    let mut grants: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
+    for (name, value) in grant_entries {
+        let crossed = cross_value(&value, caller_vat, child_id, vats, None);
+        grants.insert(name, crossed);
+    }
+
+    if let Some(child_vat) = vats.get_mut(child_id) {
         child_vat.init_state = VatInitState::Pending {
-            declares_main,
-            is_top_level,
-            init_fn,
+            declares_main: vat_prog.declares_main,
+            is_top_level: vat_prog.is_top_level,
+            program: Box::new(UnrunProgram {
+                vat_prog,
+                path: given_span.and_then(|span| span.path),
+                imports: resolved_imports,
+                prelude: prelude_vals,
+                grants,
+            }),
         };
     }
-    state.vats_handle.push_child(state.child_id);
+    vats_handle.push_child(child_id);
     let vat_obj_iota = vats
-        .get_mut(state.caller_vat)
+        .get_mut(caller_vat)
         .expect("caller vat present")
         .alloc_iota_id();
-    VatObjHandle::new(vat_obj_iota, state.caller_vat, state.child_id)
+    VatObjHandle::new(vat_obj_iota, caller_vat, child_id)
 }
 
 enum VatImportStep {

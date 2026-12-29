@@ -22,22 +22,22 @@ use std::rc::Rc;
 
 use flan_ast::core_ast::{CoreImport, CoreProgram, is_module_scheme};
 use flan_ast::{ModuleForm, PROJECT_FILE_MODULE_NAME, Project, WHICH_PROGRAMS, reference_text_of};
+use flan_data_model::Problem;
 use flan_fval1::parse_value;
 use flan_parse::{
-    CoreCheckOptions, ParseError, ParseMode, lower_repl_program, module_from_value, parse_program,
+    CoreCheckOptions, ParseError, ParseMode, ScopeBindings, check_core_syntax,
+    core_syntax_problems, first_use_spans, lower_repl_program, module_from_value, parse_program,
 };
-use flan_util::{FlanString, FlanStringAtom, Span, visible_of_string};
+use flan_util::{FlanString, FlanStringAtom, Span, name_text_of_atom, visible_of_string};
 
-use crate::builtins::lookup_source_binding;
-use crate::compile::{CompileEnv, compile_core_program};
+use crate::builtins::{is_known_core_source, lookup_source_binding};
+use crate::problem_err;
 use crate::runtime_value::RuntimeValue;
+use crate::session::{EvalError, LoadError, OnProblem, UnboundCheck, UnboundName, attach_path};
 use crate::source::SourceEntry;
-use crate::system_modules::with_exports_record;
-use crate::vat_crossing::end_all_children_of;
-use crate::vats::VatId;
-use crate::vm::Vm;
-
-use super::{EvalError, LoadError, Session, UnboundCheck, UnboundName, attach_path};
+use crate::source_texts::SourceTexts;
+use crate::system_modules::{ModuleLibrary, with_exports_record};
+use crate::vats::{VatId, VatTable};
 
 /// Why a module's text cannot be given.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -146,35 +146,26 @@ impl From<EvalError> for Stop {
 
 /// A binding of an import from a module: the name which it binds, the module's
 /// whole name, and the name of the module's export.
-pub(super) struct ModuleBinding {
-    pub(super) name: FlanStringAtom,
-    pub(super) module: String,
-    pub(super) key: FlanStringAtom,
-}
-
-/// What a program's or a module's imports are bound to, as far as that is known
-/// before any module is evaluated.
-#[derive(Default)]
-pub(super) struct ResolvedImports {
-    /// The values of the imports from other sources than modules.
-    pub(super) values: HashMap<FlanStringAtom, RuntimeValue>,
-    /// The bindings of the imports from modules.
-    pub(super) from_modules: Vec<ModuleBinding>,
+pub(crate) struct ModuleBinding {
+    pub(crate) name: FlanStringAtom,
+    pub(crate) module: String,
+    pub(crate) key: FlanStringAtom,
 }
 
 /// A module which is loaded.
-struct LoadedModule {
-    name: String,
+pub(crate) struct LoadedModule {
+    pub(crate) name: String,
     /// The module's program, with the record of its exports as its result.
-    program: CoreProgram,
-    top_block_depth: usize,
-    source_entry: Rc<SourceEntry>,
-    imports: ResolvedImports,
+    pub(crate) program: CoreProgram,
+    pub(crate) top_block_depth: usize,
+    pub(crate) source_entry: Rc<SourceEntry>,
+    /// The bindings of its imports from other modules.
+    pub(crate) bindings: Vec<ModuleBinding>,
 }
 
 /// The modules of a program, whose loading may still be under way.
 #[derive(Default)]
-pub(super) struct ProgramModules {
+pub(crate) struct ProgramModules {
     /// The modules which are loaded, in the order in which they are evaluated, until
     /// they are.
     modules: Vec<LoadedModule>,
@@ -221,16 +212,21 @@ pub(super) struct ProgramModules {
 }
 
 impl ProgramModules {
+    /// Gives the modules, in the order in which they are to be evaluated.
+    pub(crate) fn into_modules(self) -> Vec<LoadedModule> {
+        self.modules
+    }
+
     /// Gets the path which the program's own spans have as it runs, if that
     /// isn't the one which it is given by.
-    pub(super) fn run_path(&self) -> Option<String> {
+    pub(crate) fn run_path(&self) -> Option<String> {
         self.is_project.then(|| path_of(PROJECT_FILE_MODULE_NAME))
     }
 
     /// Gets the whole name of the module which a source names, imported by what is
     /// in the directory of the given name (empty for the project's own). It is
     /// `None` for a source which is not a module's.
-    pub(super) fn module_of(&self, source: &str, directory: &str) -> Option<String> {
+    pub(crate) fn module_of(&self, source: &str, directory: &str) -> Option<String> {
         if !self.is_active {
             return None;
         }
@@ -288,7 +284,7 @@ impl ProgramModules {
 
     /// Returns whether an import is from a module whose exports aren't known, because
     /// of a problem which is noted.
-    pub(super) fn is_unusable(&self, import: &CoreImport) -> bool {
+    pub(crate) fn is_unusable(&self, import: &CoreImport) -> bool {
         self.unusable.contains(&std::ptr::from_ref(import))
     }
 
@@ -319,7 +315,7 @@ impl ProgramModules {
     }
 
     /// Returns whether a module which is read exports a name.
-    pub(super) fn has_export(&self, module: &str, key: &FlanStringAtom) -> bool {
+    pub(crate) fn has_export(&self, module: &str, key: &FlanStringAtom) -> bool {
         self.exports
             .get(module)
             .is_some_and(|exports| exports.contains(key))
@@ -389,7 +385,7 @@ fn module_source(source: &str) -> Option<(&str, &str)> {
 
 /// Gets the path which a module's spans have as the program runs, or the
 /// project file's, by its name: its whole name, with the scheme.
-fn path_of(name: &str) -> String {
+pub(crate) fn path_of(name: &str) -> String {
     format!("project:{name}")
 }
 
@@ -468,25 +464,61 @@ fn load_error(span: Option<Span>, message: String) -> EvalError {
     EvalError::Load(Box::new(LoadError { span, message }))
 }
 
-impl Session {
-    /// Loads every module of a program which a host runs from a file: finds,
-    /// parses, and checks each, evaluating nothing. The order is that of the
-    /// text, depth first. The first problem is the error, or during a check, each
-    /// one is noted, and the loading goes on past it. What can only be told of a
-    /// module which has been read is then not reported of one which could not be,
-    /// whose own problem is.
-    pub(super) fn load_program_modules(
+/// What loads the modules of a program, for a vat which it is to run in.
+pub(crate) struct ModuleLoader<'a> {
+    /// The system's modules, for what a `core:` source has.
+    pub(crate) library: &'a ModuleLibrary,
+    /// The universal prelude's names, which a module has.
+    pub(crate) prelude: &'a ScopeBindings,
+    /// The names which the program is granted, and its modules are not.
+    pub(crate) granted: &'a ScopeBindings,
+    /// Where to keep the texts, to locate errors in.
+    pub(crate) texts: &'a mut SourceTexts,
+    /// What to call with each problem, during a check.
+    pub(crate) on_problem: &'a mut Option<OnProblem>,
+}
+
+impl ModuleLoader<'_> {
+    /// Notes a problem found in loading a program: gives it back, for it to be the
+    /// error, or during a check, calls the host with it.
+    pub(crate) fn note(&mut self, error: EvalError) -> Result<(), EvalError> {
+        let Some(on_problem) = self.on_problem else {
+            return Err(error);
+        };
+        on_problem(self.texts, &error);
+        Ok(())
+    }
+
+    /// Checks the syntax of a program which is parsed, as [`check_core_syntax`]
+    /// does, noting each problem.
+    pub(crate) fn check_syntax(
+        &mut self,
+        program: &CoreProgram,
+        source: &str,
+        path: Option<&str>,
+        options: CoreCheckOptions,
+    ) -> Result<(), EvalError> {
+        if self.on_problem.is_none() {
+            check_core_syntax(program, source, path, options, &[])?;
+            return Ok(());
+        }
+        core_syntax_problems(program, source, path, options, &[])
+            .into_iter()
+            .try_for_each(|problem| self.note(problem.into()))
+    }
+
+    /// Loads every module of a program: parses and checks each, evaluating nothing.
+    /// They come from `texts`, which is `None` if the program is not a project file.
+    /// The order is that of the text, depth first. The first problem is the error, or
+    /// during a check, each one is noted, and the loading goes on past it. What can only
+    /// be told of a module which has been read is then not reported of one which could
+    /// not be, whose own problem is.
+    pub(crate) fn load(
         &mut self,
         program: &CoreProgram,
         path: Option<&str>,
+        texts: Option<&dyn ModuleTexts>,
     ) -> Result<ProgramModules, EvalError> {
-        self.module_sources.clear();
-        self.run_path = None;
-        let Some(host) = self.project_host.clone() else {
-            return Ok(ProgramModules::default());
-        };
-
-        let texts = host.modules_of(program.project.as_ref());
         let mut loaded = ProgramModules {
             is_active: true,
             is_project: texts.is_some(),
@@ -501,7 +533,7 @@ impl Session {
         };
         let mut readers = HashMap::new();
         while let Some(ModuleNeed { name, what }) = self.go_on(program, path, &mut loaded)? {
-            let texts = texts.as_ref().expect("only a project needs anything");
+            let texts = texts.expect("only a project needs anything");
             match what {
                 NeedKind::Kind => match texts.find(&name) {
                     Ok(found) => {
@@ -559,7 +591,7 @@ impl Session {
                     // doesn't run. Nothing is located by the path of a file any
                     // more.
                     for (_, module) in loaded.waiting.drain() {
-                        self.module_sources.remove(&module.path);
+                        self.texts.modules.remove(&module.path);
                     }
                     return Ok(None);
                 }
@@ -945,7 +977,7 @@ impl Session {
     /// file.
     fn note_unbound(&mut self, unbound: Vec<UnboundName>, path: &str) -> Result<(), EvalError> {
         for UnboundName { name, span, error } in unbound {
-            let error = if self.grants_scope.contains_key(&name) {
+            let error = if self.granted.contains_key(&name) {
                 load_error(
                     attach_path(span.as_ref(), Some(path)),
                     format!(
@@ -976,14 +1008,15 @@ impl Session {
             ModuleForm::FlanCode => Some(text.as_str()),
             ModuleForm::FlanAst => None,
         };
-        let source_entry = self.sources.record(Some(path), text_here, true);
-        self.module_sources
+        let source_entry = self.texts.entries.record(Some(path), text_here, true);
+        self.texts
+            .modules
             .insert(path.to_string(), Rc::clone(&source_entry));
 
         let empty = HashMap::new();
         let (program, top_block_depth, check) = match form {
             ModuleForm::FlanCode => {
-                let scope = &self.universal_prelude_scope;
+                let scope = self.prelude;
                 let surface = parse_program(&text, Some(path), ParseMode::Module, scope, &empty)?;
                 let lowered = lower_repl_program(&surface, &[]);
                 let check = UnboundCheck::of(&lowered.program, scope, &empty, &empty);
@@ -1028,124 +1061,134 @@ impl Session {
             source_entry,
             pending_guards,
         } = module;
-        let imports = self.resolve_imports(&program, Some(&path), None, directory, loaded)?;
+        let bindings =
+            self.check_imports(&program, Some(&path), directory, loaded, |_, _, _| false)?;
         for error in pending_guards {
             self.note(error.into())?;
         }
 
         with_exports_record(&mut program);
         // It's loaded, so nothing is located by the path of its file any more.
-        self.module_sources.remove(&path);
-        let source_entry = self.name_to_run(&mut program, &path_of(&name), &source_entry);
+        self.texts.modules.remove(&path);
+        let source_entry = self
+            .texts
+            .name_to_run(&mut program, &path_of(&name), &source_entry);
         loaded.modules.push(LoadedModule {
             name,
             program,
             top_block_depth,
             source_entry,
-            imports,
+            bindings,
         });
         Ok(())
     }
 
-    /// Gives a program or a module, once it's loaded, the path which its spans
-    /// have as it runs, and gets the source with that path and the same text.
-    pub(super) fn name_to_run(
+    /// Checks that there is each thing which a program imports, in order, or a module;
+    /// it is in the directory of its project whose name is `directory`. Those for which
+    /// `is_hidden` returns `true`, by the import's index, are passed over. Gives the
+    /// bindings of the imports from modules.
+    pub(crate) fn check_imports(
         &mut self,
-        program: &mut CoreProgram,
-        path: &str,
-        source: &SourceEntry,
-    ) -> Rc<SourceEntry> {
-        program.span.get_or_insert_default().path = Some(path.to_string());
-        let entry = self
-            .sources
-            .record(Some(path), source.text.as_deref(), true);
-        self.module_sources
-            .insert(path.to_string(), Rc::clone(&entry));
-        entry
-    }
+        program: &CoreProgram,
+        path: Option<&str>,
+        directory: &str,
+        modules: &ProgramModules,
+        is_hidden: impl Fn(usize, &CoreImport, &FlanStringAtom) -> bool,
+    ) -> Result<Vec<ModuleBinding>, EvalError> {
+        let mut result = Vec::new();
+        // Where each name is first used, once an error needs it.
+        let mut use_spans = None;
 
-    /// Evaluates the modules of a program, each after those which it imports from.
-    /// The record of each one's exports is then among the root vat's. The AST of each
-    /// is let go of once it's compiled.
-    pub(super) fn evaluate_program_modules(
-        &mut self,
-        loaded: ProgramModules,
-    ) -> Result<(), EvalError> {
-        let no_values = HashMap::new();
-        let no_top_level = HashMap::new();
-        for module in loaded.modules {
-            let LoadedModule {
-                name,
-                program,
-                top_block_depth,
-                source_entry,
-                imports,
-            } = module;
-            let imports = self.bound_imports(&imports);
-            let env = CompileEnv {
-                imports: &imports,
-                prelude: &self.prelude,
-                grants: &no_values,
-                top_level: &no_top_level,
-                auto_last_value: false,
-                last_value: None,
-                is_repl: false,
-                top_block_depth,
-                module_iota_source: None,
-                module_exports: None,
-                iota_plan: None,
-            };
-            let code = compile_core_program(&program, source_entry, &env);
-            drop(program);
-            let roots: Vec<RuntimeValue> = imports.into_values().collect();
-            let result = Vm::run_root(
-                code,
-                &mut self.heap,
-                &mut self.vats,
-                VatId::ROOT,
-                false,
-                &no_top_level,
-                &None,
-                &roots,
-                None,
-                self.interrupt_source.as_ref(),
-            );
-            match result {
-                Ok(run) => {
-                    let record = run.value.expect("a record of exports is never void");
-                    self.vats
-                        .get_mut(VatId::ROOT)
-                        .expect("the root vat is always there")
-                        .module_records
-                        .insert(path_of(&name), record);
+        for (imp_idx, imp) in program.imports.iter().enumerate() {
+            let imp_span = attach_path(imp.span.as_ref(), path)
+                .or_else(|| attach_path(program.span.as_ref(), path));
+            let module = imp
+                .source
+                .as_ascii()
+                .and_then(|source| modules.module_of(source, directory));
+            if module.is_some() && modules.is_unusable(imp) {
+                // What is wrong with it is noted already.
+                continue;
+            }
+            if module.is_none() && !is_known_core_source(&imp.source) {
+                let mut re = problem_err(Problem::ImportNoSource {
+                    source: imp.source.clone(),
+                    span: imp_span.clone(),
+                });
+                if let Some(sp) = imp_span {
+                    re = re.with_span(sp);
                 }
-                Err(error) => {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
-                    return Err(error);
+                self.note(EvalError::Runtime(re))?;
+                continue;
+            }
+            for b in &imp.bindings {
+                if is_hidden(imp_idx, imp, &b.name) {
+                    continue;
                 }
+                let is_there = if let Some(module) = &module {
+                    result.push(ModuleBinding {
+                        name: b.name.clone(),
+                        module: module.clone(),
+                        key: b.key.clone(),
+                    });
+                    modules.has_export(module, &b.key)
+                } else {
+                    self.library.has_core_name(&imp.source, &b.key)?
+                };
+                if is_there {
+                    continue;
+                }
+                if let Some(ref ns) = imp.namespace {
+                    let use_spans = use_spans.get_or_insert_with(|| first_use_spans(program));
+                    let ref_span =
+                        attach_path(use_spans.get(&b.name), path).or_else(|| imp_span.clone());
+                    let reference =
+                        format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
+                    let mut re = problem_err(Problem::ImportNoNamespaceName {
+                        reference: FlanStringAtom::from(reference),
+                        name: b.key.clone(),
+                        source: imp.source.clone(),
+                        span: ref_span.clone(),
+                    });
+                    if let Some(sp) = ref_span {
+                        re = re.with_span(sp);
+                    }
+                    self.note(EvalError::Runtime(re))?;
+                    continue;
+                }
+                let mut re = problem_err(Problem::ImportNoName {
+                    name: b.key.clone(),
+                    source: imp.source.clone(),
+                    span: imp_span.clone(),
+                });
+                if let Some(sp) = imp_span.clone() {
+                    re = re.with_span(sp);
+                }
+                self.note(EvalError::Runtime(re))?;
             }
         }
-        Ok(())
+        Ok(result)
     }
+}
 
-    /// Gets the values which a program's or a module's imports are bound to, once
-    /// each module that it imports from is evaluated.
-    pub(super) fn bound_imports(
-        &self,
-        imports: &ResolvedImports,
-    ) -> HashMap<FlanStringAtom, RuntimeValue> {
-        let mut result = imports.values.clone();
-        for binding in &imports.from_modules {
-            let value = self
-                .vats
-                .get(VatId::ROOT)
-                .and_then(|vat| vat.module_records.get(&path_of(&binding.module)))
-                .and_then(|record| lookup_source_binding(record, &binding.key))
-                .expect("a module's exports were checked, and none is void");
-            result.insert(binding.name.clone(), value);
-        }
-        result
-    }
+/// Gets the values which imports from modules are bound to in a vat, once each of those
+/// modules is evaluated there.
+pub(crate) fn bound_values(
+    vats: &VatTable,
+    vat_id: VatId,
+    bindings: &[ModuleBinding],
+) -> Vec<(FlanStringAtom, RuntimeValue)> {
+    let records = vats.get(vat_id).map(|vat| &vat.module_records);
+    let value_of = |binding: &ModuleBinding| {
+        records
+            .and_then(|records| records.get(&path_of(&binding.module)))
+            .and_then(|record| lookup_source_binding(record, &binding.key))
+            .expect("a module's exports were checked, and none is void")
+    };
+    let bound = bindings.iter();
+    bound
+        .map(|binding| (binding.name.clone(), value_of(binding)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -1155,10 +1198,15 @@ mod tests {
     use std::rc::Rc;
 
     use flan_ast::{ModuleForm, Project};
+    use flan_parse::{lower_repl_program, parse_program, prelude_scope_bindings};
     use flan_util::FlanString;
 
-    use super::{FindError, ModuleFound, ModuleText, ModuleTextError, ModuleTexts, ProjectHost};
+    use super::{
+        FindError, ModuleFound, ModuleLoader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+    };
     use crate::session::Session;
+    use crate::source_texts::SourceTexts;
+    use crate::system_modules::ModuleLibrary;
 
     /// Texts of modules, by name, which are not in files. A name which others
     /// begin with is a directory's. The names which were asked for are noted, and
@@ -1487,6 +1535,52 @@ mod tests {
         let reports = reports.borrow().clone();
         assert_eq!(count, reports.len());
         reports
+    }
+
+    #[test]
+    fn loads_modules_with_no_session() {
+        let library = ModuleLibrary::embedded();
+        let prelude = prelude_scope_bindings(&[]);
+        let empty = HashMap::new();
+        let program = |text: &str| {
+            let mode = flan_parse::ParseMode::Program;
+            let parsed = parse_program(text, Some("p"), mode, &prelude, &empty).expect("parses");
+            lower_repl_program(&parsed, &[]).program
+        };
+        let load = |text: &str| {
+            let modules = [
+                (
+                    "a",
+                    "import { x } from this:b\nimport { parse } from core:options\nexport const y = [x, parse]",
+                ),
+                ("b", "import { nope } from core:tty\nexport const x = nope"),
+                (
+                    "c",
+                    "import { defaultPalettes, modeOf } from core:tty\nexport const z = [defaultPalettes, modeOf]",
+                ),
+            ];
+            let modules = modules.map(|(name, text)| (name.to_string(), text.to_string()));
+            let texts = Texts(HashMap::from(modules), Rc::default());
+            let mut loader = ModuleLoader {
+                library: &library,
+                prelude: &prelude,
+                granted: &empty,
+                texts: &mut SourceTexts::default(),
+                on_problem: &mut None,
+            };
+            let loaded = loader.load(&program(text), Some("p"), Some(&texts));
+            loaded.map(|loaded| {
+                let modules = loaded.into_modules().into_iter();
+                modules.map(|module| module.name).collect::<Vec<String>>()
+            })
+        };
+        let names = load("import { z } from module:c\nz").expect("nothing is wrong");
+        assert_eq!(names, ["c"]);
+        let error = load("import { y } from module:a\ny").expect_err("a name isn't there");
+        assert_eq!(
+            error.format_with_source(None, None),
+            "(b)@0+29: Cannot import `nope` from `core:tty`: it has no `nope`."
+        );
     }
 
     #[test]

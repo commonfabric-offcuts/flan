@@ -1,7 +1,5 @@
 //! Persistent Flan evaluation [`Session`], [`HostGrants`], and [`EvalError`].
 
-mod program_modules;
-
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -11,25 +9,23 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use flan_ast::core_ast::{AstError, CoreProgram, core_program_to_value};
+use flan_ast::core_ast::{AstError, CoreImport, CoreProgram, core_program_to_value};
 use flan_ast::{ImportDecl, NotInProject};
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, COMMAND_LINE_PRELUDE_NAMESPACES, CoreCheckOptions,
-    ParseError, ParseMode, ScopeBindings, check_core_syntax, check_no_project,
-    command_line_prelude_imports, core_binding_problems, core_syntax_problems, declares_main,
-    first_use_spans, lower_program, lower_repl_program, parse_program, program_from_value,
-    program_from_value_at, reference_text_of,
+    ParseError, ParseMode, ScopeBindings, check_no_project, command_line_prelude_imports,
+    core_binding_problems, declares_main, lower_program, lower_repl_program, parse_program,
+    program_from_value, program_from_value_at,
 };
-use flan_util::{
-    FlanStringAtom, SOURCE_STDIN, Span, format_span_location, name_text_of_atom, visible_of,
-};
+use flan_util::{FlanStringAtom, SOURCE_STDIN, Span, format_span_location, visible_of};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
 use crate::heap::{CheckpointLog, SessionHeap};
 use crate::problem_err;
+use crate::program_modules::{ModuleLoader, ProgramModules, ProjectHost, bound_values, path_of};
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
@@ -38,7 +34,8 @@ use crate::runtime_value::{
     TerminalHandle, project_problem_pickle, stringify_runtime_debug,
     write_runtime_value_with_indent_step_and_state,
 };
-use crate::source::{SourceEntry, SourceStore};
+use crate::source::SourceEntry;
+use crate::source_texts::SourceTexts;
 use crate::streams::{ByteSource, FileOpener, FileSystemHandle, InputStreamHandle};
 #[cfg(test)]
 use crate::streams::{EmptyByteSource, NoFileOpener};
@@ -46,15 +43,10 @@ use crate::system_iotas;
 use crate::system_modules;
 use crate::vat_crossing::{
     VatMakeStep, advance_vat_make, begin_vat_make, end_all_children_of, end_vat_tree,
-    finish_vat_make_init,
+    finish_vat_make,
 };
 use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
-
-pub use program_modules::{
-    FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
-};
-use program_modules::{ModuleBinding, ProgramModules, ResolvedImports};
 
 /// Command-line prelude namespace names (`CommandLinePrelude.NAMESPACES`).
 const CLI_PRELUDE_NAMESPACES: &[&str] = &["base", "dataFormats", "errors", "implementation", "tty"];
@@ -303,46 +295,40 @@ pub struct Session {
     last_value: Option<RuntimeValue>,
     vats: VatTable,
     heap: SessionHeap,
-    sources: SourceStore,
+    texts: SourceTexts,
     interrupt_source: Option<InterruptSource>,
     /// What makes the project of a program from a file, if the host runs one.
     project_host: Option<Rc<dyn ProjectHost>>,
-    /// The sources of the program's modules, and of a project's program as it
-    /// runs, by path, kept to locate errors in.
-    module_sources: HashMap<String, Rc<SourceEntry>>,
-    /// The path which the spans of a project's program have as it runs, once
-    /// it's loaded. The one which the host has for it is that of its file.
-    run_path: Option<String>,
     /// What to call with each problem found in loading a program, during a
     /// [`Self::check`].
     on_problem: Option<OnProblem>,
 }
 
 /// What a host gives [`Session::check`] to call with each problem found. It takes
-/// the session too, by which to format the problem.
-pub type OnProblem = Box<dyn FnMut(&Session, &EvalError)>;
+/// the texts too, by which to format the problem.
+pub type OnProblem = Box<dyn FnMut(&SourceTexts, &EvalError)>;
 
 /// A name which a program uses and nothing binds.
-struct UnboundName {
-    name: FlanStringAtom,
-    span: Option<Span>,
-    error: ParseError,
+pub(crate) struct UnboundName {
+    pub(crate) name: FlanStringAtom,
+    pub(crate) span: Option<Span>,
+    pub(crate) error: ParseError,
 }
 
 /// What is wrong with the references of a program which is parsed, apart from
 /// what it imports.
 #[derive(Default)]
-struct UnboundCheck {
+pub(crate) struct UnboundCheck {
     /// The names which nothing binds.
-    unbound: Vec<UnboundName>,
+    pub(crate) unbound: Vec<UnboundName>,
     /// The errors of the guards which are `let` variables. They come after any
     /// error of an import.
-    mutable_guards: Vec<ParseError>,
+    pub(crate) mutable_guards: Vec<ParseError>,
 }
 
 impl UnboundCheck {
     /// Checks a program, as [`core_binding_problems`] does.
-    fn of(
+    pub(crate) fn of(
         program: &CoreProgram,
         prelude: &ScopeBindings,
         grants: &ScopeBindings,
@@ -383,7 +369,7 @@ impl UnboundCheck {
 }
 
 /// Fills in the path of a span which states anything but has none.
-fn attach_path(span: Option<&Span>, path: Option<&str>) -> Option<Span> {
+pub(crate) fn attach_path(span: Option<&Span>, path: Option<&str>) -> Option<Span> {
     let s = span.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
     Some(Span {
         path: s.path.clone().or_else(|| path.map(str::to_string)),
@@ -551,11 +537,9 @@ impl Session {
             last_value: None,
             vats,
             heap,
-            sources: SourceStore::new(),
+            texts: SourceTexts::default(),
             interrupt_source: None,
             project_host: None,
-            module_sources: HashMap::new(),
-            run_path: None,
             on_problem: None,
         }
     }
@@ -710,19 +694,19 @@ impl Session {
     /// Returns the number of retained named session source entries.
     #[cfg(test)]
     pub(crate) fn retained_source_count(&self) -> usize {
-        self.sources.retained_count()
+        self.texts.entries.retained_count()
     }
 
     /// Returns the total number of entries (live or dead) in the source map.
     #[cfg(test)]
     pub(crate) fn source_map_len(&self) -> usize {
-        self.sources.map_len()
+        self.texts.entries.map_len()
     }
 
     /// Returns `true` if a live source entry is still retained for `path`.
     #[cfg(test)]
     pub(crate) fn has_retained_source(&self, path: &str) -> bool {
-        self.sources.get(path).is_some()
+        self.texts.entries.get(path).is_some()
     }
 
     /// Returns the number of `RuntimeValue` trace steps taken by the most
@@ -854,24 +838,7 @@ impl Session {
                         pending_make.child_id,
                     )?;
                 }
-                VatMakeStep::EvalInit { code, extra_roots } => {
-                    let run_res = Vm::run_root(
-                        code,
-                        &mut self.heap,
-                        &mut self.vats,
-                        pending_make.child_id,
-                        false,
-                        &self.top_level,
-                        &self.last_value,
-                        &extra_roots,
-                        None,
-                        self.interrupt_source.as_ref(),
-                    )?;
-                    let init_fn = run_res
-                        .value
-                        .expect("desugared VatProgram always evaluates to init Function");
-                    break finish_vat_make_init(pending_make, init_fn, &mut self.vats);
-                }
+                VatMakeStep::Ready => break finish_vat_make(pending_make, &mut self.vats),
             }
         };
         let sys_vat_id = sys_vat_obj.target_vat();
@@ -1062,68 +1029,30 @@ impl Session {
         )
     }
 
-    /// Formats a [`RuntimeError`] using recorded source text when its span
-    /// points to an earlier REPL entry (e.g. `entry1:1:13-17` while evaluating
-    /// `entry2`), or else `current_text`, which is that of the source whose path
-    /// is `source_path`. One whose span has no path is in neither.
+    /// Formats a [`RuntimeError`], as [`SourceTexts::format_runtime_error`] does.
     pub fn format_runtime_error(
         &self,
         err: &RuntimeError,
         current_text: Option<&str>,
         source_path: Option<&str>,
     ) -> String {
-        let source_path = self.run_path.as_deref().or(source_path);
-        if let Some(span_path) = err.span().and_then(|s| s.path.as_deref()) {
-            if Some(span_path) == source_path && current_text.is_some() {
-                return flan_fval1::format_runtime_error(err, current_text, source_path);
-            }
-            if let Some(entry) = self.sources.get(span_path) {
-                return flan_fval1::format_runtime_error(
-                    err,
-                    entry.text.as_deref(),
-                    Some(span_path),
-                );
-            }
-            return flan_fval1::format_runtime_error(err, None, Some(span_path));
-        }
-        flan_fval1::format_runtime_error(err, current_text, source_path)
+        self.texts
+            .format_runtime_error(err, current_text, source_path)
     }
 
-    /// Formats an [`EvalError`], resolving runtime error spans inside functions
-    /// defined by earlier REPL entries against this session's source store.
+    /// Gets the texts to locate errors in.
+    pub fn texts(&self) -> &SourceTexts {
+        &self.texts
+    }
+
+    /// Formats an [`EvalError`], as [`SourceTexts::format_error`] does.
     pub fn format_error(
         &self,
         err: &EvalError,
         current_text: Option<&str>,
         source_path: Option<&str>,
     ) -> String {
-        let source_path = self.run_path.as_deref().or(source_path);
-        match err {
-            EvalError::Runtime(re) | EvalError::Parse(ParseError::Runtime(re)) => {
-                self.format_runtime_error(re, current_text, source_path)
-            }
-            EvalError::Thrown(e) => {
-                if let Some(span_path) = e.first_span().and_then(|s| s.path) {
-                    if Some(span_path.as_str()) == source_path && current_text.is_some() {
-                        return e.format_uncaught(current_text, source_path);
-                    }
-                    if let Some(entry) = self.sources.get(&span_path) {
-                        return e.format_uncaught(entry.text.as_deref(), Some(&span_path));
-                    }
-                    return e.format_uncaught(None, Some(&span_path));
-                }
-                e.format_uncaught(current_text, source_path)
-            }
-            EvalError::Load(load) if load.span.is_some() => {
-                // It may be located in a module.
-                let path = load.span.as_ref().and_then(|span| span.path.as_deref());
-                match path.and_then(|path| self.sources.get(path)) {
-                    Some(entry) => err.format_with_source(entry.text.as_deref(), None),
-                    None => err.format_with_source(current_text, source_path),
-                }
-            }
-            other => other.format_with_source(current_text, source_path),
-        }
+        self.texts.format_error(err, current_text, source_path)
     }
 
     /// Loads a program, with all of its modules, and evaluates none of it. Calls
@@ -1139,9 +1068,9 @@ impl Session {
     ) -> usize {
         let count = Rc::new(Cell::new(0));
         let counted = Rc::clone(&count);
-        self.on_problem = Some(Box::new(move |session, error| {
+        self.on_problem = Some(Box::new(move |texts, error| {
             counted.set(counted.get() + 1);
-            on_problem(session, error);
+            on_problem(texts, error);
         }));
         let result = self.eval(source, path, mode);
         if let Err(error) = result {
@@ -1155,30 +1084,18 @@ impl Session {
     /// Notes a problem found in loading a program: gives it back, for it to be the
     /// error, or during a check, calls the host with it.
     fn note(&mut self, error: EvalError) -> Result<(), EvalError> {
-        let Some(mut on_problem) = self.on_problem.take() else {
-            return Err(error);
-        };
-        on_problem(self, &error);
-        self.on_problem = Some(on_problem);
-        Ok(())
+        self.loader().note(error)
     }
 
-    /// Checks the syntax of a program which is parsed, as [`check_core_syntax`]
-    /// does, noting each problem.
-    fn check_syntax(
-        &mut self,
-        program: &CoreProgram,
-        source: &str,
-        path: Option<&str>,
-        options: CoreCheckOptions,
-    ) -> Result<(), EvalError> {
-        if self.on_problem.is_none() {
-            check_core_syntax(program, source, path, options, &[])?;
-            return Ok(());
+    /// Gets what loads the modules of a program which runs in the session's own vat.
+    fn loader(&mut self) -> ModuleLoader<'_> {
+        ModuleLoader {
+            library: self.vats.module_library(),
+            prelude: &self.universal_prelude_scope,
+            granted: &self.grants_scope,
+            texts: &mut self.texts,
+            on_problem: &mut self.on_problem,
         }
-        core_syntax_problems(program, source, path, options, &[])
-            .into_iter()
-            .try_for_each(|problem| self.note(problem.into()))
     }
 
     /// Parses, statically checks, compiles, and evaluates `source` in `mode`,
@@ -1341,7 +1258,8 @@ impl Session {
             &grants_with_auto,
             top_scope,
         );
-        self.check_syntax(&lowered.program, source, path, check_opts)?;
+        self.loader()
+            .check_syntax(&lowered.program, source, path, check_opts)?;
         for unbound in check.unbound {
             self.note(unbound.error.into())?;
         }
@@ -1357,101 +1275,106 @@ impl Session {
         )
     }
 
-    /// Finds what a program's imports are bound to, in order, or a module's; it is
-    /// in the directory of its project whose name is `directory`. Those of a REPL
-    /// entry, whose own imports start at `repl_import_start`, leave out what an
-    /// earlier entry hides.
-    fn resolve_imports(
+    /// Loads every module of a program which a host runs from a file, as
+    /// [`ModuleLoader`] does, from where the host says they are.
+    fn load_program_modules(
         &mut self,
         program: &CoreProgram,
         path: Option<&str>,
-        repl_import_start: Option<usize>,
-        directory: &str,
-        modules: &ProgramModules,
-    ) -> Result<ResolvedImports, EvalError> {
-        let mut result = ResolvedImports::default();
-        // Where each name is first used, once an error needs it.
-        let mut use_spans = None;
+    ) -> Result<ProgramModules, EvalError> {
+        self.texts.modules.clear();
+        self.texts.run_path = None;
+        let Some(host) = self.project_host.clone() else {
+            return Ok(ProgramModules::default());
+        };
+        let texts = host.modules_of(program.project.as_ref());
+        self.loader().load(program, path, texts.as_deref())
+    }
 
-        for (imp_idx, imp) in program.imports.iter().enumerate() {
-            let imp_span = attach_path(imp.span.as_ref(), path)
-                .or_else(|| attach_path(program.span.as_ref(), path));
-            let module = imp
-                .source
-                .as_ascii()
-                .and_then(|source| modules.module_of(source, directory));
-            if module.is_some() && modules.is_unusable(imp) {
-                // What is wrong with it is noted already.
-                continue;
-            }
-            if module.is_none() && !is_known_core_source(&imp.source) {
-                let mut re = problem_err(Problem::ImportNoSource {
-                    source: imp.source.clone(),
-                    span: imp_span.clone(),
-                });
-                if let Some(sp) = imp_span {
-                    re = re.with_span(sp);
+    /// Evaluates the modules of a program, each after those which it imports from.
+    /// The record of each one's exports is then among the root vat's. The AST of each
+    /// is let go of once it's compiled.
+    fn evaluate_program_modules(&mut self, loaded: ProgramModules) -> Result<(), EvalError> {
+        let no_values = HashMap::new();
+        let no_top_level = HashMap::new();
+        for module in loaded.into_modules() {
+            let mut imports = self.core_values(&module.program, None)?;
+            imports.extend(bound_values(&self.vats, VatId::ROOT, &module.bindings));
+            let env = CompileEnv {
+                imports: &imports,
+                prelude: &self.prelude,
+                grants: &no_values,
+                top_level: &no_top_level,
+                auto_last_value: false,
+                last_value: None,
+                is_repl: false,
+                top_block_depth: module.top_block_depth,
+                module_iota_source: None,
+                module_exports: None,
+                iota_plan: None,
+            };
+            let code = compile_core_program(&module.program, module.source_entry, &env);
+            drop(module.program);
+            let roots: Vec<RuntimeValue> = imports.into_values().collect();
+            let result = Vm::run_root(
+                code,
+                &mut self.heap,
+                &mut self.vats,
+                VatId::ROOT,
+                false,
+                &no_top_level,
+                &None,
+                &roots,
+                None,
+                self.interrupt_source.as_ref(),
+            );
+            match result {
+                Ok(run) => {
+                    let record = run.value.expect("a record of exports is never void");
+                    self.vats
+                        .get_mut(VatId::ROOT)
+                        .expect("the root vat is always there")
+                        .module_records
+                        .insert(path_of(&module.name), record);
                 }
-                self.note(EvalError::Runtime(re))?;
-                continue;
-            }
-            for b in &imp.bindings {
-                // Skip synthesized universal prelude imports when a prior REPL
-                // entry shadowed that name at top level.
-                if repl_import_start.is_some_and(|start| imp_idx < start)
-                    && imp.namespace.is_none()
-                    && self.top_level.contains_key(&b.name)
-                {
-                    continue;
+                Err(error) => {
+                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    return Err(error);
                 }
-                let is_there = if let Some(module) = &module {
-                    result.from_modules.push(ModuleBinding {
-                        name: b.name.clone(),
-                        module: module.clone(),
-                        key: b.key.clone(),
-                    });
-                    modules.has_export(module, &b.key)
-                } else if let Some(value) =
-                    self.resolve_core_binding_in_session(&imp.source, &b.key)?
-                {
-                    result.values.insert(b.name.clone(), value);
-                    true
-                } else {
-                    false
-                };
-                if is_there {
-                    continue;
-                }
-                if let Some(ref ns) = imp.namespace {
-                    let use_spans = use_spans.get_or_insert_with(|| first_use_spans(program));
-                    let ref_span =
-                        attach_path(use_spans.get(&b.name), path).or_else(|| imp_span.clone());
-                    let reference =
-                        format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
-                    let mut re = problem_err(Problem::ImportNoNamespaceName {
-                        reference: FlanStringAtom::from(reference),
-                        name: b.key.clone(),
-                        source: imp.source.clone(),
-                        span: ref_span.clone(),
-                    });
-                    if let Some(sp) = ref_span {
-                        re = re.with_span(sp);
-                    }
-                    self.note(EvalError::Runtime(re))?;
-                    continue;
-                }
-                let mut re = problem_err(Problem::ImportNoName {
-                    name: b.key.clone(),
-                    source: imp.source.clone(),
-                    span: imp_span.clone(),
-                });
-                if let Some(sp) = imp_span.clone() {
-                    re = re.with_span(sp);
-                }
-                self.note(EvalError::Runtime(re))?;
             }
         }
+        Ok(())
+    }
 
+    /// Gets the values which a program's imports are bound to, or a module's, but for
+    /// those from a program's own modules, once it's been checked that each is there.
+    /// Those of a REPL entry, whose own imports start at `repl_import_start`, leave out
+    /// what an earlier entry hides.
+    fn core_values(
+        &mut self,
+        program: &CoreProgram,
+        repl_import_start: Option<usize>,
+    ) -> Result<HashMap<FlanStringAtom, RuntimeValue>, EvalError> {
+        let mut result = HashMap::new();
+        for (index, import) in program.imports.iter().enumerate() {
+            if !is_known_core_source(&import.source) {
+                continue;
+            }
+            for binding in &import.bindings {
+                if is_hidden(
+                    &self.top_level,
+                    repl_import_start,
+                    index,
+                    import,
+                    &binding.name,
+                ) {
+                    continue;
+                }
+                let value = self.resolve_core_binding_in_session(&import.source, &binding.key)?;
+                let value = value.expect("it was checked that it's there");
+                result.insert(binding.name.clone(), value);
+            }
+        }
         Ok(result)
     }
 
@@ -1469,7 +1392,7 @@ impl Session {
         written_import_start: usize,
         pending_guards: Vec<ParseError>,
     ) -> Result<Option<RuntimeValue>, EvalError> {
-        self.sources.clear_error_pins();
+        self.texts.entries.clear_error_pins();
 
         let span_path = program.span.as_ref().and_then(|s| s.path.clone());
         let effective_path = path.or(span_path.as_deref());
@@ -1479,12 +1402,21 @@ impl Session {
         } else {
             self.load_program_modules(program, effective_path)?
         };
-        let imports = self.resolve_imports(
+        let repl_import_start = is_repl.then_some(written_import_start);
+        let top_level = &self.top_level;
+        let loader = ModuleLoader {
+            library: self.vats.module_library(),
+            prelude: &self.universal_prelude_scope,
+            granted: &self.grants_scope,
+            texts: &mut self.texts,
+            on_problem: &mut self.on_problem,
+        };
+        let bindings = { loader }.check_imports(
             program,
             effective_path,
-            is_repl.then_some(written_import_start),
             "",
             &modules,
+            |index, import, name| is_hidden(top_level, repl_import_start, index, import, name),
         )?;
         for error in pending_guards {
             self.note(error.into())?;
@@ -1495,13 +1427,14 @@ impl Session {
 
         // Everything has been found and checked, so evaluation may begin.
         // Nothing has the path of the project file from here on.
-        self.run_path = modules.run_path();
+        self.texts.run_path = modules.run_path();
         self.evaluate_program_modules(modules)?;
-        let resolved_imports = self.bound_imports(&imports);
+        let mut resolved_imports = self.core_values(program, repl_import_start)?;
+        resolved_imports.extend(bound_values(&self.vats, VatId::ROOT, &bindings));
 
-        let mut source_entry = self.sources.record(effective_path, source, is_repl);
-        if let Some(run_path) = self.run_path.clone() {
-            source_entry = self.name_to_run(program, &run_path, &source_entry);
+        let mut source_entry = self.texts.entries.record(effective_path, source, is_repl);
+        if let Some(run_path) = self.texts.run_path.clone() {
+            source_entry = self.texts.name_to_run(program, &run_path, &source_entry);
         }
         let compile_env = CompileEnv {
             imports: &resolved_imports,
@@ -1622,10 +1555,10 @@ impl Session {
                     self.collect_session_roots(root_res.value.as_ref());
                 } else {
                     if self.heap.gc_count() != gc_before {
-                        self.sources.prune();
+                        self.texts.entries.prune();
                     }
                     if let Some(p) = path {
-                        self.sources.prune_if_dead(p);
+                        self.texts.entries.prune_if_dead(p);
                     }
                 }
                 Ok(root_res.value)
@@ -1634,7 +1567,7 @@ impl Session {
                 if let EvalError::Runtime(ref re) = err
                     && let Some(sp_path) = re.span().and_then(|s| s.path.as_deref())
                 {
-                    self.sources.pin_for_error(sp_path);
+                    self.texts.entries.pin_for_error(sp_path);
                 }
                 if !is_repl || matches!(err, EvalError::Exit(_)) {
                     end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
@@ -1656,10 +1589,10 @@ impl Session {
                     self.collect_session_roots(None);
                 } else {
                     if self.heap.gc_count() != gc_before {
-                        self.sources.prune();
+                        self.texts.entries.prune();
                     }
                     if let Some(p) = path {
-                        self.sources.prune_if_dead(p);
+                        self.texts.entries.prune_if_dead(p);
                     }
                 }
                 Err(err)
@@ -1687,8 +1620,22 @@ impl Session {
                     marker.mark_value(v);
                 }
             });
-        self.sources.prune();
+        self.texts.entries.prune();
     }
+}
+
+/// Returns whether an import of a REPL entry, whose own imports start at
+/// `own_start`, is a prelude's of a name which an earlier entry has declared.
+fn is_hidden(
+    top_level: &HashMap<FlanStringAtom, TopLevelEntry>,
+    own_start: Option<usize>,
+    index: usize,
+    import: &CoreImport,
+    name: &FlanStringAtom,
+) -> bool {
+    own_start.is_some_and(|start| index < start)
+        && import.namespace.is_none()
+        && top_level.contains_key(name)
 }
 
 impl Drop for Session {

@@ -21,18 +21,18 @@ import { Vat } from '#x/Vat';
  * The host's facility for making vats (see `FabricVats` and the manual's
  * page on `vats`), as a host grants it with `StandardImports.of({ vats })`.
  * A vat made here is a new `Vat`, its program desugared (see `VatMains`) and
- * prepared in it, the program's free names bound to the vat's grant, and the
- * desugaring's body evaluated once, which gives its init function and runs
- * none of the program.
+ * prepared in it, the program's free names bound to the vat's grant. Nothing is
+ * evaluated until its initialization.
  *
  * * The grant crosses into the new vat as values cross between vats (see
  *   `VatSides`): data as it is, a built-in capability (a stream, the
  *   terminal, `fileSystem`, `vats`) made again in the new vat, and any
  *   other object as a forwarder. All of it does, what the program does not
  *   use included.
- * * Its initialization calls the init function with the arguments it is
- *   given, which cross into the vat the same way, and gives the vat's face,
- *   which crosses back so. (For a top-level program they are how its results
+ * * Its initialization evaluates the desugaring's body once, which gives its
+ *   init function. It then calls that with the arguments it is given, which
+ *   cross into the vat the same way, and gives the vat's face, which crosses
+ *   back so. (For a top-level program they are how its results
  *   are written, which it cannot reach.)
  * * The arguments and the result of a call through a forwarder cross the
  *   same way.
@@ -130,10 +130,11 @@ export class VatMaker {
 
     const crossed = /** @type {FabricRecord} */ (VatSides.cross(
       granted, makerSide, VatSides.of(iotas)));
-    const init    = /** @type {FabricFunction} */ (
-      prepared.evaluateElseNull(vat.environmentFor(given, crossed)));
+    const env     = vat.environmentFor(given, crossed);
+    const initOf  = () =>
+      /** @type {FabricFunction} */ (prepared.evaluateElseNull(env));
 
-    return new VatHandle(vat, given, init, iotaFactory);
+    return new VatHandle(vat, given, initOf, iotaFactory);
   }
 
   //

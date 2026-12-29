@@ -53,10 +53,10 @@ export class VatHandle {
   #program;
 
   /**
-   * @type {?FabricFunction} Its init function, which its initialization
-   * calls, or `null` once called (or once ended).
+   * @type {?(() => FabricFunction)} Function which makes its init function,
+   * which its initialization calls; or `null` once called (or once ended).
    */
-  #init;
+  #initOf;
 
   /**
    * @type {?FabricVats} The vat's own `vats`, which lists the vats it made
@@ -99,17 +99,17 @@ export class VatHandle {
    *
    * @param {Vat} vat The vat.
    * @param {Program} program The program it was made of, as given.
-   * @param {FabricFunction} init Its init function, which gives its run
-   *   function.
+   * @param {() => FabricFunction} initOf Function which makes its init
+   *   function, called once, as it is initialized.
    * @param {IotaFactory} callerIotas The factory of the making vat's
    *   identities.
    */
-  constructor(vat, program, init, callerIotas) {
+  constructor(vat, program, initOf, callerIotas) {
     const vats = vat.capabilityElseNull(FabricVats.NAME);
 
     this.#vat         = vat;
     this.#program     = program;
-    this.#init        = init;
+    this.#initOf      = initOf;
     this.#vats        = (vats instanceof FabricVats) ? vats : null;
     this.#callerIotas = callerIotas;
     this.#side        = VatSides.of(
@@ -125,7 +125,7 @@ export class VatHandle {
 
   /** @returns {boolean} Whether the vat has been initialized. */
   get initialized() {
-    return (this.#init === null) && (this.#ending === null);
+    return (this.#initOf === null) && (this.#ending === null);
   }
 
   /**
@@ -297,11 +297,11 @@ export class VatHandle {
       throw this.#endedError();
     } else if (this.#side.isBlocked) {
       throw this.#side.blockedError();
-    } else if (this.#init === null) {
+    } else if (this.#initOf === null) {
       throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
     }
 
-    const init    = this.#init;
+    const initOf  = this.#initOf;
     const program = /** @type {Program} */ (this.#program);
 
     try {
@@ -311,7 +311,7 @@ export class VatHandle {
         throw argError;
       }
 
-      return this.#invoke(init, args, keywords, callerIotas,
+      return this.#invoke(initOf, args, keywords, callerIotas,
         VatMains.isTopLevel(program));
     } catch (e) {
       // A vat whose initialization did not finish can't run:
@@ -346,7 +346,8 @@ export class VatHandle {
    * Calls the vat's init function, the arguments crossing into the vat, and
    * the result out of it, as values cross between vats.
    *
-   * @param {FabricFunction} init The init function.
+   * @param {() => FabricFunction} initOf Function which makes the init
+   *   function.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
@@ -356,7 +357,7 @@ export class VatHandle {
    *   in the vat, and no program there can reach them.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(init, args, keywords, callerIotas, isInternal) {
+  #invoke(initOf, args, keywords, callerIotas, isInternal) {
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
     const crossed    = () => VatSides.crossArgs(
@@ -382,13 +383,13 @@ export class VatHandle {
 
     // Only now has its initialization begun: a `Ctrl-C` while the arguments
     // crossed leaves it still to be done.
-    this.#init    = null;
+    this.#initOf  = null;
     this.#program = null;
 
     let result;
 
     try {
-      result = init.call(inArgs, inKeywords);
+      result = initOf().call(inArgs, inKeywords);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
@@ -461,7 +462,7 @@ export class VatHandle {
     this.#vat      = null;
     this.#program  = null;
     this.#side.vat = null;
-    this.#init     = null;
+    this.#initOf   = null;
 
     const listeners = this.#endListeners;
 

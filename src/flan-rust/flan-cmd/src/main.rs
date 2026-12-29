@@ -23,7 +23,7 @@ use std::time::Instant;
 use flan::ast::NotInProject;
 use flan::ast::core_ast::core_program_to_value;
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::{InterruptSource, StreamWriteError, is_fval1_ast_source};
+use flan::exec::{InterruptSource, SourceTexts, StreamWriteError, is_fval1_ast_source};
 use flan::fval1::{
     FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
 };
@@ -633,7 +633,7 @@ fn run_batch(
         Err(EvalError::ReaderGone) => RunStatus::ReaderGone,
         Err(EvalError::Exit(code)) => RunStatus::Exit(code),
         Err(e) => {
-            let msg = message_of(session, &e, err_source, source_path);
+            let msg = message_of(session.texts(), &e, err_source, source_path);
             write_batch_error(streams, &msg)
         }
     };
@@ -653,12 +653,12 @@ fn error_source_of(text: &str, mode: ParseMode) -> Option<&str> {
 
 /// Gets the message line for an error of a program, whose text is `source`.
 fn message_of(
-    session: &Session,
+    texts: &SourceTexts,
     error: &EvalError,
     source: Option<&str>,
     source_path: &str,
 ) -> String {
-    let formatted = session.format_error(error, source, Some(source_path));
+    let formatted = texts.format_error(error, source, Some(source_path));
     if matches!(
         error,
         EvalError::Parse(ParseError::Runtime(re))
@@ -689,8 +689,8 @@ fn run_check(
         text,
         Some(source_path),
         mode,
-        Box::new(move |session, error| {
-            let message = message_of(session, error, source.as_deref(), &path);
+        Box::new(move |texts, error| {
+            let message = message_of(texts, error, source.as_deref(), &path);
             if seen.insert(message.clone()) {
                 noted.borrow_mut().push(message);
             }
