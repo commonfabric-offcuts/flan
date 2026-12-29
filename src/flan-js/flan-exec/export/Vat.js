@@ -72,6 +72,9 @@ export class Vat {
   /** @type {ImportSources} This vat's own import resolution. */
   #importSources;
 
+  /** @type {FlanModules} This vat's own of the sources written in Flan. */
+  #modules;
+
   /**
    * Constructs an instance, with nothing yet made in it but what it adds to
    * its host's import resolution.
@@ -137,6 +140,7 @@ export class Vat {
     this.#importSources = imports.isSystem
       ? withModules.withSysModules(modules.setOf('sys'))
       : withModules;
+    this.#modules       = modules;
 
     // Register this vat with cross-vat crossing.
     VatSides.of(this.#iotaFactory).vat = this;
@@ -314,6 +318,19 @@ export class Vat {
   prepareTopLevelProgram(program) {
     return FlanRuntime.prepareTopLevelProgram(
       program, this.#prepareOptions());
+  }
+
+  /**
+   * Gets the record of what one of the implementation's internal modules
+   * exports, evaluated in this vat, for a built-in which is partly written in
+   * Flan. No program of this vat can import it, but for one of system Flan.
+   *
+   * @param {string} name The module's name, of a `sys:` source.
+   * @returns {FabricRecord} The record.
+   */
+  systemModule(name) {
+    return /** @type {FabricRecord} */ (
+      this.#modules.setOf('sys').recordElseNull(name, null));
   }
 
   /**

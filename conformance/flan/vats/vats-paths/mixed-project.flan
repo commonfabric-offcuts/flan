@@ -1,0 +1,7 @@
+project {
+  suffixes: { ".flan": @flanCode, ".fval1": @flanAst }
+}
+
+import { x } from module:part
+
+=> x

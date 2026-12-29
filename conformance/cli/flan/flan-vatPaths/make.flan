@@ -1,0 +1,27 @@
+---
+Runs a program from its path, in a vat which is made of it. It does as
+`flan <path>` does, by the same rules, and with the same messages for what is
+wrong with the files. (An error as the program runs is only reported by its
+message, and what `flan` prints with its own name, this prints without.)
+
+The first argument is the path: of a project's directory, or a program's file.
+---
+
+import { messageOf } from core:errors
+
+fn fail(message :: String) {
+  stderr.printStr(`${message}\n`)
+  intrinsics.exit.break(1)
+}
+
+const vat = try {
+  => vats.make(args[0], fileSystem: fileSystem, grant: { :stdout })
+} catch (e) {
+  => fail(e.problem.payload[@why])
+}
+
+try {
+  vat.init()
+} catch (e) {
+  fail(messageOf(e))
+}

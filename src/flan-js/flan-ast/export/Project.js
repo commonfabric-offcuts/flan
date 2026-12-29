@@ -137,6 +137,16 @@ export class Project {
   ]);
 
   /**
+   * Tells whether a file is that of a project, by its name.
+   *
+   * @param {string} path The file's path.
+   * @returns {boolean} Whether it is.
+   */
+  static isProjectFile(path) {
+    return Project.FILE_NAMES.includes(path.slice(path.lastIndexOf('/') + 1));
+  }
+
+  /**
    * Makes an instance from a declaration's record.
    *
    * @param {FabricRecord} record The record, which has no problem (see

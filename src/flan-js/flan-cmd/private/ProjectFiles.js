@@ -217,17 +217,6 @@ export class ProjectFiles {
   static #ILLEGAL_PATH_CODE = 'EILSEQ';
 
   /**
-   * Tells whether a file is that of a project, by its name.
-   *
-   * @param {string} path The file's path.
-   * @returns {boolean} Whether it is.
-   */
-  static isProjectFile(path) {
-    return Project.FILE_NAMES.includes(
-      path.slice(path.lastIndexOf('/') + 1));
-  }
-
-  /**
    * Gets the path of the program to run for a path which `flan` is given: for a
    * directory, that of the project file in it, and otherwise the path itself.
    *

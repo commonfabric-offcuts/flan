@@ -2246,11 +2246,12 @@ With `--tool=flan`, the builds compared are of `flan`: a built JS tree, whose
   `malformed-programs` (programs of the others with a token or two changed, and
   programs with two errors, so that which one is reported is compared).
 * A program is run in four modes: `eval` (as the argument of `--eval`), `stdin`,
-  `file`, and `check` (as a file, with `--check`). A project is run in three, with
+  `file`, and `check` (as a file, with `--check`). A project is run in four, with
   a file for the program and for each module: `project`, `check-project` (with
-  `--check`), and `load-project`, in which a Flan program reads the files, and
-  gives the code to a vat by its `loader`. A value's text is run in one, `data-formats`: a program
-  which holds the text reads it, and writes the value with each data format.
+  `--check`), `load-project`, in which a Flan program reads the files, and gives
+  the code to a vat by its `loader`, and `make-project`, in which one makes a vat
+  of the path. A value's text is run in one, `data-formats`: a program which holds
+  the text reads it, and writes the value with each data format.
 * A run of an executable has a time limit of 10 seconds. Two which both reach
   it count as identical.
 * Where the baseline is a JS tree, a difference which nothing explains is

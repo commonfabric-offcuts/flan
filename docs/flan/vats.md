@@ -35,7 +35,7 @@ of capabilities and data, to whose entries the program's free names are bound. T
 program is usually given then too (or else [later](#giving-a-vat-its-code)). It is
 given as its AST, which
 [`.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
-of `dataFormats.flanCode` makes of its text. Making the vat, with
+of `dataFormats.flanCode` makes of its text, or by [its path](#vats-of-files). Making the vat, with
 <code>vats.make(<i>program</i>, grant: <i>grant</i>)</code> (see
 [`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make)), runs
 none of the program's code. The vat is then initialized, once, with
@@ -227,9 +227,10 @@ while (need?) {
 }
 ```
 
-Here, each module is a file of its own. For the files of a project, the loop looks
-for each name instead, and finds a file, a directory, or neither, which it says by
-the loader's `.fail()`. An error of anything in the loop, such as a syntax error in
+Here, no module has others in it. Where one can, as in the files of a project (for
+which [`vats.make()`](#vats-of-files) has such a loop), the loop looks for each name
+instead, and finds a file, a directory, or neither, which it says by the loader's
+`.fail()`. An error of anything in the loop, such as a syntax error in
 a module's text, leaves the vat in the middle of the addition. A program which is to
 use the vat after that [ends the addition
 first](../../src/flan-system/skeletons/core/base/Loader.flan#an-addition).
@@ -239,6 +240,26 @@ the errors of the code are as for [any project](./imports.md#projects). The
 errors are those of the call which adds the code, for its caller to catch, and the
 vat lives on: the code can be given again. The modules are evaluated by
 `vat.init(...)`, before the program, in the vat. They are granted nothing.
+
+### Vats of files
+
+For a program which is in a file, or a project which is in a directory,
+<code>vats.make(<i>path</i>, fileSystem: <i>files</i>)</code> does all of that. It
+gives the vat the code which [`flan`](../tools/flan.md) would run for the same path,
+by the same rules, and what it says of a mistake there is what `flan` prints:
+
+```scala
+const files = fileSystem.subDirectory("tools/gen").readOnly()
+const vat   = vats.make("tools/gen", fileSystem: files, grant: { :stdout })
+
+vat.init()
+```
+
+Only the file system which it's given is used to find and read the files. Here,
+that's one which reaches nothing but the one directory. And the vat has just what the
+grant has, so the code in the directory can do no more than print. See [vats of
+files](../../src/flan-system/skeletons/core/base/Vats.flan#vats-of-files) in the
+reference.
 
 ### Adding code to a running vat
 

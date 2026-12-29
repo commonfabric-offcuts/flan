@@ -38,6 +38,10 @@ writing it.
   color depth, and the color mode (and whether deciding it needs the
   terminal's background color, which the caller asks for).
 
+* `vatFiles.flan` -- Giving a vat its code from files, for `vats.make()` of a
+  path: how the names of a project's modules map to the paths of files, and what
+  is wrong with those, in the words of `flan`.
+
 The modules here are internal: each, <code><i>name</i>.flan</code>, is the
 import source <code>sys:<i>name</i></code>, which only system Flan imports
 (the modules here, those in `core/` included; the programs, which the
@@ -99,7 +103,8 @@ export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == @light
 A module names nothing from outside itself but what it imports (a
 program's global environment binds no names), and is granted nothing, so
 its functions are pure functions of their arguments, and a module needs no
-capabilities. It may import from every `core:` source and every `sys:`
+capabilities (but for `vatFiles`, whose function uses the ones which it is
+given). It may import from every `core:` source and every `sys:`
 one, in any vat: their built-in members, and what the other modules
 export. A module of a source with built-in members reaches them by importing its
 own source (`import { tty } from core:`, say), which gives it only those, not

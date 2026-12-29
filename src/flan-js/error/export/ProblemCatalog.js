@@ -1130,6 +1130,9 @@ export class ProblemCatalog {
       ['VatNotInitialized', '',
         () => 'The vat has not been initialized.'],
 
+      ['VatNotMade', 'path:string why:string+',
+        (f) => `Cannot make a vat of \`${text(f.path)}\`: ${shown(f.why)}`],
+
       ['VoidResult', '',
         () => 'Cannot return `void` from this function.'],
 

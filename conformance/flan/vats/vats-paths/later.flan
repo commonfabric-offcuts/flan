@@ -1,0 +1,25 @@
+import { flanCode } from core:dataFormats
+
+fn ast(text) => flanCode.parse(text, form: @module)
+
+// More can be added to a vat which was made of a path. What was loaded isn't asked
+// for again.
+const vat    = vats.make("gen", fileSystem: fileSystem, grant: { :stdout })
+const loader = vat.loader
+
+stdout.printStr(`${vat.loader.iota.sequence - vat.iota.sequence}\n`)
+vat.init([])
+stdout.printStr(`${loader.exportsOf("text")}\n`)
+loader.addModule("more", ast("""
+  import { titled } from module:text
+  export const shown = titled("More")
+"""))
+stdout.printStr(`${loader.exportsOf("more", allowPrivate: true)}\n`)
+
+// So it can with one which has no modules of its own.
+const lone = vats.make("lone/count.flan", fileSystem: fileSystem)
+
+lone.loader.addModule("a", ast("import { x } from module:b; export const y = x"))
+lone.loader.addModule("b", ast("export const x = 1"))
+lone.init(1)
+stdout.printStr(`${lone.loader.exportsOf("a", allowPrivate: true)}\n`)

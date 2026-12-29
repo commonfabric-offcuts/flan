@@ -64,22 +64,6 @@ const ioOf = (files) => {
 /** @type {Uint8Array} The bytes of the text `text`. */
 const TEXT = Utf8.encode('text');
 
-describe('isProjectFile()', () => {
-  test.each`
-    path                   | expected
-    ${'project.flan'}      | ${true}
-    ${'./project.flan'}    | ${true}
-    ${'/a/project.fval1'}  | ${true}
-    ${'project'}           | ${false}
-    ${'project.txt'}       | ${false}
-    ${'a-project.flan'}    | ${false}
-    ${'project.flan/a'}    | ${false}
-    ${'Project.flan'}      | ${false}
-  `('is `$expected` for `$path`', ({ path, expected }) => {
-    expect(ProjectFiles.isProjectFile(path)).toBe(expected);
-  });
-});
-
 describe('programPathOf()', () => {
   const io = ioOf({
     'a/project.flan':  TEXT,

@@ -354,6 +354,12 @@ impl ProgramModules {
         self.program_imports.take()
     }
 
+    /// Sets whether the program which is to be loaded is a project's. If not, it can have no
+    /// modules of its own.
+    pub(crate) fn set_is_project(&mut self, is_project: bool) {
+        self.is_project = is_project;
+    }
+
     /// Sets that there is a program, which exports no modules.
     pub(crate) fn set_plain_program(&mut self) {
         self.module_exports.insert(String::new(), Rc::default());

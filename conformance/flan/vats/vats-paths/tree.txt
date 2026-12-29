@@ -1,0 +1,11 @@
+# Makes, for `bash`, the files which the programs of this case make vats of: each
+# file of the case whose name has a `-`, at the path which that name has with a `/`
+# for each `-`.
+for file in *-*; do
+  path="${file//-//}"
+  mkdir -p "${path%/*}"
+  cp "${file}" "${path}"
+done
+
+# This is no Flan code, so it isn't a file of the case.
+echo 'export const x = 1 +' > wrong/syntax/inner.flan

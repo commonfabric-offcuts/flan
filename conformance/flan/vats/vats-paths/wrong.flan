@@ -1,0 +1,40 @@
+import { locationOf, messageOf } from core:errors
+
+// Prints what is wrong with the files of a path, and what the cause has.
+fn attempt(path, files) {
+  try {
+    vats.make(path, fileSystem: files)
+  } catch (e) {
+    const cause = e.cause? ? e.cause.problem : @none
+
+    stdout.printStr(`${messageOf(e)}\n  ${cause}\n`)
+  }
+}
+
+[
+  "wrong/syntax", "wrong/missing", "wrong/grant", "wrong/ast", "wrong/both",
+  "wrong/none", "wrong/offset", "lone/offset.fval1", "lone/imports.flan",
+  "lone/exports.flan", "no/such"
+].forEach(fn (-, path) { attempt(path, fileSystem) })
+
+// A limited file system can't reach what is outside of its directory.
+const limited = fileSystem.subDirectory("wrong/missing")
+
+attempt("gen", limited)
+attempt("wrong/missing/../../gen", limited)
+attempt("wrong/missing", limited)
+
+// The error is one of the call, and so is its cause. Each has a number.
+const before = intrinsics.iota().sequence
+const e = try {
+  => vats.make("wrong/syntax", fileSystem: fileSystem)
+} catch (e) {
+  => e
+}
+
+[e, e.cause].forEach(fn (-, error) {
+  const places = error.stack.map(fn (-, frame) => locationOf(frame[@span]))
+
+  stdout.printStr(`${error.iota.sequence - before} ${places}\n`)
+})
+stdout.printStr(`${intrinsics.iota().sequence - before}\n`)

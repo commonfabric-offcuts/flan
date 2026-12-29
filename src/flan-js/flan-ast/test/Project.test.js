@@ -102,3 +102,19 @@ describe('a `Program` with a project', () => {
     expect(check).toThrow('At `project`: Cannot declare a project in a program read from stdin: ');
   });
 });
+
+describe('isProjectFile()', () => {
+  test.each`
+    path                   | expected
+    ${'project.flan'}      | ${true}
+    ${'./project.flan'}    | ${true}
+    ${'/a/project.fval1'}  | ${true}
+    ${'project'}           | ${false}
+    ${'project.txt'}       | ${false}
+    ${'a-project.flan'}    | ${false}
+    ${'project.flan/a'}    | ${false}
+    ${'Project.flan'}      | ${false}
+  `('is `$expected` for `$path`', ({ path, expected }) => {
+    expect(Project.isProjectFile(path)).toBe(expected);
+  });
+});

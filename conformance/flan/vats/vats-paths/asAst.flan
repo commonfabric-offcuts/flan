@@ -1,0 +1,9 @@
+import { flanCode, fval1 } from core:dataFormats
+
+// Writes the AST of the code `args[1]`, a `program` or a `module` by `args[0]`, as a
+// file has one. Its locations have the path `args[2]`.
+const ast = flanCode.parse(args[1], form: args[0] as Symbol, path: args[2])
+
+stdout.printStr("fval1:\n")
+fval1.write(stdout, ast)
+stdout.printStr("\n")

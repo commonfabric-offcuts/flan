@@ -586,9 +586,7 @@ export class ModuleLoader {
    */
   setProgram(prepared) {
     this.#main = Object.freeze({ ...ModuleLoader.#EVALUATED, prepared });
-    this.#read.set('', Object.freeze({
-      exports: new Set(), moduleExports: new Set(), program: null
-    }));
+    this.#setPlainProgram();
   }
 
   /**
@@ -658,6 +656,13 @@ export class ModuleLoader {
     this.#endAddition();
   }
 
+  /** Notes that there is a program, which exports no modules. */
+  #setPlainProgram() {
+    this.#read.set('', Object.freeze({
+      exports: new Set(), moduleExports: new Set(), program: null
+    }));
+  }
+
   /**
    * Checks that a module's evaluation has not failed, and is not under way.
    *
@@ -672,6 +677,16 @@ export class ModuleLoader {
 
   /** Ends the addition under way, all of which is finished or dropped. */
   #endAddition() {
+    if (!this.#hasModules) {
+      // That was only of the program. What is added after it can import from
+      // modules.
+      this.#hasModules = true;
+
+      if (this.#main !== null) {
+        this.#setPlainProgram();
+      }
+    }
+
     // An AST takes much memory, and may never be needed. If the module is to be
     // loaded after all, it is asked for again.
     for (const name of this.#freshRead) {

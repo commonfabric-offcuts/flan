@@ -16,7 +16,7 @@ use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
     first_use_spans, locating_span, program_from_value, reference_text_of, vat_program_of,
 };
-use flan_util::{FlanStringAtom, Span, name_text_of_atom};
+use flan_util::{FlanString, FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
@@ -30,6 +30,7 @@ use crate::runtime_value::{
 };
 use crate::session::EvalError;
 use crate::stand_ins::program_from_objects;
+use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::{self, ModuleLoadStep, PendingModuleEval};
 use crate::vat_code::VatCode;
@@ -858,7 +859,7 @@ impl PendingVatMake {
 pub(crate) enum VatMakeStep {
     /// Evaluate an uncached system Flan module on the active VM in `child_id`.
     EvalModule(PendingModuleEval),
-    /// Nothing is left but [`finish_vat_make`].
+    /// Nothing is left but [`finish_vat_make`], or the two parts of that.
     Ready,
 }
 
@@ -921,6 +922,97 @@ impl GivenProgram {
     }
 }
 
+/// Checks that the `grant` of a `vats.make()` is a record, if there is one.
+pub(crate) fn check_grant(grant: Option<&RuntimeValue>) -> Result<(), EvalError> {
+    match grant {
+        None | Some(RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)) => {
+            Ok(())
+        }
+        Some(other) => Err(keyword_wrong_class("grant", "Record", other)),
+    }
+}
+
+/// Makes the error of a keyword argument which isn't of its class.
+fn keyword_wrong_class(key: &str, expected: &str, value: &RuntimeValue) -> EvalError {
+    EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+        subject: FlanStringAtom::from("keyword"),
+        key: FlanStringAtom::from(key),
+        expected: vec![FlanStringAtom::from(expected)],
+        class_name: value.class_name_atom(),
+    }))
+}
+
+/// Gets the path which a `vats.make()` is given, if it's one, and what reaches the files, which
+/// it takes just with a path.
+pub(crate) fn file_system_for<'a>(
+    program: Option<&'a RuntimeValue>,
+    keywords: &'a BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<Option<(&'a FlanString, &'a FileSystemHandle)>, EvalError> {
+    const KEY: &str = "fileSystem";
+    let name = FlanStringAtom::from("make");
+    let callee = FlanStringAtom::from("method");
+    let files = match keywords.get(&FlanStringAtom::from(KEY)) {
+        None => None,
+        Some(RuntimeValue::FileSystem(files)) => Some(files),
+        Some(other) => return Err(keyword_wrong_class(KEY, "FileSystem", other)),
+    };
+    let problem = match (program, files) {
+        (Some(RuntimeValue::Data(Value::String(path))), Some(files)) => {
+            return Ok(Some((path, files)));
+        }
+        (Some(RuntimeValue::Data(Value::String(_))), None) => Problem::KeywordMissing {
+            callee,
+            name: Some(name),
+            key: FlanStringAtom::from(KEY),
+        },
+        (_, None) => return Ok(None),
+        (other, Some(_)) => Problem::ArgWrongValue {
+            callee,
+            name,
+            index: BigInt::from(1),
+            expected: FlanStringAtom::from(format!("a path, a `String`, with `{KEY}`")),
+            actual: other.map_or_else(
+                || FlanStringAtom::from("none"),
+                |value| FlanStringAtom::from(format!("a value of class `{}`", value.class_name())),
+            ),
+        },
+    };
+    Err(EvalError::Runtime(problem_err(problem)))
+}
+
+/// Makes the error that a vat can't be made of what's at a path, given the record of what's
+/// wrong: `why`, and the `problem` of the error itself, if there is one, which is the cause.
+/// Neither has a number yet, as with [`make_vat_ended_error`].
+pub(crate) fn make_vat_not_made_error(
+    vat_id: VatId,
+    path: &FlanString,
+    failure: &BTreeMap<FlanStringAtom, RuntimeValue>,
+    stack: Vec<RawStackFrame>,
+) -> Arc<ErrorObject> {
+    let make = |problem, cause, stack| {
+        let id = system_iotas::INTERNAL_ID;
+        Arc::new(ErrorObject::in_vat(
+            id,
+            vat_id,
+            problem,
+            cause,
+            ErrorStack::Raw(stack),
+        ))
+    };
+    let Some(RuntimeValue::Data(Value::String(why))) = failure.get(&FlanStringAtom::from("why"))
+    else {
+        unreachable!("`sys:vatFiles` says why");
+    };
+    let problem = RuntimeError::try_new(Problem::VatNotMade {
+        path: FlanStringAtom::from(path.clone()),
+        why: FlanStringAtom::from(why.clone()),
+    });
+    let problem = problem.expect("it fits the catalog").problem().clone();
+    let cause = failure.get(&FlanStringAtom::from("problem"));
+    let cause = cause.map(|problem| make(problem.clone(), None, stack.clone()));
+    make(RuntimeValue::Data(Value::Pickle(problem)), cause, stack)
+}
+
 /// Validates `vats.make(program, grant: ?)` arguments, desugars `program`,
 /// if there is one, checks free variables against `grant`, and creates the new
 /// child vat slot ready to resolve imports on the active VM.
@@ -934,22 +1026,8 @@ pub(crate) fn begin_vat_make(
     vats: &mut VatTable,
 ) -> Result<PendingVatMake, EvalError> {
     // 1. Validate `grant:` keyword (if supplied) is a Record.
-    let grant_entries: BTreeMap<FlanStringAtom, RuntimeValue> = if let Some(gv) = grant_val {
-        if !matches!(
-            gv,
-            RuntimeValue::Data(Value::Record(_)) | RuntimeValue::RuntimeRecord(_)
-        ) {
-            return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                subject: FlanStringAtom::from("keyword"),
-                key: FlanStringAtom::from("grant"),
-                expected: vec![FlanStringAtom::from("Record")],
-                class_name: gv.class_name_atom(),
-            })));
-        }
-        record_map(gv)
-    } else {
-        BTreeMap::new()
-    };
+    check_grant(grant_val)?;
+    let grant_entries = grant_val.map_or_else(BTreeMap::new, record_map);
 
     // 2. Read the program, if there is one yet.
     let given = program_val.map(|value| GivenProgram::read(value, &grant_entries));
@@ -1116,10 +1194,17 @@ pub(crate) fn advance_vat_make(
     Ok(VatMakeStep::Ready)
 }
 
-/// Completes `vats.make()` once everything which the program imports is there: crosses
-/// the grant into the vat, whose program, if it has one, is then ready for `vat.init()`,
-/// and returns the caller's `VatObjHandle`.
+/// Completes a `vats.make()`: gives the vat its grant and its program, if it has one, and gives
+/// the vat which made it the `Vat` object of it.
 pub(crate) fn finish_vat_make(state: PendingVatMake, vats: &mut VatTable) -> VatObjHandle {
+    let (caller_vat, child_id) = (state.caller_vat, state.child_id);
+    let vats_handle = ready_vat(state, vats);
+    hand_over_vat(&vats_handle, caller_vat, child_id, vats)
+}
+
+/// Gives a vat which is being made its grant and its program, if it has one, so that code can be
+/// added to it. Then [`hand_over_vat`] is left.
+pub(crate) fn ready_vat(state: PendingVatMake, vats: &mut VatTable) -> VatsHandle {
     let PendingVatMake {
         vats_handle,
         caller_vat,
@@ -1147,6 +1232,16 @@ pub(crate) fn finish_vat_make(state: PendingVatMake, vats: &mut VatTable) -> Vat
         child_vat.init_state = VatInitState::Pending;
         child_vat.code = Some(Box::new(code));
     }
+    vats_handle
+}
+
+/// Gives the vat which made another the `Vat` object of that, and has it as its maker's child.
+pub(crate) fn hand_over_vat(
+    vats_handle: &VatsHandle,
+    caller_vat: VatId,
+    child_id: VatId,
+    vats: &mut VatTable,
+) -> VatObjHandle {
     vats_handle.push_child(child_id);
     let vat_obj_iota = vats
         .get_mut(caller_vat)

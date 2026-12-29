@@ -1094,10 +1094,22 @@ are these:
 A `Loader` crosses as the capabilities do. Each knows the vat which it's for, and the
 vat which has it. If the two are the same, `exportsOf()` isn't a call into a vat.
 
+**`vats.make()` of a path** is done by the system module `vatFiles`, whose `load()`
+finds and reads the files, and gives them to the vat's loader. It has the rules of
+`ProjectFiles` in Flan. The built-in calls it in the vat which called that, with a
+loader and a file system of its own, which no program can reach. So what they do
+takes none of the vat's numbers. That loader also takes the text of a file which is
+no project's, as the parser has to know that for its message. `load()` gives back
+what is wrong, and doesn't throw it. The built-in makes the error, so its stack has
+nothing of the module. A path of the project's directory is never made any other way
+than by adding to its text, as a limited file system goes by that.
+
 `conformance/cli/flan/flan-vatLoader/load.flan` is a program which loads a project's
-files so. `projectModel.test.js`, in `@this/flan-cmd`, has it do each project which
-`flan` does there, and compares the two. The mode `load-project` of
-[`dev-diff`](./building.md#comparing-two-builds-of-flan) does so in two builds.
+files by a vat's loader, and `flan-vatPaths/make.flan`, beside that, one which makes a
+vat of the path. `projectModel.test.js`, in `@this/flan-cmd`, has them do projects
+which `flan` does there, and compares what they print. The modes `load-project` and
+`make-project` of [`dev-diff`](./building.md#comparing-two-builds-of-flan) run them in
+two builds.
 
 #### Finding every problem
 

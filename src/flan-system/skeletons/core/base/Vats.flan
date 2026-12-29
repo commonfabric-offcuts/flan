@@ -1,7 +1,10 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-import { Vat } from core:base
+import { FileSystem, Vat } from core:base
+import { union } from core:guards
+
+const PickleOrString = union(Pickle, String)
 
 ---
 The capability to make vats, each of which runs another program, with only the
@@ -27,7 +30,10 @@ found in this order:
   [`ImportNoName`](../../../../../docs/flan/errors.md#importnoname) and the
   similar errors there).
 
-The last two are located in the given program, not the caller's. The problem of
+For a program given by its path, each of these is instead the cause of the error
+[`VatNotMade`](../../../../../docs/flan/errors.md#vatnotmade), and so is anything
+else that is wrong with the files (see [vats of files](#vats-of-files)). For one
+which is given as its AST, the last two are located in the given program, not the caller's. The problem of
 each has the fact `span`, a record like the `span` of a stack frame. Given that
 and the program's text, `core:errors`' `locationOf()` gives the location by
 lines and columns.
@@ -63,6 +69,60 @@ $ flan
 > errors.locationOf(e.problem.payload[@span], text)
 "(text):2:6-8"
 ```
+
+## Vats of files
+
+`.make()` can also be given a path, and then makes a vat of what
+[`flan`](../../../../../docs/tools/flan.md) would run for the same path: the
+program in the file, or for a directory, the one in its `project.flan` or
+`project.fval1`. If that is a project's, the modules which it needs are found and
+read too, by the rules of [projects](../../../../../docs/flan/imports.md#projects).
+A program in any other file has no modules of its own.
+
+The **`fileSystem`** which it's given reaches the files, and nothing else does. The
+path is one which that takes. Each path which `.make()` gives it is, by its text,
+the path itself or one which begins with that of the project's directory. So a
+[limited file system](./FileSystem.flan#limited-file-systems) will do: one which
+reaches only the directory, and can't write. The vat isn't granted it, unless the
+`grant` has it too.
+
+```console
+$ mkdir -p tools/gen \
+  && echo 'export fn twice(x) => x * 2' >tools/gen/math.flan \
+  && printf '%s\n' 'import { twice } from module:math' \
+    'fn main(x) => twice(x)' >tools/gen/project.flan
+
+$ flan
+> const files = fileSystem.subDirectory("tools/gen").readOnly()
+> const vat = vats.make("tools/gen", fileSystem: files)
+> vat.init(21)
+42
+```
+
+What is wrong with the files is the error
+[`VatNotMade`](../../../../../docs/flan/errors.md#vatnotmade). It says what `flan`
+prints for the same path, with the file and the lines where there are some. Its
+cause is the error itself, if there is one, whose problem has the facts.
+
+```console
+$ echo 'export const x = 1 +' >a.flan \
+  && echo 'import { x } from module:a; => x' >project.flan
+
+$ flan
+> const e = try {
+|   => vats.make(".", fileSystem: fileSystem)
+| } catch (e) {
+|   => e
+| }
+> errors.messageOf(e)
+"Cannot make a vat of `.`: ./a.flan:1:21: Expected an expression."
+> e.cause.problem.tag
+@core.problem.NotWellFormed@1
+```
+
+The files are read as the vat is made, and not again, but for an error's lines.
+Once it is made, it is like one whose [`.loader`](./Vat.flan#loader) was given the
+same code.
 ---
 export final class Vats extends Object {
   ---
@@ -76,6 +136,9 @@ export final class Vats extends Object {
   imports from [modules](../../../../../docs/flan/imports.md#projects) of its own.
   The section on [its errors](#errors-of-make) has how to find where in the
   program it is.
+
+  With a path, the vat is made of [the files there](#vats-of-files), which
+  `fileSystem` reaches.
 
   With no program, the vat has none yet. Its [`.loader`](./Vat.flan#loader) is to
   be [given one](../../../../../docs/flan/vats.md#giving-a-vat-its-code), which can
@@ -95,8 +158,11 @@ export final class Vats extends Object {
       [`ProgramAst`](../../../../../docs/flan/ast/ProgramAst.md). That is
       what the [`.parse()`](./FlanCodeFormat.flan#parse) and
       [`.readToEnd()`](./FlanCodeFormat.flan#readtoend) of
-      `dataFormats.flanCode` give. One made from data is checked as text is. Left
-      out, the vat has no program yet.
+      `dataFormats.flanCode` give. One made from data is checked as text is. Or a
+      `String`, the path of the program, or of its project's directory. Left out,
+      the vat has no program yet.
+    * fileSystem: What reaches the files. It has to be given with a path, and can't
+      be without one.
     * grant: What the vat is granted, whose entries [cross into
       it](../../../../../docs/flan/vats.md#what-crosses). Each name
       which the program uses free is bound to the entry of that name. The
@@ -108,8 +174,9 @@ export final class Vats extends Object {
   * returns: The vat.
   ---
   public make(
-    unused program :: ?Pickle,
-    unused :grant  :: ?Record
+    unused program     :: ?PickleOrString,
+    unused :fileSystem :: ?FileSystem,
+    unused :grant      :: ?Record
   ) :: Vat {
     throw #core.DocSkeleton@1 {}
   }

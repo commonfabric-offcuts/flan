@@ -1,0 +1,451 @@
+---
+Giving a vat its code from files, for `vats.make()` of a path: the program at the
+path, and if that is a project's, the modules which it needs. It does as the
+`flan` command does with the same path (see [projects](../../docs/flan/imports.md#projects)),
+and what it says of a problem is what `flan` prints.
+
+The implementation calls [`load()`](#load) in the vat which called
+`vats.make()`, with a loader and a file system which only this has. The file
+system has what the caller's reaches. What it opens takes none of the caller's
+`iota` numbers, and neither does anything else here.
+---
+
+import { flanCode, fval1, string } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+
+---
+The names of the project files.
+---
+const PROJECT_FILES = ["project.flan", "project.fval1"]
+
+---
+The suffixes of a project which declares none, each with how a file with it is
+read.
+---
+const DEFAULT_SUFFIXES = { ".flan": @flanCode }
+
+---
+Gives a vat the code of the program at a path.
+
+* args:
+  * loader: The loader of the vat, which has no code yet. Its `.addProgram()`
+    takes the program of a file which is no project's as its text, too. It tells
+    whether the file is a project's by its path.
+  * path: The path: that of a project's directory, or of a program's file.
+  * fileSystem: What reaches the files. Every path which it is given is, by its
+    text, the given path or one which begins with that of the directory.
+* returns: Nothing if the vat has its code. Otherwise, a record, whose `why` is
+  what is wrong, as `flan` prints it, and whose `problem` is the problem of the
+  error, if there was one.
+---
+export fn load(loader, path :: String, fileSystem) :: ?Record {
+  const files = new CodeFiles(loader, fileSystem)
+
+  try {
+    files.load(path)
+  } catch (e) {
+    return files.failureOf(e)
+  }
+}
+
+---
+Shows a path as a message does.
+---
+fn shown(path :: String) :: String => locationOf({ :path }) ?? ""
+
+---
+Shows a path as a message quotes it.
+---
+fn quoted(path :: String) :: String => `$`${shown(path)}$``
+
+---
+Lists things as a sentence does, with a word before the last.
+---
+fn listOf(items :: Array, last :: String) :: String {
+  const list = { lastSep: `, ${last} `, pairSep: ` ${last} `, sep: ", " }
+
+  return `${items, array: list}`
+}
+
+---
+Tells whether the text of a program is an AST, in FVAL1, and not Flan code.
+---
+fn isAstText(text :: String) :: Boolean {
+  let at = 0
+
+  while (" \t\n\r".locate(text[at] ?? #char("x"))?) {
+    at = at + 1
+  }
+
+  return text[at..].startsWithSeq("fval1:")
+}
+
+---
+Gets the problem of a failure to tell what is at a path as that of a failure to
+open the file, which is how a message has either.
+---
+fn openFailureOf(error) :: Pickle => (
+  #core.problem.FileOpenFailed@1 { ...error.problem.payload })
+
+---
+Tells whether an error is of the host's failure with a file. If the text of a file
+is not UTF-8, that isn't one: it's an error in the code, with its place there.
+---
+fn isFileFailure(error) :: Boolean => [
+  @"core.problem.FileOpenFailed@1", @"core.problem.ReadFailed@1"
+].locate(error.problem.tag)?
+
+---
+What is given to the vat from one path.
+---
+class CodeFiles {
+  const loader
+  const fileSystem
+
+  ---
+  The path of what is being given to the loader.
+  ---
+  let givenPath = ""
+
+  ---
+  The path of the project's directory, with a `/` after it, or an empty string for
+  the current directory, if the program's path has none.
+  ---
+  let directory = ""
+
+  ---
+  The project's suffixes, each with how a file with it is read.
+  ---
+  let suffixes = DEFAULT_SUFFIXES
+
+  ---
+  The whole names of the modules whose files were found. (They are not the keys of
+  a record, as a name can be longer than a symbol.)
+  ---
+  let names = []
+
+  ---
+  The file of each of those: its `path`, and its `form`, how it is read.
+  ---
+  let files = []
+
+  ---
+  The paths of the modules' files which have ASTs, and of the program's if that
+  has one. A location in an AST has no lines.
+  ---
+  let astPaths = []
+
+  ---
+  Whether there is only the program, as an AST, whose locations have the paths
+  that it says and may be of any file.
+  ---
+  let isLoneAst = false
+
+  constructor(loader, fileSystem) {}
+
+  ---
+  Gives the vat the code of the program at a path.
+  ---
+  public load(path :: String) :: void {
+    const programPath = programPathOf(path)
+    const slashAt     = programPath.locateLast(#char("/")) ?? -1
+    const fileName    = programPath[(slashAt + 1)..]
+    const text        = programTextOf(programPath)
+    const isAst       = isAstText(text)
+    const isProject   = PROJECT_FILES.locate(fileName)?
+
+    if (isAst) {
+      astPaths  = [programPath]
+      isLoneAst = !isProject
+    }
+
+    givenPath = programPath
+    directory = programPath[..!(slashAt + 1)]
+
+    const program = (isAst
+      ? fval1.parse(text, path: programPath)
+      : (isProject ? flanCode.parse(text, path: programPath) : text))
+    let ?need     = loader.addProgram(program, path: programPath)
+
+    if (isProject) {
+      suffixes = (program.payload[@project] ?? {})[@suffixes] ?? DEFAULT_SUFFIXES
+    }
+
+    while (need?) {
+      const name = need[@name]
+
+      need = ?((need[@what] == @kind) ? giveName(name) : giveModule(name))
+    }
+  }
+
+  ---
+  Says what an error was which ended the loading.
+  ---
+  public failureOf(error) :: Record {
+    const problem = error.problem
+    const payload = problem.payload
+
+    if (problem.tag == @"sys.problem.CodeUnusable@1") {
+      return payload
+    } else if (problem.tag == @"core.problem.ArgNotWellFormed@1") {
+      // What was given is not an AST of what it's to be.
+      return { why: `${shown(givenPath)}: ${payload[@why]}` }
+    }
+
+    const ?location = locationIn(payload)
+    const message   = messageOf(problem)
+
+    return {
+      :problem,
+      why: location? ? `${location}: ${message}` : message
+    }
+  }
+
+  ---
+  Gives the loader the module which it needs, and gets what it needs next.
+  ---
+  fn giveModule(name :: String) :: ?Record {
+    const file  = files[names.locateLast(name)]
+    const path  = file[@path]
+    const isAst = file[@form] == @flanAst
+
+    givenPath = path
+
+    const text = try {
+      => textOf(path)
+    } catch (e) {
+      if (isFileFailure(e)) {
+        loader.fail(name, `${quoted(path)}: ${messageOf(e)}`)
+      }
+
+      throw e
+    }
+
+    if (isAst) {
+      astPaths = astPaths.append(path)
+    }
+
+    const ast  = (isAst
+      ? fval1.parse(text, :path)
+      : flanCode.parse(text, :path, form: @module))
+
+    return ?loader.addModule(name, ast, :path)
+  }
+
+  ---
+  Gives the loader what there is of the name which it needs, and gets what it
+  needs next.
+  ---
+  fn giveName(name :: String) :: ?Record {
+    const parts = name.split(#char(".")) as Array
+    const base  = `${directory}${parts, array: { sep: "/" }}`
+    const ?file = fileOf(name, base)
+
+    if (file?) {
+      noteFile(name, file)
+      return ?loader.addName(name, @file, path: file[@path])
+    } else if (!isDirectoryAt(name, base)) {
+      const all = pathsOf(base).append(`directory ${quoted(`${base}/`)}`)
+
+      loader.fail(name, `there is no ${listOf(all, "or")}.`)
+    }
+
+    PROJECT_FILES.forEach(fn (-, other) {
+      if (typeAt(name, `${base}/${other}`)?) {
+        loader.fail(name, `${quoted(`${base}/`)
+          } is the directory of another project, as it has a $`${other}$`.`)
+      }
+    })
+
+    const ownBase = `${base}/${parts[parts.length - 1]}`
+    const ?own    = fileOf(name, ownBase)
+
+    if (own?) {
+      noteFile(name, own)
+      return ?loader.addName(name, @directory, path: own[@path])
+    }
+
+    return ?loader.addName(name, @plainDirectory, why: `there is no ${
+      listOf(pathsOf(ownBase), "or")}, so the directory ${
+      quoted(`${base}/`)} is not a module.`)
+  }
+
+  ---
+  Notes the file which was found for a module.
+  ---
+  fn noteFile(name :: String, file :: Record) :: void {
+    names = names.append(name)
+    files = files.append(file)
+  }
+
+  ---
+  Finds the one file for a name, with any of the suffixes. There can't also be a
+  directory beside it, which could be meant instead.
+  ---
+  fn fileOf(name :: String, base :: String) :: ?Record {
+    const all = suffixes.keys().map(fn (-, suffix) => {
+      form: suffixes[suffix], path: `${base}${suffix.string}`
+    }).filter(fn (-, file) => typeAt(name, file[@path])?)
+
+    if (all.length == 0) {
+      return
+    } else if (all.length > 1) {
+      loader.fail(name, `there is more than one file for one name: ${
+        listOf(all.map(fn (-, file) => quoted(file[@path])), "and")}.`)
+    } else if (isDirectoryAt(name, base)) {
+      loader.fail(name, `there are both a file and a directory for one name: ${
+        quoted(all[0][@path])} and ${quoted(`${base}/`)}.`)
+    }
+
+    return all[0]
+  }
+
+  ---
+  Tells whether there is a directory at a path which may be a name's.
+  ---
+  fn isDirectoryAt(name :: String, path :: String) :: Boolean => (
+    (typeAt(name, path) ?? @none) == @directory)
+
+  ---
+  Lists the files which there could be for a name, as a message quotes them.
+  ---
+  fn pathsOf(base :: String) :: Array => (
+    suffixes.keys().map(fn (-, suffix) => quoted(`${base}${suffix.string}`)))
+
+  ---
+  Finds out what is at a path which may be a name's.
+  ---
+  fn typeAt(name :: String, path :: String) :: ?Symbol {
+    try {
+      return ?typeOf(path)
+    } catch (e) {
+      loader.fail(name, `${quoted(path)}: ${messageOf(openFailureOf(e))}`)
+    }
+  }
+
+  ---
+  Finds out what is at a path.
+  ---
+  fn typeOf(path :: String) :: ?Symbol {
+    const ?found = fileSystem.stat(path)
+
+    if (found?) {
+      return found[@type]
+    }
+  }
+
+  ---
+  Gets the path of the program's file, for the path of that or of a project's
+  directory.
+  ---
+  fn programPathOf(path :: String) :: String {
+    const type = try {
+      => typeOf(path) ?? @none
+    } catch {
+      // The opening of it says what is wrong.
+      => @unknown
+    }
+
+    if (type != @directory) {
+      return path
+    }
+
+    const start = path.endsWith(#char("/")) ? path : `${path}/`
+    const found = PROJECT_FILES.filter(fn (-, name) {
+      const filePath = `${start}${name}`
+
+      try {
+        return typeOf(filePath)?
+      } catch (e) {
+        failAt(filePath, openFailureOf(e))
+      }
+    })
+
+    if (found.length == 1) {
+      return `${start}${found[0]}`
+    }
+
+    const wanted = PROJECT_FILES.map(fn (-, name) => `$`${name}$``)
+    const which  = ((found.length == 0)
+      ? `no ${listOf(wanted, "or")}`
+      : `both ${listOf(wanted, "and")}`)
+
+    throw #sys.problem.CodeUnusable@1 {
+      why: `${shown(path)}: Cannot run a directory with ${which}.`
+    }
+  }
+
+  ---
+  Reads the text of the program.
+  ---
+  fn programTextOf(path :: String) :: String {
+    try {
+      return textOf(path)
+    } catch (e) {
+      if (isFileFailure(e)) {
+        failAt(path, e.problem)
+      }
+
+      throw e
+    }
+  }
+
+  ---
+  Ends the loading for what the host can't do with a file of the program's.
+  ---
+  fn failAt(path :: String, problem :: Pickle) :: void {
+    throw #sys.problem.CodeUnusable@1 {
+      :problem, why: `${shown(path)}: ${messageOf(problem)}`
+    }
+  }
+
+  ---
+  Reads the text of a file. If that fails, the error is `ReadFailed`, as it is one
+  of a file at a path, and not of a stream which the program has.
+  ---
+  fn textOf(path :: String) :: String {
+    const stream = fileSystem.openRead(path)
+
+    try {
+      return string.readToEnd(stream)
+    } catch (e) {
+      if (e.problem.tag == @"core.problem.StreamReadFailed@1") {
+        throw #core.problem.ReadFailed@1 { why: e.problem.payload[@why] }
+      }
+
+      throw e
+    } finally {
+      stream.close()
+    }
+  }
+
+  ---
+  Gets where a problem is, if it says that, with lines if it's in Flan code. The
+  text is read again for that, which is only done for an error.
+  ---
+  fn locationIn(payload) :: ?String {
+    const ?span = payload[@span]
+
+    if (!span?) {
+      return
+    }
+
+    const ?path = span[@path]
+    const ?text = ((!path? || isLoneAst || astPaths.locate(path)?)
+      ? void
+      : textElseVoid(path))
+
+    return ?(text? ? locationOf(span, text) : locationOf(span))
+  }
+
+  ---
+  Reads the text of a file, if that can still be done.
+  ---
+  fn textElseVoid(path :: String) :: ?String {
+    try {
+      return textOf(path)
+    } catch {
+      return
+    }
+  }
+}

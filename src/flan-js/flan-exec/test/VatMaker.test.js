@@ -1462,3 +1462,92 @@ describe('a top-level program\'s face', () => {
       'Method `.init()` requires the keyword argument `resultFile`.');
   });
 });
+
+describe('makeOfPath()', () => {
+  /**
+   * Makes a vat of a path, from another vat, given the files there are.
+   *
+   * @param {{ [path: string]: string }} texts The texts of the files, by path.
+   * @param {string} path The path.
+   * @returns {{ caller: IotaFactory, handle: *, error: *, opened: number,
+   *   closed: number }} The making vat's identities, the vat's host side or the
+   *   error, and how many files were opened and closed.
+   */
+  const makeOf = (texts, path) => {
+    const caller = new IotaFactory();
+    /** @type {ReturnType<typeof makeOf>} */
+    const result = { caller, handle: null, error: null, opened: 0, closed: 0 };
+    const files  = new FabricFileSystem(caller.makeIota(), caller, {
+      kindOf:       (at) => Object.hasOwn(texts, at) ? 'file' : null,
+      openOutput:   () => { throw new Error('unexpected'); },
+      openSource:   (at) => {
+        let bytes = Utf8.encode(texts[at]);
+
+        // There is never more than one open.
+        expect(result.opened).toBe(result.closed);
+        result.opened++;
+
+        return {
+          read: (/** @type {Uint8Array} */ buffer) => {
+            if (texts[at] === 'too deep') {
+              throw new RangeError('Maximum call stack size exceeded');
+            }
+
+            const count = Math.min(bytes.length, buffer.length);
+
+            buffer.set(bytes.subarray(0, count));
+            bytes = bytes.subarray(count);
+            return count;
+          },
+          close: () => { result.closed++; }
+        };
+      },
+      subDirectory: () => { throw new Error('unexpected'); }
+    });
+
+    new Vat(ImportSources.CORE, caller);
+
+    const before = caller.makeIota().sequence;
+
+    try {
+      result.handle = VatMaker.STANDARD.makeOfPath(path, files, caller);
+    } catch (e) {
+      result.error = e;
+    }
+
+    // Nothing which it uses has a number of the vat's.
+    expect(caller.makeIota().sequence).toBe(before + 1n);
+
+    return result;
+  };
+
+  test('makes a vat of a project, and closes the files', () => {
+    const { handle, opened, closed } = makeOf({
+      'p/project.flan': 'import { x } from module:a; => x',
+      'p/a.flan':       'export const x = 5'
+    }, 'p/project.flan');
+
+    expect(handle.init([], null)).toStrictEqual(new FabricInt(5n));
+    expect([opened, closed]).toStrictEqual([2, 2]);
+  });
+
+  test('closes the files, and throws, where something is wrong', () => {
+    const { error, opened, closed } =
+      makeOf({ 'p.flan': '=> zork' }, 'p.flan');
+
+    expect(error).toBeInstanceOf(FlanRuntimeError);
+    expect(error.message).toBe('Cannot make a vat of `p.flan`: '
+      + 'p.flan:1:4-7: Unbound variable: `zork`.');
+    // Once for the code, and once for the lines of a location.
+    expect([opened, closed]).toStrictEqual([2, 2]);
+  });
+
+  test('closes a file which the engine failed to read', () => {
+    const { error, opened, closed } =
+      makeOf({ 'p.flan': 'too deep' }, 'p.flan');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.message).not.toMatch(/^Cannot make a vat/);
+    expect([opened, closed]).toStrictEqual([1, 1]);
+  });
+});

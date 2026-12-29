@@ -282,7 +282,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       return 'stdin';
     }
 
-    return ProjectFiles.isProjectFile(path) ? null : 'otherFile';
+    return Project.isProjectFile(path) ? null : 'otherFile';
   }
 
   /**

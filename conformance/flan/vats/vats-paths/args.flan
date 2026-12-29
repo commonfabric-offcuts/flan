@@ -1,0 +1,21 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+// Prints what is wrong with a call.
+fn attempt(work) {
+  try {
+    work()
+  } catch (e) {
+    stdout.printStr(`${e.problem.tag.string}: ${messageOf(e)}\n`)
+  }
+}
+
+const program = flanCode.parse("=> 1")
+
+attempt(fn () { vats.make("gen") })
+attempt(fn () { vats.make(program, fileSystem: fileSystem) })
+attempt(fn () { vats.make(fileSystem: fileSystem) })
+attempt(fn () { vats.make("gen", fileSystem: stdout) })
+attempt(fn () { vats.make("gen", fileSystem: fileSystem, grant: 1) })
+attempt(fn () { vats.make(1) })
+attempt(fn () { vats.make("gen", files: fileSystem) })

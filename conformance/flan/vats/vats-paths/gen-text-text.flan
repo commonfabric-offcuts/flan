@@ -1,0 +1,5 @@
+import { MARK } from this:marks
+
+export module marks
+
+export fn titled(name) => `${MARK} ${name} `
