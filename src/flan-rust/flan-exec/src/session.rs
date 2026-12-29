@@ -1496,7 +1496,7 @@ impl Session {
         // Everything has been found and checked, so evaluation may begin.
         // Nothing has the path of the project file from here on.
         self.run_path = modules.run_path();
-        self.evaluate_program_modules(&modules)?;
+        self.evaluate_program_modules(modules)?;
         let resolved_imports = self.bound_imports(&imports);
 
         let mut source_entry = self.sources.record(effective_path, source, is_repl);

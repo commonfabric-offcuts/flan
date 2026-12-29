@@ -1,0 +1,3 @@
+import { x } from project:loud.quiet
+
+stdout.printStr(x)

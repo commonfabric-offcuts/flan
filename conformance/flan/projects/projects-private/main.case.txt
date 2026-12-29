@@ -86,6 +86,25 @@ toImporter/vain/other.flan:1:1-46: Cannot import from `project:vain.importer`: t
 exit 1
 
 #
+# Nor does it say so if that depends on what a module on the way exports, and
+# nothing else has needed that module to be read.
+#
+
+$ bash tree.txt notRead notRead.flan && flan notRead
+--
+stderr:
+notRead/project.flan:1:1-36: Cannot import from `project:loud.quiet`: the project file does not export the module `loud`.
+--
+exit 1
+
+$ bash tree.txt alreadyRead alreadyRead.flan && flan alreadyRead
+--
+stderr:
+alreadyRead/project.flan:2:1-36: Cannot import from `project:loud.quiet`: the project file does not export the module `loud`; from here, use `module:loud.quiet`.
+--
+exit 1
+
+#
 # What is in another module is private, by whichever scheme that is reached.
 #
 

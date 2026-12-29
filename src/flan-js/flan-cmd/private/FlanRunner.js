@@ -626,9 +626,12 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       // anything is evaluated.
       const loaded = (evaluate || isStdin)
         ? null
-        : new ProgramModules(vat, program,
-          isProject ? new ProjectFiles(io, name, program.project) : null,
-          moduleTexts, onProblem);
+        : new ProgramModules(
+          vat, program, isProject, moduleTexts, onProblem);
+
+      if (isProject) {
+        loaded?.loadFrom(new ProjectFiles(io, name, program.project));
+      }
 
       if (check) {
         // Everything has been checked, and nothing is to run.
