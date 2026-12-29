@@ -1,0 +1,33 @@
+// Puts limits together, and shows which of some files each can read, and write.
+
+fn codeOf(act) {
+  try {
+    act()
+    return "ok"
+  } catch (e) {
+    return e.problem.payload[@why]
+  }
+}
+
+fn show(name, files) {
+  stdout.printStr(`${name}\n`);
+  [
+    "in/file.txt", "in/deep/file.txt", "in/toDir/file.txt", "in/deep/toFile",
+    "in/deep/toOut", "out/file.txt"
+  ].forEach(fn (-, path) {
+    const read  = codeOf(fn () => files.openRead(path))
+    const write = codeOf(fn () => files.openWrite(path, append: true))
+    stdout.printStr(`  ${path}: ${read}, ${write}\n`)
+  })
+}
+
+const stay   = fileSystem.subDirectory("in")
+const follow = fileSystem.subDirectory("in", followLinks: true)
+
+show("subDirectory, readOnly", stay.readOnly())
+show("readOnly, subDirectory", fileSystem.readOnly().subDirectory("in"))
+show("readOnly, readOnly", fileSystem.readOnly().readOnly())
+show("stay, stay", stay.subDirectory("in/deep"))
+show("stay, follow", stay.subDirectory("in/deep", followLinks: true))
+show("follow, stay", follow.subDirectory("in/deep"))
+show("stay, itself", stay.subDirectory("in"))

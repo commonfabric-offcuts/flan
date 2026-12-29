@@ -1,0 +1,21 @@
+// Reads a file twice by way of a file system which is limited to the directory
+// `args[0]`, which is changed in between. The pipe `ready` shows when to change
+// it, and the pipe `go` when that is done.
+
+import dataFormats from core:dataFormats
+
+const files = fileSystem.subDirectory(args[0])
+
+fn show() {
+  try {
+    const text = dataFormats.string.readToEnd(files.openRead(`${args[0]}/file.txt`))
+    stdout.printStr(`${text}\n`)
+  } catch (e) {
+    stdout.printStr(`${e.problem.payload[@why]}\n`)
+  }
+}
+
+show()
+fileSystem.openWrite("ready").close()
+fileSystem.openRead("go").readAll()
+show()

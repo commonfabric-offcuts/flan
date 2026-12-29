@@ -1,0 +1,27 @@
+// Reports on what a limited file system makes of some paths: what `stat()` gives
+// of each, and the text which is read from it. For an error, it has the code.
+//
+// Its arguments are the limited directory's path, then `stay` or `followLinks`,
+// and then the paths.
+
+import dataFormats from core:dataFormats
+
+fn orCode(act) {
+  try {
+    return act()
+  } catch (e) {
+    return e.problem.payload[@why]
+  }
+}
+
+const files = fileSystem.subDirectory(
+  args[0], followLinks: args[1] == "followLinks")
+
+args[2..].forEach(fn (-, path) {
+  const type = orCode(
+    fn () => ((files.stat(path) ?? { type: @void })[@type]).string)
+  const text = orCode(
+    fn () => dataFormats.string.readToEnd(files.openRead(path)))
+
+  stdout.printStr(`${path}: ${type}, ${text}\n`)
+})

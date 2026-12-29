@@ -646,7 +646,8 @@ describe('ReplSession checkpoints', () => {
           fileSystem: {
             openSource: (p) => files[/** @type {keyof typeof files} */ (p)](),
             openOutput: () => ({ write: () => null, close: () => null }),
-            kindOf:     () => null
+            kindOf:     () => null,
+            subDirectory: () => { throw new Error('unused'); }
           },
           vats: VatMaker.STANDARD
         });
@@ -777,7 +778,8 @@ describe('ReplSession checkpoints', () => {
         fileSystem: {
           openSource: () => makeSource('1 [2, ]', 64),
           openOutput: () => ({ write: () => null, close: () => null }),
-          kindOf:     () => null
+          kindOf:     () => null,
+          subDirectory: () => { throw new Error('unused'); }
         }
       });
       const session = new ReplSession(new Vat(imports));

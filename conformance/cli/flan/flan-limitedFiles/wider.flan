@@ -1,0 +1,19 @@
+// Asks a limited file system for others, which would reach more than it does.
+
+const files = fileSystem.subDirectory("in/deep")
+
+fn codeOf(path, followLinks) {
+  try {
+    files.subDirectory(path, :followLinks)
+    return "ok"
+  } catch (e) {
+    return e.problem.payload[@why]
+  }
+}
+
+[
+  "in/deep", "in", ".", "/", "in/deep/..", "out", "missing", "out/missing",
+  "out/file.txt", "in/toDir"
+].forEach(fn (-, path) {
+  stdout.printStr(`${path}: ${codeOf(path, false)}, ${codeOf(path, true)}\n`)
+})

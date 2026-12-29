@@ -111,6 +111,23 @@ own built-in capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`,
 mock entries in the resolution's grant, so the same resolution can serve any
 number of vats, each with its own objects and `iota`s.
 
+A program which makes a vat need not grant it all that a capability can do. Of
+its `fileSystem`, it can grant one [limited to a
+directory](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems),
+or one which can't write:
+
+```console
+$ mkdir data && echo 'one' >data/a.txt
+
+$ flan
+> const files = fileSystem.subDirectory("data").readOnly()
+> const child = dataFormats.flanCode.parse(
+|   "=> [fileSystem.stat(\"data/a.txt\")?, fileSystem.stat(\"secret.txt\")]"
+| )
+> vats.make(child, grant: { fileSystem: files }).init()
+(text)@36+29: Cannot get file status: EACCES.
+```
+
 That a program has only the authority which it is given is the rule of the
 object-capability model (see the Flan chapter's
 [references](./README.md#references)).

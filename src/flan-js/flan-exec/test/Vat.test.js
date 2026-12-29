@@ -133,7 +133,8 @@ describe('Vat', () => {
     const opener  = Object.freeze({
       openSource: () => { throw new Error('nope'); },
       openOutput: () => { throw new Error('nope'); },
-      kindOf:     () => null
+      kindOf:     () => null,
+      subDirectory: () => { throw new Error('unused'); }
     });
     const base    = StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 },
@@ -191,7 +192,8 @@ describe('Vat', () => {
     const opener = Object.freeze({
       openSource: () => Object.freeze({ read: () => 0, close: () => null }),
       openOutput: () => { throw new Error('nope'); },
-      kindOf:     () => null
+      kindOf:     () => null,
+      subDirectory: () => { throw new Error('unused'); }
     });
     const vat    = new Vat(StandardImports.of({ fileSystem: opener }));
     const program = FlanParser.parseProgram(
@@ -238,7 +240,8 @@ describe('Vat', () => {
     const opener = Object.freeze({
       openSource: () => { throw new Error('nope'); },
       openOutput: () => { throw new Error('nope'); },
-      kindOf:     () => null
+      kindOf:     () => null,
+      subDirectory: () => { throw new Error('unused'); }
     });
     const full = new Vat(StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 },

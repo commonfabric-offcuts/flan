@@ -26,7 +26,8 @@ async function main() {
     exit:            (exitStatus) => io.exit(exitStatus),
     openSource:      io.openSource,
     openOutput:      io.openOutput,
-    kindOf:          (path) => io.kindOf(path)
+    kindOf:          (path) => io.kindOf(path),
+    subDirectory:    (path, follow) => io.subDirectory(path, follow)
   });
 
   io.exit(status);

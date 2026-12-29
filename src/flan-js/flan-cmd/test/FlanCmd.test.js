@@ -683,7 +683,7 @@ describe('FlanCmd: writing output', () => {
    */
   function runLogged(args) {
     const events = [];
-    const status = FlanCmd.run(args, {
+    const io     = {
       version:         'test',
       argv:            ['flan', ...args],
       isTTY:           false,
@@ -692,6 +692,7 @@ describe('FlanCmd: writing output', () => {
       queryBackground: () => null,
       write:           (fd, text) => events.push(`${fd}: ${text}`),
       kindOf:          () => 'other',
+      subDirectory:    () => io,
       openSource:      (path) => {
         let bytes = Utf8.encode(`${path} text\n`);
 
@@ -716,7 +717,8 @@ describe('FlanCmd: writing output', () => {
           close:      () => events.push(`close ${path}`)
         };
       }
-    });
+    };
+    const status = FlanCmd.run(args, io);
 
     return { status, events };
   }
@@ -740,10 +742,15 @@ describe('FlanCmd: writing output', () => {
       });
   });
 
-  test('writes what it holds before each read of a file the program opens', () => {
+  test.each([
+    ['fileSystem'],
+    ['fileSystem.readOnly()'],
+    ['fileSystem.subDirectory("x")'],
+    ['fileSystem.subDirectory("x").subDirectory("x")']
+  ])('writes what it holds before each read of a file the program opens by `%s`', (files) => {
     expect(runLogged(['--eval', ''
       + 'stdout.printStr("Reading. "); '
-      + 'fileSystem.openRead("in.txt").readAll(); '
+      + `${files}.openRead("in.txt").readAll(); `
       + 'stdout.printStr("Read.\\n")']))
       .toStrictEqual({
         status: 0,

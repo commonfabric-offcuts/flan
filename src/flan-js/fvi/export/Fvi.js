@@ -60,14 +60,17 @@ export class Fvi {
    *   as `ENOENT`; `kindOf(path)`, which opens nothing, and gives what is at
    *   the path, `'file'`, `'directory'`, or `'other'` for anything else, or
    *   `null` for nothing, or throws as `openSource()` does if it can't be told;
-   *   and `openOutput(path, append)`, which opens a file for the results of
-   *   `--write-to` (emptied first) or, with `append`, `--append-to` (its
-   *   contents kept), creating it if absent, as `{ write(text),
-   *   writeBytes(bytes), close(), isTTY, columns }` (`writeBytes` optional, as
-   *   for `io`, and both failing as `write` does; the last two as for stdout,
-   *   both optional, for a file that is not a terminal), or throws an `Error`
-   *   as `openSource()` does. The output is written in batches, each `write()`
-   *   carrying many results, and all of it before `run()` returns or throws.
+   *   `subDirectory(path, followLinks)`, which gives an object with these four
+   *   functions, limited to a directory as the `FileSystem` method of the name
+   *   is, or throws as `kindOf()` does; and `openOutput(path, append)`, which
+   *   opens a file for the results of `--write-to` (emptied first) or, with
+   *   `append`, `--append-to` (its contents kept), creating it if absent, as `{
+   *   write(text), writeBytes(bytes), close(), isTTY, columns }` (`writeBytes`
+   *   optional, as for `io`, and both failing as `write` does; the last two as
+   *   for stdout, both optional, for a file that is not a terminal), or throws
+   *   an `Error` as `openSource()` does. The output is written in batches, each
+   *   `write()` carrying many results, and all of it before `run()` returns or
+   *   throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {

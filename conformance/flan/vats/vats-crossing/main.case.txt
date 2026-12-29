@@ -535,6 +535,63 @@ $ flan ownFileSystem.flan
 --
 
 #
+# A file system which `subDirectory()` or `readOnly()` made crosses with its
+# limits. In a vat with a `fileSystem` of its own, it's the vat's own only if it's
+# the very one which that was made from, and otherwise it's another: a limited one
+# never becomes the full one, nor the reverse, and nor does one limited in the
+# same way become the other. For each kind which a vat has as its own, this shows
+# what each kind can do there, with a file in a directory and one beside it; and
+# what one which the vat limits further can do once it is passed back.
+#
+
+$ mkdir limits && cd limits && mkdir in && echo x > in/file.txt && echo x > out.txt \
+  && flan --eval "$(cat ../can.flan ../limitedFiles.flan)"
+full: true
+  full: rw rw, own; r- --
+  limited: rw --; r- --
+  follows: rw --; r- --
+  readOnly: r- r-; r- --
+  both: r- --; r- --
+  again: rw --; r- --
+limited: true
+  full: rw rw; r- --
+  limited: rw --, own; r- --
+  follows: rw --; r- --
+  readOnly: r- r-; r- --
+  both: r- --; r- --
+  again: rw --; r- --
+follows: true
+  full: rw rw; r- --
+  limited: rw --; r- --
+  follows: rw --, own; r- --
+  readOnly: r- r-; r- --
+  both: r- --; r- --
+  again: rw --; r- --
+readOnly: true
+  full: rw rw; r- --
+  limited: rw --; r- --
+  follows: rw --; r- --
+  readOnly: r- r-, own; r- --
+  both: r- --; r- --
+  again: rw --; r- --
+both: true
+  full: rw rw; r- --
+  limited: rw --; r- --
+  follows: rw --; r- --
+  readOnly: r- r-; r- --
+  both: r- --, own; r- --
+  again: rw --; r- --
+again: true
+  full: rw rw; r- --
+  limited: rw --; r- --
+  follows: rw --; r- --
+  readOnly: r- r-; r- --
+  both: r- --; r- --
+  again: rw --, own; r- --
+passed on: r- --
+--
+
+#
 # A `debugger`'s `format` crosses as the `format` of that `debugger` made
 # again. So it is the same object in the receiving vat, whether it crosses by
 # itself or is that of the `debugger` there, and whichever of the two crosses

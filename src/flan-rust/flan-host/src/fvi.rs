@@ -577,6 +577,14 @@ mod tests {
         fn kind_of(&self, _path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
             Ok(None)
         }
+
+        fn sub_directory(
+            &self,
+            _path: &FlanString,
+            _follow_links: bool,
+        ) -> Result<Arc<dyn FileOpener>, FileOpenError> {
+            Err(FileOpenError::new(Some("ENOENT".to_string())))
+        }
     }
 
     #[derive(Clone, Default)]

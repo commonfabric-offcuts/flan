@@ -2,7 +2,7 @@ import { FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Import } from '@this/flan-ast';
 import { BuiltIns, CoreSources } from '@this/std-builtins';
-import { FabricIntrinsics } from '@this/std-core';
+import { FabricFileSystem, FabricIntrinsics } from '@this/std-core';
 
 import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
 
@@ -294,11 +294,7 @@ export class ImportSources {
    * @returns {ImportSources} The new resolution.
    */
   withFileOpener(fileOpener) {
-    if ((fileOpener !== null)
-        && ((typeof fileOpener !== 'object')
-          || (typeof fileOpener.openSource !== 'function')
-          || (typeof fileOpener.openOutput !== 'function')
-          || (typeof fileOpener.kindOf !== 'function'))) {
+    if ((fileOpener !== null) && !FabricFileSystem.isOpener(fileOpener)) {
       throw FlanArgError.mustBe('fileOpener', 'FileOpener|null');
     }
 
