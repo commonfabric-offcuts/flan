@@ -102,6 +102,7 @@ function run(args, files = {}, env = {},
       : terminalOf(terminal.queryBackground),
     write:           (fd, text) => out[fd].push(text),
     openOutput:      openNoOutput,
+    kindOf:          () => null,
     openSource:      (path) => {
       if (!Object.hasOwn(files, path)) {
         throw openError('ENOENT');
@@ -434,6 +435,7 @@ describe('writing output', () => {
       env:             {},
       write:           (fd, text) => events.push(`${fd}: ${text}`),
       openOutput:      openNoOutput,
+      kindOf:          () => null,
       openSource:      () => ({
         read: (buffer) => {
           const bytes = new TextEncoder().encode(chunks?.[at++] ?? '');
@@ -529,6 +531,7 @@ describe('--read-format=string', () => {
       env: {},
       write:           (fd, chunk) => out[fd].push(chunk),
       openOutput:      openNoOutput,
+      kindOf:          () => null,
       openSource:      () => ({
         read: (buffer) => {
           if (at >= bytes.length) {
@@ -739,6 +742,7 @@ describe('--tty', () => {
         }),
         write:           (fd_unused, text) => out.push(text),
         openOutput:      openNoOutput,
+        kindOf:          () => null,
         openSource:      () => {
           throw openError('ENOENT');
         }
@@ -1800,6 +1804,7 @@ describe('--incremental-writes', () => {
       env:             {},
       write:           (fd, text) => events.push(`${fd}: ${text}`),
       openOutput:      openNoOutput,
+      kindOf:          () => null,
       openSource:      (path) => {
         if (!Object.hasOwn(files, path)) {
           throw openError('ENOENT');
@@ -2034,6 +2039,7 @@ describe('--write-to and --append-to', () => {
           close: () => null
         };
       },
+      kindOf:     () => null,
       openOutput: (path, append) => {
         if (!Object.hasOwn(outputs, path)) {
           throw openError('ENOENT');
@@ -2491,6 +2497,7 @@ describe('writes which fail', () => {
       openSource: () => {
         throw openError('ENOENT');
       },
+      kindOf:     () => null,
       openOutput: (path) => {
         if (path !== 'out') {
           throw openError('EACCES');

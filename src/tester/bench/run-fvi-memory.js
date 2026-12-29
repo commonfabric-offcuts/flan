@@ -165,6 +165,7 @@ async function main() {
       writes++;
       written += text.length;
     },
+    kindOf:     () => null,
     openOutput: () => {
       throw new Error('Unexpected output to a file.');
     },

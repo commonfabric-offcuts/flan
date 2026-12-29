@@ -19,8 +19,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use flan::exec::{
-    ByteSource, FileOpenError, FileOpener, StreamReadError, StreamWriteError, StreamWriter,
-    io_error_to_stream_error,
+    ByteSource, FileKind, FileOpenError, FileOpener, StreamReadError, StreamWriteError,
+    StreamWriter, io_error_to_stream_error,
 };
 use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
 use flan::util::FlanString;
@@ -1159,6 +1159,25 @@ impl FileOpener for OsFileOpener {
             file: Some(opened.file),
         }))
     }
+
+    fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
+        match std::fs::metadata(path_to_os(path)) {
+            Ok(about) if about.is_dir() => Ok(Some(FileKind::Directory)),
+            Ok(about) if about.is_file() => Ok(Some(FileKind::File)),
+            Ok(_) => Ok(Some(FileKind::Other)),
+            // There's nothing of the name, or a part of the path before the last
+            // isn't a directory.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                ) =>
+            {
+                Ok(None)
+            }
+            Err(e) => Err(FileOpenError::new(Some(errno_code_of(&e)))),
+        }
+    }
 }
 
 struct OsFileReader {
@@ -1255,9 +1274,12 @@ impl StreamWriter for OsFileWriter {
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use flan::exec::StreamWriteError;
+    use flan::exec::{FileKind, FileOpener, StreamWriteError};
+    use flan::util::FlanString;
 
-    use super::{READER_GONE_STATUS, RawFdIo, RunStatus, StandardStreams, WRITE_FAILED_STATUS};
+    use super::{
+        OsFileOpener, READER_GONE_STATUS, RawFdIo, RunStatus, StandardStreams, WRITE_FAILED_STATUS,
+    };
 
     #[derive(Clone, Default)]
     struct MockIoState {
@@ -1286,6 +1308,29 @@ mod tests {
                 Ok(())
             }
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_opener_tells_what_is_at_a_path() {
+        let io = Box::new(MockIo(Arc::default()));
+        let opener = OsFileOpener::new(StandardStreams::with_io(io, true, None));
+        let kind_of = |path: &str| {
+            opener
+                .kind_of(&FlanString::from(path))
+                .map_err(|e| e.code.expect("a host's code"))
+        };
+        let this_file = concat!(env!("CARGO_MANIFEST_DIR"), "/src/streams.rs");
+
+        assert_eq!(kind_of(this_file), Ok(Some(FileKind::File)));
+        assert_eq!(kind_of("/"), Ok(Some(FileKind::Directory)));
+        assert_eq!(kind_of("/dev/null"), Ok(Some(FileKind::Other)));
+        for nothing in ["", "/no-such-file", "/dev/null/x"] {
+            assert_eq!(kind_of(nothing), Ok(None), "{nothing}");
+        }
+        assert_eq!(kind_of(&format!("{this_file}/")), Ok(None));
+        assert_eq!(kind_of("a\0b"), Err("EINVAL".to_string()));
+        assert_eq!(kind_of(&"x".repeat(5000)), Err("ENAMETOOLONG".to_string()));
     }
 
     #[test]

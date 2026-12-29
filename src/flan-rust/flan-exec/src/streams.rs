@@ -130,7 +130,8 @@ impl StreamReadError {
     }
 }
 
-/// Error returned by a host [`FileOpener`] when opening a file fails.
+/// Error returned by a host [`FileOpener`] when it cannot open a file, or tell
+/// what is at a path.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FileOpenError {
     /// Optional host error code (e.g., `"ENOENT"`, `"EISDIR"`).
@@ -138,7 +139,7 @@ pub struct FileOpenError {
 }
 
 impl FileOpenError {
-    /// Creates a file-open failure with an optional error code.
+    /// Creates a failure with an optional error code.
     pub fn new(code: Option<String>) -> Self {
         Self {
             code: code.filter(|s| !s.is_empty()),
@@ -192,6 +193,28 @@ impl<R: Read + Send> ByteSource for IoByteSource<R> {
     }
 }
 
+/// What there is at a path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FileKind {
+    /// An ordinary file.
+    File,
+    /// A directory.
+    Directory,
+    /// Anything else, such as a device or a pipe.
+    Other,
+}
+
+impl FileKind {
+    /// Returns the name by which a program knows the kind, that of a symbol.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::File => "file",
+            Self::Directory => "directory",
+            Self::Other => "other",
+        }
+    }
+}
+
 /// Host file-opening capability backing the `fileSystem` grant.
 pub trait FileOpener: Send + Sync {
     /// Opens the file at `path` for reading.
@@ -204,6 +227,10 @@ pub trait FileOpener: Send + Sync {
         path: &FlanString,
         append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError>;
+
+    /// Finds out what is at `path`, with symbolic links followed, or that there
+    /// is nothing (`None`). This opens nothing.
+    fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, FileOpenError>;
 }
 
 /// Default [`FileOpener`] used when a session is constructed without host file
@@ -220,6 +247,10 @@ impl FileOpener for NoFileOpener {
         _path: &FlanString,
         _append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
+        Err(FileOpenError::new(Some("EACCES".to_string())))
+    }
+
+    fn kind_of(&self, _path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
         Err(FileOpenError::new(Some("EACCES".to_string())))
     }
 }
@@ -1767,6 +1798,19 @@ impl FileSystemHandle {
             .expect("opened files mutex not poisoned")
             .push(OpenedFile::Output(handle.clone()));
         Ok(handle)
+    }
+
+    /// Finds out what is at `path`, or that there is nothing (`None`), opening
+    /// nothing. The failure is `FileStatFailed`, whose reason is `EILSEQ` for a
+    /// path with an unpaired surrogate, which the host is not asked about.
+    pub fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, RuntimeError> {
+        let failure = |why| problem_err(Problem::FileStatFailed { why });
+        if path.to_utf8().is_none() {
+            return Err(failure(Some(FlanStringAtom::from("EILSEQ"))));
+        }
+        self.opener
+            .kind_of(path)
+            .map_err(|e| failure(e.code.map(FlanStringAtom::from)))
     }
 
     /// Returns a watermark of currently tracked opened files (for REPL rollback).

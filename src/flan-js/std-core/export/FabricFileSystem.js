@@ -1,5 +1,6 @@
 import {
-  BaseFabricValue, FabricClass, FabricObject, FabricString
+  BaseFabricValue, FabricClass, FabricObject, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import {
   FlanArgError, FlanError, FlanRuntimeError
@@ -25,23 +26,31 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
 /**
  * @typedef {{ openSource: (path: string) => (ByteSource
  * & { close?: () => void }), openOutput: (path: string, append: boolean)
- * => FileOutput }} FileOpener What a file system opens files with, which
- * whatever makes it supplies (a host's: a tool's `openSource()` and
- * `openOutput()` are these). Each opens the file at a path, as the host
- * resolves it: `openSource()` to read, `openOutput()` to write, emptying
- * the file first or, with `append`, adding to its end, and creating it if
- * it is not there. A file which cannot be opened is a thrown error: a
- * `FlanError` as it is, or an error whose `code` is the host's error
- * code (such as `ENOENT`).
+ * => FileOutput, kindOf: (path: string) => ?FileKind }} FileOpener What a file
+ * system reaches files with, which whatever makes it supplies (a host's: a
+ * tool's `openSource()`, `openOutput()`, and `kindOf()` are these). Each takes
+ * a path, which the host resolves. `openSource()` opens the file there to read,
+ * and `openOutput()` to write, emptying the file first or, with `append`,
+ * adding to its end, and creating it if it is not there. `kindOf()` opens
+ * nothing, and gives what is at the path, with symbolic links followed, or
+ * `null` for nothing. A failure of any of them is a thrown error: a `FlanError`
+ * as it is, or an error whose `code` is the host's error code (such as
+ * `EACCES`).
+ */
+
+/**
+ * @typedef {'file'|'directory'|'other'} FileKind What there is at a path: an
+ * ordinary file, a directory, or anything else, such as a device or a pipe.
  */
 
 /**
  * The file system, per the manual's page on `FileSystem`: an `object` of class
  * `FileSystem`, through which a program opens files, by path, to read or to
- * write, each one an input or output stream. It is a capability the host hands
- * a program, as it hands it `stdin` and `stdout`: a program which is not given
- * one cannot open files. The host determines where the files are, and how a
- * path is resolved, by the file opener it supplies.
+ * write, each one an input or output stream, and finds out what is at a path.
+ * It is a capability the host hands a program, as it hands it `stdin` and
+ * `stdout`: a program which is not given one cannot open files. The host
+ * determines where the files are, and how a path is resolved, by the file
+ * opener it supplies.
  *
  * Each stream it opens is new, with the next `iota` of its vat, named by the
  * path it was opened with. It keeps those streams, so that the host can
@@ -51,7 +60,7 @@ export class FabricFileSystem extends FabricObject {
   /** @type {IotaFactory} The maker of the vat's `iota`s. */
   #iotaFactory;
 
-  /** @type {FileOpener} How files are opened. */
+  /** @type {FileOpener} How files are reached. */
   #opener;
 
   /**
@@ -66,13 +75,14 @@ export class FabricFileSystem extends FabricObject {
    * @param {FabricIota} iota The file system's `iota`.
    * @param {IotaFactory} iotaFactory The maker of the vat's `iota`s, which
    *   the streams it opens get theirs from.
-   * @param {FileOpener} opener How files are opened.
+   * @param {FileOpener} opener How files are reached.
    */
   constructor(iota, iotaFactory, opener) {
     super(iota);
 
     if ((typeof opener?.openSource !== 'function')
-        || (typeof opener?.openOutput !== 'function')) {
+        || (typeof opener?.openOutput !== 'function')
+        || (typeof opener?.kindOf !== 'function')) {
       throw FlanArgError.mustBe('opener', 'FileOpener');
     }
 
@@ -93,7 +103,7 @@ export class FabricFileSystem extends FabricObject {
   }
 
   /**
-   * @returns {FileOpener} How files are opened: the host's facility, which a
+   * @returns {FileOpener} How files are reached: the host's facility, which a
    * vat made with this one's grant of `fileSystem` gets its own `fileSystem`
    * around.
    */
@@ -145,9 +155,10 @@ export class FabricFileSystem extends FabricObject {
    *   path has an unpaired surrogate never can be.
    */
   _model_openRead(path) {
-    const name   = FabricFileSystem.#pathOf('openRead', path);
-    const opened = FabricFileSystem.#opening(
-      () => this.#opener.openSource(name));
+    const name   = FabricFileSystem.#pathOf(
+      'openRead', path, FlanRuntimeError.cannotOpenFile);
+    const opened = FabricFileSystem.#reaching(
+      () => this.#opener.openSource(name), FlanRuntimeError.cannotOpenFile);
     const source = Object.freeze({
       read:  (/** @type {Uint8Array} */ buffer) => opened.read(buffer),
       close: () => opened.close?.()
@@ -179,10 +190,12 @@ export class FabricFileSystem extends FabricObject {
    *   ``Cannot write to `<path>`: <code>.``.
    */
   _model_openWrite(path, keywords = null) {
-    const name   = FabricFileSystem.#pathOf('openWrite', path);
+    const name   = FabricFileSystem.#pathOf(
+      'openWrite', path, FlanRuntimeError.cannotOpenFile);
     const append = FabricFileSystem.#appendOf(keywords);
-    const output = FabricFileSystem.#opening(
-      () => this.#opener.openOutput(name, append));
+    const output = FabricFileSystem.#reaching(
+      () => this.#opener.openOutput(name, append),
+      FlanRuntimeError.cannotOpenFile);
     const text   = new TextPrintSink((t) => {
       try {
         output.write(t);
@@ -211,6 +224,28 @@ export class FabricFileSystem extends FabricObject {
     this.#opened.push(stream);
 
     return stream;
+  }
+
+  /**
+   * Applies the model method `stat`: gets what there is at a path, opening
+   * nothing.
+   *
+   * @param {BaseFabricValue} path The path, a `string` value.
+   * @returns {?FabricRecord} What there is, a record whose `type` is `@file`,
+   *   `@directory`, or `@other`; or `null` if there is nothing.
+   * @throws {FlanRuntimeError} Thrown if the path is not a string, or if the
+   *   host can't tell what is there (``Cannot get file status: <code>.``), as
+   *   it never can for a path which has an unpaired surrogate.
+   */
+  _model_stat(path) {
+    const name = FabricFileSystem.#pathOf(
+      'stat', path, FlanRuntimeError.cannotGetFileStatus);
+    const kind = FabricFileSystem.#reaching(
+      () => this.#opener.kindOf(name), FlanRuntimeError.cannotGetFileStatus);
+
+    return (kind === null)
+      ? null
+      : new FabricRecord([['type', new FabricSymbol(kind)]]);
   }
 
   //
@@ -257,42 +292,17 @@ export class FabricFileSystem extends FabricObject {
   }
 
   /**
-   * Opens a file, through a function that does, reporting a failure as a
-   * runtime error: one the opener threw as a `FlanError`, as it is; one
-   * with a host's error code, as ``Cannot open file: <code>.``; and any
-   * other, as ``Cannot open file.``. A failure of the engine is not one of
-   * the opening, and goes on as it is.
-   *
-   * @template T
-   * @param {() => T} open Function which opens the file.
-   * @returns {T} What it opened.
-   * @throws {FlanError} Thrown if the file cannot be opened.
-   */
-  static #opening(open) {
-    try {
-      return open();
-    } catch (e) {
-      if ((e instanceof FlanError) || FlanRuntimeError.isEngineError(e)) {
-        throw e;
-      }
-
-      const code = /** @type {*} */ (e)?.code;
-
-      throw FlanRuntimeError.cannotOpenFile(
-        (typeof code === 'string') ? code : null);
-    }
-  }
-
-  /**
    * Gets the path a method of a file system is given.
    *
    * @param {string} methodName The method's name, for an error.
    * @param {BaseFabricValue} path The path, a `string` value.
+   * @param {(code: string) => FlanRuntimeError} failureOf Function which makes
+   *   the method's error for a failure with an error code.
    * @returns {string} The path.
    * @throws {FlanRuntimeError} Thrown if it is not a string, or if it has an
-   *   unpaired surrogate (``Cannot open file: EILSEQ.``).
+   *   unpaired surrogate (the code `EILSEQ`).
    */
-  static #pathOf(methodName, path) {
+  static #pathOf(methodName, path, failureOf) {
     BaseFabricValue.mustBeValue(path);
 
     // A program's value, so checked: what it is is not known by construction.
@@ -306,10 +316,38 @@ export class FabricFileSystem extends FabricObject {
     if (!FlanText.isWellFormed(result)) {
       // No file has such a name, and a host asked for one may open another
       // file: Node puts U+FFFD in place of each unpaired surrogate.
-      throw FlanRuntimeError.cannotOpenFile(FabricFileSystem.#ILLEGAL_PATH);
+      throw failureOf(FabricFileSystem.#ILLEGAL_PATH);
     }
 
     return result;
+  }
+
+  /**
+   * Calls the opener, through a function which does, reporting a failure as a
+   * runtime error: one the opener threw as a `FlanError`, as it is; and any
+   * other, as the method's own error, with the host's error code if there is
+   * one. A failure of the engine is not one of the opener's, and goes on as it
+   * is.
+   *
+   * @template T
+   * @param {() => T} call Function which calls the opener.
+   * @param {(code: ?string) => FlanRuntimeError} failureOf Function which makes
+   *   the method's error, given the host's error code, or `null` for none.
+   * @returns {T} What the opener gave.
+   * @throws {FlanError} Thrown if the opener failed.
+   */
+  static #reaching(call, failureOf) {
+    try {
+      return call();
+    } catch (e) {
+      if ((e instanceof FlanError) || FlanRuntimeError.isEngineError(e)) {
+        throw e;
+      }
+
+      const code = /** @type {*} */ (e)?.code;
+
+      throw failureOf((typeof code === 'string') ? code : null);
+    }
   }
 
   /**

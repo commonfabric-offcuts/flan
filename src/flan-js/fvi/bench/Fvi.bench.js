@@ -87,6 +87,7 @@ function runOver(args, bytes) {
       }
       output += encodeAll(text);
     },
+    kindOf:     () => null,
     openOutput: () => {
       throw new Error('Unexpected output to a file.');
     },

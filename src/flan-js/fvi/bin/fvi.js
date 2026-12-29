@@ -25,7 +25,8 @@ async function main() {
     writeBytes:      io.writeBytes,
     exit:            (exitStatus) => io.exit(exitStatus),
     openSource:      io.openSource,
-    openOutput:      io.openOutput
+    openOutput:      io.openOutput,
+    kindOf:          (path) => io.kindOf(path)
   });
 
   io.exit(status);

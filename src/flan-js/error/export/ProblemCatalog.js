@@ -619,6 +619,11 @@ export class ProblemCatalog {
           ? 'Cannot open file.'
           : `Cannot open file: ${shown(f.why)}.`],
 
+      ['FileStatFailed', 'why?:string+',
+        (f) => (f.why === null)
+          ? 'Cannot get file status.'
+          : `Cannot get file status: ${shown(f.why)}.`],
+
       ['Fvj1PayloadInvalid', 'tag:symbol detail:string+',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1:`
           + ` ${shown(f.detail)}`],

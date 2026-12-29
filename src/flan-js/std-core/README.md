@@ -36,8 +36,9 @@ plain `InputStream`. `FabricFileSystem` is the file system, of class
 `FileSystem`, a capability the host hands a program as `fileSystem`: its
 `openRead()` and `openWrite()` open files, through the file opener the host
 supplies (a tool's `openSource()` and `openOutput()`), as input and output
-streams, each with the next `iota` of the vat, named by its path; `closeAll()`
-closes those still open, as the host does when the program ends. `FabricBreaker`
+streams, each with the next `iota` of the vat, named by its path; its `stat()`
+tells what is at a path, by the opener's `kindOf()`; and `closeAll()` closes the
+streams still open, as the host does when the program ends. `FabricBreaker`
 is the breaker a `block` makes, of class `Breaker`: its `break()` throws what
 only the `block` which made it catches (its `breakOf()` recognizes it), until
 that `block` finishes it. `FabricBreaker.makeExit()` makes a vat's exit breaker,

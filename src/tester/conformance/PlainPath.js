@@ -17,7 +17,7 @@ export class PlainPath {
    * @param {string} path The path.
    * @param {Iterable<string>} names The files' own names. Each directory in one
    *   is there too, as is the current directory.
-   * @returns {?('directory'|'other')} What it is, or `null` for nothing.
+   * @returns {?('directory'|'file')} What it is, or `null` for nothing.
    */
   static kindOf(path, names) {
     const plain = PlainPath.of(path);
@@ -29,7 +29,7 @@ export class PlainPath {
     for (const name of names) {
       if (name === plain) {
         // A path with a `/` after it is only ever a directory's.
-        return path.endsWith('/') ? null : 'other';
+        return path.endsWith('/') ? null : 'file';
       } else if (name.startsWith(`${plain}/`) && (plain !== '')) {
         return 'directory';
       }

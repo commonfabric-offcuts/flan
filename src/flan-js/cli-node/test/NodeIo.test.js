@@ -61,10 +61,11 @@ describe('openSource()', () => {
 });
 
 describe('kindOf()', () => {
-  test('tells a directory from anything else', () => {
+  test('tells a file and a directory from anything else', () => {
     const io = new NodeIo(16);
 
     expect(io.kindOf('.')).toBe('directory');
+    expect(io.kindOf(fileURLToPath(import.meta.url))).toBe('file');
     expect(io.kindOf('/dev/null')).toBe('other');
   });
 
@@ -76,9 +77,23 @@ describe('kindOf()', () => {
     expect(io.kindOf('')).toBeNull();
   });
 
-  test('throws where it can\'t be told, as opening the path does', () => {
-    expect(() => new NodeIo(16).kindOf('a\0b'))
-      .toThrow('Cannot open file: EINVAL.');
+  test('is `null` for a file with a `/` after its path', () => {
+    expect(new NodeIo(16).kindOf(`${fileURLToPath(import.meta.url)}/`))
+      .toBeNull();
+  });
+
+  test('throws where it can\'t be told, with the host error code', () => {
+    const io = new NodeIo(16);
+
+    expect(() => io.kindOf('a\0b')).toThrow('Cannot get file status: EINVAL.');
+    expect(() => io.kindOf('x'.repeat(5000)))
+      .toThrow('Cannot get file status: ENAMETOOLONG.');
+  });
+
+  test('throws a failure of the engine as it is', () => {
+    const { path, error } = overflowingPath();
+
+    expect(() => new NodeIo(16).kindOf(path)).toThrow(error);
   });
 });
 

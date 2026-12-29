@@ -1343,6 +1343,17 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A path of which the host cannot tell what is there.
+   *
+   * @param {?string} [problem] What the host gave as the reason: its error
+   *   code, such as `EACCES`; or `null` if it gave none.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static cannotGetFileStatus(problem = null) {
+    return FlanRuntimeError.ofProblem('FileStatFailed', { why: problem });
+  }
+
+  /**
    * An option (print, or a keyword argument) which the chosen format does
    * not take.
    *

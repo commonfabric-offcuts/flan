@@ -1,7 +1,7 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricBlob, FabricIota, FabricObject, FabricString,
-  IotaFactory
+  BaseFabricValue, FabricBlob, FabricIota, FabricObject, FabricRecord,
+  FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import {
@@ -11,9 +11,9 @@ import { Utf8 } from '@this/util';
 
 /**
  * Makes a file opener over an in-memory set of files, by path, each a
- * string of its contents, which records its opens and closes. A path not there
- * cannot be opened to read (`ENOENT`), and `.` cannot be opened to write
- * (`EISDIR`).
+ * string of its contents, which records its opens and closes, and what it is
+ * asked the kind of. A path not there cannot be opened to read (`ENOENT`), and
+ * `.`, the one directory, cannot be opened to write (`EISDIR`).
  *
  * @param {object} [files] The files, by path.
  * @returns {{ opener: object, files: Map<string, string>,
@@ -66,6 +66,15 @@ const openerOver = (files = {}) => {
           all.set(path, all.get(path) + Utf8.decode(bytes)),
         close:      () => log.push(`close write ${path}`)
       };
+    },
+    kindOf: (path) => {
+      log.push(`kind ${path}`);
+
+      if (path === '.') {
+        return 'directory';
+      }
+
+      return all.has(path) ? 'file' : null;
     }
   };
 
@@ -117,7 +126,11 @@ describe('FabricFileSystem', () => {
       .toThrow(FlanArgError);
     expect(() => new FabricFileSystem(iota, new IotaFactory(),
       // @ts-expect-error: an opener without `openOutput`, on purpose
-      { openSource: () => null }))
+      { openSource: () => null, kindOf: () => null }))
+      .toThrow(FlanArgError);
+    expect(() => new FabricFileSystem(iota, new IotaFactory(),
+      // @ts-expect-error: an opener without `kindOf`, on purpose
+      { openSource: () => null, openOutput: () => null }))
       .toThrow(FlanArgError);
   });
 
@@ -202,7 +215,8 @@ describe('FabricFileSystem', () => {
     const fs = new FabricFileSystem(
       new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
         openSource: (path) => { throw new Error(`Asked to open: ${path}`); },
-        openOutput: (path) => { throw new Error(`Asked to open: ${path}`); }
+        openOutput: (path) => { throw new Error(`Asked to open: ${path}`); },
+        kindOf:     (path) => { throw new Error(`Asked about: ${path}`); }
       });
     const expected = new FlanRuntimeError('Cannot open file: EILSEQ.');
 
@@ -211,37 +225,46 @@ describe('FabricFileSystem', () => {
 
       expect(() => fs._model_openRead(path)).toThrow(expected);
       expect(() => fs._model_openWrite(path)).toThrow(expected);
+      expect(() => fs._model_stat(path))
+        .toThrow(new FlanRuntimeError('Cannot get file status: EILSEQ.'));
     }
   });
 
-  test('a failure of the engine in opening goes as it is', () => {
+  test('a failure of the engine in the opener goes as it is', () => {
     const thrown = new RangeError('Maximum call stack size exceeded');
     const fs     = new FabricFileSystem(
       new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
         openSource: () => { throw thrown; },
-        openOutput: () => { throw thrown; }
+        openOutput: () => { throw thrown; },
+        kindOf:     () => { throw thrown; }
       });
 
     expect(() => fs._model_openRead(new FabricString('x'))).toThrow(thrown);
     expect(() => fs._model_openWrite(new FabricString('x'))).toThrow(thrown);
+    expect(() => fs._model_stat(new FabricString('x'))).toThrow(thrown);
   });
 
-  test('an opener\'s failure without a code is `Cannot open file.`; its `FlanError` goes as it is', () => {
+  test('an opener\'s failure without a code is reported without one; its `FlanError` goes as it is', () => {
     const iota    = new FabricIota(-14n, 'fileSystem');
     const plain   = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: () => { throw new Error('nope'); },
-      openOutput: () => { throw new Error('nope'); }
+      openOutput: () => { throw new Error('nope'); },
+      kindOf:     () => { throw new Error('nope'); }
     });
     const thrown  = FlanRuntimeError.cannotOpenFile('EACCES');
     const passing = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: () => { throw thrown; },
-      openOutput: () => { throw thrown; }
+      openOutput: () => { throw thrown; },
+      kindOf:     () => { throw thrown; }
     });
 
     expect(() => plain._model_openRead(new FabricString('x')))
       .toThrow(new FlanRuntimeError('Cannot open file.'));
+    expect(() => plain._model_stat(new FabricString('x')))
+      .toThrow(new FlanRuntimeError('Cannot get file status.'));
     expect(() => passing._model_openWrite(new FabricString('x')))
       .toThrow(thrown);
+    expect(() => passing._model_stat(new FabricString('x'))).toThrow(thrown);
   });
 
   test('a write which fails is a runtime error naming the file, with the host\'s code', () => {
@@ -251,7 +274,8 @@ describe('FabricFileSystem', () => {
       openSource: failed,
       openOutput: () => ({
         write: failed, writeBytes: failed, close: () => null
-      })
+      }),
+      kindOf: failed
     });
     const stream = fs._model_openWrite(new FabricString('full.txt'));
     const error  = new FlanRuntimeError('Cannot write to `full.txt`: ENOSPC.');
@@ -273,13 +297,70 @@ describe('FabricFileSystem', () => {
         openSource: () => { throw thrown; },
         openOutput: () => ({
           write: () => { throw thrown; }, close: () => null
-        })
+        }),
+        kindOf: () => { throw thrown; }
       });
       const stream = fs._model_openWrite(new FabricString('x'));
 
       expect(() => stream._model_printStr(new FabricString('x')))
         .toThrow(thrown);
     }
+  });
+
+  describe('`stat()`', () => {
+    test('gives a new record of the kind of what is there, opening nothing', () => {
+      const { fs, log } = fileSystemOver({ 'a.txt': 'hey' });
+      const file        = fs._model_stat(new FabricString('a.txt'));
+
+      expect(file).toBeInstanceOf(FabricRecord);
+      expect(file?.equals(valueOf('{ type: @file }'))).toBe(true);
+      expect(fs._model_stat(new FabricString('.'))
+        ?.equals(valueOf('{ type: @directory }'))).toBe(true);
+      expect(log).toStrictEqual(['kind a.txt', 'kind .']);
+      expect(fs.openedCount).toBe(0);
+    });
+
+    test.each([['file'], ['directory'], ['other']])('has the kind `%s` as a symbol', (kind) => {
+      const fs = new FabricFileSystem(
+        new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
+          openSource: () => { throw new Error('unused'); },
+          openOutput: () => { throw new Error('unused'); },
+          kindOf:     () => /** @type {*} */ (kind)
+        });
+
+      expect(fs._model_stat(new FabricString('x'))?.equals(
+        new FabricRecord([['type', new FabricSymbol(kind)]]))).toBe(true);
+    });
+
+    test('is `null` for nothing', () => {
+      const { fs } = fileSystemOver();
+
+      expect(fs._model_stat(new FabricString('nope'))).toBeNull();
+      expect(fs._model_stat(new FabricString(''))).toBeNull();
+    });
+
+    test('takes only a string', () => {
+      const { fs } = fileSystemOver();
+
+      expect(() => fs._model_stat(valueOf('@a')))
+        .toThrow(new FlanRuntimeError(
+          'Argument 1 of `.stat()` must be a `String`; got a value of class'
+          + ' `Symbol`.'));
+    });
+
+    test('is an error with the host\'s code where the host can\'t tell', () => {
+      const fs = new FabricFileSystem(
+        new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
+          openSource: () => { throw new Error('unused'); },
+          openOutput: () => { throw new Error('unused'); },
+          kindOf:     () => {
+            throw Object.assign(new Error('nope'), { code: 'EACCES' });
+          }
+        });
+
+      expect(() => fs._model_stat(new FabricString('x')))
+        .toThrow(new FlanRuntimeError('Cannot get file status: EACCES.'));
+    });
   });
 
   test('`closeAll()` closes the streams still open, each once', () => {

@@ -1662,6 +1662,25 @@ pub(crate) fn builtin_method(
             *next_iota_id += 1;
             Ok(Some(RuntimeValue::OutputStream(stream)))
         }
+        (RuntimeValue::FileSystem(fs), Some("stat")) => {
+            check_arg_count(name, 1, Some(1), args.len())?;
+            let RuntimeValue::Data(Value::String(path)) = &args[0] else {
+                return Err(EvalError::Runtime(arg_wrong_class(
+                    name,
+                    1,
+                    &["String"],
+                    args[0].class_name().as_ref(),
+                )));
+            };
+            Ok(fs.kind_of(path)?.map(|kind| {
+                let kind = flan_data_model::FabricSymbol::new(FlanStringAtom::from(kind.name()))
+                    .expect("kind's name fits a symbol");
+                let map = BTreeMap::from([(FlanStringAtom::from("type"), Value::Symbol(kind))]);
+                RuntimeValue::Data(Value::Record(
+                    flan_data_model::FabricRecord::from_map(map).expect("key fits a symbol"),
+                ))
+            }))
+        }
 
         // FormatReader methods.
         (RuntimeValue::FormatReader(reader), Some("read")) => {

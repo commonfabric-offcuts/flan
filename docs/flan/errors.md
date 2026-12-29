@@ -1273,7 +1273,9 @@ Some objects' methods raise several of these, as follows:
   system](../../src/flan-system/skeletons/core/base/FileSystem.flan)'s methods:
   <code>Cannot open file: <i>code</i>.</code> for a file which cannot be opened,
   with the host's error code alone, such as `ENOENT` (or `Cannot open file.` if
-  the host gives none); and for the keyword argument of `openWrite`, besides
+  the host gives none); <code>Cannot get file status: <i>code</i>.</code> (or
+  `Cannot get file status.`) likewise, for a path of which `stat` cannot tell
+  what is there; and for the keyword argument of `openWrite`, besides
   the runtime's `` Method `.openWrite()` does not take the keyword argument
   `<key>`. `` for any other,
   `` Keyword argument `append` must be a `Boolean`; got a value of class
@@ -1455,7 +1457,7 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable),
 [`StreamReadFailed`](#streamreadfailed),
 [`StreamWriteFailed`](#streamwritefailed), [`FileOpenFailed`](#fileopenfailed),
-and [`ReadFailed`](#readfailed).
+[`FileStatFailed`](#filestatfailed), and [`ReadFailed`](#readfailed).
 
 ### FVAL1 encoding errors
 

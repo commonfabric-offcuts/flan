@@ -57,9 +57,12 @@ export class Fvi {
    *   the start of a `Uint8Array` and returning how many bytes it read (`0` at
    *   the end), or throws an `Error` whose message says why it could not be
    *   opened, and whose `code`, if it has one, is the host's error code, such
-   *   as `ENOENT`; and `openOutput(path, append)`, which opens a file for the
-   *   results of `--write-to` (emptied first) or, with `append`, `--append-to`
-   *   (its contents kept), creating it if absent, as `{ write(text),
+   *   as `ENOENT`; `kindOf(path)`, which opens nothing, and gives what is at
+   *   the path, `'file'`, `'directory'`, or `'other'` for anything else, or
+   *   `null` for nothing, or throws as `openSource()` does if it can't be told;
+   *   and `openOutput(path, append)`, which opens a file for the results of
+   *   `--write-to` (emptied first) or, with `append`, `--append-to` (its
+   *   contents kept), creating it if absent, as `{ write(text),
    *   writeBytes(bytes), close(), isTTY, columns }` (`writeBytes` optional, as
    *   for `io`, and both failing as `write` does; the last two as for stdout,
    *   both optional, for a file that is not a terminal), or throws an `Error`

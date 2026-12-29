@@ -528,7 +528,9 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
-    use flan::exec::{ByteSource, FileOpenError, FileOpener, StreamReadError, StreamWriteError};
+    use flan::exec::{
+        ByteSource, FileKind, FileOpenError, FileOpener, StreamReadError, StreamWriteError,
+    };
     use flan::tty::{Rgb, StreamFacts};
     use flan::util::FlanString;
 
@@ -570,6 +572,10 @@ mod tests {
             _append: bool,
         ) -> Result<Box<dyn flan::exec::StreamWriter>, FileOpenError> {
             Err(FileOpenError::new(Some("ENOENT".to_string())))
+        }
+
+        fn kind_of(&self, _path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
+            Ok(None)
         }
     }
 

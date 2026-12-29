@@ -2449,6 +2449,24 @@ define_problems! {
         },
     },
 
+    /// Failed to tell what is at a path.
+    FileStatFailed {
+        fields: {
+            /// Optional reason.
+            why: Opt(NonEmptyString) = "why",
+        },
+        render: |f, out| {
+            match f.why {
+                None => out.push_str("Cannot get file status."),
+                Some(w) => {
+                    out.push_str("Cannot get file status: ");
+                    out.push_str(&visible_of_string(w));
+                    out.push_char('.');
+                }
+            }
+        },
+    },
+
     /// Standard FVJ1 pickle tag given an invalid payload.
     Fvj1PayloadInvalid {
         fields: {
