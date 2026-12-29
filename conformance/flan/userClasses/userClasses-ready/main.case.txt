@@ -38,6 +38,46 @@ stderr:
 --
 exit 1
 
+# But a function which an initializer or a constructor makes may call the
+# object's methods, or the superclass's, once the object is ready. Until then,
+# such a call ends the run too.
+
+$ flan --eval "$(cat later.flan)"
+[
+  [
+    "shape",
+    "square"
+  ],
+  [
+    "shape",
+    "square"
+  ]
+]
+--
+
+$ flan --eval 'class A { public m() => 1 }; class B extends A { const f = fn () => super.m(); unused const v = f() }; new B()'
+--
+stderr:
+(program):1:69-77: Cannot use an object of class `B` before its construction is complete.
+--
+exit 1
+
+# Whether an object is ready is known only as the program runs, so `--check`
+# reports nothing of either.
+
+$ flan --check later.flan
+--
+
+$ flan --check superEarly.flan
+--
+
+$ flan superEarly.flan
+--
+stderr:
+superEarly.flan:6:21-32: Cannot use an object of class `Square` before its construction is complete.
+--
+exit 1
+
 # An object is not ready while its construction runs, and one whose
 # construction failed never is: a reference to it may still be compared,
 # hashed, stored, and asked its class and its `iota`.

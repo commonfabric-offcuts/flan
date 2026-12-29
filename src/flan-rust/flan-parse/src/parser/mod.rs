@@ -1238,7 +1238,8 @@ struct Parser<'a> {
     /// For each braced `throw` whose arguments are being read, outermost first,
     /// the keywords which it does not take.
     wrong_keywords: Vec<WrongKeywords>,
-    this_allowed: bool,
+    /// Whether the text being parsed is in a class's body, where `this`, `super`, and a
+    /// class-side reference may be written.
     in_class: bool,
     ident_names: HashSet<FlanStringAtom>,
 }
@@ -1330,7 +1331,6 @@ impl<'a> Parser<'a> {
             statement_start: None,
             member_start: None,
             wrong_keywords: Vec::new(),
-            this_allowed: false,
             in_class: false,
             ident_names: HashSet::new(),
         }

@@ -295,6 +295,31 @@ stderr:
 --
 exit 1
 
+# So it is after a class's body, too. After that of a class inside another, the
+# code is the outer class's again.
+
+$ flan --eval 'class A { public m() => 1 }; super.m()'
+--
+stderr:
+(program):1:30: Cannot use `super` outside a class's body.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => 1 }; this.m()'
+--
+stderr:
+(program):1:30: Cannot use `this` outside a class's code.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => 1 }; class B extends A { public m() { const c = (class { public n() => 2 }); return [super.m(), this.k(), new c().n()] }; public k() => 3 }; => new B().m()'
+[
+  1,
+  3,
+  2
+]
+--
+
 $ flan --eval 'class A { public m() => super.m() }; => new A().m()'
 --
 stderr:

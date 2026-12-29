@@ -69,7 +69,6 @@ pub(super) struct ClassBodyState {
     pub(super) superclass: Box<Expr>,
     pub(super) open_brace_pos: usize,
     pub(super) saved_line_mode: LineModeState,
-    pub(super) outer_this: bool,
     pub(super) outer_in_class: bool,
     pub(super) vars: Vec<ClassVarDecl>,
     pub(super) var_inits: Vec<AssignStmt>,
@@ -239,9 +238,7 @@ impl<'a> Parser<'a> {
             assignments: Vec::new(),
         });
 
-        let outer_this = self.this_allowed;
         let outer_in_class = self.in_class;
-        self.this_allowed = false;
         self.in_class = true;
         self.nesting += 1;
 
@@ -255,7 +252,6 @@ impl<'a> Parser<'a> {
             superclass,
             open_brace_pos: open_brace.pos,
             saved_line_mode,
-            outer_this,
             outer_in_class,
             vars: Vec::new(),
             var_inits: Vec::new(),
@@ -284,8 +280,6 @@ impl<'a> Parser<'a> {
         ret: Ret,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        self.this_allowed = false;
-
         fn take_fn_def(expr: &mut Expr) -> FnDef {
             let Expr::Fn(fn_box) = expr else {
                 unreachable!();
@@ -592,7 +586,6 @@ impl<'a> Parser<'a> {
                     if self.consume_punct("=")?.is_some() {
                         self.lexer.end_at_line_breaks();
                         self.lexer.skip_to_token()?;
-                        self.this_allowed = true;
                         state.pending = ClassMemberPending::VarInit {
                             var: Box::new(var),
                             var_pos: name_tok.pos,
@@ -696,7 +689,6 @@ impl<'a> Parser<'a> {
                             if self.consume_punct("=")?.is_some() {
                                 self.lexer.end_at_line_breaks();
                                 self.lexer.skip_to_token()?;
-                                self.this_allowed = true;
                                 state.pending = ClassMemberPending::VarInit {
                                     var: Box::new(var),
                                     var_pos: name_tok.pos,
@@ -754,7 +746,6 @@ impl<'a> Parser<'a> {
                                 used: false,
                                 result_kind: Some(ResultKind::StaticBlock),
                             });
-                            self.this_allowed = true;
                             state.pending = ClassMemberPending::StaticBlock {
                                 kw_pos: member_start,
                                 open_brace_pos: next.pos,
@@ -780,7 +771,6 @@ impl<'a> Parser<'a> {
                                 ));
                             }
                             let (mname, mspan) = self.parse_member_name()?;
-                            self.this_allowed = true;
                             state.pending = ClassMemberPending::Method {
                                 is_final: false,
                                 is_static: true,
@@ -808,7 +798,6 @@ impl<'a> Parser<'a> {
                             if self.name_ahead_else_none()?.is_none() {
                                 return Err(self.mismatch(&after_fn, "an identifier"));
                             }
-                            self.this_allowed = true;
                             self.member_start = Some(next.pos);
                             state.pending = ClassMemberPending::Helper {
                                 marked_unused: marked_unused.is_some(),
@@ -827,7 +816,6 @@ impl<'a> Parser<'a> {
                             } else {
                                 None
                             };
-                            self.this_allowed = true;
                             self.member_start = Some(next.pos);
                             state.pending = ClassMemberPending::MemberClass {
                                 kw_pos: next.pos,
@@ -855,7 +843,6 @@ impl<'a> Parser<'a> {
                                 } else {
                                     None
                                 };
-                                self.this_allowed = true;
                                 self.member_start = Some(next.pos);
                                 state.pending = ClassMemberPending::MemberClass {
                                     kw_pos: next.pos,
@@ -881,7 +868,6 @@ impl<'a> Parser<'a> {
                                     ));
                                 }
                                 let (mname, mspan) = self.parse_member_name()?;
-                                self.this_allowed = true;
                                 state.pending = ClassMemberPending::Method {
                                     is_final: true,
                                     is_static: true,
@@ -917,7 +903,6 @@ impl<'a> Parser<'a> {
                         return Err(self
                             .syn_msg(member_start, "Cannot define a class's constructor twice."));
                     }
-                    self.this_allowed = true;
                     state.pending = ClassMemberPending::Constructor;
                     stack.push(ParseFrame::ClassBody(Box::new(state)));
                     return self.start_member_fn(member_start, true, None, false, doc_tok, stack);
@@ -936,7 +921,6 @@ impl<'a> Parser<'a> {
                         ));
                     }
                     let (mname, mspan) = self.parse_member_name()?;
-                    self.this_allowed = true;
                     state.pending = ClassMemberPending::Method {
                         is_final: false,
                         is_static: false,
@@ -964,7 +948,6 @@ impl<'a> Parser<'a> {
                     if self.name_ahead_else_none()?.is_none() {
                         return Err(self.mismatch(&next, "an identifier"));
                     }
-                    self.this_allowed = true;
                     self.member_start = Some(member_start);
                     state.pending = ClassMemberPending::Helper {
                         marked_unused: marked_unused.is_some(),
@@ -986,7 +969,6 @@ impl<'a> Parser<'a> {
                         } else {
                             None
                         };
-                        self.this_allowed = true;
                         self.member_start = Some(member_start);
                         state.pending = ClassMemberPending::MemberClass {
                             kw_pos: member_start,
@@ -1008,7 +990,6 @@ impl<'a> Parser<'a> {
                             ));
                         }
                         let (mname, mspan) = self.parse_member_name()?;
-                        self.this_allowed = true;
                         state.pending = ClassMemberPending::Method {
                             is_final: true,
                             is_static: false,
@@ -1035,7 +1016,6 @@ impl<'a> Parser<'a> {
                     } else {
                         None
                     };
-                    self.this_allowed = true;
                     self.member_start = Some(member_start);
                     state.pending = ClassMemberPending::MemberClass {
                         kw_pos: member_start,
@@ -1090,7 +1070,6 @@ impl<'a> Parser<'a> {
         self.lexer
             .restore_line_mode(state.saved_line_mode, state.open_brace_pos);
         self.nesting -= 1;
-        self.this_allowed = state.outer_this;
         self.in_class = state.outer_in_class;
         self.decl_scopes.pop_scope();
         self.decl_scopes.pop_scope();

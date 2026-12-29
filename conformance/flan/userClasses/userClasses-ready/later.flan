@@ -1,0 +1,17 @@
+class Shape {
+  public name() => "shape"
+}
+
+class Square extends Shape {
+  const ofInitializer = fn () => [super.name(), this.name()]
+  const ofConstructor
+
+  constructor() {
+    ofConstructor = fn () => [super.name(), this.name()]
+  }
+
+  public name()  => "square"
+  public names() => [ofInitializer(), ofConstructor()]
+}
+
+=> new Square().names()
