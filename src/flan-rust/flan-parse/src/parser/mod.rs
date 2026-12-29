@@ -1524,6 +1524,17 @@ impl<'a> Parser<'a> {
         Ok(Some(format!("{}:", token.text(self.src()))))
     }
 
+    /// Makes the error for a format prefix at the start of an expression.
+    fn format_prefix_error(&self, pos: usize, prefix: &str) -> ParseError {
+        self.syn_msg(
+            pos,
+            format!(
+                "Cannot use the format prefix `{}` in an expression.",
+                flan_util::visible_of(prefix)
+            ),
+        )
+    }
+
     /// Makes the reference for a name. If the name is a namespace's, a `.<name>` after it is part
     /// of the reference, except in a shorthand, which is only a name.
     fn reference_of(

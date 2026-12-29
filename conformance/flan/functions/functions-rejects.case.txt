@@ -304,3 +304,55 @@ exit 2
 $ fvi --no-read --write-format=compact 'while (true) { (fn () { while (true) { break } })(); break @ok }'
 @ok
 --
+
+#
+# What follows a `#ident` can show that it begins no name. Whatever is wrong
+# there, a character which begins no token included, the error is at the `#`,
+# which comes first.
+#
+
+$ flan --eval 'const f = fn #ident(1)() => 1'
+--
+stderr:
+(program):1:14: Unexpected token `#`; expected `(`.
+--
+exit 1
+
+$ flan --eval 'const f = fn #ident(😀"h")() => 1'
+--
+stderr:
+(program):1:14: Unexpected token `#`; expected `(`.
+--
+exit 1
+
+$ flan --eval 'const f = fn #ident("\q")() => 1'
+--
+stderr:
+(program):1:14: Unexpected token `#`; expected `(`.
+--
+exit 1
+
+$ flan --eval 'class C { fn #ident("h"😀)() => 1 }'
+--
+stderr:
+(program):1:14: Unexpected token `#`; expected an identifier.
+--
+exit 1
+
+$ flan --eval 'class C { static fn #ident("h)() => 1 }'
+--
+stderr:
+(program):1:21: Unexpected token `#`; expected an identifier.
+--
+exit 1
+
+#
+# Where a name has to be, the error is at what is wrong in it.
+#
+
+$ flan --eval 'const #ident(😀"h") = 1'
+--
+stderr:
+(program):1:14: Unexpected character: `😀`.
+--
+exit 1

@@ -4,6 +4,7 @@ import {
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import { Call, FlanAst, Intrinsics, Literal, VarRef } from '@this/flan-ast';
 import { BaseValueParser } from '@this/fval-syntax';
+import { IdentifierUtil } from '@this/text-syntax';
 import { TagSyntax } from '@this/util';
 
 import { IndexedItem } from '#p/IndexedItem';
@@ -421,6 +422,10 @@ export class LanguageValueParser extends BaseValueParser {
     const stream = this._prot_stream;
 
     stream.resetToken();
+
+    if (position === 'recordValue') {
+      this.#checkNoFormatPrefix(start, end);
+    }
 
     // A literal value has no span yet; it ends with its last token. A
     // computed value or a parenthesized expression has its own.
@@ -1060,6 +1065,30 @@ export class LanguageValueParser extends BaseValueParser {
 
         return ((kind === 'holeRuns') || (kind === 'spreads')) ? args : null;
       }, span);
+  }
+
+  /**
+   * Throws if a record's value which was just read is a word, such as `true`,
+   * with a `:` right after it. That makes it a format prefix, which no
+   * expression takes. (Any other word is found to be one as it is read.)
+   *
+   * @param {number} start The position of the value's first token.
+   * @param {number} end The position just past the value's last token.
+   */
+  #checkNoFormatPrefix(start, end) {
+    const colon = this._prot_peek();
+
+    if (!colon.isPunctuation(':') || (colon.position !== end)) {
+      return;
+    }
+
+    const stream = this._prot_stream;
+    const text   = stream.retainedTextFrom(start)?.slice(0, end - start) ?? '';
+
+    if (IdentifierUtil.isIdentifier(text)) {
+      throw FlanSyntaxError.formatPrefixInExpression(
+        `${text}:`, stream.locationAt(start));
+    }
   }
 
   /**

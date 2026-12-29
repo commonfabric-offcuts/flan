@@ -807,8 +807,8 @@ fn check_core_loop_breaks_impl(
                         stack.push(LoopBreakWork::Declare(n.clone()));
                     }
                 }
-                if binds_own_name && let Some(ref n) = fn_def.name {
-                    stack.push(LoopBreakWork::Declare(n.clone()));
+                if binds_own_name {
+                    stack.push(LoopBreakWork::Declare(fn_def.own_name()));
                 }
                 stack.push(LoopBreakWork::EnterFn);
                 if let Some(g) = fn_def.result_guard_ref() {
@@ -1880,6 +1880,11 @@ fn check_core_own_declaration_uses_impl(
                     stack.push(OwnUseWork::FnDef(m, false, here));
                 }
                 stack.push(OwnUseWork::FnDef(&cls.static_constructor, false, here));
+                for v in cls.static_vars.iter().rev() {
+                    if let Some(ref g) = v.guard {
+                        stack.push(OwnUseWork::GuardRef(g, opt_span_or(v.span.as_ref(), here)));
+                    }
+                }
                 for f in cls.instance_funcs.iter().rev() {
                     stack.push(OwnUseWork::FnDef(f, true, here));
                 }
@@ -1887,11 +1892,6 @@ fn check_core_own_declaration_uses_impl(
                     stack.push(OwnUseWork::FnDef(m, false, here));
                 }
                 stack.push(OwnUseWork::FnDef(&cls.instance_constructor, false, here));
-                for v in cls.static_vars.iter().rev() {
-                    if let Some(ref g) = v.guard {
-                        stack.push(OwnUseWork::GuardRef(g, opt_span_or(v.span.as_ref(), here)));
-                    }
-                }
                 for v in cls.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
                         stack.push(OwnUseWork::GuardRef(g, opt_span_or(v.span.as_ref(), here)));
@@ -1927,8 +1927,8 @@ fn check_core_own_declaration_uses_impl(
                         stack.push(OwnUseWork::AddShadow(n.clone()));
                     }
                 }
-                if binds_own_name && let Some(ref n) = fn_def.name {
-                    stack.push(OwnUseWork::AddShadow(n.clone()));
+                if binds_own_name {
+                    stack.push(OwnUseWork::AddShadow(fn_def.own_name()));
                 }
                 stack.push(OwnUseWork::PushScope);
                 if let Some(g) = fn_def.result_guard_ref() {
@@ -2437,12 +2437,8 @@ fn core_unused_bindings_impl(
                     }
                 }
                 if binds_own_name {
-                    let own_name = fn_def
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(UnusedWork::Declare {
-                        name: own_name,
+                        name: fn_def.own_name(),
                         what: None,
                         span: here.cloned(),
                         target: None,
@@ -3003,12 +2999,8 @@ fn bindings_in<'a>(
                     }
                 }
                 if binds_own_name {
-                    let own_name = fn_def
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
                     stack.push(UnboundWork::Declare {
-                        name: own_name,
+                        name: fn_def.own_name(),
                         is_mutable: false,
                     });
                 }
@@ -4319,6 +4311,18 @@ export class Box {
                     "2:26: Cannot use `break` here: no loop encloses it in this function.",
                     "2:16: Unbound variable: `f`.",
                 ],
+            ),
+            (
+                "const a = (class {\nstatic let b :: a = 1\nstatic public m() { b = 2; => b }\nconstructor(unused x :: a) {}\npublic n() => a\n})\na",
+                vec![
+                    "4:25: Cannot use `a` in its own declaration.",
+                    "5:15: Cannot use `a` in its own declaration.",
+                    "2:17: Cannot use `a` in its own declaration.",
+                ],
+            ),
+            (
+                "const #ident(\"(anonymous)\") = fn () => #ident(\"(anonymous)\")\n#ident(\"(anonymous)\")",
+                vec![],
             ),
             (
                 "const a = a\nfn g(x) { return; 1 }\n[b, a, b]",

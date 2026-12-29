@@ -3338,25 +3338,6 @@ impl<'s> Reader<'s> {
                     let CoreNode::Import(imp) = child else {
                         unreachable!("Want::Import")
                     };
-                    let imp_idx = imports.len();
-                    if let Some(ref ns) = imp.namespace
-                        && !declared_names.insert(ns.clone())
-                    {
-                        self.push_static("imports");
-                        self.push_index(imp_idx);
-                        let err = err_declared_twice(self.cur_path(), ns);
-                        self.pop_steps(2);
-                        return Err(err);
-                    }
-                    for b in &imp.bindings {
-                        if !declared_names.insert(b.name.clone()) {
-                            self.push_static("imports");
-                            self.push_index(imp_idx);
-                            let err = err_declared_twice(self.cur_path(), &b.name);
-                            self.pop_steps(2);
-                            return Err(err);
-                        }
-                    }
                     imports.push(*imp);
                     if next_idx < arr.len() {
                         let next_v = arr.get(next_idx).expect("no holes");
@@ -3381,6 +3362,18 @@ impl<'s> Reader<'s> {
                             want: Want::Import,
                             pushed_steps: 2,
                         });
+                    }
+                    for (i, imp) in imports.iter().enumerate() {
+                        let names = imp.namespace.iter();
+                        for name in names.chain(imp.bindings.iter().map(|b| &b.name)) {
+                            if !declared_names.insert(name.clone()) {
+                                self.push_static("imports");
+                                self.push_index(i);
+                                let err = err_declared_twice(self.cur_path(), name);
+                                self.pop_steps(2);
+                                return Err(err);
+                            }
+                        }
                     }
                     self.advance_program_module_exports(rec, span, imports, declared_names, stack)
                 }
@@ -5508,11 +5501,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 let mut f_bound: Vec<FlanStringAtom> =
                     f.args.iter().filter_map(|a| a.name.clone()).collect();
                 if binds_own {
-                    f_bound.push(
-                        f.name
-                            .clone()
-                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)")),
-                    );
+                    f_bound.push(f.own_name());
                 }
                 for n in &f_bound {
                     stack.push(Work::Unbind(n.clone()));

@@ -162,6 +162,45 @@ $ flan --eval 'const g = fn () => [#ident("(anonymous)"), (fn () => #ident("(ano
 --
 
 #
+# So it hides any other variable of that name, that of the declaration it is in,
+# and a class's member included, wherever the member may not be used.
+#
+
+$ flan --eval 'const #ident("(anonymous)") = fn () => #ident("(anonymous)"); => #ident("(anonymous)")() == #ident("(anonymous)")'
+true
+--
+
+$ flan --eval 'class K { const #ident("(anonymous)") = 1; public get() => #ident("(anonymous)"); static public make() => (fn () => #ident("(anonymous)")) }; const f = K.make(); => [f() == f, new K().get()]'
+[
+  true,
+  1
+]
+--
+
+$ flan --eval 'class K { static const #ident("(anonymous)") = 1; public make() => (fn () => #ident("(anonymous)")); static public get() => #ident("(anonymous)") }; const f = new K().make(); => [f() == f, K.get()]'
+[
+  true,
+  1
+]
+--
+
+$ flan --eval 'class K { const #ident("(anonymous)"); constructor() { const f = fn () => #ident("(anonymous)"); #ident("(anonymous)") = f }; public get() => #ident("(anonymous)") }; const f = new K().get(); => f() == f'
+true
+--
+
+#
+# An argument's guard is outside of the function, where the name is the other
+# variable's.
+#
+
+$ flan --eval 'class K { const #ident("(anonymous)") = 1; public get() => #ident("(anonymous)"); static public make() => (fn (x :: #ident("(anonymous)")) => x) }; => K'
+--
+stderr:
+(program):1:117: Cannot use instance variable `#ident("(anonymous)")` in the class's static code.
+--
+exit 1
+
+#
 # A class's constructor is a function of no name, but binds no
 # `(anonymous)`: there, the name is the one around the class.
 #

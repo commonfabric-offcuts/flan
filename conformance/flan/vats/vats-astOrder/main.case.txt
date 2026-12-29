@@ -1,0 +1,18 @@
+#
+# Which error is reported of an AST with several things wrong in it. A node's
+# fields are checked in the order of its type's page. So a class's use of a
+# variable in the variable's own declaration is found in its objects' code before
+# the guards of its static variables. Names which nodes declare twice are looked
+# for once every node in the array has been read.
+#
+
+$ flan order.flan
+"At `body.vars[0].expr.instanceMethods[0].expr`: Cannot use `w` in its own declaration."
+"At `body.vars[0].expr.instanceConstructor.args[0].guard`: Cannot use `w` in its own declaration."
+"At `body.vars[0].expr.staticVars[0].guard`: Cannot use `w` in its own declaration."
+"At `body.vars[0].expr.instanceVars[0].guard`: Cannot use `w` in its own declaration."
+"At `imports[2]`: Expected the payload of an `Import` to be a `record`; got a value of class `Array`."
+"At `imports[1]`: Cannot declare `a` twice."
+"At `imports[1]`: Cannot declare `a` twice."
+"At `moduleExports[2]`: Expected a Flan AST node; got a value of class `Int`."
+--
