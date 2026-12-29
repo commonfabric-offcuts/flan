@@ -220,7 +220,7 @@ $ fvi --no-read --write-format=compact '["a\u{1f600}b".split(""), "".split(""), 
 $ fvi --no-read '"a,b".split(1)'
 --
 stderr:
-(program):1:1-14: Argument 1 of `.split()` must be a `String`; got a value of class `Int`.
+(program):1:1-14: Argument 1 of `.split()` must be a `String` or a `Char`; got a value of class `Int`.
 --
 exit 1
 
