@@ -203,7 +203,8 @@ export class BuiltIns {
       throw FlanArgError.mustBe('options.stderr', 'PrintSink|null');
     } else if ((stdin !== null) && (typeof stdin?.read !== 'function')) {
       throw FlanArgError.mustBe('options.stdin', 'ByteSource|null');
-    } else if ((fileSystem !== null) && !BuiltIns.#isFileOpener(fileSystem)) {
+    } else if ((fileSystem !== null)
+        && !FabricFileSystem.isOpener(fileSystem)) {
       throw FlanArgError.mustBe('options.fileSystem', 'FileOpener|null');
     } else if ((terminal !== null) && !BuiltIns.#isTerminalFacility(terminal)) {
       throw FlanArgError.mustBe('options.terminal', 'TerminalFacility|null');
@@ -271,19 +272,6 @@ export class BuiltIns {
     }
 
     return names;
-  }
-
-  /**
-   * Checks whether a value satisfies the `FileOpener` shape.
-   *
-   * @param {*} value The value.
-   * @returns {boolean} Whether it does.
-   */
-  static #isFileOpener(value) {
-    return (typeof value === 'object')
-      && (typeof value.openSource === 'function')
-      && (typeof value.openOutput === 'function')
-      && (typeof value.kindOf === 'function');
   }
 
   /**

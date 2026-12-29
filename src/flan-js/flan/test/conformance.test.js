@@ -9,6 +9,7 @@
  * this run covers nearly the whole suite, in Node and in the browser.
  */
 
+import { LimitedFiles } from '@this/cli-common';
 import { Fval1Parser } from '@this/codec-fval1';
 import { Flan } from '@this/flan';
 import { FlanCmd } from '@this/flan-cmd';
@@ -26,7 +27,8 @@ const files = CaseFile.parseAll(
 
 const quotedOutput = QuotedOutput.forLibrary({ Fval1Parser, Utf8 });
 
-const { runCommand } = InProcessRun.forLibrary({ FlanCmd, Fvi, Utf8 });
+const { runCommand } =
+  InProcessRun.forLibrary({ FlanCmd, Fvi, LimitedFiles, Utf8 });
 
 const text = (bytes) => Utf8.decode(bytes);
 

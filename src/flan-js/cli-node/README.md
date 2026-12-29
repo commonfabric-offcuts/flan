@@ -20,6 +20,9 @@ out its tests.
   output, modes, and signals. `@this/session-editor` edits and draws the entry.
 * `SyncIoUtil` (private): reading and writing a non-blocking descriptor
   synchronously, pausing and retrying on `EAGAIN`, which `NodeIo` uses.
+* `RealFiles` (private): looking at a path one name at a time, and opening a file
+  by its real path, for the `LimitedFiles` of `@this/cli-common` which `NodeIo`
+  makes.
 
 Its tests run under Node only, among them `terminalOutput.test.js`, which
 runs `fvi` as a program under a pseudo-terminal to check what it decides by

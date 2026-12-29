@@ -1,0 +1,21 @@
+// Shows what a file system can do with a file in the directory `in`, and then
+// with one beside that: `r` if it can read the file, and `w` if it can write to
+// it.
+fn can(files) {
+  fn does(act) {
+    try {
+      act()
+      return true
+    } catch (unused e) {
+      return false
+    }
+  }
+
+  const each = ["in/file.txt", "out.txt"].map(fn (-, path) {
+    const r = does(fn () => files.openRead(path)) ? "r" : "-"
+    const w = does(fn () => files.openWrite(path, append: true)) ? "w" : "-"
+    return `${r}${w}`
+  })
+
+  return `${each[0]} ${each[1]}`
+}

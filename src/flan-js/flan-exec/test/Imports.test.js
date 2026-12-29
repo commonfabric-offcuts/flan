@@ -214,7 +214,8 @@ describe('ImportSources', () => {
 
   test('`withFileOpener()` carries the host\'s file opener', () => {
     const opener  = Object.freeze({
-      openSource: () => null, openOutput: () => null, kindOf: () => null
+      openSource: () => null, openOutput: () => null, kindOf: () => null,
+      subDirectory: () => null
     });
     const sources =
       ImportSources.CORE.withFileOpener(/** @type {*} */ (opener));

@@ -26,6 +26,7 @@ use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
 use flan::util::FlanString;
 
 use crate::errno::{errno_code_of, path_to_os};
+use crate::limited_files::{LimitedFiles, kind_at};
 
 /// Shared per-stream default style provider backed by a [`StreamStyles`] mutex.
 pub trait StyleProvider: Send + Sync {
@@ -1125,22 +1126,48 @@ pub fn open_output_file(
     Ok(OpenedOutputFile { file, facts })
 }
 
-/// Host [`FileOpener`] opening real OS files for the `fileSystem` grant.
+/// Host [`FileOpener`] opening real OS files for the `fileSystem` grant, or those of
+/// them which are within some limits.
 pub struct OsFileOpener {
     streams: StandardStreams,
+    /// The limits, if there are any.
+    limits: Option<LimitedFiles>,
 }
 
 impl OsFileOpener {
     /// Creates a file opener whose reads flush held-back output on `streams`.
     pub fn new(streams: StandardStreams) -> Self {
-        Self { streams }
+        Self {
+            streams,
+            limits: None,
+        }
     }
+}
+
+/// Makes the error of a failure with a host's error code.
+fn failure(code: String) -> FileOpenError {
+    FileOpenError::new(Some(code))
+}
+
+/// Makes the error of a failure of the host's.
+fn os_failure(error: io::Error) -> FileOpenError {
+    failure(errno_code_of(&error))
+}
+
+/// Gets the text of a path, for the limits to check. A handle never gives an opener a
+/// path which has none.
+fn text_of(path: &FlanString) -> Result<String, FileOpenError> {
+    path.to_utf8()
+        .map(|text| text.to_string())
+        .ok_or_else(|| failure("EILSEQ".to_string()))
 }
 
 impl FileOpener for OsFileOpener {
     fn open_read(&self, path: &FlanString) -> Result<Box<dyn ByteSource>, FileOpenError> {
-        let os_path = path_to_os(path);
-        let file = File::open(os_path).map_err(|e| FileOpenError::new(Some(errno_code_of(&e))))?;
+        let file = match &self.limits {
+            None => File::open(path_to_os(path)).map_err(os_failure)?,
+            Some(limits) => limits.open_read(&text_of(path)?).map_err(failure)?,
+        };
         Ok(Box::new(OsFileReader {
             file: Some(file),
             streams: self.streams.clone(),
@@ -1154,29 +1181,36 @@ impl FileOpener for OsFileOpener {
         path: &FlanString,
         append: bool,
     ) -> Result<Box<dyn StreamWriter>, FileOpenError> {
-        let opened = open_output_file(path, append)?;
-        Ok(Box::new(OsFileWriter {
-            file: Some(opened.file),
-        }))
+        let file = match &self.limits {
+            None => open_output_file(path, append)?.file,
+            Some(limits) => limits
+                .open_write(&text_of(path)?, append)
+                .map_err(failure)?,
+        };
+        Ok(Box::new(OsFileWriter { file: Some(file) }))
     }
 
     fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, FileOpenError> {
-        match std::fs::metadata(path_to_os(path)) {
-            Ok(about) if about.is_dir() => Ok(Some(FileKind::Directory)),
-            Ok(about) if about.is_file() => Ok(Some(FileKind::File)),
-            Ok(_) => Ok(Some(FileKind::Other)),
-            // There's nothing of the name, or a part of the path before the last
-            // isn't a directory.
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                ) =>
-            {
-                Ok(None)
-            }
-            Err(e) => Err(FileOpenError::new(Some(errno_code_of(&e)))),
+        match &self.limits {
+            None => kind_at(path_to_os(path)).map_err(os_failure),
+            Some(limits) => limits.kind_of(&text_of(path)?).map_err(failure),
         }
+    }
+
+    fn sub_directory(
+        &self,
+        path: &FlanString,
+        follow_links: bool,
+    ) -> Result<Arc<dyn FileOpener>, FileOpenError> {
+        let path = text_of(path)?;
+        let limits = match &self.limits {
+            None => LimitedFiles::new(&path, follow_links),
+            Some(limits) => limits.sub_directory(&path, follow_links),
+        };
+        Ok(Arc::new(Self {
+            streams: self.streams.clone(),
+            limits: Some(limits.map_err(failure)?),
+        }))
     }
 }
 

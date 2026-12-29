@@ -2,8 +2,10 @@ import * as fs from 'node:fs';
 import process from 'node:process';
 import * as tty from 'node:tty';
 
+import { LimitedFiles } from '@this/cli-common';
 import { FlanRuntimeError } from '@this/error';
 
+import { RealFiles } from '#p/RealFiles';
 import { SyncIoUtil } from '#p/SyncIoUtil';
 import { TerminalQuery } from '#x/TerminalQuery';
 
@@ -187,24 +189,7 @@ export class NodeIo {
       throw NodeIo.#openFailureOf(e);
     }
 
-    const fromTerminal = TerminalQuery.readsTerminal(fd);
-
-    return {
-      read: (buffer) => {
-        try {
-          return fromTerminal
-            ? this.#readTerminal(fd, buffer)
-            : this.#readSome(fd, buffer);
-        } catch (e) {
-          throw NodeIo.#failureOf(e);
-        }
-      },
-      close: () => {
-        if (fd !== 0) {
-          fs.closeSync(fd);
-        }
-      }
-    };
+    return this.#inputOver(fd);
   }
 
   /**
@@ -225,15 +210,7 @@ export class NodeIo {
       throw NodeIo.#openFailureOf(e);
     }
 
-    const stream = tty.isatty(fd) ? new tty.WriteStream(fd) : null;
-
-    return {
-      write:      (text) => this.write(fd, text),
-      writeBytes: (bytes) => this.writeBytes(fd, bytes),
-      close:      () => fs.closeSync(fd),
-      isTTY:      stream !== null,
-      columns:    stream?.columns ?? null
-    };
+    return this.#outputOver(fd);
   }
 
   /**
@@ -253,6 +230,30 @@ export class NodeIo {
       joined.set(input, pending.length);
       this.#terminalPending = joined;
     });
+  }
+
+  /**
+   * Makes files which are limited to a directory, as a file opener's
+   * `subDirectory()` does.
+   *
+   * @param {string} path The directory's path.
+   * @param {boolean} followLinks Whether a link in the directory may lead out
+   *   of it.
+   * @returns {LimitedFiles} The files.
+   * @throws {Error} Thrown if there is no directory at the path, with the
+   *   host's error code as its `code`.
+   */
+  subDirectory(path, followLinks) {
+    return LimitedFiles.subDirectoryOf({
+      currentDirectory: () => RealFiles.currentDirectory(),
+      entryAt:          (at) => RealFiles.entryAt(at),
+      identityOf:       (at) => RealFiles.identityOf(at),
+      realPathOf:       (at) => RealFiles.realPathOf(at),
+      openRealSource:   (at, isAllowed) =>
+        this.#inputOver(RealFiles.openToRead(at, isAllowed)),
+      openRealOutput:   (at, append, isAllowed) =>
+        this.#outputOver(RealFiles.openToWrite(at, append, isAllowed))
+    }, path, followLinks);
   }
 
   /**
@@ -337,6 +338,52 @@ export class NodeIo {
     } catch (e) {
       throw NodeIo.#failureOf(e);
     }
+  }
+
+  /**
+   * Makes the input over an open descriptor.
+   *
+   * @param {number} fd The descriptor.
+   * @returns {OpenInput} The input. Closing it closes the descriptor, unless it
+   *   is stdin's.
+   */
+  #inputOver(fd) {
+    const fromTerminal = TerminalQuery.readsTerminal(fd);
+
+    return {
+      read: (buffer) => {
+        try {
+          return fromTerminal
+            ? this.#readTerminal(fd, buffer)
+            : this.#readSome(fd, buffer);
+        } catch (e) {
+          throw NodeIo.#failureOf(e);
+        }
+      },
+      close: () => {
+        if (fd !== 0) {
+          fs.closeSync(fd);
+        }
+      }
+    };
+  }
+
+  /**
+   * Makes the output over an open descriptor.
+   *
+   * @param {number} fd The descriptor, which closing the output closes.
+   * @returns {OpenOutput} The output.
+   */
+  #outputOver(fd) {
+    const stream = tty.isatty(fd) ? new tty.WriteStream(fd) : null;
+
+    return {
+      write:      (text) => this.write(fd, text),
+      writeBytes: (bytes) => this.writeBytes(fd, bytes),
+      close:      () => fs.closeSync(fd),
+      isTTY:      stream !== null,
+      columns:    stream?.columns ?? null
+    };
   }
 
   /**

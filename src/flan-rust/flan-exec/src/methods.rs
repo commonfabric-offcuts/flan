@@ -1644,23 +1644,35 @@ pub(crate) fn builtin_method(
                 )));
             };
             crate::FileSystemHandle::check_path(path)?;
-            let append = if let Some(val) = keywords.get(&FlanStringAtom::from("append")) {
-                let RuntimeValue::Data(Value::Boolean(b)) = val else {
-                    return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
-                        key: FlanStringAtom::from("append"),
-                        expected: vec![FlanStringAtom::from("Boolean")],
-                        class_name: FlanStringAtom::from(val.class_name().as_ref()),
-                        subject: FlanStringAtom::from("keyword"),
-                    })));
-                };
-                *b
-            } else {
-                false
-            };
+            let append = flag_keyword(keywords, "append")?;
             let id = *next_iota_id;
             let stream = fs.open_write(path, append, id)?;
             *next_iota_id += 1;
             Ok(Some(RuntimeValue::OutputStream(stream)))
+        }
+        (RuntimeValue::FileSystem(fs), Some("readOnly")) => {
+            check_arg_count(name, 0, Some(0), args.len())?;
+            let id = *next_iota_id;
+            *next_iota_id += 1;
+            Ok(Some(RuntimeValue::FileSystem(fs.read_only(id))))
+        }
+        (RuntimeValue::FileSystem(fs), Some("subDirectory")) => {
+            check_positional_count(name, 1, Some(1), args.len())?;
+            check_allowed_keywords(name, keywords, &["followLinks"])?;
+            let RuntimeValue::Data(Value::String(path)) = &args[0] else {
+                return Err(EvalError::Runtime(arg_wrong_class(
+                    name,
+                    1,
+                    &["String"],
+                    args[0].class_name().as_ref(),
+                )));
+            };
+            crate::FileSystemHandle::check_path_to_stat(path)?;
+            let follow_links = flag_keyword(keywords, "followLinks")?;
+            let id = *next_iota_id;
+            let limited = fs.sub_directory(path, follow_links, id)?;
+            *next_iota_id += 1;
+            Ok(Some(RuntimeValue::FileSystem(limited)))
         }
         (RuntimeValue::FileSystem(fs), Some("stat")) => {
             check_arg_count(name, 1, Some(1), args.len())?;
@@ -2442,6 +2454,24 @@ fn expect_stream_count_with_open(
         })));
     }
     Ok(usize::try_from(n.as_bigint()).unwrap_or(usize::MAX))
+}
+
+/// Gets an option which is on or off from a method's keyword arguments, `false` if it
+/// isn't given.
+fn flag_keyword(
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+    key: &str,
+) -> Result<bool, EvalError> {
+    match keywords.get(&FlanStringAtom::from(key)) {
+        None => Ok(false),
+        Some(RuntimeValue::Data(Value::Boolean(flag))) => Ok(*flag),
+        Some(value) => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+            key: FlanStringAtom::from(key),
+            expected: vec![FlanStringAtom::from("Boolean")],
+            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+            subject: FlanStringAtom::from("keyword"),
+        }))),
+    }
 }
 
 /// Checks that a method takes each keyword given. The error names every one

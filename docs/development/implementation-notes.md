@@ -800,18 +800,19 @@ byte source, a file opener, a terminal facility, a vat maker, and whether
 `debugger` is granted, which `fvi` and `flan` both use), and any data (`args`,
 `argv`, `env`) or mock entries in `ImportSources#grant`. The file opener has all
 that a `fileSystem` needs of the host: to open a file to read or to write, and
-to tell what is at a path. A host gives all of it, or no file opener. In its
-constructor, before any program runs, each `Vat` constructs its own copy of the
-host's intrinsics, with its own exit breaker (`FabricIntrinsics#forVat()`), and
-then its own built-in capability objects from those facilities, via
-`BuiltIns.makeObjects()`; capabilities the host did not grant are omitted (see
-[sequence numbers](#sequence-numbers)). One host resolution can serve any number
-of vats, each with its own objects and sequence. A host's `grant` cannot collide
-with a name made from its facilities. A vat has no default resolution: `new
-Vat()` with none is an error (``Missing `imports`: a vat needs an import
-resolution.``), so every maker of a vat states what it grants;
-the least that one can give is `ImportSources.CORE`, which has only the `core:`
-sources, with an empty grant and no facilities.
+to tell what is at a path, and to make a file opener which is limited to a
+directory (see [limited file systems](#limited-file-systems)). A host gives all
+of it, or no file opener. In its constructor, before any program runs, each
+`Vat` constructs its own copy of the host's intrinsics, with its own exit
+breaker (`FabricIntrinsics#forVat()`), and then its own built-in capability
+objects from those facilities, via `BuiltIns.makeObjects()`; capabilities the
+host did not grant are omitted (see [sequence numbers](#sequence-numbers)). One
+host resolution can serve any number of vats, each with its own objects and
+sequence. A host's `grant` cannot collide with a name made from its facilities.
+A vat has no default resolution: `new Vat()` with none is an error (``Missing
+`imports`: a vat needs an import resolution.``), so every maker of a vat states
+what it grants; the least that one can give is `ImportSources.CORE`, which has
+only the `core:` sources, with an empty grant and no facilities.
 
 A program takes its vat's grant through the names it uses free: it is
 evaluated in its vat's global environment with each of those names the grant
@@ -900,6 +901,53 @@ classes (streams, the intrinsics, and so on); `@this/std-builtins`, above
 the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `core`, the data formats, and the `core:` sources); and `@this/flan-exec`'s
 `Vat` uses both.
+
+### Limited file systems
+
+A `FileSystem` has nothing but its file opener, by which each of its methods
+does its work. One which `.subDirectory()` or `.readOnly()` makes is a
+`FileSystem` like any other, over another opener, which wraps the first:
+`ReadOnlyOpener` for the one, and what the first one's own `subDirectory()`
+gives for the other. So a limited one has no way to the full opener, and crosses
+into another vat as any `FileSystem` does, by its opener.
+
+A new method of `FileSystem` which needs something more of the host has that
+added to the opener, and an opener which leaves it out is an error: of the
+compiler in the Rust, whose trait `FileOpener` gives none of its methods a
+default body, and in the JS of `FabricFileSystem.isOpener()`, which every opener
+has to pass. A method which makes a link would break what `followLinks: true`
+relies on (see the
+[reference](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems)).
+
+Whether a path is within a limit is decided in one place: `LimitedFiles`, with
+its `PathWalk`, in `@this/cli-common`, and `limited_files.rs` in `flan-host`. It
+goes by one name of the path at a time, and asks the host only about the
+directory's own path and names in the directory, unless a link is followed out
+of it. A walk which can't go on has the host's error code only if the host would
+have to stop at the same name. So the host can then be asked about the whole path,
+to compare, and shows nothing of what is outside.
+
+The host's part, `RealFiles` of `@this/cli-node`, opens the file by its real path.
+Finding that path and opening the file are two operations, and something else may
+move directories or links in between. What is done about it depends on the host:
+
+* On Linux, the opening is by a descriptor of the directory which the file is in,
+  as `/proc/self/fd/<n>/<name>`. Before that, `/proc/self/fd/<n>` tells where the
+  directory is. So a link which was put anywhere in the path has no effect, and
+  what is left is a move of that directory, or of one above it. Where there is no
+  `/proc`, the opening is as on any other host, below.
+* On macOS, the opening follows no link anywhere in the path (`O_NOFOLLOW_ANY`).
+  What was opened is then compared with what is at the path, by identity. What is
+  left is a directory on the way which is swapped for another at just that
+  moment, and then put back.
+* On any other host, the opening follows no link as the last name, and what was
+  opened is compared likewise.
+
+In each case, the directory of each limit has to be there still, by its identity,
+before the file is truncated or given to the program. An identity is of the device
+and the inode, so a limit is `EACCES` from then on if a file system gives a
+directory another. `overlayfs` of Linux can do that, but only where its layers are
+of different file systems, and some file systems which are made with FUSE may.
 
 ### A program's own modules
 

@@ -195,7 +195,11 @@ for it there is the receiving vat's own:
   file system opened) is another stream of the same underlying input or output;
   a `fileSystem` or `vats` is the vat's own where it has one (else another, over
   the same host facility, so that the streams the one opens are the receiving
-  vat's objects, and the vats the other makes are that vat's children); a
+  vat's objects, and the vats the other makes are that vat's children). A file
+  system which is [limited](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems)
+  or read-only crosses with its limits, and counts as a facility of its own. So
+  it never becomes the vat's own full one, nor does a full one become the vat's
+  own limited one; a
   terminal object is another reaching the same terminal; and a `debugger`'s
   `format` is the `format` of its `debugger` made again. An output stream made
   again writes through the same output in order with the original, with the same
