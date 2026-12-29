@@ -67,6 +67,9 @@ needs bad again: core.problem.ModuleNotReady@1: The module `bad` is not ready: i
 bad: core.problem.ModuleNotReady@1: The module `bad` is not ready: its evaluation has failed, or is not finished.
 good: {x:3}
 ended: false
+bad: core.problem.ClassLacksMethod@1: Cannot call `."op +"()` on a value of class `Array`.
+needs first and bad: core.problem.ModuleNotReady@1: The module `bad` is not ready: its evaluation has failed, or is not finished.
+next, for the first time: 1
 second: {y:["The module `first` is not ready: its evaluation has failed, or is not finished."]}
 third: {z:5}
 needs both: core.problem.ModuleNotReady@1: The module `bad` is not ready: its evaluation has failed, or is not finished.
@@ -139,6 +142,8 @@ call in it: [2,@d]
 by way of it: [1,@a]
 in it: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
 ended: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+ended, no name: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+ended, odd option: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
 ended, in another: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
 ended, adding: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
 ended, needing: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.

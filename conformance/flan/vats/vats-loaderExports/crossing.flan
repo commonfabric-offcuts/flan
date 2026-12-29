@@ -97,6 +97,8 @@ attempt("in it", fn () => third[@call]("a"))
 // Once its own vat has ended, there is nothing which it can do.
 vat.end()
 attempt("ended", fn () => loader.exportsOf("a", allowPrivate: true))
+attempt("ended, no name", fn () => loader.exportsOf(1))
+attempt("ended, odd option", fn () => loader.exportsOf("a", allowPrivate: 1))
 attempt("ended, in another", fn () => last[@call]("a"))
 attempt("ended, adding", fn () => last[@add]("e", "1"))
 attempt("ended, needing", fn () => last[@need]())

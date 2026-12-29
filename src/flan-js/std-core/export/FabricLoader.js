@@ -170,6 +170,10 @@ export class FabricLoader extends FabricObject {
    * @returns {BaseFabricValue} The record of its exports.
    */
   _model_exportsOf(name, keywords = null) {
+    // As for the other methods, once the vat has ended, that is the error,
+    // whatever the arguments are.
+    this.#vat.loader();
+
     const key          = 'allowPrivate';
     const allowPrivate = keywords?.get(key) ?? FabricBoolean.FALSE;
     const whole        = FabricLoader.#stringArg('exportsOf', 1, name);

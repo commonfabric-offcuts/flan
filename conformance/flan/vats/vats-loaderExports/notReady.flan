@@ -46,6 +46,23 @@ attempt("bad", fn () => get(failing, "bad"))
 attempt("good", fn () => get(failing, "good"))
 attempt("ended", fn () => failing.ended)
 
+// Where something which is needed has failed, nothing else which is needed is
+// evaluated for it.
+const partly = vatOf({
+  bad:   "export const x = [1] + 2",
+  count: "let n = 0; export fn next() { n = n + 1; return n }",
+  first: "import { next } from module:count; export const x = next()",
+  needs: """
+    import { x: a } from module:first
+    import { x: b } from module:bad
+    export const y = [a, b]
+  """
+})
+
+attempt("bad", fn () => get(partly, "bad"))
+attempt("needs first and bad", fn () => get(partly, "needs"))
+attempt("next, for the first time", fn () => get(partly, "count")[@next]())
+
 // Nor is one ready in the middle of its own evaluation.
 const nested = vatOf({
   first: """

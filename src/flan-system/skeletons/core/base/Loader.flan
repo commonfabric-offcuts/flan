@@ -244,9 +244,9 @@ export final class Loader extends Object {
   * [`CodeNeeded`](../../../../../docs/flan/errors.md#codeneeded): The module, or
     something on the way to it, hasn't been added. This never begins an addition.
     The problem has the `name` and the `what` of [what is needed](#what-is-needed)
-    first. So whoever has the loader can add that by
-    [`.addName()`](#addname) or [`.addModule()`](#addmodule), and then whatever
-    else is needed, and call this again.
+    first. So whoever has the loader can add that, once no other addition is under
+    way, by [`.addName()`](#addname) or [`.addModule()`](#addmodule), and then
+    whatever else is needed, and call this again.
   * [`VatNotInitialized`](../../../../../docs/flan/errors.md#vatnotinitialized): It
     is too early.
   * [`ModuleNotReady`](../../../../../docs/flan/errors.md#modulenotready): The
