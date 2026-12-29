@@ -70,3 +70,19 @@ $ flan initArgs.flan
 @Function: 2
 2
 --
+
+#
+# An `iota` which crosses into a vat twice is the same there both times, and so
+# it has a label, whatever holds it, and whatever its number is there: even one
+# which it has in the vat which it came from.
+#
+
+$ flan twice.flan
+[[#1=#Iota(thing)],#1]
+[{k:#1=#Iota(thing)},#1]
+[#my.Holder@1(#1=#Iota(thing)),#1]
+[#.m(#1=#Iota(thing)),#1]
+[#.m(k:#1=#Iota(thing)),#1]
+[[1,{k:#.m([#1=#Iota(thing)])}],#1]
+[[#1=#Iota(thing),[#1]],#1]
+--
