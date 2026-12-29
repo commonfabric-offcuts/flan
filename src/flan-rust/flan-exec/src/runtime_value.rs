@@ -2293,13 +2293,18 @@ impl RuntimeValue {
     /// Covers every [`RuntimeValue`] variant (including shared data containers,
     /// `intrinsics`, and `OutputStream` handles) so `.map()` preserves original
     /// container identity whenever every callback returns its input unchanged.
+    ///
+    /// Things of two vats are never the same, though they may have the same number. When a
+    /// value crosses between vats, this tells whether anything in it changed.
     pub(crate) fn same_identity(&self, other: &Self) -> bool {
         match self {
             Self::Data(x) => matches!(other, Self::Data(y) if x.same_identity(y)),
-            Self::Iota(x) => matches!(other, Self::Iota(y) if x.id == y.id),
+            Self::Iota(x) => {
+                matches!(other, Self::Iota(y) if x.id == y.id && x.vat_id == y.vat_id)
+            }
             Self::Class(x) => matches!(other, Self::Class(y) if x == y),
-            Self::Intrinsics { id: x, .. } => {
-                matches!(other, Self::Intrinsics { id: y, .. } if x == y)
+            Self::Intrinsics { id, vat_id, .. } => {
+                matches!(other, Self::Intrinsics { id: i, vat_id: v, .. } if (id, vat_id) == (i, v))
             }
             Self::DataFormat(x) => matches!(other, Self::DataFormat(y) if x == y),
             Self::BuiltinFn(x) => matches!(other, Self::BuiltinFn(y) if x == y),
@@ -5393,8 +5398,8 @@ pub(crate) mod tests {
     use flan_util::FlanStringAtom;
 
     use super::{
-        BuiltinClass, ClassObject, ErrorObject, ErrorStack, RuntimeRecordBuilder, RuntimeValue,
-        stringify_runtime_debug,
+        BuiltinClass, ClassObject, ErrorObject, ErrorStack, IotaObject, RuntimeRecordBuilder,
+        RuntimeValue, stringify_runtime_debug,
     };
     use crate::heap::{BreakerHandle, BreakerId};
     use crate::methods::record_map;
@@ -5411,6 +5416,26 @@ pub(crate) mod tests {
                 iota_name: Some(FlanStringAtom::from("exit")),
             }),
         }
+    }
+
+    #[test]
+    fn iotas_of_two_vats_are_not_the_same_though_their_numbers_are() {
+        let of = |vat: u64, id: i64| {
+            RuntimeValue::Iota(IotaObject::in_vat(id, crate::vats::VatId(vat), None))
+        };
+        assert!(of(3, 7).same_identity(&of(3, 7)));
+        assert!(!of(3, 7).same_identity(&of(3, 8)));
+        assert!(!of(3, 7).same_identity(&of(4, 7)));
+
+        // As those of a stand-in and what it stands for can be.
+        let (vat, origin) = (crate::vats::VatId(4), crate::vats::VatId(3));
+        let stand_in = RuntimeValue::Iota(IotaObject::stand_in(7, vat, None, origin, 7));
+        assert!(stand_in.same_identity(&stand_in.clone()));
+        assert!(!stand_in.same_identity(&of(3, 7)));
+
+        // One which every vat shares is the same in each.
+        let shared = || RuntimeValue::Iota(IotaObject::shared(-7, None));
+        assert!(shared().same_identity(&shared()));
     }
 
     /// Runs `body` on a thread with a stack of 1 MiB.
