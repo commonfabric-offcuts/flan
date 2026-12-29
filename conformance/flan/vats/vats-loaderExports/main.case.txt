@@ -1,0 +1,139 @@
+#
+# A vat's loader can be handed to the vat itself, whose program can then add
+# modules as it runs, and get what they export by `exportsOf()`.
+#
+
+$ flan itself.flan
+49
+25
+{name:"more",what:@kind}
+--
+
+#
+# `exportsOf()` gives the exports of a module which is loaded, once the vat is
+# initialized. A module which is private takes an option. What isn't loaded, or is
+# only on the way to something which is, is `CodeNeeded`, whose problem has what is
+# needed.
+#
+
+$ flan asked.flan
+too early: core.problem.VatNotInitialized@1: The vat has not been initialized.
+before init: core.problem.VatNotInitialized@1: The vat has not been initialized.
+public: {x:2}
+same: true
+needed: {name:"a",what:@module}
+still needed: core.problem.CodeNeeded@1: The vat still needs `a`.
+added: {y:1}
+private: core.problem.ImportNoModule@1: Cannot import from `project:c`: the project file does not export the module `c`.
+private in a: core.problem.ImportNoModule@1: Cannot import from `project:a.d`: `project:a` does not export the module `d`.
+not allowed: core.problem.ImportNoModule@1: Cannot import from `project:c`: the project file does not export the module `c`.
+allowed: {z:3}
+allowed in a: {w:4}
+nothing: core.problem.CodeNeeded@1: The vat still needs `e`.
+in a file: core.problem.ImportNoModule@1: Cannot import from `project:c.e`: `project:c` is a file, with no modules in it.
+second name: core.problem.ImportNoModule@1: Cannot import from `project:a.a`: that would be a second name for the module `project:a`.
+project: core.problem.ImportNoModule@1: Cannot import from `project:project`: that is the project file, and not a module.
+no name: core.problem.ImportNoModule@1: Cannot import from `project:a.`: that is not the name of a module.
+another: false
+--
+
+#
+# A module is evaluated when it's first asked for, unless the program needed it, and
+# after those which it imports from. None is evaluated twice.
+#
+
+$ flan once.flan
+[2,4]
+b: {at:[2,5,6]}
+a: {at:[2,5,7]}
+b: {at:[2,5,6]}
+--
+
+#
+# A module whose evaluation fails is never ready, and neither is what imports from
+# it, but the vat lives on. One which is asked for in the middle of its own
+# evaluation isn't ready then.
+#
+
+$ flan notReady.flan
+needs bad: core.problem.ClassLacksMethod@1: Cannot call `."op +"()` on a value of class `Array`.
+needs bad again: core.problem.ModuleNotReady@1: The module `bad` is not ready: its evaluation has failed, or is not finished.
+bad: core.problem.ModuleNotReady@1: The module `bad` is not ready: its evaluation has failed, or is not finished.
+good: {x:3}
+ended: false
+second: {y:["The module `first` is not ready: its evaluation has failed, or is not finished."]}
+third: {z:5}
+needs both: core.problem.ModuleNotReady@1: The module `bad` is not ready: its evaluation has failed, or is not finished.
+asks: {x:@failed}
+over: core.problem.VatEnded@1: The vat has ended: `int` too large: more than 524288 bits.
+#core.problem.IntTooLarge@1{max:524288}
+--
+
+#
+# The evaluation of a module has a stack of its own, whatever has it evaluated. Its
+# errors have their numbers among the `iota`s of the vat, as others do.
+#
+
+$ flan stacks.flan
+asksBad: {again:["The module `bad` is not ready: its evaluation has failed, or is not finished.","core:base","project:own@133+42","project:own@222+9","project:asksBad@100+15"],first:["Cannot call `.\"op +\"()` on a value of class `Array`.","core:base","project:bad@17+7"]}
+bad: The module `bad` is not ready: its evaluation has failed, or is not finished.
+  ["core:base","stacks.flan@290+46","stacks.flan@459+9","stacks.flan@1458+14"]
+needsWorse: Index must be an `Int`; got a value of class `Symbol`.
+  ["core:base","project:worse@10+7","project:worse@36+3"]
+worse: The module `worse` is not ready: its evaluation has failed, or is not finished.
+  ["core:base","stacks.flan@290+46","stacks.flan@459+9","stacks.flan@1624+16"]
+count: {at:13}
+one: {x:4}
+--
+
+#
+# Modules which have each other evaluated, one inside the next, run out of stack in
+# the way that calls do.
+#
+
+$ flan deep.flan
+The vat has ended: The engine failed: the stack overflowed.
+--
+
+#
+# A vat which is ended as it evaluates a module evaluates no more. What had that
+# done gets the error of a vat which has ended.
+#
+
+$ flan ended.flan
+before: false
+uses: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+after: true
+ends: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+--
+
+#
+# A loader crosses into another vat, or its own, as another for the same vat. In the
+# vat itself, what a module exports is its own. In any other, `exportsOf()` is a call
+# into the vat, and so an error while that waits. Adding code never is.
+#
+
+$ flan crossing.flan
+[[@Loader,2],[@Loader,2]]
+the same: [true,true,true]
+itself: [true,true]
+add in it: false
+add in third: false
+add here: false
+in it: [[1,@a],[1,@b],[1,@c]]
+in third: [[1,@a],[1,@b],[1,@c]]
+here: true
+classes: ["@Function","@Forwarder"]
+need: [{name:"g",what:@kind},{name:"g",what:@kind},{name:"g",what:@kind}]
+give up: core.problem.ImportNoModule@1: Cannot import from `module:g` (`project:g`): never mind.
+add as it waits: false
+call as it waits: core.problem.VatBlocked@1: Cannot call into a vat which is waiting on a call of its own.
+exports as it waits: core.problem.VatBlocked@1: Cannot call into a vat which is waiting on a call of its own.
+call in it: [2,@d]
+by way of it: [1,@a]
+in it: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+ended: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+ended, in another: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+ended, adding: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+ended, needing: core.problem.VatEnded@1: The vat has ended: The vat was ended by its controller.
+--

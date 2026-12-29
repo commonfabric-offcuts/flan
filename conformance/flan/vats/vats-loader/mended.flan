@@ -43,8 +43,8 @@ attempt("d.x", fn () => ?read.addName("d.x", @file))
 attempt("d with x", fn () => ?read.addModule("d", ast("export module x")))
 attempt("d.x", fn () => ?read.addModule("d.x", one))
 
-// One which was read by an earlier addition, and begun by one which failed, is
-// asked for again.
+// One which was only on the way to another is asked for again, once an addition
+// needs it for itself, and again if that fails.
 const begun = vats.make().loader
 const uses  = ast("import { z } from module:d; export const w = z")
 const inner = ast("export module y; import { x } from this:x; export const z = x")
@@ -55,6 +55,7 @@ begun.addName("d.y", @file)
 begun.addModule("d", inner)
 begun.addModule("d.y", one)
 attempt("uses d", fn () => ?begun.addModule("uses", uses))
+attempt("d", fn () => ?begun.addModule("d", inner))
 attempt("no d.x", fn () => ?begun.fail("d.x", "it is gone."))
 attempt("goes by way of d", fn () => ?begun.addModule("way", ast(
   "import { x } from module:d.y; export const w = x"
@@ -67,10 +68,24 @@ attempt("d again", fn () => ?begun.addModule("d", inner))
 // addition had what there is of the name.
 const paths = vats.make().loader
 
-paths.addProgram(flanCode.parse("export module f; => 1"))
+paths.addProgram(flanCode.parse("export module f; export module g; => 1"))
 paths.addName("f", @file)
+paths.addName("g", @file)
 paths.addModule("f", one, path: "src/f.flan")
 attempt("below f", fn () => ?paths.addModule("f.g", one))
+
+// It goes with a module which fails, though. The next one can be another file.
+fn replace(name) {
+  attempt(`bad ${name}`, fn () => ?paths.addModule(
+    name, ast("nope"), path: "src/old.flan"))
+  attempt(`next ${name}`, fn () => ?paths.addModule(
+    name, ast("export module b"), path: "src/new.flan"))
+}
+
+replace("g")
+paths.addName("d", @directory)
+paths.addModule("d", ast("export module e"))
+replace("d.e")
 
 // What is needed can be asked for. An addition is given up by `fail()`.
 const late = vats.make().loader

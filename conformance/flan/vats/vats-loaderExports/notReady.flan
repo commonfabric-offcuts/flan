@@ -1,0 +1,85 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form)
+
+// Prints what an attempt gives, or what is wrong.
+fn attempt(what, work) {
+  try {
+    stdout.printStr(`${what}: ${work()}\n`)
+  } catch (e) {
+    stdout.printStr(`${what}: ${e.problem.tag.string}: ${messageOf(e)}\n`)
+  }
+}
+
+// Makes a vat with some modules, whose module `own` keeps its loader for them.
+fn vatOf(modules) {
+  const vat = vats.make()
+
+  fn add(name, text) { vat.loader.addModule(name, ast(text, @module)) }
+
+  add("own", """
+    let loader = @none
+    export fn keep(l) { loader = l }
+    export fn get(name) => loader.exportsOf(name, allowPrivate: true)
+  """)
+  modules.keys().forEach(fn (-, name) { add(name.string, modules[name]) })
+  vat.loader.addProgram(ast(
+    "import { keep } from module:own; fn main(l) { keep(l) }", @program))
+  vat.init(vat.loader)
+
+  return vat
+}
+
+fn get(vat, name) => vat.loader.exportsOf(name, allowPrivate: true)
+
+// What fails once is never ready, and nothing which needs it is. The rest is.
+const failing = vatOf({
+  bad:   "export const x = [1] + 2",
+  good:  "export const x = 3",
+  needs: "import { x } from module:bad; export const y = x"
+})
+
+attempt("needs bad", fn () => get(failing, "needs"))
+attempt("needs bad again", fn () => get(failing, "needs"))
+attempt("bad", fn () => get(failing, "bad"))
+attempt("good", fn () => get(failing, "good"))
+attempt("ended", fn () => failing.ended)
+
+// Nor is one ready in the middle of its own evaluation.
+const nested = vatOf({
+  first: """
+    import { messageOf } from core:errors
+    import { get } from module:own
+    export const x = try { => get("second") } catch (e) { => messageOf(e) }
+  """,
+  second: "import { x } from module:first; export const y = [x]",
+  third:  "import { get } from module:own; export const z = get(\"fourth\")[@z] + 1",
+  fourth: "export const z = 4"
+})
+
+attempt("second", fn () => get(nested, "second"))
+attempt("third", fn () => get(nested, "third"))
+
+// One can fail after the evaluation of what needs it began.
+const between = vatOf({
+  asks:  """
+    import { get } from module:own
+    export const x = try { => get("bad") } catch { => @failed }
+  """,
+  bad:   "export const x = [1] + 2",
+  needs: """
+    import { x: a } from module:asks
+    import { x: b } from module:bad
+    export const y = [a, b]
+  """
+})
+
+attempt("needs both", fn () => get(between, "needs"))
+attempt("asks", fn () => get(between, "asks"))
+
+// An error which ends the run ends the vat.
+const limit = vatOf({ over: "export const x = 1 << 600000" })
+
+attempt("over", fn () => get(limit, "over"))
+stdout.printStr(`${limit.endReason}\n`)

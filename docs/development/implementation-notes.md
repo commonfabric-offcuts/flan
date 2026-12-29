@@ -1031,10 +1031,20 @@ are these:
 * **Modules are evaluated by need,** from what the program imports, in the order
   of a walk from there. For a project of `flan`'s, that is the order in which they
   are loaded.
-* **Evaluation is in `vat.init()`.** In the Rust, the evaluator which is running does
-  each module there, for the reason that it does the system's modules in
-  `vats.make()`. (Those which a loaded module or program imports are evaluated then
-  too, where the JS does that as the importing code is added. No program can tell.)
+* **Evaluation is in the vat,** by `vat.init()` or `loader.exportsOf()`. The latter
+  can be called in the middle of a module's evaluation. So the loader notes which
+  modules are evaluated, are being evaluated, or have failed, and looks at each again
+  right before it's evaluated. In the Rust, the evaluator which is running does each
+  module, for the reason that it does the system's modules in `vats.make()`. (Those
+  which a loaded module or program imports are evaluated then too, where the JS does
+  that as the importing code is added. No program can tell.)
+
+* **An AST which is only for a module on the way to another** is let go of at the end
+  of the addition. The names of what the module exports are kept. If it's to be loaded
+  later, it's asked for again.
+
+A `Loader` crosses as the capabilities do. Each knows the vat which it's for, and the
+vat which has it. If the two are the same, `exportsOf()` isn't a call into a vat.
 
 `conformance/cli/flan/flan-vatLoader/load.flan` is a program which loads a project's
 files so. `projectModel.test.js`, in `@this/flan-cmd`, has it do each project which

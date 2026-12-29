@@ -612,6 +612,14 @@ fn cross_object_step(
             store_local_value(to, obj, local.clone(), vats, internal);
             CrossStep::Done(local)
         }
+        RuntimeValue::Loader(loader) => {
+            let (id, uid) = alloc_crossed_id(to, vats, is_internal);
+            let local = RuntimeValue::Loader(loader.remake(id, uid, to));
+            vats.note_remade_origin(&local, obj_from);
+            vats.insert_origin(obj_from, local.clone(), obj.clone());
+            store_local_value(to, obj, local.clone(), vats, internal);
+            CrossStep::Done(local)
+        }
         RuntimeValue::Debugger(ref d) => {
             let (dbg_id, dbg_uid) = alloc_crossed_id(to, vats, is_internal);
             let (fmt_id, fmt_uid) = alloc_crossed_id(to, vats, is_internal);

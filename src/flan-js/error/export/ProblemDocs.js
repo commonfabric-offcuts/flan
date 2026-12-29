@@ -334,11 +334,16 @@ export class ProblemDocs {
       ['CodeNeeded', {
         doc:
           'A [vat](./vats.md) which has not been given all of the code that '
-          + 'something takes: that of its program, for its `init()`, or what an '
-          + 'addition under way still needs, for a program to be added. _name_ is '
-          + 'that of the [module or directory](./vats.md#giving-a-vat-its-code) '
-          + 'which is needed next, or absent where there is no program yet.',
-        forms: [{ name: null }, {}]
+          + 'something takes: that of its program, for its `init()`; a module, '
+          + 'for its [loader\'s '
+          + '`exportsOf()`](../../src/flan-system/skeletons/core/base/Loader.flan#exportsof); '
+          + 'or what an addition under way still needs, for a program to be added. '
+          + '_name_ is that of the [module or '
+          + 'directory](./vats.md#giving-a-vat-its-code) which is needed next, '
+          + 'and _what_ is what is needed of it, `@kind` or `@module`, as the '
+          + 'loader\'s methods return them. Both are absent where there is no '
+          + 'program yet.',
+        forms: [{ name: null, what: null }, {}]
       }],
 
       ['CodePointOutOfRange', {
@@ -773,6 +778,15 @@ export class ProblemDocs {
           + 'which cannot be added, or not now: there is one of the name '
           + 'already, another is needed first, or a module cannot have the '
           + 'name. _name_ is the name, and _why_ says why it cannot be.'
+      }],
+
+      ['ModuleNotReady', {
+        doc:
+          'A module of a [vat](./vats.md)\'s whose exports are asked of its '
+          + '[loader](../../src/flan-system/skeletons/core/base/Loader.flan#exportsof), '
+          + 'and which cannot be evaluated: it, or one which it needs, failed '
+          + 'as it was evaluated before, or is being evaluated now. _name_ is '
+          + 'that one\'s.'
       }],
 
       ['MutableGuard', {
@@ -1489,6 +1503,13 @@ export class ProblemDocs {
           'A [vat](./vats.md)\'s `reap()` given a child which has '
           + 'not ended: its controller ends it first (`end()`), so that ending '
           + 'and reaping stay two acts.'
+      }],
+
+      ['VatNotInitialized', {
+        doc:
+          'A call of a [vat](./vats.md)\'s [loader\'s '
+          + '`exportsOf()`](../../src/flan-system/skeletons/core/base/Loader.flan#exportsof) '
+          + 'before its `init()`.'
       }],
 
       ['VoidResult', {

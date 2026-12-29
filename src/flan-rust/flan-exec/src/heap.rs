@@ -1758,7 +1758,12 @@ fn trace_runtime_value<'a, 'v>(
                 if weak.active
                     && let Some(loader) = cur.made_loader()
                 {
-                    weak.mark_capability(loader.vat_id(), loader.id(), 0, ephemeron_stack);
+                    weak.mark_capability(
+                        loader.vat_id(),
+                        loader.id(),
+                        loader.uid(),
+                        ephemeron_stack,
+                    );
                     weak.mark_iota(loader.vat_id(), loader.id(), ephemeron_stack);
                 }
                 for ch in cur.cached_children() {
@@ -1771,7 +1776,7 @@ fn trace_runtime_value<'a, 'v>(
                 live_vats.insert(loader.target_vat());
             }
             if weak.active {
-                weak.mark_capability(loader.vat_id(), loader.id(), 0, ephemeron_stack);
+                weak.mark_capability(loader.vat_id(), loader.id(), loader.uid(), ephemeron_stack);
                 weak.mark_iota(loader.vat_id(), loader.id(), ephemeron_stack);
             }
         }

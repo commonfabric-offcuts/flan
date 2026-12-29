@@ -5,7 +5,8 @@ import {
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
   FabricError, FabricFileSystem, FabricForwarder, FabricInputStream,
-  FabricOutputStream, FabricRewindableInputStream, FabricTerminal, FabricVats
+  FabricLoader, FabricOutputStream, FabricRewindableInputStream, FabricTerminal,
+  FabricVats
 } from '@this/std-core';
 
 import { CallSite } from '#p/CallSite';
@@ -248,15 +249,15 @@ export class VatSide {
  * * An `Error` is made again in the receiving vat, of the same problem and
  *   stack (each crossing as a value does), with its cause made again too.
  * * A built-in capability object (an output or input stream, standard streams
- *   included, a terminal object, a `debugger` and its `format`, a
- *   `fileSystem`, or `vats`) is made again in the receiving vat with a fresh
- *   `iota` from the receiving vat's `IotaFactory`, of the same class and bound
- *   to the same host facility (or, for `fileSystem` and `vats`, resolved to
- *   the receiving vat's own instance when it has one over the same host
+ *   included, a terminal object, a `debugger` and its `format`, a `fileSystem`,
+ *   `vats`, or a vat's `loader`) is made again in the receiving vat with a
+ *   fresh `iota` from the receiving vat's `IotaFactory`, of the same class and
+ *   bound to the same host facility (or, for `fileSystem` and `vats`, resolved
+ *   to the receiving vat's own instance when it has one over the same host
  *   facility). Every stream made again shares its underlying state with the
  *   original (for an input stream: its source, buffered bytes, and closed
- *   state; for an output stream: its print sink and closed state), so reads
- *   and writes interleave in order and closing either closes both.
+ *   state; for an output stream: its print sink and closed state), so reads and
+ *   writes interleave in order and closing either closes both.
  * * The built-in objects every vat shares (built-in classes, metaclasses,
  *   shared `core:` functions, the data formats of `core:dataFormats`, and
  *   `core:intrinsics`'s standard set, whose `iota`s say so:
@@ -807,6 +808,9 @@ export class VatSides {
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(
         to.iotaFactory.makeIota(iota.name), object.facility);
+    } else if (object instanceof FabricLoader) {
+      local = new FabricLoader(
+        to.iotaFactory.makeIota(iota.name), to.iotaFactory, object.vat);
     } else if (object instanceof FabricDebugger) {
       const remade = new FabricDebugger(
         to.iotaFactory.makeIota(iota.name),

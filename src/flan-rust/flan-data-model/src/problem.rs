@@ -1257,8 +1257,11 @@ define_problems! {
         fields: {
             /// The whole name of what's needed next, or absent for the program.
             name: Opt(String) = "name",
+            /// What is needed of that, `kind` or `module`, or absent for the program.
+            what: Opt(Symbol) = "what",
         },
         render: |f, out| {
+            let _ = &f.what;
             match f.name {
                 None => out.push_str("The vat has no program yet."),
                 Some(name) => {
@@ -1267,6 +1270,27 @@ define_problems! {
                     out.push_str("`.");
                 }
             }
+        },
+    },
+
+    /// Module whose evaluation failed, or is under way.
+    ModuleNotReady {
+        fields: {
+            /// The module's whole name.
+            name: String = "name",
+        },
+        render: |f, out| {
+            out.push_str("The module `");
+            out.push_str(&content_of_string(f.name));
+            out.push_str("` is not ready: its evaluation has failed, or is not finished.");
+        },
+    },
+
+    /// Exports asked of a vat which hasn't been initialized.
+    VatNotInitialized {
+        fields: {},
+        render: |_f, out| {
+            out.push_str("The vat has not been initialized.");
         },
     },
 

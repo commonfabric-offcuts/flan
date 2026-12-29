@@ -196,6 +196,7 @@ impl VatObjHandle {
     pub(crate) fn loader(&self, alloc_iota: impl FnOnce() -> i64) -> LoaderHandle {
         LoaderHandle {
             id: *self.loader_id.get_or_init(alloc_iota),
+            uid: 0,
             vat_id: self.vat_id,
             target_vat: self.target_vat,
         }
@@ -328,6 +329,7 @@ impl ForwarderHandle {
 #[derive(Clone, Copy, Debug)]
 pub struct LoaderHandle {
     id: i64,
+    uid: u64,
     vat_id: VatId,
     target_vat: VatId,
 }
@@ -336,6 +338,21 @@ impl LoaderHandle {
     /// Returns this object's iota sequence ID.
     pub const fn id(self) -> i64 {
         self.id
+    }
+
+    /// Returns this handle's disambiguating UID.
+    pub const fn uid(self) -> u64 {
+        self.uid
+    }
+
+    /// Makes this again in another vat, for the same vat as before.
+    pub(crate) const fn remake(self, id: i64, uid: u64, vat_id: VatId) -> Self {
+        Self {
+            id,
+            uid,
+            vat_id,
+            target_vat: self.target_vat,
+        }
     }
 
     /// Returns the vat which this object is of.
@@ -451,7 +468,7 @@ impl IdentityKey {
             RuntimeValue::Terminal(t) => Some(Self::Capability(t.vat_id(), t.id(), t.uid())),
             RuntimeValue::Vats(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
             RuntimeValue::Vat(v) => Some(Self::Capability(v.vat_id(), v.id(), v.uid())),
-            RuntimeValue::Loader(l) => Some(Self::Capability(l.vat_id(), l.id(), 0)),
+            RuntimeValue::Loader(l) => Some(Self::Capability(l.vat_id(), l.id(), l.uid())),
             RuntimeValue::HostFn(h) => Some(Self::Capability(h.vat_id(), h.id(), 0)),
             RuntimeValue::Forwarder(f) => Some(Self::Forwarder(f.uid())),
             RuntimeValue::Intrinsics {

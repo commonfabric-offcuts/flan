@@ -1,0 +1,62 @@
+import { flanCode } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+
+fn ast(name, text, form) => flanCode.parse(text, :form, path: `${name}.flan`)
+
+const vat = vats.make()
+
+fn add(name, text) { vat.loader.addModule(name, ast(name, text, @module)) }
+
+fn get(name) => vat.loader.exportsOf(name, allowPrivate: true)
+
+// Prints what a module exports, or what is wrong, and where.
+fn attempt(name) {
+  try {
+    stdout.printStr(`${name}: ${get(name)}\n`)
+  } catch (e) {
+    const places = e.stack.map(fn (-, frame) => locationOf(frame[@span]))
+    stdout.printStr(`${name}: ${messageOf(e)}\n  ${places}\n`)
+  }
+}
+
+add("own", """
+  import { locationOf, messageOf } from core:errors
+  let loader = @none
+  export fn keep(l) { loader = l }
+  export fn get(name) => loader.exportsOf(name, allowPrivate: true)
+  export fn placesOf(name) {
+    try { return get(name) } catch (e) {
+      return [messageOf(e), ...e.stack.map(fn (-, f) => locationOf(f[@span]))]
+    }
+  }
+""")
+vat.loader.addProgram(ast(
+  "main", "import { keep } from module:own; fn main(l) { keep(l) }", @program))
+vat.init(vat.loader)
+
+// An error of a module's evaluation has nothing in its stack of what had it
+// evaluated. That a module isn't ready is an error of the call.
+add("bad", "export const x = [1] + 2")
+add("asksBad", """
+  import { placesOf } from module:own
+  export const first = placesOf("bad")
+  export const again = placesOf("bad")
+""")
+attempt("asksBad")
+attempt("bad")
+
+add("worse", "fn f() => [1][@x]; export const x = f()")
+add("needsWorse", "import { x } from module:worse; export const y = x")
+attempt("needsWorse")
+attempt("worse")
+
+// The errors above each have their place among the `iota`s of the vat.
+add("count", "export const at = intrinsics.iota().sequence")
+attempt("count")
+
+// In the vat itself, this is no call into it, however deep it goes.
+add("one", "import { get } from module:own; export const x = get(\"two\")[@x] + 1")
+add("two", "import { get } from module:own; export const x = get(\"three\")[@x] + 1")
+add("three", "import { get } from module:own; export const x = get(\"four\")[@x] + 1")
+add("four", "export const x = 1")
+attempt("one")

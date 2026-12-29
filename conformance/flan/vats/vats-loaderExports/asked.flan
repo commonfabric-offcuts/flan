@@ -1,0 +1,55 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form)
+
+// Prints what an attempt gives, or what is wrong.
+fn attempt(what, work) {
+  try {
+    stdout.printStr(`${what}: ${work()}\n`)
+  } catch (e) {
+    stdout.printStr(`${what}: ${e.problem.tag.string}: ${messageOf(e)}\n`)
+  }
+}
+
+const vat    = vats.make()
+const loader = vat.loader
+
+loader.addProgram(ast("export module a; import { x } from project:a.b; => x", @program))
+loader.addName("a", @directory)
+loader.addName("a.b", @file)
+loader.addModule("a", ast("export module b; export const y = 1", @module))
+attempt("too early", fn () => loader.exportsOf("a.b"))
+loader.addModule("a.b", ast("export const x = 2", @module))
+attempt("before init", fn () => loader.exportsOf("a.b"))
+vat.init()
+
+attempt("public", fn () => loader.exportsOf("a.b"))
+attempt("same", fn () => loader.exportsOf("a.b") == loader.exportsOf("a.b"))
+
+// `a` was only on the way to `a.b`. The problem has what is needed, as the
+// methods which add code return it.
+const need = try { => loader.exportsOf("a") } catch (e) { => e.problem.payload }
+
+stdout.printStr(`needed: ${need}\n`)
+attempt("still needed", fn () => loader.exportsOf("a"))
+loader.addModule("a", ast("export module b; export const y = 1", @module))
+attempt("added", fn () => loader.exportsOf("a"))
+
+// What is private is given only if that is allowed.
+loader.addModule("c", ast("export const z = 3", @module))
+loader.addModule("a.d", ast("export const w = 4", @module))
+attempt("private", fn () => loader.exportsOf("c"))
+attempt("private in a", fn () => loader.exportsOf("a.d"))
+attempt("not allowed", fn () => loader.exportsOf("c", allowPrivate: false))
+attempt("allowed", fn () => loader.exportsOf("c", allowPrivate: true))
+attempt("allowed in a", fn () => loader.exportsOf("a.d", allowPrivate: true))
+
+attempt("nothing", fn () => loader.exportsOf("e"))
+attempt("in a file", fn () => loader.exportsOf("c.e", allowPrivate: true))
+attempt("second name", fn () => loader.exportsOf("a.a"))
+attempt("project", fn () => loader.exportsOf("project"))
+attempt("no name", fn () => loader.exportsOf("a.", allowPrivate: true))
+
+// None of those began an addition.
+attempt("another", fn () => loader.addModule("e", ast("1", @module))?)

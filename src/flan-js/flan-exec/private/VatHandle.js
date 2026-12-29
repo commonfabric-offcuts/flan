@@ -285,6 +285,44 @@ export class VatHandle {
   }
 
   /**
+   * Gets what a module of the vat's exports, evaluating the module first if it
+   * is not yet. In the vat itself, the record is its own. For any other vat,
+   * this is a call into it, and the record crosses out of it.
+   *
+   * @param {string} name The module's whole name.
+   * @param {boolean} allowPrivate Whether it may be private.
+   * @param {IotaFactory} callerIotas The factory of the calling vat's
+   *   identities.
+   * @returns {BaseFabricValue} The record.
+   * @throws {*} Thrown if the vat has ended (`VatEnded`), is blocked
+   *   (`VatBlocked`), or has not been initialized (`VatNotInitialized`); if
+   *   there is no such module which is loaded and can be used; or if the
+   *   evaluation fails, which does not end the vat.
+   */
+  exportsOf(name, allowPrivate, callerIotas) {
+    const callerSide = VatSides.of(callerIotas);
+    const isOwn      = (callerSide === this.#side);
+
+    if (this.#ending !== null) {
+      throw this.#endedError();
+    } else if (!isOwn && this.#side.isBlocked) {
+      throw this.#side.blockedError();
+    } else if (!this.#isBegun) {
+      throw FlanRuntimeError.ofProblem('VatNotInitialized', {});
+    }
+
+    const loader = /** @type {VatLoader} */ (this.#loader);
+
+    // What is wrong with the call itself is an error of the calling vat's.
+    loader.checkHasExports(name, allowPrivate);
+
+    return isOwn
+      ? loader.exportsOf(name)
+      : /** @type {BaseFabricValue} */ (
+        this.#callInto(callerSide, () => loader.exportsOf(name)));
+  }
+
+  /**
    * Initializes the vat: calls its init function with the arguments, which
    * cross into the vat, and gives its result, the vat's face, which crosses
    * out of it. Once only.
@@ -380,6 +418,26 @@ export class VatHandle {
       ? side.internally(crossed)
       : crossed();
 
+    return this.#callInto(callerSide, () => {
+      // Only now has its initialization begun: a `Ctrl-C` while the arguments
+      // crossed leaves it still to be done.
+      this.#isBegun = true;
+
+      return loader.makeInit().call(inArgs, inKeywords);
+    });
+  }
+
+  /**
+   * Does something in the vat, for a call from another.
+   *
+   * @param {VatSide} callerSide The calling vat.
+   * @param {() => ?BaseFabricValue} work Function which does it, giving a value
+   *   of the vat's, or `null` for `void`.
+   * @returns {?BaseFabricValue} That value, crossed into the calling vat.
+   */
+  #callInto(callerSide, work) {
+    const side = this.#side;
+
     // The call starts at the top of the vat's program, as far as stack
     // traces go (see `Frames`), and leaves the state as it found it.
     const state       = Frames.state;
@@ -394,14 +452,10 @@ export class VatHandle {
     state.vatCall     = { side, outer: vatCall };
     callerSide.block();
 
-    // Only now has its initialization begun: a `Ctrl-C` while the arguments
-    // crossed leaves it still to be done.
-    this.#isBegun = true;
-
     let result;
 
     try {
-      result = loader.makeInit().call(inArgs, inKeywords);
+      result = work();
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;

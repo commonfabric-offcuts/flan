@@ -1,7 +1,7 @@
 //! [`VatCode`], the code of a vat which another vat made (JS `VatLoader`): its program,
 //! which it may not have yet, and modules, each added as an AST.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use flan_ast::core_ast::{AstError, CoreProgram};
@@ -60,6 +60,11 @@ pub(crate) struct VatCode {
     prelude: HashMap<FlanStringAtom, RuntimeValue>,
     adding: Option<AddedProgram>,
     program: Option<ReadyProgram>,
+    /// The whole names of the modules being evaluated.
+    evaluating: HashSet<String>,
+    /// The whole names of the modules whose evaluation failed. There is never anything to
+    /// be had of those.
+    failed: HashSet<String>,
 }
 
 impl VatCode {
@@ -77,6 +82,8 @@ impl VatCode {
             prelude,
             adding: None,
             program: None,
+            evaluating: HashSet::new(),
+            failed: HashSet::new(),
         }
     }
 
@@ -125,10 +132,81 @@ impl VatCode {
         })
     }
 
-    /// Takes the modules which a program needs and which aren't evaluated yet, in the
-    /// order in which they are to be.
-    pub(crate) fn take_modules(&mut self, imports: &ModuleImports) -> Vec<LoadedModule> {
-        self.modules.take_modules(&imports.uses)
+    /// Checks that there is a module which is loaded, whose exports can be had by its name,
+    /// from outside the vat's program, and that it can be evaluated, if it isn't yet.
+    pub(crate) fn check_has_exports(
+        &mut self,
+        library: &ModuleLibrary,
+        name: &FlanStringAtom,
+        allows_private: bool,
+        is_evaluated: impl Fn(&str) -> bool,
+    ) -> Result<(), EvalError> {
+        // A name which isn't ASCII is no module's.
+        let Some(text) = name.as_ascii() else {
+            let problem = Problem::ImportNoModule {
+                source: FlanStringAtom::from(format!("project:{}", text_of(name))),
+                module: Some(name.clone()),
+                why: FlanStringAtom::from("that is not the name of a module."),
+                span: None,
+            };
+            return Err(EvalError::Runtime(problem_err(problem)));
+        };
+        let mut loader = ModuleLoader {
+            library,
+            prelude: &ScopeBindings::new(),
+            granted: &self.granted,
+            texts: &mut SourceTexts::default(),
+            on_problem: &mut None,
+        };
+        let need = loader.need_for_exports(text, allows_private, &mut self.modules);
+        let need = need.map_err(unlocated)?;
+        if need.is_some() {
+            return Err(EvalError::Runtime(code_needed(need.as_ref())));
+        }
+
+        let mut names = vec![text];
+        let mut seen: HashSet<&str> = HashSet::from([text]);
+        let mut at = 0;
+        while let Some(&name) = names.get(at) {
+            at += 1;
+            if is_evaluated(name) {
+                continue;
+            }
+            self.check_ready(name)?;
+            let uses = self.modules.uses_of(name).iter().map(String::as_str);
+            names.extend(uses.filter(|&used| seen.insert(used)));
+        }
+        Ok(())
+    }
+
+    /// Checks that a module's evaluation hasn't failed, and isn't under way.
+    pub(crate) fn check_ready(&self, name: &str) -> Result<(), EvalError> {
+        if self.failed.contains(name) || self.evaluating.contains(name) {
+            let name = FlanStringAtom::from(name);
+            return Err(EvalError::Runtime(problem_err(Problem::ModuleNotReady {
+                name,
+            })));
+        }
+        Ok(())
+    }
+
+    /// Gets the whole names of what a module which isn't evaluated yet imports from.
+    pub(crate) fn uses_of(&self, name: &str) -> Vec<String> {
+        self.modules.uses_of(name).to_vec()
+    }
+
+    /// Takes a module, whose evaluation begins.
+    pub(crate) fn begin_module(&mut self, name: &str) -> LoadedModule {
+        self.evaluating.insert(name.to_string());
+        self.modules.take_module(name)
+    }
+
+    /// Notes that the evaluation of a module ended, and whether it failed.
+    pub(crate) fn end_module(&mut self, name: &str, has_failed: bool) {
+        self.evaluating.remove(name);
+        if has_failed {
+            self.failed.insert(name.to_string());
+        }
     }
 
     /// Compiles the program, desugared, so that evaluating it gives the vat's init
@@ -308,12 +386,10 @@ impl VatCode {
         });
         if let Err(error) = add(&mut loader, program.as_ref(), &mut self.modules) {
             self.abandon();
-            return Err(match error {
-                EvalError::Runtime(error) | EvalError::Parse(ParseError::Runtime(error)) => {
-                    EvalError::Runtime(error.with_replaced_span(None))
-                }
-                error => error,
-            });
+            return Err(unlocated(error));
+        }
+        if self.modules.need().is_none() {
+            self.modules.drop_unloaded();
         }
         if self.modules.need().is_none()
             && let Some(AddedProgram { mut program, .. }) = self.adding.take()
@@ -336,6 +412,7 @@ impl VatCode {
     /// Ends the addition under way.
     fn abandon(&mut self) {
         self.modules.abandon();
+        self.modules.drop_unloaded();
         self.adding = None;
     }
 }
@@ -353,6 +430,7 @@ pub(crate) fn check_loader_call(
         Some("addProgram") => (1, &["path"]),
         Some("addModule") => (2, &["path"]),
         Some("addName") => (2, &["path", "why"]),
+        Some("exportsOf") => (1, &["allowPrivate"]),
         Some("get need") => (0, &[]),
         _ => (2, &[]),
     };
@@ -360,11 +438,23 @@ pub(crate) fn check_loader_call(
     check_allowed_keywords(name, keywords, allowed)
 }
 
+/// Makes an error of a vat's code one of the call which found it: where it is in the code is
+/// only a fact of its problem.
+fn unlocated(error: EvalError) -> EvalError {
+    match error {
+        EvalError::Runtime(error) | EvalError::Parse(ParseError::Runtime(error)) => {
+            EvalError::Runtime(error.with_replaced_span(None))
+        }
+        error => error,
+    }
+}
+
 /// Makes the error of code which isn't there: what's needed, or if that isn't given, the
 /// program.
 fn code_needed(need: Option<&ModuleNeed>) -> RuntimeError {
     problem_err(Problem::CodeNeeded {
         name: need.map(|need| FlanStringAtom::from(need.name.as_str())),
+        what: need.map(|need| FlanStringAtom::from(need.what.name())),
     })
 }
 
@@ -402,11 +492,8 @@ fn text_of(string: &FlanString) -> String {
 
 /// Makes the record of what is needed.
 fn record_of(need: &ModuleNeed) -> RuntimeValue {
-    let what = match need.what {
-        NeedKind::Kind => "kind",
-        NeedKind::Module => "module",
-    };
-    let what = FabricSymbol::new(FlanStringAtom::from(what)).expect("it fits a symbol");
+    let what = FlanStringAtom::from(need.what.name());
+    let what = FabricSymbol::new(what).expect("it fits a symbol");
     let name = FlanString::from(need.name.as_str());
     let map = BTreeMap::from([
         (FlanStringAtom::from("name"), Value::String(name)),
@@ -414,6 +501,26 @@ fn record_of(need: &ModuleNeed) -> RuntimeValue {
     ]);
     let record = FabricRecord::from_map(map).expect("the keys fit symbols");
     RuntimeValue::Data(Value::Record(record))
+}
+
+/// Gets what an `exportsOf()` is given: the module's name, and whether it may be private.
+pub(crate) fn exports_args(
+    method: &FlanStringAtom,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<(FlanStringAtom, bool), EvalError> {
+    let name = string_arg(method, 1, &args[0])?;
+    let key = FlanStringAtom::from("allowPrivate");
+    match keywords.get(&key) {
+        None => Ok((name, false)),
+        Some(RuntimeValue::Data(Value::Boolean(allows))) => Ok((name, *allows)),
+        Some(other) => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+            subject: FlanStringAtom::from("keyword"),
+            key,
+            expected: vec![FlanStringAtom::from("Boolean")],
+            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+        }))),
+    }
 }
 
 /// Gets the string which an argument is.

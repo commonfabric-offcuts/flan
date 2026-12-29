@@ -1,5 +1,6 @@
 import {
-  FabricInt, FabricRecord, FabricString, FabricSymbol, IotaFactory
+  FabricBoolean, FabricInt, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FabricLoader } from '@this/std-core';
@@ -9,8 +10,9 @@ import { FabricLoader } from '@this/std-core';
  *
  * @param {?{ name: string, what: 'kind'|'module' }} [need] What the host side
  *   says is needed next, or `null` (the default) for nothing.
- * @returns {{ loader: FabricLoader, given: Array<*> }} The loader, and what the
- *   host side is given, by each call.
+ * @returns {{ loader: FabricLoader, given: Array<*>, iotas: IotaFactory }} The
+ *   loader, what the host side is given, by each call, and the maker of the
+ *   `iota`s of the vat which has the loader.
  */
 function loaderOver(need = null) {
   const given = [];
@@ -18,6 +20,7 @@ function loaderOver(need = null) {
     given.push([name, ...args]);
     return need;
   };
+  const iotas = new IotaFactory();
   const host  = {
     addModule:  note('addModule'),
     addName:    note('addName'),
@@ -26,9 +29,16 @@ function loaderOver(need = null) {
     need
   };
 
+  const vat   = {
+    exportsOf: (...args) => {
+      given.push(['exportsOf', ...args]);
+      return new FabricRecord([]);
+    },
+    loader:    () => host
+  };
+
   return {
-    given,
-    loader: new FabricLoader(new IotaFactory().makeIota(), () => host)
+    given, iotas, loader: new FabricLoader(iotas.makeIota(), iotas, vat)
   };
 }
 
@@ -37,9 +47,15 @@ const sym  = (text) => new FabricSymbol(text);
 const keys = (record) => new Map(Object.entries(record)
   .map(([key, value]) => [key, str(value)]));
 
-test('the constructor takes a function', () => {
-  expect(() => new FabricLoader(new IotaFactory().makeIota(),
-    /** @type {*} */ (null))).toThrow(FlanArgError);
+test('the constructor takes the maker of a vat\'s `iota`s, and a host side', () => {
+  const iotas = new IotaFactory();
+  const make  = (/** @type {*} */ maker, /** @type {*} */ vat) =>
+    new FabricLoader(iotas.makeIota(), maker, vat);
+
+  expect(() => make(null, { exportsOf: () => null, loader: () => null }))
+    .toThrow(FlanArgError);
+  expect(() => make(iotas, null)).toThrow(FlanArgError);
+  expect(() => make(iotas, { loader: () => null })).toThrow(FlanArgError);
 });
 
 test('each method passes on what it is given', () => {
@@ -62,6 +78,20 @@ test('each method passes on what it is given', () => {
     ['addModule', 'a', ast, null],
     ['addModule', 'a', ast, 'p'],
     ['fail', 'a', 'w.']
+  ]);
+});
+
+test('`exportsOf` passes on whether a private module is allowed, and by which vat', () => {
+  const { given, iotas, loader } = loaderOver();
+  const allowing                 = (value) => new Map([['allowPrivate', value]]);
+
+  expect(loader._model_exportsOf(str('a'))).toStrictEqual(new FabricRecord([]));
+  loader._model_exportsOf(str('a'), allowing(FabricBoolean.TRUE));
+  loader._model_exportsOf(str('a'), allowing(FabricBoolean.FALSE));
+  expect(given).toStrictEqual([
+    ['exportsOf', 'a', false, iotas],
+    ['exportsOf', 'a', true, iotas],
+    ['exportsOf', 'a', false, iotas]
   ]);
 });
 
@@ -90,6 +120,10 @@ test.each([
     'Keyword argument `path` must be a `String`; got a value of class `Symbol`.'],
   [(l) => l._model_addModule(new FabricInt(1n), new FabricInt(1n)),
     'Argument 1 of `.addModule()` must be a `String`; got a value of class `Int`.'],
+  [(l) => l._model_exportsOf(sym('a')),
+    'Argument 1 of `.exportsOf()` must be a `String`; got a value of class `Symbol`.'],
+  [(l) => l._model_exportsOf(str('a'), keys({ allowPrivate: 'yes' })),
+    'Keyword argument `allowPrivate` must be a `Boolean`; got a value of class `String`.'],
   [(l) => l._model_fail(str('a'), new FabricInt(1n)),
     'Argument 2 of `.fail()` must be a `String`; got a value of class `Int`.'],
   [(l) => l._model_fail(str('a'), str('')),

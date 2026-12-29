@@ -1,0 +1,36 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+// Each of these modules has the next one evaluated in the middle of its own
+// evaluation. That takes stack, of which there is just so much.
+const vat = vats.make()
+
+fn add(name, text) {
+  vat.loader.addModule(name, flanCode.parse(text, form: @module))
+}
+
+add("own", """
+  let loader = @none
+  export fn keep(l) { loader = l }
+  export fn get(name) => loader.exportsOf(name, allowPrivate: true)
+""")
+
+let i = 0
+
+while (i < 2000) {
+  const next = `m${i + 1}`
+
+  add(`m${i}`, `import { get } from module:own; export const x = get("${next}")`)
+  i = i + 1
+}
+
+add("m2000", "export const x = 1")
+vat.loader.addProgram(flanCode.parse(
+  "import { keep } from module:own; fn main(l) { keep(l) }"))
+vat.init(vat.loader)
+
+try {
+  vat.loader.exportsOf("m0", allowPrivate: true)
+} catch (e) {
+  stdout.printStr(`${messageOf(e)}\n`)
+}

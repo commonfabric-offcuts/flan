@@ -112,3 +112,34 @@ Note: Checkpoint restored from before this entry.
 ]
 >
 --
+
+# A `Ctrl-C` in the middle of the evaluating of a module, for `exportsOf()`, ends
+# the vat which the module is in, as one in any call into the vat does.
+
+$ session flan --tty=none -- \
+  'const v = vats.make(grant: { :stdout })' Enter \
+  'fn ast(text, ?form) => dataFormats.flanCode.parse(text, form: ?form)' Enter \
+  'v.loader.addModule("out", ast("let out = 0; export fn set(o) { out = o }; export fn get() => out", @module))' \
+  Enter 'v.loader.addProgram(ast("import { set } from module:out; set(stdout)"))' \
+  Enter 'v.init()' Enter \
+  'v.loader.addModule("m", ast("import { get } from module:out; get().printStr(\"on\\n\"); while (true) { }", @module))' \
+  Enter 'v.loader.exportsOf("m", allowPrivate: true)' Enter Line:on Ctrl-C \
+  'v.endReason' Enter 'v.loader.exportsOf("m")' Enter Ctrl-D
+> const v = vats.make(grant: { :stdout })
+> fn ast(text, ?form) => dataFormats.flanCode.parse(text, form: ?form)
+> v.loader.addModule("out", ast("let out = 0; export fn set(o) { out = o }; expo
+rt fn get() => out", @module))
+> v.loader.addProgram(ast("import { set } from module:out; set(stdout)"))
+> v.init()
+> v.loader.addModule("m", ast("import { get } from module:out; get().printStr(\"
+on\\n\"); while (true) { }", @module))
+> v.loader.exportsOf("m", allowPrivate: true)
+on
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+> v.endReason
+#core.problem.EndedByInterrupt@1 {}
+> v.loader.exportsOf("m")
+(entry #9):1:1-23: The vat has ended: The vat was ended by an interrupt.
+>
+--

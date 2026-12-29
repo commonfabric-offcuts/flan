@@ -2344,7 +2344,7 @@ impl RuntimeValue {
                 matches!(other, Self::Vat(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
             }
             Self::Loader(x) => {
-                matches!(other, Self::Loader(y) if x.id() == y.id() && x.vat_id() == y.vat_id())
+                matches!(other, Self::Loader(y) if x.id() == y.id() && x.uid() == y.uid() && x.vat_id() == y.vat_id())
             }
             Self::Forwarder(x) => {
                 matches!(other, Self::Forwarder(y) if x.uid() == y.uid())
@@ -3318,7 +3318,7 @@ fn data_equals_iter(root_a: ValueRef<'_>, root_b: ValueRef<'_>) -> Result<bool, 
                 ValueRef::Runtime(RuntimeValue::Loader(x)),
                 ValueRef::Runtime(RuntimeValue::Loader(y)),
             ) => {
-                if x.id() != y.id() {
+                if x.id() != y.id() || x.uid() != y.uid() {
                     return Ok(false);
                 }
             }
@@ -4255,7 +4255,7 @@ impl RuntimeValue {
             Self::Terminal(t) => Some(IdentityKey::Capability(t.vat_id(), t.id(), t.uid())),
             Self::Vats(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
             Self::Vat(v) => Some(IdentityKey::Capability(v.vat_id(), v.id(), v.uid())),
-            Self::Loader(l) => Some(IdentityKey::Capability(l.vat_id(), l.id(), 0)),
+            Self::Loader(l) => Some(IdentityKey::Capability(l.vat_id(), l.id(), l.uid())),
             Self::Forwarder(fwd) => Some(IdentityKey::Forwarder(fwd.uid())),
             Self::FormatReader(r) => Some(IdentityKey::Capability(r.vat_id(), r.id(), 0)),
             Self::Function(f) => Some(IdentityKey::Func(f.id)),

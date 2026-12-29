@@ -1,0 +1,102 @@
+import { Forwarder } from core:base
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form)
+
+// Prints what an attempt gives, or what is wrong.
+fn attempt(what, work) {
+  try {
+    stdout.printStr(`${what}: ${work()}\n`)
+  } catch (e) {
+    stdout.printStr(`${what}: ${e.problem.tag.string}: ${messageOf(e)}\n`)
+  }
+}
+
+// Both of the vats run this. It keeps the loader which it is given.
+const program = ast("""
+  import { flanCode } from core:dataFormats
+
+  let loader = @none
+
+  fn main(theLoader) {
+    loader = theLoader
+
+    return {
+      add:    fn (name, text) => (
+        loader.addModule(name, flanCode.parse(text, form: @module))?),
+      call:   fn (name) => loader.exportsOf(name, allowPrivate: true)[@f](1),
+      give:   fn () => loader,
+      isMine: fn (other) => other == loader,
+      list:   fn () => [loader.class.name, loader.iota.sequence],
+      need:   fn () => loader.need,
+      raw:    fn (name) => (
+        `${loader.exportsOf(name, allowPrivate: true)[@f].class.name}`)
+    }
+  }
+""", @program)
+
+const vat    = vats.make(program)
+const loader = vat.loader
+const own    = vat.init(loader)
+const other  = vats.make(program)
+const third  = other.init(loader)
+
+// It's made again in each vat, for the same vat as before, and is the same thing
+// each time. Back in its own vat, it's itself.
+stdout.printStr(`${[own[@list](), third[@list]()]}\n`)
+attempt("the same", fn () => [
+  own[@isMine](loader), third[@isMine](loader), own[@isMine](third[@give]())
+])
+attempt("itself", fn () => [own[@give]() == loader, third[@give]() == loader])
+
+// Any of them can add code, and use it. In the vat itself, what it exports is its
+// own. In another, that crosses.
+attempt("add in it", fn () => own[@add]("a", "export fn f(x) => [x, @a]"))
+attempt("add in third", fn () => third[@add]("b", "export fn f(x) => [x, @b]"))
+attempt("add here", fn () => (
+  loader.addModule("c", ast("export fn f(x) => [x, @c]", @module))?))
+attempt("in it", fn () => ["a", "b", "c"].map(fn (-, x) => own[@call](x)))
+attempt("in third", fn () => ["a", "b", "c"].map(fn (-, x) => third[@call](x)))
+attempt("here", fn () => (
+  loader.exportsOf("b", allowPrivate: true)[@f] instanceof Forwarder))
+attempt("classes", fn () => [own[@raw]("a"), third[@raw]("a")])
+
+// What the vat needs is the same by each.
+loader.addModule("e", ast("import { f } from module:g; export const h = f", @module))
+attempt("need", fn () => [loader.need, own[@need](), third[@need]()])
+attempt("give up", fn () => loader.fail("g", "never mind."))
+
+// While the vat waits on a call into another, code can be added to it, but
+// nothing of it can be called.
+const waits = vats.make(ast("""
+  fn main(loader, add, get, raw) => {
+    add: fn () => add("d", "export fn f(x) => [x, @d]"),
+    get: fn () => get("d"),
+    raw: fn () => raw("d"),
+    own: fn () => loader.exportsOf("d", allowPrivate: true)[@f](2)
+  }
+""", @program))
+const helper = vats.make(program)
+const held   = helper.init(waits.loader)
+const face   = waits.init(waits.loader, held[@add], held[@call], held[@raw])
+
+attempt("add as it waits", fn () => face[@add]())
+attempt("call as it waits", fn () => face[@get]())
+attempt("exports as it waits", fn () => face[@raw]())
+attempt("call in it", fn () => face[@own]())
+
+// One which came by way of a vat which has ended is as good as any.
+const passed = third[@give]()
+const last   = vats.make(program).init(passed)
+
+other.end()
+attempt("by way of it", fn () => last[@call]("a"))
+attempt("in it", fn () => third[@call]("a"))
+
+// Once its own vat has ended, there is nothing which it can do.
+vat.end()
+attempt("ended", fn () => loader.exportsOf("a", allowPrivate: true))
+attempt("ended, in another", fn () => last[@call]("a"))
+attempt("ended, adding", fn () => last[@add]("e", "1"))
+attempt("ended, needing", fn () => last[@need]())

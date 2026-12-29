@@ -51,7 +51,7 @@ use crate::methods::{
     missing_method_error, record_contains_key, record_len, record_map,
 };
 use crate::problem_err;
-use crate::program_modules::{bound_values, path_of};
+use crate::program_modules::{LoadedModule, bound_values, path_of};
 use crate::runtime_array::{ArrayView, RuntimeArrayBuilder};
 use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, HostFnContext,
@@ -67,7 +67,7 @@ use crate::templates::{
     ArraySpec, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
     push_checked_utf16, render_value_by_directive, sep_before,
 };
-use crate::vat_code::{ReadyProgram, VatCode, check_loader_call};
+use crate::vat_code::{ReadyProgram, VatCode, check_loader_call, exports_args};
 use crate::vat_crossing::{
     InternalCrossing, VatImportStep, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make,
     cross_args, cross_value, end_all_children_of, end_vat_tree, finish_vat_make,
@@ -3261,7 +3261,7 @@ impl<'a> Vm<'a> {
             ) => self.control_vat(vat, &name, &pos_args, &keywords, call_site, &built_ins),
             (
                 RuntimeValue::Loader(loader),
-                Some("addModule" | "addName" | "addProgram" | "fail" | "get need"),
+                Some("addModule" | "addName" | "addProgram" | "exportsOf" | "fail" | "get need"),
             ) => self.call_loader(*loader, &name, &pos_args, &keywords, call_site, &built_ins),
             (RuntimeValue::Breaker(breaker), Some("break")) => {
                 self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
@@ -4038,12 +4038,27 @@ impl<'a> Vm<'a> {
         result
     }
 
-    /// Evaluates a whole program's code in the current vat, in a frame of its own.
+    /// Evaluates a whole program's code, or a module's, in the current vat, in a frame of its own.
+    /// A stack ends with that, whatever had this done.
     fn run_in_vat(&mut self, code: &Rc<CodeUnit>, vat_id: VatId) -> Evaluated {
+        // Modules may have each other evaluated, with no function of theirs in between.
+        self.check_stack()?;
+        if self.call_stack.len() >= MAX_TOTAL_CALL_DEPTH {
+            return Err(stack_overflow());
+        }
         self.push_root_frame(code, vat_id);
+        self.call_stack
+            .last_mut()
+            .expect("just pushed")
+            .is_outermost = true;
         self.handlers += 1;
         let result = self.eval_root(code);
         self.handlers -= 1;
+        // An error which leaves no function on its way here takes its number now.
+        let result = result.map_err(|stop| match stop {
+            Stop::Error(err) => Stop::Error(self.renumber_internal_error(err)),
+            stop => stop,
+        });
         self.call_stack.pop();
         result
     }
@@ -4162,31 +4177,8 @@ impl<'a> Vm<'a> {
         mut program: ReadyProgram,
         vat_id: VatId,
     ) -> Result<Rc<CodeUnit>, Stop> {
-        let no_values = HashMap::new();
-        for module in self.code_of(vat_id).take_modules(&program.from_modules) {
-            let mut imports = self.core_values(&module.program, vat_id)?;
-            imports.extend(bound_values(self.vats, vat_id, &module.imports.bindings));
-            let env = CompileEnv {
-                imports: &imports,
-                prelude: self.code_of(vat_id).prelude(),
-                grants: &no_values,
-                top_level: &HashMap::new(),
-                auto_last_value: false,
-                last_value: None,
-                is_repl: false,
-                top_block_depth: module.top_block_depth,
-                module_iota_source: None,
-                module_exports: None,
-                iota_plan: None,
-            };
-            let code = compile_core_program(&module.program, module.source_entry, &env);
-            drop(module.program);
-            // The frame holds the code, and that the values.
-            let record = self.run_in_vat(&code, vat_id)?;
-            let record = record.expect("a module's exports are a record");
-            let state = self.vats.get_mut(vat_id).expect("its code is running");
-            state.module_records.insert(path_of(&module.name), record);
-        }
+        // Nothing is evaluated yet, so each is ready.
+        self.evaluate_modules(program.from_modules.uses.clone(), vat_id)??;
         if !program.is_bound {
             program.imports = self.core_values(&program.vat_prog.program, vat_id)?;
             let bindings = &program.from_modules.bindings;
@@ -4195,6 +4187,96 @@ impl<'a> Vm<'a> {
                 .extend(bound_values(self.vats, vat_id, bindings));
         }
         Ok(self.code_of(vat_id).compile(program))
+    }
+
+    /// Evaluates modules which are loaded, and those which they import from, in their vat, each
+    /// after what it imports from, and none twice. The inner error is that one of them isn't
+    /// ready, which is not yet of any call.
+    fn evaluate_modules(
+        &mut self,
+        names: Vec<String>,
+        vat_id: VatId,
+    ) -> Result<Result<(), EvalError>, Stop> {
+        // This is not recursion, so that a long chain of modules needs no more stack than a
+        // short one.
+        let mut levels = vec![(names, 0)];
+        while let Some((names, at)) = levels.last_mut() {
+            let is_done = *at == names.len();
+            if is_done {
+                levels.pop();
+            }
+            // Where a level is done, the one which imports from what's there is next.
+            let Some((names, at)) = levels.last_mut() else {
+                break;
+            };
+            let name = names[*at].clone();
+            if self.is_evaluated(&name, vat_id) {
+                // What was evaluated since may have had this evaluated, too.
+                *at += 1;
+                continue;
+            }
+            if let Err(error) = self.code_of(vat_id).check_ready(&name) {
+                return Ok(Err(error));
+            }
+            if is_done {
+                *at += 1;
+                self.evaluate_module(&name, vat_id)?;
+            } else {
+                let uses = self.code_of(vat_id).uses_of(&name);
+                levels.push((uses, 0));
+            }
+        }
+        Ok(Ok(()))
+    }
+
+    /// Evaluates a module in its vat, those which it imports from being evaluated.
+    fn evaluate_module(&mut self, name: &str, vat_id: VatId) -> Result<(), Stop> {
+        let module = self.code_of(vat_id).begin_module(name);
+        let result = self.exports_record(module, vat_id);
+        // The vat may have ended.
+        if let Some(state) = self.vats.get_mut(vat_id)
+            && let Some(code) = &mut state.code
+        {
+            code.end_module(name, result.is_err());
+            if let Ok(record) = &result {
+                state.module_records.insert(path_of(name), record.clone());
+            }
+        }
+        result.map(drop)
+    }
+
+    /// Runs the code of a module in its vat, and gives the record of what it exports.
+    fn exports_record(
+        &mut self,
+        module: LoadedModule,
+        vat_id: VatId,
+    ) -> Result<RuntimeValue, Stop> {
+        let mut imports = self.core_values(&module.program, vat_id)?;
+        imports.extend(bound_values(self.vats, vat_id, &module.imports.bindings));
+        let env = CompileEnv {
+            imports: &imports,
+            prelude: self.code_of(vat_id).prelude(),
+            grants: &HashMap::new(),
+            top_level: &HashMap::new(),
+            auto_last_value: false,
+            last_value: None,
+            is_repl: false,
+            top_block_depth: module.top_block_depth,
+            module_iota_source: None,
+            module_exports: None,
+            iota_plan: None,
+        };
+        let code = compile_core_program(&module.program, module.source_entry, &env);
+        drop(module.program);
+        // The frame holds the code, and that the values.
+        let record = self.run_in_vat(&code, vat_id)?;
+        Ok(record.expect("a module's exports are a record"))
+    }
+
+    /// Returns whether a module of a vat's is evaluated.
+    fn is_evaluated(&self, name: &str, vat_id: VatId) -> bool {
+        let state = self.vats.get(vat_id);
+        state.is_some_and(|state| state.module_records.contains_key(&path_of(name)))
     }
 
     /// Gets the code of a vat which another made, and which hasn't ended.
@@ -4264,7 +4346,55 @@ impl<'a> Vm<'a> {
         Ok(self.code_of(vat_id).need())
     }
 
-    /// Calls a method of a `Loader`. That runs none of the vat's own code, so it makes no
+    /// Gets what a module of a vat's exports, evaluating the module first if it isn't yet. In the
+    /// vat itself, the record is its own. For any other vat, this is a call into it.
+    fn exports_of(
+        &mut self,
+        vat_id: VatId,
+        module: &FlanStringAtom,
+        allows_private: bool,
+        method: &FlanStringAtom,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        let is_own = vat_id == self.current_vat;
+        let method_name = BuiltInName::from(method.clone());
+        if !is_own {
+            self.check_vat_call(vat_id, &method_name, call_site, built_ins)?;
+        }
+        let state = self.vats.get_mut(vat_id).expect("it hasn't ended");
+        let checked = if state.init_state == VatInitState::Pending {
+            let problem = Problem::VatNotInitialized {};
+            Err(EvalError::Runtime(problem_err(problem)))
+        } else {
+            let mut code = state.code.take().expect("another vat made it");
+            let library = self.vats.module_library();
+            let result = code.check_has_exports(library, module, allows_private, |name| {
+                self.is_evaluated(name, vat_id)
+            });
+            let state = self.vats.get_mut(vat_id).expect("it was just there");
+            state.code = Some(code);
+            result
+        };
+        // What is wrong with the call itself is an error of the calling vat's.
+        checked.map_err(|e| self.error_of_method(e, call_site, method, built_ins))?;
+
+        let name = module.as_ascii().expect("there is such a module");
+        let evaluate = |vm: &mut Self| {
+            let result = vm.evaluate_modules(vec![name.to_string()], vat_id)?;
+            result.map_err(|e| vm.error_of_method(e, call_site, method, built_ins))?;
+            let state = vm.vats.get(vat_id);
+            let record = state.and_then(|state| state.module_records.get(&path_of(name)));
+            Ok(record.cloned())
+        };
+        if is_own {
+            evaluate(self)
+        } else {
+            self.call_into_vat(vat_id, false, &method_name, call_site, built_ins, evaluate)
+        }
+    }
+
+    /// Calls a method of a `Loader`. Adding runs none of the vat's own code, so it makes no
     /// difference whether the vat is blocked.
     #[inline(never)]
     fn call_loader(
@@ -4285,6 +4415,12 @@ impl<'a> Vm<'a> {
         if self.vats.is_ended(vat_id) {
             let name = BuiltInName::from(name.clone());
             return Err(self.error_of_refused_call(vat_id, &name, call_site, built_ins));
+        }
+        if name.as_ascii() == Some("exportsOf") {
+            let args = exports_args(name, pos_args, keywords);
+            let (module, allows_private) =
+                args.map_err(|e| self.error_of_method(e, call_site, name, built_ins))?;
+            return self.exports_of(vat_id, &module, allows_private, name, call_site, built_ins);
         }
         let state = self.vats.get_mut(vat_id).expect("it hasn't ended");
         let mut code = state.code.take().expect("another vat made it");

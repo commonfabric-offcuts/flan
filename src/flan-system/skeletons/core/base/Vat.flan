@@ -180,7 +180,7 @@ export final class Vat extends Object {
 
   ---
   What [adds code](../../../../../docs/flan/vats.md#giving-a-vat-its-code) to the
-  vat. It is the same object each time.
+  vat, and gives what its modules export. It is the same object each time.
 
   ```console
   $ flan
