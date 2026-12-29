@@ -1,0 +1,8 @@
+import { flanCode } from core:dataFormats
+
+const loader = vats.make().loader
+
+loader.addProgram(
+  flanCode.parse("import { x } from module:a; => x", path: "main.flan")
+)
+loader.fail("a", "it is not to be had.")

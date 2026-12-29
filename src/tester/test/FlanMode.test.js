@@ -71,6 +71,19 @@ describe('invocationOf()', () => {
       .toStrictEqual(['p/']);
   });
 
+  test('gives a project to the program which loads one by a vat\'s loader', () => {
+    const project = new CorpusItem('test', CorpusItem.PROJECT_FORMAT,
+      encoder.encode('=== p/\n\n=== p/project.flan\n1\n=== p/a.flan\n2\n'));
+    const { args, files } =
+      FlanMode.named('load-project').invocationOf(project);
+
+    expect(args).toStrictEqual(['load-project.flan', 'p/project.flan']);
+    expect([...files.keys()]).toStrictEqual(
+      ['p/', 'p/project.flan', 'p/a.flan', 'load-project.flan']);
+    expect(decoder.decode(files.get('load-project.flan')))
+      .toContain('vat.loader');
+  });
+
   test('makes a program which holds a value\'s text, escaped', () => {
     const { stdin } =
       FlanMode.named('data-formats').invocationOf(value('"\\é\n', 'jsonc'));

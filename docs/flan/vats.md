@@ -30,9 +30,10 @@ it where the evaluating context grants it: [`flan`](../tools/flan.md) does, and
 `fvi` does not. A program which is not granted it cannot make vats.
 
 A vat made this way has one program, and one [**grant**](./grant.md#the-grant),
-both fixed when the vat is made. The grant is what the vat is given: a record of
-capabilities and data, to whose entries the program's free names are bound. The
-program is given as its AST, which
+which is fixed when the vat is made. The grant is what the vat is given: a record
+of capabilities and data, to whose entries the program's free names are bound. The
+program is usually given then too (or else [later](#giving-a-vat-its-code)). It is
+given as its AST, which
 [`.parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
 of `dataFormats.flanCode` makes of its text. Making the vat, with
 <code>vats.make(<i>program</i>, grant: <i>grant</i>)</code> (see
@@ -173,6 +174,69 @@ $ flan
 70
 ```
 
+## Giving a vat its code
+
+A vat can also be made with no program, by <code>vats.make(grant:
+<i>grant</i>)</code>. It then has to be given one before `vat.init(...)`. The
+vat's [`.loader`](../../src/flan-system/skeletons/core/base/Vat.flan#loader) does
+that. It is an object of the class
+[`Loader`](../../src/flan-system/skeletons/core/base/Loader.flan), whose page
+specifies it. A program given this way can have
+[modules](./imports.md#projects) of its own, as the program of a project can, and
+these are given one by one, each as its AST. So the texts can come from anywhere,
+and they never have to be held all at once.
+
+Each thing which is given returns what is needed next, or `void` once nothing is.
+What is needed is either what there is of a name (`@kind`), or the module of the
+name (`@module`):
+
+```console
+$ flan
+> const main = "import { twice } from module:math; => twice(21)"
+> const math = "export fn twice(x) => x * 2"
+> const vat = vats.make()
+> vat.loader.addProgram(dataFormats.flanCode.parse(main))
+{
+  name: "math",
+  what: @kind
+}
+> vat.loader.addName("math", @file)
+{
+  name: "math",
+  what: @module
+}
+> vat.loader.addModule(
+|   "math",
+|   dataFormats.flanCode.parse(math, form: @module)
+| )
+> vat.init()
+42
+```
+
+A program does the same in a loop, until nothing is needed:
+
+```scala
+let ?need = loader.addProgram(program)
+
+while (need?) {
+  const name = need[@name]
+
+  need = ?((need[@what] == @kind)
+    ? loader.addName(name, @file)
+    : loader.addModule(name, moduleOf(name)))
+}
+```
+
+Here, each module is a file of its own. For the files of a project, the loop looks
+for each name instead, and finds a file, a directory, or neither, which it says by
+the loader's `.fail()`.
+
+The names of the modules, what is private, the order in which they are loaded, and
+the errors of the code are as for [any project](./imports.md#projects). The
+errors are those of the call which adds the code, for its caller to catch, and the
+vat lives on: the code can be given again. The modules are evaluated by
+`vat.init(...)`, before the program, in the vat. They are granted nothing.
+
 ## What crosses
 
 Values cross between vats in both directions: a vat's grant, the arguments of
@@ -269,8 +333,10 @@ receiver end it, once it is not waiting.
 ## Errors
 
 A program which a vat cannot be made of is an [error of
-`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#errors-of-make).
-Once there is a vat:
+`.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#errors-of-make),
+and code which a vat cannot be given, an [error of its
+loader](../../src/flan-system/skeletons/core/base/Loader.flan#errors), which
+leaves the vat as it was but for what was finished. Once the vat has its code:
 
 * An error which the vat's program raises and does not catch ends the call: it
   crosses into the calling vat as an `Error` does ([above](#what-crosses)),

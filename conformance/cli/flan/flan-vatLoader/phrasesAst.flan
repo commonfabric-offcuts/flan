@@ -1,0 +1,7 @@
+// Writes the AST of the module `phrases`.
+import { flanCode, fval1 } from core:dataFormats
+
+fval1.write(stdout, flanCode.parse(
+  "export const hello = \"Hello\"",
+  form: @module
+))

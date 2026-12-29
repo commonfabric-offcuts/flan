@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use flan_ast::NotInProject;
+use flan_ast::core_ast::AstError;
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
@@ -31,9 +32,10 @@ use crate::session::EvalError;
 use crate::stand_ins::program_from_objects;
 use crate::system_iotas;
 use crate::system_modules::{self, ModuleLoadStep, PendingModuleEval};
+use crate::vat_code::VatCode;
 use crate::vats::{
-    ForwarderHandle, IdentityKey, UnrunProgram, VatEnding, VatId, VatInitState, VatObjHandle,
-    VatTable, VatsHandle,
+    ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
+    VatsHandle,
 };
 
 /// Temporary local crossing tables used when crossing arguments internally
@@ -823,11 +825,10 @@ pub(crate) struct PendingVatMake {
     pub(crate) is_system: bool,
     pub(crate) for_host: bool,
     pub(crate) grant_entries: BTreeMap<FlanStringAtom, RuntimeValue>,
-    pub(crate) vat_prog: flan_parse::VatProgram,
-    pub(crate) given_span: Option<Span>,
+    /// The program, or `None` if the vat is to be given one later.
+    given: Option<GivenProgram>,
     pub(crate) prelude_vals: HashMap<FlanStringAtom, RuntimeValue>,
     pub(crate) resolved_imports: HashMap<FlanStringAtom, RuntimeValue>,
-    pub(crate) pending_mutable_guard: Option<(FlanStringAtom, Option<Span>)>,
     pub(crate) next_import_idx: usize,
     pub(crate) next_binding_idx: usize,
 }
@@ -853,12 +854,71 @@ pub(crate) enum VatMakeStep {
     Ready,
 }
 
+/// The program of a `vats.make()`, checked and desugared, but for what it imports.
+struct GivenProgram {
+    vat_prog: flan_parse::VatProgram,
+    span: Option<Span>,
+    /// The first guard which is a `let`, which is reported after what's wrong with the
+    /// imports (matching JS `VatMaker`).
+    mutable_guard: Option<(FlanStringAtom, Option<Span>)>,
+}
+
+impl GivenProgram {
+    /// Reads it from a value, and checks that each of its free names is granted.
+    fn read(
+        value: &RuntimeValue,
+        grants: &BTreeMap<FlanStringAtom, RuntimeValue>,
+    ) -> Result<Self, EvalError> {
+        let error_of = |error: AstError| {
+            EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
+                callee: FlanStringAtom::from("method"),
+                name: FlanStringAtom::from("make"),
+                index: BigInt::from(1),
+                expected: FlanStringAtom::from("a `Program`"),
+                why: FlanStringAtom::from(error.message),
+            }))
+        };
+        let given = match value {
+            RuntimeValue::Data(value) => program_from_value(value),
+            other => program_from_objects(other),
+        };
+        let given = given
+            .and_then(|program| check_no_project(program, NotInProject::Vat))
+            .map_err(error_of)?;
+
+        // This takes the bindings before the desugaring takes the program, though what's
+        // wrong with them comes after what's wrong with that.
+        let empty = ScopeBindings::new();
+        let kind = BindingKind::Grant;
+        let grants = grants.keys().map(|k| (k.clone(), BindingInfo { kind }));
+        let binding_check = check_core_bindings(&given, &empty, &grants.collect(), &empty);
+        let span = given.span.clone();
+        let vat_prog = vat_program_of(given).map_err(error_of)?;
+
+        let mutable_guard = match binding_check {
+            Ok(()) => None,
+            Err(BindingError::UnboundVariable { name, span }) => {
+                return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
+                    reference: FlanStringAtom::from(reference_text_of(&name)),
+                    span,
+                })));
+            }
+            Err(BindingError::MutableGuard { name, span }) => Some((name, span)),
+        };
+        Ok(Self {
+            vat_prog,
+            span,
+            mutable_guard,
+        })
+    }
+}
+
 /// Validates `vats.make(program, grant: ?)` arguments, desugars `program`,
-/// checks free variables against `grant`, and creates the new child vat slot
-/// ready to resolve imports and build its `init` closure on the active VM.
+/// if there is one, checks free variables against `grant`, and creates the new
+/// child vat slot ready to resolve imports on the active VM.
 pub(crate) fn begin_vat_make(
     vats_handle: &VatsHandle,
-    program_val: &RuntimeValue,
+    program_val: Option<&RuntimeValue>,
     grant_val: Option<&RuntimeValue>,
     caller_vat: VatId,
     for_host: bool,
@@ -883,72 +943,15 @@ pub(crate) fn begin_vat_make(
         BTreeMap::new()
     };
 
-    // 2. Decode `program_val` as a `CoreProgram`.
-    let given = match program_val {
-        RuntimeValue::Data(v) => program_from_value(v),
-        other => program_from_objects(other),
-    };
-    let given = given
-        .and_then(|program| check_no_project(program, NotInProject::Vat))
-        .map_err(|e| {
-            EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-                callee: FlanStringAtom::from("method"),
-                name: FlanStringAtom::from("make"),
-                index: BigInt::from(1),
-                expected: FlanStringAtom::from("a `Program`"),
-                why: FlanStringAtom::from(e.message),
-            }))
-        })?;
-
-    // Check free variables and mutable guards before moving `given` into
-    // `vat_program_of` (preserving error order: `vat_program_of` checks run
-    // before unbound-variable checks, and import resolution runs before
-    // `MutableGuard`, with zero cloning of `CoreProgram`).
-    let empty_bindings = ScopeBindings::new();
-    let grant_bindings: ScopeBindings = grant_entries
-        .keys()
-        .map(|k| {
-            (
-                k.clone(),
-                BindingInfo {
-                    kind: BindingKind::Grant,
-                },
-            )
-        })
-        .collect();
-    let binding_check =
-        check_core_bindings(&given, &empty_bindings, &grant_bindings, &empty_bindings);
-    let given_span = given.span.clone();
-
-    // 3. Desugar via `vat_program_of`.
-    let vat_prog = vat_program_of(given).map_err(|e| {
-        EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
-            callee: FlanStringAtom::from("method"),
-            name: FlanStringAtom::from("make"),
-            index: BigInt::from(1),
-            expected: FlanStringAtom::from("a `Program`"),
-            why: FlanStringAtom::from(e.message),
-        }))
-    })?;
-
-    // 4. Report unbound free variables against `grant_entries`; defer
-    //    `MutableGuard` until after import resolution (matching JS `VatMaker`).
-    let pending_mutable_guard = match binding_check {
-        Ok(()) => None,
-        Err(BindingError::UnboundVariable { name, span }) => {
-            return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
-                reference: FlanStringAtom::from(reference_text_of(&name)),
-                span,
-            })));
-        }
-        Err(BindingError::MutableGuard { name, span }) => Some((name, span)),
-    };
+    // 2. Read the program, if there is one yet.
+    let given = program_val.map(|value| GivenProgram::read(value, &grant_entries));
+    let given = given.transpose()?;
 
     if for_host && let Some(caller) = vats.get_mut(caller_vat) {
         caller.is_host = true;
     }
 
-    // 5. Create child vat with its own exit breaker (`iota = 1`) and intrinsics (`iota = 0`).
+    // 3. Create child vat with its own exit breaker (`iota = 1`) and intrinsics (`iota = 0`).
     let is_system = vats_handle.is_system();
     let child_id = vats.peek_next_vat_id();
     let exit_breaker = heap.alloc_exit_breaker(1, child_id);
@@ -978,11 +981,9 @@ pub(crate) fn begin_vat_make(
         is_system,
         for_host,
         grant_entries,
-        vat_prog,
-        given_span,
+        given,
         prelude_vals,
         resolved_imports: HashMap::new(),
-        pending_mutable_guard,
         next_import_idx: 0,
         next_binding_idx: 0,
     })
@@ -1007,10 +1008,13 @@ pub(crate) fn advance_vat_make(
     vats: &mut VatTable,
     heap: &mut SessionHeap,
 ) -> Result<VatMakeStep, EvalError> {
+    let Some(given) = &mut state.given else {
+        return Ok(VatMakeStep::Ready);
+    };
     let step_res = (|| -> Result<Option<PendingModuleEval>, EvalError> {
-        while state.next_import_idx < state.vat_prog.program.imports.len() {
-            let imp = &state.vat_prog.program.imports[state.next_import_idx];
-            let imp_span = locating_span(imp.span.as_ref(), state.given_span.as_ref());
+        while state.next_import_idx < given.vat_prog.program.imports.len() {
+            let imp = &given.vat_prog.program.imports[state.next_import_idx];
+            let imp_span = locating_span(imp.span.as_ref(), given.span.as_ref());
             if state.next_binding_idx == 0
                 && !is_known_vat_import_source(&imp.source, state.is_system, vats)
             {
@@ -1042,7 +1046,7 @@ pub(crate) fn advance_vat_make(
                     }
                     VatImportStep::Resolved(None) => {
                         if let Some(ref ns) = imp.namespace {
-                            let ref_span = first_use_spans(&state.vat_prog.program)
+                            let ref_span = first_use_spans(&given.vat_prog.program)
                                 .remove(&b.name)
                                 .or(imp_span);
                             let reference =
@@ -1077,7 +1081,7 @@ pub(crate) fn advance_vat_make(
             state.next_import_idx += 1;
             state.next_binding_idx = 0;
         }
-        if let Some((ref_name, span)) = state.pending_mutable_guard.take() {
+        if let Some((ref_name, span)) = given.mutable_guard.take() {
             let mut re = problem_err(Problem::MutableGuard {
                 reference: FlanStringAtom::from(reference_text_of(&ref_name)),
                 span: span.clone(),
@@ -1105,16 +1109,15 @@ pub(crate) fn advance_vat_make(
 }
 
 /// Completes `vats.make()` once everything which the program imports is there: crosses
-/// the grant into the vat, whose program is then ready for `vat.init()`, and returns the
-/// caller's `VatObjHandle`.
+/// the grant into the vat, whose program, if it has one, is then ready for `vat.init()`,
+/// and returns the caller's `VatObjHandle`.
 pub(crate) fn finish_vat_make(state: PendingVatMake, vats: &mut VatTable) -> VatObjHandle {
     let PendingVatMake {
         vats_handle,
         caller_vat,
         child_id,
         grant_entries,
-        vat_prog,
-        given_span,
+        given,
         prelude_vals,
         resolved_imports,
         ..
@@ -1128,18 +1131,13 @@ pub(crate) fn finish_vat_make(state: PendingVatMake, vats: &mut VatTable) -> Vat
         grants.insert(name, crossed);
     }
 
+    let mut code = VatCode::new(grants, prelude_vals);
+    if let Some(GivenProgram { vat_prog, span, .. }) = given {
+        code.set_program(vat_prog, span.and_then(|span| span.path), resolved_imports);
+    }
     if let Some(child_vat) = vats.get_mut(child_id) {
-        child_vat.init_state = VatInitState::Pending {
-            declares_main: vat_prog.declares_main,
-            is_top_level: vat_prog.is_top_level,
-            program: Box::new(UnrunProgram {
-                vat_prog,
-                path: given_span.and_then(|span| span.path),
-                imports: resolved_imports,
-                prelude: prelude_vals,
-                grants,
-            }),
-        };
+        child_vat.init_state = VatInitState::Pending;
+        child_vat.code = Some(Box::new(code));
     }
     vats_handle.push_child(child_id);
     let vat_obj_iota = vats
@@ -1149,7 +1147,7 @@ pub(crate) fn finish_vat_make(state: PendingVatMake, vats: &mut VatTable) -> Vat
     VatObjHandle::new(vat_obj_iota, caller_vat, child_id)
 }
 
-enum VatImportStep {
+pub(crate) enum VatImportStep {
     EvalModule(PendingModuleEval),
     Resolved(Option<RuntimeValue>),
 }
@@ -1168,7 +1166,7 @@ fn is_known_vat_import_source(source: &FlanStringAtom, is_system: bool, vats: &V
     false
 }
 
-fn step_vat_import_binding(
+pub(crate) fn step_vat_import_binding(
     source: &FlanStringAtom,
     key: &FlanStringAtom,
     is_system: bool,

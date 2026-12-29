@@ -823,8 +823,10 @@ cross (see below), all of it. Nothing in the vat is evaluated yet, but for what
 its imports take. `vat.init(...)` evaluates the program's desugaring
 (`VatMains`), which gives the init function, and then calls that with its
 arguments, crossing likewise. That gives the vat's face, crossing back. Until
-then, the Rust keeps the program's AST (`UnrunProgram`), as it compiles only what
-it's about to run.
+then, the Rust keeps the program's AST (`ReadyProgram`), as it compiles only what
+it's about to run. `vats.make(grant:)`, with no program, makes a vat which is to be
+given one by [its loader](#a-vats-loader).
+
 For a program which declares `main`, the init function runs the top level and
 calls `main` with its arguments; for a top-level program, it takes the keyword
 arguments of the writing of results; and for any other, it takes none.
@@ -904,9 +906,10 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 ### A program's own modules
 
 `ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
-from a file, with the [modules of its project](../flan/imports.md#projects). The
-Rust has the same in `program_modules.rs` of `flan-exec`. Neither knows about
-paths, suffixes, or other projects.
+from a file, with the [modules of its project](../flan/imports.md#projects).
+`ModuleLoader` does the loading. The Rust has the same in `program_modules.rs` of
+`flan-exec`, where `ModuleLoader` is what loads, and `ProgramModules` is what it
+has loaded so far. Neither knows about paths, suffixes, or other projects.
 
 The loader looks for nothing itself. It stops at the first thing which it needs,
 and goes on once it's given that. There are two things which it can need of a
@@ -915,11 +918,13 @@ module's whole name, or of the part of one before a `.`:
 * **what kind of thing it is**: a module which is a file, a module which is a
   directory, a directory which isn't a module, or nothing which can be used, and
   why; and
-* **the module's text**, once it's known that there is a module.
+* **the module**, once it's known that there is one: its text, for a project
+  file's, or its AST.
 
 In the JS, the walk of the imports is a generator, which yields each need
-(`ProgramModules#need`), and `addName()`, `addModule()`, and `fail()` give it what
-it asked for. In the Rust, a step of the walk which needs something returns
+(`ModuleLoader#need`), and `addName()`, `addModule()`, and `fail()` give it what
+it asked for. (A generator holds on to the last value which it's sent, so the
+answer goes by a field.) In the Rust, a step of the walk which needs something returns
 `Stop::Needed`, and is done again once that's there, so a step changes nothing
 before it has all that it needs. Either way, the order is that of the walk,
 whatever gives the loader what it needs, and so is the first problem.
@@ -1006,6 +1011,35 @@ catch one. They are therefore not in the catalog of problems: in the JS, each is
 a `FlanRuntimeError` with no `problem`, and in the Rust, an `EvalError::Load`.
 Those of a module's syntax, and of its AST, are of the same classes as a
 program's.
+
+#### A vat's loader
+
+[`vat.loader`](../flan/vats.md#giving-a-vat-its-code) gives a vat its code by the
+same `ModuleLoader`: `VatLoader` in the JS, and `VatCode` in the Rust, is what each
+vat which another made has of its code. The differences from a project of `flan`'s
+are these:
+
+* **There can be more than one addition,** so what is loaded stays, as does what is
+  known of the names. When one fails, `abandon()` drops what is new in it, but for
+  what a module which was finished depends on. That is what there is of each name on
+  the way to it or which it exports, so that the rules which it was checked by
+  still hold.
+* **A module can come before anything needs it.** Then its name is taken as the
+  importing one's would be, but reaches what is private too.
+* **An error is one of the call.** Where it is in the code is a fact of its problem,
+  `span`, and not the place of the error itself, as with those of `vats.make()`.
+* **Modules are evaluated by need,** from what the program imports, in the order
+  of a walk from there. For a project of `flan`'s, that is the order in which they
+  are loaded.
+* **Evaluation is in `vat.init()`.** In the Rust, the evaluator which is running does
+  each module there, for the reason that it does the system's modules in
+  `vats.make()`. (Those which a loaded module or program imports are evaluated then
+  too, where the JS does that as the importing code is added. No program can tell.)
+
+`conformance/cli/flan/flan-vatLoader/load.flan` is a program which loads a project's
+files so. `projectModel.test.js`, in `@this/flan-cmd`, has it do each project which
+`flan` does there, and compares the two. The mode `load-project` of
+[`dev-diff`](./building.md#comparing-two-builds-of-flan) does so in two builds.
 
 #### Finding every problem
 

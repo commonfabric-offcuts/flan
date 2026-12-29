@@ -52,7 +52,7 @@ export class SystemIotas {
     'DataFormat', 'DebugFormat', 'Debugger', 'DebuggerFormat', 'Error',
     'FileSystem', 'FlanCodeFormat', 'Float', 'FormatReader', 'Forwarder',
     'Function', 'Guard', 'Hash', 'InputStream', 'Int', 'Intrinsics', 'Iota',
-    'Message', 'Null', 'Object', 'OutputStream', 'Pickle', 'Quant', 'Record',
+    'Loader', 'Message', 'Null', 'Object', 'OutputStream', 'Pickle', 'Quant', 'Record',
     'RewindableInputStream', 'StreamMark', 'String', 'StringFormat', 'Symbol',
     'Terminal', 'Undefined', 'Value', 'ValueFormat', 'Vat', 'Vats'
   ]);

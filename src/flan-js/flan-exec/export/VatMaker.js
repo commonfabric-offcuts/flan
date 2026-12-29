@@ -1,20 +1,20 @@
 import { FabricRecord, IotaFactory } from '@this/data-model';
-import { FlanAstError, FlanRuntimeError } from '@this/error';
-import { FlanAst, FreeVariables, Program, VarRef } from '@this/flan-ast';
+import { FlanAst, Program } from '@this/flan-ast';
 import { VatMains } from '@this/flan-parse';
 
 import { IotaPlan } from '#p/IotaPlan';
 import { VatHandle } from '#p/VatHandle';
+import { VatLoader } from '#p/VatLoader';
 import { VatSides } from '#p/VatSides';
 import { ImportSources } from '#x/ImportSources';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
+/** @typedef {import('@this/error').FlanRuntimeError} FlanRuntimeError */
 /** @typedef {import('@this/flan-parse').VatProgram} VatProgram */
 /**
- * @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan
- * A span, as the AST's nodes give them.
+ * @typedef {import('#x/PreparedExpression').PreparedExpression}
+ *   PreparedExpression
  */
 
 /**
@@ -22,7 +22,8 @@ import { Vat } from '#x/Vat';
  * page on `vats`), as a host grants it with `StandardImports.of({ vats })`.
  * A vat made here is a new `Vat`, its program desugared (see `VatMains`) and
  * prepared in it, the program's free names bound to the vat's grant. Nothing is
- * evaluated until its initialization.
+ * evaluated until its initialization. A vat can be made with no program, and
+ * given one after that, with modules of its own (see `VatLoader`).
  *
  * * The grant crosses into the new vat as values cross between vats (see
  *   `VatSides`): data as it is, a built-in capability (a stream, the
@@ -68,8 +69,9 @@ export class VatMaker {
   /**
    * Makes a vat.
    *
-   * @param {BaseFabricValue} program The program, a `Program` AST, as a
-   *   value.
+   * @param {?BaseFabricValue} program The program, a `Program` AST, as a
+   *   value; or `null` for none yet, in which case the vat's loader is to be
+   *   given one.
    * @param {IotaFactory} iotaFactory The factory of the making vat's
    *   identities, for the errors it raises there.
    * @param {boolean} [forHost] Whether a host is making the vat, as a tool
@@ -89,52 +91,31 @@ export class VatMaker {
    *   as it is, located by its own span.
    */
   make(program, iotaFactory, forHost = false, grant = null) {
-    const given     = VatMaker.#givenProgramOf(program);
-    const parts     = VatMaker.#partsOf(given);
+    const given     = (program === null)
+      ? null
+      : VatMaker.#givenProgramOf(program);
+    const parts     = (given === null) ? null : VatMaker.#partsOf(given);
     const iotas     = new IotaFactory();
     const vat       = new Vat(this.#sources, iotas);
     const makerSide = VatSides.of(iotaFactory);
     const granted   = grant ?? VatMaker.#EMPTY_GRANT;
-    const unbound   = FreeVariables.occurrencesOf(given)
-      .find((occurrence) => (granted.getElseNull(occurrence.name) === null));
 
     if (forHost) {
       makerSide.isHost = true;
     }
 
-    if (unbound !== undefined) {
-      // Located in the made program's text by a fact, which the making vat
-      // may not have, rather than by the error's own span.
-      throw FlanRuntimeError.unboundVariable(
-        VarRef.referenceTextOf(unbound.name),
-        FlanAst.nearestSpanOf(given, unbound));
-    }
-
-    let prepared;
-
-    try {
-      prepared = vat.prepareProgram(
-        parts.program, IotaPlan.forDesugaring(parts));
-    } catch (e) {
-      // An error located in the program (an import of what is not there)
-      // is reported at the making of the vat, whose program's text the
-      // making vat may not have: its span becomes a fact of its problem.
-      if (!forHost && (e instanceof FlanRuntimeError) && (e.value === null)
-          && (e.problem !== null)) {
-        throw FlanRuntimeError.ofProblem(e.problem.name,
-          { ...e.problem.facts, span: e.span });
-      }
-
-      throw e;
-    }
-
-    const crossed = /** @type {FabricRecord} */ (VatSides.cross(
+    const prepared = ((given === null) || (parts === null))
+      ? null
+      : VatMaker.#preparedOf(vat, given, parts, granted, forHost);
+    const crossed  = /** @type {FabricRecord} */ (VatSides.cross(
       granted, makerSide, VatSides.of(iotas)));
-    const env     = vat.environmentFor(given, crossed);
-    const initOf  = () =>
-      /** @type {FabricFunction} */ (prepared.evaluateElseNull(env));
+    const loader   = new VatLoader(vat, crossed);
 
-    return new VatHandle(vat, given, initOf, iotaFactory);
+    if ((given !== null) && (prepared !== null)) {
+      loader.setProgram(given, prepared);
+    }
+
+    return new VatHandle(vat, loader, iotaFactory);
   }
 
   //
@@ -164,7 +145,7 @@ export class VatMaker {
    *   declares a project.
    */
   static #givenProgramOf(value) {
-    return VatMaker.#asMakeArg(() => {
+    return VatLoader.programArg('make', 1, () => {
       const program = (value instanceof Program)
         ? value
         : FlanAst.programFromValue(value);
@@ -173,6 +154,29 @@ export class VatMaker {
 
       return program;
     });
+  }
+
+  /**
+   * Prepares the program of a vat which is being made.
+   *
+   * @param {Vat} vat The vat.
+   * @param {Program} given The program, as given.
+   * @param {VatProgram} parts It, desugared.
+   * @param {FabricRecord} granted Its grant, as values of the making vat.
+   * @param {boolean} forHost Whether a host is making the vat.
+   * @returns {PreparedExpression} What gives the program's init function.
+   * @throws {FlanRuntimeError} Thrown as {@link #make} does.
+   */
+  static #preparedOf(vat, given, parts, granted, forHost) {
+    VatLoader.checkBound(given, granted);
+
+    try {
+      return vat.prepareProgram(parts.program, IotaPlan.forDesugaring(parts));
+    } catch (e) {
+      // An error located in the program (an import of what is not there)
+      // is reported at the making of the vat.
+      throw forHost ? e : VatLoader.locatedByFact(e);
+    }
   }
 
   /**
@@ -185,30 +189,7 @@ export class VatMaker {
    *   from.
    */
   static #partsOf(program) {
-    return VatMaker.#asMakeArg(() => VatMains.vatProgramOf(program));
-  }
-
-  /**
-   * Calls a function, making an AST error it throws the error of `make`'s
-   * argument which is not a `Program`.
-   *
-   * @template T
-   * @param {() => T} func The function.
-   * @returns {T} What it gives.
-   */
-  static #asMakeArg(func) {
-    try {
-      return func();
-    } catch (e) {
-      if (e instanceof FlanAstError) {
-        throw FlanRuntimeError.ofProblem('ArgNotWellFormed', {
-          callee: 'method', name: 'make', index: 1,
-          expected: 'a `Program`', why: e.message
-        });
-      }
-
-      throw e;
-    }
+    return VatLoader.programArg('make', 1, () => VatMains.vatProgramOf(program));
   }
 
   static {

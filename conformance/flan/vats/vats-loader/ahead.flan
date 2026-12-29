@@ -1,0 +1,46 @@
+import { flanCode } from core:dataFormats
+
+const vat    = vats.make(grant: { :stdout })
+const loader = vat.loader
+
+fn add(name, text) {
+  const ?need = loader.addModule(name, flanCode.parse(text, form: @module))
+
+  stdout.printStr(`${name}: ${need? ? need : @void}\n`)
+}
+
+// Each notes its place among the `iota`s of the vat as it is evaluated.
+add("b", "export const at = intrinsics.iota().sequence")
+add("unused", "export const at = intrinsics.iota().sequence")
+add("a", """
+  import { at: b } from module:b
+  export const at = [intrinsics.iota().sequence, b]
+""")
+// What is on the way to it is needed, and nothing else.
+add("c.d", """
+  import { at: b } from module:b
+  export const at = [intrinsics.iota().sequence, b]
+""")
+stdout.printStr(`${loader.addName("c", @plainDirectory)?}\n`)
+
+// The program needs nothing more.
+const ?need = loader.addProgram(flanCode.parse("""
+  import { at: d } from module:c.d
+  import { at: a } from module:a
+
+  stdout.printStr("running\\n")
+  fn main(x) => [intrinsics.iota().sequence, d, a, x]
+"""))
+
+stdout.printStr(`${need?}\n`)
+stdout.printStr(`${vat.init(@x)}\n`)
+// One which was only looked for, but is given at once, is loaded all the same.
+const other = vats.make().loader
+
+other.addProgram(flanCode.parse("export module a; => 1"))
+stdout.printStr(`${other.addModule(
+  "a",
+  flanCode.parse("import { b } from module:b; export const a = b", form: @module)
+)}\n`)
+// The first can still be given more.
+add("later", "export const at = intrinsics.iota().sequence")

@@ -805,7 +805,7 @@ impl Session {
         let sys_vats_handle = VatsHandle::new_in_vat(system_iotas::INTERNAL_ID, VatId::ROOT, true);
         let mut pending_make = begin_vat_make(
             &sys_vats_handle,
-            &RuntimeValue::Data(prog_value),
+            Some(&RuntimeValue::Data(prog_value)),
             None,
             VatId::ROOT,
             true,
@@ -1299,7 +1299,11 @@ impl Session {
         let no_top_level = HashMap::new();
         for module in loaded.into_modules() {
             let mut imports = self.core_values(&module.program, None)?;
-            imports.extend(bound_values(&self.vats, VatId::ROOT, &module.bindings));
+            imports.extend(bound_values(
+                &self.vats,
+                VatId::ROOT,
+                &module.imports.bindings,
+            ));
             let env = CompileEnv {
                 imports: &imports,
                 prelude: &self.prelude,
@@ -1411,7 +1415,7 @@ impl Session {
             texts: &mut self.texts,
             on_problem: &mut self.on_problem,
         };
-        let bindings = { loader }.check_imports(
+        let from_modules = { loader }.check_imports(
             program,
             effective_path,
             "",
@@ -1430,7 +1434,11 @@ impl Session {
         self.texts.run_path = modules.run_path();
         self.evaluate_program_modules(modules)?;
         let mut resolved_imports = self.core_values(program, repl_import_start)?;
-        resolved_imports.extend(bound_values(&self.vats, VatId::ROOT, &bindings));
+        resolved_imports.extend(bound_values(
+            &self.vats,
+            VatId::ROOT,
+            &from_modules.bindings,
+        ));
 
         let mut source_entry = self.texts.entries.record(effective_path, source, is_repl);
         if let Some(run_path) = self.texts.run_path.clone() {

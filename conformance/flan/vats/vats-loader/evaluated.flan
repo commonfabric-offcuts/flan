@@ -1,0 +1,29 @@
+import { flanCode } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form, path: "p.flan")
+
+// Runs a vat's program with a module `a`, and prints what goes wrong.
+fn run(moduleText) {
+  const vat    = vats.make()
+  const loader = vat.loader
+
+  loader.addProgram(ast("""
+    import { of } from module:a
+    fn main() => of(@x)
+  """, @program))
+  loader.addName("a", @file)
+  loader.addModule("a", ast(moduleText, @module))
+  // Nothing is evaluated until here.
+  stdout.printStr("loaded\n")
+
+  try {
+    vat.init()
+  } catch (e) {
+    const places = e.stack.map(fn (-, frame) => locationOf(frame[@span]))
+    stdout.printStr(`${messageOf(e)}\n${places}\n${vat.endReason}\n`)
+  }
+}
+
+run("export const of = [1] + 2")
+run("export fn of(i) => [1][i]")

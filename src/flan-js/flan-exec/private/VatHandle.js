@@ -11,11 +11,11 @@ import { VatSides } from '#p/VatSides';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
-/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('#x/Vat').Vat} Vat */
+/** @typedef {import('#p/VatLoader').VatLoader} VatLoader */
 /** @typedef {import('#p/VatSides').VatSide} VatSide */
 /**
  * @typedef {import('@this/std-core').VatHandle} HostVat
@@ -47,16 +47,13 @@ export class VatHandle {
   #vat;
 
   /**
-   * @type {?Program} The program it was made of, as given, which determines
-   * what its initialization takes, or `null` once initialized (or once ended).
+   * @type {?VatLoader} The vat's code, and what adds to it, or `null` once the
+   * vat has ended.
    */
-  #program;
+  #loader;
 
-  /**
-   * @type {?(() => FabricFunction)} Function which makes its init function,
-   * which its initialization calls; or `null` once called (or once ended).
-   */
-  #initOf;
+  /** @type {boolean} Whether its initialization has begun. */
+  #isBegun = false;
 
   /**
    * @type {?FabricVats} The vat's own `vats`, which lists the vats it made
@@ -98,18 +95,15 @@ export class VatHandle {
    * Constructs an instance.
    *
    * @param {Vat} vat The vat.
-   * @param {Program} program The program it was made of, as given.
-   * @param {() => FabricFunction} initOf Function which makes its init
-   *   function, called once, as it is initialized.
+   * @param {VatLoader} loader The vat's code, and what adds to it.
    * @param {IotaFactory} callerIotas The factory of the making vat's
    *   identities.
    */
-  constructor(vat, program, initOf, callerIotas) {
+  constructor(vat, loader, callerIotas) {
     const vats = vat.capabilityElseNull(FabricVats.NAME);
 
     this.#vat         = vat;
-    this.#program     = program;
-    this.#initOf      = initOf;
+    this.#loader      = loader;
     this.#vats        = (vats instanceof FabricVats) ? vats : null;
     this.#callerIotas = callerIotas;
     this.#side        = VatSides.of(
@@ -125,7 +119,7 @@ export class VatHandle {
 
   /** @returns {boolean} Whether the vat has been initialized. */
   get initialized() {
-    return (this.#initOf === null) && (this.#ending === null);
+    return this.#isBegun && (this.#ending === null);
   }
 
   /**
@@ -262,6 +256,21 @@ export class VatHandle {
   }
 
   /**
+   * Gets what adds code to the vat. That runs none of the vat's own code, so it
+   * makes no difference whether the vat is blocked.
+   *
+   * @returns {VatLoader} It.
+   * @throws {FlanRuntimeError} Thrown if the vat has ended (`VatEnded`).
+   */
+  loader() {
+    if (this.#ending !== null) {
+      throw this.#endedError();
+    }
+
+    return /** @type {VatLoader} */ (this.#loader);
+  }
+
+  /**
    * Registers a function to call once the vat ends, or calls it now if the
    * vat has ended.
    *
@@ -288,7 +297,8 @@ export class VatHandle {
    *   into which the face crosses.
    * @returns {?BaseFabricValue} The face, or `null` for `void`.
    * @throws {*} Thrown if the vat has ended (`VatEnded`), is blocked
-   *   (`VatBlocked`), has been initialized (`VatAlreadyInitialized`), or its
+   *   (`VatBlocked`), has been initialized (`VatAlreadyInitialized`), has not
+   *   been given all of its code (`CodeNeeded`), or its
    *   initialization fails, in which case the vat ends too
    *   (`VatInitFailed`).
    */
@@ -297,12 +307,16 @@ export class VatHandle {
       throw this.#endedError();
     } else if (this.#side.isBlocked) {
       throw this.#side.blockedError();
-    } else if (this.#initOf === null) {
+    } else if (this.#isBegun) {
       throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
     }
 
-    const initOf  = this.#initOf;
-    const program = /** @type {Program} */ (this.#program);
+    const loader = /** @type {VatLoader} */ (this.#loader);
+
+    // Nothing has run, so this doesn't end the vat.
+    loader.checkReady();
+
+    const program = /** @type {Program} */ (loader.program);
 
     try {
       const argError = VatMains.initErrorElseNull(program, args, keywords);
@@ -311,7 +325,7 @@ export class VatHandle {
         throw argError;
       }
 
-      return this.#invoke(initOf, args, keywords, callerIotas,
+      return this.#invoke(loader, args, keywords, callerIotas,
         VatMains.isTopLevel(program));
     } catch (e) {
       // A vat whose initialization did not finish can't run:
@@ -346,8 +360,7 @@ export class VatHandle {
    * Calls the vat's init function, the arguments crossing into the vat, and
    * the result out of it, as values cross between vats.
    *
-   * @param {() => FabricFunction} initOf Function which makes the init
-   *   function.
+   * @param {VatLoader} loader The vat's code, which gives the init function.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
@@ -357,7 +370,7 @@ export class VatHandle {
    *   in the vat, and no program there can reach them.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(initOf, args, keywords, callerIotas, isInternal) {
+  #invoke(loader, args, keywords, callerIotas, isInternal) {
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
     const crossed    = () => VatSides.crossArgs(
@@ -383,13 +396,12 @@ export class VatHandle {
 
     // Only now has its initialization begun: a `Ctrl-C` while the arguments
     // crossed leaves it still to be done.
-    this.#initOf  = null;
-    this.#program = null;
+    this.#isBegun = true;
 
     let result;
 
     try {
-      result = initOf().call(inArgs, inKeywords);
+      result = loader.makeInit().call(inArgs, inKeywords);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
@@ -460,9 +472,8 @@ export class VatHandle {
 
     // Nothing of the vat's program is needed any more.
     this.#vat      = null;
-    this.#program  = null;
+    this.#loader   = null;
     this.#side.vat = null;
-    this.#initOf   = null;
 
     const listeners = this.#endListeners;
 

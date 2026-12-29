@@ -1,0 +1,63 @@
+import { flanCode } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+
+fn ast(text, form) => flanCode.parse(text, :form, path: "p.flan")
+
+fn make() => vats.make(grant: { width: 6 })
+
+// Gives a vat a program and its modules, by name. Prints what is wrong, and where,
+// if anything is. A text which begins with `!` is why there is no module.
+fn load(vat, text, modules) {
+  const loader = vat.loader
+
+  try {
+    let ?need = loader.addProgram(ast(text, @program), path: "main.flan")
+
+    while (need?) {
+      const name = need[@name]
+      const code = modules[name as Symbol]
+
+      need = ?(code.startsWithSeq("!")
+        ? loader.fail(name, code[1..])
+        : ((need[@what] == @kind)
+          ? loader.addName(name, @file)
+          : loader.addModule(name, ast(code, @module), path: `${name}.flan`)))
+    }
+
+    stdout.printStr("loaded\n")
+  } catch (e) {
+    const span = e.problem.payload[@span]
+    stdout.printStr(`${locationOf(span)}: ${messageOf(e)}\n`)
+  }
+}
+
+load(make(), "=> depth", {})
+load(make(), "import { x } from nowhere:else; => x", {})
+load(make(), "import { nope } from core:base; => nope", {})
+load(make(), "let G = Int; G = Float; fn f(x :: G) => x; => f", {})
+load(make(), "import { x } from module:a; => x", { a: "!it is not to be had." })
+load(make(), "import { x } from project:a; => x", { a: "export const x = 1" })
+load(make(), "export module a; import n from project:a; => n.y", {
+  a: "export const x = 1"
+})
+load(make(), "export module a; => 1", { a: "!it is not to be had." })
+load(make(), "import { x } from module:a; => x", { a: "export const x = width" })
+load(make(), "import { x } from module:a; => x", { a: "export const x = depth" })
+load(make(), "import { x } from module:a; => x", {
+  a: "import { y } from module:b; export const x = y",
+  b: "import { x } from module:a; export const y = x"
+})
+
+// The vat lives on, and what was finished is kept: `d` is not asked for again.
+const vat = make()
+
+load(vat, "import { x } from module:c; => x", {
+  c: "import { y } from module:d; import { z } from module:e; export const x = [y, z]",
+  d: "export const y = 3",
+  e: "!it is not to be had."
+})
+load(vat, "import { x } from module:c; => [width, ...x]", {
+  c: "import { y } from module:d; import { z } from module:e; export const x = [y, z]",
+  e: "export const z = 4"
+})
+stdout.printStr(`${vat.init()}\n`)

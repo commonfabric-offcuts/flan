@@ -11,14 +11,15 @@ use std::ops::RangeInclusive;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use flan_ast::core_ast::CoreProgram;
 use flan_ast::{BinaryOp, UnaryOp};
 use flan_data_model::{FabricBlob, FabricChar, Problem, RuntimeError, Value};
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, Span};
 use num_bigint::BigInt;
 
-use crate::builtins::call_builtin_fn;
+use crate::builtins::{call_builtin_fn, is_known_core_source};
 use crate::compile::{
-    AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit,
+    AssignGuardMode, AssignTarget, CallTargetSpec, CaptureSpec, ClassCodeId, CodeUnit, CompileEnv,
     CompiledApplyMessage, CompiledApplyParts, CompiledAssign, CompiledBinary, CompiledBlock,
     CompiledCall, CompiledConst, CompiledDef, CompiledExpr, CompiledGet, CompiledGuardCheck,
     CompiledGuardRef, CompiledIf, CompiledIndex, CompiledKeywordParam, CompiledLet,
@@ -26,7 +27,7 @@ use crate::compile::{
     CompiledStmt, CompiledSuperConstruct, CompiledSuperGet, CompiledSuperMethodCall, CompiledThrow,
     CompiledTry, CompiledUnary, ConstIdx, ExprId, FuncCode, FuncCodeId, KwArg, MemberGuardMode,
     MemberVarKind, PosArg, RecordChainStep, StaticRefContext, StmtId, TopLevelEntry, TopLevelSlot,
-    VarLoc,
+    VarLoc, compile_core_program,
 };
 use crate::formats::forwarder_stream::{
     ForwarderHost, MAX_FORWARDER_READ_DEPTH, PendingFailure, SubcallOutcome,
@@ -50,6 +51,7 @@ use crate::methods::{
     missing_method_error, record_contains_key, record_len, record_map,
 };
 use crate::problem_err;
+use crate::program_modules::{bound_values, path_of};
 use crate::runtime_array::{ArrayView, RuntimeArrayBuilder};
 use crate::runtime_value::{
     BuiltinClass, BuiltinFn, ClassObject, DataFormatKind, ErrorObject, ErrorStack, HostFnContext,
@@ -65,14 +67,15 @@ use crate::templates::{
     ArraySpec, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
     push_checked_utf16, render_value_by_directive, sep_before,
 };
+use crate::vat_code::{ReadyProgram, VatCode, check_loader_call};
 use crate::vat_crossing::{
-    InternalCrossing, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make, cross_args,
-    cross_value, end_all_children_of, end_vat_tree, finish_vat_make, make_vat_blocked_error,
-    make_vat_ended_error,
+    InternalCrossing, VatImportStep, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make,
+    cross_args, cross_value, end_all_children_of, end_vat_tree, finish_vat_make,
+    make_vat_blocked_error, make_vat_ended_error, step_vat_import_binding,
 };
 use crate::vats::{
-    ForwarderHandle, IdentityKey, VatEnding, VatId, VatInitState, VatObjHandle, VatTable,
-    VatsHandle,
+    ForwarderHandle, IdentityKey, LoaderHandle, VatEnding, VatId, VatInitState, VatObjHandle,
+    VatTable, VatsHandle,
 };
 
 /// Maximum nested function call depth within a single vat
@@ -2581,7 +2584,10 @@ impl<'a> Vm<'a> {
                 Some("class" | "iota" | "name" | "superclass")
             ),
             RuntimeValue::Vat(vh) => {
-                if matches!(name.as_ascii(), Some("children" | "ended" | "endReason")) {
+                if matches!(
+                    name.as_ascii(),
+                    Some("children" | "ended" | "endReason" | "loader")
+                ) {
                     return Ok(self.vat_getter(vh, name));
                 }
                 true
@@ -3232,19 +3238,25 @@ impl<'a> Vm<'a> {
                 self.call_forwarder(fwd.clone(), name, pos_args, keywords, call_site, built_ins)
             }
             (RuntimeValue::Vats(vats), Some("make")) => {
-                self.check_arg_count(&name, 1..=1, &pos_args, call_site, &built_ins)?;
+                self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
                 check_allowed_keywords(&name, &keywords, &["grant"])
                     .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
                 let grant = keywords.get(&FlanStringAtom::from("grant"));
-                self.make_vat(vats.clone(), &pos_args[0], grant, call_site, &built_ins)
+                self.make_vat(vats.clone(), pos_args.first(), grant, call_site, &built_ins)
             }
             (RuntimeValue::Vat(vat), Some("init")) => {
                 self.init_vat(vat, pos_args, keywords, call_site, built_ins)
             }
             (
                 RuntimeValue::Vat(vat),
-                Some("end" | "reap" | "get children" | "get ended" | "get endReason"),
+                Some(
+                    "end" | "reap" | "get children" | "get ended" | "get endReason" | "get loader",
+                ),
             ) => self.control_vat(vat, &name, &pos_args, &keywords, call_site, &built_ins),
+            (
+                RuntimeValue::Loader(loader),
+                Some("addModule" | "addName" | "addProgram" | "fail"),
+            ) => self.call_loader(*loader, &name, &pos_args, &keywords, call_site, &built_ins),
             (RuntimeValue::Breaker(breaker), Some("break")) => {
                 self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
                 self.check_no_keywords(&name, &keywords, call_site, &built_ins)?;
@@ -3941,7 +3953,7 @@ impl<'a> Vm<'a> {
     fn make_vat(
         &mut self,
         vats_handle: VatsHandle,
-        program: &RuntimeValue,
+        program: Option<&RuntimeValue>,
         grant: Option<&RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
@@ -4085,18 +4097,19 @@ impl<'a> Vm<'a> {
             let (err, name) = (EvalError::Runtime(err), FlanStringAtom::from("init"));
             vm.error_of_builtin_call(err, call_site, &name, "core:base", false, &built_ins)
         };
-        let init_state = self
-            .vats
-            .get_mut(callee_vat)
-            .map(|v| std::mem::replace(&mut v.init_state, VatInitState::Started));
-        let Some(VatInitState::Pending {
-            declares_main,
-            is_top_level,
-            program,
-        }) = init_state
-        else {
+        let state = self.vats.get_mut(callee_vat).expect("it hasn't ended");
+        if state.init_state == VatInitState::Started {
             return Err(raise(self, problem_err(Problem::VatAlreadyInitialized {})));
+        }
+        // Without all of its code, nothing has run, so this doesn't end the vat.
+        let code = state.code.as_mut().expect("another vat made it");
+        let program = match code.take_program() {
+            Ok(program) => program,
+            Err(error) => return Err(raise(self, error)),
         };
+        state.init_state = VatInitState::Started;
+        let declares_main = program.vat_prog.declares_main;
+        let is_top_level = program.vat_prog.is_top_level;
         let kw_keys: Vec<FlanStringAtom> = keywords.keys().cloned().collect();
         if let Some(err) =
             flan_parse::init_error_for_flags(declares_main, is_top_level, pos_args.len(), &kw_keys)
@@ -4116,9 +4129,10 @@ impl<'a> Vm<'a> {
         );
         let result = self.call_into_vat(callee_vat, true, &init, call_site, &built_ins, |vm| {
             // The program's whole body is one function literal. Evaluating that never collects, so
-            // the arguments needn't be held meanwhile.
-            let code = program.compile();
-            drop(program);
+            // the arguments needn't be held meanwhile. Evaluating a module may.
+            let held: Vec<RuntimeValue> =
+                pos_args.iter().chain(keywords.values()).cloned().collect();
+            let code = vm.keeping(held, |vm| vm.code_for_init(program, callee_vat))?;
             let init_fn = vm.run_in_vat(&code, callee_vat)?;
             vm.call(
                 init_fn.expect("a vat's program gives its init function"),
@@ -4134,6 +4148,127 @@ impl<'a> Vm<'a> {
             self.end_vat_init(callee_vat);
         }
         result
+    }
+
+    /// Evaluates the modules which a vat's program needs, in the vat, and compiles the program.
+    fn code_for_init(
+        &mut self,
+        mut program: ReadyProgram,
+        vat_id: VatId,
+    ) -> Result<Rc<CodeUnit>, Stop> {
+        let no_values = HashMap::new();
+        for module in self.code_of(vat_id).take_modules(&program.from_modules) {
+            let mut imports = self.core_values(&module.program, vat_id)?;
+            imports.extend(bound_values(self.vats, vat_id, &module.imports.bindings));
+            let env = CompileEnv {
+                imports: &imports,
+                prelude: self.code_of(vat_id).prelude(),
+                grants: &no_values,
+                top_level: &HashMap::new(),
+                auto_last_value: false,
+                last_value: None,
+                is_repl: false,
+                top_block_depth: module.top_block_depth,
+                module_iota_source: None,
+                module_exports: None,
+                iota_plan: None,
+            };
+            let code = compile_core_program(&module.program, module.source_entry, &env);
+            drop(module.program);
+            // The frame holds the code, and that the values.
+            let record = self.run_in_vat(&code, vat_id)?;
+            let record = record.expect("a module's exports are a record");
+            let state = self.vats.get_mut(vat_id).expect("its code is running");
+            state.module_records.insert(path_of(&module.name), record);
+        }
+        if !program.is_bound {
+            program.imports = self.core_values(&program.vat_prog.program, vat_id)?;
+            let bindings = &program.from_modules.bindings;
+            program
+                .imports
+                .extend(bound_values(self.vats, vat_id, bindings));
+        }
+        Ok(self.code_of(vat_id).compile(program))
+    }
+
+    /// Gets the code of a vat which another made, and which hasn't ended.
+    fn code_of(&mut self, vat_id: VatId) -> &mut VatCode {
+        let state = self.vats.get_mut(vat_id).expect("it hasn't ended");
+        state.code.as_mut().expect("another vat made it")
+    }
+
+    /// Gets the values which a program's imports are bound to, or a module's, but for those from
+    /// modules, once it's been checked that each is there. This is in a call into the vat.
+    fn core_values(
+        &mut self,
+        program: &CoreProgram,
+        vat_id: VatId,
+    ) -> Result<HashMap<FlanStringAtom, RuntimeValue>, Stop> {
+        let mut result: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
+        for import in &program.imports {
+            if !is_known_core_source(&import.source) {
+                continue;
+            }
+            for binding in &import.bindings {
+                let value = loop {
+                    let step = step_vat_import_binding(
+                        &import.source,
+                        &binding.key,
+                        false,
+                        self.vats,
+                        vat_id,
+                    );
+                    let pending = match step.map_err(|e| Stop::Host(Box::new(e)))? {
+                        VatImportStep::Resolved(value) => break value,
+                        VatImportStep::EvalModule(pending) => pending,
+                    };
+                    let held = result.values().chain(&pending.extra_roots).cloned();
+                    let held: Vec<RuntimeValue> = held.collect();
+                    let record = self.keeping(held, |vm| vm.run_in_vat(&pending.code, vat_id));
+                    let record = record.map_err(|stop| match stop {
+                        stop @ Stop::Error(_) => {
+                            let err = self.value_for_host(stop).expect_err("an error");
+                            Stop::Host(Box::new(format_module_eval_error(&pending, err)))
+                        }
+                        stop => stop,
+                    })?;
+                    let record = record.expect("a module's exports are a record");
+                    finish_system_module_eval(&pending, record, self.vats, vat_id)
+                        .map_err(|e| Stop::Host(Box::new(e)))?;
+                };
+                let value = value.expect("it was checked that it's there");
+                result.insert(binding.name.clone(), value);
+            }
+        }
+        Ok(result)
+    }
+
+    /// Calls a method of a `Loader`. That runs none of the vat's own code, so it makes no
+    /// difference whether the vat is blocked.
+    #[inline(never)]
+    fn call_loader(
+        &mut self,
+        loader: LoaderHandle,
+        name: &FlanStringAtom,
+        pos_args: &[RuntimeValue],
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Evaluated {
+        check_loader_call(name, pos_args, keywords)
+            .map_err(|e| self.error_of_call(e, call_site, built_ins))?;
+        let vat_id = loader.target_vat();
+        if self.vats.is_ended(vat_id) {
+            let name = BuiltInName::from(name.clone());
+            return Err(self.error_of_refused_call(vat_id, &name, call_site, built_ins));
+        }
+        let state = self.vats.get_mut(vat_id).expect("it hasn't ended");
+        let mut code = state.code.take().expect("another vat made it");
+        let library = self.vats.module_library();
+        let result = code.call_loader(library, name, pos_args, keywords);
+        let state = self.vats.get_mut(vat_id).expect("it was just there");
+        state.code = Some(code);
+        result.map_err(|e| self.error_of_method(e, call_site, name, built_ins))
     }
 
     fn end_vat_init(&mut self, vat_id: VatId) {
@@ -4865,6 +5000,13 @@ impl<'a> Vm<'a> {
                 .get(target)
                 .and_then(|v| v.ending.as_ref())
                 .map(|e| RuntimeValue::Data(Value::Pickle(e.end_reason().clone()))),
+            Some("loader") => {
+                let owner_vat = self.vats.get_mut(vh.vat_id());
+                let owner_vat = owner_vat.expect("controller vat present");
+                Some(RuntimeValue::Loader(
+                    vh.loader(|| owner_vat.alloc_iota_id()),
+                ))
+            }
             Some("children") => {
                 let child_ids = self
                     .vats

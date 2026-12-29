@@ -1,0 +1,486 @@
+//! [`VatCode`], the code of a vat which another vat made (JS `VatLoader`): its program,
+//! which it may not have yet, and modules, each added as an AST.
+
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
+
+use flan_ast::core_ast::{AstError, CoreProgram};
+use flan_ast::{PROJECT_FILE_MODULE_NAME, reference_text_of};
+use flan_data_model::{FabricRecord, FabricSymbol, Problem, RuntimeError, Value};
+use flan_parse::{
+    BindingError, BindingInfo, BindingKind, ParseError, ScopeBindings, VatProgram,
+    check_core_bindings, check_vat_program, core_binding_problems, module_from_value,
+    path_of_program_value, program_from_value_at, vat_program_of,
+};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf};
+use num_bigint::BigInt;
+
+use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
+use crate::methods::{arg_wrong_class, check_allowed_keywords, check_positional_count};
+use crate::problem_err;
+use crate::program_modules::{
+    LoadedModule, ModuleImports, ModuleLoader, ModuleNeed, NameKind, NeedKind, ProgramModules,
+    ProgramToLoad, not_addable, path_of,
+};
+use crate::runtime_value::RuntimeValue;
+use crate::session::EvalError;
+use crate::source::SourceEntry;
+use crate::source_texts::SourceTexts;
+use crate::stand_ins::program_from_objects;
+use crate::system_modules::ModuleLibrary;
+
+/// The program of a vat, with all that it needs, ready for the vat's initialization. It's
+/// compiled only then, since compiling takes the values of what a program imports.
+pub(crate) struct ReadyProgram {
+    pub(crate) vat_prog: VatProgram,
+    /// The path of the program's own span, if it has one.
+    pub(crate) path: Option<String>,
+    /// The values of its imports, but for those from modules.
+    pub(crate) imports: HashMap<FlanStringAtom, RuntimeValue>,
+    /// Whether `imports` has them yet.
+    pub(crate) is_bound: bool,
+    pub(crate) from_modules: ModuleImports,
+}
+
+/// A program which is being added.
+struct AddedProgram {
+    program: CoreProgram,
+    /// The path of each location in it, until it's loaded.
+    path: Option<String>,
+    guards: Vec<ParseError>,
+}
+
+/// The code of a vat, and what its program is bound to.
+pub(crate) struct VatCode {
+    modules: ProgramModules,
+    /// The names which the program is granted.
+    granted: ScopeBindings,
+    /// What the vat is granted, as its own values, until it's initialized.
+    grants: HashMap<FlanStringAtom, RuntimeValue>,
+    prelude: HashMap<FlanStringAtom, RuntimeValue>,
+    adding: Option<AddedProgram>,
+    program: Option<ReadyProgram>,
+}
+
+impl VatCode {
+    /// Creates that of a vat which has no program yet.
+    pub(crate) fn new(
+        grants: HashMap<FlanStringAtom, RuntimeValue>,
+        prelude: HashMap<FlanStringAtom, RuntimeValue>,
+    ) -> Self {
+        let kind = BindingKind::Grant;
+        let granted = grants.keys().map(|k| (k.clone(), BindingInfo { kind }));
+        Self {
+            modules: ProgramModules::for_vat(),
+            granted: granted.collect(),
+            grants,
+            prelude,
+            adding: None,
+            program: None,
+        }
+    }
+
+    /// Sets the program to one which imports from no modules, with the values of what it
+    /// imports.
+    pub(crate) fn set_program(
+        &mut self,
+        vat_prog: VatProgram,
+        path: Option<String>,
+        imports: HashMap<FlanStringAtom, RuntimeValue>,
+    ) {
+        self.modules.set_plain_program();
+        self.program = Some(ReadyProgram {
+            vat_prog,
+            path,
+            imports,
+            is_bound: true,
+            from_modules: ModuleImports::default(),
+        });
+    }
+
+    /// Returns every value which it has, for the collector.
+    pub(crate) fn values(&self) -> impl Iterator<Item = &RuntimeValue> {
+        let imports = self.program.iter().flat_map(|p| p.imports.values());
+        let bound = [&self.grants, &self.prelude];
+        bound.into_iter().flat_map(HashMap::values).chain(imports)
+    }
+
+    /// Gets the universal prelude's values, which a module has too.
+    pub(crate) fn prelude(&self) -> &HashMap<FlanStringAtom, RuntimeValue> {
+        &self.prelude
+    }
+
+    /// Takes the program, for the vat's initialization. It's an error if that, or
+    /// something which it needs, isn't there.
+    pub(crate) fn take_program(&mut self) -> Result<ReadyProgram, RuntimeError> {
+        self.program.take().ok_or_else(|| {
+            let need = self.modules.need().filter(|_| self.adding.is_some());
+            code_needed(need)
+        })
+    }
+
+    /// Takes the modules which a program needs and which aren't evaluated yet, in the
+    /// order in which they are to be.
+    pub(crate) fn take_modules(&mut self, imports: &ModuleImports) -> Vec<LoadedModule> {
+        self.modules.take_modules(&imports.uses)
+    }
+
+    /// Compiles the program, desugared, so that evaluating it gives the vat's init
+    /// function. It's granted nothing after that.
+    pub(crate) fn compile(&mut self, program: ReadyProgram) -> Rc<CodeUnit> {
+        let grants = std::mem::take(&mut self.grants);
+        let plan = IotaPlan::for_desugaring(&program.vat_prog);
+        let env = CompileEnv {
+            imports: &program.imports,
+            prelude: &self.prelude,
+            grants: &grants,
+            top_level: &HashMap::new(),
+            auto_last_value: false,
+            last_value: None,
+            is_repl: false,
+            top_block_depth: 0,
+            module_iota_source: None,
+            module_exports: None,
+            iota_plan: Some(&plan),
+        };
+        let source = SourceEntry {
+            path: program.path,
+            text: None,
+        };
+        compile_core_program(&program.vat_prog.program, Rc::new(source), &env)
+    }
+
+    /// Calls a method of the vat's `Loader`, whose count of arguments and whose keywords
+    /// are checked. Gives what's needed next.
+    pub(crate) fn call_loader(
+        &mut self,
+        library: &ModuleLibrary,
+        name: &FlanStringAtom,
+        args: &[RuntimeValue],
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+    ) -> Result<Option<RuntimeValue>, EvalError> {
+        match name.as_ascii() {
+            Some("addProgram") => {
+                let path = string_option(keywords, "path")?;
+                self.add_program(library, name, &args[0], path)?;
+            }
+            Some("addModule") => {
+                let module_name = string_arg(name, 1, &args[0])?;
+                let path = string_option(keywords, "path")?;
+                self.add_module(library, name, &module_name, &args[1], path)?;
+            }
+            Some("addName") => {
+                let whole = string_arg(name, 1, &args[0])?;
+                let kind = kind_arg(name, 2, &args[1])?;
+                let kind = NameKind {
+                    is_directory: kind != "file",
+                    is_module: kind != "plainDirectory",
+                    path: string_option(keywords, "path")?,
+                    why_not: string_option(keywords, "why")?.map(FlanStringAtom::from),
+                };
+                self.check_addable(&whole, NeedKind::Kind)?;
+                self.adding(library, |loader, program, modules| {
+                    loader.add_name(program, &text_of(&whole), kind, modules)
+                })?;
+            }
+            Some("fail") => {
+                let whole = string_arg(name, 1, &args[0])?;
+                let why = string_arg(name, 2, &args[1])?;
+                if why.is_empty() {
+                    return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+                        callee: FlanStringAtom::from("method"),
+                        name: name.clone(),
+                        index: BigInt::from(2),
+                        expected: FlanStringAtom::from(NOT_EMPTY),
+                        actual: FlanStringAtom::from(EMPTY),
+                    })));
+                }
+                let need = self.modules.need();
+                if need.is_none_or(|need| whole.as_ascii() != Some(&need.name)) {
+                    let why = need.map_or("nothing needs it.".to_string(), |need| {
+                        format!("`{}` is needed first.", need.name)
+                    });
+                    return Err(not_addable(whole, why));
+                }
+                self.adding(library, |loader, program, modules| {
+                    loader.fail(program, why, modules)
+                })?;
+            }
+            _ => unreachable!("the caller checked the name"),
+        }
+        Ok(self.modules.need().map(record_of))
+    }
+
+    fn add_program(
+        &mut self,
+        library: &ModuleLibrary,
+        method: &FlanStringAtom,
+        value: &RuntimeValue,
+        path: Option<FlanString>,
+    ) -> Result<(), EvalError> {
+        if self.program.is_some() || self.adding.is_some() || self.modules.has_program() {
+            let problem = Problem::ProgramAlreadyAdded {};
+            return Err(EvalError::Runtime(problem_err(problem)));
+        } else if let need @ Some(_) = self.modules.need() {
+            return Err(EvalError::Runtime(code_needed(need)));
+        }
+        let program = read_program(value, path, program_from_value_at)
+            .and_then(|program| check_vat_program(&program).map(|()| program))
+            .map_err(|error| arg_not_program(method, 1, error))?;
+
+        let empty = ScopeBindings::new();
+        if let Err(BindingError::UnboundVariable { name, span }) =
+            check_core_bindings(&program, &empty, &self.granted, &empty)
+        {
+            let reference = FlanStringAtom::from(reference_text_of(&name));
+            let problem = Problem::UnboundVariable { reference, span };
+            return Err(EvalError::Runtime(problem_err(problem)));
+        }
+        let problems = core_binding_problems(&program, &empty, &self.granted, &empty);
+        self.adding = Some(AddedProgram {
+            path: program.span.as_ref().and_then(|span| span.path.clone()),
+            guards: problems.into_iter().map(ParseError::from).collect(),
+            program,
+        });
+        self.adding(library, |loader, program, modules| {
+            loader.begin_program(program.expect("just set"), modules)
+        })
+    }
+
+    fn add_module(
+        &mut self,
+        library: &ModuleLibrary,
+        method: &FlanStringAtom,
+        name: &FlanStringAtom,
+        value: &RuntimeValue,
+        path: Option<FlanString>,
+    ) -> Result<(), EvalError> {
+        self.check_addable(name, NeedKind::Module)?;
+        let module = read_program(value, path.clone(), module_from_value).map_err(|error| {
+            // What's wrong with what was given ends the addition.
+            self.abandon();
+            arg_not_program(method, 2, error)
+        })?;
+        self.adding(library, |loader, program, modules| {
+            loader.add_module(program, &text_of(name), module, path, modules)
+        })
+    }
+
+    /// Checks that something can be given by a name now.
+    fn check_addable(&self, name: &FlanStringAtom, what: NeedKind) -> Result<(), EvalError> {
+        // A name which isn't ASCII is no module's.
+        let text = name.as_ascii().unwrap_or("?");
+        match self.modules.why_not_addable(text, what) {
+            Some(why) => Err(not_addable(name.clone(), why)),
+            None => Ok(()),
+        }
+    }
+
+    /// Adds something, by a call of the loader. An error ends the addition, and is one of
+    /// the call: where it is in the code is only a fact of its problem.
+    fn adding(
+        &mut self,
+        library: &ModuleLibrary,
+        add: impl FnOnce(
+            &mut ModuleLoader<'_>,
+            Option<&ProgramToLoad<'_>>,
+            &mut ProgramModules,
+        ) -> Result<(), EvalError>,
+    ) -> Result<(), EvalError> {
+        let mut loader = ModuleLoader {
+            library,
+            prelude: &ScopeBindings::new(),
+            granted: &self.granted,
+            texts: &mut SourceTexts::default(),
+            on_problem: &mut None,
+        };
+        let program = self.adding.as_ref().map(|adding| ProgramToLoad {
+            program: &adding.program,
+            path: adding.path.as_deref(),
+            guards: Some(&adding.guards),
+        });
+        if let Err(error) = add(&mut loader, program.as_ref(), &mut self.modules) {
+            self.abandon();
+            return Err(match error {
+                EvalError::Runtime(error) | EvalError::Parse(ParseError::Runtime(error)) => {
+                    EvalError::Runtime(error.with_replaced_span(None))
+                }
+                error => error,
+            });
+        }
+        if self.modules.need().is_none()
+            && let Some(AddedProgram { mut program, .. }) = self.adding.take()
+        {
+            // As it runs, its locations have its name in place of a path.
+            let path = Some(path_of(PROJECT_FILE_MODULE_NAME));
+            program.span.get_or_insert_default().path.clone_from(&path);
+            let from_modules = self.modules.take_program_imports();
+            self.program = Some(ReadyProgram {
+                vat_prog: vat_program_of(program).expect("it was checked"),
+                path,
+                imports: HashMap::new(),
+                is_bound: false,
+                from_modules: from_modules.expect("the program is loaded"),
+            });
+        }
+        Ok(())
+    }
+
+    /// Ends the addition under way.
+    fn abandon(&mut self) {
+        self.modules.abandon();
+        self.adding = None;
+    }
+}
+
+const NOT_EMPTY: &str = "a `String` which is not empty";
+const EMPTY: &str = "`\"\"`";
+
+/// Checks the count of the arguments, and the keywords, of a call of a `Loader`'s method.
+pub(crate) fn check_loader_call(
+    name: &FlanStringAtom,
+    args: &[RuntimeValue],
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<(), RuntimeError> {
+    let (count, allowed): (usize, &[&str]) = match name.as_ascii() {
+        Some("addProgram") => (1, &["path"]),
+        Some("addModule") => (2, &["path"]),
+        Some("addName") => (2, &["path", "why"]),
+        _ => (2, &[]),
+    };
+    check_positional_count(name, count, Some(count), args.len())?;
+    check_allowed_keywords(name, keywords, allowed)
+}
+
+/// Makes the error of code which isn't there: what's needed, or if that isn't given, the
+/// program.
+fn code_needed(need: Option<&ModuleNeed>) -> RuntimeError {
+    problem_err(Problem::CodeNeeded {
+        name: need.map(|need| FlanStringAtom::from(need.name.as_str())),
+    })
+}
+
+/// Reads a program or a module from a value, with the one path for every location in it:
+/// the given one, or else that of the AST's own span.
+fn read_program(
+    value: &RuntimeValue,
+    path: Option<FlanString>,
+    read: impl FnOnce(&Value, Option<&str>) -> Result<CoreProgram, AstError>,
+) -> Result<CoreProgram, AstError> {
+    let RuntimeValue::Data(value) = value else {
+        return program_from_objects(value);
+    };
+    let path = path
+        .map(|path| path.to_string_lossy().into_owned())
+        .or_else(|| path_of_program_value(value));
+    read(value, path.as_deref())
+}
+
+/// Makes the error of an argument which isn't a program's AST, or a module's.
+fn arg_not_program(method: &FlanStringAtom, index: usize, error: AstError) -> EvalError {
+    EvalError::Runtime(problem_err(Problem::ArgNotWellFormed {
+        callee: FlanStringAtom::from("method"),
+        name: method.clone(),
+        index: BigInt::from(index),
+        expected: FlanStringAtom::from("a `Program`"),
+        why: FlanStringAtom::from(error.message),
+    }))
+}
+
+/// Gets a string as text for a message.
+fn text_of(string: &FlanString) -> String {
+    string.to_string_lossy().into_owned()
+}
+
+/// Makes the record of what is needed.
+fn record_of(need: &ModuleNeed) -> RuntimeValue {
+    let what = match need.what {
+        NeedKind::Kind => "kind",
+        NeedKind::Module => "module",
+    };
+    let what = FabricSymbol::new(FlanStringAtom::from(what)).expect("it fits a symbol");
+    let name = FlanString::from(need.name.as_str());
+    let map = BTreeMap::from([
+        (FlanStringAtom::from("name"), Value::String(name)),
+        (FlanStringAtom::from("what"), Value::Symbol(what)),
+    ]);
+    let record = FabricRecord::from_map(map).expect("the keys fit symbols");
+    RuntimeValue::Data(Value::Record(record))
+}
+
+/// Gets the string which an argument is.
+fn string_arg(
+    method: &FlanStringAtom,
+    index: usize,
+    value: &RuntimeValue,
+) -> Result<FlanStringAtom, EvalError> {
+    match value {
+        RuntimeValue::Data(Value::String(text)) => Ok(text.clone().into()),
+        other => Err(EvalError::Runtime(arg_wrong_class(
+            method,
+            index,
+            &["String"],
+            other.class_name().as_ref(),
+        ))),
+    }
+}
+
+/// Gets the kind of thing there is of a name, which an argument is.
+fn kind_arg(
+    method: &FlanStringAtom,
+    index: usize,
+    value: &RuntimeValue,
+) -> Result<&'static str, EvalError> {
+    let RuntimeValue::Data(Value::Symbol(symbol)) = value else {
+        return Err(EvalError::Runtime(arg_wrong_class(
+            method,
+            index,
+            &["Symbol"],
+            value.class_name().as_ref(),
+        )));
+    };
+    let kinds = ["file", "directory", "plainDirectory"];
+    let given = symbol.as_atom();
+    let kind = kinds
+        .into_iter()
+        .find(|kind| given.as_ascii() == Some(kind));
+    kind.ok_or_else(|| {
+        let mut actual = FlanStringAtomBuf::from("`@");
+        actual.push_string(given);
+        actual.push_str("`");
+        EvalError::Runtime(problem_err(Problem::ArgWrongValue {
+            callee: FlanStringAtom::from("method"),
+            name: method.clone(),
+            index: BigInt::from(index),
+            expected: FlanStringAtom::from("`@file`, `@directory`, or `@plainDirectory`"),
+            actual: actual.into_atom(),
+        }))
+    })
+}
+
+/// Gets the string which a keyword argument is, if there is one. It must not be empty.
+fn string_option(
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+    key: &str,
+) -> Result<Option<FlanString>, EvalError> {
+    let key = FlanStringAtom::from(key);
+    let subject = FlanStringAtom::from("keyword");
+    match keywords.get(&key) {
+        None => Ok(None),
+        Some(RuntimeValue::Data(Value::String(text))) if !text.is_empty() => Ok(Some(text.clone())),
+        Some(RuntimeValue::Data(Value::String(_))) => {
+            Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
+                subject,
+                key,
+                expected: FlanStringAtom::from(NOT_EMPTY),
+                actual: FlanStringAtom::from(EMPTY),
+            })))
+        }
+        Some(other) => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
+            subject,
+            key,
+            expected: vec![FlanStringAtom::from("String")],
+            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+        }))),
+    }
+}

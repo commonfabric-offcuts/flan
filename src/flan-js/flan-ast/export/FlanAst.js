@@ -110,13 +110,14 @@ export class FlanAst {
    * block with no result at its top level, whether or not it has `exports`.
    *
    * @param {import('@this/data-model').BaseFabricValue} value The value.
-   * @param {string} path The path which every location in the module is to
-   *   have, whatever the spans of the AST have.
+   * @param {?string} [path] The path which every location in the module is to
+   *   have, whatever the spans of the AST have, or `null` (the default) for
+   *   that of the AST's own span, if that has one.
    * @returns {import('#x/Program').Program} The tree, as typed nodes.
    * @throws {import('@this/error').FlanAstError} Thrown if the value is
    *   not the AST of a module.
    */
-  static moduleFromValue(value, path) {
+  static moduleFromValue(value, path = null) {
     const program = FlanAst.programFromValue(value);
 
     FlanAst.checkNoProject(program, 'module');
@@ -251,7 +252,8 @@ export class FlanAst {
    * inside it have.
    *
    * @param {Program} program The program.
-   * @param {string} path The path.
+   * @param {?string} path The path, or `null` for that of the program's own
+   *   span, or for none in any location if that has none.
    * @returns {Program} The program with the path.
    */
   static withOnePath(program, path) {
@@ -259,8 +261,10 @@ export class FlanAst {
       (/** @type {*} */ node) =>
         (node !== program) && (node.span?.path !== undefined));
 
-    return FlanAst.withPath(
-      hasPathInside ? FlanAst.#withoutPaths(program) : program, path);
+    const result = hasPathInside ? FlanAst.#withoutPaths(program) : program;
+    const whole  = path ?? program.span?.path ?? null;
+
+    return (whole === null) ? result : FlanAst.withPath(result, whole);
   }
 
   /**

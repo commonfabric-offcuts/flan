@@ -28,8 +28,8 @@ describe('CoreSources.recordElseNull()', () => {
       'FlanCodeFormat', 'Float', 'FormatReader', 'Forwarder', 'Function',
       'Guard',
       'Hash',
-      'InputStream', 'Int', 'Intrinsics', 'Iota', 'Message', 'Null', 'Object',
-      'OutputStream', 'Pickle', 'Quant', 'Record', 'RewindableInputStream',
+      'InputStream', 'Int', 'Intrinsics', 'Iota', 'Loader', 'Message', 'Null',
+      'Object', 'OutputStream', 'Pickle', 'Quant', 'Record', 'RewindableInputStream',
       'StreamMark', 'String', 'StringFormat', 'Symbol', 'Terminal',
       'Undefined', 'Value', 'ValueFormat', 'Vat', 'Vats'
     ]);

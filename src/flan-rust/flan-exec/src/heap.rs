@@ -1012,7 +1012,7 @@ impl SessionHeap {
                 for root in vats_ref.iter_module_roots() {
                     marker.mark_value(root);
                 }
-                for root in vats_ref.iter_init_roots() {
+                for root in vats_ref.iter_code_roots() {
                     marker.mark_value(root);
                 }
                 for exit_bid in vats_ref.iter_live_exit_breakers() {
@@ -1755,9 +1755,24 @@ fn trace_runtime_value<'a, 'v>(
                     weak.mark_capability(cur.vat_id(), cur.id(), cur.uid(), ephemeron_stack);
                     weak.mark_iota(cur.vat_id(), cur.id(), ephemeron_stack);
                 }
+                if weak.active
+                    && let Some(loader) = cur.made_loader()
+                {
+                    weak.mark_capability(loader.vat_id(), loader.id(), 0, ephemeron_stack);
+                    weak.mark_iota(loader.vat_id(), loader.id(), ephemeron_stack);
+                }
                 for ch in cur.cached_children() {
                     vat_stack.push(ch);
                 }
+            }
+        }
+        RuntimeValue::Loader(loader) => {
+            if track_live_vats {
+                live_vats.insert(loader.target_vat());
+            }
+            if weak.active {
+                weak.mark_capability(loader.vat_id(), loader.id(), 0, ephemeron_stack);
+                weak.mark_iota(loader.vat_id(), loader.id(), ephemeron_stack);
             }
         }
         RuntimeValue::Forwarder(f) => {

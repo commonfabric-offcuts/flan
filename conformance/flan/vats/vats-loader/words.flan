@@ -1,0 +1,27 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+// Loads a program which imports from `module:a.b`, giving `work` the loader to
+// say what there is of `a`, and of `b`.
+fn load(work) {
+  const loader = vats.make().loader
+
+  loader.addProgram(flanCode.parse("import { x } from module:a.b; => x"))
+  try {
+    work(loader)
+  } catch (e) {
+    stdout.printStr(`${messageOf(e)}\n`)
+  }
+}
+
+load(fn (loader) { loader.addName("a", @file) })
+load(fn (loader) { loader.addName("a", @file, path: "src/a.flan") })
+load(fn (loader) {
+  loader.addName("a", @plainDirectory)
+  loader.addName("a.b", @plainDirectory)
+})
+load(fn (loader) {
+  loader.addName("a", @plainDirectory)
+  loader.addName("a.b", @plainDirectory, why: "it has no `b.flan`.")
+})
+load(fn (loader) { loader.addName("a", @directory, path: "a", why: "b"); throw #my.Fine@1 {} })

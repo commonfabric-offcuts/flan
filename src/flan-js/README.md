@@ -163,8 +163,8 @@ order, each depending only on those before it:
   `core:tty`'s built-in members; `FabricError` and `FabricErrors`, the
   class `Error` and `core:errors`; `FabricGuard` and `FabricGuards`, the
   class `Guard` and `core:guards`; `FabricVats` and `FabricVat`, `vats` and
-  the vats it makes; and `FabricForwarder`, what stands in one vat for an
-  object of another.
+  the vats it makes; `FabricLoader`, what gives a vat its code; and
+  `FabricForwarder`, what stands in one vat for an object of another.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which
   does nothing, each node a value (a pickle tagged
   <code>core.flan.ast.<i>ClassName</i>@1</code>). `Block` (whose `vars` are

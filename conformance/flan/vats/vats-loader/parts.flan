@@ -1,0 +1,45 @@
+import { flanCode } from core:dataFormats
+
+fn ast(text, form) => flanCode.parse(text, :form)
+
+const vat    = vats.make(grant: { :stdout })
+const loader = vat.loader
+
+let ?need = loader.addProgram(ast("""
+  import { Greeter } from module:greeter
+  import { mark } from this:text.marks
+
+  fn main(name) {
+    const greeter = new Greeter(stdout, mark)
+    greeter.greet(name)
+    return fn (other) { greeter.greet(other) }
+  }
+""", @program))
+
+while (need?) {
+  stdout.printStr(`${need}\n`)
+
+  const name = need[@name]
+
+  need = ?((need[@what] == @kind)
+    ? loader.addName(name, (name == "text") ? @plainDirectory : @file)
+    : loader.addModule(name, ast((name == "greeter")
+      ? """
+        import { join } from module:text.joining
+
+        export class Greeter {
+          const out
+          const mark
+          constructor(out, mark) {}
+          public greet(name) { out.printStr(join("Hello, ", name, mark)) }
+        }
+      """
+      : ((name == "text.marks")
+        ? "export const mark = \"!\\n\""
+        : "export fn join(...parts) => `${parts, array: { sep: \"\" }}`"),
+      @module)))
+}
+
+const greet = vat.init("world")
+
+greet("all")

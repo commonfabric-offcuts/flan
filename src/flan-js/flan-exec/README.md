@@ -52,7 +52,8 @@ program ends. `Vat.problemOf()` gives the problem of an error which a host
 encountered outside any program's evaluation (in its own reading of input, say),
 as a program would be given it. `ProgramModules` runs a program in a vat with
 modules of its own, whose texts it gets from the host by their names. It loads
-them all, and then evaluates them and the program.
+them all, and then evaluates them and the program. What does the loading, for this
+and for a vat's `loader` alike, is `ModuleLoader`, which takes only ASTs.
 
 What this package evaluates is an AST, however it was made. It uses
 `@this/flan-parse` to parse the system Flan modules, a program's own, and the

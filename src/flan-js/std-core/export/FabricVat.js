@@ -3,10 +3,13 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
+import { FabricLoader } from '#x/FabricLoader';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('#x/FabricLoader').CodeLoader} CodeLoader */
 
 /**
  * @typedef {{
@@ -18,6 +21,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  *   children: () => ReadonlyArray<VatHandle>,
  *   reap: (child: VatHandle) => void,
  *   ended: boolean,
+ *   loader: () => CodeLoader,
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => void,
  *   whenEnded: (listener: () => void) => void
@@ -31,9 +35,10 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  * vat's). `children()` gives the vats this vat made, in the order made,
  * ended ones included, until `reap()` drops one. `ended` is whether the vat has
  * ended; `endReasonElseNull()` gives the problem which ended it, a pickle, or
- * `null` while it has not; `end()` ends it, if it has not ended, releasing what
- * it holds; and `whenEnded()` registers a function to call once it ends (at
- * once, if it has).
+ * `null` while it has not; `loader()` gives what adds code to it, or throws if
+ * it has ended; `end()` ends it, if it has not ended, releasing what it holds;
+ * and `whenEnded()` registers a function to call once it ends (at once, if it
+ * has).
  */
 
 /**
@@ -47,8 +52,8 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
  * the vat's controller (the program holding this handle) can ask whether
  * the vat has ended (`.ended`) and why (`.endReason`), end it (`.end()`),
  * reach the vats it made (`.children`), each a `Vat` of the controller's
- * own, as callable and controllable as this one, and drop an ended one from
- * them (`.reap()`).
+ * own, as callable and controllable as this one, drop an ended one from them
+ * (`.reap()`), and add code to it (`.loader`).
  */
 export class FabricVat extends FabricObject {
   /** @type {VatHandle} The host side of the vat. */
@@ -67,6 +72,12 @@ export class FabricVat extends FabricObject {
    * child, so that `.children` gives the same object for a child each time.
    */
   #children = new Map();
+
+  /**
+   * @type {?FabricLoader} What adds code to the vat, made when first asked for,
+   * so that `.loader` gives the same object each time; `null` before then.
+   */
+  #loader = null;
 
   /**
    * Constructs an instance.
@@ -131,6 +142,17 @@ export class FabricVat extends FabricObject {
    */
   ['_model_get endReason']() {
     return this.#handle.endReasonElseNull();
+  }
+
+  /**
+   * @returns {FabricLoader} The model method `get loader`: what adds code to
+   * the vat (the same object each time).
+   */
+  ['_model_get loader']() {
+    this.#loader ??= new FabricLoader(
+      this.#iotaFactory.makeIota(), () => this.#handle.loader());
+
+    return this.#loader;
   }
 
   /**

@@ -24,7 +24,7 @@ Any
               FlanCodeFormat, StringFormat, ValueFormat), Debugger,
               Error, FileSystem, FormatReader, Forwarder, Function,
               Guard, InputStream (RewindableInputStream), Intrinsics,
-              OutputStream, StreamMark, Terminal, Vat, Vats
+              Loader, OutputStream, StreamMark, Terminal, Vat, Vats
 ```
 
 * `Any` -- The root: every class is under it, and it has no superclass.

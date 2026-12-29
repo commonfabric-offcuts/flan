@@ -1,3 +1,4 @@
+import { CONFORMANCE_FILES } from '../conformance/generated/files.js';
 import { BaseMode } from './BaseMode.js';
 import { CorpusItem } from './CorpusItem.js';
 import { Invocation } from './Invocation.js';
@@ -6,12 +7,13 @@ import { ProjectText } from './ProjectText.js';
 /**
  * One of the ways the diff tool runs each corpus item through `flan`. An item
  * which is a program is run in each way `flan` takes a program: as the argument
- * of `--eval`, on stdin, and as a file. One which is a project is run in one
- * mode, `project`, with a file for the program and each module. Both are also
- * given as files with `--check`. An item which is a value's text is run in one
- * mode, `data-formats`, by a program which holds the text, reads it with the
- * data format it is in, and writes the value with each of the data formats, or
- * the message of the error which that is.
+ * of `--eval`, on stdin, and as a file. One which is a project is run with a
+ * file for the program and each module, by `flan` itself, and by a program
+ * which gives the project's code to a vat. Both are also given as files with
+ * `--check`. An item which is a value's text is run in one mode,
+ * `data-formats`, by a program which holds the text, reads it with the data
+ * format it is in, and writes the value with each of the data formats, or the
+ * message of the error which that is.
  */
 export class FlanMode extends BaseMode {
   /**
@@ -62,6 +64,12 @@ export class FlanMode extends BaseMode {
   //
 
   /**
+   * @type {string} The path of the program which loads a project by a vat's
+   * loader, which is one that no module's file can have.
+   */
+  static #LOADING_PATH = 'load-project.flan';
+
+  /**
    * @type {number} The most bytes of a program to give as an argument. Linux
    * takes no single argument of 128 KiB.
    */
@@ -102,6 +110,10 @@ export class FlanMode extends BaseMode {
       'a program in a file, with modules, with `--check`',
       (input) => input.format === CorpusItem.PROJECT_FORMAT,
       (input) => FlanMode.#projectInvocationOf(input, ['--check'])),
+    new FlanMode('load-project',
+      'a program in a file, with modules, given to a vat by its loader',
+      (input) => input.format === CorpusItem.PROJECT_FORMAT,
+      (input) => FlanMode.#loadInvocationOf(input)),
     new FlanMode('data-formats',
       'a value\'s text, read and written by the data formats',
       (input) => input.isValue,
@@ -186,6 +198,31 @@ export class FlanMode extends BaseMode {
       (c) => `\\u{${/** @type {number} */ (c.codePointAt(0)).toString(16)}}`);
 
     return `"${escaped}"`;
+  }
+
+  /**
+   * Makes the invocation of the program which loads a project by a vat's
+   * loader, with that as well as the project's files.
+   *
+   * @param {CorpusItem} input The item.
+   * @returns {Invocation} The invocation.
+   */
+  static #loadInvocationOf(input) {
+    const { args, files } = FlanMode.#projectInvocationOf(input);
+    const [given]         = args;
+    // It takes the project file, and not its directory.
+    const program         = [...files.keys()].find((path) =>
+      given.endsWith('/') && [`${given}project.flan`, `${given}project.fval1`]
+        .includes(path)) ?? given;
+    const loading         = CONFORMANCE_FILES.find(({ path }) =>
+      path === 'cli/flan/flan-vatLoader/load.flan');
+
+    return new Invocation(
+      [FlanMode.#LOADING_PATH, program], new Uint8Array(0),
+      new Map([
+        ...files,
+        [FlanMode.#LOADING_PATH, FlanMode.#ENCODER.encode(loading?.text ?? '')]
+      ]));
   }
 
   /**

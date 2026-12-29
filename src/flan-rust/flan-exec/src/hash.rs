@@ -281,6 +281,7 @@ fn hash_fid1_or_flan(
                     | RuntimeValue::Terminal(_)
                     | RuntimeValue::Vats(_)
                     | RuntimeValue::Vat(_)
+                    | RuntimeValue::Loader(_)
                     | RuntimeValue::Forwarder(_) => {
                         if !identity {
                             return Err(EvalError::Runtime(problem_err(Problem::NotHashable {

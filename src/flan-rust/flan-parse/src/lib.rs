@@ -15,7 +15,8 @@ mod vat_mains;
 
 pub use ast_from_value::{
     check_core_node_for_ast, check_no_project, expr_from_value, module_from_value, node_from_value,
-    program_from_value, program_from_value_at, program_from_value_with_stand_ins,
+    path_of_program_value, program_from_value, program_from_value_at,
+    program_from_value_with_stand_ins,
 };
 pub use check::{
     BindingError, BindingInfo, BindingKind, CoreCheckOptions, CoreCheckProblem, ScopeBindings,
@@ -33,6 +34,6 @@ pub use parser::{
     parse_program_string_with_options, parse_program_with_options, reference_text_of,
 };
 pub use vat_mains::{
-    EMIT_NAME, MAIN_NAME, VatProgram, declares_main, free_variable_occurrences, init_error,
-    init_error_for_flags, is_top_level, vat_program_of,
+    EMIT_NAME, MAIN_NAME, VatProgram, check_vat_program, declares_main, free_variable_occurrences,
+    init_error, init_error_for_flags, is_top_level, vat_program_of,
 };

@@ -1,0 +1,10 @@
+import { name } from module:names
+
+export class Greeter {
+  const hello
+  const mark
+
+  constructor(hello, mark) {}
+
+  public greet() => `${hello}, ${name}${mark}\n`
+}
