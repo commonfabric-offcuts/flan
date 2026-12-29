@@ -903,9 +903,28 @@ the codecs and `@this/flan-parse`, holds what a vat is made with (`BuiltIns`,
 `ProgramModules`, in `@this/flan-exec`, runs a program which `flan` has read
 from a file, with the [modules of its project](../flan/imports.md#projects). The
 Rust has the same in `session/program_modules.rs` of `flan-exec`. Neither knows
-about paths, suffixes, or other projects. For a project file, the host gives
-them one object (`ModuleTexts` in both). The object has one method, `find()`,
-which takes a module's whole name, or the part of one before a `.`, and gives:
+about paths, suffixes, or other projects.
+
+The loader looks for nothing itself. It stops at the first thing which it needs,
+and goes on once it's given that. There are two things which it can need of a
+module's whole name, or of the part of one before a `.`:
+
+* **what kind of thing it is**: a module which is a file, a module which is a
+  directory, a directory which isn't a module, or nothing which can be used, and
+  why; and
+* **the module's text**, once it's known that there is a module.
+
+In the JS, the walk of the imports is a generator, which yields each need
+(`ProgramModules#need`), and `addName()`, `addModule()`, and `fail()` give it what
+it asked for. In the Rust, a step of the walk which needs something returns
+`Stop::Needed`, and is done again once that's there, so a step changes nothing
+before it has all that it needs. Either way, the order is that of the walk,
+whatever gives the loader what it needs, and so is the first problem.
+
+For a project file, the host has one object which knows where the modules are
+(`ModuleTexts` in both), from which the loader is given everything
+(`ProgramModules#loadFrom()`, and `Session::load_program_modules()`). The object
+has one method, `find()`, which takes a name as above, and gives:
 
 * whether that is a directory, which has other modules in it;
 * the path of the file which has the text of the module of that name, or nothing
@@ -919,7 +938,19 @@ rules which can be stated by names alone are the loader's: that the project file
 is not a module, that a module has one name, what a name leads to from an
 importer, and what is private. For that last, it reads a module which is on the
 way to another by a public name, for the modules which it exports, and doesn't
-load it.
+load it. It never reads one just for a better message.
+
+**ASTs aren't kept.** They take far more memory than the texts do. The JS prepares
+a module to evaluate as its loading begins, before those which it imports from
+are read. What it finds wrong then, but isn't to report before they're loaded, it
+keeps as the errors themselves. It also takes from the AST where each name of a
+namespace import from a module is first used, to locate an error there, and lets
+go of the AST. So a long chain of modules isn't held whole. The Rust can compile
+a module only once it has the values of what the module imports, and the compiled
+code is larger than the AST. So it keeps each AST until just then. In both, a
+module which is only on the way to another keeps its AST until everything is
+loaded, since something may yet import from it, and the host is asked for a text
+just once.
 
 The path is only for a person to read. The loader reads a module with that as
 the path of its spans, so that every error found before the program runs is
@@ -955,11 +986,10 @@ It works in two steps:
   imports, depth first, with a stack of its own rather than recursion. The stack
   is also what a cycle is found in. A module is finished once each that it
   imports from is: the names it imports are checked against what those export,
-  and the module is prepared as far as it can be without their values. In the
-  JS, those names are left free in what is prepared, as `FlanModules` leaves the
-  names which a system module imports from another. The Rust compiles a module
-  only once it has the values, so it checks beforehand what compiling could find
-  wrong.
+  and what else is wrong with the module is reported. In the JS, the names which
+  it imports from modules are left free in what is prepared, as `FlanModules`
+  leaves the names which a system module imports from another. The Rust checks
+  beforehand what compiling could find wrong.
 * **Evaluation**, of each module in the order in which they were finished, and
   then of the program. A module's program has a result added, the record of its
   exports (`ModulePrograms` in the JS), as a system module's has.

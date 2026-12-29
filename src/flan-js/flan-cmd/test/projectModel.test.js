@@ -142,14 +142,18 @@ async function resultOf(paths, exports, imports) {
 
 /**
  * Gets what the model has for an import, with how else to import a module which
- * is private, if it can be.
+ * is private, if it can be. That is not said where it depends on what a module
+ * exports which has not been read.
  *
  * @param {ProjectModel} model The model.
+ * @param {ReadonlyArray<string>} paths The paths of the project's files.
  * @param {string} importer The path of the file which has the import.
+ * @param {string} route The source which the program imports that file from, or
+ *   `''` for the program itself.
  * @param {string} source The source which it is from.
  * @returns {string} The path of the module, or what is wrong.
  */
-function expectedOf(model, importer, source) {
+function expectedOf(model, paths, importer, route, source) {
   const result = model.resultOf(source, importer);
 
   if (result !== '(private)') {
@@ -169,9 +173,20 @@ function expectedOf(model, importer, source) {
   const other  = `module:${whole.slice(module.length).join('.')}`;
   const found  = model.resultOf(other, importer);
 
+  // The files of the directory modules in which a name is, and below which it
+  // is, given how many parts of it are of the directory which it begins from.
+  const onTheWay = (/** @type {Array<string>} */ parts, count = 0) =>
+    parts.slice(count, -1)
+      .map((part, i) =>
+        `${parts.slice(0, count + i + 1).join('/')}/${part}.flan`)
+      .filter((path) => paths.includes(path));
+  const isRead   = new Set(
+    [importer, ...onTheWay((route.split(':')[1] ?? '').split('.'))]);
+
   // There is no use in one which leads to the importer itself.
   return ((whole.length > module.length)
       && module.every((part, i) => part === whole[i])
+      && onTheWay(whole, module.length).every((path) => isRead.has(path))
       && !found.startsWith('(') && (found !== importer))
     ? `(private) ${other}`
     : '(private)';
@@ -203,7 +218,7 @@ test('an import leads to what the model has for it', async () => {
       for (const name of NAMES.filter(() => random.chance(0.3))) {
         const scheme   = random.pick(['project', 'module', 'this']);
         const source   = `${scheme}:${name}`;
-        const expected = expectedOf(model, importer, source);
+        const expected = expectedOf(model, paths, importer, route, source);
 
         // One which imports itself is a cycle, which the model does not have.
         if (expected !== importer) {

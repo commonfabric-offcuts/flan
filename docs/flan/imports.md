@@ -902,7 +902,8 @@ the left:
 If the file can import a private module after all, the message ends with how:
 ``; from here, use `module:<name>`.`` It does not if the module is the file's
 own, or is being loaded because it imports from the file, by way of others or
-not, as that import could only make a cycle.
+not, as that import could only make a cycle. Nor does it if that depends on what
+a module on the way exports, and nothing else has needed that module to be read.
 
 These are found once the module is:
 

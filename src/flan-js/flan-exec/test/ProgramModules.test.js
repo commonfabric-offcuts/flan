@@ -57,11 +57,21 @@ function projectOf(texts) {
  * @param {string} text The program's text.
  * @param {?object} project Where the project's modules come from, or `null` for
  *   none.
+ * @param {Map<string, string>} [texts] Where to put the texts of the modules.
+ * @param {?((problem: *) => void)} [onProblem] Function to call with each
+ *   problem, or `null` (the default) to throw the first.
  * @returns {ProgramModules} The program, with its modules.
  */
-const load = (text, project) => new ProgramModules(
-  new Vat(ImportSources.CORE), FlanParser.parseProgram(text, 'p'),
-  /** @type {*} */ (project));
+function load(text, project, texts = new Map(), onProblem = null) {
+  const loaded = new ProgramModules(new Vat(ImportSources.CORE),
+    FlanParser.parseProgram(text, 'p'), (project !== null), texts, onProblem);
+
+  if (project !== null) {
+    loaded.loadFrom(/** @type {*} */ (project));
+  }
+
+  return loaded;
+}
 
 /**
  * Gets what a program gives, as plain JS values.
@@ -121,8 +131,7 @@ describe('a program with modules', () => {
     const texts = new Map();
     const text  = 'import { x } from module:a.b\n=> x';
 
-    expect(() => new ProgramModules(new Vat(ImportSources.CORE),
-      FlanParser.parseProgram(text), projectOf({ 'a.b': '\n nope' }), texts))
+    expect(() => load(text, projectOf({ 'a.b': '\n nope' }), texts))
       .toThrow(FlanRuntimeError);
     expect([...texts]).toStrictEqual([['(a.b)', '\n nope']]);
   });
@@ -134,9 +143,7 @@ describe('a program with modules', () => {
       'a.b': 'export const x = 1'
     });
 
-    new ProgramModules(new Vat(ImportSources.CORE),
-      FlanParser.parseProgram(
-        'export module a; import { x } from project:a.b; x'), project, texts);
+    load('export module a; import { x } from project:a.b; x', project, texts);
     expect([...texts]).toStrictEqual([['project:a.b', 'export const x = 1']]);
   });
 
@@ -229,8 +236,7 @@ describe('a module which is an AST', () => {
     ', exports: [@x], span: { path: "y", start: 1, length: 9 }');
     const texts = new Map();
 
-    expect(() => new ProgramModules(new Vat(ImportSources.CORE),
-      FlanParser.parseProgram(TEXT), projectOf({ a }), texts))
+    expect(() => load(TEXT, projectOf({ a }), texts))
       .toThrow('(a)@3+4: Unbound variable: `nope`.');
     expect(texts.size).toBe(0);
   });
@@ -396,9 +402,154 @@ describe('the constructor', () => {
     const vat     = /** @type {*} */ (new Vat(ImportSources.CORE));
     const program = /** @type {*} */ (FlanParser.parseProgram(''));
 
-    expect(() => new ProgramModules(program, program, null))
+    expect(() => new ProgramModules(program, program, false))
       .toThrow(FlanArgError);
-    expect(() => new ProgramModules(vat, vat, null)).toThrow(FlanArgError);
+    expect(() => new ProgramModules(vat, vat, false)).toThrow(FlanArgError);
+    // @ts-expect-error: The library rejects it.
+    expect(() => new ProgramModules(vat, program, null)).toThrow(FlanArgError);
+  });
+});
+
+describe('the steps of the loading', () => {
+  /**
+   * Begins to load a project file.
+   *
+   * @param {string} text Its text.
+   * @param {?((problem: *) => void)} [onProblem] As in {@link load}.
+   * @returns {ProgramModules} The program, which is not loaded yet.
+   */
+  const begin = (text, onProblem = null) => new ProgramModules(
+    new Vat(ImportSources.CORE), FlanParser.parseProgram(text, 'p'), true,
+    new Map(), onProblem);
+
+  const NEEDS_A = 'import { x } from module:a\n=> x';
+
+  test('stop at each thing which is needed, in the order of the text', () => {
+    const loaded = begin('export module c\nimport { x } from project:c.d\n'
+      + 'import { y } from module:a\n=> [x, y]');
+
+    expect(loaded.need).toStrictEqual({ name: 'c', what: 'kind' });
+    loaded.addName('c', true, 'c/c');
+    expect(loaded.need).toStrictEqual({ name: 'c.d', what: 'kind' });
+    loaded.addName('c.d', false, 'c/d');
+    expect(loaded.need).toStrictEqual({ name: 'c', what: 'module' });
+    loaded.addModule('c', 'export module d', 'flanCode');
+    expect(loaded.need).toStrictEqual({ name: 'c.d', what: 'module' });
+    loaded.addModule('c.d', 'export const x = 1', 'flanCode');
+    expect(loaded.need).toStrictEqual({ name: 'a', what: 'kind' });
+    loaded.addName('a', false, 'a');
+    expect(loaded.need).toStrictEqual({ name: 'a', what: 'module' });
+    loaded.addModule('a', 'export const y = 2', 'flanCode');
+    expect(loaded.need).toBeNull();
+    expect(/** @type {*} */ (loaded.evaluateElseNull()).length).toBe(2);
+  });
+
+  test('need nothing for a program with no modules', () => {
+    expect(begin('=> 1').need).toBeNull();
+  });
+
+  test('take just what is needed', () => {
+    const loaded = begin(NEEDS_A);
+
+    expect(() => loaded.addName('b', false, 'b')).toThrow(FlanArgError);
+    expect(() => loaded.addModule('a', '', 'flanCode')).toThrow(FlanArgError);
+    expect(() => loaded.fail('b', 'no.')).toThrow(FlanArgError);
+    loaded.addName('a', false, 'a');
+    expect(() => loaded.addName('a', false, 'a')).toThrow(FlanArgError);
+    loaded.addModule('a', 'export const x = 1', 'flanCode');
+    expect(() => loaded.fail('a', 'no.')).toThrow(FlanArgError);
+  });
+
+  test('end with what a failure is an error of', () => {
+    const loaded = begin(NEEDS_A);
+
+    expect(() => loaded.fail('a', 'nothing of it.')).toThrow(
+      'p@0+26: Cannot import from `module:a` (`project:a`): nothing of it.');
+    expect(loaded.need).toBeNull();
+
+    const unread = begin(NEEDS_A);
+
+    unread.addName('a', false, 'a');
+    expect(() => unread.fail('a', 'no text.')).toThrow('no text.');
+
+    const error = new FlanSyntaxError('Bad.', { path: 'a', line: 1, column: 2 });
+    const bad   = begin(NEEDS_A);
+
+    bad.addName('a', false, 'a');
+    expect(() => bad.fail('a', error)).toThrow(error);
+  });
+
+  test('ask what else there is of a private name, but read nothing, for how else to import it', () => {
+    const loaded = begin('import { x } from project:a.b.c\n=> x');
+
+    loaded.addName('a', true, null, 'no module.');
+    expect(loaded.need).toStrictEqual({ name: 'a.b', what: 'kind' });
+    loaded.addName('a.b', true, null, 'no module.');
+    expect(loaded.need).toStrictEqual({ name: 'a.b.c', what: 'kind' });
+    expect(() => loaded.addName('a.b.c', false, 'c')).toThrow(
+      /is private to the project; from here, use `module:a[.]b[.]c`[.]$/);
+
+    const below = begin('import { x } from project:a.b\n=> x');
+
+    below.addName('a', true, 'a');
+    // What `a` exports would have to be read.
+    expect(() => below.addName('a.b', false, 'b')).toThrow(
+      /does not export the module `a`[.]$/);
+  });
+
+  test('end with a failure of the engine only after what is wrong with the imports', () => {
+    const { prototype }      = Vat;
+    const { prepareProgram } = prototype;
+    const failure            = new RangeError('the stack is used up');
+    const texts              = {
+      a: 'import { x } from module:b\nexport const y = x',
+      b: 'export const x = 1; nope'
+    };
+    /** @returns {*} The error of loading a program with those. */
+    const errorOf            = () => {
+      try {
+        load('import { y } from module:a; y', projectOf(texts));
+      } catch (e) {
+        return e;
+      }
+
+      return null;
+    };
+
+    prototype.prepareProgram = function (program, ...rest) {
+      if (program.span?.path === 'project:a') {
+        throw failure;
+      }
+
+      return prepareProgram.call(this, program, ...rest);
+    };
+
+    try {
+      expect(errorOf().message).toMatch(/Unbound variable: `nope`/);
+      texts.b = 'export const z = 1';
+      expect(errorOf().message).toMatch(/`module:b`: it has no `x`/);
+      texts.b = 'export const x = 1';
+      expect(errorOf()).toBe(failure);
+    } finally {
+      prototype.prepareProgram = prepareProgram;
+    }
+  });
+
+  test('go on past a failure, if there is a function to call with it', () => {
+    /** @type {Array<string>} */
+    const problems = [];
+    const loaded   = begin(
+      'import { x } from module:a\nimport { y } from module:b\n=> [x, y]',
+      (problem) => { problems.push(problem.catalogMessage); });
+
+    loaded.fail('a', 'can not look.', true);
+    expect(loaded.need).toStrictEqual({ name: 'b', what: 'kind' });
+    loaded.fail('b', 'nothing.');
+    expect(loaded.need).toBeNull();
+    expect(problems).toStrictEqual([
+      'Cannot import from `module:a` (`project:a`): can not look.',
+      'Cannot import from `module:b` (`project:b`): nothing.'
+    ]);
   });
 });
 
@@ -415,14 +566,11 @@ describe('with a function to call with each problem', () => {
     /** @type {Array<string>} */
     const result = [];
 
-    new ProgramModules(new Vat(ImportSources.CORE),
-      FlanParser.parseProgram(text, 'p'),
-      /** @type {*} */ (projectOf(modules)), new Map(),
-      (/** @type {*} */ problem) => {
-        result.push((problem instanceof FlanRuntimeError)
-          ? `${problem.span?.path}: ${problem.catalogMessage}`
-          : problem.message);
-      });
+    load(text, projectOf(modules), new Map(), (problem) => {
+      result.push((problem instanceof FlanRuntimeError)
+        ? `${problem.span?.path}: ${problem.catalogMessage}`
+        : problem.message);
+    });
 
     return result;
   }

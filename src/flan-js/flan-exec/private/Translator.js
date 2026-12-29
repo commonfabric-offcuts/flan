@@ -464,17 +464,12 @@ export class Translator {
         if (value !== null) {
           result.push([name, value]);
         } else if (namespace === null) {
-          this.#note(FlanRuntimeError.withSpan(
-            FlanRuntimeError.importNoName(key, source), span));
+          this.#note(Translator.noNameError(node, key, span));
         } else {
-          useSpanOf ??= Translator.#useSpanGetterOf(program);
+          useSpanOf ??= Translator.useSpanGetterOf(program);
 
-          this.#note(FlanRuntimeError.withSpan(
-            FlanRuntimeError.importNoNamespaceName(
-              `${VarRef.referenceTextOf(namespace)}.`
-                + IdentifierUtil.nameTextOf(key),
-              key, source),
-            useSpanOf(name) ?? span));
+          this.#note(
+            Translator.noNameError(node, key, useSpanOf(name) ?? span));
         }
       }
     }
@@ -2603,6 +2598,47 @@ export class Translator {
   static #STATIC_USE = 'the value of a static variable';
 
   /**
+   * Makes the error of an import of a name which its source does not bind.
+   *
+   * @param {{ namespace: ?string, source: string }} node The import.
+   * @param {string} key The name.
+   * @param {?FlanSpan} span The span which locates it: that of the import, or
+   *   for a namespace import, of the first use of the name.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static noNameError({ namespace, source }, key, span) {
+    return /** @type {FlanRuntimeError} */ (FlanRuntimeError.withSpan(
+      (namespace === null)
+        ? FlanRuntimeError.importNoName(key, source)
+        : FlanRuntimeError.importNoNamespaceName(
+          `${VarRef.referenceTextOf(namespace)}.`
+            + IdentifierUtil.nameTextOf(key),
+          key, source),
+      span));
+  }
+
+  /**
+   * Makes a function which gets the span of the first reference, in a program's
+   * body, to a name one of its imports binds. It walks the program just once,
+   * however many names it is called with.
+   *
+   * @param {Program} program The program.
+   * @returns {(name: string) => ?FlanSpan} The function, which gives the span,
+   *   or `null`.
+   */
+  static useSpanGetterOf(program) {
+    const uses   = new Map(FreeVariables.occurrencesOf(program.body)
+      .map((use) => [use.name, use]));
+    const spanOf = FlanAst.nearestSpanGetterOf(program);
+
+    return (name) => {
+      const use = uses.get(name);
+
+      return (use === undefined) ? null : spanOf(use);
+    };
+  }
+
+  /**
    * Gets the parts of a constructor simple enough to run with no function
    * made or called (see `ClassExec`).
    *
@@ -2858,27 +2894,6 @@ export class Translator {
     return ((resultGuard === null) || (resultGuard === resultGuardRef))
       ? path
       : (resultGuard.span?.path ?? path);
-  }
-
-  /**
-   * Makes a function which gets the span of the first reference, in a program's
-   * body, to a name one of its imports binds. It walks the program just once,
-   * however many names it is called with.
-   *
-   * @param {Program} program The program.
-   * @returns {(name: string) => ?FlanSpan} The function, which gives the span,
-   *   or `null`.
-   */
-  static #useSpanGetterOf(program) {
-    const uses   = new Map(FreeVariables.occurrencesOf(program.body)
-      .map((use) => [use.name, use]));
-    const spanOf = FlanAst.nearestSpanGetterOf(program);
-
-    return (name) => {
-      const use = uses.get(name);
-
-      return (use === undefined) ? null : spanOf(use);
-    };
   }
 
   /**

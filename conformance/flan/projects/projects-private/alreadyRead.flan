@@ -1,0 +1,4 @@
+import { x } from module:loud.quiet
+import other from project:loud.quiet
+
+stdout.printStr(`${x}${other.x}`)

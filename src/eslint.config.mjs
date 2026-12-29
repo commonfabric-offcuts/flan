@@ -323,7 +323,7 @@ const jsdocRules = {
     {
       definedTypes: [
         'ReadonlyArray', 'ReadonlyMap', 'ReadonlySet', 'InstanceType',
-        'Iterator', 'IterableIterator'
+        'Generator', 'Iterator', 'IterableIterator'
       ]
     }
   ],

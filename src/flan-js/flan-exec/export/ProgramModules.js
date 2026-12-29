@@ -1,5 +1,5 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FabricNull, FabricRecord } from '@this/data-model';
+import { FabricRecord } from '@this/data-model';
 import {
   FlanArgError, FlanAstError, FlanError, FlanRuntimeError
 } from '@this/error';
@@ -21,6 +21,7 @@ import { Vat } from '#x/Vat';
  *   PreparedExpression
  */
 /** @typedef {import('@this/flan-ast').ModuleForm} ModuleForm */
+/** @typedef {import('@this/flan-ast').Program['span']} FlanSpan */
 /**
  * @typedef {{ text: string, form: ModuleForm, why?: undefined }} ModuleText
  * The text of a module, and how it is read: as the module's own text, or as its
@@ -52,32 +53,75 @@ import { Vat } from '#x/Vat';
  * fails to look, `isUnknown` is `true`.
  */
 /**
+ * @typedef {{ name: string, what: 'kind'|'module' }} ModuleNeed
+ * What the loading of a program needs next: of a module or a directory, by its
+ * whole name, either the `kind` of thing which it is, or the text of the
+ * module.
+ */
+/**
+ * @typedef {{ text: string, form: ModuleForm, why?: undefined }
+ *   |{ why: string|FlanError }} ModuleAnswer
+ * The answer to a need for a module's text: that, or why there is none, which
+ * is the end of a sentence, or an error in the text.
+ */
+/**
+ * @typedef {{ isDirectory: boolean, path: ?string, whyNot: ?string,
+ *   why?: undefined }|{ why: string, isUnknown: boolean }} NameKind
+ * What there is of a name: as for a {@link ModuleFound}, with why there is no
+ * module, if there is none; or why there is nothing which can be used.
+ */
+/**
+ * @template T
+ * @typedef {Generator<ModuleNeed, T, ?ModuleAnswer>} Steps
+ * A part of the loading, which stops wherever it needs something.
+ */
+/**
  * @typedef {{ name: string, module: string, key: string }} ModuleBinding
  * A binding of an import from a module: the name which it binds, the module's
  * whole name, and the name of the module's export.
  */
 /**
- * @typedef {{ record: FabricRecord, prepared: ?PreparedExpression,
+ * @typedef {{ exports: ReadonlySet<string>,
+ *   moduleExports: ReadonlySet<string>, program: ?Program }} ReadModule
+ * What is kept of a module which is read, or of the program: the names which it
+ * exports, and those of the modules which it exports; and its AST, until its
+ * loading begins. Only a module which is on the way to another, and which
+ * nothing imports, still has that at the end.
+ */
+/**
+ * @typedef {{ node: Import, span: ?FlanSpan, isModule: boolean,
+ *   useSpans: ?ReadonlyMap<string, ?FlanSpan>,
+ *   problems: ReadonlyArray<FlanRuntimeError> }} KeptImport
+ * What is kept of an import: its node, and the span which locates it; whether
+ * it is from a module; for a namespace import from one, where each name it
+ * binds is first used; and for one which is not from a module, what is wrong
+ * with it.
+ */
+/**
+ * @typedef {{ prepared: ?PreparedExpression,
  *   bindings: ReadonlyArray<ModuleBinding> }} LoadedModule
- * A module which is loaded: a record whose keys are the names which it exports,
- * for the check of what is imported; what gives the record of them, with their
+ * A module which is loaded: what gives the record of what it exports, with the
  * values, or `null` if there is a problem which keeps the module from being
  * prepared; and the bindings of its imports from other modules.
  */
 /**
- * @typedef {{ name: ?string, directory: string, program: Program,
- *   imports: ReadonlyArray<Import>, at: number,
- *   unusable: Set<Import> }} Loading
- * A program or a module whose loading is under way: a module's whole name, or
- * `null` for the program; the name of the directory which it is in, `''` for
- * the project's own; its AST; its imports from modules; how many of those have
- * been taken so far; and those among them of modules whose exports are not
+ * @typedef {{ name: ?string, directory: string,
+ *   imports: ReadonlyArray<KeptImport>, at: number,
+ *   prepared: ?PreparedExpression, guards: ReadonlyArray<FlanRuntimeError>,
+ *   failure: ?Error, unusable: Set<KeptImport> }} Loading
+ * A program or a module whose loading is under way, with nothing of its AST: a
+ * module's whole name, or `null` for the program; the name of the directory
+ * which it is in, `''` for the project's own; its imports; how many of those
+ * have been taken so far; what evaluates it, or `null` if there is a problem
+ * which keeps it from being prepared; what is wrong with its guards; what made
+ * the preparing fail, if that is anything else, such as a failure of the
+ * engine; and those of its imports which are of modules whose exports are not
  * known, because of a problem which is reported.
  */
 /**
- * @typedef {{ found: ModuleFound, why?: undefined }|{ why: string,
+ * @typedef {{ why?: undefined }|{ why: string,
  *   isPrivate?: boolean, onReport?: () => void }} NameFound
- * The module of a name, or why a name does not lead to one, as the end of a
+ * Why a name does not lead to a module, if it does not, as the end of a
  * sentence: with its period, unless it is that the module is private. If there
  * is an `onReport`, it is to be called once that is reported, so that what
  * follows from it is not.
@@ -90,15 +134,22 @@ import { Vat } from '#x/Vat';
  * on. A host which does not run programs with modules does not need this. The
  * program then has no such sources.
  *
- * Everything is found, parsed, and checked when an instance is made, before
- * anything is evaluated. The order is that of the text, depth first: the
- * modules which a program or a module imports from are loaded whole, and then
- * the names which it imports are checked, and the rest of it. The first problem
- * is thrown, or if the host asks for them, each one is given to the host. A
- * module which is only on the way to one which is imported by its public name
- * is read, for which modules it exports, and is not loaded. Then {@link
- * #evaluateElseNull} evaluates each module once, each one after those which it
- * imports from, and then the program.
+ * Everything is found, parsed, and checked before anything is evaluated. An
+ * instance does not look for anything itself. It stops where it needs something
+ * ({@link #need}), and goes on once it is given that, by {@link #addName},
+ * {@link #addModule}, or {@link #fail}, or for all of it, by {@link #loadFrom}.
+ * The order is that of the text, depth first: the modules which a program or a
+ * module imports from are loaded whole, and then the names which it imports are
+ * checked, and the rest of it. The first problem is thrown, or if the host asks
+ * for them, each one is given to the host. A module which is only on the way to
+ * one which is imported by its public name is read, for which modules it
+ * exports, and is not loaded. Then {@link #evaluateElseNull} evaluates each
+ * module once, each one after those which it imports from, and then the
+ * program.
+ *
+ * The AST of a module is let go of as its loading begins, before the modules
+ * which it imports from are read. What is found wrong then, which is not to be
+ * reported before they are loaded, is kept until it is.
  *
  * To give the host every problem, the loading goes on past each, by the same
  * code. What can only be told of a module which has been read is then not
@@ -117,11 +168,8 @@ export class ProgramModules {
   /** @type {Vat} The vat. */
   #vat;
 
-  /**
-   * @type {?ModuleTexts} Where the modules come from, or `null` if the program
-   * is not a project file.
-   */
-  #sources;
+  /** @type {boolean} Whether the program is a project file. */
+  #isProject;
 
   /** @type {Program} The program. */
   #program;
@@ -132,21 +180,15 @@ export class ProgramModules {
    */
   #modules = new Map();
 
-  /** @type {Map<string, ModuleFound>} What each name asked for so far is. */
+  /** @type {Map<string, NameKind>} What each name asked for so far is. */
   #found = new Map();
 
   /**
-   * @type {Map<string, ?Program>} The modules read so far, by whole name,
+   * @type {Map<string, ?ReadModule>} The modules read so far, by whole name,
    * whether or not they are loaded, and the program, by `''`. It is `null` for
    * a module which cannot be read or parsed, once that is reported.
    */
-  #programs = new Map();
-
-  /**
-   * @type {Map<string, Set<string>>} The names of the modules which each of
-   * those exports, for each which has been asked about.
-   */
-  #exported = new Map();
+  #read = new Map();
 
   /**
    * @type {Map<string, string>} The texts of the modules, by the path which
@@ -179,23 +221,35 @@ export class ProgramModules {
    */
   #onProblem;
 
-  /** @type {LoadedModule} The program itself, ready to evaluate. */
-  #main;
+  /** @type {Steps<LoadedModule>} The loading. */
+  #steps;
 
   /**
-   * Constructs an instance, loading every module.
+   * @type {?ModuleNeed} What the loading needs next, or `null` once it is done
+   * or has failed.
+   */
+  #need = null;
+
+  /**
+   * @type {?LoadedModule} The program itself, ready to evaluate, or `null`
+   * until all is loaded.
+   */
+  #main = null;
+
+  /**
+   * Constructs an instance, and begins the loading, up to the first thing which
+   * it needs.
    *
    * @param {Vat} vat The vat to run the program in.
    * @param {Program} program The program, each of whose free names is one which
    *   the vat's grant has.
-   * @param {?ModuleTexts} sources Where the modules of the program's project
-   *   come from, or `null` if it is not a project file, in which case an import
-   *   from a module is an error.
+   * @param {boolean} isProject Whether the program is a project file. If not,
+   *   an import from a module is an error, and nothing is ever needed.
    * @param {Map<string, string>} [texts] Where to put the text of each module,
    *   for the host to locate an error in. For an error of the loading, that is
-   *   by the path of the module's file. Once this is constructed, it is by the
-   *   whole name of each module which is to run, with its scheme, and by no
-   *   other path.
+   *   by the path of the module's file. Once all is loaded, it is by the whole
+   *   name of each module which is to run, with its scheme, and by no other
+   *   path.
    * @param {?((problem: FlanError) => void)} [onProblem] Function to call with
    *   each problem found, in order, or `null` (the default) to throw the first.
    *   If it is called at all, the program can't be evaluated.
@@ -205,21 +259,23 @@ export class ProgramModules {
    * @throws {import('@this/error').FlanSyntaxError} Thrown if the text of a
    *   module is not well-formed.
    */
-  constructor(vat, program, sources, texts = new Map(), onProblem = null) {
+  constructor(vat, program, isProject, texts = new Map(), onProblem = null) {
     if (!(vat instanceof Vat)) {
       throw FlanArgError.mustBe('vat', 'Vat');
     } else if (!(program instanceof Program)) {
       throw FlanArgError.mustBe('program', 'Program');
+    } else if (typeof isProject !== 'boolean') {
+      throw FlanArgError.mustBe('isProject', 'boolean');
     }
 
     this.#vat       = vat;
     this.#program   = program;
-    this.#sources   = sources;
+    this.#isProject = isProject;
     this.#texts     = texts;
     this.#onProblem = onProblem;
-    this.#main      = this.#load();
-    this.#nameTexts();
+    this.#steps     = this.#load();
     Object.freeze(this);
+    this.#goOn(null);
   }
 
   //
@@ -227,7 +283,110 @@ export class ProgramModules {
   //
 
   /**
-   * Evaluates the modules, and then the program.
+   * @returns {?ModuleNeed} What the loading needs next, or `null` if it needs
+   * nothing more.
+   */
+  get need() {
+    return this.#need;
+  }
+
+  /**
+   * Gives the text of the module which is needed.
+   *
+   * @param {string} name The module's whole name.
+   * @param {string} text The text.
+   * @param {ModuleForm} form How it is read.
+   * @throws {FlanError} Thrown for the first problem from here on, up to the
+   *   next thing which is needed, if nothing is to be called with it.
+   */
+  addModule(name, text, form) {
+    this.#checkNeed(name, 'module');
+    this.#goOn({ text, form });
+  }
+
+  /**
+   * Says what there is of the name which is needed.
+   *
+   * @param {string} name The whole name.
+   * @param {boolean} isDirectory Whether it is a directory, which may have
+   *   other modules in it.
+   * @param {?string} path The path of the file which has the text of the module
+   *   of the name, or `null` if there is none, as for a directory which only
+   *   holds others.
+   * @param {?string} [whyNot] Why there is no module, if there is none, as the
+   *   end of a sentence, with its period.
+   * @throws {FlanError} Thrown as {@link #addModule} does.
+   */
+  addName(name, isDirectory, path, whyNot = null) {
+    this.#checkNeed(name, 'kind');
+    this.#found.set(name, { isDirectory, path, whyNot });
+    this.#goOn(null);
+  }
+
+  /**
+   * Says that there is nothing which can be used of the name which is needed,
+   * or that there is no text to be had of the module.
+   *
+   * @param {string} name The whole name.
+   * @param {string|FlanError} why Why, as the end of a sentence, with its
+   *   period; or for a module, an error in its text.
+   * @param {boolean} [isUnknown] Whether it can't be told what there is of the
+   *   name, as when the host fails to look; `false` by default.
+   * @throws {FlanError} Thrown as {@link #addModule} does.
+   */
+  fail(name, why, isUnknown = false) {
+    const what = this.#need?.what ?? 'kind';
+
+    this.#checkNeed(name, what);
+
+    if (what === 'kind') {
+      this.#found.set(name, { why: /** @type {string} */ (why), isUnknown });
+    }
+
+    this.#goOn({ why });
+  }
+
+  /**
+   * Gives everything which is needed.
+   *
+   * @param {ModuleTexts} sources Where the modules of the program's project
+   *   come from.
+   * @throws {FlanError} Thrown as {@link #addModule} does.
+   */
+  loadFrom(sources) {
+    /** @type {Map<string, ModuleFound['read']>} */
+    const readers = new Map();
+
+    for (let need = this.#need; need !== null; need = this.#need) {
+      const { name, what } = need;
+
+      if (what === 'kind') {
+        const found = sources.find(name);
+
+        if (found.why !== undefined) {
+          this.fail(name, found.why, found.isUnknown);
+        } else {
+          const { isDirectory, path, read } = found;
+
+          readers.set(name, read);
+          this.addName(name, isDirectory, path,
+            (path === null) ? /** @type {string} */ (read().why) : null);
+        }
+      } else {
+        const got = ProgramModules.#answerOf(
+          /** @type {ModuleFound['read']} */ (readers.get(name)));
+
+        if (got.why !== undefined) {
+          this.fail(name, got.why);
+        } else {
+          this.addModule(name, got.text, got.form);
+        }
+      }
+    }
+  }
+
+  /**
+   * Evaluates the modules, and then the program, once all is loaded.
    *
    * @returns {?BaseFabricValue} The program's result, or `null` if it produces
    *   `void`.
@@ -250,27 +409,60 @@ export class ProgramModules {
           bound(module, this.#vat.globalEnvironment))));
     }
 
-    const { prepared } = this.#main;
+    const main = /** @type {LoadedModule} */ (this.#main);
 
-    return /** @type {PreparedExpression} */ (prepared).evaluateElseNull(
-      bound(this.#main, this.#vat.environmentFor(this.#program)));
+    return /** @type {PreparedExpression} */ (main.prepared).evaluateElseNull(
+      bound(main, this.#vat.environmentFor(this.#program)));
+  }
+
+  /**
+   * Checks that something which is given is what is needed.
+   *
+   * @param {string} name The whole name which it is of.
+   * @param {ModuleNeed['what']} what What it is.
+   */
+  #checkNeed(name, what) {
+    if ((this.#need?.name !== name) || (this.#need.what !== what)) {
+      throw FlanArgError.mustBe('name', `that of a ${what} which is needed`);
+    }
+  }
+
+  /**
+   * Goes on with the loading, up to the next thing which it needs.
+   *
+   * @param {?ModuleAnswer} answer The module's text, or why there is none, if
+   *   that is what was needed.
+   */
+  #goOn(answer) {
+    // It has failed, if this throws.
+    this.#need = null;
+
+    const { done, value } = this.#steps.next(answer);
+
+    if (done) {
+      this.#main = value;
+      this.#nameTexts();
+      // What is left was only on the way to another module.
+      this.#read.clear();
+    } else {
+      this.#need = value;
+    }
   }
 
   /**
    * Loads the program, and every module.
    *
-   * @returns {LoadedModule} The program.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<LoadedModule>} The steps, which give the program.
    */
-  #load() {
-    if (this.#sources !== null) {
-      this.#programs.set('', this.#program);
-      this.#checkModuleExports('', this.#program);
+  *#load() {
+    if (this.#isProject) {
+      this.#read.set('', ProgramModules.#readModuleOf(this.#program));
+      yield* this.#checkModuleExports('', this.#program);
     }
 
     /** @type {Array<Loading>} */
-    const underWay = [
-      ProgramModules.#loadingOf(null, '', this.#program)
-    ];
+    const underWay = [this.#loadingOf(null, '', this.#program)];
 
     /** @type {Map<string, number>} Where each module is in `underWay`. */
     const places = new Map();
@@ -279,9 +471,9 @@ export class ProgramModules {
     // the engine's stack than a short one.
     for (;;) {
       const loading = /** @type {Loading} */ (underWay.at(-1));
-      const node    = loading.imports[loading.at];
+      const kept    = loading.imports[loading.at];
 
-      if (node === undefined) {
+      if (kept === undefined) {
         const loaded = this.#finish(loading);
 
         underWay.pop();
@@ -299,16 +491,21 @@ export class ProgramModules {
 
       loading.at++;
 
-      const name = this.#wholeNameElseNull(loading, node);
+      if (!kept.isModule) {
+        continue;
+      }
 
-      if ((name === null) || !this.#checkImport(loading, node, name, places)) {
-        loading.unusable.add(node);
+      const name = this.#wholeNameElseNull(loading, kept);
+
+      if ((name === null)
+          || !(yield* this.#checkImport(loading, kept, name, places))) {
+        loading.unusable.add(kept);
       } else if (!this.#modules.has(name)
-          && this.#checkNoCycle(underWay, places, node, name)) {
-        const opened = this.#openElseNull(loading, node, name);
+          && this.#checkNoCycle(underWay, places, kept, name)) {
+        const opened = yield* this.#openElseNull(kept, name);
 
         if (opened === null) {
-          loading.unusable.add(node);
+          loading.unusable.add(kept);
         } else {
           places.set(name, underWay.length);
           underWay.push(opened);
@@ -319,53 +516,51 @@ export class ProgramModules {
 
   /**
    * Checks the names which a program or a module imports, once each module that
-   * it imports from is loaded, and prepares it to evaluate.
+   * it imports from is loaded, and reports what else is wrong with it.
    *
    * @param {Loading} loading The program or module.
    * @returns {LoadedModule} It, loaded.
    */
   #finish(loading) {
-    const { program, unusable } = loading;
-    const imports = loading.imports.filter((node) => !unusable.has(node));
     /** @type {Array<ModuleBinding>} */
     const bindings = [];
-    /** @type {Array<[string, FabricRecord]>} */
-    const added    = [];
 
-    for (const node of imports) {
+    // Every import is checked here, in order.
+    for (const kept of loading.imports) {
+      const { isModule, node, problems, span, useSpans } = kept;
+
+      for (const problem of problems) {
+        this.#note(problem);
+      }
+
+      if (!isModule || loading.unusable.has(kept)) {
+        continue;
+      }
+
       const module = /** @type {string} */ (
-        this.#wholeNameElseNull(loading, node));
+        this.#wholeNameElseNull(loading, kept));
+      const { exports } = /** @type {ReadModule} */ (this.#read.get(module));
 
-      added.push([node.source, this.#exportsRecordOf(module)]);
-      bindings.push(
-        ...node.bindings.map(({ key, name }) => ({ name, module, key })));
+      for (const { key, name } of node.bindings) {
+        if (exports.has(key)) {
+          bindings.push({ name, module, key });
+        } else {
+          this.#note(Translator.noNameError(
+            node, key, useSpans?.get(name) ?? span));
+        }
+      }
     }
 
-    // Every import is checked here, in order, the others among them.
-    const checked  = (unusable.size === 0)
-      ? program
-      : Program.of(program.imports.filter((node) => !unusable.has(node)),
-        program.body, program.span, program.doc);
-    let   areThere = true;
+    for (const problem of loading.guards) {
+      this.#note(problem);
+    }
 
-    new Translator(this.#vat.importSources.withAll(added), null,
-      IotaPlan.PROGRAM, (problem) => {
-        areThere = false;
-        this.#note(problem);
-      }).importBindingsOf(checked);
-
-    // What is not there has been reported, so where anything is not, the names
-    // of all the imports are left free in what is prepared.
-    const taken  = new Set(loading.imports);
-    const others = areThere
-      ? program.imports.filter((node) => !taken.has(node))
-      : [];
+    if (loading.failure !== null) {
+      throw loading.failure;
+    }
 
     return Object.freeze({
-      record:   this.#exportsRecordOf(loading.name ?? ''),
-      prepared: this.#preparedElseNull(loading.name, (loading.name !== null)
-        ? ModulePrograms.withExportsRecord(program, others)
-        : Program.of(others, program.body, program.span, program.doc)),
+      prepared: loading.prepared,
       bindings: Object.freeze(bindings)
     });
   }
@@ -375,24 +570,26 @@ export class ProgramModules {
    * use.
    *
    * @param {Loading} importer What has the import.
-   * @param {Import} node The import.
+   * @param {KeptImport} kept The import.
    * @param {string} name The module's whole name.
    * @param {ReadonlyMap<string, number>} underWay The modules which are being
    *   loaded, the importer among them, by whole name.
-   * @returns {boolean} Whether it does. If not, that is reported, by this or
-   *   before.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<boolean>} The steps, which give whether it does. If not,
+   *   that is reported, by this or before.
    * @throws {FlanRuntimeError} Thrown if it does not, and nothing is to be
    *   called with that.
    */
-  #checkImport(importer, node, name, underWay) {
-    const [scheme] = node.source.split(':');
+  *#checkImport(importer, kept, name, underWay) {
+    const [scheme] = kept.node.source.split(':');
 
     if (this.#isBadExport(name) || ((scheme === ProgramModules.#MODULE_SCHEME)
         && this.#isInFileless(importer))) {
       return false;
     }
 
-    const result   = this.#findElseNull(name, this.#baseOf(importer, scheme));
+    const result =
+      yield* this.#findElseNull(name, this.#baseOf(importer, scheme));
 
     if (result === null) {
       return false;
@@ -400,12 +597,13 @@ export class ProgramModules {
       return true;
     }
 
-    this.#note(ProgramModules.#cannotImport(importer, node,
-      result.isPrivate
-        ? `${result.why}${
-          // One which is being loaded could only make a cycle.
-          underWay.has(name) ? '' : this.#hintOf(importer, name)}.`
-        : result.why,
+    // One which is being loaded could only make a cycle.
+    const hint = (result.isPrivate && !underWay.has(name))
+      ? yield* this.#hintOf(importer, name)
+      : '';
+
+    this.#note(ProgramModules.#cannotImport(kept,
+      result.isPrivate ? `${result.why}${hint}.` : result.why,
       ProgramModules.pathOf(name)));
 
     result.onReport?.();
@@ -419,19 +617,20 @@ export class ProgramModules {
    *
    * @param {string} name The module's whole name, or `''` for the program.
    * @param {Program} program It.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<void>} The steps.
    * @throws {FlanRuntimeError} Thrown if there is no such module, or if the
    *   exporting one is a single file, and nothing is to be called with that.
    */
-  #checkModuleExports(name, program) {
-    const isFile =
-      (name !== '') && !this.#found.get(name)?.isDirectory;
+  *#checkModuleExports(name, program) {
+    const isFile = (name !== '') && !this.#isDirectory(name);
 
     for (const node of program.moduleExports) {
       const whole = ProgramModules.#joined(name, node.name);
       /** @type {?NameFound} */
       const result = isFile
         ? { why: `\`${ProgramModules.pathOf(name)}\` ${this.#isFile(name)}` }
-        : this.#findElseNull(whole, name);
+        : yield* this.#findElseNull(whole, name);
 
       if (result === null) {
         // Why is reported already.
@@ -453,11 +652,11 @@ export class ProgramModules {
    *   which imports from the next, and the last from the module.
    * @param {ReadonlyMap<string, number>} places Where each module is among
    *   those, by its whole name.
-   * @param {Import} node The import.
+   * @param {KeptImport} kept The import.
    * @param {string} name The module's whole name.
    * @returns {boolean} Whether it is not. If it is, that is reported.
    */
-  #checkNoCycle(underWay, places, node, name) {
+  #checkNoCycle(underWay, places, kept, name) {
     const at = places.get(name);
 
     if (at !== undefined) {
@@ -465,56 +664,13 @@ export class ProgramModules {
       const quoted = names.map((n) =>
         `\`${ProgramModules.pathOf(/** @type {string} */ (n))}\``);
 
-      this.#note(ProgramModules.#cannotImport(
-        /** @type {Loading} */ (underWay.at(-1)), node,
+      this.#note(ProgramModules.#cannotImport(kept,
         `that makes a cycle of imports, in which ${quoted[0]} imports ${
           quoted.slice(1).join(', which imports ')}.`,
         ProgramModules.pathOf(name)));
     }
 
     return (at === undefined);
-  }
-
-  /**
-   * Makes a record whose keys are the names which a module exports.
-   *
-   * @param {string} name The whole name of the module, which has been read, or
-   *   `''` for the program.
-   * @returns {FabricRecord} The record.
-   */
-  #exportsRecordOf(name) {
-    const program = (name === '') ? this.#program : this.#programs.get(name);
-
-    return this.#modules.get(name)?.record ?? new FabricRecord(
-      /** @type {Program} */ (program).exports.map((key) =>
-        [key, FabricNull.INSTANCE]));
-  }
-
-  /**
-   * Gets the names of the modules which a module exports, or the program does.
-   *
-   * @param {string} name The module's whole name, or `''` for the program.
-   * @returns {?(Set<string>|{ why: string })} The names; or why the module
-   *   cannot be read; or `null` for a module which cannot be read or parsed, if
-   *   that is reported.
-   */
-  #moduleExportsElseNull(name) {
-    const already = this.#exported.get(name);
-
-    if (already !== undefined) {
-      return already;
-    }
-
-    const program = this.#readElseNull(name);
-
-    if (!(program instanceof Program)) {
-      return program;
-    }
-
-    const result = new Set(program.moduleExports.map((e) => e.name));
-
-    this.#exported.set(name, result);
-    return result;
   }
 
   /**
@@ -527,14 +683,17 @@ export class ProgramModules {
    * @param {?string} base The name of the directory which it begins from, `''`
    *   for the project's own, or `null` for a public name, which begins from
    *   what the project exports.
-   * @returns {?NameFound} What there is, or `null` if that can't be told
-   *   because of a problem which is reported.
+   * @param {boolean} [isForHint] Whether this is only for a better message, in
+   *   which case no module is read for it; `false` by default.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<?NameFound>} The steps, which give what there is, or `null`
+   *   if that can't be told: because of a problem which is reported, or because
+   *   a module on the way would have to be read just for a message.
    */
-  #findElseNull(name, base) {
+  *#findElseNull(name, base, isForHint = false) {
     const parts     = name.split('.');
     let   at        = base ?? '';
     let   canSeeAll = (base !== null);
-    let   found     = /** @type {?ModuleFound} */ (null);
 
     for (const part of parts.slice((at === '') ? 0 : at.split('.').length)) {
       const outer = at;
@@ -559,23 +718,24 @@ export class ProgramModules {
         return null;
       }
 
-      const got    = this.#lookUp(at);
-      const atHere = at;
-
-      if (got.why !== undefined) {
-        return got.isUnknown
-          ? { why: got.why, onReport: () => this.#unknown.add(atHere) }
-          : { why: got.why };
+      if (!this.#found.has(at)) {
+        yield { name: at, what: 'kind' };
       }
 
-      found = got;
+      const found  = /** @type {NameKind} */ (this.#found.get(at));
+      const atHere = at;
+
+      if (found.why !== undefined) {
+        return found.isUnknown
+          ? { why: found.why, onReport: () => this.#unknown.add(atHere) }
+          : { why: found.why };
+      }
 
       const isModule = this.#isModule(at);
 
       if (!isModule && isLast) {
-        // This gives why.
         return {
-          why:      /** @type {string} */ (found.read().why),
+          why:      /** @type {string} */ (found.whyNot),
           onReport: () => this.#fileless.add(atHere)
         };
       } else if (!canSeeAll) {
@@ -591,15 +751,17 @@ export class ProgramModules {
           };
         }
 
-        const exported = this.#moduleExportsElseNull(outer);
+        const module = isForHint
+          ? (this.#read.get(outer) ?? null)
+          : yield* this.#readElseNull(outer);
 
-        if (exported === null) {
+        if (module === null) {
           return null;
-        } else if (!(exported instanceof Set)) {
+        } else if ('why' in module) {
           return {
-            ...exported, onReport: () => this.#programs.set(outer, null)
+            why: module.why, onReport: () => this.#read.set(outer, null)
           };
-        } else if (!exported.has(part)) {
+        } else if (!module.moduleExports.has(part)) {
           return {
             why: `${owner ?? 'the project file'} does not export the module `
               + `\`${part}\``,
@@ -615,43 +777,31 @@ export class ProgramModules {
       canSeeAll &&= !isModule;
     }
 
-    return { found: /** @type {ModuleFound} */ (found) };
+    return {};
   }
 
   /**
-   * Says how a module which is private can be imported, if it can be.
+   * Says how a module which is private can be imported, if it can be. If that
+   * depends on what a module exports which has not been read, this does not
+   * say.
    *
    * @param {Loading} importer What would import it.
    * @param {string} name The module's whole name.
-   * @returns {string} The end of a sentence, without its period, or `''`.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<string>} The steps, which give the end of a sentence,
+   *   without its period, or `''`.
    */
-  #hintOf(importer, name) {
-    const base      = this.#baseOf(importer, ProgramModules.#MODULE_SCHEME);
-    const start     = (base === '') ? '' : `${base}.`;
-    const onProblem = this.#onProblem;
+  *#hintOf(importer, name) {
+    const base  = this.#baseOf(importer, ProgramModules.#MODULE_SCHEME);
+    const start = (base === '') ? '' : `${base}.`;
+    const found = name.startsWith(start)
+      ? yield* this.#findElseNull(name, base, true)
+      : null;
 
-    // Nothing imports what is read only for this.
-    this.#onProblem = null;
-
-    try {
-      const found =
-        name.startsWith(start) ? this.#findElseNull(name, base) : null;
-
-      return ((found !== null) && (found.why === undefined))
-        ? `; from here, use \`${ProgramModules.#MODULE_SCHEME}:${
-          name.slice(start.length)}\``
-        : '';
-    } catch (e) {
-      // Something else on the way is not well-formed, which is not to be
-      // reported in place of this.
-      if (e instanceof FlanError) {
-        return '';
-      }
-
-      throw e;
-    } finally {
-      this.#onProblem = onProblem;
-    }
+    return ((found !== null) && (found.why === undefined))
+      ? `; from here, use \`${ProgramModules.#MODULE_SCHEME}:${
+        name.slice(start.length)}\``
+      : '';
   }
 
   /**
@@ -704,72 +854,113 @@ export class ProgramModules {
    * @returns {string} The end of a sentence, with its period.
    */
   #isFile(name) {
-    const path = /** @type {string} */ (this.#found.get(name)?.path);
+    const path = /** @type {string} */ (this.#pathElseNull(name));
 
     return `is the file \`${
       MessageText.visibleOf(path)}\`, with no modules in it.`;
   }
 
   /**
-   * Tells whether there is a module of a name which was looked up.
+   * Tells whether a name which was asked for is that of a directory.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} Whether it is.
+   */
+  #isDirectory(name) {
+    const found = this.#found.get(name);
+
+    return (found?.why === undefined) && (found?.isDirectory ?? false);
+  }
+
+  /**
+   * Tells whether there is a module of a name which was asked for.
    *
    * @param {string} name The name.
    * @returns {boolean} Whether there is.
    */
   #isModule(name) {
-    return (this.#found.get(name)?.path ?? null) !== null;
+    return this.#pathElseNull(name) !== null;
   }
 
   /**
-   * Gets what there is of a name.
+   * Gets the path of the file of the module of a name which was asked for.
    *
-   * @param {string} name The name, of a module or of a directory.
-   * @returns {ModuleFound|{ why: string, isUnknown?: boolean }} What there is,
-   *   or why there is nothing which can be used.
+   * @param {string} name The name.
+   * @returns {?string} The path, or `null` if there is no module.
    */
-  #lookUp(name) {
-    const already = this.#found.get(name);
+  #pathElseNull(name) {
+    const found = this.#found.get(name);
 
-    if (already !== undefined) {
-      return already;
-    }
-
-    const found = /** @type {ModuleTexts} */ (this.#sources).find(name);
-
-    if (found.why === undefined) {
-      this.#found.set(name, found);
-    }
-
-    return found;
+    return (found?.why === undefined) ? (found?.path ?? null) : null;
   }
 
   /**
    * Reads a module, and begins the loading of it.
    *
-   * @param {Loading} importer What imports from it.
-   * @param {Import} node The import.
+   * @param {KeptImport} kept What imports from it.
    * @param {string} name The module's whole name.
-   * @returns {?Loading} The module, or `null` if it cannot be read or parsed,
-   *   which is then reported.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<?Loading>} The steps, which give the module, or `null` if
+   *   it cannot be read or parsed, which is then reported.
    */
-  #openElseNull(importer, node, name) {
-    const program = this.#readElseNull(name);
+  *#openElseNull(kept, name) {
+    const module = yield* this.#readElseNull(name);
 
-    if (program === null) {
+    if (module === null) {
       return null;
-    } else if (!(program instanceof Program)) {
+    } else if ('why' in module) {
       this.#note(ProgramModules.#cannotImport(
-        importer, node, program.why, ProgramModules.pathOf(name)));
-      this.#programs.set(name, null);
+        kept, module.why, ProgramModules.pathOf(name)));
+      this.#read.set(name, null);
       return null;
     }
 
+    const { program } = module;
+
+    // Nothing from here on needs the AST.
+    this.#read.set(name, Object.freeze({ ...module, program: null }));
+
     // The file of a directory module is in the directory.
-    return ProgramModules.#loadingOf(name,
-      this.#found.get(name)?.isDirectory
-        ? name
-        : ProgramModules.#outerOf(name),
-      program);
+    return this.#loadingOf(name,
+      this.#isDirectory(name) ? name : ProgramModules.#outerOf(name),
+      /** @type {Program} */ (program));
+  }
+
+  /**
+   * Begins the loading of a program or a module which is read, taking from its
+   * AST all that is needed of it. A problem found here is kept, to be reported
+   * once each module which it imports from is loaded.
+   *
+   * @param {?string} name A module's whole name, or `null` for the program.
+   * @param {string} directory The name of the directory which it is in, `''`
+   *   for the project's own.
+   * @param {Program} program It.
+   * @returns {Loading} Its loading.
+   */
+  #loadingOf(name, directory, program) {
+    const isModule = (/** @type {Import} */ { source }) =>
+      Import.isModuleScheme(source.split(':')[0]);
+    const { prepared, problems, guards, failure } = this.#preparedOf(
+      name, program, program.imports.filter((node) => !isModule(node)));
+
+    return {
+      name,
+      directory,
+      imports: Object.freeze(program.imports.map((node) => Object.freeze({
+        node,
+        span:     ProgramModules.#spanIn(program, node),
+        isModule: isModule(node),
+        useSpans: (isModule(node) && (node.namespace !== null))
+          ? ProgramModules.#useSpansOf(program, node)
+          : null,
+        problems: problems.get(node) ?? []
+      }))),
+      at:       0,
+      prepared,
+      guards,
+      failure,
+      unusable: new Set()
+    };
   }
 
   /**
@@ -792,7 +983,8 @@ export class ProgramModules {
    * whose path is the same as that, and which is not to be taken for the file.
    */
   #nameTexts() {
-    for (const [name, { path }] of this.#found) {
+    for (const name of this.#found.keys()) {
+      const path = this.#pathElseNull(name);
       const text = (path === null) ? undefined : this.#texts.get(path);
 
       if (text !== undefined) {
@@ -811,50 +1003,85 @@ export class ProgramModules {
    * then have.
    *
    * @param {?string} name A module's whole name, or `null` for the program.
-   * @param {Program} program What to evaluate, whose locations have the path of
-   *   its file.
-   * @returns {?PreparedExpression} It, prepared, or `null` if there is a
-   *   problem which keeps it from that, which is then reported.
+   * @param {Program} program It, whose locations have the path of its file.
+   * @param {Array<Import>} imports Its imports other than those from modules.
+   * @returns {{ prepared: ?PreparedExpression,
+   *   problems: ReadonlyMap<Import, Array<FlanRuntimeError>>,
+   *   guards: Array<FlanRuntimeError>, failure: ?Error }} It, prepared; or
+   *   `null` if something is wrong which keeps it from that: with those
+   *   imports, by each, or with its guards; or if it failed in some other way,
+   *   what was thrown.
    */
-  #preparedElseNull(name, program) {
+  #preparedOf(name, program, imports) {
+    const toRun = (/** @type {Array<Import>} */ kept) => ((name !== null)
+      ? ModulePrograms.withExportsRecord(program, kept)
+      : Program.of(kept, program.body, program.span, program.doc));
+    /** @type {Map<Import, Array<FlanRuntimeError>>} */
+    const problems = new Map();
+
     try {
-      return this.#vat.prepareProgram((this.#sources === null)
-        ? program
-        : FlanAst.withPath(program,
-          ProgramModules.pathOf(name ?? Project.FILE_MODULE_NAME)));
+      const prepared = this.#vat.prepareProgram(this.#isProject
+        ? FlanAst.withPath(toRun(imports),
+          ProgramModules.pathOf(name ?? Project.FILE_MODULE_NAME))
+        : toRun(imports));
+
+      return { prepared, problems, guards: [], failure: null };
     } catch (e) {
+      const failure = {
+        prepared: null, problems, guards: [], failure: /** @type {Error} */ (e)
+      };
+
       if (!(e instanceof FlanRuntimeError)) {
-        throw e;
+        return failure;
       }
 
-      // What is wrong is found as it is loaded, so the errors are those which
-      // have the path of the file.
-      /** @type {Array<FlanRuntimeError>} */
-      const problems = [];
+      // What is wrong is found again, to have all of it, and with the path of
+      // the file.
+      for (const node of imports) {
+        const found = this.#problemsOf((translator) => {
+          translator.importBindingsOf(
+            Program.of([node], program.body, program.span, program.doc));
+        });
 
-      new Translator(this.#vat.importSources, null, IotaPlan.PROGRAM,
-        (problem) => { problems.push(problem); }).translateProgram(program);
-
-      if (problems.length === 0) {
-        throw e;
-      }
-
-      // A guard in a class which breaks a rule may be meant for one of its
-      // members.
-      const broken = ClassChecks.allOf(program).map(({ ofClass }) =>
-        /** @type {*} */ (ofClass?.span ?? null));
-
-      for (const problem of problems) {
-        const start = problem.span?.start ?? null;
-
-        if ((start === null) || !broken.some((span) => (span !== null)
-            && (start >= span.start) && (start < (span.start + span.length)))) {
-          this.#note(problem);
+        if (found.length !== 0) {
+          problems.set(node, found);
         }
       }
 
-      return null;
+      // Where something which is imported is not there, the names of all the
+      // imports are left free.
+      const areThere = (problems.size === 0);
+      const guards   = this.#problemsOf((translator) => {
+        translator.translateProgram(toRun(areThere ? imports : []));
+      });
+
+      if (areThere && (guards.length === 0)) {
+        return failure;
+      }
+
+      return {
+        prepared: null,
+        problems,
+        guards:   ProgramModules.#reportedOf(program, guards),
+        failure:  null
+      };
     }
+  }
+
+  /**
+   * Gets the problems which translating something reports.
+   *
+   * @param {(translator: Translator) => void} translate Function which does it.
+   * @returns {Array<FlanRuntimeError>} The problems.
+   */
+  #problemsOf(translate) {
+    /** @type {Array<FlanRuntimeError>} */
+    const result = [];
+
+    translate(new Translator(this.#vat.importSources, null, IotaPlan.PROGRAM,
+      (problem) => { result.push(problem); }));
+
+    return result;
   }
 
   /**
@@ -863,26 +1090,30 @@ export class ProgramModules {
    * outside itself, and that there is each module which it exports.
    *
    * @param {string} name The module's whole name, or `''` for the program.
-   * @returns {?(Program|{ why: string })} The module; or why its file cannot be
-   *   read; or `null` for a module which cannot be read or parsed, if that is
-   *   reported.
+   * @yields {ModuleNeed} What it needs.
+   * @returns {Steps<?(ReadModule|{ why: string })>} The steps, which give the
+   *   module; or why its file cannot be read; or `null` for a module which
+   *   cannot be read or parsed, if that is reported.
    */
-  #readElseNull(name) {
-    const already = this.#programs.get(name);
+  *#readElseNull(name) {
+    const already = this.#read.get(name);
 
     if (already !== undefined) {
       return already;
     }
 
-    const found = /** @type {ModuleFound} */ (this.#found.get(name));
-    const path  = /** @type {string} */ (found.path);
+    const got = /** @type {ModuleAnswer} */ (yield { name, what: 'module' });
+
+    if (typeof got.why === 'string') {
+      return { why: got.why };
+    }
+
+    const path = /** @type {string} */ (this.#pathElseNull(name));
     let   program;
 
     try {
-      const got = found.read();
-
       if (got.why !== undefined) {
-        return got;
+        throw got.why;
       }
 
       const { text, form } = got;
@@ -901,7 +1132,7 @@ export class ProgramModules {
       }
 
       this.#note(e);
-      this.#programs.set(name, null);
+      this.#read.set(name, null);
       return null;
     }
 
@@ -917,9 +1148,12 @@ export class ProgramModules {
         spanOf(unbound)));
     }
 
-    this.#checkModuleExports(name, program);
-    this.#programs.set(name, program);
-    return program;
+    yield* this.#checkModuleExports(name, program);
+
+    const result = ProgramModules.#readModuleOf(program);
+
+    this.#read.set(name, result);
+    return result;
   }
 
   /**
@@ -952,15 +1186,15 @@ export class ProgramModules {
    * Gets the whole name of the module which an import is from.
    *
    * @param {Loading} importer What has the import.
-   * @param {Import} node The import.
+   * @param {KeptImport} kept The import.
    * @returns {?string} The name, without the scheme, or `null` if the program
    *   is not a project file, which is then reported.
    */
-  #wholeNameElseNull(importer, node) {
-    const [scheme, path] = node.source.split(':');
+  #wholeNameElseNull(importer, kept) {
+    const [scheme, path] = kept.node.source.split(':');
 
-    if (this.#sources === null) {
-      this.#note(ProgramModules.#cannotImport(importer, node,
+    if (!this.#isProject) {
+      this.#note(ProgramModules.#cannotImport(kept,
         `${Project.WHICH_PROGRAMS} has modules.`));
       return null;
     }
@@ -991,21 +1225,35 @@ export class ProgramModules {
   }
 
   /**
+   * Reads a module's text.
+   *
+   * @param {ModuleFound['read']} read What reads it.
+   * @returns {ModuleAnswer} What there is.
+   */
+  static #answerOf(read) {
+    try {
+      return read();
+    } catch (e) {
+      if (!(e instanceof FlanError)) {
+        throw e;
+      }
+
+      return { why: e };
+    }
+  }
+
+  /**
    * Makes the error of an import from a module which cannot be loaded.
    *
-   * @param {Loading} importer What has the import.
-   * @param {Import} node The import.
+   * @param {KeptImport} kept The import.
    * @param {string} why Why it cannot, the end of the message, with its period.
    * @param {?string} [path] The module's whole name, with the scheme, or `null`
    *   (the default) if that is not settled.
    * @returns {FlanRuntimeError} The error, located at the import.
    */
-  static #cannotImport(importer, node, why, path = null) {
-    const { program } = importer;
-
+  static #cannotImport({ node: { source }, span }, why, path = null) {
     return /** @type {FlanRuntimeError} */ (FlanRuntimeError.withSpan(
-      FlanRuntimeError.importNotLoaded(node.source, path ?? node.source, why),
-      FlanAst.nearestSpanOf(program, node)));
+      FlanRuntimeError.importNotLoaded(source, path ?? source, why), span));
   }
 
   /**
@@ -1052,22 +1300,73 @@ export class ProgramModules {
   }
 
   /**
-   * Begins the loading of a program or a module which is parsed.
+   * Makes what is kept of a module which is read, or of the program.
    *
-   * @param {?string} name A module's whole name, or `null` for the program.
-   * @param {string} directory The name of the directory which it is in, `''`
-   *   for the project's own.
    * @param {Program} program It.
-   * @returns {Loading} Its loading.
+   * @returns {ReadModule} What is kept.
    */
-  static #loadingOf(name, directory, program) {
-    const imports = program.imports.filter(
-      ({ source }) => Import.isModuleScheme(source.split(':')[0]));
+  static #readModuleOf(program) {
+    return Object.freeze({
+      exports:       new Set(program.exports),
+      moduleExports: new Set(program.moduleExports.map(({ name }) => name)),
+      program
+    });
+  }
 
-    return {
-      name, directory, program, imports: Object.freeze(imports), at: 0,
-      unusable: new Set()
-    };
+  /**
+   * Gets those of the problems with the guards of a program or a module which
+   * are to be reported. A guard in a class which breaks a rule may be meant for
+   * one of its members, so what is wrong with that is not.
+   *
+   * @param {Program} program The program or module.
+   * @param {Array<FlanRuntimeError>} problems The problems.
+   * @returns {Array<FlanRuntimeError>} Those which are to be reported.
+   */
+  static #reportedOf(program, problems) {
+    if (problems.length === 0) {
+      return problems;
+    }
+
+    const broken = ClassChecks.allOf(program).map(({ ofClass }) =>
+      /** @type {*} */ (ofClass?.span ?? null));
+
+    return problems.filter((problem) => {
+      const start = problem.span?.start ?? null;
+
+      return (start === null) || !broken.some((span) => (span !== null)
+        && (start >= span.start) && (start < (span.start + span.length)));
+    });
+  }
+
+  /**
+   * Gets the span which locates an import, or the program which has it.
+   *
+   * @param {Program} program The program.
+   * @param {Import} node The import.
+   * @returns {?FlanSpan} The span, with its path filled in, or `null` for none.
+   */
+  static #spanIn({ span: around }, { span }) {
+    if (span === null) {
+      return around;
+    }
+
+    return ((span.path !== undefined) || (around?.path === undefined))
+      ? span
+      : Object.freeze({ ...span, path: around.path });
+  }
+
+  /**
+   * Finds where each name which a namespace import binds is first used. An
+   * error of the import is located there, and by then, the AST may be gone.
+   *
+   * @param {Program} program The program which has it.
+   * @param {Import} node The import.
+   * @returns {ReadonlyMap<string, ?FlanSpan>} The span of each use, by name.
+   */
+  static #useSpansOf(program, node) {
+    const spanOf = Translator.useSpanGetterOf(program);
+
+    return new Map(node.bindings.map(({ name }) => [name, spanOf(name)]));
   }
 
   static {
