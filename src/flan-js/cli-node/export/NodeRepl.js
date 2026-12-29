@@ -387,6 +387,25 @@ export class NodeRepl {
     };
 
     /**
+     * Sets the timer to take what `reader` holds as typed, if that may be all
+     * there is of it. That can leave an Escape held, which ended what was held
+     * before, and which is then waited for in its turn. What is held is shorter
+     * each time.
+     */
+    const setFlushTimer = () => {
+      if (reader.isWaiting && !closed) {
+        flushTimer = setTimeout(
+          () => {
+            onKeys(reader.flush());
+            setFlushTimer();
+          },
+          reader.isReplying
+            ? NodeRepl.#REPLY_TIMEOUT_MSEC
+            : NodeRepl.#ESC_TIMEOUT_MSEC);
+      }
+    };
+
+    /**
      * Handles raw incoming chunks from `input`.
      *
      * @param {Uint8Array|string} chunk The incoming chunk.
@@ -395,14 +414,7 @@ export class NodeRepl {
       clearTimeout(flushTimer ?? undefined);
       onKeys(reader.read(
         (typeof chunk === 'string') ? chunk : decoder.write(chunk)));
-
-      if (reader.isWaiting && !closed) {
-        flushTimer = setTimeout(
-          () => onKeys(reader.flush()),
-          reader.isReplying
-            ? NodeRepl.#REPLY_TIMEOUT_MSEC
-            : NodeRepl.#ESC_TIMEOUT_MSEC);
-      }
+      setFlushTimer();
     };
 
     /**
