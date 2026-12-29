@@ -56,7 +56,9 @@ error, shows what is outside.
 
 The directory is the one which was at its path when `.subDirectory()` was called.
 If that path comes to lead anywhere else, as when a link in it is changed, or if
-another directory is put there, then every path is `EACCES`.
+another directory is put there, then every path is `EACCES`. That goes for a
+directory which is deleted and made again, too, as a build may do with the one
+for its output. To use such a directory, limit a file system to the one above it.
 
 **With `followLinks: true`**, a symbolic link may lead out of the directory, and
 so may a further link from there, just as they do in the file system which it is
@@ -78,6 +80,8 @@ do, so the new directory can't be outside of the first.
   outside may be read, emptied, written, or made.
 * On a host which has no way to tell one file from another at the same path, as
   WebAssembly's has none, a directory which is moved or replaced isn't noticed.
+  On any host, one which is deleted and made again may count as the same one, as
+  some file systems give the new one the same identity.
 * A path in the directory may be `EACCES` too, where the host can't tell for sure
   where it leads. That goes for a link to a path which isn't UTF-8, for a path
   which leads to a real path longer than the host takes, and on macOS for some
@@ -86,6 +90,10 @@ do, so the new directory can't be outside of the first.
   whatever else the file or the directory is.
 * The limit is on what paths can reach, and not on what a file does. A device or a
   pipe in the directory works as it does by any other path.
+* What is written in the directory may be run or read by something else later, as
+  a script or a Git hook is. So for code which isn't trusted, use `.readOnly()`
+  too, unless the code has to write. Nor does a limit restrict how much time,
+  memory, or room on the disk the code uses.
 
 ```console
 $ mkdir -p tools/gen && echo 'one' >tools/gen/a.txt && echo 'two' >b.txt

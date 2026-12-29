@@ -931,7 +931,8 @@ move directories or links in between. What is done about it depends on the host:
 * On Linux, the opening is by a descriptor of the directory which the file is in,
   as `/proc/self/fd/<n>/<name>`. Before that, `/proc/self/fd/<n>` tells where the
   directory is. So a link which was put anywhere in the path has no effect, and
-  what is left is a move of that directory itself.
+  what is left is a move of that directory, or of one above it. Where there is no
+  `/proc`, the opening is as on any other host, below.
 * On macOS, the opening follows no link anywhere in the path (`O_NOFOLLOW_ANY`).
   What was opened is then compared with what is at the path, by identity. What is
   left is a directory on the way which is swapped for another at just that
@@ -942,8 +943,8 @@ move directories or links in between. What is done about it depends on the host:
 In each case, the directory of each limit has to be there still, by its identity,
 before the file is truncated or given to the program. An identity is of the device
 and the inode, so a limit is `EACCES` from then on if a file system gives a
-directory another. Of those which Linux has, `overlayfs` can do that, but only
-where its layers are of different file systems.
+directory another. `overlayfs` of Linux can do that, but only where its layers are
+of different file systems, and some file systems which are made with FUSE may.
 
 ### A program's own modules
 

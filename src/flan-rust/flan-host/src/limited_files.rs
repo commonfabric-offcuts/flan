@@ -983,7 +983,15 @@ mod tests {
             let path = tree.path(&format!("{deep}{rest}"));
             assert_eq!(files.kind_of(&path), Err("EACCES".to_string()), "{rest}");
         }
-        for rest in ["out/file", "out/nothing", "out/file/more", "in/file"] {
+        // The host's `ELOOP` for the last of these would show that it is there.
+        symlink("round", tree.0.join("out/round")).unwrap();
+        for rest in [
+            "out/file",
+            "out/nothing",
+            "out/file/more",
+            "in/file",
+            "out/round",
+        ] {
             let path = tree.path(&format!("{deep}/{up}/{rest}"));
             assert_eq!(files.kind_of(&path), Err("EACCES".to_string()), "{rest}");
         }
@@ -1068,6 +1076,34 @@ mod tests {
 
         let opened = open_without_links(&path, OpenOptions::new().read(true), swap).unwrap();
         assert!(opened.is_none());
+    }
+
+    #[test]
+    fn stops_with_a_code_only_where_the_host_has_to_stop_too() {
+        let tree = Tree::new("stops");
+        let files = LimitedFiles::new(&tree.path("in"), false).unwrap();
+        for (code, stops_host) in [
+            ("EACCES", true),
+            ("ENOENT", true),
+            ("ENOTDIR", true),
+            ("EIO", false),
+            ("ELOOP", false),
+        ] {
+            let mut walk = PathWalk::new(&files.limits[0], [].into(), false).unwrap();
+            let outcome = walk.stop(code.to_string(), "file");
+            let expected = stops_host.then_some(code.to_string());
+
+            assert_eq!(walk.code, expected, "{code}");
+            assert_eq!(
+                outcome,
+                if stops_host {
+                    Ok(())
+                } else {
+                    Err("EACCES".to_string())
+                },
+                "{code}"
+            );
+        }
     }
 
     #[test]
