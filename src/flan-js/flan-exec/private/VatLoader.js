@@ -83,6 +83,8 @@ export class VatLoader {
       VatLoader.programArg('addModule', 2, () =>
         FlanAst.moduleFromValue(module, path)));
 
+    this.#loader.checkSameExports(name, program);
+
     return this.#adding(() => { this.#loader.addModule(name, program, path); });
   }
 

@@ -209,6 +209,13 @@ export class ModuleLoader {
   #freshRead = new Set();
 
   /**
+   * @type {Map<string, ReadonlySet<string>>} The names of the modules which
+   * each module exports that was only on the way to another, in an addition
+   * which is done, by its whole name. If it is given again, those stay.
+   */
+  #settledExports = new Map();
+
+  /**
    * @type {Set<string>} The whole names whose path in {@link #found} came with
    * a module, in this addition.
    */
@@ -447,6 +454,30 @@ export class ModuleLoader {
   }
 
   /**
+   * Checks that a module exports the same modules as before, if it was given
+   * before, only on the way to another. What is loaded relies on those.
+   *
+   * @param {string} name The module's whole name.
+   * @param {Program} program The module, as it is given now.
+   * @throws {FlanRuntimeError} Thrown if it does not.
+   */
+  checkSameExports(name, program) {
+    const before = this.#settledExports.get(name) ?? null;
+
+    if (before === null) {
+      return;
+    }
+
+    const { moduleExports } = ModuleLoader.#readModuleOf(program);
+
+    if ((moduleExports.size !== before.size)
+        || [...moduleExports].some((part) => !before.has(part))) {
+      throw FlanRuntimeError.moduleNotAddable(name,
+        'it does not export the same modules as before.');
+    }
+  }
+
+  /**
    * Checks that there is a module which is loaded, by a name which can be used
    * from outside the program: a public one, or if that does not matter, any.
    * This begins no addition.
@@ -647,6 +678,7 @@ export class ModuleLoader {
       const module = this.#read.get(name) ?? null;
 
       if ((module !== null) && (module.program !== null)) {
+        this.#settledExports.set(name, module.moduleExports);
         this.#read.set(name, Object.freeze({ ...module, program: null }));
       }
     }
@@ -1198,21 +1230,29 @@ export class ModuleLoader {
           };
         }
 
-        if ((findFor === 'look') && !this.#read.has(outer)) {
-          yield { name: outer, what: 'module' };
+        let exports = this.#settledExports.get(outer) ?? null;
+
+        if (exports === null) {
+          if ((findFor === 'look') && !this.#read.has(outer)) {
+            yield { name: outer, what: 'module' };
+          }
+
+          const module = ((findFor === 'hint') || (findFor === 'look'))
+            ? (this.#read.get(outer) ?? null)
+            : yield* this.#readElseNull(outer);
+
+          if (module === null) {
+            return null;
+          } else if ('why' in module) {
+            return {
+              why: module.why, onReport: () => this.#setRead(outer, null)
+            };
+          }
+
+          exports = module.moduleExports;
         }
 
-        const module = ((findFor === 'hint') || (findFor === 'look'))
-          ? (this.#read.get(outer) ?? null)
-          : yield* this.#readElseNull(outer);
-
-        if (module === null) {
-          return null;
-        } else if ('why' in module) {
-          return {
-            why: module.why, onReport: () => this.#setRead(outer, null)
-          };
-        } else if (!module.moduleExports.has(part)) {
+        if (!exports.has(part)) {
           return {
             why: `${owner ?? 'the project file'} does not export the module `
               + `\`${part}\``,

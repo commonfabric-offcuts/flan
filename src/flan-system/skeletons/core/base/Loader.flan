@@ -55,7 +55,9 @@ code.
   nothing is public, so an import by `project:` is an error.) One can also come
   after the vat is initialized. What was added isn't asked for again, except for a
   module which was only on the way to another, by the public name of that. It isn't
-  kept. If it's needed for itself later, it has to be added again.
+  kept. If it's needed for itself later, it has to be added again, and then has to
+  export the same modules as before, since what is loaded relies on those. The
+  rest of it isn't compared.
 * **If it fails,** it ends: with an error in the code, or by `.fail()`. The vat
   goes on. Each module which already had all that it needs stays. The rest is
   dropped, and can be added again, the same or not.

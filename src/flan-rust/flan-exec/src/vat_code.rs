@@ -346,6 +346,10 @@ impl VatCode {
             self.abandon();
             arg_not_program(method, 2, error)
         })?;
+        if !self.modules.has_same_exports(&text_of(name), &module) {
+            let why = "it does not export the same modules as before.".to_string();
+            return Err(not_addable(name.clone(), why));
+        }
         self.adding(library, |loader, program, modules| {
             loader.add_module(program, &text_of(name), module, path, modules)
         })

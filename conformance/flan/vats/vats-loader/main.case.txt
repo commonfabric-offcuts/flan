@@ -119,8 +119,7 @@ d.x: @void
 uses d: {name:"d",what:@module}
 d: {name:"d.x",what:@kind}
 no d.x: Cannot import from `this:x` (`project:d.x`): it is gone.
-goes by way of d: {name:"d",what:@module}
-d as it was: @void
+goes by way of d: @void
 uses d again: {name:"d",what:@module}
 d again: {name:"d.x",what:@kind}
 below f: Cannot add `f.g`: `project:f` is the file `src/f.flan`, with no modules in it.

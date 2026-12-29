@@ -776,8 +776,9 @@ export class ProblemDocs {
           'Something given by name to a vat\'s '
           + '[loader](../../src/flan-system/skeletons/core/base/Loader.flan) '
           + 'which cannot be added, or not now: there is one of the name '
-          + 'already, another is needed first, or a module cannot have the '
-          + 'name. _name_ is the name, and _why_ says why it cannot be.'
+          + 'already, another is needed first, a module cannot have the name, or '
+          + 'a module which is given again does not export the same modules as '
+          + 'before. _name_ is the name, and _why_ says why it cannot be.'
       }],
 
       ['ModuleNotReady', {

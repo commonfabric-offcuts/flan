@@ -253,6 +253,10 @@ pub(crate) struct ProgramModules {
     /// The names of the modules which each module read so far exports, by its whole
     /// name, whether or not it is loaded, and those of the program, by an empty one.
     module_exports: HashMap<String, Rc<HashSet<FlanStringAtom>>>,
+    /// The names of the modules which each module exports that was only on the way to
+    /// another, in an addition which is done, by its whole name. If it's given again,
+    /// those stay.
+    settled_exports: HashMap<String, Rc<HashSet<FlanStringAtom>>>,
     /// The modules which are read, and for which it's yet to be checked that there is
     /// each module which they export, by whole name.
     parsed: HashMap<String, ParsedModule>,
@@ -320,7 +324,19 @@ impl ProgramModules {
     /// takes much memory, and may never be needed. If the module is to be loaded after all,
     /// it's asked for again.
     pub(crate) fn drop_unloaded(&mut self) {
-        self.waiting.clear();
+        for (name, _) in self.waiting.drain() {
+            let exports = self.module_exports[&name].clone();
+            self.settled_exports.insert(name, exports);
+        }
+    }
+
+    /// Returns whether a module exports the same modules as before, if it was given before,
+    /// only on the way to another. What is loaded relies on those.
+    pub(crate) fn has_same_exports(&self, name: &str, program: &CoreProgram) -> bool {
+        self.settled_exports.get(name).is_none_or(|before| {
+            let names = program.module_exports.iter().map(|export| &export.name);
+            names.collect::<HashSet<_>>() == before.iter().collect()
+        })
     }
 
     /// Gets what is needed next, if anything is.
@@ -1372,14 +1388,18 @@ impl ModuleLoader<'_> {
                         owner.as_deref().unwrap_or("the project")
                     )));
                 }
-                if find_for == FindFor::Hint && !loaded.module_exports.contains_key(outer) {
-                    return Err(NameProblem::Noted);
+                if !loaded.settled_exports.contains_key(outer) {
+                    if find_for == FindFor::Hint && !loaded.module_exports.contains_key(outer) {
+                        return Err(NameProblem::Noted);
+                    }
+                    if find_for == FindFor::Look && !loaded.module_exports.contains_key(outer) {
+                        return Err(needed(outer, NeedKind::Module).into());
+                    }
+                    self.read_module(outer, loaded)?;
                 }
-                if find_for == FindFor::Look && !loaded.module_exports.contains_key(outer) {
-                    return Err(needed(outer, NeedKind::Module).into());
-                }
-                self.read_module(outer, loaded)?;
-                if !loaded.module_exports[outer].contains(&FlanStringAtom::from(part)) {
+                let settled = loaded.settled_exports.get(outer);
+                let exports = settled.unwrap_or_else(|| &loaded.module_exports[outer]);
+                if !exports.contains(&FlanStringAtom::from(part)) {
                     return Err(NameProblem::Private(format!(
                         "{} does not export the module `{part}`",
                         owner.as_deref().unwrap_or("the project file")

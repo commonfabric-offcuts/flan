@@ -44,7 +44,8 @@ attempt("d with x", fn () => ?read.addModule("d", ast("export module x")))
 attempt("d.x", fn () => ?read.addModule("d.x", one))
 
 // One which was only on the way to another is asked for again, once an addition
-// needs it for itself, and again if that fails.
+// needs it for itself, and again if that fails. To go by way of it takes only what
+// it exports.
 const begun = vats.make().loader
 const uses  = ast("import { z } from module:d; export const w = z")
 const inner = ast("export module y; import { x } from this:x; export const z = x")
@@ -60,7 +61,6 @@ attempt("no d.x", fn () => ?begun.fail("d.x", "it is gone."))
 attempt("goes by way of d", fn () => ?begun.addModule("way", ast(
   "import { x } from module:d.y; export const w = x"
 )))
-attempt("d as it was", fn () => ?begun.addModule("d", inner))
 attempt("uses d again", fn () => ?begun.addModule("uses", uses))
 attempt("d again", fn () => ?begun.addModule("d", inner))
 

@@ -23,6 +23,12 @@ public: {x:2}
 same: true
 needed: {name:"a",what:@module}
 still needed: core.problem.CodeNeeded@1: The vat still needs `a`.
+without f: core.problem.ModuleNotAddable@1: Cannot add `a`: it does not export the same modules as before.
+with g: core.problem.ModuleNotAddable@1: Cannot add `a`: it does not export the same modules as before.
+g in place of f: core.problem.ModuleNotAddable@1: Cannot add `a`: it does not export the same modules as before.
+still needed: {name:"a",what:@module}
+still public: {x:2}
+the same: false
 added: {y:1}
 private: core.problem.ImportNoModule@1: Cannot import from `project:c`: the project file does not export the module `c`.
 private in a: core.problem.ImportNoModule@1: Cannot import from `project:a.d`: `project:a` does not export the module `d`.
