@@ -1516,6 +1516,16 @@ export class ProblemDocs {
           + 'before its `init()`.'
       }],
 
+      ['VatNotMade', {
+        doc:
+          '[`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'given the path of a program, or of a project\'s directory, where '
+          + 'something is wrong with the files. _why_ is what `flan` prints of '
+          + 'the same thing, with the file and the lines, if it is in one. The '
+          + 'cause is the error itself, if there is one, whose problem has '
+          + 'the facts.'
+      }],
+
       ['VoidResult', {
         doc:
           'A function with a [named result '

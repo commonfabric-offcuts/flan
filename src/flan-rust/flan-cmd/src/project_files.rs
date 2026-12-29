@@ -7,7 +7,7 @@
 use std::fs::File;
 use std::io;
 
-use flan::ast::{ModuleForm, PROJECT_FILE_NAMES, Project, Suffixes};
+use flan::ast::{ModuleForm, PROJECT_FILE_NAMES, Project, Suffixes, is_project_file};
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{
     FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
@@ -16,12 +16,6 @@ use flan::util::{FlanString, visible_of, visible_of_string};
 use flan_host::errno::errno_code_of;
 
 use crate::{ReadError, read_bounded_utf8_limit};
-
-/// Returns whether a file is that of a project, by its name.
-pub(crate) fn is_project_file(path: &str) -> bool {
-    let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
-    PROJECT_FILE_NAMES.contains(&name)
-}
 
 /// Gets the path of the program to run for a path which `flan` is given: for a
 /// directory, that of the project file in it, and otherwise the path itself. If
@@ -286,7 +280,7 @@ fn joined(items: &[String], last: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::is_project_file;
+    use flan::ast::is_project_file;
 
     #[test]
     fn tells_a_project_file_by_its_name() {

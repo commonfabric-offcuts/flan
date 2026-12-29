@@ -1,0 +1,104 @@
+#
+# `vats.make()` of a path makes a vat of the program there, and of the modules of its
+# project, if it's one. `tree.txt` makes the directories which the programs here use.
+# The file system which it's given reaches the files, and nothing else does.
+#
+
+$ bash tree.txt made && cd made && flan ../made.flan
+1
+* Ada *
+* Grace *
+6
+* Lin *
+gen/ 6
+* Lin *
+gen/project.flan 6
+* Lin *
+./gen 6
+* Lin *
+lone/../gen 6
+[@limit,3]
+from an AST
+a module
+--
+
+#
+# What is wrong with the files is one error, which says what `flan` prints for the same
+# path. Its cause is the error itself, if there is one.
+#
+
+$ bash tree.txt wrong && cd wrong && flan ../wrong.flan
+Cannot make a vat of `wrong/syntax`: wrong/syntax/inner.flan:1:21: Expected an expression.
+  #core.problem.NotWellFormed@1{column:21,formatName:@flanCode,line:1,message:"Expected an expression.",path:"wrong/syntax/inner.flan"}
+Cannot make a vat of `wrong/missing`: wrong/missing/inner.flan:1:1-30: Cannot import from `this:gone` (`project:gone`): there is no `wrong/missing/gone.flan` or directory `wrong/missing/gone/`.
+  #core.problem.ImportNoModule@1{module:"gone",source:"this:gone",span:{length:30,path:"wrong/missing/inner.flan",start:0},why:"there is no `wrong/missing/gone.flan` or directory `wrong/missing/gone/`."}
+Cannot make a vat of `wrong/grant`: wrong/grant/project.flan:1:4-8: Unbound variable: `width`.
+  #core.problem.UnboundVariable@1{reference:"width",span:{length:5,path:"wrong/grant/project.flan",start:3}}
+Cannot make a vat of `wrong/grant/`: wrong/grant/project.flan:1:4-8: Unbound variable: `width`.
+  #core.problem.UnboundVariable@1{reference:"width",span:{length:5,path:"wrong/grant/project.flan",start:3}}
+Cannot make a vat of `wrong/ast`: wrong/ast/project.fval1: At the root: Expected a Flan AST node; got a pickle tagged `my.Program@1`.
+  @none
+Cannot make a vat of `wrong/both`: wrong/both: Cannot run a directory with both `project.flan` and `project.fval1`.
+  @none
+Cannot make a vat of `wrong/none`: wrong/none: Cannot run a directory with no `project.flan` or `project.fval1`.
+  @none
+Cannot make a vat of `wrong/offset`: wrong/offset/project.fval1@3+4: Unbound variable: `zork`.
+  #core.problem.UnboundVariable@1{reference:"zork",span:{length:4,path:"wrong/offset/project.fval1",start:3}}
+Cannot make a vat of `wrong/astModule`: wrong/astModule/part.fval1@17+4: Unbound variable: `zork`.
+  #core.problem.UnboundVariable@1{reference:"zork",span:{length:4,path:"wrong/astModule/part.fval1",start:17}}
+Cannot make a vat of `wrong/twoFiles`: wrong/twoFiles/project.flan:5:1-29: Cannot import from `module:part` (`project:part`): there is more than one file for one name: `wrong/twoFiles/part.flan` and `wrong/twoFiles/part.fval1`.
+  #core.problem.ImportNoModule@1{module:"part",source:"module:part",span:{length:29,path:"wrong/twoFiles/project.flan",start:68},why:"there is more than one file for one name: `wrong/twoFiles/part.flan` and `wrong/twoFiles/part.fval1`."}
+Cannot make a vat of `wrong/unread`: wrong/unread/project.flan:1:1-29: Cannot import from `module:part` (`project:part`): `wrong/unread/part.flan`: Cannot read: EISDIR.
+  #core.problem.ImportNoModule@1{module:"part",source:"module:part",span:{length:29,path:"wrong/unread/project.flan",start:0},why:"`wrong/unread/part.flan`: Cannot read: EISDIR."}
+Cannot make a vat of `lone/offset.fval1`: lone/count.flan@3+4: Unbound variable: `zork`.
+  #core.problem.UnboundVariable@1{reference:"zork",span:{length:4,path:"lone/count.flan",start:3}}
+Cannot make a vat of `lone/noPath.txt`: lone/noPath.txt@3+4: Unbound variable: `zork`.
+  #core.problem.UnboundVariable@1{reference:"zork",span:{length:4,path:"lone/noPath.txt",start:3}}
+Cannot make a vat of `lone/noPlace.txt`: Unbound variable: `zork`.
+  #core.problem.UnboundVariable@1{reference:"zork"}
+Cannot make a vat of `lone/declares.fval1`: lone/declares.fval1: At `project`: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
+  @none
+Cannot make a vat of `lone/declares.flan`: lone/declares.flan:1:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:1,message:"Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.",path:"lone/declares.flan"}
+Cannot make a vat of `lone/imports.flan`: lone/imports.flan:1:1-30: Cannot import from `module:other`: only the program in a `project.flan` or a `project.fval1` has modules.
+  #core.problem.ImportNoModule@1{source:"module:other",span:{length:30,path:"lone/imports.flan",start:0},why:"only the program in a `project.flan` or a `project.fval1` has modules."}
+Cannot make a vat of `lone/exports.flan`: lone/exports.flan:1:1: Cannot export a module in a file with this name: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
+  #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:1,message:"Cannot export a module in a file with this name: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.",path:"lone/exports.flan"}
+Cannot make a vat of `no/such`: no/such: Cannot open file: ENOENT.
+  #core.problem.FileOpenFailed@1{why:"ENOENT"}
+Cannot make a vat of `gen`: gen: Cannot open file: EACCES.
+  #core.problem.FileOpenFailed@1{why:"EACCES"}
+Cannot make a vat of `wrong/missing/../../gen`: wrong/missing/../../gen: Cannot open file: EACCES.
+  #core.problem.FileOpenFailed@1{why:"EACCES"}
+Cannot make a vat of `wrong/missing`: wrong/missing/inner.flan:1:1-30: Cannot import from `this:gone` (`project:gone`): there is no `wrong/missing/gone.flan` or directory `wrong/missing/gone/`.
+  #core.problem.ImportNoModule@1{module:"gone",source:"this:gone",span:{length:30,path:"wrong/missing/inner.flan",start:0},why:"there is no `wrong/missing/gone.flan` or directory `wrong/missing/gone/`."}
+1 ["core:base","../wrong.flan@1094+49"]
+2 ["core:base","../wrong.flan@1094+49"]
+6
+--
+
+#
+# A path and a file system go together.
+#
+
+$ flan args.flan
+core.problem.KeywordMissing@1: Method `.make()` requires the keyword argument `fileSystem`.
+core.problem.ArgWrongValue@1: Argument 1 of `.make()` must be a path, a `String`, with `fileSystem`; got a value of class `Pickle`.
+core.problem.ArgWrongValue@1: Argument 1 of `.make()` must be a path, a `String`, with `fileSystem`; got none.
+core.problem.OptionWrongClass@1: Keyword argument `fileSystem` must be a `FileSystem`; got a value of class `OutputStream`.
+core.problem.OptionWrongClass@1: Keyword argument `grant` must be a `Record`; got a value of class `Int`.
+core.problem.ArgNotWellFormed@1: Argument 1 of `.make()` must be a `Program`: At the root: Expected a Flan AST node; got a value of class `Int`.
+core.problem.KeywordUnknown@1: Method `.make()` does not take the keyword argument `files`.
+--
+
+#
+# A vat which was made of a path is like any other: more can be added to it.
+#
+
+$ bash tree.txt later && cd later && flan ../later.flan
+1
+{titled:#Forwarder(titled)}
+{shown:"* More "}
+Cannot add a program to a vat which has one.
+{y:1}
+--

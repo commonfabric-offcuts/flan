@@ -1,6 +1,7 @@
-import { FlanAstError, FlanRuntimeError } from '@this/error';
+import { FabricString } from '@this/data-model';
+import { FlanAstError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FlanAst, FreeVariables, Project, VarRef } from '@this/flan-ast';
-import { VatMains } from '@this/flan-parse';
+import { FlanParser, VatMains } from '@this/flan-parse';
 
 import { IotaPlan } from '#p/IotaPlan';
 import { ModuleLoader } from '#p/ModuleLoader';
@@ -108,6 +109,49 @@ export class VatLoader {
         whyNot:      why
       });
     });
+  }
+
+  /**
+   * Adds the program of a file which is no project's, which can have no modules
+   * of its own. So nothing is needed.
+   *
+   * @param {BaseFabricValue} value It, as its text or as an AST. Any location
+   *   in an AST has the path which that has.
+   * @param {string} path The path of the file.
+   * @returns {null} What is needed next, which is nothing.
+   */
+  addLoneProgram(value, path) {
+    const program = VatLoader.programArg('addProgram', 1, () => {
+      if (value instanceof FabricString) {
+        try {
+          return FlanParser.parseProgram(
+            value.value, path, { notInProject: 'otherFile' });
+        } catch (e) {
+          // As from the data format's `parse()`.
+          throw (e instanceof FlanSyntaxError)
+            ? FlanSyntaxError.withFormat(e, 'flanCode')
+            : e;
+        }
+      }
+
+      const parsed = FlanAst.programFromValue(value);
+
+      FlanAst.checkNoProject(parsed, 'otherFile');
+
+      return FlanAst.withPathWhereNone(parsed, path);
+    });
+    const parts   = VatLoader.programArg('addProgram', 1, () =>
+      VatMains.vatProgramOf(program));
+
+    VatLoader.checkBound(program, this.#grant);
+
+    this.#program = program;
+    this.#adding(() => {
+      this.#loader.addProgram(
+        program, false, parts.program, IotaPlan.forDesugaring(parts));
+    });
+
+    return null;
   }
 
   /**

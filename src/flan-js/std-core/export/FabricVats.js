@@ -1,8 +1,9 @@
 import {
-  BaseFabricValue, FabricClass, FabricObject, FabricRecord
+  BaseFabricValue, FabricClass, FabricObject, FabricRecord, FabricString
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
+import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricVat } from '#x/FabricVat';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
@@ -16,6 +17,12 @@ import { FabricVat } from '#x/FabricVat';
  *     iotaFactory: IotaFactory,
  *     forHost?: boolean,
  *     grant?: ?FabricRecord
+ *   ) => VatHandle,
+ *   makeOfPath: (
+ *     path: string,
+ *     fileSystem: FabricFileSystem,
+ *     iotaFactory: IotaFactory,
+ *     grant?: ?FabricRecord
  *   ) => VatHandle
  * }} VatFacility
  * The host's facility for making vats, which a `vats` object makes them
@@ -25,7 +32,8 @@ import { FabricVat } from '#x/FabricVat';
  * makes it (never, here), and the grant, a record of the making vat's (or
  * `null` for an empty one), which the program's free names are bound to, it
  * makes the vat, and gives its host side. It throws, as errors of the making
- * vat, what making it raises.
+ * vat, what making it raises. `makeOfPath()` does so for the program at a path,
+ * with its modules, given what reaches the files.
  */
 
 /**
@@ -122,25 +130,32 @@ export class FabricVats extends FabricObject {
    * running none of it, which is for the made vat's `init`. The keyword
    * argument `grant`, a record, is what the vat is granted: each name the
    * program uses free is bound to the entry of that name, and one with no
-   * entry is an unbound variable, located in the program.
+   * entry is an unbound variable, located in the program. The keyword argument
+   * `fileSystem` is what reaches the files, for a program given by its path,
+   * and only for one.
    *
-   * @param {?BaseFabricValue} [program] The program, a `Program` AST, or
-   *   `null` (the default) for none yet. An optional argument (see
-   *   `_prot_optArgs()`).
+   * @param {?BaseFabricValue} [program] The program, a `Program` AST; its path,
+   *   or that of its project's directory, a `string` value; or `null` (the
+   *   default) for none yet. An optional argument (see `_prot_optArgs()`).
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments, or `null` (the default) for none.
    * @returns {FabricVat} The vat.
    * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
-   *   vat, or if `grant` is not a record.
+   *   vat, if `grant` is not a record, or if `fileSystem` is not what the
+   *   program needs.
    */
   _model_make(program = null, keywords = null) {
     if (program !== null) {
       BaseFabricValue.mustBeValue(program);
     }
 
-    const iotas  = this.#iotaFactory;
-    const handle = this.#maker.make(program, iotas, false,
-      FabricVats.#grantOf(keywords));
+    const iotas      = this.#iotaFactory;
+    const grant      = FabricVats.#grantOf(keywords);
+    const fileSystem = FabricVats.#fileSystemFor(program, keywords);
+    const handle     = (fileSystem === null)
+      ? this.#maker.make(program, iotas, false, grant)
+      : this.#maker.makeOfPath(/** @type {FabricString} */ (program).value,
+        fileSystem, iotas, grant);
 
     this.#made.push(handle);
 
@@ -160,8 +175,47 @@ export class FabricVats extends FabricObject {
   /** @type {string} The name the object is conventionally granted under. */
   static NAME = 'vats';
 
+  /** @type {string} The keyword of what reaches the files `make` needs. */
+  static #FILE_SYSTEM = 'fileSystem';
+
   /** @type {string} The keyword of `make`'s grant. */
   static #GRANT = 'grant';
+
+  /**
+   * Gets what reaches the files which `make` needs, by its keyword argument
+   * `fileSystem`, which it takes just where it is given a path.
+   *
+   * @param {?BaseFabricValue} program What `make` is given to make the vat of,
+   *   or `null` for nothing.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricFileSystem} The file system, or `null` if no path is
+   *   given.
+   * @throws {FlanRuntimeError} Thrown if there is only one of the two, or it is
+   *   not a file system.
+   */
+  static #fileSystemFor(program, keywords) {
+    const key   = FabricVats.#FILE_SYSTEM;
+    const value = keywords?.get(key) ?? null;
+
+    if ((value !== null) && !(value instanceof FabricFileSystem)) {
+      throw FlanRuntimeError.optionClass(
+        key, ['FileSystem'], value.className, 'keyword');
+    } else if (program instanceof FabricString) {
+      if (value === null) {
+        throw FlanRuntimeError.ofProblem(
+          'KeywordMissing', { callee: 'method', name: 'make', key });
+      }
+    } else if (value !== null) {
+      throw FlanRuntimeError.methodArgValue('make', 1,
+        `a path, a \`String\`, with \`${key}\``,
+        (program === null)
+          ? 'none'
+          : `a value of class \`${program.className}\``);
+    }
+
+    return value;
+  }
 
   /**
    * Gets the grant `make`'s keyword argument `grant` gives.
@@ -183,7 +237,8 @@ export class FabricVats extends FabricObject {
   }
 
   static {
-    this._prot_keywordArgs('make', [FabricVats.#GRANT]);
+    this._prot_keywordArgs(
+      'make', [FabricVats.#FILE_SYSTEM, FabricVats.#GRANT]);
     this._prot_optArgs('make', 1);
     Object.freeze(this);
   }

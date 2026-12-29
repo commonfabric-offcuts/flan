@@ -20,8 +20,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
-use flan::ast::NotInProject;
 use flan::ast::core_ast::core_program_to_value;
+use flan::ast::{NotInProject, is_project_file};
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{InterruptSource, SourceTexts, StreamWriteError, is_fval1_ast_source};
 use flan::fval1::{
@@ -50,7 +50,7 @@ use crate::editor::{
     EntryEditor, InputReader, KeyAction, KeyEvent, KeyReader, LineEntry, LineReader, ScreenSize,
     SessionEntry, Utf8StreamDecoder, js_trim,
 };
-use crate::project_files::{ProjectFiles, is_project_file, program_path_of};
+use crate::project_files::{ProjectFiles, program_path_of};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
 enum CliAction {

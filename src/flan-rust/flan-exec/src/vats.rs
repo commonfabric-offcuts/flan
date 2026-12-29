@@ -199,6 +199,7 @@ impl VatObjHandle {
             uid: 0,
             vat_id: self.vat_id,
             target_vat: self.target_vat,
+            is_for_files: false,
         }
     }
 
@@ -332,9 +333,29 @@ pub struct LoaderHandle {
     uid: u64,
     vat_id: VatId,
     target_vat: VatId,
+    /// Whether it's for system Flan to give the vat the code which is in files.
+    is_for_files: bool,
 }
 
 impl LoaderHandle {
+    /// Creates the one with which system Flan gives a vat the code which is in files. No
+    /// program can reach it, so it has no number.
+    pub(crate) const fn for_files(uid: u64, vat_id: VatId, target_vat: VatId) -> Self {
+        Self {
+            id: system_iotas::INTERNAL_ID,
+            uid,
+            vat_id,
+            target_vat,
+            is_for_files: true,
+        }
+    }
+
+    /// Returns whether this is for the code which is in files. Then it also takes the
+    /// program of a file which is no project's, which it tells by the path.
+    pub(crate) const fn is_for_files(self) -> bool {
+        self.is_for_files
+    }
+
     /// Returns this object's iota sequence ID.
     pub const fn id(self) -> i64 {
         self.id
@@ -352,6 +373,7 @@ impl LoaderHandle {
             uid,
             vat_id,
             target_vat: self.target_vat,
+            is_for_files: self.is_for_files,
         }
     }
 

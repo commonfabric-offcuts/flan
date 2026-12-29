@@ -1,0 +1,24 @@
+// The code comes from one directory, by a file system which reaches nothing else,
+// and the vat has only what it's granted.
+const files = fileSystem.subDirectory("gen").readOnly()
+const vat   = vats.make("gen", fileSystem: files, grant: { :stdout })
+
+// This takes just one number of this vat's, for the `Vat`.
+stdout.printStr(`${intrinsics.iota().sequence - vat.iota.sequence}\n`)
+stdout.printStr(`${vat.init(["Ada", "Grace"])}\n`)
+
+// The path can also be that of the project file, or end with a `/`.
+["gen/", "gen/project.flan", "./gen", "lone/../gen"].forEach(fn (-, path) {
+  const same = vats.make(path, fileSystem: fileSystem, grant: { :stdout })
+
+  stdout.printStr(`${path} ${same.init(["Lin"])}\n`)
+})
+
+// Any other file has a program with no modules.
+const lone = vats.make("lone/count.flan", fileSystem: fileSystem)
+
+stdout.printStr(`${lone.init(@limit)}\n`)
+stdout.printStr(`${vats.make("lone/ast.fval1", fileSystem: fileSystem).init()}\n`)
+
+// A project's declaration says which files are ASTs.
+stdout.printStr(`${vats.make("mixed", fileSystem: fileSystem).init()}\n`)

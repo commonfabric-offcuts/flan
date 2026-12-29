@@ -1,0 +1,3 @@
+import { x: y } from this:gone
+
+export const x = y

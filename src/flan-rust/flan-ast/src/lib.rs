@@ -13,7 +13,7 @@ use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier};
 
 pub use project::{
     ModuleForm, NotInProject, PROJECT_FILE_MODULE_NAME, PROJECT_FILE_NAMES, Project, Suffixes,
-    WHICH_PROGRAMS,
+    WHICH_PROGRAMS, is_project_file,
 };
 pub use stand_ins::StandIns;
 

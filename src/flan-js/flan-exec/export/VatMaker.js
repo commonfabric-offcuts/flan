@@ -1,7 +1,13 @@
-import { FabricRecord, IotaFactory } from '@this/data-model';
-import { FlanAst, Program } from '@this/flan-ast';
+import {
+  FabricFunction, FabricObject, FabricPickle, FabricRecord, FabricString,
+  IotaFactory, SystemIotas
+} from '@this/data-model';
+import { FlanAst, Program, Project } from '@this/flan-ast';
 import { VatMains } from '@this/flan-parse';
+import { FabricError, FabricFileSystem, FabricLoader } from '@this/std-core';
 
+import { ErrorValues } from '#p/ErrorValues';
+import { Frames } from '#p/Frames';
 import { IotaPlan } from '#p/IotaPlan';
 import { VatHandle } from '#p/VatHandle';
 import { VatLoader } from '#p/VatLoader';
@@ -118,6 +124,54 @@ export class VatMaker {
     return new VatHandle(vat, loader, iotaFactory);
   }
 
+  /**
+   * Makes a vat of the program at a path, and of the modules of its project, if
+   * it is one's. System Flan finds and reads the files, in the making vat, by
+   * the module `sys:vatFiles`. What it uses for that takes no number of that
+   * vat's sequence, and no program can reach it.
+   *
+   * @param {string} path The path of a project's directory, or of a program's
+   *   file.
+   * @param {FabricFileSystem} fileSystem What reaches the files, of the making
+   *   vat.
+   * @param {IotaFactory} iotaFactory The factory of the making vat's
+   *   identities.
+   * @param {?FabricRecord} [grant] What the vat is granted, as {@link #make}
+   *   takes it.
+   * @returns {VatHandle} The vat's host side.
+   * @throws {FlanRuntimeError} Thrown if the files are not to be had, or have
+   *   something wrong with them: `VatNotMade`, whose cause is the error itself.
+   */
+  makeOfPath(path, fileSystem, iotaFactory, grant = null) {
+    const maker  = /** @type {Vat} */ (VatSides.of(iotaFactory).vat);
+    const load   = /** @type {FabricFunction} */ (
+      maker.systemModule('vatFiles').getElseNull('load'));
+    const handle = this.make(null, iotaFactory, false, grant);
+    const iotas  = /** @type {*} */ (SystemIotas.INTERNAL);
+    const files  = new FabricFileSystem(
+      iotas.makeIota(), iotas, fileSystem.opener);
+    const loader = new FabricLoader(iotas.makeIota(), iotas, {
+      exportsOf: handle.exportsOf.bind(handle),
+      loader:    () => VatMaker.#fileLoaderOf(handle.loader())
+    });
+
+    try {
+      FabricObject.noteCallback();
+
+      const failure = /** @type {?FabricRecord} */ (
+        load.call([loader, new FabricString(path), files]));
+
+      if (failure !== null) {
+        throw VatMaker.#notMade(path, failure);
+      }
+
+      return handle;
+    } finally {
+      // One is still open only if the engine failed as it was read.
+      files.closeAll();
+    }
+  }
+
   //
   // Static members
   //
@@ -137,6 +191,30 @@ export class VatMaker {
   static #EMPTY_GRANT = new FabricRecord([]);
 
   /**
+   * Gets what gives a vat the code which is in files. It takes the program of a
+   * file which is no project's too, which it tells by the path.
+   *
+   * @param {VatLoader} loader What adds code to the vat.
+   * @returns {import('@this/std-core').CodeLoader} It.
+   */
+  static #fileLoaderOf(loader) {
+    return Object.freeze({
+      addModule:  loader.addModule.bind(loader),
+      addName:    loader.addName.bind(loader),
+      addProgram: (/** @type {BaseFabricValue} */ program,
+          /** @type {?string} */ path) => {
+        const name = /** @type {string} */ (path);
+
+        return Project.isProjectFile(name)
+          ? loader.addProgram(program, name)
+          : loader.addLoneProgram(program, name);
+      },
+      fail:       loader.fail.bind(loader),
+      need:       loader.need
+    });
+  }
+
+  /**
    * Gets the given program, as a `Program`.
    *
    * @param {BaseFabricValue} value The program, as a value.
@@ -154,6 +232,29 @@ export class VatMaker {
 
       return program;
     });
+  }
+
+  /**
+   * Makes the error that a vat can't be made of what is at a path, as the
+   * built-in which was called has it.
+   *
+   * @param {string} path The path.
+   * @param {FabricRecord} failure What `load()` of `sys:vatFiles` gives.
+   * @returns {FlanRuntimeError} The error's carrier.
+   */
+  static #notMade(path, failure) {
+    const iotas   = SystemIotas.INTERNAL;
+    const why     = /** @type {FabricString} */ (failure.getElseNull('why'));
+    const problem = /** @type {?FabricPickle} */ (
+      failure.getElseNull('problem'));
+    const stack   = Frames.captureInBuiltIn();
+    const cause   = (problem === null)
+      ? null
+      : new FabricError(iotas.makeIota(), problem, null, stack);
+
+    return new FabricError(iotas.makeIota(),
+      ErrorValues.problemValueOf('VatNotMade', { path, why: why.value }),
+      cause, stack).carrier;
   }
 
   /**

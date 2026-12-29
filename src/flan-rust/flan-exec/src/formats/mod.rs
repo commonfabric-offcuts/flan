@@ -14,15 +14,16 @@ use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-use flan_ast::core_ast::core_program_to_value_with_path;
+use flan_ast::Program;
+use flan_ast::core_ast::{CoreProgram, core_program_to_value_with_path};
 use flan_data_model::{FabricBlob, MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     DebugLimits, FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation,
     parse_value_wtf8,
 };
 use flan_parse::{
-    CoreCheckOptions, ParseError, ParseMode, ParseOptions, check_core_syntax, lower_program,
-    parse_imports_string, parse_program_string_with_options, prelude_scope_bindings,
+    CoreCheckOptions, ParseError, ParseMode, ParseOptions, ScopeBindings, check_core_syntax,
+    lower_program, parse_imports_string, parse_program_string_with_options, prelude_scope_bindings,
 };
 use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
@@ -451,6 +452,58 @@ impl FlanCodeForm {
     }
 }
 
+/// Makes an error of Flan code one which a program can catch.
+fn code_error(error: ParseError, path: &FlanStringAtom) -> EvalError {
+    let format_name = DataFormatKind::FlanCode.name();
+    match error {
+        ParseError::Syntax(syn) => EvalError::Runtime(
+            syn.into_runtime_error_with_path(Some(format_name), Some(path))
+                .expect("static format name fits MAX_SYMBOL_LENGTH"),
+        ),
+        ParseError::Runtime(r) => EvalError::Runtime(r),
+    }
+}
+
+/// Parses Flan code of a kind.
+fn parse_code(
+    text: &FlanString,
+    path: &FlanStringAtom,
+    mode: ParseMode,
+    prelude: &ScopeBindings,
+    options: ParseOptions,
+) -> Result<Program, EvalError> {
+    let top_level = HashMap::new();
+    let path_text = path.to_string_lossy();
+    parse_program_string_with_options(text, Some(&path_text), mode, prelude, &top_level, options)
+        .map_err(|error| code_error(error, path))
+}
+
+/// Checks what's parsed, and lowered.
+fn check_code(
+    program: &CoreProgram,
+    text: &FlanString,
+    path: &FlanStringAtom,
+) -> Result<(), EvalError> {
+    let options = CoreCheckOptions::default();
+    let (text, path_text) = (text.to_string_lossy(), path.to_string_lossy());
+    check_core_syntax(program, &text, Some(&path_text), options, &[])
+        .map_err(|error| code_error(error, path))
+}
+
+/// Parses the program of a file which is no project's, as `flan` does.
+pub(crate) fn parse_other_file(
+    text: &FlanString,
+    path: &FlanString,
+) -> Result<CoreProgram, EvalError> {
+    let path = FlanStringAtom::from(path.clone());
+    let prelude = prelude_scope_bindings(&[]);
+    let options = ParseOptions::default();
+    let program = parse_code(text, &path, ParseMode::OtherFile, &prelude, options)?;
+    let program = lower_program(&program, &[], None);
+    check_code(&program, text, &path)?;
+    Ok(program)
+}
+
 fn eval_flan_code_parse(
     method_name: &FlanStringAtom,
     args: &[RuntimeValue],
@@ -576,19 +629,7 @@ fn eval_flan_code_parse(
         })));
     }
 
-    let format_name = DataFormatKind::FlanCode.name();
-    let wrap_parse_err = |e: ParseError| match e {
-        ParseError::Syntax(syn) => EvalError::Runtime(
-            syn.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
-                .expect("static format name fits MAX_SYMBOL_LENGTH"),
-        ),
-        ParseError::Runtime(r) => EvalError::Runtime(r),
-    };
-
-    let source_text = text.to_string_lossy();
-    let path_lossy = raw_path.to_string_lossy();
     let prelude_scope = prelude_scope_bindings(&extra_prelude);
-    let empty_top = HashMap::new();
     let mode = match form {
         FlanCodeForm::Program => ParseMode::Program,
         FlanCodeForm::TopLevel => ParseMode::TopLevel,
@@ -600,30 +641,14 @@ fn eval_flan_code_parse(
         origin: Default::default(),
         bound_inside: item_name.clone(),
     };
-
-    let program = parse_program_string_with_options(
-        &text,
-        Some(&path_lossy),
-        mode,
-        &prelude_scope,
-        &empty_top,
-        opts,
-    )
-    .map_err(wrap_parse_err)?;
+    let program = parse_code(&text, &raw_path, mode, &prelude_scope, opts)?;
     let top_level = if form == FlanCodeForm::TopLevel {
         Some(item_name.as_ref())
     } else {
         None
     };
     let core_prog = lower_program(&program, &extra_prelude, top_level);
-    check_core_syntax(
-        &core_prog,
-        &source_text,
-        Some(&path_lossy),
-        CoreCheckOptions::default(),
-        &[],
-    )
-    .map_err(wrap_parse_err)?;
+    check_code(&core_prog, &text, &raw_path)?;
     if form == FlanCodeForm::Expression && !program.is_single_expr {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
             key: FlanStringAtom::from("form"),

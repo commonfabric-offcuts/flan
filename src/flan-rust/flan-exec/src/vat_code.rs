@@ -5,17 +5,19 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use flan_ast::core_ast::{AstError, CoreProgram};
-use flan_ast::{PROJECT_FILE_MODULE_NAME, reference_text_of};
+use flan_ast::{NotInProject, PROJECT_FILE_MODULE_NAME, is_project_file, reference_text_of};
 use flan_data_model::{FabricRecord, FabricSymbol, Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ParseError, ScopeBindings, VatProgram,
-    check_core_bindings, check_vat_program, core_binding_problems, module_from_value,
-    path_of_program_value, program_from_value_at, vat_program_of,
+    check_core_bindings, check_no_project, check_vat_program, core_binding_problems,
+    module_from_value, path_of_program_value, program_from_value, program_from_value_at,
+    vat_program_of,
 };
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf};
 use num_bigint::BigInt;
 
 use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
+use crate::formats::parse_other_file;
 use crate::methods::{arg_wrong_class, check_allowed_keywords, check_positional_count};
 use crate::problem_err;
 use crate::program_modules::{
@@ -23,7 +25,7 @@ use crate::program_modules::{
     ProgramToLoad, not_addable, path_of,
 };
 use crate::runtime_value::RuntimeValue;
-use crate::session::EvalError;
+use crate::session::{EvalError, attach_path};
 use crate::source::SourceEntry;
 use crate::source_texts::SourceTexts;
 use crate::stand_ins::program_from_objects;
@@ -48,6 +50,8 @@ struct AddedProgram {
     /// The path of each location in it, until it's loaded.
     path: Option<String>,
     guards: Vec<ParseError>,
+    /// Whether it's a project's, as any is which can have modules of its own.
+    is_project: bool,
 }
 
 /// The code of a vat, and what its program is bound to.
@@ -242,8 +246,22 @@ impl VatCode {
         name: &FlanStringAtom,
         args: &[RuntimeValue],
         keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+        is_for_files: bool,
     ) -> Result<Option<RuntimeValue>, EvalError> {
         match name.as_ascii() {
+            Some("addProgram") if is_for_files => {
+                // `string_option()` takes no empty one, which a file's path can be.
+                let key = FlanStringAtom::from("path");
+                let path = match keywords.get(&key) {
+                    Some(RuntimeValue::Data(Value::String(path))) => path,
+                    _ => unreachable!("`sys:vatFiles` gives it"),
+                };
+                if is_project_file(&text_of(path)) {
+                    self.add_program(library, name, &args[0], Some(path.clone()))?;
+                } else {
+                    self.add_lone_program(library, name, &args[0], path)?;
+                }
+            }
             Some("addProgram") => {
                 let path = string_option(keywords, "path")?;
                 self.add_program(library, name, &args[0], path)?;
@@ -310,22 +328,72 @@ impl VatCode {
             return Err(EvalError::Runtime(code_needed(need)));
         }
         let program = read_program(value, path, program_from_value_at)
-            .and_then(|program| check_vat_program(&program).map(|()| program))
             .map_err(|error| arg_not_program(method, 1, error))?;
+        let path = program.span.as_ref().and_then(|span| span.path.clone());
+        self.begin_program(library, method, program, path, true)
+    }
+
+    /// Adds the program of a file which is no project's, given as its text or as an AST. It
+    /// can have no modules of its own, so nothing is needed. Any location in an AST has the
+    /// path which that has.
+    fn add_lone_program(
+        &mut self,
+        library: &ModuleLibrary,
+        method: &FlanStringAtom,
+        value: &RuntimeValue,
+        path: &FlanString,
+    ) -> Result<(), EvalError> {
+        let program = if let RuntimeValue::Data(Value::String(text)) = value {
+            parse_other_file(text, path)?
+        } else {
+            read_program(value, None, |value, _| program_from_value(value))
+                .and_then(|program| check_no_project(program, NotInProject::OtherFile))
+                .map_err(|error| arg_not_program(method, 1, error))?
+        };
+        // A location with no path has the file's. What has no location gets none by that.
+        let own_path = program.span.as_ref().and_then(|span| span.path.clone());
+        let path = own_path.unwrap_or_else(|| text_of(path));
+        self.modules.set_is_project(false);
+        let result = self.begin_program(library, method, program, Some(path), false);
+        self.modules.set_is_project(true);
+        if result.is_ok() {
+            self.modules.set_plain_program();
+        }
+        result
+    }
+
+    /// Begins to add a program, once it's read. A location in it which has no path has the
+    /// one given.
+    fn begin_program(
+        &mut self,
+        library: &ModuleLibrary,
+        method: &FlanStringAtom,
+        program: CoreProgram,
+        path: Option<String>,
+        is_project: bool,
+    ) -> Result<(), EvalError> {
+        check_vat_program(&program).map_err(|error| arg_not_program(method, 1, error))?;
 
         let empty = ScopeBindings::new();
         if let Err(BindingError::UnboundVariable { name, span }) =
             check_core_bindings(&program, &empty, &self.granted, &empty)
         {
             let reference = FlanStringAtom::from(reference_text_of(&name));
+            let span = attach_path(span.as_ref(), path.as_deref());
             let problem = Problem::UnboundVariable { reference, span };
             return Err(EvalError::Runtime(problem_err(problem)));
         }
-        let problems = core_binding_problems(&program, &empty, &self.granted, &empty);
+        let mut problems = core_binding_problems(&program, &empty, &self.granted, &empty);
+        for problem in &mut problems {
+            let (BindingError::MutableGuard { span, .. }
+            | BindingError::UnboundVariable { span, .. }) = problem;
+            *span = attach_path(span.as_ref(), path.as_deref());
+        }
         self.adding = Some(AddedProgram {
-            path: program.span.as_ref().and_then(|span| span.path.clone()),
+            path,
             guards: problems.into_iter().map(ParseError::from).collect(),
             program,
+            is_project,
         });
         self.adding(library, |loader, program, modules| {
             loader.begin_program(program.expect("just set"), modules)
@@ -396,11 +464,17 @@ impl VatCode {
             self.modules.drop_unloaded();
         }
         if self.modules.need().is_none()
-            && let Some(AddedProgram { mut program, .. }) = self.adding.take()
+            && let Some(added) = self.adding.take()
         {
-            // As it runs, its locations have its name in place of a path.
-            let path = Some(path_of(PROJECT_FILE_MODULE_NAME));
-            program.span.get_or_insert_default().path.clone_from(&path);
+            let mut program = added.program;
+            let path = if added.is_project {
+                // As it runs, its locations have its name in place of a path.
+                let path = Some(path_of(PROJECT_FILE_MODULE_NAME));
+                program.span.get_or_insert_default().path.clone_from(&path);
+                path
+            } else {
+                added.path
+            };
             let from_modules = self.modules.take_program_imports();
             self.program = Some(ReadyProgram {
                 vat_prog: vat_program_of(program).expect("it was checked"),

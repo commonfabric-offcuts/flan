@@ -1,0 +1,10 @@
+import { titled } from module:text
+import { MARK } from project:text.marks
+
+export module text
+
+fn main(names) {
+  names.forEach(fn (-, name) { stdout.printStr(`${titled(name)}${MARK}\n`) })
+
+  return intrinsics.iota().sequence
+}

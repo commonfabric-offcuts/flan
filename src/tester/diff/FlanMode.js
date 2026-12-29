@@ -64,12 +64,6 @@ export class FlanMode extends BaseMode {
   //
 
   /**
-   * @type {string} The path of the program which loads a project by a vat's
-   * loader, which is one that no module's file can have.
-   */
-  static #LOADING_PATH = 'load-project.flan';
-
-  /**
    * @type {number} The most bytes of a program to give as an argument. Linux
    * takes no single argument of 128 KiB.
    */
@@ -113,7 +107,13 @@ export class FlanMode extends BaseMode {
     new FlanMode('load-project',
       'a program in a file, with modules, given to a vat by its loader',
       (input) => input.format === CorpusItem.PROJECT_FORMAT,
-      (input) => FlanMode.#loadInvocationOf(input)),
+      (input) => FlanMode.#inVatInvocationOf(input, 'load-project.flan',
+        'cli/flan/flan-vatLoader/load.flan')),
+    new FlanMode('make-project',
+      'a program in a file, with modules, which a vat is made of by its path',
+      (input) => input.format === CorpusItem.PROJECT_FORMAT,
+      (input) => FlanMode.#inVatInvocationOf(input, 'make-project.flan',
+        'cli/flan/flan-vatPaths/make.flan')),
     new FlanMode('data-formats',
       'a value\'s text, read and written by the data formats',
       (input) => input.isValue,
@@ -201,27 +201,30 @@ export class FlanMode extends BaseMode {
   }
 
   /**
-   * Makes the invocation of the program which loads a project by a vat's
-   * loader, with that as well as the project's files.
+   * Makes the invocation of a program which runs a project in a vat, with that
+   * as well as the project's files.
    *
    * @param {CorpusItem} input The item.
+   * @param {string} runnerPath The path to give the program, which is one that
+   *   no module's file can have.
+   * @param {string} source The path of the program in the conformance cases.
    * @returns {Invocation} The invocation.
    */
-  static #loadInvocationOf(input) {
+  static #inVatInvocationOf(input, runnerPath, source) {
     const { args, files } = FlanMode.#projectInvocationOf(input);
     const [given]         = args;
-    // It takes the project file, and not its directory.
+    // One of them takes the project file, and not its directory.
     const program         = [...files.keys()].find((path) =>
       given.endsWith('/') && [`${given}project.flan`, `${given}project.fval1`]
         .includes(path)) ?? given;
-    const loading         = CONFORMANCE_FILES.find(({ path }) =>
-      path === 'cli/flan/flan-vatLoader/load.flan');
+    const runner          =
+      CONFORMANCE_FILES.find(({ path }) => path === source);
 
     return new Invocation(
-      [FlanMode.#LOADING_PATH, program], new Uint8Array(0),
+      [runnerPath, program], new Uint8Array(0),
       new Map([
         ...files,
-        [FlanMode.#LOADING_PATH, FlanMode.#ENCODER.encode(loading?.text ?? '')]
+        [runnerPath, FlanMode.#ENCODER.encode(runner?.text ?? '')]
       ]));
   }
 

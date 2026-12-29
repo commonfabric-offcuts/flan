@@ -18,6 +18,12 @@ pub const PROJECT_FILE_MODULE_NAME: &str = "project";
 /// Which programs are those of a project, as a message says it.
 pub const WHICH_PROGRAMS: &str = "only the program in a `project.flan` or a `project.fval1`";
 
+/// Returns whether a file is that of a project, by its name.
+pub fn is_project_file(path: &str) -> bool {
+    let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+    PROJECT_FILE_NAMES.contains(&name)
+}
+
 /// The key of a declaration's record which gives the suffixes.
 const SUFFIXES_KEY: &str = "suffixes";
 

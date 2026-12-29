@@ -1,9 +1,10 @@
 /**
  * Compares which module an import leads to, and which modules can be exported,
  * with what a small model has for them, for the names there could be in each of
- * many small projects. Each is loaded in two ways: by `flan`, and, for some of
- * the imports, by a program which `flan` runs, and which gives the project's
- * code to a vat by its loader.
+ * many small projects. Each is loaded by `flan`, and, for some of the imports,
+ * also in two other ways, each by a program which `flan` runs: one gives the
+ * project's code to a vat by its loader, and one makes a vat of the project's
+ * path.
  */
 
 import { Flan } from '@this/flan';
@@ -19,18 +20,23 @@ import { FlanCmd } from '#x/FlanCmd';
 const PROJECT_FILE = 'project.flan';
 
 /**
- * @type {string} The path of the program which loads a project by a vat's
- * loader. No name of a module leads to it.
+ * @type {ReadonlyArray<[string, Uint8Array]>} The programs which run a project
+ * in a vat, by the loader and by the path, each with its own path. No name of a
+ * module leads to one.
  */
-const LOADING_PROGRAM = 'load.flan';
+const OTHER_WAYS = Object.freeze([
+  ['load.flan', 'cli/flan/flan-vatLoader/load.flan'],
+  ['make.flan', 'cli/flan/flan-vatPaths/make.flan']
+].map(([name, file]) => {
+  const { text } = /** @type {{ text: string }} */ (
+    CONFORMANCE_FILES.find(({ path }) => path === file));
 
-/** @type {Uint8Array} The text of that program. */
-const LOADING_TEXT = Utf8.encode(/** @type {string} */ (CONFORMANCE_FILES
-  .find(({ path }) => path === 'cli/flan/flan-vatLoader/load.flan')?.text));
+  return /** @type {[string, Uint8Array]} */ ([name, Utf8.encode(text)]);
+}));
 
 /**
  * @type {number} How many of the imports tried in a project there are for each
- * one which is also loaded by a vat's loader. That takes much longer.
+ * one which is also loaded in the other ways. Those take much longer.
  */
 const LOADING_INTERVAL = 8;
 
@@ -123,13 +129,13 @@ function exportsOf(random, paths) {
  *   imports from, by its path. A file which does not import anything has its
  *   own path as its value, and any other has the value of what it imports. The
  *   program prints its own.
- * @param {boolean} byLoader Whether to load the project by a vat's loader too,
+ * @param {boolean} inVat Whether to load the project in the other ways too,
  *   which must do the same.
  * @returns {Promise<string>} What the program prints, or what is wrong, as the
  *   model has it, and after that how else to import a module which is private,
  *   if the message says.
  */
-async function resultOf(paths, exports, imports, byLoader) {
+async function resultOf(paths, exports, imports, inVat) {
   const textOf = (/** @type {string} */ path) => {
     const source = imports.get(path);
     const lines  = (exports.get(path) ?? []).map((n) => `export module ${n}`);
@@ -147,13 +153,19 @@ async function resultOf(paths, exports, imports, byLoader) {
   /** @type {Array<[string, Uint8Array]>} */
   const files  = paths.map((path) =>
     [path, Utf8.encode(path.endsWith('/') ? '' : textOf(path))]);
-  const run    = (/** @type {Array<string>} */ ...args) =>
-    FLAN.run(args, new Uint8Array(0),
-      new Map([...files, [LOADING_PROGRAM, LOADING_TEXT]]));
+  const run    = async (/** @type {Array<string>} */ ...args) => {
+    const { status, stdout, stderr } = await FLAN.run(
+      args, new Uint8Array(0), new Map([...files, ...OTHER_WAYS]));
+
+    // A plain object, whose every part a comparison sees.
+    return { status, stdout, stderr };
+  };
   const result = await run(PROJECT_FILE);
 
-  if (byLoader) {
-    expect(await run(LOADING_PROGRAM, PROJECT_FILE)).toStrictEqual(result);
+  if (inVat) {
+    for (const [program] of OTHER_WAYS) {
+      expect(await run(program, PROJECT_FILE)).toStrictEqual(result);
+    }
   }
 
   const { status, stdout, stderr } = result;

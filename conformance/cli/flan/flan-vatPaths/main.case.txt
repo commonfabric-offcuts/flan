@@ -1,0 +1,60 @@
+#
+# The program `make.flan` runs what is at a path in a vat which it makes of that. It
+# prints what `flan` does for the same path.
+#
+
+$ mkdir -p a/greeter \
+  && echo 'import { hello } from module:greeter; stdout.printStr(hello)' \
+    > a/project.flan \
+  && echo 'import { name } from this:name; export const hello = `Hi, ${name}!\n`' \
+    > a/greeter/greeter.flan \
+  && echo 'export const name = "you"' > a/greeter/name.flan \
+  && for path in a a/ a/project.flan; do \
+    flan "${path}" && flan make.flan "${path}" || exit; \
+  done
+Hi, you!
+Hi, you!
+Hi, you!
+Hi, you!
+Hi, you!
+Hi, you!
+--
+
+$ echo 'stdout.printStr("Alone.\n")' > alone.flan && flan make.flan alone.flan
+Alone.
+--
+
+#
+# A file which can't be opened or read, or isn't UTF-8, is reported as `flan` reports
+# it.
+#
+
+$ mkdir -p b && echo 'import { x } from module:inner; => x' > b/project.flan \
+  && ln -s inner.flan b/inner.flan \
+  && flan make.flan b
+--
+stderr:
+b/project.flan:1:1-30: Cannot import from `module:inner` (`project:inner`): `b/inner.flan`: Cannot open file: ELOOP.
+--
+exit 1
+
+$ mkdir -p c/project.flan && flan make.flan c
+--
+stderr:
+c/project.flan: Cannot read: EISDIR.
+--
+exit 1
+
+$ mkdir -p d && printf '=> "\377"\n' > d/project.flan && flan make.flan d
+--
+stderr:
+d/project.flan:1:5: Invalid UTF-8 byte sequence at byte 4.
+--
+exit 1
+
+$ mkdir -p e && ln -s project.flan e/project.flan && flan make.flan e
+--
+stderr:
+e/project.flan: Cannot open file: ELOOP.
+--
+exit 1

@@ -1294,6 +1294,21 @@ define_problems! {
         },
     },
 
+    /// Path which a vat can't be made of.
+    VatNotMade {
+        fields: {
+            path: String = "path",
+            /// What's wrong, with where it is.
+            why: String = "why",
+        },
+        render: |f, out| {
+            out.push_str("Cannot make a vat of `");
+            out.push_str(&content_of_string(f.path));
+            out.push_str("`: ");
+            out.push_str(&visible_of_string(f.why));
+        },
+    },
+
     /// Second program added to a vat.
     ProgramAlreadyAdded {
         fields: {},

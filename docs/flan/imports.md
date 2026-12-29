@@ -220,11 +220,12 @@ $ flan
   of its own) may import from every `core:` and `sys:` source.
 * The program of a [project](#projects), which `flan` runs from the project's
   file, may import from the project's modules too, and so may those modules,
-  which import from `core:` as it does. So may a program which a vat is [given by
+  which import from `core:` as it does. That goes for a project which a [vat is
+  made of](./vats.md#vats-of-files), too. So may a program which a vat is [given by
   its loader](./vats.md#giving-a-vat-its-code), with modules which are given the
   same way. No other program has these: one in a file of any other name, one given
   with `--eval` or from stdin, one in a session, one which `fvi` runs, or one
-  which is given to `vats.make()`.
+  which is given to `vats.make()` as an AST.
 * A program which a program embedding the library runs, in a vat, has the
   `core:` sources and whatever sources the embedder gives. (The resolution
   the embedder makes, to hand the vat, has the built-in `core:` members
@@ -380,10 +381,12 @@ Any other program has no modules of its own, whether it is in a file with
 another name or isn't in a file at all. Nothing looks for a project file: not in
 the current directory, nor above the program's.
 
-A program which a [vat](./vats.md) runs can have modules too, if it's given to the
-vat by [the vat's loader](./vats.md#giving-a-vat-its-code), as they are. They need
-not be in files. The rules here on names, exports, and loading are the same for
-those. What is said of files is only for a project which `flan` runs.
+A program which a [vat](./vats.md) runs can have modules too. `vats.make()` takes the
+path of a project, and [makes a vat](./vats.md#vats-of-files) of what `flan` would
+run for that. A program and its modules can also be given to a vat by [its
+loader](./vats.md#giving-a-vat-its-code), and then need not be in files. The rules
+here on names, exports, and loading are the same for those. What is said of files is
+only for a project which is given by its path.
 
 ### The names of modules
 
@@ -851,7 +854,8 @@ $ flan --eval 'project { suffixes: { ".x": @flanCode } }; 1'
 
 These are found as a program's modules are [loaded](#how-modules-are-loaded).
 Where `flan` loads them, no program can catch them, but where another does so by [a
-vat's loader](./vats.md#giving-a-vat-its-code), it can. Their problems are
+vat's loader](./vats.md#giving-a-vat-its-code), it can. (From [`vats.make()` of a
+path](./vats.md#vats-of-files), each is the cause of the error.) Their problems are
 [`ImportNoModule`](./errors.md#importnomodule),
 [`ExportNoModule`](./errors.md#exportnomodule), and
 [`NotGrantedToModule`](./errors.md#notgrantedtomodule). Each is located at the

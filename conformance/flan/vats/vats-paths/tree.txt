@@ -1,0 +1,26 @@
+# Makes, for `bash`, the directory "$1", with the files which the programs of this
+# case make vats of: each file of the case whose name has a `-`, at the path which
+# that name has with a `/` for each `-`.
+for file in *-*; do
+  path="$1/${file//-//}"
+  mkdir -p "${path%/*}"
+  cp "${file}" "${path}"
+done
+
+# The rest aren't files of the case. One is no Flan code, and one is a directory.
+echo 'export const x = 1 +' > "$1/wrong/syntax/inner.flan"
+mkdir "$1/wrong/unread/part.flan"
+
+# These are ASTs. The path in the locations of one is that of another file here.
+flan asAst.flan program '=> "from an AST"' x.flan > "$1/lone/ast.fval1"
+flan asAst.flan program '=> zork' lone/count.flan > "$1/lone/offset.fval1"
+flan asAst.flan program 'project { suffixes: { ".x": @flanCode } }; => 1' x.flan \
+  > "$1/lone/declares.fval1"
+flan asAst.flan module 'export const x = "a module"' x.flan > "$1/mixed/part.fval1"
+flan asAst.flan module 'export const x = zork' x.flan \
+  > "$1/wrong/astModule/part.fval1"
+mkdir "$1/wrong/offset"
+cp "$1/lone/offset.fval1" "$1/wrong/offset/project.fval1"
+
+# There can be space before an AST.
+printf '\n \t%s\n' "$(cat lone-noPlace.txt)" > "$1/lone/noPlace.txt"

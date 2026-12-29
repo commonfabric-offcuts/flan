@@ -61,8 +61,12 @@ use crate::session::{EvalError, InterruptSource};
 use crate::site::Site;
 use crate::source::{SourceEntry, span_non_empty, span_or, stamp_span};
 use crate::stack::StackLimit;
+use crate::streams::FileSystemHandle;
 use crate::system_iotas;
-use crate::system_modules::{finish_system_module_eval, format_module_eval_error};
+use crate::system_modules::{
+    ModuleLoadStep, PendingModuleEval, finish_system_module_eval, format_module_eval_error,
+    next_system_module_step,
+};
 use crate::templates::{
     ArraySpec, ParsedHole, apply_widths, cook_pieces, extract_template_array_elements, parse_hole,
     push_checked_utf16, render_value_by_directive, sep_before,
@@ -70,8 +74,9 @@ use crate::templates::{
 use crate::vat_code::{ReadyProgram, VatCode, check_loader_call, exports_args};
 use crate::vat_crossing::{
     InternalCrossing, VatImportStep, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make,
-    cross_args, cross_value, end_all_children_of, end_vat_tree, finish_vat_make,
-    make_vat_blocked_error, make_vat_ended_error, step_vat_import_binding,
+    check_grant, cross_args, cross_value, end_all_children_of, end_vat_tree, file_system_for,
+    hand_over_vat, make_vat_blocked_error, make_vat_ended_error, make_vat_not_made_error,
+    ready_vat, step_vat_import_binding,
 };
 use crate::vats::{
     ForwarderHandle, IdentityKey, LoaderHandle, VatEnding, VatId, VatInitState, VatObjHandle,
@@ -3245,10 +3250,10 @@ impl<'a> Vm<'a> {
             }
             (RuntimeValue::Vats(vats), Some("make")) => {
                 self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
-                check_allowed_keywords(&name, &keywords, &["grant"])
+                check_allowed_keywords(&name, &keywords, &["fileSystem", "grant"])
                     .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
-                let grant = keywords.get(&FlanStringAtom::from("grant"));
-                self.make_vat(vats.clone(), pos_args.first(), grant, call_site, &built_ins)
+                let program = pos_args.first();
+                self.make_vat(vats.clone(), program, &keywords, call_site, &built_ins)
             }
             (RuntimeValue::Vat(vat), Some("init")) => {
                 self.init_vat(vat, pos_args, keywords, call_site, built_ins)
@@ -3327,13 +3332,19 @@ impl<'a> Vm<'a> {
     ) -> Evaluated {
         let current_vat = self.current_vat;
         let vat = self.vats.get_mut(current_vat).expect("active vat present");
+        // What system Flan's own file system opens has no number either.
+        let mut internal_id = system_iotas::INTERNAL_ID;
+        let next_iota_id = match recv {
+            RuntimeValue::FileSystem(files) if files.id() == internal_id => &mut internal_id,
+            _ => &mut vat.next_iota_id,
+        };
         let result = builtin_method(
             recv,
             name,
             pos_args,
             keywords,
             current_vat,
-            &mut vat.next_iota_id,
+            next_iota_id,
             self.heap,
             self.interrupt,
         );
@@ -3960,18 +3971,21 @@ impl<'a> Vm<'a> {
         &mut self,
         vats_handle: VatsHandle,
         program: Option<&RuntimeValue>,
-        grant: Option<&RuntimeValue>,
+        keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
         call_site: Site,
         built_ins: &CallBuiltIns,
     ) -> Evaluated {
         let caller_vat = self.current_vat;
+        let grant = keywords.get(&FlanStringAtom::from("grant"));
         let raise = |vm: &Self, err| {
             let name = FlanStringAtom::from("make");
             vm.error_of_builtin_call(err, call_site, &name, "core:base", false, built_ins)
         };
+        let files = check_grant(grant).and_then(|()| file_system_for(program, keywords));
+        let files = files.map_err(|e| raise(self, e))?;
         let state = begin_vat_make(
             &vats_handle,
-            program,
+            program.filter(|_| files.is_none()),
             grant,
             caller_vat,
             false,
@@ -3988,7 +4002,16 @@ impl<'a> Vm<'a> {
             let pending = match step.map_err(|e| raise(self, e))? {
                 VatMakeStep::EvalModule(pending) => pending,
                 VatMakeStep::Ready => {
-                    return Ok(Some(RuntimeValue::Vat(finish_vat_make(state, self.vats))));
+                    let vats_handle = ready_vat(state, self.vats);
+                    if let Some((path, files)) = files {
+                        let loaded = self.load_files(child_id, path, files, call_site, built_ins);
+                        if let Err(stop) = loaded {
+                            abort_vat_make(child_id, self.vats, self.heap);
+                            return Err(stop);
+                        }
+                    }
+                    let vat = hand_over_vat(&vats_handle, caller_vat, child_id, self.vats);
+                    return Ok(Some(RuntimeValue::Vat(vat)));
                 }
             };
             let mut roots = state.held_values();
@@ -4012,17 +4035,82 @@ impl<'a> Vm<'a> {
                         Stop::EndedVat(err) if err.is_some() => {
                             Stop::from(err.expect("checked just above"))
                         }
-                        stop @ Stop::Error(_) => {
-                            let err = self.value_for_host(stop).expect_err("an error");
-                            Stop::Host(Box::new(format_module_eval_error(&pending, err)))
-                        }
                         // This is not an `EndedVat`: one with no error arises only in a vat which
                         // something else has ended, and nothing else can end a vat that's being
                         // made.
-                        stop => stop,
+                        stop => self.failure_of_module(&pending, stop),
                     });
                 }
             }
+        }
+    }
+
+    /// Gives a vat which is being made its code from the files at a path, by the system module
+    /// which does that, in the current vat. What that uses has no number, and no program can
+    /// reach it.
+    fn load_files(
+        &mut self,
+        child_id: VatId,
+        path: &FlanString,
+        files: &FileSystemHandle,
+        call_site: Site,
+        built_ins: &CallBuiltIns,
+    ) -> Result<(), Stop> {
+        let vat_id = self.current_vat;
+        let module = self.system_module("vatFiles")?;
+        let load = record_map(&module).remove(&FlanStringAtom::from("load"));
+        let load = load.expect("the module has it");
+        let loader = LoaderHandle::for_files(self.vats.alloc_uid(), vat_id, child_id);
+        let files = files.remake(system_iotas::INTERNAL_ID, self.vats.alloc_uid(), vat_id);
+        let args = vec![
+            RuntimeValue::Loader(loader),
+            RuntimeValue::Data(Value::String(path.clone())),
+            RuntimeValue::FileSystem(files.clone()),
+        ];
+        let frames = built_ins.of_vat_call(BuiltInName::from("make"), call_site);
+        let callback = CallBuiltIns::same(frames.clone());
+        let result = self.keeping([load.clone(), args[0].clone()], |vm| {
+            vm.call(load, None, args, BTreeMap::new(), call_site, callback)
+        });
+        files.close_all();
+        let Some(failure) = result? else {
+            return Ok(());
+        };
+        let stack = self.capture_stack(Some(self.span_at(call_site)), frames);
+        let error = make_vat_not_made_error(vat_id, path, &record_map(&failure), stack);
+        Err(Stop::Error(error))
+    }
+
+    /// Gets the record of what one of the implementation's own modules exports, evaluating it
+    /// in the current vat first if it isn't yet.
+    fn system_module(&mut self, name: &str) -> Result<RuntimeValue, Stop> {
+        let vat_id = self.current_vat;
+        loop {
+            let step = next_system_module_step("sys", name, self.vats, vat_id);
+            let pending = match step.map_err(|e| Stop::Host(Box::new(e)))? {
+                ModuleLoadStep::Cached(record) => return Ok(record),
+                ModuleLoadStep::EvalNext(pending) => pending,
+            };
+            let roots = pending.extra_roots.iter().cloned();
+            let result = self.keeping(roots, |vm| vm.run_in_vat(&pending.code, vat_id));
+            let exports = match result {
+                Ok(exports) => exports.expect("a module's exports are a record"),
+                Err(stop) => return Err(self.failure_of_module(&pending, stop)),
+            };
+            finish_system_module_eval(&pending, exports, self.vats, vat_id)
+                .map_err(|e| Stop::Host(Box::new(e)))?;
+        }
+    }
+
+    /// Makes the failure of a system module's evaluation, which is a bug, unless it's one of the
+    /// vat's, which ran out of stack, say.
+    fn failure_of_module(&mut self, pending: &PendingModuleEval, stop: Stop) -> Stop {
+        match stop {
+            stop @ Stop::Error(_) => {
+                let err = self.value_for_host(stop).expect_err("an error");
+                Stop::Host(Box::new(format_module_eval_error(pending, err)))
+            }
+            stop => stop,
         }
     }
 
@@ -4425,7 +4513,8 @@ impl<'a> Vm<'a> {
         let state = self.vats.get_mut(vat_id).expect("it hasn't ended");
         let mut code = state.code.take().expect("another vat made it");
         let library = self.vats.module_library();
-        let result = code.call_loader(library, name, pos_args, keywords);
+        let is_for_files = loader.is_for_files();
+        let result = code.call_loader(library, name, pos_args, keywords, is_for_files);
         let state = self.vats.get_mut(vat_id).expect("it was just there");
         state.code = Some(code);
         result.map_err(|e| self.error_of_method(e, call_site, name, built_ins))
