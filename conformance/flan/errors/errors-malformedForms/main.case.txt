@@ -298,17 +298,26 @@ exit 1
 # function which the block declares too.
 #
 
-$ flan --eval 'block k { const f = fn () { break k 1 }; f() }'
-1
+$ flan --eval 'fn g() { block k { const f = fn () { break k 1 }; f() } }; g()'
 --
+stderr:
+(program):1:38: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
 
-$ flan --eval 'block k { fn f() { break k 1 }; f() }'
-1
+$ flan --eval 'fn g() { block k { fn f() { break k 1 }; f() } }; g()'
 --
+stderr:
+(program):1:29: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
 
-$ flan --eval 'block k { class C { public m() { break k 1 } }; new C().m() }'
-1
+$ flan --eval 'fn g() { block k { class C { public m() { break k 1 } }; new C().m() } }; g()'
 --
+stderr:
+(program):1:43: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
 
 $ flan --eval 'const x = block k { const f = fn () { break k 1 }; f(); => 2 }; => x'
 1
