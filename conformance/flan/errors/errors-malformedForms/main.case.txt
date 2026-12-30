@@ -188,6 +188,24 @@ stderr:
 exit 1
 
 #
+# A `hole` which is the value of an indexed entry has nothing after it.
+#
+
+$ flan --eval '[0: hole $'
+--
+stderr:
+(program):1:10: Unexpected character: `$`.
+--
+exit 1
+
+$ flan --eval '[0: hole..]'
+--
+stderr:
+(program):1:5: Unexpected word: `hole`.
+--
+exit 1
+
+#
 # The count of a run of holes is not an `int`, however large it is.
 #
 

@@ -5587,9 +5587,15 @@ export class Parser {
     expect(":")
 
     const text      = tokens[at][@text]
+    const after     = tokens[at + 1] ?? tokens[at]
     const isRemover = ((text != "") && (text == remover)
       && ((remover == "delete")
-        || place[@stops][tokens[at + 1][@text]]?))
+        || (after[@text] == ",") || (after[@text] == "]")))
+
+    // What comes after a `hole` is what tells whether it is one.
+    if ((text == "hole") && (remover == text) && (after[@kind] == @malformed)) {
+      throw after[@value]
+    }
 
     if (text == "?") {
       parseMarked(place, fn (marked) {
