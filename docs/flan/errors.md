@@ -312,7 +312,8 @@ A text with several syntax errors in it is reported with one, the first: an
 error is reported as soon as the text up to and including some token can't be
 the beginning of any well-formed text, whatever is wrong with what follows.
 Where one token shows two errors at once, the one reported is the one located
-first.
+first. (Only [`flan --check`](../tools/flan.md#more-than-one-syntax-error)
+reports more than one.)
 
 ```console
 $ flan --eval 'f(k: 1, k: 2 blorp)'

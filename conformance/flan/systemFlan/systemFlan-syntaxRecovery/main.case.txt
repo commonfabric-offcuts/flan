@@ -1,0 +1,50 @@
+#
+# The system Flan module `syntaxRecovery`
+# (`src/flan-system/syntaxRecovery.flan`): the finding of more than one syntax
+# error in a text, for `flan --check`. As with `ttyPolicy` (see
+# `systemFlan-ttyPolicy`, whose header says how), each command runs, with `flan
+# --eval`, the program `compose.txt` makes of the module, wrapped in a
+# function, `syntaxRecovery()`, whose result is the record of the module's
+# exports, and a driver. These commands run only through the shell.
+#
+
+$ flan --eval "$(sh compose.txt exports.flan)"
+[@recoveryOf]
+--
+
+#
+# Each line is of a text, with the places of its syntax errors, as they are
+# found one after the other. Those in parentheses are not to be reported. After
+# a `|`, nothing more is to be found.
+#
+
+$ flan --eval "$(sh compose.txt rules.flan)"
+nothing wrong: 
+a statement: 6:18 12:20
+in an array: 2:5 5:5 (4:4) (3:4) 8:18
+in a block: 2:15 5:10 7:9 11:12
+after lines of a test: 4:9 7:9
+in a class: 2:19 6:3 12:20
+brackets which do not match: 2:9 11:20
+after a closing bracket: 3:3 7:20
+a closing bracket alone: 1:1 5:20
+the rest of a string: 3:6 7:20
+a bracket missing before: 5:3 12:20
+and before other statements: 3:1 (5:20) (6:20) (8:20)
+and after another error: 2:7 (5:1) 10:5 13:5 (12:4) (11:4)
+the line after: 1:20 (3:20) (4:20)
+a `return`, first: 1:1 (3:20) (4:1) (5:3)
+of context: 1:18 (3:1) (5:1) (7:1) (9:1) (11:1) 13:3
+the end: 1:18 (3:17)
+a string at the end: 1:18 3:20
+a long string: 1:20 |
+quotes which begin none: 1:20 |
+a template: 1:20 |
+a doc comment: 1:20 |
+a comment: 1:20 |
+brackets in others: 1:20 23:28
+others by an error: 2:12 4:11 6:10 9:9 11:5 (10:4) (7:4) (5:4) (3:4)
+not indented: 3:5 |
+ten: 1:3 5:3 9:3 13:3 17:3 21:3 25:3 29:3 33:3 37:3 |
+line breaks: 1:5 5:5 8:3
+--

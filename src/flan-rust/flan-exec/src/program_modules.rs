@@ -36,6 +36,7 @@ use crate::runtime_value::RuntimeValue;
 use crate::session::{EvalError, LoadError, OnProblem, UnboundCheck, UnboundName, attach_path};
 use crate::source::SourceEntry;
 use crate::source_texts::SourceTexts;
+use crate::syntax_recovery::later_errors_of;
 use crate::system_modules::{ModuleLibrary, with_exports_record};
 use crate::vats::{VatId, VatTable};
 
@@ -1486,15 +1487,44 @@ impl ModuleLoader<'_> {
     ) -> Result<(), EvalError> {
         let path = loaded.found[&name].path.as_ref();
         let path = path.expect("a file which was read has a path").clone();
-        match self.parse_module(path, text) {
+        match self.parse_module(path.clone(), &text) {
             Ok((module, unbound)) => {
                 self.note_unbound(unbound, module.path.as_ref())?;
                 loaded.parsed.insert(name, module);
             }
             Err(error) => {
-                self.note(error)?;
+                let code = matches!(text.form, ModuleForm::FlanCode).then_some(&*text.text);
+                let scope = self.prelude;
+                self.note_syntax_errors(error, code, |left| {
+                    let empty = HashMap::new();
+                    parse_program(left, Some(&path), ParseMode::Module, scope, &empty)
+                })?;
                 loaded.unreadable.insert(name);
             }
+        }
+        Ok(())
+    }
+
+    /// Notes the error which kept a text from being parsed. If it's a syntax error in Flan
+    /// code, which is then given as `text`, this notes the others which are found in that,
+    /// too, during a check. `parse` parses a text as that one was.
+    pub(crate) fn note_syntax_errors<T>(
+        &mut self,
+        error: EvalError,
+        text: Option<&str>,
+        parse: impl FnMut(&str) -> Result<T, ParseError>,
+    ) -> Result<(), EvalError> {
+        let later = match (&error, text) {
+            (EvalError::Parse(ParseError::Syntax(first)), Some(text))
+                if self.on_problem.is_some() =>
+            {
+                later_errors_of(text, first, parse)?
+            }
+            _ => Vec::new(),
+        };
+        self.note(error)?;
+        for error in later {
+            self.note(EvalError::Parse(ParseError::Syntax(Box::new(error))))?;
         }
         Ok(())
     }
@@ -1546,7 +1576,7 @@ impl ModuleLoader<'_> {
     fn parse_module(
         &mut self,
         path: FlanStringAtom,
-        module: ModuleText,
+        module: &ModuleText,
     ) -> Result<(ParsedModule, Vec<UnboundName>), EvalError> {
         let ModuleText { text, form } = module;
         // The session keeps the text, to locate an error in. For an AST, there's
@@ -1564,15 +1594,15 @@ impl ModuleLoader<'_> {
         let (program, top_block_depth, check) = match form {
             ModuleForm::FlanCode => {
                 let scope = self.prelude;
-                let surface = parse_program(&text, Some(&path), ParseMode::Module, scope, &empty)?;
+                let surface = parse_program(text, Some(&path), ParseMode::Module, scope, &empty)?;
                 let lowered = lower_repl_program(&surface, &[]);
                 let check = UnboundCheck::of(&lowered.program, scope, &empty, &empty);
                 let options = CoreCheckOptions::default();
-                self.check_syntax(&lowered.program, &text, Some(&path), options)?;
+                self.check_syntax(&lowered.program, text, Some(&path), options)?;
                 (lowered.program, lowered.top_block_depth, check)
             }
             ModuleForm::FlanAst => {
-                let value = parse_value(&text, Some(&path))
+                let value = parse_value(text, Some(&path))
                     .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
                 let program =
                     module_from_value(&value, Some(&path)).map_err(|error| EvalError::Ast {
@@ -2184,7 +2214,25 @@ mod tests {
     fn reports_every_problem_and_none_which_follows_from_another() {
         /// The modules, the program, and the reports.
         type Case<'a> = (Vec<(&'a str, &'a str)>, &'a str, Vec<&'a str>);
-        let cases: [Case<'_>; 12] = [
+        let cases: [Case<'_>; 13] = [
+            // Each syntax error of a module is reported, before what is wrong after it. An AST
+            // has just its first reported.
+            (
+                vec![
+                    (
+                        "a",
+                        "const a = 1 1\n\nexport const b = nope\n\nexport const x = = 1",
+                    ),
+                    ("b", "#core.flan.ast.Program@1 {} 1\n\n1\n\n1 1"),
+                ],
+                "import a from module:a\nimport { x } from module:b\nimport { y } from module:no\n=> [a.x, x, y]",
+                vec![
+                    "(a):1:13: Unexpected token `1`; expected an expression operator or end of statement.",
+                    "(a):5:18: Unexpected token `=`; expected an expression.",
+                    "(b):1:29: Unexpected token `1` after the value.",
+                    "p:3:1-27: Cannot import from `module:no` (`project:no`): there is no `(no)`.",
+                ],
+            ),
             // An export for which that can't be told is one which isn't there.
             (
                 vec![

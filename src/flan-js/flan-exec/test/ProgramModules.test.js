@@ -747,6 +747,19 @@ describe('with a function to call with each problem', () => {
     ]);
   });
 
+  test('reports each syntax error of a module, before what is wrong after it', () => {
+    expect(problemsOf('import a from module:a\nimport { x } from module:b\n'
+      + 'import { y } from module:no\n=> [a.x, x, y]', {
+      a: 'const a = 1 1\n\nexport const b = nope\n\nexport const x = = 1',
+      b: '#core.flan.ast.Program@1 {} 1\n\n1\n\n1 1'
+    })).toStrictEqual([
+      '(a):1:13: Unexpected token `1`; expected an expression operator or end of statement.',
+      '(a):5:18: Unexpected token `=`; expected an expression.',
+      '(b):1:29: Unexpected token `1` after the value.',
+      'p: Cannot import from `module:no` (`project:no`): there is no `(no)`.'
+    ]);
+  });
+
   test('reports a module\'s unbound names before its bad exports', () => {
     expect(problemsOf('import n from module:a\n=> n.x', {
       'a':   'export module c\nexport const x = [nope, nor]',

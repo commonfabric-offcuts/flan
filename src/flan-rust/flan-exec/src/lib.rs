@@ -23,6 +23,7 @@ mod source_texts;
 mod stack;
 mod stand_ins;
 mod streams;
+mod syntax_recovery;
 mod system_iotas;
 mod system_modules;
 mod templates;
