@@ -267,9 +267,11 @@ when a run would begin to evaluate the program or its modules.
 
 If anything is wrong, `flan` writes a report of each problem to stderr, and
 exits with status 1. A run stops at the first problem. `--check` goes on past
-each one, so that more than one can be fixed at a time. Each report is what a
-run would write if that were the only problem. They are in the order in which a
-run looks for them, so the first is the one which a run reports.
+each one, so that more than one can be fixed at a time. They are in the order in
+which a run looks for them, so the first is the one which a run reports. Each of
+the others is what a run would write if that were the only problem. (That is
+nearly always so, but not always, of a syntax error which is not [the first in
+its file](#more-than-one-syntax-error).)
 
 ```console
 $ printf 'const a = 1\nconst b = first(second)\nb.c(first)\n' > wrong.flan
@@ -286,9 +288,9 @@ A mistake is reported once, and what follows from it is not. In particular:
 * A name which nothing binds is reported at its first use in each file. A use
   which is already reported, as one in the name's own declaration is, does not
   count.
-* A module which cannot be read or parsed has that one report, however many
-  files import from it. Whether it exports what they import can't be told, so
-  nothing is reported about that.
+* A module which cannot be read or parsed is reported just for that, however
+  many files import from it. Whether it exports what they import can't be told,
+  so nothing is reported about that.
 * A module which is exported, and is not there, is reported at the [`export
   module`](../flan/imports.md#exporting-a-module), and not at the imports from
   it which `flan` looks at after that. An import from it can be looked at before
@@ -303,14 +305,16 @@ A mistake is reported once, and what follows from it is not. In particular:
 
 Some problems keep others from being found until they are fixed:
 
-* A syntax error ends the check of its file, unless it is one of those which are
-  looked for once the whole file has been parsed: an [unreachable
+* If a file has a syntax error, nothing is reported of it but [syntax
+  errors](#more-than-one-syntax-error), unless the error is one of those which
+  are looked for once the whole file has been parsed: an [unreachable
   statement](../flan/blocks.md#unreachable-statements), a `break` or a
   `continue` with no loop, a result which cannot be used, a `void` where a value
   is required (other than in an array, a record, a spread, or a `quant`), a name
   used in its own declaration, a binding which is not used, or a broken rule of
-  a [class](../flan/classes.md) (other than a second `constructor`). So a name
-  which is declared twice, for example, ends the check.
+  a [class](../flan/classes.md) (other than a second `constructor`). So in a
+  file where a name is declared twice, for example, a name which nothing binds
+  is not reported.
 * A file which has an [AST](#running-an-ast) has one report for what is wrong
   with it as an AST.
 * Of the rules about which variables a class's
@@ -334,6 +338,52 @@ a program which imports from it.
 `--check` needs a program in a file, or in the directory of a project. It is a
 usage error with `--eval`, with `--debug-ast`, and for a program read from
 stdin. Any arguments after the program are ignored.
+
+### More than one syntax error
+
+What comes after a syntax error in a file may be meant in more than one way, so
+`flan` can only judge what is a mistake of its own there, and what only follows
+from the error. It passes over the part of the file which has the error, and
+goes on after that. The part is a line, with the lines after it which are
+indented more and the closing bracket after those: most often a statement, a
+class's member, or an element of an array.
+
+```console
+$ printf 'const sizes = [1, 2 3]
+
+fn half(n) {
+  retrun n / 2
+}
+
+stdout.printStr(`${half(sizes[0]}\\n`)
+' > typos.flan
+$ flan typos.flan
+typos.flan:1:21: Unexpected token `3`; expected `,` or `]`.
+$ flan --check typos.flan
+typos.flan:1:21: Unexpected token `3`; expected `,` or `]`.
+typos.flan:4:10: Unexpected token `n`; expected an expression operator, end of statement, or `}`.
+typos.flan:7:33: Unexpected token `}`; expected `,` or `)`.
+```
+
+It goes by how the file is indented, and checks that against the brackets. The
+language does not use indentation, but it shows what was meant where a bracket
+is missing. Where it can't tell, it reports less:
+
+* Of a part which is passed over, only the first syntax error is reported, and
+  nothing is reported of the line after it.
+* If the brackets of a part do not match, what is around it is passed over, too.
+  If the brackets and the indentation disagree before the error, as where a
+  bracket is missing, that is the whole of the outermost statement.
+* After the first error, those which depend on what is around them are not
+  reported, as for a bracket which matches none, or a `return` outside of a
+  function; and neither is one at the end of the file.
+* If a string, a template, or a comment never ends which can be more than a line
+  long, or if the file is not indented as its brackets go, only the first error
+  is reported.
+* At most 10 are reported for a file.
+
+So once those which are reported are fixed, there may be others. And now and
+then, one which is reported only follows from another.
 
 ## Interactive session
 

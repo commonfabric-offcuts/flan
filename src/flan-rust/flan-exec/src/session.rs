@@ -1081,8 +1081,15 @@ impl Session {
         }));
         let result = self.eval(source, path, mode);
         if let Err(error) = result {
-            // It keeps the rest from being checked.
-            self.note(error).expect("nothing ends the check");
+            // It keeps the rest from being checked, but for the rest of a text of Flan code.
+            let code = (!is_fval1_ast_source(source)).then_some(source);
+            let path = path.map(FlanStringAtom::from);
+            let scope = self.universal_prelude_scope.clone();
+            self.loader()
+                .note_syntax_errors(error, code, |left| {
+                    parse_program(left, path.as_ref(), mode, &scope, &HashMap::new())
+                })
+                .expect("nothing ends the check");
         }
         self.on_problem = None;
         count.get()

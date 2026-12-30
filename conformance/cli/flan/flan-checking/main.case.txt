@@ -293,6 +293,79 @@ badAst.txt: At the root: Missing field `body` of a `Program`.
 exit 1
 
 #
+# More than one syntax error is reported of a file, up to 10, in place of
+# anything else that is wrong with it. The first is what a run reports. (What is
+# passed over after each is in `systemFlan-syntaxRecovery`.)
+#
+
+$ printf 'const a = 1 1\n\nconst b = nope\n\nconst c = = 1\n\nb.x\n\nif (b) { b(1 }\n' > several.txt; flan --check several.txt
+--
+stderr:
+several.txt:1:13: Unexpected token `1`; expected an expression operator or end of statement.
+several.txt:5:11: Unexpected token `=`; expected an expression.
+several.txt:9:14: Unexpected token `}`; expected `,` or `)`.
+--
+exit 1
+
+$ printf 'const a = 1 1\n\nconst b = nope\n\nconst c = = 1\n\nb.x\n\nif (b) { b(1 }\n' > severalRun.txt; flan severalRun.txt
+--
+stderr:
+severalRun.txt:1:13: Unexpected token `1`; expected an expression operator or end of statement.
+--
+exit 1
+
+#
+# So it is of the project file, which then has nothing more checked.
+#
+
+$ mkdir several && printf 'import { a } from module:none\n\na(1 1)\n\na(1)\n\na(1 1)\n' > several/project.flan && flan --check several
+--
+stderr:
+several/project.flan:3:5: Unexpected token `1`; expected `,` or `)`.
+several/project.flan:7:5: Unexpected token `1`; expected `,` or `)`.
+--
+exit 1
+
+#
+# And so it is of each module, where a run would report its first. What another
+# imports from it is not reported.
+#
+
+$ mkdir modules && printf 'import { a } from module:a\nimport { b } from module:b\n[a, b, nope]\n' > modules/project.flan && printf 'export const a = 1 1\n\nexport const c = 1\n\nexport const d = = 1\n' > modules/a.flan && printf 'import { x } from module:a\nexport const b = [x, nope]\n' > modules/b.flan && flan --check modules
+--
+stderr:
+modules/project.flan:3:8-11: Unbound variable: `nope`.
+modules/a.flan:1:20: Unexpected token `1`; expected an expression operator or end of statement.
+modules/a.flan:5:18: Unexpected token `=`; expected an expression.
+modules/b.flan:2:22-25: Unbound variable: `nope`.
+--
+exit 1
+
+#
+# A declaration of a project outside of a project file is an error like the
+# others.
+#
+
+$ printf 'project {}\n\n1 1\n\nb(1)\n\nb(1 1)\n' > declares.txt; flan --check declares.txt
+--
+stderr:
+declares.txt:1:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
+declares.txt:7:5: Unexpected token `1`; expected `,` or `)`.
+--
+exit 1
+
+#
+# An AST in FVAL1 has just the first of its syntax errors reported.
+#
+
+$ printf 'fval1: 1 1\n\n1\n\n2 2\n' > syntax.txt; flan --check syntax.txt
+--
+stderr:
+syntax.txt:1:10: Unexpected token `1` after the value.
+--
+exit 1
+
+#
 # There has to be a program, and in a file.
 #
 

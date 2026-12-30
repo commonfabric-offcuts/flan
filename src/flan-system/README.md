@@ -29,6 +29,9 @@ writing it.
 * `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
   of a message, and the finding of the unknown keys of a record of options, for
   the modules in `core/` and `sys:`.
+* `syntaxRecovery.flan` -- What `flan --check` does after a syntax error, to
+  find others in the same text: what part of the text to leave out, for the
+  parser to go on, and which errors only follow from another.
 * `ttyOptions.flan` -- The `--tty` option of `fvi` and `flan`: the check of its
   record, with the messages about what is wrong with it, and the choice of a
   palette from it and the facts about an output.
