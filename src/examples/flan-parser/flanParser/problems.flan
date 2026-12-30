@@ -140,10 +140,19 @@ Shows a name as a program writes a reference to a variable of it.
   * name: The name.
 * returns: The text to show.
 ---
-export fn shownName(name :: String) :: String => (
-  (isIdentifier(name) && !isReserved(name))
-    ? name
-    : (REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`))
+export fn shownName(name :: String) :: String {
+  fn isPlain(text :: String) :: Boolean => (
+    isIdentifier(text) && !isReserved(text))
+
+  if (isPlain(name)) {
+    return name
+  } else if (name.startsWithSeq("break ") && isPlain(name["break ".length..])) {
+    // It's what the breaker of a named block is bound by.
+    return `breaker ${name["break ".length..]}`
+  }
+
+  return REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`
+}
 
 ---
 Shows a name as a program writes that of a method.

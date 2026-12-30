@@ -2227,9 +2227,7 @@ export class Parser {
     if (tokens[at][@text] == "breaker") {
       at += 1
 
-      const name  = readName(line, true)
-      const shown = (shownName(name) == name) ? `breaker ${name}` : (
-        shownName(`break ${name}`))
+      const shown = shownName(`break ${readName(line, true)}`)
 
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     }

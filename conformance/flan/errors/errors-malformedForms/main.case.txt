@@ -122,6 +122,31 @@ stderr:
 exit 1
 
 #
+# A name which is that of a named block's breaker is shown as a `breaker`.
+#
+
+$ flan --eval '#ident("break k") = 1'
+--
+stderr:
+(program):1:1: Cannot assign to undeclared variable `breaker k`.
+--
+exit 1
+
+$ flan --eval 'const #ident("break k") = 1; #ident("break k") = 2'
+--
+stderr:
+(program):1:30: Cannot assign to `const breaker k`.
+--
+exit 1
+
+$ flan --eval '#ident("break a b") = 1'
+--
+stderr:
+(program):1:1: Cannot assign to undeclared variable `#ident("break a b")`.
+--
+exit 1
+
+#
 # In an array, what is after a `hole`, and the mark of a slice after a form which
 # is not an operand.
 #
