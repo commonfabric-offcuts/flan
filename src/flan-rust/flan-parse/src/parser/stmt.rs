@@ -1460,6 +1460,26 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Checks that the next token, where an escaping form takes no value, begins one, if it's
+    /// malformed: a string which does not end does, say. A comment or a doc comment which does not
+    /// end does not, nor does a character which begins no token. The error is then the token's own.
+    #[cold]
+    pub(super) fn check_value_begun(&self, next: &FlanToken) -> Result<(), ParseError> {
+        let FlanTokenKind::Malformed(error) = &next.kind else {
+            return Ok(());
+        };
+        let rest = &self.src()[next.pos..];
+        let begins = !rest.starts_with("---")
+            && rest.starts_with(|c: char| {
+                c.is_ascii_digit() || matches!(c, '"' | '`' | '@' | '+' | '-')
+            });
+        if begins {
+            Ok(())
+        } else {
+            Err(self.syn((**error).clone()))
+        }
+    }
+
     pub(super) fn start_return(
         &mut self,
         kw_pos: usize,
@@ -1492,6 +1512,7 @@ impl<'a> Parser<'a> {
             Some(ResultKind::Guard | ResultKind::Optional) | None => None,
         };
         if has_value && let Some(msg) = refusal {
+            self.check_value_begun(&next)?;
             return Err(self.syn_msg(kw_pos, msg));
         }
         if next.is_punct("=>") {

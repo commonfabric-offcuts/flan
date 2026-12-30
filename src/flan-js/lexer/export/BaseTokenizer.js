@@ -117,6 +117,10 @@ export class BaseTokenizer {
    * stream's source (an invalid UTF-8 sequence, say) is thrown here, since
    * nothing can be told of a token which it cuts short.
    *
+   * The position of a malformed token is where it starts, or, where none does
+   * since a comment before it does not end, the end of the text: in any case,
+   * not right after what is before it. Its error has a location of its own.
+   *
    * @returns {Token} The token.
    */
   peek() {
@@ -127,7 +131,8 @@ export class BaseTokenizer {
       return this.next();
     } catch (e) {
       if ((e instanceof FlanSyntaxError) && (e !== stream.sourceError)) {
-        return new Token('malformed', '', e, stream.tokenStart, stream);
+        return new Token('malformed', '', e,
+          Math.min(stream.tokenStart, stream.position), stream);
       }
 
       throw e;

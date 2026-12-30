@@ -765,3 +765,199 @@ stderr:
 (program):1:66: Cannot use `break` here: no loop encloses it in this function.
 --
 exit 1
+
+#
+# What follows a `continue`, which takes no value. A string which does not end
+# begins a value, as does anything else which is malformed only further on. A
+# comment which does not end begins none, nor does a doc comment, or a
+# character which begins no token.
+#
+
+$ flan --eval 'while (true) { continue "'
+--
+stderr:
+(program):1:25: Cannot give a value to `continue`.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue """'
+--
+stderr:
+(program):1:25: Cannot give a value to `continue`.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue `'
+--
+stderr:
+(program):1:25: Cannot give a value to `continue`.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue @"'
+--
+stderr:
+(program):1:25: Cannot give a value to `continue`.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue 1x'
+--
+stderr:
+(program):1:25: Cannot give a value to `continue`.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue /*'
+--
+stderr:
+(program):1:25: Unterminated block comment.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue /**/ /*'
+--
+stderr:
+(program):1:30: Unterminated block comment.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue ---'
+--
+stderr:
+(program):1:28: Unterminated doc comment.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue \'
+--
+stderr:
+(program):1:25: Unexpected character: `\`.
+--
+exit 1
+
+$ flan --eval 'while (true) { continue $'
+--
+stderr:
+(program):1:25: Unexpected character: `$`.
+--
+exit 1
+
+$ flan --eval 'block k { continue /*'
+--
+stderr:
+(program):1:20: Unterminated block comment.
+--
+exit 1
+
+$ flan --eval 'block k { break /*'
+--
+stderr:
+(program):1:17: Unterminated block comment.
+--
+exit 1
+
+$ flan --eval 'block k { break k /*'
+--
+stderr:
+(program):1:19: Unterminated block comment.
+--
+exit 1
+
+#
+# The same goes for a `return` in a function which produces `void`.
+#
+
+$ flan --eval 'fn f() :: void { return "'
+--
+stderr:
+(program):1:18: Cannot return a value from this function.
+--
+exit 1
+
+$ flan --eval 'fn f() :: void { return /*'
+--
+stderr:
+(program):1:25: Unterminated block comment.
+--
+exit 1
+
+$ flan --eval 'fn f() :: void { return ---'
+--
+stderr:
+(program):1:28: Unterminated doc comment.
+--
+exit 1
+
+$ flan --eval 'fn f() :: void { return \'
+--
+stderr:
+(program):1:25: Unexpected character: `\`.
+--
+exit 1
+
+$ flan --eval 'fn f() { return /*'
+--
+stderr:
+(program):1:17: Unterminated block comment.
+--
+exit 1
+
+#
+# What follows a keyword form and a `?`, which may be a test's or a
+# conditional's.
+#
+
+$ flan --eval 'if (true) {} ? "'
+--
+stderr:
+(program):1:17: Unterminated string.
+--
+exit 1
+
+$ flan --eval 'if (true) {} ? /*'
+--
+stderr:
+(program):1:16: Unterminated block comment.
+--
+exit 1
+
+$ flan --eval 'if (true) {} ? 1'
+--
+stderr:
+(program):1:1: Cannot use an `if` as an operand without parentheses.
+--
+exit 1
+
+#
+# The digits of a `blob` which do not end, after what might be a
+# conditional's first part.
+#
+
+$ flan --eval '1 ? [2] #0x['
+--
+stderr:
+(program):1:9: Unexpected token `#`; expected an expression operator, end of statement, or `:`.
+--
+exit 1
+
+$ flan --eval '1 ? [2, #0x[+], 3]'
+--
+stderr:
+(program):1:5: Cannot use `[` after a `?` test without parentheses.
+--
+exit 1
+
+#
+# A program can catch each of these.
+#
+
+$ flan --eval 'import { flanCode } from core:dataFormats; try { flanCode.parse("continue /*") } catch (e) { => e.problem.payload }'
+{
+  column: 10,
+  formatName: @flanCode,
+  line: 1,
+  message: "Unterminated block comment.",
+  path: "(text)"
+}
+--
