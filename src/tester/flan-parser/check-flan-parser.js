@@ -131,18 +131,22 @@ let   failures   = 0;
  * @param {ReadonlyArray<ParserTask>} tasks The comparisons.
  */
 async function check(what, name, tasks) {
-  const start  = Date.now();
-  const report = new ParserReport(await new ParserComparison({
+  const start   = Date.now();
+  const results = await new ParserComparison({
     flan, jobs, projectDir: join(projectDir, 'src/examples/flan-parser'),
     workDir: join(workDir, name)
-  }).run(tasks));
-  const time   = ((Date.now() - start) / 1000).toFixed(1);
+  }).run(tasks);
+  const report  = new ParserReport(results);
+  const time    = ((Date.now() - start) / 1000).toFixed(1);
 
   console.log(`${what} (${time} s)`);
   report.lines().forEach((line) => console.log(line));
   console.log();
 
-  if (report.problemCount !== 0) {
+  if (results.length !== tasks.length) {
+    throw new Error(`Ended early, after ${results.length} of ${tasks.length} `
+      + 'comparisons: too many texts stop the parser in Flan.');
+  } else if (report.problemCount !== 0) {
     failures++;
   } else if (report.sameCount === 0) {
     throw new Error('Neither parser made an AST of any of the texts.');

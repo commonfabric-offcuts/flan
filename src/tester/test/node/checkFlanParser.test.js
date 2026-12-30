@@ -138,6 +138,35 @@ $ flan --eval 'DIFFER +'
     expect(status).toBe(1);
   });
 
+  test('ends early where the parser in Flan stops at every text', () => {
+    for (let i = 0; i < 100; i++) {
+      writeFileSync(join(dir, 'src', `x${i}.flan`), `STOP ${i}\n`);
+    }
+
+    const { status, stdout, stderr } = run(['--files']);
+
+    expect(stdout).toMatch(/ 2[0-9] stopped$/m);
+    expect(stderr).toMatch(/^Ended early, after [0-9]+ of 408 comparisons: too many texts stop the parser in Flan\.$/m);
+    expect(status).toBe(1);
+  });
+
+  test('fails at once where the `flan` goes away during the check', () => {
+    const flan = join(dir, 'gone.cjs');
+
+    // It removes itself as it is given the first texts.
+    writeFileSync(flan, `
+      if (process.argv.length > 4) {
+        require('node:fs').rmSync(__filename, { force: true });
+        process.exit(1);
+      }
+    `);
+
+    const { status, stderr } = run(['--files'], flan);
+
+    expect(stderr).toMatch(/^Cannot compare the parsers: .*gone\.cjs/s);
+    expect(status).toBe(1);
+  });
+
   test('fails where the program does not run at all', () => {
     const { status, stderr } = run(['--files'], join(dir, 'florp.cjs'));
 

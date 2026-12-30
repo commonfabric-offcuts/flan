@@ -39,6 +39,9 @@ export class ParserComparison {
    */
   #numbers = new Map();
 
+  /** @type {number} How many texts have stopped the parser in Flan so far. */
+  #stoppedCount = 0;
+
   /**
    * Constructs an instance.
    *
@@ -61,26 +64,25 @@ export class ParserComparison {
   //
 
   /**
-   * Makes the comparisons.
+   * Makes the comparisons. This ends early once too many texts have stopped the
+   * parser in Flan, since each one takes a run of its own.
    *
    * @param {ReadonlyArray<ParserTask>} tasks The comparisons to make.
-   * @returns {Promise<Array<ParserResult>>} Their results, in no order.
+   * @returns {Promise<Array<ParserResult>>} Their results, in no order; fewer
+   *   than there are comparisons if this ended early.
    * @throws {Error} Thrown if the program does not run at all, as where a
-   *   module of the parser in Flan is not well-formed.
+   *   module of the parser in Flan is not well-formed, or the `flan` is not
+   *   there.
    */
   async run(tasks) {
     await this.#writeTexts(tasks);
-
-    const { status, stderr } = await this.#runProgram([]);
-
-    if (status !== 0) {
-      throw new Error(`Cannot compare the parsers: ${stderr.trimEnd()}`);
-    }
+    await this.#checkProgram();
 
     const waiting = ParserTask.batchesOf(tasks, this.#jobs);
     const result  = [];
     const worker  = async () => {
-      for (let batch = waiting.shift(); batch !== undefined;
+      for (let batch = waiting.shift();
+        (batch !== undefined) && !this.#isTooManyStopped;
         batch = waiting.shift()) {
         result.push(...await this.#runBatch(batch));
       }
@@ -88,6 +90,27 @@ export class ParserComparison {
 
     await Promise.all(Array.from({ length: this.#jobs }, worker));
     return result;
+  }
+
+  /**
+   * @returns {boolean} Whether so many texts have stopped the parser in Flan
+   *   that no more are worth trying.
+   */
+  get #isTooManyStopped() {
+    return this.#stoppedCount >= ParserComparison.#MAX_STOPPED;
+  }
+
+  /**
+   * Checks that the program runs, given no texts.
+   *
+   * @throws {Error} Thrown if it does not.
+   */
+  async #checkProgram() {
+    const { status, stderr } = await this.#runProgram([]);
+
+    if (status !== 0) {
+      throw new Error(`Cannot compare the parsers: ${stderr.trimEnd()}`);
+    }
   }
 
   /**
@@ -117,12 +140,13 @@ export class ParserComparison {
    *
    * @param {ReadonlyArray<ParserTask>} batch The comparisons, all of one form.
    * @returns {Promise<Array<ParserResult>>} Their results.
+   * @throws {Error} Thrown if the program no longer runs at all.
    */
   async #runBatch(batch) {
     const result = [];
     let   rest   = batch;
 
-    while (rest.length !== 0) {
+    while ((rest.length !== 0) && !this.#isTooManyStopped) {
       const run   = await this.#runProgram(rest);
       const found = ParserResult.resultsIn(run.stdout,
         new Map(rest.map((t) => [this.#numberOf(t), t])));
@@ -134,7 +158,15 @@ export class ParserComparison {
         break;
       }
 
-      result.push(this.#resultOfEnding(rest[at], run));
+      const ending = this.#resultOfEnding(rest[at], run);
+
+      if (ending.isProblem) {
+        // It may not be the text which is at fault, if the `flan` has gone.
+        await this.#checkProgram();
+        this.#stoppedCount++;
+      }
+
+      result.push(ending);
       rest = rest.slice(at + 1);
     }
 
@@ -227,6 +259,9 @@ export class ParserComparison {
   //
   // Static members
   //
+
+  /** @type {number} How many texts may stop the parser in Flan. */
+  static #MAX_STOPPED = 20;
 
   /**
    * @type {number} The most a run may take, in msec: many times what one does,
