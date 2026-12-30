@@ -148,6 +148,31 @@ stderr:
 exit 1
 
 #
+# A sign goes on with a number only after the `e` of a decimal number's exponent.
+#
+
+$ flan --eval 'x.1e+5'
+--
+stderr:
+(program):1:3: Unexpected token `1e+5`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval 'x.1e1e+5'
+--
+stderr:
+(program):1:3: Unexpected token `1e1e`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval 'x.0x1e+5'
+--
+stderr:
+(program):1:3: Unexpected token `0x1e`; expected an identifier or a string.
+--
+exit 1
+
+#
 # A record's key goes on through an `@` after a part which begins with a digit,
 # though it's not valid then.
 #

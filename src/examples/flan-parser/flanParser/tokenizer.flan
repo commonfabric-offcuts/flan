@@ -17,6 +17,11 @@ The hex digits.
 const HEX_DIGITS = `${DIGITS}abcdefABCDEF`
 
 ---
+The characters which a decimal number may have before its exponent.
+---
+const DECIMAL_CHARS = `${DIGITS}_.`
+
+---
 The characters which may be between the braces of a `\u{...}`.
 ---
 const CODE_POINT_CHARS = `${HEX_DIGITS}, `
@@ -639,17 +644,13 @@ export class Tokenizer {
       at += 1
     }
 
-    const isPrefixed = ((chars[at] == #char("0"))
-      && "bBxX".locate(ahead(1))?)
+    const digitsAt = at
 
     skipNumberRun()
 
     // A sign after a decimal number's `e` is its exponent's.
-    const last = chars[at - 1]
-    const sign = chars[at]
-
-    if (!isPrefixed && ((last == #char("e")) || (last == #char("E")))
-        && ((sign == #char("+")) || (sign == #char("-")))) {
+    if ("+-".locate(chars[at])? && "eE".locate(chars[at - 1])?
+        && isAllOf(textOf(digitsAt, at - 1), DECIMAL_CHARS)) {
       at += 1
       skipNumberRun()
     }
