@@ -3712,6 +3712,7 @@ export class LanguageParser extends LanguageValueParser {
     const error = refusal?.() ?? null;
 
     if (error !== null) {
+      this.#checkValueBegun(next);
       throw error;
     } else if (isArrow) {
       throw FlanSyntaxError.escapeValueArrow(form, next.location);
@@ -3726,6 +3727,34 @@ export class LanguageParser extends LanguageValueParser {
     this.#nesting--;
 
     return value;
+  }
+
+  /**
+   * Checks that the next token, where an escaping form takes no value, begins
+   * one, if it's malformed: a string which does not end does, say. A comment
+   * or a doc comment which does not end does not, nor does a character which
+   * begins no token.
+   *
+   * @param {Token} next The next token.
+   * @throws {FlanSyntaxError} Thrown if it does not: the token's own error.
+   */
+  #checkValueBegun(next) {
+    if (next.kind !== 'malformed') {
+      return;
+    }
+
+    const stream = this._prot_stream;
+    const begins = this._prot_lookAhead(() => {
+      // Skips to the token. If there is none, this throws the error.
+      this._prot_tokenizer.atEnd();
+
+      return LanguageParser.#MALFORMED_VALUE_START_REGEX.test(stream.peek())
+        && !stream.startsWith('---');
+    });
+
+    if (!begins) {
+      throw next.value;
+    }
   }
 
   /**
@@ -5773,6 +5802,7 @@ export class LanguageParser extends LanguageValueParser {
       const next = this._prot_peek();
 
       if (!LanguageParser.#endsEscapeForm(next)) {
+        this.#checkValueBegun(next);
         throw FlanSyntaxError.continueWithValue(next.location);
       }
     } else {
@@ -7555,6 +7585,13 @@ export class LanguageParser extends LanguageValueParser {
    * value.
    */
   static #VALUE_OPENERS = Object.freeze(['[', '{', '#']);
+
+  /**
+   * @type {RegExp} Matcher for the first character of a malformed token which
+   * begins a value. A `---`, which begins a doc comment, is told apart from a
+   * sign.
+   */
+  static #MALFORMED_VALUE_START_REGEX = /^["`@0-9+-]$/;
 
   /**
    * @type {string} The word which, as an expression, produces `void`. At

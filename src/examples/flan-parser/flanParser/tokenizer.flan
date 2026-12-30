@@ -165,7 +165,8 @@ A reader of the tokens of a text. A token is a record of:
   * `@wanted`, before a token which is not what the text before it needs: a
     `blob`, a `hash`, or its base must go on with something else.
   * `@malformed`, which is the last token where the text cannot be read past
-    it.
+    it. Where that is because a comment before it does not end, it starts at the
+    end of the text.
 * `text`: Its text, but for a string, a symbol, a value, a template's tokens,
   a doc comment, and the last token, for which it is empty. So a token whose
   text is `(` is that punctuation.
@@ -243,6 +244,8 @@ export class Tokenizer {
       while (!isDone) {
         isAfterBreak = false
         breakAt      = ?void
+        // Where there is no token, since a comment does not end.
+        start = textEnd
         skipSpace()
         start = at
 

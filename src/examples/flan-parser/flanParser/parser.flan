@@ -2724,8 +2724,10 @@ export class Parser {
       checkValue()
       finish([])
     } else if (word == "continue") {
+      checkValueBegun(token)
       stop("Cannot give a value to `continue`.", token[@start])
     } else if (RETURN_REFUSALS[guard]?) {
+      checkValueBegun(token)
       stop(RETURN_REFUSALS[guard], start)
     } else if (text == "?") {
       at += 1
@@ -2742,6 +2744,26 @@ export class Parser {
         checkValue(node)
         finish([node])
       })
+    }
+  }
+
+  ---
+  Checks that the next token, where an escape form takes no value, begins one, if
+  it is malformed: a string which does not end does, say. A comment or a doc
+  comment which does not end does not, nor does a character which begins no
+  token. That stops this, with the problem of the token.
+
+  * args:
+    * token: The token.
+  ---
+  fn checkValueBegun(token :: Record) :: void {
+    const start  = token[@start]
+    const ?first = text[start]
+
+    if ((token[@kind] == @malformed)
+        && (!first? || !`${DIGITS}"$`@#+-`.locate(first)?
+          || text[start..].startsWithSeq("---"))) {
+      throw token[@value]
     }
   }
 
@@ -4197,8 +4219,12 @@ export class Parser {
     is not the innermost: then the text which the brackets are in ends there.
   ---
   fn closersAfter(token :: Record, closers :: Array) :: ?Array {
-    const text    = token[@text]
-    const ?closer = CLOSERS[(token[@kind] == @holeOpen) ? "{" : text]
+    const kind    = token[@kind]
+    // The brackets of digits are open where something else is among those.
+    const text    = (((kind == @wanted) && (token[@value] != "`[`"))
+      ? "["
+      : token[@text])
+    const ?closer = CLOSERS[(kind == @holeOpen) ? "{" : text]
     const last    = closers.length - 1
 
     if (closer?) {
@@ -4476,15 +4502,17 @@ export class Parser {
 
   * args:
     * place: Where the expression stands.
-  * returns: Whether it is one.
+  * returns: Whether it is one. If what follows is malformed, that stops this.
   ---
   fn isPresenceTest(place :: Record) :: Boolean {
     const token = tokens[at + 1]
     const kind  = token[@kind]
     const text  = token[@text]
 
-    if ((token[@isAfterBreak] && place[@isLine]) || (kind == @malformed)) {
+    if (token[@isAfterBreak] && place[@isLine]) {
       return true
+    } else if (kind == @malformed) {
+      throw token[@value]
     } else if (kind == @punctuation) {
       return !(PREFIX_OPERATORS[text]?
         || { "#": true, "(": true, "[": true, "{": true }[text]?)
