@@ -2,6 +2,8 @@ import { FlanArgError, FlanSyntaxError } from '@this/error';
 import { ImportSources, SyntaxRecovery, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
+import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
+
 /**
  * Parses a program, up to its first syntax error.
  *
@@ -30,6 +32,71 @@ function laterOf(text, parseLeft = parse) {
 
   throw new Error('The text has no syntax error.');
 }
+
+/**
+ * The parts of messages by which the module `sys:syntaxRecovery` knows that an
+ * error depends on the text around it, each with a text whose first error has
+ * it.
+ */
+const CONTEXT_PHRASES = {
+  ' outside ':                         'return 1',
+  ' except at the top ':               'f()\nimport { x } from core:base',
+  ' except to begin a method ':        'public f() => 1',
+  ' except to begin a static member ': 'static fn f() => 1',
+  ' in a program;':                    'export const x = 1',
+  ' undeclared variable ':             'x = 1',
+  ' namespace ':                       'import n from core:base\nn',
+  ' a result guard ':                  'fn f() :: Int { 1 }',
+  ' a variable\'s name ':              'const a = block b { const b = 1 }',
+  ' return a value ':                  'fn f() :: void { return 1 }'
+};
+
+describe('the messages which depend on the text around the error', () => {
+  /**
+   * Gets the first syntax error of a program.
+   *
+   * @param {string} text The text.
+   * @returns {string} The message, with no location.
+   */
+  function messageOf(text) {
+    try {
+      parse(text);
+    } catch (e) {
+      return /** @type {FlanSyntaxError} */ (e).catalogMessage;
+    }
+
+    throw new Error('The text has no syntax error.');
+  }
+
+  test('are known by the phrases which are listed here', () => {
+    const [, list] = /** @type {Array<string>} */ (
+      /^const CONTEXT_PHRASES = (\[[^]*?\n\])/m
+        .exec(SYS_FLAN_SOURCES['syntaxRecovery']));
+
+    expect(JSON.parse(list)).toStrictEqual(Object.keys(CONTEXT_PHRASES));
+  });
+
+  test.each(Object.entries(CONTEXT_PHRASES))('have %j', (phrase, text) => {
+    expect(messageOf(text)).toMatch(/^Cannot /);
+    expect(messageOf(text)).toContain(phrase);
+  });
+
+  test('begin `Unmatched` for a bracket', () => {
+    expect(messageOf(')')).toMatch(/^Unmatched /);
+  });
+
+  test.each([...Object.values(CONTEXT_PHRASES), ')'])(
+    'are not reported after another error: %j', (text) => {
+      const alone = text.replace(/^import n.*\n/, '');
+
+      expect(laterOf(`a(1 1)\n\na(1)\n\n${alone}\n\na(1)\n\na(2 2)`))
+        .toHaveLength(1);
+    });
+
+  test('are not the ones at the end of the text with `Unterminated string`', () => {
+    expect(messageOf('f("')).toMatch(/^Unterminated string/);
+  });
+});
 
 describe('laterErrorsOf()', () => {
   test('gives those after the first, each where it is in the text', () => {

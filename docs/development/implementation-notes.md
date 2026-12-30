@@ -1161,6 +1161,12 @@ No parser has to do anything for this, and a text without a syntax error costs
 nothing more. The module scans the text only once, for the shape of each line.
 The JS evaluates it in the program's vat, and the Rust in one of its own.
 
+An error whose message is one which depends on the text around it, such as that a
+`return` is outside of a function, isn't reported after another. The module knows
+those by the words of their messages (`CONTEXT_PHRASES`), so rewording a message
+can change that. `SyntaxRecovery.test.js` has a text for each of the phrases, and
+fails if its message no longer has that.
+
 The checks each find problems with a walk that keeps nothing for an error's
 sake, and walk again to say where only once there is a problem. A valid program
 doesn't pay for the rest.

@@ -38,10 +38,10 @@ What the message of an error has in it which depends on the text around the
 error. After another error, such a one most likely follows from that.
 ---
 const CONTEXT_PHRASES = [
-  " outside ", " except at the top", " except to begin a class ",
-  " except to begin a method ", " except to begin a static ", " except in a ",
-  " in a program;", " undeclared variable ", " namespace", "a result guard",
-  "a variable's name", "return a value"
+  " outside ", " except at the top ", " except to begin a method ",
+  " except to begin a static member ", " in a program;",
+  " undeclared variable ", " namespace ", " a result guard ",
+  " a variable's name ", " return a value "
 ]
 
 ---
