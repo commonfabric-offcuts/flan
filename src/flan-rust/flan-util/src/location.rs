@@ -127,20 +127,67 @@ impl Default for LineTally {
     }
 }
 
-/// Computes the 1-based line and column of a 0-based code-point `index` in
-/// `text`.
+/// Finds places in a text which are given as 0-based code-point indexes.
 ///
-/// A `\r\n` pair counts as one line break, matching [`LineTally`] and the
-/// manual's line-break rule.
-pub fn position_of(text: &str, index: usize) -> LineCol {
-    let mut tally = LineTally::new();
-    for (count, ch) in text.chars().enumerate() {
-        if count == index {
-            break;
+/// It goes through the text only as far as the places which it is asked for, and
+/// keeps the count at regular places on the way. So however many it is asked for, it
+/// goes through the text about once.
+pub struct LineLocator<'a> {
+    text: &'a str,
+    /// The byte offset and the count at each multiple of [`Self::MARK_SPACING`] code
+    /// points after the start, as far as it has gone.
+    marks: Vec<(usize, LineTally)>,
+}
+
+impl<'a> LineLocator<'a> {
+    /// How many code points each mark is past the one before.
+    const MARK_SPACING: usize = 4096;
+
+    /// Creates a locator of places in `text`.
+    pub const fn new(text: &'a str) -> Self {
+        Self {
+            text,
+            marks: Vec::new(),
         }
-        tally.add_char(ch);
     }
-    tally.position()
+
+    /// Returns the 1-based line and column of the code point at `index`, or those of
+    /// the end of the text if it is past that.
+    ///
+    /// A `\r\n` pair counts as one line break, matching [`LineTally`] and the
+    /// manual's line-break rule.
+    pub fn position_of(&mut self, index: usize) -> LineCol {
+        self.go_to(index).1.position()
+    }
+
+    /// Returns the text from the code point at `index` on, which is empty if it is
+    /// past the end.
+    pub fn text_from(&mut self, index: usize) -> &'a str {
+        &self.text[self.go_to(index).0..]
+    }
+
+    /// Returns the byte offset of a code point, and the count of what is before it.
+    fn go_to(&mut self, index: usize) -> (usize, LineTally) {
+        let count = (index / Self::MARK_SPACING).min(self.marks.len());
+        let (mut offset, mut tally) = match count {
+            0 => (0, LineTally::new()),
+            _ => self.marks[count - 1],
+        };
+        let mut at = count * Self::MARK_SPACING;
+        for ch in self.text[offset..].chars() {
+            if at == index {
+                break;
+            }
+            tally.add_char(ch);
+            offset += ch.len_utf8();
+            at += 1;
+            // This is past the last mark, since it would have started from a later one.
+            if at.is_multiple_of(Self::MARK_SPACING) {
+                self.marks.push((offset, tally));
+            }
+        }
+        (offset, tally)
+    }
 }
 
 /// Formats a [`Span`] as an error location string, the path in it being the span's own.
@@ -175,7 +222,8 @@ pub fn format_span_location(
         });
     };
 
-    let start = position_of(text, start_index);
+    let mut locator = LineLocator::new(text);
+    let start = locator.position_of(start_index);
     let head = match where_path {
         Some(p) => format!("{p}:{}:{}", start.line, start.column),
         None => format!("{}:{}", start.line, start.column),
@@ -185,7 +233,7 @@ pub fn format_span_location(
         return Some(head);
     }
 
-    let end = position_of(text, start_index + length - 1);
+    let end = locator.position_of(start_index + length - 1);
     if end.line == start.line {
         Some(format!("{head}-{}", end.column))
     } else {
@@ -197,7 +245,7 @@ pub fn format_span_location(
 mod tests {
     use crate::FlanStringAtomBuf;
 
-    use super::{FlanStringAtom, LineCol, LineTally, Span, format_span_location, position_of};
+    use super::{FlanStringAtom, LineCol, LineLocator, LineTally, Span, format_span_location};
 
     #[test]
     fn line_tally_handles_all_line_break_forms() {
@@ -220,13 +268,49 @@ mod tests {
     }
 
     #[test]
-    fn position_of_counts_code_points() {
-        let text = "a😀b\r\nc";
-        assert_eq!(position_of(text, 0), LineCol::new(1, 1));
-        assert_eq!(position_of(text, 1), LineCol::new(1, 2));
-        assert_eq!(position_of(text, 2), LineCol::new(1, 3));
-        assert_eq!(position_of(text, 3), LineCol::new(1, 4));
-        assert_eq!(position_of(text, 5), LineCol::new(2, 1));
+    fn locator_counts_code_points() {
+        let mut locator = LineLocator::new("a😀b\r\nc");
+        assert_eq!(locator.position_of(0), LineCol::new(1, 1));
+        assert_eq!(locator.position_of(1), LineCol::new(1, 2));
+        assert_eq!(locator.position_of(2), LineCol::new(1, 3));
+        assert_eq!(locator.position_of(3), LineCol::new(1, 4));
+        assert_eq!(locator.position_of(5), LineCol::new(2, 1));
+        assert_eq!(locator.text_from(1), "😀b\r\nc");
+        assert_eq!(locator.text_from(5), "c");
+        for past in [6, 7, 10_000] {
+            assert_eq!(locator.position_of(past), LineCol::new(2, 2));
+            assert_eq!(locator.text_from(past), "");
+        }
+    }
+
+    #[test]
+    fn locator_finds_each_place_in_a_long_text_in_any_order() {
+        // The lines are of many lengths, with each kind of line break. The text is a few
+        // times as long as what is between two marks.
+        let mut text = String::new();
+        for i in 0..1500 {
+            text.push_str(&"x".repeat(i % 37));
+            text.push_str(&"😀".repeat(if i % 5 == 0 { i % 11 } else { 0 }));
+            text.push_str(["\n", "\r\n", "\r"][i % 3]);
+        }
+        let mut tally = LineTally::new();
+        let mut places = Vec::new();
+        for (offset, ch) in text.char_indices() {
+            places.push((offset, tally.position()));
+            tally.add_char(ch);
+        }
+        let count = places.len();
+        assert!(count > 4 * LineLocator::MARK_SPACING);
+        // In order, from the end, and from all over.
+        for step in [1, count - 1, 7919] {
+            let mut locator = LineLocator::new(&text);
+            for i in 0..count * 2 {
+                let index = (i * step) % count;
+                let (offset, position) = places[index];
+                assert_eq!(locator.position_of(index), position, "at {index}");
+                assert_eq!(locator.text_from(index).len(), text.len() - offset);
+            }
+        }
     }
 
     #[test]
