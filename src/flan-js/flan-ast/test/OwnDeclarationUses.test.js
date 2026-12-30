@@ -74,7 +74,8 @@ describe('OwnDeclarationUses.firstOf()', () => {
       fn(null, ['a'], ref('a')),
       fn('a', [], ref('a')),
       block([def('a', one()), def('b', ref('a'))], ref('b')),
-      block([], ref('a'), [fn('a', [], one())])
+      block([], ref('a'), [fn('a', [], one())]),
+      fn(null, ['a'], block([def('b', ref('a'))], ref('a')))
     ]) {
       expect(OwnDeclarationUses.firstOf(block([def('a', expr)], ref('a'))))
         .toBeNull();

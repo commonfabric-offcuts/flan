@@ -273,7 +273,8 @@ export class CharStream {
   /**
    * Gets the location of a position, for a syntax error. Asking costs time in
    * proportion to the text between the start of the current value and the
-   * position, so it is meant for errors only.
+   * position, so it is meant for errors only. Asking for many locations in one
+   * value goes through that text about once in all.
    *
    * @param {number} position The absolute position, at or after the start of
    *   the current value (see {@link #beginValue}) and at or before the current

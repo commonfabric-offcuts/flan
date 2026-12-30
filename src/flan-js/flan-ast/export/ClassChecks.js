@@ -11,6 +11,7 @@ import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /** @typedef {import('#x/Function').Function} FlanFunction */
@@ -49,7 +50,7 @@ import { VarRef } from '#x/VarRef';
  * @typedef {{ ivars: ReadonlyMap<string, *>,
  *   helpers: ReadonlyMap<string, string>,
  *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
- *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
+ *   targetOf: ?((target: *, shadow: NamesInScope) => *),
  *   hasSuper: boolean, completion: Completion,
  *   returnBlock: ?Block, exits: ?Array<AssignState> }} AssignContext What the
  * analysis of a constructor (or the static constructor) uses: the variables it
@@ -185,7 +186,7 @@ export class ClassChecks {
   static #OPERATOR_PREFIX = 'op ';
 
   /**
-   * @type {Readonly<Set<string>>} The operators' methods which are a class's
+   * @type {NamesInScope} The operators' methods which are a class's
    * own (the class object's), which an object's methods may not be.
    */
   static #CLASS_SIDE_OPERATORS = new Set([
@@ -685,7 +686,7 @@ export class ClassChecks {
       const found   = ClassChecks.#walk(part, at, new Set(),
         part.span ?? node.span,
         (n, nAt, sh, where, isNested) => {
-          const shadow = /** @type {Set<string>} */ (sh);
+          const shadow = /** @type {NamesInScope} */ (sh);
 
           if (n.kind === 'staticRef') {
             // A read of the class's private state (as the parser writes a
@@ -1946,7 +1947,7 @@ export class ClassChecks {
 
     const found = ClassChecks.#walk(node, path, new Set(context.shadow), span,
       (n, at, s, where, isNested) => {
-        const shadow = /** @type {Set<string>} */ (s);
+        const shadow = /** @type {NamesInScope} */ (s);
 
         if (mayReturn && !shadow.has(returns)) {
           const isCall = (n.kind === 'call') && (n.target.kind === 'varRef')
@@ -2068,7 +2069,7 @@ export class ClassChecks {
     return ClassChecks.#walk(node, path, new Set(), node.span ?? null,
       (n, at, s, where) =>
         ((n.kind === 'varSet') && ivars.has(n.name)
-          && !(/** @type {Set<string>} */ (s)).has(n.name)
+          && !(/** @type {NamesInScope} */ (s)).has(n.name)
           && (only?.has(n) ?? true))
           ? note({
             message: (ivars.get(n.name).memberClass
@@ -2148,11 +2149,11 @@ export class ClassChecks {
    * @param {FlanNode} node The node.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {?Set<string>} shadow The names declared around it, or `null`
+   * @param {?NamesInScope} shadow The names declared around it, or `null`
    *   when they are not kept (outside a class's checks).
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {(node: *, path: ?ReadonlyArray<string|number>,
-   *   shadow: ?Set<string>, span: ?FlanSpan, isNested: boolean) =>
+   *   shadow: ?NamesInScope, span: ?FlanSpan, isNested: boolean) =>
    *   ?(ClassProblem|symbol)} visit The visitor.
    * @returns {?ClassProblem} What the visitor found first, or `null`.
    */

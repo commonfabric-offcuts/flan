@@ -2,10 +2,12 @@ import { FlanArgError } from '@this/error';
 import { IdentifierUtil } from '@this/text-syntax';
 
 import { AstWalk } from '#p/AstWalk';
+import { NameScope } from '#p/NameScope';
 import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 
@@ -51,6 +53,10 @@ export class LoopBreaks {
 
   /** @type {string} The breaker name a `while`'s inner block binds. */
   static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
+
+  /** @type {ReadonlySet<string>} Both of those. */
+  static #LOOP_NAMES =
+    new Set([LoopBreaks.#BREAK_BREAK, LoopBreaks.#BREAK_CONTINUE]);
 
   /**
    * Finds the references in a tree, depth first in each node's field order, to
@@ -129,7 +135,7 @@ export class LoopBreaks {
    * @param {FlanNode} start Where to start: the root, or a function.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {Set<string>} shadow The names in scope around it.
+   * @param {NamesInScope} shadow The names in scope around it.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} loopOutside Whether a loop outside the function binds
    *   a loop's breaker.
@@ -141,7 +147,7 @@ export class LoopBreaks {
   static #walk(start, path, shadow, outerSpan, loopOutside, note) {
     return AstWalk.firstOf(start, path, shadow, outerSpan,
       (node, at, inScope, span) => {
-        const names = /** @type {Set<string>} */ (inScope);
+        const names = /** @type {NamesInScope} */ (inScope);
 
         switch (node.kind) {
           case 'function': {
@@ -152,7 +158,7 @@ export class LoopBreaks {
             const loopHere = names.has(LoopBreaks.#BREAK_BREAK)
               || names.has(LoopBreaks.#BREAK_CONTINUE);
             const inner    = loopHere
-              ? new Set([...names].filter((n) => !LoopBreaks.#isLoopName(n)))
+              ? new NameScope(names, [], LoopBreaks.#LOOP_NAMES)
               : names;
 
             return LoopBreaks.#walk(node, at, inner, span,
@@ -188,7 +194,7 @@ export class LoopBreaks {
    * in scope.
    *
    * @param {FlanNode} node The node.
-   * @param {Set<string>} names The names in scope.
+   * @param {NamesInScope} names The names in scope.
    * @returns {boolean} `true` if so.
    */
   static #isUnbound(node, names) {
@@ -203,8 +209,7 @@ export class LoopBreaks {
    * @returns {boolean} `true` if so.
    */
   static #isLoopName(name) {
-    return (name === LoopBreaks.#BREAK_BREAK)
-      || (name === LoopBreaks.#BREAK_CONTINUE);
+    return LoopBreaks.#LOOP_NAMES.has(name);
   }
 
   /**
@@ -214,7 +219,7 @@ export class LoopBreaks {
    * @param {VarRef} ref The reference.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
    * @param {?FlanSpan} span The nearest span around it.
-   * @param {Set<string>} names The names in scope.
+   * @param {NamesInScope} names The names in scope.
    * @param {boolean} loopOutside Whether a loop outside its function binds
    *   a loop's breaker.
    * @param {ReadonlyArray<*>} args The arguments of the call of it, if it

@@ -1,9 +1,11 @@
 import { FlanArgError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
+import { NameScope } from '#p/NameScope';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /**
@@ -106,7 +108,7 @@ export class OwnDeclarationUses {
    * @param {FlanNode} start Where to start.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {?Set<string>} shadow The names declared around it, back to the
+   * @param {?NamesInScope} shadow The names declared around it, back to the
    *   innermost declaration's expression it is in, or `null` where no name
    *   is pending.
    * @param {Set<string>} pending The names of the declarations whose
@@ -129,7 +131,7 @@ export class OwnDeclarationUses {
           case 'varRef':
           case 'varSet': {
             return (pending.has(node.name)
-                && !(/** @type {Set<string>} */ (inScope)).has(node.name))
+                && !(/** @type {NamesInScope} */ (inScope)).has(node.name))
               ? note({
                 name: node.name, node, path: at, span: node.span ?? span
               })
@@ -152,7 +154,7 @@ export class OwnDeclarationUses {
    * @param {*} block The block.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` while
    *   only finding.
-   * @param {?Set<string>} shadow The names declared around it, back to the
+   * @param {?NamesInScope} shadow The names declared around it, back to the
    *   innermost declaration's expression it is in, or `null` where no name
    *   is pending.
    * @param {Set<string>} pending The names pending around it.
@@ -162,7 +164,7 @@ export class OwnDeclarationUses {
    * @returns {?OwnDeclarationUse} What `note` ended the walk with, or `null`.
    */
   static #walkBlock(block, path, shadow, pending, span, note) {
-    const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
+    const walk = (/** @type {*} */ n, /** @type {?NamesInScope} */ s,
         /** @type {Set<string>} */ p, /** @type {string} */ a,
         /** @type {number|undefined} */ b = undefined,
         /** @type {string|undefined} */ c = undefined) =>
@@ -171,8 +173,7 @@ export class OwnDeclarationUses {
 
     // The names declared so far, kept only where a name is pending around
     // the block.
-    /** @type {?Set<string>} */
-    const before = (shadow === null) ? null : new Set(shadow);
+    const before = (shadow === null) ? null : new NameScope(shadow);
 
     if ((before !== null) && (block.breakerName !== null)) {
       before.add(block.breakerName);
@@ -203,8 +204,8 @@ export class OwnDeclarationUses {
 
     const all = (before === null)
       ? null
-      : new Set([...before,
-        ...block.funcs.map((/** @type {*} */ f) => f.name)]);
+      : new NameScope(before,
+        block.funcs.map((/** @type {*} */ f) => f.name));
     const walkAll = (/** @type {ReadonlyArray<*>} */ list,
         /** @type {string} */ field) => {
       for (let i = 0; i < list.length; i++) {
