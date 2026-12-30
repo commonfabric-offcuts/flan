@@ -12,7 +12,9 @@ import { IntfLocator } from '#p/IntfLocator';
  * before the current value's start once, as the stream lets it go (or as the
  * value start passes it), and then drops it. It counts nothing per character or
  * per token while reading, and for text given as one string (which the stream
- * never lets go of) nothing at all until the stream asks for a location.
+ * never lets go of) nothing at all until the stream asks for a location. It
+ * then notes the count at regular places on the way, so that however many
+ * locations the stream asks for, it goes through the text about once.
  *
  * @implements {IntfLocator}
  */
@@ -29,6 +31,14 @@ export class LineColumnLocator {
    */
   #pieces = [];
 
+  /**
+   * @type {Array<LineTally>} The counts at places after {@link
+   * #countedPosition}, as far as the stream has asked for a location: each is
+   * {@link #MARK_SPACING} past the one before, and the first is that far past
+   * the counted position.
+   */
+  #marks = [];
+
   /** @type {number} The position at which the current value starts. */
   #valueStart = 0;
 
@@ -44,6 +54,10 @@ export class LineColumnLocator {
       ? new LineTally()
       : LineTally.startingAt(origin);
   }
+
+  //
+  // Instance members
+  //
 
   /**
    * Notes that a top-level value starts at a position: from then on, the stream
@@ -82,19 +96,38 @@ export class LineColumnLocator {
       throw FlanArgError.positionNotRetained(position);
     }
 
-    const tally = this.#tally.copy();
-    let   at    = this.#countedPosition;
+    // We count from the last mark at or before the position, making the marks
+    // which are not there yet.
+    const marks   = this.#marks;
+    const spacing = LineColumnLocator.#MARK_SPACING;
+    const start   = this.#countedPosition;
+    const count   =
+      Math.min(Math.floor((position - start) / spacing), marks.length);
+    const tally   = ((count === 0) ? this.#tally : marks[count - 1]).copy();
+    let   at      = start + (count * spacing);
+    let   next    = at + spacing;
 
     // The stream's pieces start where the discarded ones end.
-    const all  = [...this.#pieces, ...pieces];
-    const last = all.length - 1;
+    let pieceStart = start;
 
-    for (let i = 0; (i <= last) && (at < position); i++) {
-      const piece = all[i];
-      const end   = Math.min(piece.length, position - at);
+    for (const piece of [...this.#pieces, ...pieces]) {
+      const end = Math.min(position, pieceStart + piece.length);
 
-      tally.add((end === piece.length) ? piece : piece.slice(0, end));
-      at += end;
+      while (at < end) {
+        const to = Math.min(end, next);
+
+        tally.add(((at === pieceStart) && ((to - at) === piece.length))
+          ? piece
+          : piece.slice(at - pieceStart, to - pieceStart));
+        at = to;
+
+        if (at === next) {
+          marks.push(tally.copy());
+          next += spacing;
+        }
+      }
+
+      pieceStart += piece.length;
     }
 
     // Any position past the text buffered so far counts one column per code
@@ -148,8 +181,16 @@ export class LineColumnLocator {
 
       this.#tally.add(piece);
       this.#countedPosition += piece.length;
+      this.#marks            = [];
     }
   }
+
+  //
+  // Static members
+  //
+
+  /** @type {number} How far each mark is past the one before. */
+  static #MARK_SPACING = 4096;
 
   static {
     Object.freeze(this);

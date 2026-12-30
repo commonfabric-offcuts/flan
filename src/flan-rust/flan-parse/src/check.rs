@@ -13,7 +13,7 @@ use flan_ast::core_ast::{
 use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span, is_identifier, position_of};
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, LineLocator, Span, is_identifier};
 
 use crate::class_checks::check_core_classes;
 use crate::completion::{Completion, Unreachable};
@@ -206,13 +206,14 @@ fn check_core_syntax_each(
     // Where each `break` is which is reported.
     let mut breaks = HashSet::new();
     let mut ended: Option<ParseError> = None;
+    let mut locator = LineLocator::new(source);
     let mut note = |problem: CoreCheckProblem| {
-        let offset = problem_offset(source, &problem);
+        let offset = problem_offset(&mut locator, &problem);
         if !places.insert(offset) {
             return Ok(());
         }
         on_problem(syntax_error_at(
-            source,
+            &mut locator,
             path,
             offset,
             problem.message.clone(),
@@ -317,10 +318,10 @@ pub fn check_core_syntax_with_origin(
 
 /// Gets where in the text a problem is, as a code-point offset.
 #[cold]
-fn problem_offset(source: &str, problem: &CoreCheckProblem) -> usize {
+fn problem_offset(locator: &mut LineLocator<'_>, problem: &CoreCheckProblem) -> usize {
     let offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
-    if problem.is_of_name && !source.is_empty() {
-        declared_name_offset(source, offset, problem.name_index)
+    if problem.is_of_name {
+        declared_name_offset(locator, offset, problem.name_index)
     } else {
         offset
     }
@@ -329,12 +330,12 @@ fn problem_offset(source: &str, problem: &CoreCheckProblem) -> usize {
 /// Makes the syntax error with a message, at a code-point offset.
 #[cold]
 fn syntax_error_at(
-    source: &str,
+    locator: &mut LineLocator<'_>,
     path: Option<&FlanStringAtom>,
     offset: usize,
     message: String,
 ) -> ParseError {
-    let pos = position_of(source, offset);
+    let pos = locator.position_of(offset);
     let loc = SyntaxLocation {
         path: path.cloned(),
         line: Some(pos.line),
@@ -344,16 +345,17 @@ fn syntax_error_at(
 }
 
 /// Finds the code-point offset of the declared name inside a declaration
-/// starting at code-point offset `start_cp` in `source`, mirroring JS
+/// starting at code-point offset `start_cp` in the source, mirroring JS
 /// `LanguageParser.#nextDeclaredNamePosition()` and
 /// `#nextImportedNamePosition()`. For an import, `name_index` is the index of
 /// the binding whose name it is.
 #[cold]
-fn declared_name_offset(source: &str, start_cp: usize, name_index: usize) -> usize {
-    let Some((byte_start, _)) = source.char_indices().nth(start_cp) else {
-        return start_cp;
-    };
-    let slice = &source[byte_start..];
+fn declared_name_offset(
+    locator: &mut LineLocator<'_>,
+    start_cp: usize,
+    name_index: usize,
+) -> usize {
+    let slice = locator.text_from(start_cp);
     let mut lexer = StatementLexer::new(slice, None);
     let mut names_left = name_index;
     loop {
@@ -1382,8 +1384,9 @@ fn check_core_unreachable(
     source: &str,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
+    let mut locator = LineLocator::new(source);
     for Unreachable { span, before } in Completion::of(program).all_unreachable() {
-        let reason = match before.and_then(|before| line_ended_escape_of(before, source)) {
+        let reason = match before.and_then(|before| line_ended_escape_of(before, &mut locator)) {
             None => "the statement before it cannot complete normally".to_string(),
             Some(form) => format!(
                 "a value for the `{form}` before it must begin on the same line as that `{form}`"
@@ -1397,7 +1400,7 @@ fn check_core_unreachable(
 
 /// Gets the text of a `return` or a `break` which has no value because a line break ended it, if a
 /// statement is one. (A name in it may be written in another way than in the source.)
-fn line_ended_escape_of(statement: &CoreExpr, source: &str) -> Option<String> {
+fn line_ended_escape_of(statement: &CoreExpr, locator: &mut LineLocator<'_>) -> Option<String> {
     let CoreExpr::Call(call) = statement else {
         return None;
     };
@@ -1419,7 +1422,7 @@ fn line_ended_escape_of(statement: &CoreExpr, source: &str) -> Option<String> {
         _ => format!("break {}", reference_text_of(&name)),
     };
     let end = span.start? + span.length?;
-    is_at_line_end(source.chars().skip(end)).then_some(form)
+    is_at_line_end(locator.text_from(end).chars()).then_some(form)
 }
 
 /// Whether nothing but spaces and comments come before the next line break in a text. A line break

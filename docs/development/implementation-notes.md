@@ -2137,7 +2137,10 @@ the errors the manual specifies, to the character, for those who want them.
   and a value of several chunks takes memory for its own text; the minimal mode
   keeps only the buffer, which is bounded by a chunk plus the longest token. For
   text given as one string, the stream lets go of nothing, and the locator
-  counts nothing until an error needs a location.
+  counts nothing until an error needs a location. As it then counts, it keeps
+  the count at every 4096th character, and counts to the next location from the
+  last of those before it. So the many errors which a check of a long program
+  can have take time in proportion to its text, not to the text for each error.
 * **Errors are the same errors.** Since the same code finds a problem either
   way, the message is the same; the located error prefixes it with
   <code><i>path</i>:<i>line</i>:<i>column</i>: </code>, as the manual's errors

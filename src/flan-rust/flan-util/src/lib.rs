@@ -44,7 +44,7 @@ pub use identifier::{
     is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
     is_unquoted_tag,
 };
-pub use location::{LineCol, LineTally, Span, format_span_location, position_of};
+pub use location::{LineCol, LineLocator, LineTally, Span, format_span_location};
 pub use message_text::{
     content_of, content_of_string, is_non_graphic, list_of, name_text_of_atom, visible_of,
     visible_of_string, visible_of_wtf8_bytes,

@@ -6,6 +6,7 @@ import { AstWalk } from '#p/AstWalk';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
 
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /** @typedef {import('#x/Function').Function} FlanFunction */
@@ -200,7 +201,7 @@ export class ClassRefs {
    * it (as a class inside this one hides `class`).
    *
    * @param {Class} node The class statement.
-   * @returns {(target: *, shadow: Readonly<Set<string>>) =>
+   * @returns {(target: *, shadow: NamesInScope) =>
    *   ?{ viaKeyword: boolean }} The resolver.
    */
   static targetResolverOf(node) {
@@ -233,7 +234,7 @@ export class ClassRefs {
    * inside this one, `class` is that class's, so no reference to this one.
    *
    * @param {Class} node The class statement.
-   * @returns {(n: *, shadow: Readonly<Set<string>>) => ?ClassRef} The
+   * @returns {(n: *, shadow: NamesInScope) => ?ClassRef} The
    *   resolver.
    */
   static resolverOf(node) {

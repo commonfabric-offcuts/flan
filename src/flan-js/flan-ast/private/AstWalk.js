@@ -1,8 +1,10 @@
 import { FlanInternalError } from '@this/error';
 
+import { NameScope } from '#p/NameScope';
 import { Class } from '#x/Class';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /**
@@ -40,11 +42,11 @@ export class AstWalk {
    * @param {FlanNode} node The node.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null` to keep
    *   none.
-   * @param {?Set<string>} shadow The names declared around it, or `null` to
+   * @param {?NamesInScope} shadow The names declared around it, or `null` to
    *   keep none.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {(node: *, path: ?ReadonlyArray<string|number>,
-   *   shadow: ?Set<string>, span: ?FlanSpan, isNested: boolean) => *} visit
+   *   shadow: ?NamesInScope, span: ?FlanSpan, isNested: boolean) => *} visit
    *   The visitor, which gives what it found, `null` for nothing, or
    *   {@link AstWalk.SKIP}. Its `isNested` is whether a class within the tree
    *   has the node in its code, so that `super` there, say, is that class's.
@@ -64,14 +66,14 @@ export class AstWalk {
     // Whether what is walked next is in the code of a class within the tree.
     let isInCode = isNested;
 
-    const walk = (/** @type {*} */ n, /** @type {?Set<string>} */ s,
+    const walk = (/** @type {*} */ n, /** @type {?NamesInScope} */ s,
         /** @type {string|number} */ a,
         /** @type {string|number|undefined} */ b = undefined,
         /** @type {string|number|undefined} */ c = undefined) =>
       AstWalk.firstOf(n, AstWalk.step(path, a, b, c), s, span, visit,
         isInCode);
     const walkAll = (/** @type {ReadonlyArray<*>} */ list,
-        /** @type {string} */ field, /** @type {?Set<string>} */ s) => {
+        /** @type {string} */ field, /** @type {?NamesInScope} */ s) => {
       for (let i = 0; i < list.length; i++) {
         const got = walk(list[i], s, field, i);
 
@@ -83,7 +85,7 @@ export class AstWalk {
       return null;
     };
     const plus = (/** @type {() => Iterable<string>} */ namesOf) =>
-      (shadow === null) ? null : new Set([...shadow, ...namesOf()]);
+      (shadow === null) ? null : new NameScope(shadow, namesOf());
 
     switch (node.kind) {
       case 'block': {
