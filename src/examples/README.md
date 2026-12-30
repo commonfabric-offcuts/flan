@@ -26,3 +26,9 @@ of the project's Flan is.
 flan src/examples/flan-parser --pieces \
   src/flan-system/programs/fviMain.flan
 ```
+
+`scripts/dev-check-flan-parser` runs that program over all of the project's
+Flan, and over made-up texts, and CI does the first on each pull request and both
+each day (see "Checking the parser written in Flan" in
+`docs/development/building.md`). So the parser is kept the same as the built-in
+ones.

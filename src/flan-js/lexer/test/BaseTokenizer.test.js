@@ -25,6 +25,21 @@ describe('BaseTokenizer.peek()', () => {
     expect(() => tokenizer.next()).toThrow(token.value.message);
   });
 
+  test('locates what is malformed where it starts, or at the end of the text if a comment does not end', () => {
+    const check = (
+        /** @type {string} */ text, /** @type {number} */ position) => {
+      const token = new ValueTokenizer(new CharStream(text)).peek();
+
+      expect(token.kind).toBe('malformed');
+      expect(token.position).toBe(position);
+      expect(token.location).toMatchObject({ line: 1, column: position + 1 });
+    };
+
+    check('  "abc', 2);
+    check('  /* abc', 8);
+    check('/**/ /*', 7);
+  });
+
   test('throws the error of the stream\'s source, as `next()` then does', () => {
     const error = FlanSyntaxError.invalidUtf8(4,
       { path: null, line: 1, column: 5 });

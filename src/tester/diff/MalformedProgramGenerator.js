@@ -5,6 +5,7 @@ import { CollectionGenerator } from './CollectionGenerator.js';
 import { ControlGenerator } from './ControlGenerator.js';
 import { CorpusItem } from './CorpusItem.js';
 import { FunctionGenerator } from './FunctionGenerator.js';
+import { TextChanger } from './TextChanger.js';
 
 /** @typedef {import('./GeneratorRandom.js').GeneratorRandom} GeneratorRandom */
 
@@ -52,17 +53,6 @@ export class MalformedProgramGenerator extends BaseGenerator {
   static #GENERATORS = Object.freeze([
     new CallGenerator(), new ClassGenerator(), new CollectionGenerator(),
     new ControlGenerator(), new FunctionGenerator()
-  ]);
-
-  /** @type {RegExp} Matcher for a token, or for a run of whitespace. */
-  static #TOKEN_REGEX = /\s+|\w+|"(?:[^"\\\n]|\\.)*"|=>|\.{2,3}|./gsu;
-
-  /** @type {ReadonlyArray<string>} What may replace a token. */
-  static #REPLACEMENTS = Object.freeze([
-    '(', ')', '[', ']', '{', '}', ',', ';', ':', '::', '?', '??', '=>', '=',
-    '.', '..', '...', '#', '@', '$', '`', '"', '\\', '\n', '//', '/*', '-',
-    '!', '&&', '0', '1.5', 'x', 'fn', 'const', 'let', 'if', 'hole', 'void',
-    'class', 'return', '\u00e9', '\u{1f600}', '\u0000', '\u2028'
   ]);
 
   /** @type {ReadonlyArray<string>} What a form which breaks a rule is in. */
@@ -139,24 +129,11 @@ export class MalformedProgramGenerator extends BaseGenerator {
    * @returns {string} The program.
    */
   static #changedProgram(random) {
-    const base   = /** @type {CorpusItem} */ (
+    const base = /** @type {CorpusItem} */ (
       random.pick(MalformedProgramGenerator.#GENERATORS)
         .items(random.seed(), 1).at(-1));
-    const text   = new TextDecoder().decode(base.bytes);
-    const tokens = text.match(MalformedProgramGenerator.#TOKEN_REGEX) ?? [];
-    const count  = random.chance(0.25) ? 2 : 1;
 
-    for (let i = 0; (i < count) && (tokens.length > 0); i++) {
-      const at = random.below(tokens.length);
-
-      tokens.splice(at, 1, ...random.pick([
-        [],
-        [tokens[at], tokens[at]],
-        [random.pick(MalformedProgramGenerator.#REPLACEMENTS)]
-      ]));
-    }
-
-    return tokens.join('');
+    return TextChanger.changed(random, new TextDecoder().decode(base.bytes));
   }
 
   /**
@@ -174,7 +151,7 @@ export class MalformedProgramGenerator extends BaseGenerator {
 
     for (let i = 0; i < count; i++) {
       parts.push(random.pick(['', ' ']),
-        random.pick(MalformedProgramGenerator.#REPLACEMENTS));
+        random.pick(TextChanger.REPLACEMENTS));
     }
 
     return parts.join('');

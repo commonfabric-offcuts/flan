@@ -19,6 +19,11 @@ The characters which go on with a word.
 export const WORD_CHARS = `${LETTERS}${DIGITS}`
 
 ---
+The characters of an unquoted tag.
+---
+export const TAG_CHARS = `${WORD_CHARS}.@`
+
+---
 The characters of which a line's indentation is made.
 ---
 export const BLANKS = " \t"

@@ -158,6 +158,7 @@ impl<'a> Parser<'a> {
             }
             let next = self.lexer.peek_token();
             if !ends_escape_form(&next, self.src()) {
+                self.check_value_begun(&next)?;
                 return Err(self.syn_msg(next.pos, "Cannot give a value to `continue`."));
             }
             let span = self.span_from(kw_pos);
