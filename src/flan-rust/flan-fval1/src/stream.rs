@@ -9,7 +9,7 @@
 //! without triggering premature decoding errors.
 
 use flan_data_model::RuntimeError;
-use flan_util::LineTally;
+use flan_util::{FlanStringAtom, LineTally};
 
 use crate::syntax_error::{SyntaxError, SyntaxLocation};
 
@@ -92,7 +92,7 @@ impl From<RuntimeError> for StreamParseError {
 pub struct StreamUtf8Buf<'a> {
     source: &'a mut dyn ByteChunkSource,
     origin: StreamOrigin,
-    path: Option<&'a str>,
+    path: Option<&'a FlanStringAtom>,
     buf: Vec<u8>,
     pending: [u8; 4],
     pending_len: usize,
@@ -108,7 +108,7 @@ impl<'a> StreamUtf8Buf<'a> {
     /// Creates a streaming UTF-8 buffer starting at `origin`.
     pub fn new(
         source: &'a mut dyn ByteChunkSource,
-        path: Option<&'a str>,
+        path: Option<&'a FlanStringAtom>,
         origin: StreamOrigin,
         initial_piece: usize,
     ) -> Self {
@@ -174,7 +174,7 @@ impl<'a> StreamUtf8Buf<'a> {
         tally.add_str(&text[..end]);
         let pos = tally.position();
         SyntaxLocation {
-            path: self.path.map(str::to_string),
+            path: self.path.cloned(),
             line: Some(pos.line),
             column: Some(pos.column),
         }
@@ -369,7 +369,8 @@ mod tests {
             vec![0xac, b'"', 0xff, 0x00],
         ]);
         let (val, consumed) =
-            parse_next_from_stream(&mut src, Some("pipe"), StreamOrigin::default()).unwrap();
+            parse_next_from_stream(&mut src, Some(&"pipe".into()), StreamOrigin::default())
+                .unwrap();
         assert!(
             val.expect("string value")
                 .data_equals(&Value::string("€"))
@@ -386,7 +387,7 @@ mod tests {
             column: 1,
             after_cr: true,
         };
-        let err = parse_one_from_stream(&mut trunc, Some("in"), origin).unwrap_err();
+        let err = parse_one_from_stream(&mut trunc, Some(&"in".into()), origin).unwrap_err();
         let StreamParseError::Syntax(syn) = err else {
             panic!("expected syntax error");
         };
@@ -401,7 +402,8 @@ mod tests {
         // Chunk 1 has "123 ", chunk 2 would only arrive later on a slow pipe.
         let mut src = ChunkListSource::new(vec![b"123 ".to_vec(), b"456".to_vec()]);
         let (val, consumed) =
-            parse_next_from_stream(&mut src, Some("pipe"), StreamOrigin::default()).unwrap();
+            parse_next_from_stream(&mut src, Some(&"pipe".into()), StreamOrigin::default())
+                .unwrap();
         assert!(
             val.expect("int value")
                 .data_equals(&Value::int(123))

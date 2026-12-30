@@ -3912,13 +3912,19 @@ mod tests {
             origin: Default::default(),
             bound_inside,
         };
-        let prog =
-            parse_program_with_options(src, Some("test.flan"), mode, &prelude_scope, &empty, opts)?;
+        let prog = parse_program_with_options(
+            src,
+            Some(&"test.flan".into()),
+            mode,
+            &prelude_scope,
+            &empty,
+            opts,
+        )?;
         let core = lower_program(&prog, extra_prelude, top_level);
         check_core_syntax(
             &core,
             src,
-            Some("test.flan"),
+            Some(&"test.flan".into()),
             CoreCheckOptions::default(),
             &[],
         )?;
@@ -4172,12 +4178,12 @@ mod tests {
         let univ = prelude_scope_bindings(&[]);
         let imports = parse_imports(
             "import { json } from core:dataFormats\n",
-            Some("(prelude)"),
+            Some(&"(prelude)".into()),
             &univ,
         )
         .expect("valid import prelude parses");
         assert_eq!(imports.len(), 1);
-        assert_eq!(imports[0].span.path.as_deref(), Some("(prelude)"));
+        assert_eq!(imports[0].span.path, Some("(prelude)".into()));
         assert_eq!(imports[0].span.start, Some(0));
         assert_eq!(imports[0].span.length, Some(37));
 
@@ -4190,7 +4196,7 @@ mod tests {
 
         let prelude = parse_imports(
             "import { json } from core:dataFormats; import tty from core:tty",
-            Some("p"),
+            Some(&"p".into()),
             &univ,
         )
         .expect("prelude parses");
@@ -4205,22 +4211,18 @@ mod tests {
         let imp_spans: Vec<_> = prog
             .imports
             .iter()
-            .map(|i| {
-                i.span
-                    .as_ref()
-                    .map(|s| (s.path.as_deref(), s.start, s.length))
-            })
+            .map(|i| i.span.as_ref().map(|s| (s.path.clone(), s.start, s.length)))
             .collect();
         assert_eq!(
             imp_spans,
             vec![
-                Some((Some("p"), Some(0), Some(37))),
-                Some((Some("p"), Some(39), Some(24))),
+                Some((Some("p".into()), Some(0), Some(37))),
+                Some((Some("p".into()), Some(39), Some(24))),
                 Some((None, Some(0), Some(38))),
             ]
         );
 
-        let err = parse_imports("const x = 1", Some("(prelude)"), &univ)
+        let err = parse_imports("const x = 1", Some(&"(prelude)".into()), &univ)
             .expect_err("non-import in prelude rejected");
         match err {
             ParseError::Syntax(syn) => {
@@ -4228,7 +4230,7 @@ mod tests {
                 assert_eq!(
                     syn.location,
                     SyntaxLocation {
-                        path: Some("(prelude)".to_string()),
+                        path: Some("(prelude)".into()),
                         line: Some(1),
                         column: Some(1),
                     }
@@ -4351,8 +4353,14 @@ class C {
 "#;
         let prog = parse_and_lower(src, ParseMode::Program, false, &[], None)
             .expect("class forms parse and lower");
-        check_core_syntax(&prog, src, Some("test"), CoreCheckOptions::default(), &[])
-            .expect("class forms pass static checks");
+        check_core_syntax(
+            &prog,
+            src,
+            Some(&"test".into()),
+            CoreCheckOptions::default(),
+            &[],
+        )
+        .expect("class forms pass static checks");
     }
 
     #[test]

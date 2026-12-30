@@ -128,7 +128,7 @@ impl ModuleTexts for ModuleFiles {
         if let Some(file) = self.file_at(&base)? {
             return Ok(ModuleFound {
                 is_directory: false,
-                path: Some(file.0.clone()),
+                path: Some(file.0.to_atom()),
                 reader: reader_of(file),
             });
         }
@@ -155,7 +155,7 @@ impl ModuleTexts for ModuleFiles {
         if let Some(own) = self.file_at(&own_base)? {
             return Ok(ModuleFound {
                 is_directory: true,
-                path: Some(own.0.clone()),
+                path: Some(own.0.to_atom()),
                 reader: reader_of(own),
             });
         }

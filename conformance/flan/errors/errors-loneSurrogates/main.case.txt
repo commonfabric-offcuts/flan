@@ -1,0 +1,77 @@
+#
+# A path, or the name of a module, which a program gives and which has a
+# surrogate in it, a half of a pair, as the path of a file never has. It stays as
+# it is wherever it goes, and a message shows it as it does any character which is
+# not graphic.
+#
+
+#
+# The path which the parser or a vat's loader is given: in the AST, in each frame
+# of a stack, in a problem, and in a location.
+#
+
+$ flan spans.flan
+{length:70,path:"\u{d800}",start:0}
+[{builtIn:true,name:@"op []",span:{path:"core:base"}},{name:@f,span:{length:7,path:"\u{d800}",start:10}},{name:@main,span:{length:3,path:"\u{d800}",start:40}}]
+Unbound variable: `zork`.
+\u{d800}@13+4
+{length:4,path:"\u{d800}",start:13}
+Unbound variable: `zork`.
+\u{d800}@13+4
+{length:4,path:"\u{d800}",start:13}
+Unbound variable: `zork`.
+\u{d800}@17+4
+{length:4,path:"\u{d800}",start:17}
+{length:70,path:"a/\u{dfff}.flan",start:0}
+[{builtIn:true,name:@"op []",span:{path:"core:base"}},{name:@f,span:{length:7,path:"a/\u{dfff}.flan",start:10}},{name:@main,span:{length:3,path:"a/\u{dfff}.flan",start:40}}]
+Unbound variable: `zork`.
+a/\u{dfff}.flan@13+4
+{length:4,path:"a/\u{dfff}.flan",start:13}
+Unbound variable: `zork`.
+a/\u{dfff}.flan@13+4
+{length:4,path:"a/\u{dfff}.flan",start:13}
+Unbound variable: `zork`.
+a/\u{dfff}.flan@17+4
+{length:4,path:"a/\u{dfff}.flan",start:17}
+--
+
+#
+# A path in the spans of an AST, and that of the place where a guard is made. Two
+# paths which differ only in which surrogate they have are not the same.
+#
+
+$ flan ownSpans.flan
+\u{d800}@0+7
+\u{d801}@0+7
+#core.problem.NotAccepted@1{className:@Int,span:{path:"\u{d800}",start:3}}
+--
+
+#
+# The name of a module.
+#
+
+$ flan names.flan
+Cannot import from `project:\u{d800}`: that is not the name of a module.
+#core.problem.ImportNoModule@1{module:"\u{d800}",source:"project:\u{d800}",why:"that is not the name of a module."}
+Cannot import from `project:a.\u{dfff}`: that is not the name of a module.
+#core.problem.ImportNoModule@1{module:"a.\u{dfff}",source:"project:a.\u{dfff}",why:"that is not the name of a module."}
+--
+
+#
+# An error which ends the run, in a vat's code, and in a program which is given as
+# its AST.
+#
+
+$ flan uncaught.flan
+--
+stderr:
+\u{d800}@13+7: Index must be an `Int`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan ast.fval1
+--
+stderr:
+\u{d800}@0+4: Unbound variable: `zork`.
+--
+exit 1

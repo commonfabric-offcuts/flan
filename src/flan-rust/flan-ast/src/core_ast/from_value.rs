@@ -990,9 +990,7 @@ impl<'s> Reader<'s> {
                     self.push_static("path");
                     match v {
                         Value::String(s) => {
-                            span.path = self
-                                .keeps_span_paths
-                                .then(|| s.to_string_lossy().into_owned());
+                            span.path = self.keeps_span_paths.then(|| s.to_atom());
                         }
                         _ => {
                             let err =
@@ -5734,7 +5732,7 @@ mod tests {
                     exports: Vec::new(),
                     doc: None,
                     span: Some(Span {
-                        path: Some("deep.flan".to_string()),
+                        path: Some(FlanStringAtom::from("deep.flan")),
                         start: Some(0),
                         length: Some(1),
                     }),

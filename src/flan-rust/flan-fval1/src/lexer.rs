@@ -147,7 +147,7 @@ enum LexerBuf<'a> {
 pub struct Lexer<'a> {
     id: u64,
     buf: LexerBuf<'a>,
-    path: Option<&'a str>,
+    path: Option<&'a FlanStringAtom>,
     pos: usize,
     token_start: Option<usize>,
     pinned_floor: Option<usize>,
@@ -157,13 +157,17 @@ pub struct Lexer<'a> {
 
 impl<'a> Lexer<'a> {
     /// Creates a new lexer over UTF-8 `src` with optional `path`.
-    pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
+    pub fn new(src: &'a str, path: Option<&'a FlanStringAtom>) -> Self {
         Self::new_with_origin(src, path, StreamOrigin::default())
     }
 
     /// Creates a new lexer over UTF-8 `src` with optional `path` and a starting
     /// [`StreamOrigin`] (for text continuing a stream after earlier reads).
-    pub fn new_with_origin(src: &'a str, path: Option<&'a str>, origin: StreamOrigin) -> Self {
+    pub fn new_with_origin(
+        src: &'a str,
+        path: Option<&'a FlanStringAtom>,
+        origin: StreamOrigin,
+    ) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
             buf: LexerBuf::Borrowed {
@@ -186,7 +190,7 @@ impl<'a> Lexer<'a> {
     pub fn new_wtf8_with_lossy(
         bytes: &'a [u8],
         lossy_src: &'a str,
-        path: Option<&'a str>,
+        path: Option<&'a FlanStringAtom>,
         origin: StreamOrigin,
     ) -> Self {
         debug_assert_eq!(bytes.len(), lossy_src.len());
@@ -208,7 +212,7 @@ impl<'a> Lexer<'a> {
 
     /// Creates a new lexer over well-formed WTF-8 `bytes` with optional `path`,
     /// reading code points in token order without prescanning ahead.
-    pub(crate) fn new_wtf8(bytes: &'a [u8], path: Option<&'a str>) -> Self {
+    pub(crate) fn new_wtf8(bytes: &'a [u8], path: Option<&'a FlanStringAtom>) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
             buf: LexerBuf::Borrowed {
@@ -226,7 +230,10 @@ impl<'a> Lexer<'a> {
     }
 
     /// Creates a new lexer pulling chunks lazily from a [`StreamUtf8Buf`].
-    pub(crate) fn new_streaming(stream: StreamUtf8Buf<'a>, path: Option<&'a str>) -> Self {
+    pub(crate) fn new_streaming(
+        stream: StreamUtf8Buf<'a>,
+        path: Option<&'a FlanStringAtom>,
+    ) -> Self {
         Self {
             id: NEXT_LEXER_ID.fetch_add(1, Ordering::Relaxed),
             buf: LexerBuf::Streaming(Box::new(stream)),
@@ -403,7 +410,7 @@ impl<'a> Lexer<'a> {
 
     /// Returns the optional source path.
     #[inline]
-    pub fn path(&self) -> Option<&'a str> {
+    pub fn path(&self) -> Option<&'a FlanStringAtom> {
         self.path
     }
 

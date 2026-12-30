@@ -1,0 +1,29 @@
+import { flanCode } from core:dataFormats
+import { locationOf, messageOf } from core:errors
+fn show(value) { debugger.inspectTo(value, stdout, layout: @compact) }
+fn say(text) { stdout.printStr(`${text}\n`) }
+fn report(e) {
+  say(messageOf(e))
+  const ?span = e.problem.payload[@span]
+  if (span?) {
+    say(locationOf(span))
+    show(span)
+  }
+}
+const failing = "fn f() => [1][@x]\nfn main() => try { => f() } catch (e) { => e.stack }"
+const unbound = "fn main() => zork"
+["\u{d800}", "a/\u{dfff}.flan"].forEach(fn (-, path) {
+  // The path which an AST is given, by the parser.
+  const ast = flanCode.parse(failing, :path)
+  show(ast.payload[@span])
+  // That of each frame of a stack.
+  show(vats.make(ast).init())
+  // That of a problem with a program, and of its error.
+  try { vats.make(flanCode.parse(unbound, :path)) } catch (e) { report(e) }
+  // The path of an AST which a vat's loader is given, and then one which the loader
+  // is given, in place of the AST's own.
+  try { vats.make().loader.addProgram(flanCode.parse(unbound, :path)) } catch (e) { report(e) }
+  try {
+    vats.make().loader.addModule("a", flanCode.parse("export const x = zork", form: @module), :path)
+  } catch (e) { report(e) }
+})

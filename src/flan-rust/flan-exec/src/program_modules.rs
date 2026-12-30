@@ -28,7 +28,7 @@ use flan_parse::{
     CoreCheckOptions, ParseError, ParseMode, ScopeBindings, check_core_syntax,
     core_syntax_problems, first_use_spans, lower_repl_program, module_from_value, parse_program,
 };
-use flan_util::{FlanString, FlanStringAtom, Span, name_text_of_atom, visible_of_string};
+use flan_util::{FlanStringAtom, Span, name_text_of_atom, visible_of_string};
 
 use crate::builtins::{is_known_core_source, lookup_source_binding};
 use crate::problem_err;
@@ -80,7 +80,7 @@ pub struct ModuleFound {
     /// `None` if there is no such module, as for a directory which only holds
     /// others. It's only for a person to read, in an error found as modules are
     /// loaded: nothing which the program could see has it.
-    pub path: Option<FlanString>,
+    pub path: Option<FlanStringAtom>,
     /// What reads the module of the name.
     pub reader: ModuleReader,
 }
@@ -140,7 +140,7 @@ pub(crate) struct NameKind {
     pub(crate) is_directory: bool,
     pub(crate) is_module: bool,
     /// The path of the module's file, for a message, if that is known.
-    pub(crate) path: Option<FlanString>,
+    pub(crate) path: Option<FlanStringAtom>,
     /// Why there is no module, if there is none and that was given, as the end of a
     /// sentence, with its period.
     pub(crate) why_not: Option<FlanStringAtom>,
@@ -204,7 +204,7 @@ pub(crate) struct ModuleImports {
 pub(crate) struct ProgramToLoad<'a> {
     pub(crate) program: &'a CoreProgram,
     /// The path of each location in it.
-    pub(crate) path: Option<&'a str>,
+    pub(crate) path: Option<&'a FlanStringAtom>,
     /// The errors of its guards, if what it imports is to be checked too, once
     /// everything which it needs is loaded.
     pub(crate) guards: Option<&'a [ParseError]>,
@@ -479,8 +479,9 @@ impl ProgramModules {
 
     /// Gets the path which the program's own spans have as it runs, if that
     /// isn't the one which it is given by.
-    pub(crate) fn run_path(&self) -> Option<String> {
-        self.is_project.then(|| path_of(PROJECT_FILE_MODULE_NAME))
+    pub(crate) fn run_path(&self) -> Option<FlanStringAtom> {
+        self.is_project
+            .then(|| path_of(PROJECT_FILE_MODULE_NAME).into())
     }
 
     /// Gets the whole name of the module which a source names, imported by what is
@@ -668,7 +669,7 @@ struct Loading {
 /// A module which is parsed, and names nothing from outside itself.
 struct ParsedModule {
     /// The path of its file, which its spans have until it's loaded.
-    path: Option<String>,
+    path: Option<FlanStringAtom>,
     program: CoreProgram,
     top_block_depth: usize,
     source_entry: Rc<SourceEntry>,
@@ -686,7 +687,7 @@ struct ModuleImport {
 }
 
 /// Gets the imports of a program or module which are from modules.
-fn module_imports(program: &CoreProgram, path: Option<&str>) -> Vec<ModuleImport> {
+fn module_imports(program: &CoreProgram, path: Option<&FlanStringAtom>) -> Vec<ModuleImport> {
     let locate = |import: &CoreImport| {
         attach_path(import.span.as_ref(), path).or_else(|| attach_path(program.span.as_ref(), path))
     };
@@ -778,7 +779,7 @@ impl ModuleLoader<'_> {
         &mut self,
         program: &CoreProgram,
         source: &str,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         options: CoreCheckOptions,
     ) -> Result<(), EvalError> {
         if self.on_problem.is_none() {
@@ -799,7 +800,7 @@ impl ModuleLoader<'_> {
     pub(crate) fn load(
         &mut self,
         program: &CoreProgram,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         texts: Option<&dyn ModuleTexts>,
     ) -> Result<ProgramModules, EvalError> {
         let mut loaded = ProgramModules {
@@ -914,7 +915,7 @@ impl ModuleLoader<'_> {
         program: Option<&ProgramToLoad<'_>>,
         name: &str,
         module: CoreProgram,
-        path: Option<FlanString>,
+        path: Option<FlanStringAtom>,
         is_public: bool,
         loaded: &mut ProgramModules,
     ) -> Result<(), EvalError> {
@@ -1145,7 +1146,7 @@ impl ModuleLoader<'_> {
             } else {
                 outer_of(name).to_string()
             },
-            imports: module_imports(&module.program, module.path.as_deref()),
+            imports: module_imports(&module.program, module.path.as_ref()),
             name: Some(name.to_string()),
             at: 0,
             module: Some(module),
@@ -1305,7 +1306,7 @@ impl ModuleLoader<'_> {
         &mut self,
         name: &str,
         program: &CoreProgram,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         loaded: &mut ProgramModules,
     ) -> Result<(), Stop> {
         let is_file = !name.is_empty() && !loaded.found[name].is_directory;
@@ -1463,7 +1464,7 @@ impl ModuleLoader<'_> {
             return Err(needed(name, NeedKind::Module).into());
         };
         let checked =
-            self.check_module_exports(name, &module.program, module.path.as_deref(), loaded);
+            self.check_module_exports(name, &module.program, module.path.as_ref(), loaded);
         if let Err(stop) = checked {
             loaded.parsed.insert(name.to_string(), module);
             return Err(stop.into());
@@ -1484,11 +1485,10 @@ impl ModuleLoader<'_> {
         loaded: &mut ProgramModules,
     ) -> Result<(), EvalError> {
         let path = loaded.found[&name].path.as_ref();
-        let path = path.and_then(FlanString::to_utf8);
-        let path = path.expect("a file which was read has a path").to_string();
+        let path = path.expect("a file which was read has a path").clone();
         match self.parse_module(path, text) {
             Ok((module, unbound)) => {
-                self.note_unbound(unbound, module.path.as_deref())?;
+                self.note_unbound(unbound, module.path.as_ref())?;
                 loaded.parsed.insert(name, module);
             }
             Err(error) => {
@@ -1504,7 +1504,7 @@ impl ModuleLoader<'_> {
     fn note_unbound(
         &mut self,
         unbound: Vec<UnboundName>,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
     ) -> Result<(), EvalError> {
         for UnboundName { name, span, error } in unbound {
             let error = if self.granted.contains_key(&name) {
@@ -1528,7 +1528,7 @@ impl ModuleLoader<'_> {
         let empty = HashMap::new();
         let check = UnboundCheck::of(&program, &empty, &empty, &empty);
         let path = program.span.as_ref().and_then(|span| span.path.clone());
-        self.note_unbound(check.unbound, path.as_deref())?;
+        self.note_unbound(check.unbound, path.as_ref())?;
         Ok(ParsedModule {
             source_entry: Rc::new(SourceEntry {
                 path: path.clone(),
@@ -1545,10 +1545,9 @@ impl ModuleLoader<'_> {
     /// uses and nothing binds.
     fn parse_module(
         &mut self,
-        file_path: String,
+        path: FlanStringAtom,
         module: ModuleText,
     ) -> Result<(ParsedModule, Vec<UnboundName>), EvalError> {
-        let path = file_path.as_str();
         let ModuleText { text, form } = module;
         // The session keeps the text, to locate an error in. For an AST, there's
         // none, so its locations are by position.
@@ -1556,28 +1555,28 @@ impl ModuleLoader<'_> {
             ModuleForm::FlanCode => Some(text.as_str()),
             ModuleForm::FlanAst => None,
         };
-        let source_entry = self.texts.entries.record(Some(path), text_here, true);
+        let source_entry = self.texts.entries.record(Some(&path), text_here, true);
         self.texts
             .modules
-            .insert(path.to_string(), Rc::clone(&source_entry));
+            .insert(path.clone(), Rc::clone(&source_entry));
 
         let empty = HashMap::new();
         let (program, top_block_depth, check) = match form {
             ModuleForm::FlanCode => {
                 let scope = self.prelude;
-                let surface = parse_program(&text, Some(path), ParseMode::Module, scope, &empty)?;
+                let surface = parse_program(&text, Some(&path), ParseMode::Module, scope, &empty)?;
                 let lowered = lower_repl_program(&surface, &[]);
                 let check = UnboundCheck::of(&lowered.program, scope, &empty, &empty);
                 let options = CoreCheckOptions::default();
-                self.check_syntax(&lowered.program, &text, Some(path), options)?;
+                self.check_syntax(&lowered.program, &text, Some(&path), options)?;
                 (lowered.program, lowered.top_block_depth, check)
             }
             ModuleForm::FlanAst => {
-                let value = parse_value(&text, Some(path))
+                let value = parse_value(&text, Some(&path))
                     .map_err(|e| EvalError::Parse(ParseError::Syntax(Box::new(e))))?;
                 let program =
-                    module_from_value(&value, Some(path)).map_err(|error| EvalError::Ast {
-                        path: Some(path.to_string()),
+                    module_from_value(&value, Some(&path)).map_err(|error| EvalError::Ast {
+                        path: Some(path.clone()),
                         error,
                     })?;
                 let check = UnboundCheck::of(&program, &empty, &empty, &empty);
@@ -1585,7 +1584,7 @@ impl ModuleLoader<'_> {
             }
         };
         let parsed = ParsedModule {
-            path: Some(file_path),
+            path: Some(path),
             program,
             top_block_depth,
             source_entry,
@@ -1611,9 +1610,7 @@ impl ModuleLoader<'_> {
             pending_guards,
         } = module;
         let imports =
-            self.check_imports(&program, path.as_deref(), directory, loaded, |_, _, _| {
-                false
-            })?;
+            self.check_imports(&program, path.as_ref(), directory, loaded, |_, _, _| false)?;
         for error in pending_guards {
             self.note(error.into())?;
         }
@@ -1623,9 +1620,9 @@ impl ModuleLoader<'_> {
         if let Some(path) = path {
             self.texts.modules.remove(&path);
         }
-        let source_entry = self
-            .texts
-            .name_to_run(&mut program, &path_of(&name), &source_entry);
+        let source_entry =
+            self.texts
+                .name_to_run(&mut program, &path_of(&name).into(), &source_entry);
         loaded.done.insert(name.clone());
         loaded.order.push(name.clone());
         let module = LoadedModule {
@@ -1646,7 +1643,7 @@ impl ModuleLoader<'_> {
     pub(crate) fn check_imports(
         &mut self,
         program: &CoreProgram,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         directory: &str,
         modules: &ProgramModules,
         is_hidden: impl Fn(usize, &CoreImport, &FlanStringAtom) -> bool,
@@ -1760,7 +1757,7 @@ mod tests {
 
     use flan_ast::{ModuleForm, Project};
     use flan_parse::{lower_repl_program, parse_program, prelude_scope_bindings};
-    use flan_util::FlanString;
+    use flan_util::FlanStringAtom;
 
     use super::{
         FindError, ModuleFound, ModuleLoader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
@@ -1791,9 +1788,7 @@ mod tests {
             let (asked, name) = (Rc::clone(&self.1), name.to_string());
             Ok(ModuleFound {
                 is_directory,
-                path: text
-                    .is_some()
-                    .then(|| FlanString::from(format!("({name})").as_str())),
+                path: text.is_some().then(|| format!("({name})").into()),
                 reader: Box::new(move || {
                     let Some(text) = text.clone() else {
                         let why = "the test has none.".to_string();
@@ -2114,7 +2109,8 @@ mod tests {
         let empty = HashMap::new();
         let program = |text: &str| {
             let mode = flan_parse::ParseMode::Program;
-            let parsed = parse_program(text, Some("p"), mode, &prelude, &empty).expect("parses");
+            let parsed =
+                parse_program(text, Some(&"p".into()), mode, &prelude, &empty).expect("parses");
             lower_repl_program(&parsed, &[]).program
         };
         let load = |text: &str| {
@@ -2138,7 +2134,7 @@ mod tests {
                 texts: &mut SourceTexts::default(),
                 on_problem: &mut None,
             };
-            let loaded = loader.load(&program(text), Some("p"), Some(&texts));
+            let loaded = loader.load(&program(text), Some(&"p".into()), Some(&texts));
             loaded.map(|loaded| {
                 let modules = loaded.into_modules().into_iter();
                 modules.map(|module| module.name).collect::<Vec<String>>()
@@ -2341,7 +2337,8 @@ mod tests {
         let program = "export module a\nimport { x } from project:a.b\nx";
         let mode = flan_parse::ParseMode::Program;
         session.eval(program, Some("p"), mode).expect("it runs");
-        let mut paths: Vec<&str> = session.texts().modules.keys().map(String::as_str).collect();
+        let paths = session.texts().modules.keys();
+        let mut paths: Vec<_> = paths.filter_map(FlanStringAtom::as_ascii).collect();
         paths.sort_unstable();
         assert_eq!(paths, ["project:a.b", "project:a.c", "project:project"]);
     }

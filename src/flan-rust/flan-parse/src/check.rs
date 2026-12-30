@@ -134,7 +134,7 @@ type OnProblem<'p, P> = dyn FnMut(P) -> Result<(), P> + 'p;
 pub fn check_core_program(
     program: &CoreProgram,
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     options: CoreCheckOptions,
     prelude: &ScopeBindings,
     grants: &ScopeBindings,
@@ -154,7 +154,7 @@ pub fn check_core_program(
 pub fn check_core_syntax(
     program: &CoreProgram,
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     options: CoreCheckOptions,
     built_in_classes: &[&str],
 ) -> Result<(), ParseError> {
@@ -169,7 +169,7 @@ pub fn check_core_syntax(
 pub fn core_syntax_problems(
     program: &CoreProgram,
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     options: CoreCheckOptions,
     built_in_classes: &[&str],
 ) -> Vec<ParseError> {
@@ -194,7 +194,7 @@ pub fn core_syntax_problems(
 fn check_core_syntax_each(
     program: &CoreProgram,
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     options: CoreCheckOptions,
     built_in_classes: &[&str],
     on_problem: &mut OnProblem<'_, ParseError>,
@@ -283,7 +283,7 @@ fn deferred_problem(start: usize, message: &str) -> CoreCheckProblem {
 pub fn check_core_syntax_with_origin(
     program: &CoreProgram,
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     options: CoreCheckOptions,
     built_in_classes: &[&str],
     origin: flan_fval1::StreamOrigin,
@@ -328,10 +328,15 @@ fn problem_offset(source: &str, problem: &CoreCheckProblem) -> usize {
 
 /// Makes the syntax error with a message, at a code-point offset.
 #[cold]
-fn syntax_error_at(source: &str, path: Option<&str>, offset: usize, message: String) -> ParseError {
+fn syntax_error_at(
+    source: &str,
+    path: Option<&FlanStringAtom>,
+    offset: usize,
+    message: String,
+) -> ParseError {
     let pos = position_of(source, offset);
     let loc = SyntaxLocation {
-        path: path.map(str::to_string),
+        path: path.cloned(),
         line: Some(pos.line),
         column: Some(pos.column),
     };
@@ -3180,7 +3185,7 @@ mod tests {
     fn check_program(
         program: &Program,
         source: &str,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         mode: ParseMode,
         prelude: &ScopeBindings,
         grants: &ScopeBindings,
@@ -3244,11 +3249,11 @@ mod tests {
         let prelude = std_prelude();
         let grants = std_grants();
         let empty = HashMap::new();
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty)?;
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty)?;
         check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3264,11 +3269,11 @@ mod tests {
 
         // Unbound variable fails after parse/AST checks.
         let src = "x; const x = 1; => x";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3279,11 +3284,11 @@ mod tests {
 
         // Self-reference inside nested block in declaration still fails.
         let src = "const x = 1; => { const x = { => x }; => x }";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3297,12 +3302,12 @@ mod tests {
 
         // Shadowed self-name in nested block is allowed.
         let src = "const x = { const x = 2; => x }; => x";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         assert!(
             check_program(
                 &p,
                 src,
-                Some("t"),
+                Some(&"t".into()),
                 ParseMode::Eval,
                 &prelude,
                 &grants,
@@ -3313,11 +3318,11 @@ mod tests {
 
         // Ignored result in discarded block and `if`.
         let src = "{ => 1 }; => 2";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3330,11 +3335,11 @@ mod tests {
         );
 
         let src = "if (true) { => 1 }; => 2";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3349,7 +3354,7 @@ mod tests {
         // Duplicate declaration fails at parse time, including prelude.
         let err = parse_program(
             "const x = 1; const x = 2; => x",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &empty,
@@ -3359,7 +3364,7 @@ mod tests {
 
         let err = parse_program(
             "const Int = 1; => Int",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &empty,
@@ -3370,7 +3375,7 @@ mod tests {
         // Assigning to `const`, prelude import, or grant fails at parse time.
         let err = parse_program(
             "const c = 1; c = 2; => c",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &empty,
@@ -3378,12 +3383,24 @@ mod tests {
         .unwrap_err();
         assert!(err.to_string().contains("Cannot assign to `const c`"));
 
-        let err =
-            parse_program("Int = 1", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
+        let err = parse_program(
+            "Int = 1",
+            Some(&"t".into()),
+            ParseMode::Eval,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
         assert!(err.to_string().contains("Cannot assign to import `Int`"));
 
-        let err =
-            parse_program("stdout = 1", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
+        let err = parse_program(
+            "stdout = 1",
+            Some(&"t".into()),
+            ParseMode::Eval,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
         assert!(
             err.to_string()
                 .contains("Cannot assign to undeclared variable `stdout`")
@@ -3391,11 +3408,11 @@ mod tests {
 
         // Unused variable fails in Eval mode, succeeds with `unused` or in Repl.
         let src = "const a = 1; => 2";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3426,11 +3443,12 @@ mod tests {
                 "t:1:8: Unused import `ns`: use it, or remove it.",
             ),
         ] {
-            let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+            let p =
+                parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
             let err = check_program(
                 &p,
                 src,
-                Some("t"),
+                Some(&"t".into()),
                 ParseMode::Eval,
                 &prelude,
                 &grants,
@@ -3441,11 +3459,11 @@ mod tests {
         }
 
         let src = "unused const a = 1; => a";
-        let p = parse_program(src, Some("t"), ParseMode::Eval, &prelude, &empty).unwrap();
+        let p = parse_program(src, Some(&"t".into()), ParseMode::Eval, &prelude, &empty).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &grants,
@@ -3458,8 +3476,14 @@ mod tests {
         );
 
         // Streaming error order: `1 2 "abc` reports unexpected token `2` at 1:3.
-        let err =
-            parse_program("1 2 \"abc", Some("t"), ParseMode::Eval, &prelude, &empty).unwrap_err();
+        let err = parse_program(
+            "1 2 \"abc",
+            Some(&"t".into()),
+            ParseMode::Eval,
+            &prelude,
+            &empty,
+        )
+        .unwrap_err();
         assert_eq!(
             err.to_string(),
             "t:1:3: Unexpected token `2`; expected an expression operator or end of statement."
@@ -3555,7 +3579,7 @@ mod tests {
             "unused const G = Int\n=> { let G = String; const x :: G = \"a\"; => [G, x] }",
         ] {
             let err = check_eval(src).expect_err(&format!("expected MutableGuard for {src}"));
-            let formatted = err.format_with_source(Some(src), Some("t"));
+            let formatted = err.format_with_source(Some(src), Some(&"t".into()));
             assert!(
                 formatted.contains("Cannot use `G` as a guard: it is a `let` variable."),
                 "for {src:?}, got {formatted:?}"
@@ -3581,11 +3605,12 @@ mod tests {
             },
         );
         let src = "const x :: G = 1";
-        let p = parse_program(src, Some("repl"), ParseMode::Repl, &prelude, &prior).unwrap();
+        let p =
+            parse_program(src, Some(&"repl".into()), ParseMode::Repl, &prelude, &prior).unwrap();
         let err = check_program(
             &p,
             src,
-            Some("repl"),
+            Some(&"repl".into()),
             ParseMode::Repl,
             &prelude,
             &grants,
@@ -3593,7 +3618,7 @@ mod tests {
         )
         .unwrap_err();
         assert!(
-            err.format_with_source(Some(src), Some("repl"))
+            err.format_with_source(Some(src), Some(&"repl".into()))
                 .contains("Cannot use `G` as a guard: it is a `let` variable.")
         );
 
@@ -3619,7 +3644,7 @@ mod tests {
         let empty = HashMap::new();
         let err = parse_program(
             "fn f() :: void { return 1 + }",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &empty,
@@ -3631,7 +3656,7 @@ mod tests {
         );
         let err = parse_program(
             "fn f() :: void { return 1; 2 + }",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &empty,
@@ -3997,7 +4022,7 @@ mod tests {
         ] {
             let err = check_eval(src)
                 .unwrap_err()
-                .format_with_source(Some(src), Some("t"));
+                .format_with_source(Some(src), Some(&"t".into()));
             assert!(
                 err.contains(&format!("Unbound variable: `{expected_name}`.")),
                 "for `{src}` expected unbound `{expected_name}`, got `{err}`"
@@ -4095,8 +4120,16 @@ mod tests {
                 );
             }
             let empty = HashMap::new();
-            let prog = crate::parse_program(src, Some("mod.flan"), mode, &prelude, &empty)?;
-            check_program(&prog, src, Some("mod.flan"), mode, &prelude, &empty, &empty)?;
+            let prog = crate::parse_program(src, Some(&"mod.flan".into()), mode, &prelude, &empty)?;
+            check_program(
+                &prog,
+                src,
+                Some(&"mod.flan".into()),
+                mode,
+                &prelude,
+                &empty,
+                &empty,
+            )?;
             Ok(prog)
         };
 
@@ -4470,7 +4503,7 @@ export class Box {
         // 1. `unused => 1` in `@topLevel` reports `=>` outside block at `=>`.
         let err = parse_program(
             "unused => 1",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::TopLevel,
             &prelude,
             &empty,
@@ -4493,7 +4526,7 @@ export class Box {
         // 3. Doc comment inside `#0x[...]` reports unexpected doc comment.
         let err = parse_program(
             "#0x [\"abc\":---\nhi\n---]",
-            Some("t"),
+            Some(&"t".into()),
             ParseMode::Eval,
             &prelude,
             &empty,
@@ -4522,7 +4555,7 @@ export class Box {
         let prog = program_from_value(&val).unwrap();
         let err = super::check_core_unbound(&prog, &empty, &empty, &empty).unwrap_err();
         assert_eq!(
-            err.format_with_source(None, Some("program")),
+            err.format_with_source(None, Some(&"program".into())),
             "nowhere@7+20: Unbound variable: `x`."
         );
 
@@ -4535,7 +4568,7 @@ export class Box {
         let prog = program_from_value(&val).unwrap();
         let err = super::check_core_unbound(&prog, &empty, &empty, &empty).unwrap_err();
         assert_eq!(
-            err.format_with_source(None, Some("program")),
+            err.format_with_source(None, Some(&"program".into())),
             "nowhere@12+18: Cannot use `g` as a guard: it is a `let` variable."
         );
     }

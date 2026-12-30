@@ -20,9 +20,7 @@ pub use from_value::{
     universal_prelude_imports_of_used,
 };
 pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, Want};
-pub use to_value::{
-    core_expr_to_value, core_node_to_value, core_program_to_value, core_program_to_value_with_path,
-};
+pub use to_value::{core_expr_to_value, core_node_to_value, core_program_to_value};
 
 /// Normalizes an optional [`Span`]: returns `None` if all three fields are
 /// absent (matching JS `AstPayload.spanOf`).
@@ -1235,7 +1233,7 @@ mod tests {
                     exports: Vec::new(),
                     doc: None,
                     span: Some(Span {
-                        path: Some("deep.flan".to_string()),
+                        path: Some("deep.flan".into()),
                         start: Some(0),
                         length: Some(1),
                     }),

@@ -444,31 +444,19 @@ fn opt_sym_array<'a>(v: &'a [FlanStringAtom]) -> FieldValue<'a> {
     }
 }
 
-fn span_to_value_with_path(
-    span: Option<&Span>,
-    root_path: Option<&FlanStringAtom>,
-) -> Result<Option<Value>, RuntimeError> {
+fn span_to_value(span: Option<&Span>) -> Result<Option<Value>, RuntimeError> {
+    let Some(span) = span else {
+        return Ok(None);
+    };
     let mut map = BTreeMap::new();
-    if let Some(sp) = span {
-        if let Some(len) = sp.length {
-            map.insert(FlanStringAtom::from("length"), Value::int(len as u64));
-        }
-        if let Some(raw_path) = root_path {
-            map.insert(
-                FlanStringAtom::from("path"),
-                Value::string(raw_path.clone()),
-            );
-        } else if let Some(ref path) = sp.path {
-            map.insert(FlanStringAtom::from("path"), Value::string(path.as_str()));
-        }
-        if let Some(start) = sp.start {
-            map.insert(FlanStringAtom::from("start"), Value::int(start as u64));
-        }
-    } else if let Some(raw_path) = root_path {
-        map.insert(
-            FlanStringAtom::from("path"),
-            Value::string(raw_path.clone()),
-        );
+    if let Some(length) = span.length {
+        map.insert(FlanStringAtom::from("length"), Value::int(length as u64));
+    }
+    if let Some(path) = &span.path {
+        map.insert(FlanStringAtom::from("path"), Value::string(path.clone()));
+    }
+    if let Some(start) = span.start {
+        map.insert(FlanStringAtom::from("start"), Value::int(start as u64));
     }
     if map.is_empty() {
         Ok(None)
@@ -502,10 +490,7 @@ enum Frame<'a> {
     },
 }
 
-fn serialize_ref(
-    root: NodeRef<'_>,
-    root_path: Option<&FlanStringAtom>,
-) -> Result<Value, RuntimeError> {
+fn serialize_ref(root: NodeRef<'_>) -> Result<Value, RuntimeError> {
     let mut stack: Vec<Frame<'_>> = Vec::new();
     let mut current: Option<NodeRef<'_>> = Some(root);
     let mut result: Option<Value> = None;
@@ -712,8 +697,7 @@ fn serialize_ref(
         else {
             unreachable!();
         };
-        let path_override = if stack.is_empty() { root_path } else { None };
-        if let Some(sp_val) = span_to_value_with_path(node.span(), path_override)? {
+        if let Some(sp_val) = span_to_value(node.span())? {
             record.insert(FlanStringAtom::from("span"), sp_val);
         }
         let payload = Value::Record(FabricRecord::from_map(record)?);
@@ -723,24 +707,15 @@ fn serialize_ref(
 
 /// Serializes a canonical [`CoreProgram`] to its `core.flan.ast.Program@1` data [`Value`].
 pub fn core_program_to_value(program: &CoreProgram) -> Result<Value, RuntimeError> {
-    serialize_ref(NodeRef::Program(program), None)
-}
-
-/// Serializes a canonical [`CoreProgram`] to its `core.flan.ast.Program@1` data [`Value`],
-/// stamping `root_path` (which may contain unpaired surrogates) on the root `Program` span.
-pub fn core_program_to_value_with_path(
-    program: &CoreProgram,
-    root_path: Option<&FlanStringAtom>,
-) -> Result<Value, RuntimeError> {
-    serialize_ref(NodeRef::Program(program), root_path)
+    serialize_ref(NodeRef::Program(program))
 }
 
 /// Serializes a canonical [`CoreExpr`] to its `core.flan.ast.*@1` data [`Value`].
 pub fn core_expr_to_value(expr: &CoreExpr) -> Result<Value, RuntimeError> {
-    serialize_ref(NodeRef::from_expr(expr), None)
+    serialize_ref(NodeRef::from_expr(expr))
 }
 
 /// Serializes any canonical [`CoreNode`] to its `core.flan.ast.*@1` data [`Value`].
 pub fn core_node_to_value(node: &CoreNode) -> Result<Value, RuntimeError> {
-    serialize_ref(NodeRef::from_node(node), None)
+    serialize_ref(NodeRef::from_node(node))
 }

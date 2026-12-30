@@ -163,7 +163,7 @@ pub struct ClassTextProblem {
 pub struct Program {
     /// Optional source path carried on the root only (inner spans leave `path`
     /// unset and inherit it from here).
-    pub path: Option<String>,
+    pub path: Option<FlanStringAtom>,
     /// Whether this program's body is a single standalone expression
     /// (`flan --eval '<expr>'`) rather than a block.
     pub is_single_expr: bool,

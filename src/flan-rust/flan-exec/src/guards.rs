@@ -274,7 +274,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
         )));
     }
 
-    let mut path: Option<String> = None;
+    let mut path: Option<FlanStringAtom> = None;
     let mut start: Option<usize> = None;
     let mut length: Option<usize> = None;
 
@@ -291,7 +291,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                         },
                     )));
                 };
-                path = Some(s.to_string_lossy().into_owned());
+                path = Some(s.to_atom());
             }
             Some(k @ ("start" | "length")) => {
                 let RuntimeValue::Data(Value::Int(n)) = field_val else {

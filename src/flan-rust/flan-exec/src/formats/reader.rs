@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
-use flan_ast::core_ast::core_program_to_value_with_path;
+use flan_ast::core_ast::core_program_to_value;
 use flan_data_model::{MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     STREAM_BLOCK_SIZE, StreamOrigin, StreamParseError, SyntaxError, SyntaxLocation,
@@ -48,26 +48,26 @@ impl<'a> AnyInputStream<'a> {
     }
 }
 
-/// Tags a [`SyntaxError`] with `format_name` and the stream's optional raw
-/// `FlanStringAtom` path.
+/// Tags a [`SyntaxError`] with `format_name` and the stream's path, if
+/// any.
 pub(super) fn tag_syntax_error(
     err: SyntaxError,
     format_name: &'static str,
-    raw_path: Option<&FlanStringAtom>,
+    path: Option<&FlanStringAtom>,
 ) -> RuntimeError {
-    err.into_runtime_error_with_path(Some(format_name), raw_path)
+    err.into_runtime_error_with_path(Some(format_name), path)
         .expect("static format name fits MAX_SYMBOL_LENGTH")
 }
 
 /// Maps a [`StreamParseError`] into a [`RuntimeError`] tagged with `format_name`
-/// and optional `raw_path`.
+/// and optional `path`.
 pub(super) fn map_stream_parse_error(
     err: StreamParseError,
     format_name: &'static str,
-    raw_path: Option<&FlanStringAtom>,
+    path: Option<&FlanStringAtom>,
 ) -> RuntimeError {
     match err {
-        StreamParseError::Syntax(s) => tag_syntax_error(s, format_name, raw_path),
+        StreamParseError::Syntax(s) => tag_syntax_error(s, format_name, path),
         StreamParseError::Runtime(r) => r,
     }
 }
@@ -334,7 +334,6 @@ pub(super) fn parse_flan_code_text(
         ParseError::Runtime(r) => EvalError::Runtime(r),
     };
 
-    let path_lossy = path.map(|path| path.to_string_lossy());
     let prelude_scope = prelude_scope_bindings(&[]);
     let empty_top = HashMap::new();
     let opts = ParseOptions {
@@ -345,7 +344,7 @@ pub(super) fn parse_flan_code_text(
 
     let program = parse_program_with_options(
         text,
-        path_lossy.as_deref(),
+        path,
         ParseMode::Program,
         &prelude_scope,
         &empty_top,
@@ -356,13 +355,13 @@ pub(super) fn parse_flan_code_text(
     check_core_syntax_with_origin(
         &core_prog,
         text,
-        path_lossy.as_deref(),
+        path,
         CoreCheckOptions::default(),
         &[],
         origin,
     )
     .map_err(wrap_parse_err)?;
-    let val = core_program_to_value_with_path(&core_prog, path)?;
+    let val = core_program_to_value(&core_prog)?;
     Ok(val)
 }
 

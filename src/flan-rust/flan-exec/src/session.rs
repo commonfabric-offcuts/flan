@@ -19,7 +19,9 @@ use flan_parse::{
     core_binding_problems, declares_main, lower_program, lower_repl_program, parse_program,
     program_from_value, program_from_value_at,
 };
-use flan_util::{FlanStringAtom, SOURCE_STDIN, Span, format_span_location, visible_of};
+use flan_util::{
+    FlanStringAtom, SOURCE_STDIN, Span, format_span_location, visible_of, visible_of_string,
+};
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
@@ -120,7 +122,7 @@ pub enum EvalError {
     /// Invalid Flan AST structure or static rule violation when reading from FVAL1.
     Ast {
         /// Display path of the FVAL1 input, if known.
-        path: Option<String>,
+        path: Option<FlanStringAtom>,
         /// Underlying `FlanAstError`.
         error: AstError,
     },
@@ -150,11 +152,15 @@ pub enum EvalError {
 
 impl EvalError {
     /// Formats the error with its source location resolved against `text`.
-    pub fn format_with_source(&self, text: Option<&str>, source_path: Option<&str>) -> String {
+    pub fn format_with_source(
+        &self,
+        text: Option<&str>,
+        source_path: Option<&FlanStringAtom>,
+    ) -> String {
         match self {
             Self::Parse(e) => e.format_with_source(text, source_path),
-            Self::Ast { path, error } => match path.as_deref().or(source_path) {
-                Some(p) => format!("{}: {}", visible_of(p), error.message),
+            Self::Ast { path, error } => match path.as_ref().or(source_path) {
+                Some(p) => format!("{}: {}", visible_of_string(p), error.message),
                 None => error.message.clone(),
             },
             Self::Load(e) => match e
@@ -190,8 +196,8 @@ impl fmt::Display for EvalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Parse(e) => fmt::Display::fmt(e, f),
-            Self::Ast { path, error } => match path.as_deref() {
-                Some(p) => write!(f, "{}: {}", visible_of(p), error.message),
+            Self::Ast { path, error } => match path {
+                Some(p) => write!(f, "{}: {}", visible_of_string(p), error.message),
                 None => f.write_str(&error.message),
             },
             Self::Load(_) => f.write_str(&self.format_with_source(None, None)),
@@ -351,7 +357,7 @@ impl UnboundCheck {
     /// path is located at the program's `path`.
     fn located(
         program: &CoreProgram,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         prelude: &ScopeBindings,
         grants: &ScopeBindings,
         top_level: &ScopeBindings,
@@ -369,10 +375,10 @@ impl UnboundCheck {
 }
 
 /// Fills in the path of a span which states anything but has none.
-pub(crate) fn attach_path(span: Option<&Span>, path: Option<&str>) -> Option<Span> {
+pub(crate) fn attach_path(span: Option<&Span>, path: Option<&FlanStringAtom>) -> Option<Span> {
     let s = span.filter(|s| s.path.is_some() || s.start.is_some() || s.length.is_some())?;
     Some(Span {
-        path: s.path.clone().or_else(|| path.map(str::to_string)),
+        path: s.path.clone().or_else(|| path.cloned()),
         start: s.start,
         length: s.length,
     })
@@ -706,7 +712,7 @@ impl Session {
     /// Returns `true` if a live source entry is still retained for `path`.
     #[cfg(test)]
     pub(crate) fn has_retained_source(&self, path: &str) -> bool {
-        self.texts.entries.get(path).is_some()
+        self.texts.entries.get(&path.into()).is_some()
     }
 
     /// Returns the number of `RuntimeValue` trace steps taken by the most
@@ -774,10 +780,11 @@ impl Session {
         extra_grant: Vec<(FlanStringAtom, RuntimeValue)>,
     ) -> Result<SystemProgramOutcome, EvalError> {
         let source_path = format!("flan-system/programs/{program_name}.flan");
+        let path = FlanStringAtom::from(source_path.as_str());
         let empty_scope = ScopeBindings::new();
         let parsed = parse_program(
             text,
-            Some(&source_path),
+            Some(&path),
             ParseMode::Program,
             &self.universal_prelude_scope,
             &empty_scope,
@@ -785,7 +792,7 @@ impl Session {
         .map_err(|e| {
             system_modules::system_flan_error(
                 &source_path,
-                EvalError::Parse(e).format_with_source(Some(text), Some(&source_path)),
+                EvalError::Parse(e).format_with_source(Some(text), Some(&path)),
             )
         })?;
         let core_prog = lower_program(&parsed, &[], None);
@@ -798,7 +805,7 @@ impl Session {
         let prog_value = core_program_to_value(&core_prog).map_err(|e| {
             system_modules::system_flan_error(
                 &source_path,
-                flan_fval1::format_runtime_error(&e, Some(text), Some(&source_path)),
+                flan_fval1::format_runtime_error(&e, Some(text), Some(&path)),
             )
         })?;
 
@@ -1119,6 +1126,9 @@ impl Session {
             })));
         }
 
+        let path = path.map(FlanStringAtom::from);
+        let path = path.as_ref();
+
         // `FlanRunner` recognizes serialized FVAL1 AST programs via
         // `/^[ \t\n\r]*fval1:/` (FVAL1 whitespace only, not arbitrary Unicode
         // whitespace such as U+00A0) in Program and Eval modes (not REPL).
@@ -1145,13 +1155,13 @@ impl Session {
                     _ => Ok(program),
                 })
                 .map_err(|error| EvalError::Ast {
-                    path: path.map(str::to_string),
+                    path: path.cloned(),
                     error,
                 })?;
             // Each span with no path, nor any around it to inherit, gets the
             // program's.
             let ast_path = program.span.as_ref().and_then(|s| s.path.clone());
-            let ast_path = ast_path.as_deref().or(path);
+            let ast_path = ast_path.as_ref().or(path);
             let empty = HashMap::new();
             let grants = &self.grants_scope;
             let check = UnboundCheck::located(&program, ast_path, &empty, grants, &empty);
@@ -1280,7 +1290,7 @@ impl Session {
     fn load_program_modules(
         &mut self,
         program: &CoreProgram,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
     ) -> Result<ProgramModules, EvalError> {
         self.texts.modules.clear();
         self.texts.run_path = None;
@@ -1390,7 +1400,7 @@ impl Session {
         &mut self,
         program: &mut CoreProgram,
         source: Option<&str>,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         is_repl: bool,
         top_block_depth: usize,
         written_import_start: usize,
@@ -1399,7 +1409,7 @@ impl Session {
         self.texts.entries.clear_error_pins();
 
         let span_path = program.span.as_ref().and_then(|s| s.path.clone());
-        let effective_path = path.or(span_path.as_deref());
+        let effective_path = path.or(span_path.as_ref());
 
         let modules = if is_repl {
             ProgramModules::default()
@@ -1573,7 +1583,7 @@ impl Session {
             }
             Err(err) => {
                 if let EvalError::Runtime(ref re) = err
-                    && let Some(sp_path) = re.span().and_then(|s| s.path.as_deref())
+                    && let Some(sp_path) = re.span().and_then(|s| s.path.as_ref())
                 {
                     self.texts.entries.pin_for_error(sp_path);
                 }

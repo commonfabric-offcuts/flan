@@ -220,7 +220,7 @@ pub struct StatementLexer<'a> {
 
 impl<'a> StatementLexer<'a> {
     /// Creates a new statement lexer over `src` with optional `path`.
-    pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
+    pub fn new(src: &'a str, path: Option<&'a FlanStringAtom>) -> Self {
         Self::with_origin(src, path, flan_fval1::StreamOrigin::default())
     }
 
@@ -228,7 +228,7 @@ impl<'a> StatementLexer<'a> {
     /// starting [`flan_fval1::StreamOrigin`].
     pub fn with_origin(
         src: &'a str,
-        path: Option<&'a str>,
+        path: Option<&'a FlanStringAtom>,
         origin: flan_fval1::StreamOrigin,
     ) -> Self {
         Self::from_inner(Lexer::new_with_origin(src, path, origin))
@@ -239,7 +239,7 @@ impl<'a> StatementLexer<'a> {
     pub fn with_wtf8_and_origin(
         raw: &'a [u8],
         lossy_src: &'a str,
-        path: Option<&'a str>,
+        path: Option<&'a FlanStringAtom>,
         origin: flan_fval1::StreamOrigin,
     ) -> Self {
         Self::from_inner(Lexer::new_wtf8_with_lossy(raw, lossy_src, path, origin))
