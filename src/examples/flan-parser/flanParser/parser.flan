@@ -4488,8 +4488,10 @@ export class Parser {
     const kind  = token[@kind]
     const text  = token[@text]
 
-    if ((token[@isAfterBreak] && place[@isLine]) || (kind == @malformed)) {
+    if (token[@isAfterBreak] && place[@isLine]) {
       return true
+    } else if (kind == @malformed) {
+      throw token[@value]
     } else if (kind == @punctuation) {
       return !(PREFIX_OPERATORS[text]?
         || { "#": true, "(": true, "[": true, "{": true }[text]?)

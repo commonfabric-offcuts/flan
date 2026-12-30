@@ -148,6 +148,25 @@ stderr:
 exit 1
 
 #
+# What comes after a `?` tells whether it is a test or a conditional's, so where
+# that cannot be read, it is what is wrong.
+#
+
+$ flan --eval 'x? $'
+--
+stderr:
+(program):1:4: Unexpected character: `$`.
+--
+exit 1
+
+$ flan --eval 'if (true) { => 1 } else { => 2 }? $'
+--
+stderr:
+(program):1:35: Unexpected character: `$`.
+--
+exit 1
+
+#
 # A sign goes on with a number only after the `e` of a decimal number's exponent.
 #
 
