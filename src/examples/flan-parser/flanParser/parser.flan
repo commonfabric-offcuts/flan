@@ -5820,8 +5820,8 @@ export class Parser {
     const token = tokens[at]
 
     if (token[@kind] != @number) {
-      if ((token[@kind] == @end) || (token[@kind] == @docComment)
-          || !isOperandStart(token)) {
+      // The error of a word which begins no operand is about the word.
+      if ((token[@kind] != @word) && !isOperandStart(token)) {
         fail(token, "a number")
       }
 

@@ -279,6 +279,20 @@ exit 1
 # The count of a run of holes is not an `int`, however large it is.
 #
 
+$ flan --eval '[hole * as]'
+--
+stderr:
+(program):1:9: Unexpected word: `as`.
+--
+exit 1
+
+$ flan --eval '[hole * =]'
+--
+stderr:
+(program):1:9: Unexpected token `=`; expected a number.
+--
+exit 1
+
 $ flan --eval '[hole * 1e999]'
 --
 stderr:
