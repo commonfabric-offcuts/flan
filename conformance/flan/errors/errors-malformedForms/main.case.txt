@@ -257,6 +257,31 @@ stderr:
 exit 1
 
 #
+# A part of a key or a unit ends before a sign, though a number there would not.
+#
+
+$ flan --eval '#quant(a.1e+5: 1)'
+--
+stderr:
+(program):1:8: Invalid tag: `a.1e`.
+--
+exit 1
+
+$ flan --eval '#hash[a.b.1e-5: #0x[]]'
+--
+stderr:
+(program):1:7: Invalid tag: `a.b.1e`.
+--
+exit 1
+
+$ flan --eval '{ b: 1, a.1e+5: 1 }'
+--
+stderr:
+(program):1:9: Invalid record key: `a.1e`.
+--
+exit 1
+
+#
 # An index which is a literal is what is wrong, and after any other expression, the
 # `:` is. A message is such an expression, whatever its arguments are.
 #

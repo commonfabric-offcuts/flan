@@ -5,7 +5,7 @@ grammar: the operators, and the messages for what is out of place.
 
 import { fval1 } from core:dataFormats
 import { oneOf } from core:guards
-import { DIGITS, isAllOf, TAG_CHARS } from this:characters
+import { DIGITS, END_CHAR, isAllOf, TAG_CHARS, WORD_CHARS } from this:characters
 import { argumentProblemOf } from this:checks.arguments
 import { checkBindings, checkOwnUses } from this:checks.bindings
 import { checkClasses, CLASS_METHODS } from this:checks.classes
@@ -1555,9 +1555,16 @@ export class Parser {
       fail(token, what ?? "a record key")
     }
 
-    const end    = keyEnd(at)
-    const key    = text[token[@start]..!tokens[end - 1][@end]]
-    const ?shape = tagShapeOf(key)
+    // If a `.` is right after the key's tokens, a part of the key may be the
+    // beginning of a token, as the `1e` of `a.1e+5` is. It isn't valid then.
+    const end     = keyEnd(at)
+    const last    = tokens[end - 1][@end]
+    const hasMore = ((kind != @number) && (tokens[end][@text] == ".")
+      && (tokens[end][@start] == last))
+    const key     = (hasMore
+      ? tagTextAt(token[@start])
+      : text[token[@start]..!last])
+    const ?shape  = tagShapeOf(key)
 
     if (isUnit && !shape?) {
       stop(tagProblem(key, "tag", key), token[@start])
@@ -1570,6 +1577,37 @@ export class Parser {
 
     at = end
     return key as Symbol
+  }
+
+  ---
+  Gets the text of a tag, valid or not, going by its characters and not by the
+  tokens.
+
+  * args:
+    * start: Where it starts.
+  * returns: The text: words with a `.` between them, and after an `@`, a word or
+    nothing.
+  ---
+  fn tagTextAt(start :: Int) :: String {
+    let end = start
+
+    fn isWordAt(index :: Int) :: Boolean => (
+      WORD_CHARS.locate(text[index] ?? END_CHAR)?)
+
+    while (isWordAt(end)
+        || (((text[end] ?? END_CHAR) == #char(".")) && isWordAt(end + 1))) {
+      end += 1
+    }
+
+    if ((text[end] ?? END_CHAR) == #char("@")) {
+      end += 1
+
+      while (isWordAt(end)) {
+        end += 1
+      }
+    }
+
+    return text[start..!end]
   }
 
   // Statements.
