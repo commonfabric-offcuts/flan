@@ -41,8 +41,8 @@ export class ParserCorpus {
   static #ENCODER = new TextEncoder();
 
   /**
-   * Gets the programs of the conformance suite, those of its command lines among
-   * them, which are not all well-formed.
+   * Gets the programs of the conformance suite, those of its command lines
+   * among them, which are not all well-formed.
    *
    * @param {ReadonlyArray<CaseFile>} caseFiles The suite's case files.
    * @returns {Array<CorpusItem>} The texts, with no two the same.

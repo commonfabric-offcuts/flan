@@ -32,11 +32,11 @@
 # top-level repository), and is skipped, with a note saying so, if the checkout
 # is not there or lacks that commit. Then it checks the Rust `flan` against the
 # JS one, over the suite's programs and generated ones, and over long runs
-# (`dev-check-rust`, about four minutes), and compares the parser written in Flan
-# with the built-in one over made-up texts too, by the JS and by the Rust
+# (`dev-check-rust`, about four minutes), and compares the parser written in
+# Flan with the built-in one over made-up texts too, by the JS and by the Rust
 # (`dev-check-flan-parser`). Last, it runs every in-process bench case for a
-# moment (`dev-bench --time=1`), so that a case which can no longer run fails the
-# check.
+# moment (`dev-bench --time=1`), so that a case which can no longer run fails
+# the check.
 #
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea`, `browser`, `rust`, and

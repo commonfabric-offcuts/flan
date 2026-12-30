@@ -5923,7 +5923,9 @@ export class Parser {
         const key   = literalNode(readKey(), spanFrom(entryStart))
         const after = tokens[at][@text]
 
+        // A key which is a tag, `a.B@1`, begins with a word and goes on.
         if ((first[@kind] == @word) && !isReserved(text)
+            && (lastEnd() == first[@end])
             && ((after == ",") || (after == "}"))) {
           stop(
             `A record entry needs a $`:$`; write $`:${text}$` for $`${

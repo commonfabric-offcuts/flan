@@ -188,6 +188,32 @@ stderr:
 exit 1
 
 #
+# An entry of a record which has no `:` is told how to write a shorthand entry
+# only if its key is an identifier.
+#
+
+$ flan --eval '{ a: 1, b, c: 2 }'
+--
+stderr:
+(program):1:9: A record entry needs a `:`; write `:b` for `b: b`.
+--
+exit 1
+
+$ flan --eval '{ a: 1, b.C@1, c: 2 }'
+--
+stderr:
+(program):1:14: Unexpected token `,`; expected `:`.
+--
+exit 1
+
+$ flan --eval '{ a: 1, b.C@1 }'
+--
+stderr:
+(program):1:15: Unexpected token `}`; expected `:`.
+--
+exit 1
+
+#
 # In a doc comment, the name of an entry goes on through a `)` only where it is
 # written `#ident("...")`.
 #
