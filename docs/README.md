@@ -186,6 +186,7 @@ manual. They are in [`development`](./development/README.md).
   * [`sys:fviFormats`](../src/flan-system/fviFormats.flan)
   * [`sys:fviOptions`](../src/flan-system/fviOptions.flan)
   * [`sys:moduleErrors`](../src/flan-system/moduleErrors.flan)
+  * [`sys:syntaxRecovery`](../src/flan-system/syntaxRecovery.flan)
   * [`sys:ttyOptions`](../src/flan-system/ttyOptions.flan)
   * [`sys:ttyPolicy`](../src/flan-system/ttyPolicy.flan)
   * [`sys:vatFiles`](../src/flan-system/vatFiles.flan)

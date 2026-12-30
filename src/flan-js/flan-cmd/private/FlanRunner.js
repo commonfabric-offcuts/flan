@@ -10,7 +10,7 @@ import {
 } from '@this/error';
 import { FlanAst, Project } from '@this/flan-ast';
 import {
-  ProgramModules, StandardImports, Vat, VatMaker
+  ProgramModules, StandardImports, SyntaxRecovery, Vat, VatMaker
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
@@ -571,6 +571,19 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
             { docs, notInProject, onProblem });
       }
     } catch (e) {
+      if ((onProblem !== null) && !isAst && (e instanceof FlanSyntaxError)) {
+        // More than one is reported, as far as they can be told apart from what
+        // only follows from another.
+        onProblem(e);
+        SyntaxRecovery
+          .laterErrorsOf(new Vat(imports), text, e, (left) =>
+            FlanParser.parseProgram(left, name,
+              { notInProject, onProblem: () => null }))
+          .forEach(onProblem);
+
+        return 1;
+      }
+
       return (e instanceof FlanAstError)
         ? FlanRunner.#fail(io, `${MessageText.visibleOf(name)}: ${e.message}`)
         : FlanRunner.#failWith(io, e, isAst ? null : text, name);

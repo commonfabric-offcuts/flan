@@ -1,0 +1,791 @@
+---
+Finding more than one syntax error in a text. A parser stops at the first. With
+that error, [`recoveryOf()`](#recoveryof) gives the text again without the part
+which has it, for the parser to find the next one in. Every line which is left
+is where it was, so what is reported of it is of the same place in the first
+text.
+
+What to leave out is judged by how the text is indented, checked against its
+brackets. The grammar does not use indentation, but it still shows what someone
+meant where a bracket is missing. Where it is not clear what the text means
+after an error, or a later error may only follow from an earlier one, less is
+reported.
+---
+
+---
+How many errors of a text are reported, at most.
+---
+const MAX_ERRORS = 10
+
+---
+The characters which matter here: brackets, and those which begin a string, a
+template, or a comment.
+---
+const SPECIAL_CHARS = "()[]{}\"`/-"
+
+---
+How many of a character end what nothing ends.
+---
+const NEVER_CLOSED = 1_000_000_000
+
+---
+The brackets, each opening one followed by its closing one.
+---
+const BRACKETS = "()[]{}"
+
+---
+What the message of an error has in it which depends on the text around the
+error. After another error, such a one most likely follows from that.
+---
+const CONTEXT_PHRASES = [
+  " outside ", " except at the top ", " except to begin a method ",
+  " except to begin a static member ", " in a program;",
+  " undeclared variable ", " namespace ", " a result guard ",
+  " a variable's name ", " return a value "
+]
+
+---
+The shape of a line with nothing on it, or nothing of its own.
+---
+const BLANK = {
+  brackets: "", docLine: -1, indent: -1, isInside: false, least: 0, net: 0,
+  opens: false, start: @none
+}
+
+---
+What is known of the brackets and the indentation before the first line.
+---
+const NOTHING_CHECKED = { isWrong: false, line: 0, open: [] }
+
+---
+Gives what finds the text to parse next, after each error in a text.
+
+* args:
+  * text: The text.
+* returns: A function to call with each error, in turn, as `(line, column,
+  message)`: where it is, with the first line and column as `1`, and its message
+  without that. It gives a record, whose `isReported` is whether the error is
+  one to report, and whose `text` is what to parse next. If that is not there,
+  nothing more is to be found. The first error is always one to report.
+---
+export fn recoveryOf(text :: String) :: Function {
+  const recovery = new Recovery(linesOf(text))
+
+  return fn (line :: Int, column :: Int, message :: String) :: Record {
+    return recovery.after(line - 1, column - 1, message)
+  }
+}
+
+---
+Gets the lines of a text, each without what ends it.
+---
+fn linesOf(text :: String) :: Array {
+  if (!text.locate(#char("\r"))?) {
+    return text.split(#char("\n"))
+  }
+
+  const parts = text.split("\r\n")
+  const whole = `${parts, array: { sep: "\n" }}`.split(#char("\r"))
+
+  return `${whole, array: { sep: "\n" }}`.split(#char("\n"))
+}
+
+---
+Tells whether a character is one of whitespace, within a line.
+---
+fn isSpace(char) :: Boolean => (char == #char(" ")) || (char == #char("\t"))
+
+---
+Gets where the whitespace ends which a line has from a place on.
+---
+fn pastSpace(line :: String, from :: Int) :: Int {
+  let at = from
+
+  while ((at < line.length) && isSpace(line[at])) {
+    at += 1
+  }
+
+  return at
+}
+
+---
+Gets where a run of one character ends which a line has from a place on.
+---
+fn pastRun(line :: String, from :: Int, char :: Char) :: Int {
+  let at = from
+
+  while ((at < line.length) && (line[at] == char)) {
+    at += 1
+  }
+
+  return at
+}
+
+---
+Tells whether the message of an error depends on the text around it.
+---
+fn isOfContext(message :: String) :: Boolean {
+  if (message.startsWithSeq("Unmatched ")) {
+    return true
+  } else if (!message.startsWithSeq("Cannot ")) {
+    return false
+  }
+
+  let i = 0
+
+  while (i < CONTEXT_PHRASES.length) {
+    if (message.locateSeq(CONTEXT_PHRASES[i])?) {
+      return true
+    }
+
+    i += 1
+  }
+
+  return false
+}
+
+---
+What goes through the lines of a text, in order, for the shape of each: how it
+is indented, what it starts with, and which brackets it has outside of its
+strings, templates, and comments. It takes any text, whatever is wrong with it.
+---
+class Scanner {
+  ---
+  The character of what a line before has left open: a `"`, a `$``, a `-`, or a
+  `/`; or nothing.
+  ---
+  let ?openChar
+
+  ---
+  How many of the character there are in what opened that.
+  ---
+  let openCount = 0
+
+  ---
+  Whether that is laid out over lines, so that only the start of a line ends it.
+  ---
+  let isFence = false
+
+  ---
+  The line where the doc comment starts which is the last thing so far, or `-1`.
+  ---
+  let docLine = -1
+
+  ---
+  Tells whether something is left open.
+  ---
+  public isOpen() :: Boolean => openChar?
+
+  ---
+  Gets the shape of the next line.
+  ---
+  public shapeOf(index :: Int, line :: String) :: Record {
+    const isInside = openChar?
+    const first    = isInside ? restOfOpen(line) : pastSpace(line, 0)
+    const length   = line.length
+    const before   = docLine
+    let   at       = first
+    let   brackets = ""
+    let   net      = 0
+    let   least    = 0
+    let   openAt   = length
+
+    while (at < length) {
+      const char = line[at]
+
+      if (!SPECIAL_CHARS.locate(char)?) {
+        at += 1
+      } else {
+        const ?kind = BRACKETS.locate(char)
+
+        if (!kind?) {
+          at = past(line, at)
+        } else {
+          const isOpening = (kind % 2) == 0
+
+          brackets = brackets.append(char)
+          net      = net + (isOpening ? 1 : -1)
+          least    = (net < least) ? net : least
+          openAt   = isOpening ? at : openAt
+          at += 1
+        }
+      }
+    }
+
+    if (first < length) {
+      const isDoc = openChar? && (openChar == #char("-"))
+
+      docLine = isDoc ? index : docLineAfter(line, first)
+    }
+
+    return {
+      :brackets, :isInside, :least, :net,
+      docLine: before,
+      indent:  (isInside || (first == length)) ? -1 : first,
+      opens:   (openAt < length) && (pastSpace(line, openAt + 1) == length),
+      start:   isInside ? @none : startOf(line, first)
+    }
+  }
+
+  ---
+  Gets the line of the doc comment which is the last thing after a line, or
+  `-1`, given where the line's own text begins.
+  ---
+  fn docLineAfter(line :: String, first :: Int) :: Int {
+    const end = pastSpace(line, first)
+
+    return (end == line.length) ? docLine : -1
+  }
+
+  ---
+  Gets what kind of thing a line starts with, given where.
+  ---
+  fn startOf(line :: String, first :: Int) :: Symbol {
+    const ?char = line[first]
+
+    if (!char?) {
+      return @none
+    } else if ((char == #char("/"))
+        && ["//", "/*"].locate(line[first..!(first + 2)])?) {
+      return @comment
+    }
+
+    return ")]}".locate(char)? ? @closer : @other
+  }
+
+  ---
+  Gets where a line goes on after what is open at its start, or its end if that
+  is still open there.
+  ---
+  fn restOfOpen(line :: String) :: Int {
+    if (!isFence) {
+      return pastClose(line, 0)
+    }
+
+    const first = pastSpace(line, 0)
+    const isDash = (openChar != #char("-")) && line[first..].startsWithSeq("-")
+    const start  = isDash ? first + 1 : first
+    const end    = pastRun(line, start, openChar)
+
+    if ((end - start) < openCount) {
+      return line.length
+    }
+
+    openChar = ?void
+    return end
+  }
+
+  ---
+  Gets where a line goes on after the string, template, or comment which starts
+  at a place, if one does; or its end if that is still open there.
+  ---
+  fn past(line :: String, start :: Int) :: Int {
+    const char  = line[start]
+    const end   = pastRun(line, start, char)
+    const count = end - start
+
+    if (char == #char("/")) {
+      return pastSlash(line, start)
+    } else if ((char == #char("-")) && (count < 3)) {
+      return end
+    } else if ((char == #char("`")) && (count < 3)) {
+      return (count == 2) ? end : pastTemplate(line, end)
+    } else if (count < 3) {
+      return pastString(line, start + 1)
+    }
+
+    // What is laid out over lines has nothing after its opening on the same
+    // line, but for a template's marker. If this does, it begins nothing, so
+    // what is around it is not what it seems. Nothing closes it, then.
+    const isTemplate = char == #char("`")
+    const marked     = isTemplate ? pastRun(line, end, #char("$")) : end
+    const isAlone    = pastSpace(line, marked) == line.length
+    const isRight    = isAlone || (char == #char("-"))
+
+    openChar  = char
+    openCount = isRight ? count : NEVER_CLOSED
+    isFence   = true
+
+    return line.length
+  }
+
+  ---
+  Gets where a line goes on after a `/`, which may begin a comment.
+  ---
+  fn pastSlash(line :: String, start :: Int) :: Int {
+    const next = line[start..!(start + 2)]
+
+    if (next == "//") {
+      return line.length
+    } else if (next != "/*") {
+      return start + 1
+    }
+
+    openChar = #char("/")
+    isFence  = false
+
+    return pastClose(line, start + 2)
+  }
+
+  ---
+  Gets where a line goes on after a template which is not laid out over lines,
+  given where it starts, past its backtick. It may go on over lines, in a hole.
+  ---
+  fn pastTemplate(line :: String, from :: Int) :: Int {
+    openChar = #char("`")
+    isFence  = false
+
+    return pastClose(line, from)
+  }
+
+  ---
+  Gets where a string on one line ends, or the line's end, if it does not.
+  ---
+  fn pastString(line :: String, from :: Int) :: Int {
+    let at = from
+
+    while (at < line.length) {
+      if (line[at] == #char("\"")) {
+        return at + 1
+      }
+
+      at += (line[at] == #char("\\")) ? 2 : 1
+    }
+
+    return line.length
+  }
+
+  ---
+  Gets where a comment or a template ends which is open, or the line's end, if
+  it does not end in the line. (One in a hole of the template ends it here, and
+  the rest of it is taken for another. So there is as much of both.)
+  ---
+  fn pastClose(line :: String, from :: Int) :: Int {
+    const isComment = openChar == #char("/")
+    const ?end      = (isComment
+      ? line.locateSeq("*/", :from)
+      : backtickFrom(line, from))
+
+    if (!end?) {
+      return line.length
+    }
+
+    openChar = ?void
+    return end + (isComment ? 2 : 1)
+  }
+
+  ---
+  Gets where the first backtick is which a line has from a place on and which is
+  not escaped, if there is one.
+  ---
+  fn backtickFrom(line :: String, from :: Int) :: ?Int {
+    let at = from
+
+    while (at < line.length) {
+      const char = line[at]
+
+      if (char == #char("`")) {
+        return at
+      }
+
+      at += (char == #char("$")) ? 2 : 1
+    }
+  }
+}
+
+---
+The state of the search for the errors of one text.
+---
+class Recovery {
+  ---
+  The lines, with an empty one for each which was left out.
+  ---
+  let lines :: Array
+
+  ---
+  The shape of each line.
+  ---
+  let shapes = []
+
+  ---
+  Whether it can't be told what is code after the first error: something is
+  never ended, or the text is not indented as its brackets go.
+  ---
+  let isUnclear = false
+
+  ---
+  Where the text ends, but for whitespace: the last line with anything on it,
+  and the column after that.
+  ---
+  let lastLine   = 0
+  let lastColumn = 0
+
+  ---
+  How many errors there were to report.
+  ---
+  let count = 0
+
+  ---
+  The last line where an error may only follow from the one before.
+  ---
+  let doubtfulTo = -1
+
+  ---
+  What is known of the brackets and the indentation, up to a line: whether they
+  disagree there, and what is open, each as an array of its line and of how that
+  is indented.
+  ---
+  let checked = NOTHING_CHECKED
+
+  constructor(lines :: Array) {
+    const scanner = new Scanner()
+
+    shapes    = lines.map(fn (i, line) => scanner.shapeOf(i, line))
+    isUnclear = scanner.isOpen() || !isIndented()
+
+    let i = lines.length - 1
+
+    while ((i > 0) && (pastSpace(lines[i], 0) == lines[i].length)) {
+      i -= 1
+    }
+
+    lastLine   = i
+    lastColumn = endOf(lines[i])
+  }
+
+  ---
+  Notes an error, and gives whether to report it, and what to parse next.
+  ---
+  public after(line :: Int, column :: Int, message :: String) :: Record {
+    const isReported = (count == 0) || !isDoubtful(line, column, message)
+
+    count += isReported ? 1 : 0
+
+    if (isUnclear || (count == MAX_ERRORS) || !leaveOut(line)) {
+      return { :isReported }
+    }
+
+    return { :isReported, text: `${lines, array: { sep: "\n" }}` }
+  }
+
+  ---
+  Gets where a line's text ends, but for whitespace.
+  ---
+  fn endOf(line :: String) :: Int {
+    let end = line.length
+
+    while ((end > 0) && isSpace(line[end - 1])) {
+      end -= 1
+    }
+
+    return end
+  }
+
+  ---
+  Tells whether an error may only follow from an earlier one.
+  ---
+  fn isDoubtful(line :: Int, column :: Int, message :: String) :: Boolean {
+    if ((line <= doubtfulTo) || isOfContext(message)) {
+      return true
+    }
+
+    const isAtEnd = ((line > lastLine)
+      || ((line == lastLine) && (column >= lastColumn)))
+
+    // A string which is not ended on the last line has its error there, too.
+    return isAtEnd && !message.startsWithSeq("Unterminated string")
+  }
+
+  ---
+  Tells whether the text is indented as its brackets go: most of the lines after
+  one which ends with an opening bracket are indented more than it is. (A line
+  which also closes a bracket of a line before it is no measure, as it may be
+  the last of several which are one part.)
+  ---
+  fn isIndented() :: Boolean {
+    let total = 0
+    let wrong = 0
+    let i     = 1
+
+    while (i < shapes.length) {
+      const before = shapes[i - 1]
+      const shape  = shapes[i]
+
+      if (before[@opens] && (before[@least] == 0) && (shape[@indent] >= 0)
+          && (shape[@start] != @closer)) {
+        total += 1
+        wrong += (shape[@indent] <= before[@indent]) ? 1 : 0
+      }
+
+      i += 1
+    }
+
+    return (wrong * 4) <= total
+  }
+
+  ---
+  Leaves out the part of the text which has an error, given its line. This gives
+  whether it could.
+  ---
+  fn leaveOut(line :: Int) :: Boolean {
+    let ?part = partWith(line)
+
+    if (!part?) {
+      return false
+    }
+
+    const ?opened = clashBefore(line, part[0])
+
+    if (opened?) {
+      const inner = outermostWith(line)
+      const outer = outermostWith(opened) ?? [opened, opened]
+
+      part = [least(outer[0], inner[0]), most(outer[1], inner[1])]
+    }
+
+    const start = part[0]
+    const end   = part[1]
+
+    lines  = without(lines, start, end, "")
+    shapes = without(shapes, start, end, BLANK)
+
+    if (start < checked[@line]) {
+      checked = NOTHING_CHECKED
+    }
+
+    doubtfulTo = end + 1
+
+    while ((doubtfulTo < (lines.length - 1))
+        && (shapes[doubtfulTo][@indent] < 0)) {
+      doubtfulTo += 1
+    }
+
+    return true
+  }
+
+  ---
+  Gets an array with a value in place of each element of a range, whose end is
+  in it.
+  ---
+  fn without(items :: Array, start :: Int, end :: Int, blank) :: Array => [
+    ...items[..!start],
+    ...items[start..end].map(fn (-, -) => blank),
+    ...items[(end + 1)..]
+  ]
+
+  ---
+  Gets the lesser of two numbers.
+  ---
+  fn least(a :: Int, b :: Int) :: Int => (a < b) ? a : b
+
+  ---
+  Gets the greater of two numbers.
+  ---
+  fn most(a :: Int, b :: Int) :: Int => (a > b) ? a : b
+
+  ---
+  Tells whether the brackets of a part of the text match.
+  ---
+  fn isWhole(part :: Array) :: Boolean {
+    let depth = 0
+    let i     = part[0]
+
+    while (i <= part[1]) {
+      const shape = shapes[i]
+
+      if ((depth + shape[@least]) < 0) {
+        return false
+      }
+
+      depth += shape[@net]
+      i += 1
+    }
+
+    return depth == 0
+  }
+
+  ---
+  Gets the least part of the text which a line is in, by the indentation, and
+  whose brackets match, or the outermost if there is none. A part is an array of
+  its first line and its last. This gives nothing for a line which is in no
+  part.
+  ---
+  fn partWith(line :: Int) :: ?Array {
+    let ?at   = startWith(line)
+    let ?part
+
+    if (at? && (shapes[at][@start] == @closer)) {
+      part = [at, at]
+      at   = ?openerOf(at)
+    }
+
+    while (at?) {
+      part = partFrom(at)
+
+      if (isWhole(part)) {
+        return part
+      }
+
+      at = ?startAround(at)
+    }
+
+    return ?part
+  }
+
+  ---
+  Gets the outermost part of the text which a line is in, if it is in one.
+  ---
+  fn outermostWith(line :: Int) :: ?Array {
+    let ?at    = startWith(line)
+    let ?outer = at
+
+    while (at?) {
+      outer = at
+      at    = ?startAround(at)
+    }
+
+    return ?(outer? ? partFrom(outer) : void)
+  }
+
+  ---
+  Gets the line which a line belongs to, which is that line, or if it has
+  nothing of its own, the last one before it which does.
+  ---
+  fn startWith(line :: Int) :: ?Int {
+    let at = line
+
+    while ((at > 0) && (shapes[at][@indent] < 0)) {
+      at -= 1
+    }
+
+    return ?((shapes[at][@indent] < 0) ? void : at)
+  }
+
+  ---
+  Gets the last line before one which is indented less, if there is one.
+  ---
+  fn startAround(line :: Int) :: ?Int {
+    const indent = shapes[line][@indent]
+    let   at     = line
+
+    while (at > 0) {
+      at -= 1
+
+      const other = shapes[at][@indent]
+
+      if ((other >= 0) && (other < indent)) {
+        return at
+      }
+    }
+  }
+
+  ---
+  Gets the last line before one which starts with a closing bracket which is
+  indented no more, and does not start with one itself, if there is one.
+  ---
+  fn openerOf(line :: Int) :: ?Int {
+    const indent = shapes[line][@indent]
+    let   at     = line
+
+    while (at > 0) {
+      at -= 1
+
+      const shape = shapes[at]
+      const other = shape[@indent]
+
+      if ((other >= 0) && (other <= indent) && (shape[@start] != @closer)) {
+        return at
+      }
+    }
+  }
+
+  ---
+  Gets the part of the text which a line begins: the doc comment before it, the
+  lines after it which are indented more, and the closing brackets which are
+  indented as it is.
+  ---
+  fn partFrom(line :: Int) :: Array {
+    const indent = shapes[line][@indent]
+    const doc    = shapes[line][@docLine]
+    let   end    = line
+    let   at     = line + 1
+
+    while (at < shapes.length) {
+      const shape = shapes[at]
+      const other = shape[@indent]
+
+      if ((other > indent)
+          || ((other == indent) && (shape[@start] == @closer))) {
+        end = at
+      } else if (other >= 0) {
+        break
+      }
+
+      at += 1
+    }
+
+    // The rest of a string, a template, or a comment.
+    while (((end + 1) < shapes.length) && shapes[end + 1][@isInside]) {
+      end += 1
+    }
+
+    return [(doc >= 0) ? doc : line, end]
+  }
+
+  ---
+  Finds whether the brackets and the indentation disagree in what is open at a
+  line: another line, up to that one, is inside a bracket, but is not indented
+  more than what opened it. If so, there is most likely a bracket missing before
+  there, or one too many. This gives the line of the outermost bracket which is
+  open, if they disagree. What is before `start`, a line no later than the
+  other, is not gone through again for the next error.
+  ---
+  fn clashBefore(line :: Int, start :: Int) :: ?Int {
+    if (start >= checked[@line]) {
+      checked = checkedTo(start)
+    }
+
+    const found = checkedTo(line + 1)
+
+    return ?(found[@isWrong] ? found[@open][0][0] : void)
+  }
+
+  ---
+  Gets what [`clashBefore()`](#clashbefore) finds of the lines before one.
+  ---
+  fn checkedTo(end :: Int) :: Record {
+    let open    = checked[@open]
+    let isWrong = checked[@isWrong]
+    let i       = checked[@line]
+
+    while (i < end) {
+      const shape = shapes[i]
+      let   own   = shape[@indent]
+
+      if ((own >= 0) && (open.length != 0)
+          && [@none, @other].locate(shape[@start])?
+          && (own <= open[open.length - 1][1])) {
+        isWrong = true
+      }
+
+      if (shape[@brackets].length != 0) {
+        shape[@brackets].forEach(fn (-, char) {
+          if ("([{".locate(char)?) {
+            open = open.append([i, own])
+          } else if (open.length != 0) {
+            const last = open[open.length - 1]
+
+            own  = (last[0] == i) ? own : least(own, last[1])
+            open = open[..!(open.length - 1)]
+          }
+
+          isWrong = isWrong && (open.length != 0)
+        })
+      }
+
+      i += 1
+    }
+
+    return { line: end, :isWrong, :open }
+  }
+}

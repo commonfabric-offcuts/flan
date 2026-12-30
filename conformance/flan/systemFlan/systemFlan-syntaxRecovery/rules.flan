@@ -1,0 +1,332 @@
+import { flanCode } from core:dataFormats
+
+const recoveryOf = syntaxRecovery()[@recoveryOf]
+
+// Gets the first syntax error of a text.
+fn errorOf(text) :: ?Record {
+  try {
+    flanCode.parse(text, form: @module)
+    return
+  } catch (e) {
+    return e.problem.payload
+  }
+}
+
+// Writes where the errors of a text are, those in parentheses which are not to
+// be reported. A `|` ends the list if there is no text to go on with.
+fn show(what, text) :: void {
+  const after = recoveryOf(text)
+  let   found = []
+  let ?left   = text
+
+  while (left?) {
+    const ?error = errorOf(left)
+
+    if (!error?) {
+      break
+    }
+
+    const next  = after(error[@line], error[@column], error[@message])
+    const place = `${error[@line]}:${error[@column]}`
+
+    found = found.append(next[@isReported] ? place : `(${place})`)
+    left  = ?next[@text]
+
+    if (!left?) {
+      found = found.append("|")
+    }
+  }
+
+  stdout.printStr(`${what}: ${found, array: { sep: " " }}\n`)
+}
+
+show("nothing wrong", "export const a = 1\n")
+
+// What is left out is the line with the error, the doc comment before it, the
+// lines after it which are indented more, and the closing bracket.
+show("a statement", """
+  export const a = 1
+
+  ---
+  What this is.
+  ---
+  export const b = = [
+    1 2
+  ]
+
+  export const c = 1
+
+  export const d = 1 2
+  -""")
+
+// Only the innermost such part is, in an array, in a block, and in a class.
+show("in an array", """
+  export const a = [
+    1 1,
+    2,
+    3,
+    4 4
+  ]
+
+  export const b = = 1
+  -""")
+show("in a block", """
+  export fn f(a) {
+    const b = a a
+
+    if (a) {
+      f(a, = 1)
+      f(1)
+      f(1 1)
+    }
+
+    f(1)
+    return a a
+  }
+  -""")
+show("after lines of a test", """
+  export fn f(a) {
+    if (a
+        && a) {
+      f(1 1)
+      f(1)
+      f(1)
+      f(1 1)
+    }
+  }
+  -""")
+show("in a class", """
+  export class C {
+    public a() => 1 1
+
+    public b() => 2
+
+    pubilc c() => 3
+
+    public d(x) {
+      return x
+    }
+
+    public e() => [1 1]
+  }
+  -""")
+
+// If its own brackets do not match, what is around it is.
+show("brackets which do not match", """
+  export fn f(a) {
+    if (a {
+      f(1 1)
+    }
+
+    f(1 1)
+  }
+
+  export const b = 1
+
+  export const c = 1 1
+  -""")
+
+// An error after a closing bracket is of what the bracket closes, if that is
+// there.
+show("after a closing bracket", """
+  export const a = [
+    1
+  ] 2
+
+  export const b = 1
+
+  export const c = 1 1
+  -""")
+show("a closing bracket alone", """
+  )
+
+  export const a = 1
+
+  export const b = 1 1
+  -""")
+
+// The rest of what goes on over lines goes with the line where it starts.
+show("the rest of a string", """"
+  export const a = f("""
+  x
+  """, = 1)
+
+  export const b = 1
+
+  export const c = 1 1
+  -"""")
+
+// A bracket missing before the error: the brackets and the indentation
+// disagree.
+show("a bracket missing before", """
+  export class C {
+    public a() {
+      return 1
+
+    public b() => 1 1
+
+    public c() => 1 1
+  }
+
+  export const d = 1
+
+  export const e = 1 1
+  -""")
+show("and before other statements", """
+  export const a = [1, 2
+
+  export const b = 1
+
+  export const c = 1 1
+  export const d = 1 1
+
+  export const e = 1 1
+  -""")
+
+show("and after another error", """
+  export fn f() {
+    f(1 1)
+
+    f()
+  export const b = 1
+
+  export const c = 1
+
+  export const d = [
+    1 1,
+    2,
+    3,
+    4 4
+  ]
+  -""")
+
+// Nothing is reported of the next line which has anything on it.
+show("the line after", """
+  export const a = 1 1
+
+  export const b = 1 1
+  export const c = 1 1
+  -""")
+
+// Errors which depend on what is around them, as the first and after another.
+show("a `return`, first", "return 1\n\nexport const a = 1 1\nreturn 2\n1 1\n")
+show("of context", """
+  export const a = = 1
+  export const b = 1
+  return 1
+  export const c = 1
+  import { d } from core:base
+  export const e = 1
+  )
+  export const f = 1
+  g = 1
+  export const h = 1
+  public i() => 1
+  export const j = 1
+  1 1
+  -""")
+
+// At the end of the text, but for a string which is not ended.
+show("the end", """
+  export const a = = 1
+  export const b = 1
+  export const c =
+
+  """)
+show("a string at the end", """
+  export const a = = 1
+  export const b = 1
+  export const c = "x
+  -""")
+
+// Something which never ends: which one it is can't be told.
+show("a long string", """"
+  export const a = 1 1
+  export const b = 1
+
+  export const c = """
+    x
+
+  export const d = 1 1
+  -"""")
+show("quotes which begin none", """"
+  export const a = 1 1
+  export const b = 1
+  export const c = """x"""
+  """
+  export const d = 1
+
+  export const e = 1 1
+  -"""")
+show("a template", "export const a = 1 1\nexport const b = 1\n\n$`x\n1 1\n")
+show("a doc comment", "export const a = 1 1\nexport const b = 1\n\n---\n1 1\n")
+show("a comment", "export const a = 1 1\nexport const b = 1\n\n/* x\n1 1\n")
+
+// What is in strings, templates, and comments is neither bracket nor
+// indentation.
+show("brackets in others", """"
+  export const a = 1 1
+  export const b = ["(", "\\"[", "", `{ $` $$`, ``, `(${"("} [`, `${`[`}`] // (
+  /* [ */ export const c = ["""
+  ([{
+  -""", ```
+  ([{
+  $$$
+  ```, ```$$
+      {
+    ```] /*
+  ( [
+  */
+  ---
+  { ( [
+  ---
+  export const d = """
+    (
+    -"""
+  export const e = `${[
+    1]
+  }`
+
+  export const f = 1 / 2 - 1 1
+  -"""")
+
+// So they do not keep a part of a statement from being the least with an error.
+show("others by an error", """
+  export const a = [
+    "\\"(", 1 1,
+    2,
+    /* ( */ = 3,
+    4,
+    f(1--1 1),
+    5,
+  // A comment
+    `$`(` 1,
+    6,
+    7 7
+  ]
+  -""")
+
+// A text which is not indented by its brackets gets its first.
+show("not indented", """
+  export fn a(b) {
+  if (b) {
+  c(1 1)
+  }
+  return b
+  }
+
+  export const d = 1
+
+  export const e = 1 1
+  -""")
+
+// At most ten.
+const many = [
+  "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1"
+]
+
+show("ten", `${many, array: { sep: "\n\nb()\n\n" }}`)
+
+// Each kind of line break, and a column after a character which is not in the
+// BMP.
+show("line breaks", "f(1 1)\r\n\r\nf()\r\r\"\u{1f600}\" 1\rf()\n\r1 1\r\n")

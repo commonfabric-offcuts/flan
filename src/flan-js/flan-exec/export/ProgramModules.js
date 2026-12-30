@@ -1,10 +1,13 @@
 import { Fval1Parser } from '@this/codec-fval1';
-import { FlanArgError, FlanAstError, FlanError } from '@this/error';
+import {
+  FlanArgError, FlanAstError, FlanError, FlanSyntaxError
+} from '@this/error';
 import { FlanAst, Program } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { MessageText } from '@this/text-syntax';
 
 import { ModuleLoader } from '#p/ModuleLoader';
+import { SyntaxRecovery } from '#x/SyntaxRecovery';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -90,6 +93,12 @@ export class ProgramModules {
   #onProblem;
 
   /**
+   * @type {?{ error: FlanSyntaxError, path: string, text: string }} The syntax
+   * error which the text of the module just given stopped with, during a check.
+   */
+  #syntaxError = null;
+
+  /**
    * Constructs an instance, and begins the loading, up to the first thing which
    * it needs.
    *
@@ -125,7 +134,8 @@ export class ProgramModules {
     this.#program   = program;
     this.#texts     = texts;
     this.#onProblem = onProblem;
-    this.#loader    = new ModuleLoader(vat, vat.grant, onProblem);
+    this.#loader    = new ModuleLoader(vat, vat.grant,
+      (onProblem === null) ? null : (problem) => this.#noteProblem(problem));
     Object.freeze(this);
     this.#loader.addProgram(program, isProject);
     this.#finishIfDone();
@@ -170,6 +180,8 @@ export class ProgramModules {
     } catch (e) {
       if (!(e instanceof FlanError)) {
         throw e;
+      } else if ((e instanceof FlanSyntaxError) && (form === 'flanCode')) {
+        this.#syntaxError = { error: e, path, text };
       }
 
       this.fail(name, e);
@@ -271,6 +283,28 @@ export class ProgramModules {
   evaluateElseNull() {
     return this.#loader.evaluateElseNull(
       this.#vat.environmentFor(this.#program));
+  }
+
+  /**
+   * Notes a problem during a check. After the first syntax error of a module's
+   * text come the others which are found in it.
+   *
+   * @param {FlanError} problem The problem.
+   */
+  #noteProblem(problem) {
+    const onProblem = /** @type {(problem: FlanError) => void} */ (
+      this.#onProblem);
+
+    onProblem(problem);
+
+    if (problem === this.#syntaxError?.error) {
+      const { error, path, text } = this.#syntaxError;
+
+      SyntaxRecovery
+        .laterErrorsOf(this.#vat, text, error, (left) =>
+          FlanParser.parseModule(left, path, { onProblem: () => null }))
+        .forEach(onProblem);
+    }
   }
 
   /**
