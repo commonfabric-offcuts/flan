@@ -257,7 +257,7 @@ pub fn message_of(problem: &FabricPickle) -> FlanStringAtom {
 pub fn format_runtime_error(
     err: &RuntimeError,
     text: Option<&str>,
-    source_path: Option<&str>,
+    source_path: Option<&FlanStringAtom>,
 ) -> String {
     let msg = message_of(err.problem()).to_string_lossy().into_owned();
     match err.format_location(text, source_path) {

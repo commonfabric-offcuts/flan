@@ -56,7 +56,6 @@ enum AstDebugTask<'a> {
     OptCatchBinding(Option<&'a CatchBinding>),
     OptBlockResult(Option<&'a BlockResult>),
     OptExpr(Option<&'a Expr>),
-    OptString(Option<&'a String>),
     OptAtom(Option<&'a FlanStringAtom>),
     OptSpan(Option<&'a Span>),
     OptGuardRef(Option<&'a GuardRef>),
@@ -82,7 +81,6 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
     while let Some(task) = stack.pop() {
         match task {
             AstDebugTask::Str(s) => f.write_str(s)?,
-            AstDebugTask::OptString(s) => fmt::Debug::fmt(&s, f)?,
             AstDebugTask::OptAtom(s) => fmt::Debug::fmt(&s, f)?,
             AstDebugTask::OptSpan(s) => fmt::Debug::fmt(&s, f)?,
             AstDebugTask::OptGuardRef(g) => fmt::Debug::fmt(&g, f)?,
@@ -184,7 +182,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                 stack.push(AstDebugTask::Str(", project: "));
                 stack.push(AstDebugTask::Bool(p.is_single_expr));
                 stack.push(AstDebugTask::Str(", is_single_expr: "));
-                stack.push(AstDebugTask::OptString(p.path.as_ref()));
+                stack.push(AstDebugTask::OptAtom(p.path.as_ref()));
             }
             AstDebugTask::StmtSlice(mut it, first) => {
                 if let Some(stmt) = it.next() {

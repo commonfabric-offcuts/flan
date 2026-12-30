@@ -1,0 +1,16 @@
+import { flanCode } from core:dataFormats
+import { locationOf } from core:errors
+import guards from core:guards
+const ast = flanCode.parse("[1][@x]")
+fn at(node, path) => #(node.tag) { ...node.payload, span: { start: 3, length: 2, :path } }
+// The path of a part of an AST is that of whatever has none in it.
+fn stackOf(path) {
+  const program = ast.payload
+  const vat = vats.make(#core.flan.ast.Program@1 { ...program, body: at(program[@body], path) })
+  return try { => vat.init() } catch (e) { => locationOf(e) }
+}
+stdout.printStr(`${stackOf("\u{d800}")}\n${stackOf("\u{d801}")}\n`)
+// The place of a guard, in a message.
+const exact = guards.exact(1, span: { path: "\u{d800}", start: 3 })
+fn take(x :: exact) => x
+try { take(2) } catch (e) { debugger.inspectTo(e.problem, stdout, layout: @compact) }

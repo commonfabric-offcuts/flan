@@ -1,0 +1,2 @@
+import { flanCode } from core:dataFormats
+vats.make(flanCode.parse("fn main() => [1][@x]", path: "\u{d800}")).init()

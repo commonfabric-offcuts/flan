@@ -360,7 +360,7 @@ fn push_opt_word(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom) {
 
 fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
     let span = Span {
-        path: s.path.map(visible_of_string),
+        path: s.path.map(FlanString::to_atom),
         start: s.start.and_then(|v| usize::try_from(v).ok()),
         length: s.length.and_then(|v| usize::try_from(v).ok()),
     };
@@ -3438,7 +3438,11 @@ impl RuntimeError {
     /// whose path is `source_path` (or `<path>@<start>+<length>` when `text` is
     /// `None` or the span isn't in it), returning `None` for self-located problems
     /// or errors without a span.
-    pub fn format_location(&self, text: Option<&str>, source_path: Option<&str>) -> Option<String> {
+    pub fn format_location(
+        &self,
+        text: Option<&str>,
+        source_path: Option<&FlanStringAtom>,
+    ) -> Option<String> {
         if self.is_self_located() {
             return None;
         }
@@ -3487,12 +3491,12 @@ mod tests {
         );
 
         let with_span = classes.with_span(Span {
-            path: Some("program".to_string()),
+            path: Some("program".into()),
             start: Some(0),
             length: Some(6),
         });
         assert_eq!(
-            with_span.format_location(Some("1 == 1.0"), Some("program")),
+            with_span.format_location(Some("1 == 1.0"), Some(&"program".into())),
             Some("program:1:1-6".to_string())
         );
 
@@ -3575,7 +3579,10 @@ mod tests {
         });
         assert!(not_wf.is_self_located());
         // Self-located problems do not get an outer span prefix.
-        assert_eq!(not_wf.format_location(Some("x"), Some("program")), None);
+        assert_eq!(
+            not_wf.format_location(Some("x"), Some(&"program".into())),
+            None
+        );
 
         let arg_err = RuntimeError::try_new(Problem::ArgWrongClass {
             callee: FlanStringAtom::from("method"),

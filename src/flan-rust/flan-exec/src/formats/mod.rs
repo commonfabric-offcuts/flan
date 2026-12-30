@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use flan_ast::Program;
-use flan_ast::core_ast::{CoreProgram, core_program_to_value_with_path};
+use flan_ast::core_ast::{CoreProgram, core_program_to_value};
 use flan_data_model::{FabricBlob, MAX_STRING_LENGTH, Problem, RuntimeError, Value};
 use flan_fval1::{
     DebugLimits, FormatMode, Layout, OutputSink, SpanKind, SyntaxError, SyntaxLocation,
@@ -384,7 +384,7 @@ fn eval_parse(
     check_method_arity(method_name, 1, args.len())?;
     check_allowed_keywords(method_name, keywords, &["path"])?;
 
-    let raw_path: FlanStringAtom = match keywords.get(&FlanStringAtom::from("path")) {
+    let path: FlanStringAtom = match keywords.get(&FlanStringAtom::from("path")) {
         None => FlanStringAtom::from(SOURCE_TEXT),
         Some(RuntimeValue::Data(Value::String(s))) => s.clone().into(),
         Some(other) => {
@@ -399,7 +399,7 @@ fn eval_parse(
 
     let text: Cow<'_, [u8]> = match &args[0] {
         RuntimeValue::Data(Value::String(s)) => s.to_utf8_bytes(),
-        RuntimeValue::Data(Value::Blob(b)) => utf8_bytes_of_blob(b, df.name(), &raw_path)?,
+        RuntimeValue::Data(Value::Blob(b)) => utf8_bytes_of_blob(b, df.name(), &path)?,
         other => {
             return Err(EvalError::Runtime(method_arg_class(
                 method_name,
@@ -418,7 +418,7 @@ fn eval_parse(
     let format_name = df.name();
     let wrap_err = |e: SyntaxError| {
         EvalError::Runtime(
-            e.into_runtime_error_with_path(Some(format_name), Some(&raw_path))
+            e.into_runtime_error_with_path(Some(format_name), Some(&path))
                 .expect("static format name fits MAX_SYMBOL_LENGTH"),
         )
     };
@@ -453,11 +453,11 @@ impl FlanCodeForm {
 }
 
 /// Makes an error of Flan code one which a program can catch.
-fn code_error(error: ParseError, path: &FlanStringAtom) -> EvalError {
+fn code_error(error: ParseError) -> EvalError {
     let format_name = DataFormatKind::FlanCode.name();
     match error {
         ParseError::Syntax(syn) => EvalError::Runtime(
-            syn.into_runtime_error_with_path(Some(format_name), Some(path))
+            syn.into_runtime_error(Some(format_name))
                 .expect("static format name fits MAX_SYMBOL_LENGTH"),
         ),
         ParseError::Runtime(r) => EvalError::Runtime(r),
@@ -473,9 +473,8 @@ fn parse_code(
     options: ParseOptions,
 ) -> Result<Program, EvalError> {
     let top_level = HashMap::new();
-    let path_text = path.to_string_lossy();
-    parse_program_string_with_options(text, Some(&path_text), mode, prelude, &top_level, options)
-        .map_err(|error| code_error(error, path))
+    parse_program_string_with_options(text, Some(path), mode, prelude, &top_level, options)
+        .map_err(code_error)
 }
 
 /// Checks what's parsed, and lowered.
@@ -485,9 +484,8 @@ fn check_code(
     path: &FlanStringAtom,
 ) -> Result<(), EvalError> {
     let options = CoreCheckOptions::default();
-    let (text, path_text) = (text.to_string_lossy(), path.to_string_lossy());
-    check_core_syntax(program, &text, Some(&path_text), options, &[])
-        .map_err(|error| code_error(error, path))
+    check_core_syntax(program, &text.to_string_lossy(), Some(path), options, &[])
+        .map_err(code_error)
 }
 
 /// Parses the program of a file which is no project's, as `flan` does.
@@ -560,7 +558,7 @@ fn eval_flan_code_parse(
         }
     };
 
-    let raw_path: FlanStringAtom = match keywords.get(&FlanStringAtom::from("path")) {
+    let path: FlanStringAtom = match keywords.get(&FlanStringAtom::from("path")) {
         None => FlanStringAtom::from(SOURCE_TEXT),
         Some(RuntimeValue::Data(Value::String(s))) => s.clone().into(),
         Some(other) => {
@@ -578,16 +576,7 @@ fn eval_flan_code_parse(
         Some(RuntimeValue::Data(Value::String(s))) => {
             let univ_scope = prelude_scope_bindings(&[]);
             let prelude_path = FlanStringAtom::from(SOURCE_PRELUDE);
-            parse_imports_string(s, Some(SOURCE_PRELUDE), &univ_scope).map_err(|e| match e {
-                ParseError::Syntax(syn) => EvalError::Runtime(
-                    syn.into_runtime_error_with_path(
-                        Some(DataFormatKind::FlanCode.name()),
-                        Some(&prelude_path),
-                    )
-                    .expect("static format name fits MAX_SYMBOL_LENGTH"),
-                ),
-                ParseError::Runtime(r) => EvalError::Runtime(r),
-            })?
+            parse_imports_string(s, Some(&prelude_path), &univ_scope).map_err(code_error)?
         }
         Some(other) => {
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
@@ -611,7 +600,7 @@ fn eval_flan_code_parse(
     let text: Cow<'_, FlanString> = match &args[0] {
         RuntimeValue::Data(Value::String(s)) => Cow::Borrowed(s),
         RuntimeValue::Data(Value::Blob(b)) => {
-            let bytes = utf8_bytes_of_blob(b, DataFormatKind::FlanCode.name(), &raw_path)?;
+            let bytes = utf8_bytes_of_blob(b, DataFormatKind::FlanCode.name(), &path)?;
             Cow::Owned(FlanStringAtom::from_utf8_bytes(&bytes).into())
         }
         other => {
@@ -641,14 +630,14 @@ fn eval_flan_code_parse(
         origin: Default::default(),
         bound_inside: item_name.clone(),
     };
-    let program = parse_code(&text, &raw_path, mode, &prelude_scope, opts)?;
+    let program = parse_code(&text, &path, mode, &prelude_scope, opts)?;
     let top_level = if form == FlanCodeForm::TopLevel {
         Some(item_name.as_ref())
     } else {
         None
     };
     let core_prog = lower_program(&program, &extra_prelude, top_level);
-    check_code(&core_prog, &text, &raw_path)?;
+    check_code(&core_prog, &text, &path)?;
     if form == FlanCodeForm::Expression && !program.is_single_expr {
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
             key: FlanStringAtom::from("form"),
@@ -658,7 +647,7 @@ fn eval_flan_code_parse(
         })));
     }
 
-    let val = core_program_to_value_with_path(&core_prog, Some(&raw_path))?;
+    let val = core_program_to_value(&core_prog)?;
     Ok(Some(RuntimeValue::Data(val)))
 }
 
@@ -668,7 +657,7 @@ fn eval_flan_code_parse(
 fn utf8_bytes_of_blob<'a>(
     blob: &'a FabricBlob,
     format_name: &'static str,
-    raw_path: &FlanStringAtom,
+    path: &FlanStringAtom,
 ) -> Result<Cow<'a, [u8]>, EvalError> {
     let bytes = blob.to_bytes();
     match std::str::from_utf8(&bytes) {
@@ -681,13 +670,13 @@ fn utf8_bytes_of_blob<'a>(
             let syn = SyntaxError::new(
                 format!("Invalid UTF-8 byte sequence at byte {offset}."),
                 SyntaxLocation {
-                    path: None,
+                    path: Some(path.clone()),
                     line: Some(tally.line()),
                     column: Some(tally.column()),
                 },
             );
             Err(EvalError::Runtime(
-                syn.into_runtime_error_with_path(Some(format_name), Some(raw_path))
+                syn.into_runtime_error(Some(format_name))
                     .expect("static format name fits MAX_SYMBOL_LENGTH"),
             ))
         }

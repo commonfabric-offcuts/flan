@@ -35,8 +35,8 @@ use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, Span, is_identifi
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
 use crate::lexer::{
-    DocCommentData, FlanToken, FlanTokenKind, LineModeState, StatementLexer, TemplateHoleStart,
-    TemplateState,
+    DocCommentData, FlanToken, FlanTokenKind, LineModeState, OpenDelimiters, StatementLexer,
+    TemplateHoleStart, TemplateState,
 };
 
 use args::{ArgListKind, ArgRules, WrongKeywords};
@@ -96,7 +96,11 @@ pub enum ParseError {
 
 impl ParseError {
     /// Formats the error with its source location resolved against `text`.
-    pub fn format_with_source(&self, text: Option<&str>, source_path: Option<&str>) -> String {
+    pub fn format_with_source(
+        &self,
+        text: Option<&str>,
+        source_path: Option<&FlanStringAtom>,
+    ) -> String {
         match self {
             Self::Syntax(e) => e.to_string(),
             Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
@@ -145,7 +149,7 @@ pub use flan_ast::reference_text_of;
 /// [`crate::check_core_program`].
 pub fn parse_program(
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -163,7 +167,7 @@ pub fn parse_program(
 /// Parses `source` in `mode` with `prelude`, `prior_bindings`, and [`ParseOptions`].
 pub fn parse_program_with_options(
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -177,7 +181,7 @@ pub fn parse_program_with_options(
 /// `prior_bindings`, and [`ParseOptions`].
 pub fn parse_program_string_with_options(
     source: &FlanString,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -195,7 +199,7 @@ pub fn parse_program_string_with_options(
 fn parse_program_inner<'a>(
     source: &'a str,
     lexer: StatementLexer<'a>,
-    path: Option<&'a str>,
+    path: Option<&'a FlanStringAtom>,
     mode: ParseMode,
     prelude: &ScopeBindings,
     prior_bindings: &ScopeBindings,
@@ -258,7 +262,7 @@ fn parse_program_inner<'a>(
     };
 
     Ok(Program {
-        path: path.map(str::to_string),
+        path: path.cloned(),
         is_single_expr,
         project: parser.project,
         imports: parser.imports,
@@ -281,7 +285,7 @@ fn parse_program_inner<'a>(
 /// Parses a prelude text containing only `import` statements (`FlanParser.parseImports`).
 pub fn parse_imports(
     source: &str,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
     let lexer = StatementLexer::with_origin(source, path, Default::default());
@@ -291,7 +295,7 @@ pub fn parse_imports(
 /// Parses a possibly non-UTF-8 WTF-8 prelude text containing only `import` statements.
 pub fn parse_imports_string(
     source: &FlanString,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
     if let Some(utf8) = source.to_utf8() {
@@ -306,7 +310,7 @@ pub fn parse_imports_string(
 fn parse_imports_inner<'a>(
     source: &'a str,
     lexer: StatementLexer<'a>,
-    path: Option<&'a str>,
+    path: Option<&'a FlanStringAtom>,
     universal_prelude: &ScopeBindings,
 ) -> Result<Vec<ImportDecl>, ParseError> {
     let mut parser = Parser::with_lexer(
@@ -319,13 +323,12 @@ fn parse_imports_inner<'a>(
     );
     parser.is_prelude = true;
     let _body = parser.parse_root()?;
-    if let Some(p) = path {
-        let path_str = p.to_string();
+    if let Some(path) = path {
         for imp in &mut parser.imports {
-            imp.span.path = Some(path_str.clone());
+            imp.span.path = Some(path.clone());
             for binding in &mut imp.bindings {
                 if binding.span.start.is_some() {
-                    binding.span.path = Some(path_str.clone());
+                    binding.span.path = Some(path.clone());
                 }
             }
         }
@@ -1673,16 +1676,16 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Reads past a parenthesized expression whose `(` was just read, and
+    /// returns whether a `:` follows its `)`
+    /// (`LanguageParser.#colonAfterParentheses`). It is `false` if the text ends
+    /// before there is one, as it does at a closer of anything else.
     fn colon_after_parentheses(&mut self) -> Result<bool, SyntaxError> {
-        let mut depth = 1usize;
-        while depth > 0 {
-            let tok = self.lexer.next_past_template()?;
-            if tok.kind == FlanTokenKind::End {
-                return Ok(false);
-            } else if tok.is_punct("(") {
-                depth += 1;
-            } else if tok.is_punct(")") {
-                depth -= 1;
+        let mut open = OpenDelimiters::with_closer(")");
+        while open.is_any_open() {
+            match self.lexer.next_past_template()? {
+                Some(tok) if tok.kind != FlanTokenKind::End && open.take(&tok) => {}
+                _ => return Ok(false),
             }
         }
         Ok(self.lexer.next_token()?.is_punct(":"))
@@ -2472,7 +2475,7 @@ mod tests {
     fn parse_eval(src: &str) -> Result<Program, ParseError> {
         parse_program(
             src,
-            Some("test"),
+            Some(&"test".into()),
             ParseMode::Eval,
             &ScopeBindings::new(),
             &ScopeBindings::new(),
@@ -2484,7 +2487,7 @@ mod tests {
         let parse = |mode| {
             parse_program(
                 "project { suffixes: { \".a\": @flanAst } }\n",
-                Some("test"),
+                Some(&"test".into()),
                 mode,
                 &ScopeBindings::new(),
                 &ScopeBindings::new(),

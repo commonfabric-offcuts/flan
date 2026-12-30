@@ -26,7 +26,7 @@ use crate::stream::{
 use crate::syntax_error::{MAX_DEPTH, SyntaxError, SyntaxLocation};
 
 /// Parses a single FVAL1 value from UTF-8 text.
-pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError> {
+pub fn parse_value(text: &str, path: Option<&FlanStringAtom>) -> Result<Value, SyntaxError> {
     let mut lexer = Lexer::new(text, path);
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
@@ -34,14 +34,17 @@ pub fn parse_value(text: &str, path: Option<&str>) -> Result<Value, SyntaxError>
 /// Parses a single FVAL1 value from well-formed WTF-8 `bytes` in token order,
 /// preserving unpaired surrogates inside string literals and comments while
 /// locating any syntax error at its original 1-based line and column.
-pub fn parse_value_wtf8(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {
+pub fn parse_value_wtf8(bytes: &[u8], path: Option<&FlanStringAtom>) -> Result<Value, SyntaxError> {
     let mut lexer = Lexer::new_wtf8(bytes, path);
     Parser::new(&mut lexer, true).parse_exactly_one()
 }
 
 /// Parses a single FVAL1 value from raw UTF-8 bytes, reporting invalid UTF-8
 /// byte offsets and line/column locations.
-pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, SyntaxError> {
+pub fn parse_value_bytes(
+    bytes: &[u8],
+    path: Option<&FlanStringAtom>,
+) -> Result<Value, SyntaxError> {
     let text = decode_utf8(bytes, path)?;
     parse_value(text, path)
 }
@@ -51,7 +54,7 @@ pub fn parse_value_bytes(bytes: &[u8], path: Option<&str>) -> Result<Value, Synt
 /// Unlike the JavaScript reference's generator (`Fval1Parser.parseStream`),
 /// which yields earlier values before failing on a later syntax error, this
 /// function parses the entire input and returns either all values or the error.
-pub fn parse_series(text: &str, path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
+pub fn parse_series(text: &str, path: Option<&FlanStringAtom>) -> Result<Vec<Value>, SyntaxError> {
     let mut lexer = Lexer::new(text, path);
     Parser::new(&mut lexer, true).parse_all()
 }
@@ -65,7 +68,7 @@ pub fn parse_series(text: &str, path: Option<&str>) -> Result<Vec<Value>, Syntax
 /// value.
 pub fn parse_next_from_stream(
     source: &mut dyn ByteChunkSource,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     origin: StreamOrigin,
 ) -> Result<(Option<Value>, usize), StreamParseError> {
     let stream = StreamUtf8Buf::new(source, path, origin, FIRST_PIECE_SIZE);
@@ -82,7 +85,7 @@ pub fn parse_next_from_stream(
 /// (consuming through EOF for `.readToEnd()`).
 pub fn parse_one_from_stream(
     source: &mut dyn ByteChunkSource,
-    path: Option<&str>,
+    path: Option<&FlanStringAtom>,
     origin: StreamOrigin,
 ) -> Result<Value, StreamParseError> {
     let stream = StreamUtf8Buf::new(source, path, origin, STREAM_BLOCK_SIZE);
@@ -98,7 +101,10 @@ pub fn parse_one_from_stream(
 ///
 /// Returns either all parsed values or the first error encountered (see
 /// [`parse_series`]).
-pub fn parse_series_bytes(bytes: &[u8], path: Option<&str>) -> Result<Vec<Value>, SyntaxError> {
+pub fn parse_series_bytes(
+    bytes: &[u8],
+    path: Option<&FlanStringAtom>,
+) -> Result<Vec<Value>, SyntaxError> {
     let text = decode_utf8(bytes, path)?;
     parse_series(text, path)
 }
@@ -153,7 +159,7 @@ pub fn word_form_ahead(lexer: &Lexer<'_>, word: &str) -> bool {
     true
 }
 
-fn decode_utf8<'a>(bytes: &'a [u8], path: Option<&str>) -> Result<&'a str, SyntaxError> {
+fn decode_utf8<'a>(bytes: &'a [u8], path: Option<&FlanStringAtom>) -> Result<&'a str, SyntaxError> {
     match std::str::from_utf8(bytes) {
         Ok(s) => Ok(s),
         Err(err) => {
@@ -1457,7 +1463,7 @@ mod tests {
   k_undef: undefined
 }"#;
 
-        let val = parse_value(input, Some("test.fval1")).unwrap();
+        let val = parse_value(input, Some(&"test.fval1".into())).unwrap();
         let compact = stringify_fval1(&val, Layout::Compact, false).unwrap();
         let val2 = parse_value(&compact, None).unwrap();
         assert!(val.data_equals(&val2).unwrap());
@@ -1519,7 +1525,7 @@ mod tests {
     #[test]
     fn parses_fval1_prefix_comments_and_series() {
         let src = "// header\nfval1: 1 /* mid */ 2 fval1: [3, 4]\n";
-        let values = parse_series(src, Some("series.fval1")).unwrap();
+        let values = parse_series(src, Some(&"series.fval1".into())).unwrap();
         assert_eq!(values.len(), 3);
         assert!(values[0].data_equals(&Value::int(1)).unwrap());
         assert!(values[1].data_equals(&Value::int(2)).unwrap());
@@ -1687,7 +1693,7 @@ mod tests {
         assert_eq!(e.message, "Trailing comma not allowed.");
         assert_eq!(e.location.column, Some(3));
 
-        let e = parse_value_bytes(&[0xff], Some("bad")).unwrap_err();
+        let e = parse_value_bytes(&[0xff], Some(&"bad".into())).unwrap_err();
         assert_eq!(e.message, "Invalid UTF-8 byte sequence at byte 0.");
         assert_eq!(e.location.line, Some(1));
         assert_eq!(e.location.column, Some(1));
@@ -1808,7 +1814,7 @@ mod tests {
             ("#.a.b()", 4, "Unexpected token `.`; expected `(`."),
         ];
         for &(src, col, expected_msg) in cases {
-            let err = parse_value(src, Some("stdin")).unwrap_err();
+            let err = parse_value(src, Some(&"stdin".into())).unwrap_err();
             assert_eq!(err.location.column, Some(col), "wrong column for `{src}`");
             assert_eq!(err.message, expected_msg, "wrong message for `{src}`");
         }

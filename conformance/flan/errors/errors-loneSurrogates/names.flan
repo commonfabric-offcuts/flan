@@ -1,0 +1,10 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+const vat = vats.make(flanCode.parse("fn main() => 1"))
+vat.init()
+["\u{d800}", "a.\u{dfff}"].forEach(fn (-, name) {
+  try { vat.loader.exportsOf(name) } catch (e) {
+    stdout.printStr(`${messageOf(e)}\n`)
+    debugger.inspectTo(e.problem, stdout, layout: @compact)
+  }
+})

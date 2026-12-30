@@ -5,7 +5,7 @@ use std::fmt;
 use flan_data_model::{Problem, ProblemError, RuntimeError};
 use flan_util::{
     FlanStringAtom, LineTally, content_of_string, decode_wtf8_next, is_wtf8_boundary, visible_of,
-    visible_of_wtf8_bytes,
+    visible_of_string, visible_of_wtf8_bytes,
 };
 use num_bigint::BigInt;
 
@@ -16,7 +16,7 @@ pub const MAX_DEPTH: usize = 512;
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SyntaxLocation {
     /// Optional source path (e.g., `"(stdin)"`, `"(program)"`, or a file path).
-    pub path: Option<String>,
+    pub path: Option<FlanStringAtom>,
     /// Optional 1-based line number.
     pub line: Option<usize>,
     /// Optional 1-based column number (in Unicode code points).
@@ -27,7 +27,7 @@ impl SyntaxLocation {
     /// Computes the 1-based line and column of `byte_offset` in `src`.
     /// Clamps out-of-bounds offsets to `src.len()` and aligns mid-character
     /// offsets down to the containing UTF-8 character boundary.
-    pub fn from_offset(src: &str, path: Option<&str>, byte_offset: usize) -> Self {
+    pub fn from_offset(src: &str, path: Option<&FlanStringAtom>, byte_offset: usize) -> Self {
         Self::from_offset_with_origin(src, path, byte_offset, crate::StreamOrigin::default())
     }
 
@@ -35,7 +35,7 @@ impl SyntaxLocation {
     /// from `origin` (for text read from a stream after earlier reads).
     pub fn from_offset_with_origin(
         src: &str,
-        path: Option<&str>,
+        path: Option<&FlanStringAtom>,
         byte_offset: usize,
         origin: crate::StreamOrigin,
     ) -> Self {
@@ -47,7 +47,7 @@ impl SyntaxLocation {
         tally.add_str(&src[..end]);
         let pos = tally.position();
         Self {
-            path: path.map(str::to_string),
+            path: path.cloned(),
             line: Some(pos.line),
             column: Some(pos.column),
         }
@@ -57,7 +57,11 @@ impl SyntaxLocation {
     /// WTF-8 byte slice `bytes` (which may contain unpaired surrogates).
     /// Clamps out-of-bounds offsets to `bytes.len()` and aligns mid-code-point
     /// offsets down to the containing WTF-8 boundary.
-    pub fn from_wtf8_offset(bytes: &[u8], path: Option<&str>, byte_offset: usize) -> Self {
+    pub fn from_wtf8_offset(
+        bytes: &[u8],
+        path: Option<&FlanStringAtom>,
+        byte_offset: usize,
+    ) -> Self {
         let mut end = byte_offset.min(bytes.len());
         while end > 0 && !is_wtf8_boundary(bytes, end) {
             end -= 1;
@@ -67,7 +71,7 @@ impl SyntaxLocation {
             tally.add_str(utf8);
             let pos = tally.position();
             return Self {
-                path: path.map(str::to_string),
+                path: path.cloned(),
                 line: Some(pos.line),
                 column: Some(pos.column),
             };
@@ -88,7 +92,7 @@ impl SyntaxLocation {
         }
         let lc = tally.position();
         Self {
-            path: path.map(str::to_string),
+            path: path.cloned(),
             line: Some(lc.line),
             column: Some(lc.column),
         }
@@ -98,9 +102,9 @@ impl SyntaxLocation {
 impl fmt::Display for SyntaxLocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (&self.path, self.line, self.column) {
-            (Some(p), Some(l), Some(c)) => write!(f, "{}:{l}:{c}", visible_of(p)),
+            (Some(p), Some(l), Some(c)) => write!(f, "{}:{l}:{c}", visible_of_string(p)),
             (None, Some(l), Some(c)) => write!(f, "{l}:{c}"),
-            (Some(p), _, _) => f.write_str(&visible_of(p)),
+            (Some(p), _, _) => f.write_str(&visible_of_string(p)),
             (None, _, _) => Ok(()),
         }
     }
@@ -150,21 +154,18 @@ impl SyntaxError {
         self.into_runtime_error_with_path(format_name, None)
     }
 
-    /// Converts this syntax error into a [`RuntimeError`] carrying
-    /// `core.problem.NotWellFormed@1`, overriding `path` with a raw
-    /// [`FlanStringAtom`] when supplied so unpaired surrogates in the path are
-    /// preserved in the problem's payload and only escaped for display.
+    /// Converts this syntax error into a [`RuntimeError`], as
+    /// [`Self::into_runtime_error`] does, located in the source with the given path,
+    /// if any, rather than its own: a reader needn't be told of the path.
     ///
     /// Returns [`ProblemError::SymbolTooLong`] if `format_name` exceeds
     /// [`MAX_SYMBOL_LENGTH`](flan_data_model::MAX_SYMBOL_LENGTH) code points.
     pub fn into_runtime_error_with_path(
         &self,
         format_name: Option<&str>,
-        raw_path: Option<&FlanStringAtom>,
+        path: Option<&FlanStringAtom>,
     ) -> Result<RuntimeError, ProblemError> {
-        let path = raw_path
-            .cloned()
-            .or_else(|| self.location.path.as_deref().map(FlanStringAtom::from));
+        let path = path.cloned().or_else(|| self.location.path.clone());
         let err = RuntimeError::try_new(Problem::NotWellFormed {
             format_name: format_name.map(FlanStringAtom::from),
             message: FlanStringAtom::from(self.message.as_str()),
@@ -631,7 +632,7 @@ mod tests {
 
     #[test]
     fn converts_syntax_error_to_runtime_error_preserving_ends_run() {
-        let loc = SyntaxLocation::from_offset("abc\ndef", Some("in.fval1"), 5);
+        let loc = SyntaxLocation::from_offset("abc\ndef", Some(&"in.fval1".into()), 5);
         let normal = SyntaxError::expected("a value", loc.clone());
         let rt = normal.into_runtime_error(Some("fval1")).unwrap();
         assert!(!rt.ends_run());
@@ -721,7 +722,7 @@ mod tests {
             e_kw.to_string(),
             "1:16: Cannot give the keyword argument `a\\eb` twice."
         );
-        let e_path = crate::parse_value(")", Some("a\u{9b}b")).unwrap_err();
+        let e_path = crate::parse_value(")", Some(&"a\u{9b}b".into())).unwrap_err();
         assert_eq!(e_path.to_string(), "a\\u{9b}b:1:1: Unmatched `)`.");
     }
 

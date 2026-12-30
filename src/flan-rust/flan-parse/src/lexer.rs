@@ -184,6 +184,45 @@ impl FlanToken {
     }
 }
 
+/// The delimiters which are open in the text that a lookahead scans
+/// (`OpenDelimiters` in the JS), so that it can tell where that text ends: at a
+/// closing delimiter which does not close the innermost one. What is after such a
+/// one may not be code at all: a `}` may be that of a template's hole.
+#[derive(Clone, Debug, Default)]
+pub struct OpenDelimiters {
+    /// The closers still to come, the innermost last.
+    closers: Vec<&'static str>,
+}
+
+impl OpenDelimiters {
+    /// Makes an instance with one delimiter open, whose closer is `closer`.
+    pub fn with_closer(closer: &'static str) -> Self {
+        Self {
+            closers: vec![closer],
+        }
+    }
+
+    /// Returns whether any delimiter is open.
+    pub fn is_any_open(&self) -> bool {
+        !self.closers.is_empty()
+    }
+
+    /// Notes a token of the text. Returns `false` if it is a closing delimiter
+    /// which does not close the innermost open one, so that the text ends there.
+    pub fn take(&mut self, token: &FlanToken) -> bool {
+        match token.kind {
+            FlanTokenKind::Punct("(") => self.closers.push(")"),
+            FlanTokenKind::Punct("[") => self.closers.push("]"),
+            FlanTokenKind::Punct("{") => self.closers.push("}"),
+            FlanTokenKind::Punct(closer @ (")" | "]" | "}")) => {
+                return self.closers.pop() == Some(closer);
+            }
+            _ => {}
+        }
+        true
+    }
+}
+
 /// Saved line-mode state for [`StatementLexer::save_line_mode`] and
 /// [`StatementLexer::restore_line_mode`].
 #[derive(Clone, Copy, Debug)]
@@ -220,7 +259,7 @@ pub struct StatementLexer<'a> {
 
 impl<'a> StatementLexer<'a> {
     /// Creates a new statement lexer over `src` with optional `path`.
-    pub fn new(src: &'a str, path: Option<&'a str>) -> Self {
+    pub fn new(src: &'a str, path: Option<&'a FlanStringAtom>) -> Self {
         Self::with_origin(src, path, flan_fval1::StreamOrigin::default())
     }
 
@@ -228,7 +267,7 @@ impl<'a> StatementLexer<'a> {
     /// starting [`flan_fval1::StreamOrigin`].
     pub fn with_origin(
         src: &'a str,
-        path: Option<&'a str>,
+        path: Option<&'a FlanStringAtom>,
         origin: flan_fval1::StreamOrigin,
     ) -> Self {
         Self::from_inner(Lexer::new_with_origin(src, path, origin))
@@ -239,7 +278,7 @@ impl<'a> StatementLexer<'a> {
     pub fn with_wtf8_and_origin(
         raw: &'a [u8],
         lossy_src: &'a str,
-        path: Option<&'a str>,
+        path: Option<&'a FlanStringAtom>,
         origin: flan_fval1::StreamOrigin,
     ) -> Self {
         Self::from_inner(Lexer::new_wtf8_with_lossy(raw, lossy_src, path, origin))
@@ -689,42 +728,46 @@ impl<'a> StatementLexer<'a> {
 
     /// Reads the next token, skipping over any template literal whole (used in
     /// lookahead scans like `colon_ahead` and `colon_after_parentheses`),
-    /// matching `LanguageParser.#nextPastTemplate`.
-    pub fn next_past_template(&mut self) -> Result<FlanToken, SyntaxError> {
+    /// matching `LanguageParser.#nextPastTemplate`. Returns `None` if the token
+    /// opens a template and one of its holes ends inside a delimiter.
+    pub fn next_past_template(&mut self) -> Result<Option<FlanToken>, SyntaxError> {
         let token = self.next_token()?;
-        if let FlanTokenKind::TemplateOpen(opener) = token.kind {
-            self.skip_template_rest(opener)?;
+        if let FlanTokenKind::TemplateOpen(opener) = token.kind
+            && !self.skip_template_rest(opener)?
+        {
+            return Ok(None);
         }
-        Ok(token)
+        Ok(Some(token))
     }
 
     /// Iteratively skips the body and holes of a template after its opening
-    /// token (`LanguageParser.#skipTemplateRest`).
-    pub fn skip_template_rest(&mut self, opener: TemplateOpener) -> Result<(), SyntaxError> {
+    /// token (`LanguageParser.#skipTemplateRest`). Returns `false` if a hole ends
+    /// inside a delimiter, at the end of the text or at a closer which does not
+    /// close the innermost one, so that this stopped there, or `true` if it read
+    /// past the template.
+    pub fn skip_template_rest(&mut self, opener: TemplateOpener) -> Result<bool, SyntaxError> {
         if opener.empty {
-            return Ok(());
+            return Ok(true);
         }
         struct SkipFrame {
             state: TemplateState,
-            in_hole: bool,
-            hole_depth: usize,
+            /// What is open in the hole which this is in, if it is in one.
+            open: OpenDelimiters,
             saved_line_mode: Option<LineModeState>,
         }
         let mut frames = vec![SkipFrame {
             state: TemplateState::new(opener),
-            in_hole: false,
-            hole_depth: 0,
+            open: OpenDelimiters::default(),
             saved_line_mode: None,
         }];
         while let Some(top) = frames.last_mut() {
-            if !top.in_hole {
+            if !top.open.is_any_open() {
                 let piece = self.read_template_piece(&mut top.state)?;
                 if piece.close.is_some() {
                     frames.pop();
                     self.mark_operand_end();
                 } else {
-                    top.in_hole = true;
-                    top.hole_depth = 1;
+                    top.open = OpenDelimiters::with_closer("}");
                     top.saved_line_mode = Some(self.suspend_line_mode());
                 }
             } else {
@@ -733,34 +776,23 @@ impl<'a> StatementLexer<'a> {
                     if !inner_opener.empty {
                         frames.push(SkipFrame {
                             state: TemplateState::new(inner_opener),
-                            in_hole: false,
-                            hole_depth: 0,
+                            open: OpenDelimiters::default(),
                             saved_line_mode: None,
                         });
                     }
                     continue;
                 }
-                if inner.kind == FlanTokenKind::End {
+                if inner.kind == FlanTokenKind::End || !top.open.take(&inner) {
+                    return Ok(false);
+                } else if !top.open.is_any_open() {
                     let saved = top.saved_line_mode.take();
                     if let Some(lm) = saved {
                         self.unsuspend_line_mode(lm);
                     }
-                    top.in_hole = false;
-                } else if inner.is_punct("(") || inner.is_punct("[") || inner.is_punct("{") {
-                    top.hole_depth += 1;
-                } else if inner.is_closer() {
-                    top.hole_depth -= 1;
-                    if top.hole_depth == 0 {
-                        let saved = top.saved_line_mode.take();
-                        if let Some(lm) = saved {
-                            self.unsuspend_line_mode(lm);
-                        }
-                        top.in_hole = false;
-                    }
                 }
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Reads one raw literal stretch of a template up to a hole opener or the

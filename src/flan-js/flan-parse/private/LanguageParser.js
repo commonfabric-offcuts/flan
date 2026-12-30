@@ -19,6 +19,7 @@ import { IndexedItem } from '#p/IndexedItem';
 import { KeywordItem } from '#p/KeywordItem';
 import { LanguageValueParser } from '#p/LanguageValueParser';
 import { NodeBox } from '#p/NodeBox';
+import { OpenDelimiters } from '#p/OpenDelimiters';
 import { OptItem } from '#p/OptItem';
 import { SpreadItem } from '#p/SpreadItem';
 import { TemplateTokenizer } from '#p/TemplateTokenizer';
@@ -3324,39 +3325,38 @@ export class LanguageParser extends LanguageValueParser {
    * Indicates whether a `:` follows, outside any parentheses, brackets, or
    * braces, before what ends the expression (the end, a `;`, a closing
    * delimiter with no opener read, or a `,` where a `,` ends it): whether a
-   * conditional whose `?` was just read has its `:`. A line break which ends
-   * the text inside a delimiter (in a list of statements, where only the
-   * parser's handling of the delimiter would carry on past it) is taken as
-   * a `:` to come, leaving the error, if any, to the parse proper. Reads
-   * ahead and rewinds; consumes nothing.
+   * conditional whose `?` was just read has its `:`. If the text ends inside a
+   * delimiter, that is taken as a `:` to come, leaving the error, if any, to
+   * the parse proper. It may be a line break which ends it (in a list of
+   * statements, where only the parser's handling of the delimiter would carry
+   * on past it), or a closer of something further out, such as the `}` of the
+   * hole which this is in. Reads ahead and rewinds; consumes nothing.
    *
    * @param {boolean} commaEnds Whether a `,` ends the expression.
    * @returns {boolean} `true` iff so.
    */
   #colonAhead(commaEnds) {
     return this._prot_lookAhead(() => {
-      for (let depth = 0; /*empty*/; /*empty*/) {
+      const open = new OpenDelimiters();
+
+      for (;;) {
         const token = this.#nextPastTemplate();
 
-        if (token.kind === 'end') {
-          return depth > 0;
-        } else if (token.kind !== 'punctuation') {
-          continue;
-        } else if (token.isPunctuation('(') || token.isPunctuation('[')
-            || token.isPunctuation('{')) {
-          depth++;
-        } else if (token.isCloser()) {
-          if (depth === 0) {
-            return false;
-          }
-          depth--;
-        } else if (depth === 0) {
+        if (token === null) {
+          return true;
+        } else if (token.kind === 'end') {
+          return open.isAnyOpen;
+        } else if (!open.isAnyOpen) {
           if (token.isPunctuation(':')) {
             return true;
-          } else if (token.isPunctuation(';')
+          } else if (token.isCloser() || token.isPunctuation(';')
               || (commaEnds && token.isPunctuation(','))) {
             return false;
           }
+        }
+
+        if (!open.take(token)) {
+          return true;
         }
       }
     });
@@ -6417,18 +6417,18 @@ export class LanguageParser extends LanguageValueParser {
    * `)` that matches it, and tells whether a `:` follows. Reads tokens only;
    * the caller resets the stream.
    *
-   * @returns {boolean} `true` iff a `:` follows the matching `)`.
+   * @returns {boolean} `true` iff a `:` follows the matching `)`. It is `false`
+   *   if the text ends before there is one, as it does at a closer of anything
+   *   else.
    */
   #colonAfterParentheses() {
-    for (let depth = 1; depth > 0; /*empty*/) {
+    const open = new OpenDelimiters(')');
+
+    while (open.isAnyOpen) {
       const token = this.#nextPastTemplate();
 
-      if (token.kind === 'end') {
+      if ((token === null) || (token.kind === 'end') || !open.take(token)) {
         return false;
-      } else if (token.isPunctuation('(')) {
-        depth++;
-      } else if (token.isPunctuation(')')) {
-        depth--;
       }
     }
 
@@ -6441,16 +6441,15 @@ export class LanguageParser extends LanguageValueParser {
    * been read past whole, its text and its holes, so that what the scan
    * reads next is what follows the template.
    *
-   * @returns {Token} The token.
+   * @returns {?Token} The token, or `null` if it opens a template and one of
+   *   its holes ends inside a delimiter.
    */
   #nextPastTemplate() {
     const token = this._prot_next();
 
-    if (token.kind === 'templateOpen') {
-      this.#skipTemplateRest(token);
-    }
-
-    return token;
+    return ((token.kind !== 'templateOpen') || this.#skipTemplateRest(token))
+      ? token
+      : null;
   }
 
   /**
@@ -6459,13 +6458,16 @@ export class LanguageParser extends LanguageValueParser {
    * tokens through the `}` which closes it.
    *
    * @param {Token} token The `templateOpen` token, just read.
+   * @returns {boolean} `false` if a hole ends inside a delimiter, at the end of
+   *   the text or at a closer which does not close the innermost one, so that
+   *   this stopped there, or `true` if it read past the template.
    */
   #skipTemplateRest(token) {
     const opener = /** @type {import('#p/TemplateTokenizer').TemplateOpener} */
       (token.value);
 
     if (opener.empty) {
-      return;
+      return true;
     }
 
     this.#templateTokenizer ??= new TemplateTokenizer(this._prot_stream);
@@ -6475,17 +6477,13 @@ export class LanguageParser extends LanguageValueParser {
 
     while (tokenizer.readPiece(state).close === null) {
       const lineMode = this._prot_suspendLineMode();
+      const open     = new OpenDelimiters('}');
 
-      for (let depth = 1; depth > 0; /*empty*/) {
+      while (open.isAnyOpen) {
         const inner = this.#nextPastTemplate();
 
-        if (inner.kind === 'end') {
-          break;
-        } else if (inner.isPunctuation('(') || inner.isPunctuation('[')
-            || inner.isPunctuation('{')) {
-          depth++;
-        } else if (inner.isCloser()) {
-          depth--;
+        if ((inner === null) || (inner.kind === 'end') || !open.take(inner)) {
+          return false;
         }
       }
 
@@ -6493,6 +6491,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_noteOperandEnd();
+    return true;
   }
 
   /**

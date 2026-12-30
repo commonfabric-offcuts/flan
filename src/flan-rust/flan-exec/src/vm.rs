@@ -181,7 +181,7 @@ impl BuiltInFrame {
     fn to_raw(&self) -> RawStackFrame {
         RawStackFrame {
             span: Some(Span {
-                path: Some(self.source.to_string()),
+                path: Some(FlanStringAtom::from(self.source)),
                 start: None,
                 length: None,
             }),

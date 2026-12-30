@@ -1958,7 +1958,7 @@ mod tests {
         let empty_scope = HashMap::new();
         let surface = parse_program(
             src,
-            Some("top.flan"),
+            Some(&"top.flan".into()),
             ParseMode::TopLevel,
             &prelude_scope,
             &empty_scope,
@@ -1968,7 +1968,7 @@ mod tests {
         check_core_program(
             &core_program,
             src,
-            Some("top.flan"),
+            Some(&"top.flan".into()),
             CoreCheckOptions::default(),
             &prelude_scope,
             &empty_scope,
@@ -2014,7 +2014,7 @@ mod tests {
         let code = compile_core_program(
             &vat_prog.program,
             Rc::new(SourceEntry {
-                path: Some("top.flan".to_string()),
+                path: Some("top.flan".into()),
                 text: Some(src.to_string()),
             }),
             &env,
@@ -2798,9 +2798,14 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
             |src: &str, mode: ParseMode, heap: &mut SessionHeap, vats: &mut VatTable| {
                 let prelude_scope = prelude_scope_bindings(&[]);
                 let empty_scope = HashMap::new();
-                let surface =
-                    parse_program(src, Some("p.flan"), mode, &prelude_scope, &empty_scope)
-                        .expect("parse");
+                let surface = parse_program(
+                    src,
+                    Some(&"p.flan".into()),
+                    mode,
+                    &prelude_scope,
+                    &empty_scope,
+                )
+                .expect("parse");
                 let core_program = lower_program(
                     &surface,
                     &[],
@@ -2813,7 +2818,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 check_core_program(
                     &core_program,
                     src,
-                    Some("p.flan"),
+                    Some(&"p.flan".into()),
                     CoreCheckOptions::default(),
                     &prelude_scope,
                     &empty_scope,
@@ -2855,7 +2860,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 let code = compile_core_program(
                     &vat_prog.program,
                     Rc::new(SourceEntry {
-                        path: Some("p.flan".to_string()),
+                        path: Some("p.flan".into()),
                         text: Some(src.to_string()),
                     }),
                     &env,
@@ -2895,7 +2900,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 .collect();
             let surface = parse_program(
                 driver_src,
-                Some("driver.flan"),
+                Some(&"driver.flan".into()),
                 ParseMode::Program,
                 &prelude_scope,
                 &grant_scope,
@@ -2920,7 +2925,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
             let code = compile_core_program(
                 &core_program,
                 Rc::new(SourceEntry {
-                    path: Some("driver.flan".to_string()),
+                    path: Some("driver.flan".into()),
                     text: Some(driver_src.to_string()),
                 }),
                 &env,
