@@ -5608,15 +5608,11 @@ export class Parser {
       go(then, arrayNode(all, spanFrom(start), optName()))
     }
 
+    // One which is after an indexed entry and is not one either stops the parse
+    // before this, or is a `hole` with a `:` after it, which is no separator.
     fn addItem(item :: Record) :: void {
-      const isIndexed = { optPair: true, pairs: true, removals: true }[
+      hasIndexed = { optPair: true, pairs: true, removals: true }[
         item[@kind]]?
-
-      if (hasIndexed && !isIndexed) {
-        failAfterIndexed("an element", item[@span][@start])
-      }
-
-      hasIndexed = isIndexed
       items.add(item)
 
       if (readSeparator("]")) {
