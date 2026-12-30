@@ -6,15 +6,16 @@
 #
 #     scripts/dev-check [--full] [--unrestricted]
 #
-# Without `--full`, runs the everyday set, which takes about two and a half
-# minutes on an otherwise idle machine: builds the JS trees, the standalone
-# binary, and the native Rust CLIs, then lints, typechecks, runs the unit tests
+# Without `--full`, runs the everyday set, which takes about three minutes on
+# an otherwise idle machine: builds the JS trees, the standalone binary, and the native Rust CLIs, then lints, typechecks, runs the unit tests
 # (which run the conformance suite in-process, but for the command lines only a
 # shell can run), checks the editor tooling's grammars against the repository
-# (`dev-check-editors`, a few seconds), builds the manual and the reference as
-# a site, which checks their Markdown and their links (`dev-build-site`, a few
-# seconds), runs through the standalone binary the conformance suite's `cli/`
-# area and those command lines (`dev-conformance --shell-only`), and runs the
+# (`dev-check-editors`, a few seconds), compares the parser written in Flan with
+# the built-in one over the repository's Flan (`dev-check-flan-parser --files`,
+# about half a minute), builds the manual and the reference as a site, which
+# checks their Markdown and their links (`dev-build-site`, a few seconds), runs
+# through the standalone binary the conformance suite's `cli/` area and those
+# command lines (`dev-conformance --shell-only`), and runs the
 # suite's `flan` commands through the Rust `flan`, which must fail on exactly
 # those listed as not supported yet (`dev-conformance --rust --flan-only`, a
 # few seconds), and again through one which collects garbage at every chance.
@@ -30,9 +31,11 @@
 # top-level repository), and is skipped, with a note saying so, if the checkout
 # is not there or lacks that commit. Then it checks the Rust `flan` against the
 # JS one, over the suite's programs and generated ones, and over long runs
-# (`dev-check-rust`, about four minutes). Last, it runs every in-process bench
-# case for a moment (`dev-bench --time=1`), so that a case which can no longer
-# run fails the check.
+# (`dev-check-rust`, about four minutes), and compares the parser written in Flan
+# with the built-in one over made-up texts too, by the JS and by the Rust
+# (`dev-check-flan-parser`). Last, it runs every in-process bench case for a
+# moment (`dev-bench --time=1`), so that a case which can no longer run fails the
+# check.
 #
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea`, `browser`, `rust`, and
@@ -160,6 +163,9 @@ run-step dev-lint
 run-step dev-typecheck
 run-step dev-test
 run-step dev-check-editors
+if (( !doFull )); then
+    run-step dev-check-flan-parser --files
+fi
 run-step dev-build-site
 
 # The unit tests run the conformance suite in-process (all but the command
@@ -194,6 +200,10 @@ if (( doFull )); then
 
     # The Rust `flan` against the JS, and over long runs.
     run-step dev-check-rust
+
+    # The parser written in Flan against the built-in one of each.
+    run-step dev-check-flan-parser
+    run-step dev-check-flan-parser --rust --generate
 
     # Every bench case, each run for a moment: the figures mean nothing, but
     # a case which can no longer run fails here.

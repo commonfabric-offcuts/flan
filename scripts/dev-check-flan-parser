@@ -1,0 +1,126 @@
+#!/bin/bash
+#
+# Compares the parser written in Flan, `src/examples/flan-parser/`, with the
+# built-in one, over many texts: the two are to make the same AST of each, or to
+# have the same error for it. See `docs/development/building.md`.
+#
+#     scripts/dev-check-flan-parser [--build] [--rust] [--files] [--generate] \
+#         [--seed=<n>] [--count=<n>] [--jobs=<n>]
+#
+# With neither `--files` nor `--generate`, does both:
+#
+# * `--files`: compares them over the repository's `.flan` files and the programs
+#   on the command lines of the conformance suite, many of which are not
+#   well-formed. Each is parsed as each form of program (`program`, `topLevel`,
+#   `module`, and `expression`).
+# * `--generate`: compares them over texts made from a seed: those of the
+#   generators of `scripts/dev-diff`, and the repository's programs with a token
+#   or two of each changed, most of which are not well-formed. Each is parsed as
+#   one of the forms.
+#
+# It is the JS `flan` which runs the parser in Flan, and whose own parser that is
+# compared with. With `--rust`, it is the Rust one.
+#
+# Fails if the parsers do not agree on a text. The report shows the ten shortest
+# such texts, each with where it is from, where in it the two results differ, and
+# what each has there.
+#
+# `--seed` is what the texts are made from, and by default is today's date, so
+# that each day tries others; `--count` is how many each generator makes, and a
+# tenth of how many changed programs there are (default 1000). The run says how
+# to repeat it with the same texts. `--jobs` is how many runs of `flan` go at
+# once (default: the number of CPUs). `--build` first runs `scripts/dev-build`,
+# with `--js`, and with `--rust`, `--rust-native` too.
+#
+# Reaches no network. Checks first that the build is in place, and the `npm`
+# packages of `out/flan-js`.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+doBuild=0
+doFiles=0
+doGenerate=0
+useRust=0
+seed="$(date -u +%Y%m%d)"
+count=1000
+checkArgs=()
+
+for arg in "$@"; do
+    case "${arg}" in
+        --build)    doBuild=1 ;;
+        --files)    doFiles=1 ;;
+        --generate) doGenerate=1 ;;
+        --rust)     useRust=1 ;;
+        --seed=*)   seed="${arg#--seed=}" ;;
+        --count=*)  count="${arg#--count=}" ;;
+        --jobs=*)   checkArgs+=("${arg}") ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+if (( !doFiles && !doGenerate )); then
+    doFiles=1
+    doGenerate=1
+fi
+
+
+#
+# Main script
+#
+
+buildArgs=(--js)
+if (( useRust )); then
+    buildArgs+=(--rust-native)
+fi
+
+if (( doBuild )); then
+    "${projectDir}/scripts/dev-build" "${buildArgs[@]}" || exit "$?"
+fi
+
+checker="${outDir}/tester/flan-parser/check-flan-parser.js"
+rustFlan="${outDir}/flan-rust/flan"
+if ! js-is-built || [[ ! -r ${checker} ]] \
+        || { (( useRust )) && [[ ! -x ${rustFlan} ]]; }; then
+    note-not-built "scripts/dev-build ${buildArgs[*]}" 'or pass `--build`'
+fi
+
+require-npm-tree flan-js
+exit-if-missing-deps
+exit-if-not-built
+
+if (( doFiles )); then
+    checkArgs+=(--files)
+fi
+
+if (( doGenerate )); then
+    repeat='scripts/dev-check-flan-parser --generate'
+    if (( useRust )); then
+        repeat+=' --rust'
+    fi
+    echo "To repeat this: ${repeat} --seed=${seed} --count=${count}"
+    echo ''
+    checkArgs+=(--generate "--seed=${seed}" "--count=${count}")
+fi
+
+if (( useRust )); then
+    flan=("${rustFlan}")
+else
+    flan=("$(command -v node)" "${outDir}/flan-js/bin/flan.js")
+fi
+
+exec node "${checker}" "${checkArgs[@]}" "${projectDir}" "${flan[@]}"

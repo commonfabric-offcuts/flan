@@ -4,9 +4,11 @@ built-in one. It parses each file it is given with both, and says whether they
 give the same AST, and if not, where the two first differ. In the directory which
 this project's is in, it is run by:
 
-    flan flan-parser [--form=<form>] [--item-name=<name>]
+    flan flan-parser [--all] [--form=<form>] [--item-name=<name>]
       [--prelude=<imports>] [--pieces] <path> ...
 
+* `--all` writes a line for each text, whatever end it came to. Without it, only
+  those on which the parsers do not agree have one.
 * `--form` is the form which each file is parsed by, as `flanCode.parse()` has
   it: `program` (the default), `topLevel`, `expression`, or `module`.
 * `--item-name` is the name of the value which a `topLevel` program runs
@@ -15,8 +17,8 @@ this project's is in, it is run by:
 * `--pieces` compares each expression in a file, and not the file. The built-in
   parser finds them. Each is parsed by itself, in parentheses.
 
-It writes a line for each text which the parsers do not agree on, and then how
-many came to each of these ends:
+It writes a line for each text which the parsers do not agree on, which says
+where in the text that is, and then how many texts came to each of these ends:
 
 * `same`: Both gave the same AST.
 * `different`: The ASTs differ, or the parser here refused what the built-in one
@@ -45,6 +47,7 @@ The description of the command line's options.
 ---
 const options = {
   options: {
+    all:      { long: "all" },
     form:     { long: "form", takes: "a form" },
     itemName: { long: "item-name", takes: "a name" },
     pieces:   { long: "pieces" },
@@ -98,6 +101,11 @@ One of the ends which a comparison comes to.
 const End = oneOf(...ends.keys(), name: @End)
 
 ---
+The command line, as `parse()` of `core:options` gives it.
+---
+const given = parseOptions(options, args)
+
+---
 How many texts came to each end.
 ---
 let counts = ends.map(fn (-, -) => 0)
@@ -126,14 +134,16 @@ other.
   * a: The one value.
   * b: The other.
 * returns: A record of the `path` to the place, and of what is there in each,
-  `a` and `b`, either of which is absent where there is nothing; or `void` if
-  the values are equal.
+  `a` and `b`, either of which is absent where there is nothing; and the
+  `start` of the innermost node of `b` around it which has a span, if there is
+  one. It is `void` if the values are equal.
 ---
 fn firstDifference(a, b) :: ?Record {
   let ?waiting = { :a, :b, path: "" }
 
   while (waiting?) {
     const path   = waiting[@path]
+    const ?start = startOf(?waiting[@b]) ?? waiting[@start]
     const ?left  = waiting[@a]
     const ?right = waiting[@b]
 
@@ -159,21 +169,22 @@ fn firstDifference(a, b) :: ?Record {
           a:     ?ofLeft(key),
           after: ?waiting,
           b:     ?ofRight(key),
-          path:  `${path}${nameOf(key)}`
+          path:  `${path}${nameOf(key)}`,
+          :?start
         }
         i -= 1
       }
     }
 
     if (!left? || !right? || (left.class != right.class)) {
-      return { a: ?left, b: ?right, :path }
+      return { a: ?left, b: ?right, :path, :?start }
     } else if (left instanceof Pickle) {
       if (left.tag != right.tag) {
-        return { a: left, b: right, :path }
+        return { a: left, b: right, :path, :?start }
       }
 
       waiting = {
-        a: left.payload, after: ?waiting, b: right.payload, :path
+        a: left.payload, after: ?waiting, b: right.payload, :path, :?start
       }
     } else if (left instanceof Record) {
       addParts(
@@ -193,13 +204,44 @@ fn firstDifference(a, b) :: ?Record {
       if (left.length != right.length) {
         waiting = {
           a: left.length, after: ?waiting, b: right.length,
-          path: `${path}.length`
+          path: `${path}.length`, :?start
         }
       }
     } else if (left :!=: right) {
-      return { a: left, b: right, :path }
+      return { a: left, b: right, :path, :?start }
     }
   }
+}
+
+---
+Gets where the text of a node starts.
+
+* args:
+  * node: The node, or any other part of an AST, or nothing.
+* returns: Where it starts, or `void` if it is not a node with a span.
+---
+fn startOf(?node) :: ?Int {
+  if (node? && (node instanceof Pickle) && (node.payload instanceof Record)) {
+    const ?span = node.payload[@span]
+
+    if (span? && (span instanceof Record)) {
+      return ?span[@start]
+    }
+  }
+}
+
+---
+Shows a position in a text as a message does.
+
+* args:
+  * text: The text.
+  * start: The position.
+* returns: Its line and its column, each of which counts from `1`.
+---
+fn placeIn(text :: String, start :: Int) :: String {
+  const lines = text[..!start].split("\n")
+
+  return `${lines.length}:${lines[lines.length - 1].length + 1}`
 }
 
 ---
@@ -228,8 +270,8 @@ fn shown(?value) :: String => (
   value? ? `$debug{value, maxWidth: 300}` : "nothing")
 
 ---
-Notes the end which a comparison came to, and writes a line for one on which the
-parsers do not agree.
+Notes the end which a comparison came to, and writes a line for it if the
+parsers do not agree, or with `--all`.
 
 * args:
   * end: The end.
@@ -241,6 +283,8 @@ fn note(end :: End, name :: String, why :: ?String) :: void {
 
   if ((end == @different) || (end == @accepted) || (end == @otherwise)) {
     stdout.printStr(`${name}: ${ends[end]}: ${why}\n`)
+  } else if (given[@options][@all]?) {
+    stdout.printStr(`${name}: ${ends[end]}\n`)
   }
 }
 
@@ -253,27 +297,25 @@ Compares what the parsers make of a text.
 * returns: The end it came to, with `why` if there is more to say.
 ---
 fn compare(text :: String, keywords :: Record) :: Record {
-  const ours   = parsed(fn () => parse(text, ...: keywords))
-  const ?error = ours[@error]
-  const ?tag   = error? ? error.problem.tag : void
-  const theirs = parsed(fn () => flanCode.parse(text, ...: keywords))
+  // A text which goes past a limit ends the run, so the built-in parser is
+  // first: the error then has a place in the text.
+  const theirs   = parsed(fn () => flanCode.parse(text, ...: keywords))
+  const ours     = parsed(fn () => parse(text, ...: keywords))
+  const ?refusal = theirs[@error]
+  const ?error   = ours[@error]
 
-  if (theirs[@error]?) {
-    if (ours[@ast]?) {
-      return { end: @accepted, why: messageOf(theirs[@error]) }
-    } else if (theirs[@error].problem :==: error.problem) {
-      return { end: @refused, why: messageOf(theirs[@error]) }
-    } else if (tag == theirs[@error].problem.tag) {
-      return {
-        end: @otherwise,
-        why: `${shown(error.problem)}, and the built-in has ${
-          shown(theirs[@error].problem)}`
-      }
+  if (refusal? && !error?) {
+    return { end: @accepted, why: messageOf(refusal) }
+  } else if (refusal? && (refusal.problem :==: error.problem)) {
+    return { end: @refused, why: messageOf(refusal) }
+  } else if (error?) {
+    const isRefusal = refusal? && (error.problem.tag == refusal.problem.tag)
+
+    return {
+      end: isRefusal ? @otherwise : @different,
+      why: `${shown(error.problem)}, and the built-in has ${
+        refusal? ? shown(refusal.problem) : "no problem"}`
     }
-  }
-
-  if (error?) {
-    return { end: @different, why: shown(error.problem) }
   }
 
   const ?found = firstDifference(ours[@ast], theirs[@ast])
@@ -282,10 +324,12 @@ fn compare(text :: String, keywords :: Record) :: Record {
     return { end: @same, why: "" }
   }
 
+  const place = found[@start]? ? `${placeIn(text, found[@start])}, ` : ""
+
   return {
     end: @different,
-    why: `at ${found[@path]}: ${shown(?found[@a])}, and the built-in has ${
-      shown(?found[@b])}`
+    why: `${place}at ${found[@path]}: ${
+      shown(?found[@a])}, and the built-in has ${shown(?found[@b])}`
   }
 }
 
@@ -360,7 +404,6 @@ fn comparePieces(
   }
 }
 
-const given    = parseOptions(options, args)
 const form     = given[@options][@form] ?? "program"
 const keywords = {
   form:     forms[form],

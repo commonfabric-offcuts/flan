@@ -29,6 +29,14 @@
 # * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
 #   tooling's grammars checked against the repository, so that a change to
 #   the syntax which leaves them behind fails.
+# * `flan-parser` (everyday, main, full): `scripts/dev-check-flan-parser
+#   --files`, which compares the parser written in Flan with the built-in one of
+#   the JS `flan` over all of the repository's Flan, and fails if they do not
+#   agree; after `scripts/dev-build --js`. In the full set, the same without
+#   `--files`, and so over texts made from a seed too; and then over those by
+#   the Rust `flan` (`--rust --generate`); after `scripts/dev-build --js
+#   --rust-native`. The seed is the number of the workflow's run, as it is for
+#   `rust-against-js` (below).
 # * `site` (everyday, main, full): `scripts/dev-build-site`, which builds the
 #   manual and the reference as a static site, and fails on a problem in their
 #   Markdown or on a broken link. The site is not kept; `site.yml` is what
@@ -223,6 +231,40 @@ jobs:
           scopes: editors
       - name: Check the grammars
         run: scripts/dev-check-editors
+
+  flan-parser:
+    name: Parser in Flan
+    if: inputs.set != 'js'
+    runs-on: *runner
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: ${{ inputs.set == 'full' && 'js rust' || 'js' }}
+      - name: Build
+        run: >-
+          scripts/dev-build --js
+          ${{ inputs.set == 'full' && '--rust-native' || '' }}
+      - name: Compare over the repository
+        if: inputs.set != 'full'
+        run: scripts/dev-check-flan-parser --files
+      - name: Compare over the repository and made-up texts
+        if: inputs.set == 'full'
+        env:
+          SEED: ${{ github.run_id }}
+        run: scripts/dev-check-flan-parser "--seed=${SEED}"
+      - name: Compare over made-up texts, by the Rust `flan`
+        if: inputs.set == 'full'
+        env:
+          SEED: ${{ github.run_id }}
+        run: >-
+          scripts/dev-check-flan-parser --rust --generate "--seed=${SEED}"
 
   site:
     name: Site
@@ -439,6 +481,7 @@ jobs:
       - test
       - rust
       - editors
+      - flan-parser
       - site
       - conformance-sea
       - conformance-update
