@@ -35,8 +35,8 @@ use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, Span, is_identifi
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
 use crate::lexer::{
-    DocCommentData, FlanToken, FlanTokenKind, LineModeState, StatementLexer, TemplateHoleStart,
-    TemplateState,
+    DocCommentData, FlanToken, FlanTokenKind, LineModeState, OpenDelimiters, StatementLexer,
+    TemplateHoleStart, TemplateState,
 };
 
 use args::{ArgListKind, ArgRules, WrongKeywords};
@@ -1676,16 +1676,16 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Reads past a parenthesized expression whose `(` was just read, and
+    /// returns whether a `:` follows its `)`
+    /// (`LanguageParser.#colonAfterParentheses`). It is `false` if the text ends
+    /// before there is one, as it does at a closer of anything else.
     fn colon_after_parentheses(&mut self) -> Result<bool, SyntaxError> {
-        let mut depth = 1usize;
-        while depth > 0 {
-            let tok = self.lexer.next_past_template()?;
-            if tok.kind == FlanTokenKind::End {
-                return Ok(false);
-            } else if tok.is_punct("(") {
-                depth += 1;
-            } else if tok.is_punct(")") {
-                depth -= 1;
+        let mut open = OpenDelimiters::with_closer(")");
+        while open.is_any_open() {
+            match self.lexer.next_past_template()? {
+                Some(tok) if tok.kind != FlanTokenKind::End && open.take(&tok) => {}
+                _ => return Ok(false),
             }
         }
         Ok(self.lexer.next_token()?.is_punct(":"))

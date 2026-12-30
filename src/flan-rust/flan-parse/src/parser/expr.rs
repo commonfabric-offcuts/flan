@@ -10,7 +10,9 @@ use flan_fval1::SyntaxError;
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{FlanStringAtom, Span, visible_of};
 
-use crate::lexer::{FlanToken, FlanTokenKind, LineModeState, TemplateHoleStart, TemplateState};
+use crate::lexer::{
+    FlanToken, FlanTokenKind, LineModeState, OpenDelimiters, TemplateHoleStart, TemplateState,
+};
 
 use super::args::{ArgRules, KeywordForm, PositionalKind};
 use super::{
@@ -435,29 +437,32 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    /// Returns whether a `:` follows, outside any delimiters, before what ends
+    /// the expression (`LanguageParser.#colonAhead`). If the text ends inside a
+    /// delimiter, that is taken as a `:` to come, which leaves the error to the
+    /// parse proper.
     fn colon_ahead(&mut self, comma_ends: bool) -> Result<bool, ParseError> {
         let mark = self.lexer.mark();
         let res = (|| -> Result<bool, SyntaxError> {
-            let mut depth = 0usize;
+            let mut open = OpenDelimiters::default();
             loop {
-                let tok = self.lexer.next_past_template()?;
+                let Some(tok) = self.lexer.next_past_template()? else {
+                    return Ok(true);
+                };
                 if tok.kind == FlanTokenKind::End {
-                    return Ok(depth > 0);
-                }
-                if tok.is_punct("(") || tok.is_punct("[") || tok.is_punct("{") {
-                    depth += 1;
-                } else if tok.is_closer() {
-                    if depth == 0 {
-                        return Ok(false);
-                    }
-                    depth -= 1;
-                } else if depth == 0 {
+                    return Ok(open.is_any_open());
+                } else if !open.is_any_open() {
                     if tok.is_punct(":") {
                         return Ok(true);
-                    }
-                    if tok.is_punct(";") || (comma_ends && tok.is_punct(",")) {
+                    } else if tok.is_closer()
+                        || tok.is_punct(";")
+                        || (comma_ends && tok.is_punct(","))
+                    {
                         return Ok(false);
                     }
+                }
+                if !open.take(&tok) {
+                    return Ok(true);
                 }
             }
         })();
