@@ -294,6 +294,27 @@ stderr:
 exit 1
 
 #
+# A `break` with a value, out of a block whose value is not used, is an error in a
+# function which the block declares too.
+#
+
+$ flan --eval 'block k { const f = fn () { break k 1 }; f() }'
+1
+--
+
+$ flan --eval 'block k { fn f() { break k 1 }; f() }'
+1
+--
+
+$ flan --eval 'block k { class C { public m() { break k 1 } }; new C().m() }'
+1
+--
+
+$ flan --eval 'const x = block k { const f = fn () { break k 1 }; f(); => 2 }; => x'
+1
+--
+
+#
 # In a doc comment, the name of an entry goes on through a `)` only where it is
 # written `#ident("...")`.
 #

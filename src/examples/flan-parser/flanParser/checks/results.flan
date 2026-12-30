@@ -187,12 +187,17 @@ export fn checkResults(program :: Pickle) :: void {
     const last       = (((item[@isBody] ?? false) && !payload[@result]?)
       ? statements.length - 1
       : -1)
-    const scope      = ((discard? && name?)
-      ? { ...declared[@scope], (name): @unused }
-      : declared[@scope])
+
+    // Notes in a scope that the block's value is not used, if it is not.
+    fn noted(scope :: Record) :: Record => ((discard? && name?)
+      ? { ...scope, (name): @unused }
+      : scope)
+
+    const scope = noted(declared[@scope])
 
     return [
-      ...declared[@items],
+      ...declared[@items].map(
+        fn (-, part) => { ...part, scope: noted(part[@scope]) }),
       ...statements.map(fn (i, node) {
         const isLast = i == last
         const isIf   = node.tag == @core.flan.ast.If@1
