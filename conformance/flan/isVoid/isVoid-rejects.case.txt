@@ -61,6 +61,68 @@ stderr:
 exit 2
 
 #
+# A `[` or a `(` which is not closed is what is wrong, whether or not a `:`
+# would follow. The bracket's text ends at the `}` of the template's hole which it
+# is in, and the template's own text, after that, is not looked at.
+#
+
+$ flan --eval 'const x = 1; => `${x ?["-"} ${x}`'
+--
+stderr:
+(program):1:27: Unexpected token `}`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => `${x ?["-"} b`'
+--
+stderr:
+(program):1:27: Unexpected token `}`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => `${x ?("-"} : 2`'
+--
+stderr:
+(program):1:27: Unexpected token `}`; expected `)`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => `${x ?["-"]} : 2`'
+--
+stderr:
+(program):1:23: Cannot use `[` after a `?` test without parentheses.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => `${`${x ?["-"} b`} ${x}`'
+--
+stderr:
+(program):1:30: Unexpected token `}`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => x ?[`${"-"] b`]'
+--
+stderr:
+(program):1:27: Unexpected token `]`; expected `,` or `}`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => x ?["-"} : 2'
+--
+stderr:
+(program):1:24: Unexpected token `}`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval 'const x = 1; => x ?["-"] `${x'
+--
+stderr:
+(program):1:26: Unexpected token ```; expected an expression operator, end of statement, or `:`.
+--
+exit 1
+
+#
 # A `?` that something able to begin an operand follows is a
 # conditional's, which needs its `:`.
 #

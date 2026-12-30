@@ -905,7 +905,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   (`x?.y`, `x?[0]`, `x?(1)`), which ends its operand: `x?.y` would call `y`
   on the test's `boolean`. It is written `(x?).y`. A `[` or `(` after a `?`
   begins a conditional's second part, so for those the error is reported
-  when the conditional's `:` is missing. Located at the `.`, `[`, or `(`.
+  when the conditional's `:` is missing. If the `[` or `(` is not closed, the
+  error is about that instead. Located at the `.`, `[`, or `(`.
 * ``Cannot use a signed operand as the base of `**` without parentheses.``
   -- A base of the [arithmetic operator](#arithmetic-operators)
   `**` (its first operand) which begins with a sign or a
