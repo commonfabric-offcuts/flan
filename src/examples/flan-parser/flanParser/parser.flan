@@ -4229,6 +4229,7 @@ export class Parser {
     const text   = token[@text]
     const start  = token[@start]
     const isItem = at == itemStart
+    const index  = at
 
     if (FORM_WORDS[text]? && !isClassRef(place)) {
       failFormInside(text, start)
@@ -4263,7 +4264,7 @@ export class Parser {
       && ((text[0] == #char("+")) || (text[0] == #char("-"))))
 
     parsePrimary(place, fn (node) {
-      if (isItem && (tokens[at][@text] == ":") && isWhole(token, node)) {
+      if (isItem && (tokens[at][@text] == ":") && isWhole(index, node)) {
         stop(BAD_INDEX, start)
       }
 
@@ -4276,17 +4277,18 @@ export class Parser {
   is written as a value and nothing more.
 
   * args:
-    * token: The item's first token.
+    * index: The index of the item's first token.
     * node: The item's node.
-  * returns: Whether it is.
+  * returns: Whether it is. A message is not, nor is a `#ident(...)`.
   ---
-  fn isWhole(token :: Record, node :: Pickle) :: Boolean {
-    const text = token[@text]
+  fn isWhole(index :: Int, node :: Pickle) :: Boolean {
+    const token = tokens[index]
+    const text  = token[@text]
 
     return (VALUE_KINDS[token[@kind]]? || VALUE_WORDS[text]? || (text == "[")
       || ((text == "{") && (node.tag != @core.flan.ast.Block@1))
-      || ((text == "#") && (node.tag != @core.flan.ast.VarRef@1)
-        && (node.tag != @core.flan.ast.Message@1)))
+      || ((text == "#") && !isIdentForm(index)
+        && (tokens[index + 1][@text] != ".")))
   }
 
   ---

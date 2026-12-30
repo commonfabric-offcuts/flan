@@ -188,6 +188,32 @@ stderr:
 exit 1
 
 #
+# An index which is a literal is what is wrong, and after any other expression, the
+# `:` is. A message is such an expression, whatever its arguments are.
+#
+
+$ flan --eval '[#a@1(1): 2]'
+--
+stderr:
+(program):1:2: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+$ flan --eval '[#.m(1): 2]'
+--
+stderr:
+(program):1:8: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+$ flan --eval 'const x = [1]; => [#.m(...x): 2]'
+--
+stderr:
+(program):1:29: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+#
 # A `hole` which is the value of an indexed entry has nothing after it.
 #
 
