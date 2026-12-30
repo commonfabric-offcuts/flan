@@ -1,0 +1,214 @@
+#
+# The errors of forms which are malformed at a place where a parser could easily
+# take the text for something else, and so report another error, or the same one
+# at another place.
+#
+
+#
+# A sign right after the word of a `#` form belongs to the number after it. After
+# a pickle's tag, it's an operator.
+#
+
+$ flan --eval '#char -1'
+--
+stderr:
+(program):1:7: Unexpected token `-1`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#quant +1'
+--
+stderr:
+(program):1:8: Unexpected token `+1`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#hash -1'
+--
+stderr:
+(program):1:7: Unexpected token `-1`; expected `[`.
+--
+exit 1
+
+$ flan --eval '#ident -infinity'
+--
+stderr:
+(program):1:8: Unexpected token `-infinity`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#a@1 -1'
+--
+stderr:
+(program):1:6: Unexpected token `-`; expected `(`, `[`, or `{`.
+--
+exit 1
+
+#
+# A line break after the base of a `blob` ends the statement, whatever comes
+# after it.
+#
+
+$ flan base64.flan
+--
+stderr:
+base64.flan:1:8: Expected `[`.
+--
+exit 1
+
+$ flan hex.flan
+--
+stderr:
+hex.flan:1:4: Expected `[`.
+--
+exit 1
+
+$ flan comment.flan
+--
+stderr:
+comment.flan:1:4: Expected `[`.
+--
+exit 1
+
+$ flan --eval '#base64 [[]'
+--
+stderr:
+(program):1:10: Unexpected token `[`; expected base64 digits, a tag, or `]`.
+--
+exit 1
+
+#
+# A `::` is a token of its own, and not two of `:`.
+#
+
+$ flan --eval '#0x["a"::01]'
+--
+stderr:
+(program):1:8: Unexpected token `::`; expected `:`.
+--
+exit 1
+
+$ flan --eval '#base64["a" ::AAAA]'
+--
+stderr:
+(program):1:13: Unexpected token `::`; expected `:`.
+--
+exit 1
+
+#
+# What is assigned to: a name which every program has, a name of a namespace
+# whose own name has a space in it, and a variable whose name has a `.` in it.
+#
+
+$ flan --eval 'intrinsics = 1'
+--
+stderr:
+(program):1:1: Cannot assign to import `intrinsics`.
+--
+exit 1
+
+$ flan namespace.flan
+--
+stderr:
+namespace.flan:2:1: Cannot assign to import `a b.String`.
+--
+exit 1
+
+$ flan --eval '#ident("a.b") = 1'
+--
+stderr:
+(program):1:1: Cannot assign to undeclared variable `#ident("a.b")`.
+--
+exit 1
+
+#
+# In an array, what is after a `hole`, and the mark of a slice after a form which
+# is not an operand.
+#
+
+$ flan --eval '[0: 1, hole: 2]'
+--
+stderr:
+(program):1:12: Unexpected token `:`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval '[fn () { }..]'
+--
+stderr:
+(program):1:11: Unexpected token `..`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval '[if (true) { => 1 } else { => 2 }..!3]'
+--
+stderr:
+(program):1:34: Unexpected token `..!`; expected `,` or `]`.
+--
+exit 1
+
+#
+# A record's key goes on through an `@` after a part which begins with a digit,
+# though it's not valid then.
+#
+
+$ flan --eval '{ a.5@2: 1 }'
+--
+stderr:
+(program):1:3: Invalid record key: `a.5@2`.
+--
+exit 1
+
+$ flan --eval '{ a.1e5@: 1 }'
+--
+stderr:
+(program):1:3: Invalid record key: `a.1e5@`.
+--
+exit 1
+
+$ flan --eval '{ a.5@2 }'
+--
+stderr:
+(program):1:5: Unexpected token `5`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval '{ a.1e+5: 1 }'
+--
+stderr:
+(program):1:5: Unexpected token `1e+5`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval '#quant(a.5@2: 1)'
+--
+stderr:
+(program):1:8: Invalid tag: `a.5@2`.
+--
+exit 1
+
+#
+# In a doc comment, the name of an entry goes on through a `)` only where it is
+# written `#ident("...")`.
+#
+
+$ flan identx.flan
+--
+stderr:
+identx.flan:3:5: Expected the argument `x` in `* args:`; got `#identx("a`.
+--
+exit 1
+
+$ flan noParenthesis.flan
+--
+stderr:
+noParenthesis.flan:3:5: Expected the argument `x` in `* args:`; got `#ident"a`.
+--
+exit 1
+
+$ flan ident.flan
+--
+stderr:
+ident.flan:3:5: Expected the argument `x` in `* args:`; got `#ident ( "a b" )`.
+--
+exit 1

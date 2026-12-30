@@ -1,0 +1,5 @@
+---
+* args:
+  * #identx("a b"): The argument.
+---
+unused fn f(unused x) => 1

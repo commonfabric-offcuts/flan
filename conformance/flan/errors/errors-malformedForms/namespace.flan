@@ -1,0 +1,2 @@
+import #ident("a b") from core:base
+#ident("a b").String = 1

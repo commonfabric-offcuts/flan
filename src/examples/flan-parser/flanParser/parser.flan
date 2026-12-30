@@ -5,7 +5,7 @@ grammar: the operators, and the messages for what is out of place.
 
 import { fval1 } from core:dataFormats
 import { oneOf } from core:guards
-import { DIGITS, WORD_CHARS } from this:characters
+import { DIGITS, isAllOf, TAG_CHARS } from this:characters
 import { argumentProblemOf } from this:checks.arguments
 import { checkBindings, checkOwnUses } from this:checks.bindings
 import { checkClasses, CLASS_METHODS } from this:checks.classes
@@ -22,7 +22,7 @@ import {
   plainBlockNode, recordNode, settledTexts, spreadNode
 } from this:desugaring
 import { DocParts, docPartsOf } from this:docComments
-import { joined, ListBuilder, Records } from this:lists
+import { ListBuilder, Records } from this:lists
 import {
   callNode, ifNode, intrinsicNode, isLiteral, isVoidNode, literalNode,
   madeCallNode, madeName, operatorNode, orVoid, unspanned, varRefNode
@@ -1513,13 +1513,17 @@ export class Parser {
     const isWord = tokens[index][@kind] != @number
     let end      = index + 1
 
+    // Tells whether there is an `@` in what a token is written with.
+    fn hasAt(token :: Record) :: Boolean => (
+      text[token[@start]..!token[@end]].locate(#char("@"))?)
+
     while (isWord && (tokens[end][@text] == ".")
         && (tokens[end][@start] == tokens[end - 1][@end])
         && (tokens[end + 1][@start] == tokens[end][@end])
-        && !tokens[end - 1][@text].locate(#char("@"))?
+        && !hasAt(tokens[end - 1])
         && { number: true, oddWord: true, word: true }[
           tokens[end + 1][@kind]]?
-        && WORD_CHARS.locate(tokens[end + 1][@text][0])?) {
+        && isAllOf(tokens[end + 1][@text], TAG_CHARS)) {
       end += 2
     }
 
@@ -1547,8 +1551,7 @@ export class Parser {
     }
 
     const end    = keyEnd(at)
-    const key    = joined(
-      tokens[at..!end].map(fn (-, part) => part[@text]))
+    const key    = text[token[@start]..!tokens[end - 1][@end]]
     const ?shape = tagShapeOf(key)
 
     if (isUnit && !shape?) {

@@ -5,7 +5,7 @@ punctuation.
 
 import { fval1 } from core:dataFormats
 import {
-  BLANKS, charsFrom, DIGITS, END_CHAR, isAllOf, LETTERS, WORD_CHARS
+  BLANKS, charsFrom, DIGITS, END_CHAR, isAllOf, LETTERS, TAG_CHARS, WORD_CHARS
 } from this:characters
 import { joined, ListBuilder, Records } from this:lists
 import { LONG_SYMBOL, stop, tagProblem, visible } from this:problems
@@ -34,11 +34,6 @@ breaks are among them, since a run of such text stops there too, and so is
 ---
 const CONTROLS = charsFrom(#char(0), #char(0x8)).concat(
   charsFrom(#char(0xa), #char(0x1f)), "\u{7f}")
-
----
-The characters of an unquoted tag.
----
-const TAG_CHARS = `${WORD_CHARS}.@`
 
 ---
 The characters which a run of the digits of base64 is read as, those of standard
@@ -169,7 +164,9 @@ A reader of the tokens of a text. A token is a record of:
 * `text`: Its text, but for a string, a symbol, a value, a template's tokens,
   a doc comment, and the last token, for which it is empty. So a token whose
   text is `(` is that punctuation.
-* `start` and `end`: Where it starts and ends, in code points.
+* `start` and `end`: Where it starts and ends, in code points. The end of a
+  number right after a word and a `.` is after an `@` and what goes with it, if
+  that is next, though its text does not have those.
 * `isAfterBreak`: Whether there is a line break between it and the token before
   it, which is not inside a comment; and if so, `breakAt`, where the first is.
 * `value`: What it stands for: the value of a number (which is absent if it is
@@ -662,6 +659,15 @@ export class Tokenizer {
 
     // Where it is not a value but a key, say, it need not be a valid number.
     try { value = fval1.parse(text) } catch { }
+
+    // Right after a word and a `.`, it is the last part of a key which is not a
+    // valid tag, or else is not valid itself. A key goes on through an `@`.
+    if ((chars[at] == #char("@")) && (start >= 2)
+        && (chars[start - 1] == #char("."))
+        && WORD_CHARS.locate(chars[start - 2])?) {
+      at += 1
+      skipAll(WORD_CHARS)
+    }
 
     add(@number, text, ?value)
   }
