@@ -188,6 +188,17 @@ stderr:
 exit 1
 
 #
+# The count of a run of holes is not an `int`, however large it is.
+#
+
+$ flan --eval '[hole * 1e999]'
+--
+stderr:
+(program):1:9: Hole count must be a positive integer.
+--
+exit 1
+
+#
 # An entry of a record which has no `:` is told how to write a shorthand entry
 # only if its key is an identifier.
 #

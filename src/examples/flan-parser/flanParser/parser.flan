@@ -4640,6 +4640,27 @@ export class Parser {
   }
 
   ---
+  Tells whether a number is a well-formed `float` which is too large for one.
+
+  * args:
+    * token: The number's token.
+  * returns: Whether it is.
+  ---
+  fn isTooLarge(token :: Record) :: Boolean {
+    if (token[@value]?) {
+      return false
+    }
+
+    try {
+      fval1.parse(token[@text])
+      return false
+    } catch (e) {
+      // The data format has no other way to tell it from one which is malformed.
+      return e.problem.payload[@message].startsWithSeq("Number out of range")
+    }
+  }
+
+  ---
   Gets the number which some text writes, and stops if it writes none.
 
   * args:
@@ -5798,6 +5819,10 @@ export class Parser {
         then(@holeRuns, intrinsicNode(@emptyArray, [node], spanFrom(start)))
       })
       return
+    }
+
+    if (isTooLarge(token)) {
+      stop(BAD_HOLE_COUNT, token[@start])
     }
 
     checkValue(IN_ARRAY, token)
