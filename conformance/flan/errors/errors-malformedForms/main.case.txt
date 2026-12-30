@@ -1,0 +1,433 @@
+#
+# The errors of forms which are malformed at a place where a parser could easily
+# take the text for something else, and so report another error, or the same one
+# at another place.
+#
+
+#
+# A sign right after the word of a `#` form belongs to the number after it. After
+# a pickle's tag, it's an operator.
+#
+
+$ flan --eval '#char -1'
+--
+stderr:
+(program):1:7: Unexpected token `-1`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#quant +1'
+--
+stderr:
+(program):1:8: Unexpected token `+1`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#hash -1'
+--
+stderr:
+(program):1:7: Unexpected token `-1`; expected `[`.
+--
+exit 1
+
+$ flan --eval '#ident -infinity'
+--
+stderr:
+(program):1:8: Unexpected token `-infinity`; expected `(`.
+--
+exit 1
+
+$ flan --eval '#a@1 -1'
+--
+stderr:
+(program):1:6: Unexpected token `-`; expected `(`, `[`, or `{`.
+--
+exit 1
+
+#
+# A line break after the base of a `blob` ends the statement, whatever comes
+# after it.
+#
+
+$ flan base64.flan
+--
+stderr:
+base64.flan:1:8: Expected `[`.
+--
+exit 1
+
+$ flan hex.flan
+--
+stderr:
+hex.flan:1:4: Expected `[`.
+--
+exit 1
+
+$ flan comment.flan
+--
+stderr:
+comment.flan:1:4: Expected `[`.
+--
+exit 1
+
+$ flan --eval '#base64 [[]'
+--
+stderr:
+(program):1:10: Unexpected token `[`; expected base64 digits, a tag, or `]`.
+--
+exit 1
+
+#
+# A `::` is a token of its own, and not two of `:`.
+#
+
+$ flan --eval '#0x["a"::01]'
+--
+stderr:
+(program):1:8: Unexpected token `::`; expected `:`.
+--
+exit 1
+
+$ flan --eval '#base64["a" ::AAAA]'
+--
+stderr:
+(program):1:13: Unexpected token `::`; expected `:`.
+--
+exit 1
+
+#
+# What is assigned to: a name which every program has, a name of a namespace
+# whose own name has a space in it, and a variable whose name has a `.` in it.
+#
+
+$ flan --eval 'intrinsics = 1'
+--
+stderr:
+(program):1:1: Cannot assign to import `intrinsics`.
+--
+exit 1
+
+$ flan namespace.flan
+--
+stderr:
+namespace.flan:2:1: Cannot assign to import `a b.String`.
+--
+exit 1
+
+$ flan --eval '#ident("a.b") = 1'
+--
+stderr:
+(program):1:1: Cannot assign to undeclared variable `#ident("a.b")`.
+--
+exit 1
+
+#
+# A name which is that of a named block's breaker is shown as a `breaker`.
+#
+
+$ flan --eval '#ident("break k") = 1'
+--
+stderr:
+(program):1:1: Cannot assign to undeclared variable `breaker k`.
+--
+exit 1
+
+$ flan --eval 'const #ident("break k") = 1; #ident("break k") = 2'
+--
+stderr:
+(program):1:30: Cannot assign to `const breaker k`.
+--
+exit 1
+
+$ flan --eval '#ident("break a b") = 1'
+--
+stderr:
+(program):1:1: Cannot assign to undeclared variable `#ident("break a b")`.
+--
+exit 1
+
+#
+# In an array, what is after a `hole`, and the mark of a slice after a form which
+# is not an operand.
+#
+
+$ flan --eval '[0: 1, hole: 2]'
+--
+stderr:
+(program):1:12: Unexpected token `:`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval '[fn () { }..]'
+--
+stderr:
+(program):1:11: Unexpected token `..`; expected `,` or `]`.
+--
+exit 1
+
+$ flan --eval '[if (true) { => 1 } else { => 2 }..!3]'
+--
+stderr:
+(program):1:34: Unexpected token `..!`; expected `,` or `]`.
+--
+exit 1
+
+#
+# What comes after a `?` tells whether it is a test or a conditional's, so where
+# that cannot be read, it is what is wrong.
+#
+
+$ flan --eval 'x? $'
+--
+stderr:
+(program):1:4: Unexpected character: `$`.
+--
+exit 1
+
+$ flan --eval 'if (true) { => 1 } else { => 2 }? $'
+--
+stderr:
+(program):1:35: Unexpected character: `$`.
+--
+exit 1
+
+#
+# A sign goes on with a number only after the `e` of a decimal number's exponent.
+#
+
+$ flan --eval 'x.1e+5'
+--
+stderr:
+(program):1:3: Unexpected token `1e+5`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval 'x.1e1e+5'
+--
+stderr:
+(program):1:3: Unexpected token `1e1e`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval 'x.0x1e+5'
+--
+stderr:
+(program):1:3: Unexpected token `0x1e`; expected an identifier or a string.
+--
+exit 1
+
+#
+# A record's key goes on through an `@` after a part which begins with a digit,
+# though it's not valid then.
+#
+
+$ flan --eval '{ a.5@2: 1 }'
+--
+stderr:
+(program):1:3: Invalid record key: `a.5@2`.
+--
+exit 1
+
+$ flan --eval '{ a.1e5@: 1 }'
+--
+stderr:
+(program):1:3: Invalid record key: `a.1e5@`.
+--
+exit 1
+
+$ flan --eval '{ a.5@2 }'
+--
+stderr:
+(program):1:5: Unexpected token `5`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval '{ a.1e+5: 1 }'
+--
+stderr:
+(program):1:5: Unexpected token `1e+5`; expected an identifier or a string.
+--
+exit 1
+
+$ flan --eval '#quant(a.5@2: 1)'
+--
+stderr:
+(program):1:8: Invalid tag: `a.5@2`.
+--
+exit 1
+
+#
+# A part of a key or a unit ends before a sign, though a number there would not.
+#
+
+$ flan --eval '#quant(a.1e+5: 1)'
+--
+stderr:
+(program):1:8: Invalid tag: `a.1e`.
+--
+exit 1
+
+$ flan --eval '#hash[a.b.1e-5: #0x[]]'
+--
+stderr:
+(program):1:7: Invalid tag: `a.b.1e`.
+--
+exit 1
+
+$ flan --eval '{ b: 1, a.1e+5: 1 }'
+--
+stderr:
+(program):1:9: Invalid record key: `a.1e`.
+--
+exit 1
+
+#
+# An index which is a literal is what is wrong, and after any other expression, the
+# `:` is. A message is such an expression, whatever its arguments are.
+#
+
+$ flan --eval '[#a@1(1): 2]'
+--
+stderr:
+(program):1:2: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+$ flan --eval '[#.m(1): 2]'
+--
+stderr:
+(program):1:8: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+$ flan --eval 'const x = [1]; => [#.m(...x): 2]'
+--
+stderr:
+(program):1:29: An indexed entry's index must be an `int` literal or in parentheses.
+--
+exit 1
+
+#
+# A `hole` which is the value of an indexed entry has nothing after it.
+#
+
+$ flan --eval '[0: hole $'
+--
+stderr:
+(program):1:10: Unexpected character: `$`.
+--
+exit 1
+
+$ flan --eval '[0: hole..]'
+--
+stderr:
+(program):1:5: Unexpected word: `hole`.
+--
+exit 1
+
+#
+# The count of a run of holes is not an `int`, however large it is.
+#
+
+$ flan --eval '[hole * as]'
+--
+stderr:
+(program):1:9: Unexpected word: `as`.
+--
+exit 1
+
+$ flan --eval '[hole * =]'
+--
+stderr:
+(program):1:9: Unexpected token `=`; expected a number.
+--
+exit 1
+
+$ flan --eval '[hole * 1e999]'
+--
+stderr:
+(program):1:9: Hole count must be a positive integer.
+--
+exit 1
+
+#
+# An entry of a record which has no `:` is told how to write a shorthand entry
+# only if its key is an identifier.
+#
+
+$ flan --eval '{ a: 1, b, c: 2 }'
+--
+stderr:
+(program):1:9: A record entry needs a `:`; write `:b` for `b: b`.
+--
+exit 1
+
+$ flan --eval '{ a: 1, b.C@1, c: 2 }'
+--
+stderr:
+(program):1:14: Unexpected token `,`; expected `:`.
+--
+exit 1
+
+$ flan --eval '{ a: 1, b.C@1 }'
+--
+stderr:
+(program):1:15: Unexpected token `}`; expected `:`.
+--
+exit 1
+
+#
+# A `break` with a value, out of a block whose value is not used, is an error in a
+# function which the block declares too.
+#
+
+$ flan --eval 'fn g() { block k { const f = fn () { break k 1 }; f() } }; g()'
+--
+stderr:
+(program):1:38: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
+
+$ flan --eval 'fn g() { block k { fn f() { break k 1 }; f() } }; g()'
+--
+stderr:
+(program):1:29: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
+
+$ flan --eval 'fn g() { block k { class C { public m() { break k 1 } }; new C().m() } }; g()'
+--
+stderr:
+(program):1:43: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
+
+$ flan --eval 'const x = block k { const f = fn () { break k 1 }; f(); => 2 }; => x'
+1
+--
+
+#
+# In a doc comment, the name of an entry goes on through a `)` only where it is
+# written `#ident("...")`.
+#
+
+$ flan identx.flan
+--
+stderr:
+identx.flan:3:5: Expected the argument `x` in `* args:`; got `#identx("a`.
+--
+exit 1
+
+$ flan noParenthesis.flan
+--
+stderr:
+noParenthesis.flan:3:5: Expected the argument `x` in `* args:`; got `#ident"a`.
+--
+exit 1
+
+$ flan ident.flan
+--
+stderr:
+ident.flan:3:5: Expected the argument `x` in `* args:`; got `#ident ( "a b" )`.
+--
+exit 1

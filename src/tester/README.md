@@ -343,9 +343,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `DocCommentGenerator.js`, `GuardGenerator.js`, `GrantOutputGenerator.js`,
     `HashingGenerator.js`, `ProjectGenerator.js`, `ModuleGenerator.js` (whose
     items are whole projects, each as one text, by `ProjectText.js`), and
-    `MalformedProgramGenerator.js`, with
-    `ProgramValues.js` (the values which programs have in them). A new generator
-    is a subclass added to `Generators.VALUES` or `Generators.PROGRAMS`.
+    `MalformedProgramGenerator.js`, with `ProgramValues.js` (the values which
+    programs have in them). `TextChanger.js` makes malformed texts out of
+    programs, for that last one and for the check of the parser written in Flan
+    (see `flan-parser/` below). A new generator is a subclass added to
+    `Generators.VALUES` or `Generators.PROGRAMS`.
   * `compare-sessions.js` (Node): a program of its own, which compares the
     interactive sessions of two builds of `flan`, over generated keys, by the
     conformance harness's `session`. `scripts/dev-check-rust --sessions` wraps
@@ -372,6 +374,16 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `flan/test/diffTool.test.js`, in the library tree, runs it over the
   library: the generators' texts against the parser, their programs in `flan`,
   and `fvi` and `flan` each against itself and against an altered copy.
+* `flan-parser/`: the check that the parser written in Flan,
+  `src/examples/flan-parser/`, does as the built-in one does
+  (`docs/development/building.md`, "Checking the parser written in Flan").
+  `check-flan-parser.js` (Node), which `scripts/dev-check-flan-parser` wraps,
+  finds the texts and reports. `ParserCorpus.js` has the texts: the
+  repository's, and ones made from a seed by the generators of `diff/`. Each
+  `ParserTask.js` is one of them and the form to parse it as.
+  `ParserComparison.js` (Node) runs the program of that project over the tasks,
+  a batch at a time, and makes a `ParserResult.js` for each, and
+  `ParserReport.js` writes them up.
 * `growth/`: the checks of how the time and the memory of a `flan` grow, which
   `scripts/dev-check-rust --growth` runs over the Rust one
   (`docs/development/building.md`, "Checking the Rust `flan` at length").
