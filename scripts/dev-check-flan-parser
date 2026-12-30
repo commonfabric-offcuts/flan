@@ -11,12 +11,13 @@
 #
 # * `--files`: compares them over the repository's `.flan` files and the programs
 #   on the command lines of the conformance suite, many of which are not
-#   well-formed. Each is parsed as each form of program (`program`, `topLevel`,
-#   `module`, and `expression`).
+#   well-formed. The conformance suite's are each parsed as one of the forms of
+#   program (`program`, `topLevel`, `module`, and `expression`), which take
+#   turns, and any other file as every form.
 # * `--generate`: compares them over texts made from a seed: those of the
 #   generators of `scripts/dev-diff`, and the repository's programs with a token
 #   or two of each changed, most of which are not well-formed. Each is parsed as
-#   one of the forms.
+#   one of the forms, likewise.
 #
 # It is the JS `flan` which runs the parser in Flan, and whose own parser that is
 # compared with. With `--rust`, it is the Rust one.

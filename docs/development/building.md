@@ -726,21 +726,21 @@ far-reaching. The first check, in either set, is `scripts/dev-check-network`
 (see "No networking" above). Before the first, it checks that what all of them
 need is in place (see "Scopes"), so that one message lists anything missing.
 
-* Without `--full`, it runs the everyday set, which takes about three minutes on
-  an otherwise idle machine: it builds the JS trees, the standalone binary, and
-  the native Rust CLIs, lints, typechecks, runs the unit tests, checks the
-  editor tooling's grammars (see "Checking the editor grammars" below), compares
-  the parser written in Flan with the built-in one over the repository's Flan
-  (see "Checking the parser written in Flan" below), builds the manual and the
-  reference as a site (see "Building the manual as a site" below), and runs part
-  of the conformance suite against the standalone binary: the `cli/` area, and
-  the command lines that only a shell can run (`--shell-only`; see "Conformance"
-  below); and its `flan` commands against the Rust `flan` (`--rust --flan-only`;
-  likewise), and against one which collects garbage at every chance (likewise).
-  The unit tests run the rest of the suite in-process, in Node and in the
-  browser, through the library's `Fvi.run()`, in a few seconds; through a
-  binary, the suite starts a process for each of its commands, and takes about
-  three minutes.
+* Without `--full`, it runs the everyday set, which takes about two and a half
+  minutes on an otherwise idle machine: it builds the JS trees, the standalone
+  binary, and the native Rust CLIs, lints, typechecks, runs the unit tests,
+  checks the editor tooling's grammars (see "Checking the editor grammars"
+  below), compares the parser written in Flan with the built-in one over the
+  repository's Flan (see "Checking the parser written in Flan" below), builds
+  the manual and the reference as a site (see "Building the manual as a site"
+  below), and runs part of the conformance suite against the standalone binary:
+  the `cli/` area, and the command lines that only a shell can run
+  (`--shell-only`; see "Conformance" below); and its `flan` commands against the
+  Rust `flan` (`--rust --flan-only`; likewise), and against one which collects
+  garbage at every chance (likewise). The unit tests run the rest of the suite
+  in-process, in Node and in the browser, through the library's `Fvi.run()`, in
+  a few seconds; through a binary, the suite starts a process for each of its
+  commands, and takes about three minutes.
 * With `--full`, it runs the whole set, which takes about twenty minutes: it
   builds everything, the Rust WASM builds included, and besides the steps of the
   everyday set it runs the whole conformance suite against the standalone binary
@@ -800,14 +800,15 @@ the check until the parser in Flan has it too. It does the part named, or both:
 
 * `--files` compares them over the `.flan` files of `src/` and `docs/`, and the
   programs of the conformance suite: its `.flan` files, and those on its command
-  lines, some 2,000 of which are malformed. Each is parsed as each form of
-  program that `flanCode.parse()` has. It takes about half a minute.
+  lines, many of which are malformed. The suite's are each parsed as one of the
+  forms of program which `flanCode.parse()` has, taking turns, and any other
+  file as every form. It takes about half a minute.
 * `--generate` compares them over texts made from a seed: those which the
   generators of `scripts/dev-diff` make, `--count` from each (default 1000), and
   10 times that many of the repository's programs with a token or two of each
-  changed, most of which are malformed. Each is parsed as one of the forms.
-  `--seed` is by default today's date. The run states the command which repeats
-  it. It takes a minute or less.
+  changed, most of which are malformed. The forms take turns here too. `--seed`
+  is by default today's date. The run states the command which repeats it. It
+  takes a minute or less.
 
 The Rust `flan` takes some four times as long as the JS one, unless it is a
 release build.
@@ -877,11 +878,12 @@ steps, with networking denied as it is locally:
   compiler.
 * Parser in Flan: `scripts/dev-check-flan-parser --files` (see "Checking the
   parser written in Flan" above), after `scripts/dev-build --js`. Daily, it's
-  over made-up texts too, and then, with `--rust --generate`, over those by the
-  Rust `flan`, after `scripts/dev-build --js --rust-native`. The seed is the
-  number of the workflow's run, as it is for the comparison of the Rust with the
-  JS (below), so running a failed job again tries the same texts. The job's log
-  has the command which repeats the run.
+  over made-up texts too, and then, with `--rust --generate --count=300`, over
+  some of those by the Rust `flan`, which is a debug build and so slower, after
+  `scripts/dev-build --js --rust-native`. The seed is the number of the
+  workflow's run, as it is for the comparison of the Rust with the JS (below),
+  so running a failed job again tries the same texts. The job's log has the
+  command which repeats the run.
 * Site: `scripts/dev-build-site`, with the runner's own C compiler. The job
   fails on a problem in the Markdown or on a broken link.
 * Conformance (standalone binary): in the everyday set,

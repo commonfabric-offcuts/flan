@@ -41,19 +41,17 @@ export class ParserCorpus {
   static #ENCODER = new TextEncoder();
 
   /**
-   * Gets the repository's texts: its `.flan` files, and the programs of the
-   * conformance suite, those of its command lines among them, which are not all
-   * well-formed.
+   * Gets the programs of the conformance suite, those of its command lines among
+   * them, which are not all well-formed.
    *
-   * @param {ReadonlyArray<CorpusItem>} files The files outside the suite.
    * @param {ReadonlyArray<CaseFile>} caseFiles The suite's case files.
    * @returns {Array<CorpusItem>} The texts, with no two the same.
    */
-  static ofRepository(files, caseFiles) {
+  static ofSuite(caseFiles) {
     const corpus = new Corpus();
 
-    for (const item of [...files, ...SuiteCorpus.programsOf(caseFiles)]) {
-      corpus.add('repository', item);
+    for (const item of SuiteCorpus.programsOf(caseFiles)) {
+      corpus.add('suite', item);
     }
 
     return corpus.items;

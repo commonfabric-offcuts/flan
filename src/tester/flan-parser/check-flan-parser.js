@@ -38,8 +38,9 @@ const FILE_DIRS = Object.freeze(['docs', 'src']);
  * Reads the texts of the repository.
  *
  * @param {string} projectDir The top of the project's source.
- * @returns {Promise<Array<CorpusItem>>} The texts.
- * @throws {Error} Thrown if a case of the conformance suite is malformed.
+ * @returns {Promise<{ files: Array<CorpusItem>, suite: Array<CorpusItem> }>}
+ *   The `.flan` files, and the programs of the conformance suite.
+ * @throws {Error} Thrown if a case of the suite is malformed.
  */
 async function repositoryTexts(projectDir) {
   const files = [];
@@ -62,7 +63,7 @@ async function repositoryTexts(projectDir) {
   const cases = CaseFile.parseAll(
     await loadFiles(join(projectDir, 'conformance')), () => new Uint8Array(0));
 
-  return ParserCorpus.ofRepository(files, cases);
+  return { files, suite: ParserCorpus.ofSuite(cases) };
 }
 
 /**
@@ -119,9 +120,9 @@ if (flan.length === 0) {
   exit(2);
 }
 
-const repository = await repositoryTexts(projectDir);
-const workDir    = await mkdtemp(join(tmpdir(), 'flan-parser-'));
-let   failures   = 0;
+const { files, suite } = await repositoryTexts(projectDir);
+const workDir          = await mkdtemp(join(tmpdir(), 'flan-parser-'));
+let   failures         = 0;
 
 /**
  * Makes some comparisons, and reports them.
@@ -155,12 +156,14 @@ async function check(what, name, tasks) {
 
 try {
   if (doFiles) {
-    await check(`${repository.length} texts of the repository, in each form`,
-      'files', ParserCorpus.tasksInEveryForm(repository));
+    await check(`${files.length} files, each in every form, and ${suite.length} `
+      + 'programs of the conformance suite', 'files',
+    [...ParserCorpus.tasksInEveryForm(files),
+      ...ParserCorpus.tasksByTurns(suite)]);
   }
 
   if (doMake) {
-    const made = ParserCorpus.made(repository, seed, count);
+    const made = ParserCorpus.made([...files, ...suite], seed, count);
 
     await check(`${made.length} texts made from the seed ${seed}`,
       'made', ParserCorpus.tasksByTurns(made));

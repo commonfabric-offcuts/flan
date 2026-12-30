@@ -81,7 +81,7 @@ describe('check-flan-parser.js', () => {
   test('passes where the parsers agree on every text', () => {
     const { status, stdout } = run(['--files']);
 
-    expect(stdout).toMatch(/^2 texts of the repository, in each form /m);
+    expect(stdout).toMatch(/^2 files, each in every form, and 0 programs of the conformance suite /m);
     expect(stdout).toMatch(/^program: +2 same$/m);
     expect(stdout).toMatch(/^module: +2 refused by both$/m);
     expect(stdout).toMatch(/^The parser in Flan and the built-in one agree\.$/m);

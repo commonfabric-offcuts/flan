@@ -10,7 +10,7 @@ const item    = (source, text) =>
 const textsOf = (items) => items.map((i) => decoder.decode(i.bytes));
 
 describe('ParserCorpus', () => {
-  test('has the files, and the programs of the conformance suite, once each', () => {
+  test('has the programs of the conformance suite, once each', () => {
     const cases = CaseFile.parseAll([{
       path: 'flan/a/a-b.case.txt',
       text: `
@@ -36,12 +36,15 @@ exit 1
 $ flan --eval '=> 5'
 5
 --
+
+$ flan --eval '=> 5'
+5
+--
 `
     }], () => new Uint8Array(0));
-    const got   = ParserCorpus.ofRepository(
-      [item('src/a.flan', '=> 5'), item('src/b.flan', 'x')], cases);
 
-    expect(textsOf(got)).toStrictEqual(['=> 5', 'x', '=> 1\n', '1 +']);
+    expect(textsOf(ParserCorpus.ofSuite(cases)))
+      .toStrictEqual(['=> 1\n', '1 +', '=> 5']);
   });
 
   describe('made()', () => {

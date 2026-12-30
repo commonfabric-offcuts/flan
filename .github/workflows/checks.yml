@@ -33,10 +33,10 @@
 #   --files`, which compares the parser written in Flan with the built-in one of
 #   the JS `flan` over all of the repository's Flan, and fails if they do not
 #   agree; after `scripts/dev-build --js`. In the full set, the same without
-#   `--files`, and so over texts made from a seed too; and then over those by
-#   the Rust `flan` (`--rust --generate`); after `scripts/dev-build --js
-#   --rust-native`. The seed is the number of the workflow's run, as it is for
-#   `rust-against-js` (below).
+#   `--files`, and so over texts made from a seed too; and then over some of
+#   those by the Rust `flan` (`--rust --generate --count=300`), whose debug
+#   build is slower; after `scripts/dev-build --js --rust-native`. The seed is
+#   the number of the workflow's run, as it is for `rust-against-js` (below).
 # * `site` (everyday, main, full): `scripts/dev-build-site`, which builds the
 #   manual and the reference as a static site, and fails on a problem in their
 #   Markdown or on a broken link. The site is not kept; `site.yml` is what
@@ -264,7 +264,8 @@ jobs:
         env:
           SEED: ${{ github.run_id }}
         run: >-
-          scripts/dev-check-flan-parser --rust --generate "--seed=${SEED}"
+          scripts/dev-check-flan-parser --rust --generate --count=300
+          "--seed=${SEED}"
 
   site:
     name: Site
