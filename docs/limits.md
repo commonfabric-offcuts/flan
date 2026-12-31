@@ -229,6 +229,11 @@ vat cannot observe where an implementation's limits fall (see
   literal of hundreds of levels. So a value nested deeper than 64 levels through
   pickles' parenthesized payloads has to be read from input, or built, and
   cannot be written as one literal.
+
+  Definitions which come after statements in the same body are not nested in the
+  text, and neither count includes them. How many of them a body may have is an
+  implementation's own (for this implementation, see [depth on this
+  engine](#depth-on-this-engine)).
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the method
   `op :==:`, the library's `equals()`, and the methods which compare values by
   equality, such as `.locate()` and `.with()`, which are one implementation) and
@@ -385,6 +390,15 @@ function's body (see [recursion depth](#recursion-depth)).
   (64 levels of functions, say). Deeper than the 64 levels guaranteed may work
   or may not; past what the engine's call stack holds, the run ends as
   "Everything else", below, states.
+* **Definitions after statements.** In the AST, a definition which comes after a
+  statement begins a `Block` nested in the one before it, though nothing is
+  nested in the text (see [from text](./flan/ast/from-text.md)). So a body which
+  alternates between the two takes more of the call stack with each definition,
+  at a program's top level as in a function or a block. Definitions which come
+  before the statements are all in one `Block`: first each `const` and `let`,
+  and then the functions and classes. So generated code which would reach the
+  limit in the table can put its definitions first, in that order, or split the
+  body into several functions.
 * **Comparing values.** The comparison is recursive, since a value's parts are
   compared by their own methods: a comparison at the limit takes up to about a
   third of the engine's default call stack (records; arrays, about a fifth;
@@ -421,6 +435,7 @@ function's body (see [recursion depth](#recursion-depth)).
 | A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 730 levels |
 | A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 740 levels |
 | A Flan program: nested blocks, as in `{ => { => ... } }` | about 660 levels |
+| A Flan program: definitions after statements in one body, as in `const a = 1; f(a); const b = 2; f(b); ...` | about 600 definitions |
 | A Flan program: nested operators, as in `(1 + (1 + ...))` | about 630 levels |
 | A Flan program: nested `if`s, as in `if (true) { => if (true) { => ... } }` | about 510 levels |
 | A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 160 levels |
