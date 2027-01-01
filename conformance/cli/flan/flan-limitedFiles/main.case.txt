@@ -272,7 +272,6 @@ in/file.txt: EROFS
 new.txt: EROFS
 in: EROFS
 missing/new.txt: EROFS
-: EROFS
 in
 in
 inner
@@ -314,6 +313,19 @@ stderr:
 (program):1:1-60: Cannot open file: EINVAL.
 --
 exit 1
+
+#
+# An empty path leads to nothing, in each kind of file system.
+#
+
+$ flan emptyPath.flan
+[@any,["ENOENT","ENOENT","ENOENT",@none,"ENOENT","ENOENT"]]
+[@readOnly,["ENOENT","ENOENT","ENOENT",@none,"ENOENT","ENOENT"]]
+[@readOnlySubDirectory,["ENOENT","ENOENT","ENOENT",@none,"ENOENT","ENOENT"]]
+[@subDirectory,["ENOENT","ENOENT","ENOENT",@none,"ENOENT","ENOENT"]]
+[@subDirectoryReadOnly,["ENOENT","ENOENT","ENOENT",@none,"ENOENT","ENOENT"]]
+[@subDirectoryWithLinks,["ENOENT","ENOENT","ENOENT",@none,"ENOENT","ENOENT"]]
+--
 
 #
 # The two go together, in either order, and each only takes away.

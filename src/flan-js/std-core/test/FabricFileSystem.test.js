@@ -279,6 +279,27 @@ describe('FabricFileSystem', () => {
     }
   });
 
+  test('an empty path leads to nothing, without a call of the opener', () => {
+    const fs   = new FabricFileSystem(
+      new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
+        openSource: () => { throw new Error('Asked to open'); },
+        openOutput: () => { throw new Error('Asked to open'); },
+        kindOf:     () => { throw new Error('Asked about'); },
+        subDirectory: () => { throw new Error('Asked for'); }
+      });
+    const path = new FabricString('');
+
+    for (const files of [fs, fs._model_readOnly()]) {
+      expect(() => files._model_openRead(path))
+        .toThrow(new FlanRuntimeError('Cannot open file: ENOENT.'));
+      expect(() => files._model_openWrite(path))
+        .toThrow(new FlanRuntimeError('Cannot open file: ENOENT.'));
+      expect(files._model_stat(path)).toBeNull();
+      expect(() => files._model_subDirectory(path))
+        .toThrow(new FlanRuntimeError('Cannot get file status: ENOENT.'));
+    }
+  });
+
   test('a failure of the engine in the opener goes as it is', () => {
     const thrown = new RangeError('Maximum call stack size exceeded');
     const fs     = new FabricFileSystem(
@@ -541,7 +562,7 @@ describe('FabricFileSystem', () => {
       const expected    = new FlanRuntimeError('Cannot open file: EROFS.');
       const readOnly    = fs._model_readOnly();
 
-      for (const path of ['a.txt', 'b.txt', '.', '', 'x/y']) {
+      for (const path of ['a.txt', 'b.txt', '.', 'x/y']) {
         expect(() => readOnly._model_openWrite(new FabricString(path)))
           .toThrow(expected);
       }

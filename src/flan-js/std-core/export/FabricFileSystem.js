@@ -149,7 +149,7 @@ export class FabricFileSystem extends FabricObject {
    * @returns {FabricInputStream} The stream.
    * @throws {FlanRuntimeError} Thrown if the path is not a string, or if
    *   the file cannot be opened (``Cannot open file: <code>.``), as one whose
-   *   path has an unpaired surrogate or a NUL never can be.
+   *   path is empty, or has an unpaired surrogate or a NUL, never can be.
    */
   _model_openRead(path) {
     const name   = FabricFileSystem.#pathOf(
@@ -246,6 +246,11 @@ export class FabricFileSystem extends FabricObject {
    *   it never can for a path which has an unpaired surrogate or a NUL.
    */
   _model_stat(path) {
+    if ((path instanceof FabricString) && (path.text === '')) {
+      // The code for an empty path is one which means that nothing is there.
+      return null;
+    }
+
     const name = FabricFileSystem.#pathOf(
       'stat', path, FlanRuntimeError.cannotGetFileStatus);
     const kind = FabricFileSystem.#reaching(
@@ -320,6 +325,12 @@ export class FabricFileSystem extends FabricObject {
    */
   static #INVALID_PATH = 'EINVAL';
 
+  /**
+   * @type {string} The error code for an empty path: that of POSIX, in which
+   * such a path never leads to anything.
+   */
+  static #EMPTY_PATH = 'ENOENT';
+
   /** @type {string} The key of the option `append`. */
   static #KEY_APPEND = 'append';
 
@@ -378,7 +389,7 @@ export class FabricFileSystem extends FabricObject {
    * @returns {string} The path.
    * @throws {FlanRuntimeError} Thrown if it is not a string, or if no file can
    *   have it as a path: if it has an unpaired surrogate (the code `EILSEQ`),
-   *   or otherwise a NUL (`EINVAL`).
+   *   or otherwise a NUL (`EINVAL`), or if it is empty (`ENOENT`).
    */
   static #pathOf(methodName, path, failureOf) {
     BaseFabricValue.mustBeValue(path);
@@ -399,6 +410,8 @@ export class FabricFileSystem extends FabricObject {
       // An opener need not look at the path, as `ReadOnlyOpener` doesn't for a
       // file to write.
       throw failureOf(FabricFileSystem.#INVALID_PATH);
+    } else if (result === '') {
+      throw failureOf(FabricFileSystem.#EMPTY_PATH);
     }
 
     return result;

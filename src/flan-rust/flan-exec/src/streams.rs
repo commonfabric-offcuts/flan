@@ -1737,12 +1737,13 @@ impl fmt::Debug for FileSystemHandle {
 }
 
 /// Gets the error code for a path which no file can have: `EILSEQ` for one with an
-/// unpaired surrogate, and `EINVAL` for any other with a NUL in it. It is `None` for
-/// any other path.
+/// unpaired surrogate, `EINVAL` for any other with a NUL in it, and `ENOENT` for an
+/// empty one, as POSIX has it. It is `None` for any other path.
 fn code_of_bad_path(path: &FlanString) -> Option<&'static str> {
     match path.to_utf8() {
         None => Some("EILSEQ"),
         Some(text) if text.contains('\0') => Some("EINVAL"),
+        Some(text) if text.is_empty() => Some("ENOENT"),
         Some(_) => None,
     }
 }
@@ -1842,7 +1843,8 @@ impl FileSystemHandle {
 
     /// Checks that `path` is one which a file can have, before any host call.
     /// Otherwise, the failure is `FileOpenFailed`, whose reason is `EILSEQ` for a
-    /// path with an unpaired surrogate, and `EINVAL` for any other with a NUL in it.
+    /// path with an unpaired surrogate, `EINVAL` for any other with a NUL in it, and
+    /// `ENOENT` for an empty one.
     pub fn check_path(path: &FlanString) -> Result<(), RuntimeError> {
         match code_of_bad_path(path) {
             Some(code) => Err(problem_err(Problem::FileOpenFailed {
@@ -1907,6 +1909,10 @@ impl FileSystemHandle {
     /// nothing. The failure is `FileStatFailed`. The host is not asked about a path
     /// which no file can have (see [`Self::check_path_to_stat`]).
     pub fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, RuntimeError> {
+        // The code for an empty path is one which means that nothing is there.
+        if path.is_empty() {
+            return Ok(None);
+        }
         Self::check_path_to_stat(path)?;
         self.opener.kind_of(path).map_err(stat_failure)
     }

@@ -8,7 +8,7 @@ stdout.printStr(
   `${dataFormats.string.readToEnd(files.openRead("in/file.txt"))}\n`)
 stdout.printStr(`${files.stat("in")}\n`)
 
-["in/file.txt", "new.txt", "in", "missing/new.txt", ""].forEach(fn (-, path) {
+["in/file.txt", "new.txt", "in", "missing/new.txt"].forEach(fn (-, path) {
   try {
     files.openWrite(path, append: true)
   } catch (e) {
