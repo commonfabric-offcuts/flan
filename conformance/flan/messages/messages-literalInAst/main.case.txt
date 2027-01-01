@@ -1,0 +1,73 @@
+#
+# A `Call` whose `message` is a `Literal`, in an AST given as data. The text of a
+# program makes none. The checks made before the program runs take it as they do
+# any expression whose value isn't known then (see "ASTs from data" in the
+# manual): they don't look at the method which the message names. What the
+# running program does goes by the message.
+#
+
+#
+# A `break` with a value, out of a block and out of a `while` whose values are not
+# used. With a `Message` node, each is an error.
+#
+
+$ flan unusedValue.fval1
+done
+--
+
+$ flan unusedInWhile.fval1
+done
+--
+
+#
+# The value of such a `break`, as the program runs. What follows it in the block
+# is not unreachable, as far as the checks can tell.
+#
+
+$ flan usedValue.fval1
+1
+--
+
+#
+# In a constructor, a `break` out of a block around the class. What follows may
+# be run after it, as far as the checks can tell, so that an assignment there may
+# be a second one; and the branch which it ends leaves the variable unassigned.
+#
+
+$ flan assignedTwice.fval1
+--
+stderr:
+assignedTwice.fval1: At `body.statements[0].funcs[0].instanceConstructor.expr.result.statements[1]`: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan notOnEveryPath.fval1
+--
+stderr:
+notOnEveryPath.fval1: At `body.statements[0].funcs[0].instanceConstructor`: Instance variable `x` is not assigned on every path through the constructor.
+--
+exit 1
+
+#
+# A call of a method of `class` in static code, which the message shows without
+# the method's name.
+#
+
+$ flan classInStatic.fval1
+--
+stderr:
+classInStatic.fval1: At `body.funcs[0].staticConstructor.expr.statements[0].expr`: Cannot use `class(*...)` in the class's static code.
+--
+exit 1
+
+#
+# The `return` of a function whose result guard is `void` may only be a `break`
+# with no arguments which is a `Message` node.
+#
+
+$ flan voidReturn.fval1
+--
+stderr:
+voidReturn.fval1: At `body.funcs[0].expr.result.statements[0]`: Cannot return a value from this function.
+--
+exit 1

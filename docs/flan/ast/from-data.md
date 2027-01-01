@@ -101,6 +101,17 @@ other means. Before it is evaluated, the value is checked against the
   last, after the rules of
   classes.
 
+Some of these rules depend on the method which a `Call` calls: on whether it is
+a `break`, say. That is known only where the `Call`'s `message` is a
+[`Message`](./MessageAst.md) node, or is a call of `.message()` with a `Literal`
+for the name (see [calls whose message is made at run
+time](./CallAst.md#calls-whose-message-is-made-at-run-time)). Any other
+expression is one whose value is not known before the program runs, and so is a
+`Literal`, even one whose value is a `message`: the rules do not look into it.
+So with the `message` `Literal { value: #.break(1) }`, a `Call` on a breaker's
+`VarRef` is not taken to give a value, nor to end the block which it is in. It
+does both as the program runs. No text is parsed to such a `Call`.
+
 The nodes are checked depth first, each node's fields in the order its type's
 page lists them, and the first problem is a
 [Flan AST error](../errors.md#flan-ast-errors), whose message says where in

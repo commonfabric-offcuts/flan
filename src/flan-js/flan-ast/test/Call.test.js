@@ -122,6 +122,14 @@ describe('Call', () => {
     expect(call.args).not.toBe(args);
   });
 
+  test('has no name or arguments where its message is a literal', () => {
+    const call = new Call(VarRef.of('k'), Literal.of(evaluate('#.break(1)')));
+
+    expect(call.name).toBeNull();
+    expect(call.args).toBeNull();
+    expect(call.staticMessage).toBeNull();
+  });
+
   test('throws an argument error for a non-expression among its arguments', () => {
     const def = VarDef.of('s', FlanParser.parseExpression('a'));
 

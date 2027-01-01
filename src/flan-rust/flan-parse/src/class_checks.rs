@@ -117,13 +117,13 @@ fn static_ref_text(target: &CoreExpr, name: &FlanStringAtom) -> String {
     format!("{shown}.{}", name_text_of_atom(name))
 }
 
+/// The name of the method which a call calls, given its message, if the program fixes it
+/// (`Call.name`): that of a `Message` node, or a literal one from which a message is made as the
+/// program runs. A message which is a literal isn't looked into: it's an expression like any other,
+/// whose value isn't known before the program runs.
 pub(crate) fn call_method_name_of(message: &CoreExpr) -> Option<&FlanStringAtom> {
     match message {
         CoreExpr::Message(m) => Some(&m.name),
-        CoreExpr::Literal(lit) => match &lit.value {
-            Value::Message(m) => Some(m.name()),
-            _ => None,
-        },
         CoreExpr::Call(c)
             if matches!(c.target.as_ref(), CoreExpr::Intrinsics)
                 && matches!(

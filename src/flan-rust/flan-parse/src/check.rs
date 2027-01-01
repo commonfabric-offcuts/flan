@@ -1013,14 +1013,11 @@ fn format_ignored_break(breaker_name: &FlanStringAtom) -> String {
 }
 
 /// Checks whether a call's message is a `break` call that passes a value
-/// (matching JS `IgnoredResults.#breakIn`).
+/// (matching JS `IgnoredResults.#breakIn`). As in `call_method_name_of()`, a message which is a
+/// literal isn't looked into.
 fn is_break_call_with_value(message: &CoreExpr) -> bool {
     match message {
         CoreExpr::Message(m) => m.name.as_ascii() == Some("break") && !m.args.is_empty(),
-        CoreExpr::Literal(lit) => match &lit.value {
-            Value::Message(m) => m.name().as_ascii() == Some("break") && !m.args().is_empty(),
-            _ => false,
-        },
         CoreExpr::Call(c)
             if matches!(c.target.as_ref(), CoreExpr::Intrinsics)
                 && matches!(
