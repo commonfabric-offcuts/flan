@@ -195,6 +195,11 @@ export final class OutputStream extends Object {
   The evaluating context closes any which a file system opened and which is
   still open when the program ends.
 
+  If the host can't close it, that is the error
+  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), but the stream
+  counts as closed all the same. What was written to it before may then be lost,
+  since some hosts tell of a failed write only as the file is closed.
+
   ```console
   $ flan --eval 'stdout.close(); stdout.printStr("Hello!\n")'
   (program):1:17-43: Cannot write to `stdout`: it is closed.

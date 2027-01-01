@@ -349,9 +349,9 @@ piece.
 
 #### A write which fails
 
-* It is the error `IoFailed`, whose `operation` is `@write`, with the name of the
-  output (an `objectName`, `@stdout` or `@stderr`) or its `path`, and the host's
-  error code.
+* It is the error `IoFailed`, whose `operation` is `@write`, with the name of
+  the output (an `objectName`, `@stdout` or `@stderr`) or its `path`, and the
+  host's error code.
 * It arises at the call which found it. That may be a later one than wrote the
   text: a read, or a write to another output, whose writing out of what was held
   fails. That read or write is then not done. A program can catch the error, and

@@ -19,8 +19,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use flan::exec::{
-    ByteSource, FileKind, FileOpenError, FileOpener, IoTarget, StreamReadError, StreamWriteError,
-    StreamWriter, io_error_to_stream_error, io_failure_message,
+    ByteSource, CloseError, FileKind, FileOpenError, FileOpener, IoTarget, StreamReadError,
+    StreamWriteError, StreamWriter, io_error_to_stream_error, io_failure_message,
 };
 use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
 use flan::util::FlanString;
@@ -937,12 +937,13 @@ impl StreamWriter for GrantStreamWriter {
         }
     }
 
-    fn close(&mut self) {
+    fn close(&mut self) -> Result<(), CloseError> {
         if self.fd == 1 {
             self.streams.close_stdout();
         } else if self.fd == 2 {
             self.streams.close_stderr();
         }
+        Ok(())
     }
 
     fn default_print_style(
@@ -1071,6 +1072,39 @@ fn write_all_file_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> 
         return Err(StreamWriteError::from_io(&err));
     }
     Ok(())
+}
+
+/// Closes a file. Dropping it would too, but without telling whether that failed.
+///
+/// Whether or not it fails, the descriptor isn't to be closed again, since its number may be
+/// another file's from then on.
+pub fn close_file(file: File) -> Result<(), CloseError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::io::IntoRawFd;
+        // SAFETY: `into_raw_fd()` gives up the descriptor, so nothing else closes it.
+        if unsafe { libc::close(file.into_raw_fd()) } == 0 {
+            return Ok(());
+        }
+        result_of_close(&io::Error::last_os_error())
+    }
+    #[cfg(not(unix))]
+    {
+        // WASI's interface for files has no result for a close.
+        drop(file);
+        Ok(())
+    }
+}
+
+/// Gets the result of a close for which the host gave an error. One which was interrupted,
+/// or which goes on without us, is done as far as we're concerned, and isn't a failure. The
+/// JS implementation's host has it so too.
+#[cfg(unix)]
+fn result_of_close(error: &io::Error) -> Result<(), CloseError> {
+    match error.raw_os_error() {
+        Some(libc::EINTR | libc::EINPROGRESS) => Ok(()),
+        _ => Err(CloseError::from_io(error)),
+    }
 }
 
 /// Opened host output file together with its terminal facts (`is_terminal`,
@@ -1238,8 +1272,8 @@ impl ByteSource for OsFileReader {
         }
     }
 
-    fn close(&mut self) {
-        self.file = None;
+    fn close(&mut self) -> Result<(), CloseError> {
+        self.file.take().map_or(Ok(()), close_file)
     }
 }
 
@@ -1273,8 +1307,8 @@ impl StreamWriter for OsFileWriter {
         Ok(())
     }
 
-    fn close(&mut self) {
-        self.file = None;
+    fn close(&mut self) -> Result<(), CloseError> {
+        self.file.take().map_or(Ok(()), close_file)
     }
 }
 
@@ -1287,7 +1321,7 @@ mod tests {
 
     use super::{
         OsFileOpener, READER_GONE_STATUS, RawFdIo, RunStatus, StandardStreams, WRITE_FAILED_STATUS,
-        target_of_fd,
+        result_of_close, target_of_fd,
     };
 
     #[derive(Clone, Default)]
@@ -1547,7 +1581,10 @@ mod tests {
         let streams4 = StandardStreams::with_io(Box::new(MockIo(state4.clone())), true, None)
             .with_batch_partial(true, true, true);
         streams4.stdout_grant().write_text(b"a").unwrap();
-        streams4.stderr_grant().close();
+        streams4
+            .stderr_grant()
+            .close()
+            .expect("it isn't the host's to close");
         assert_eq!(streams4.write_stderr_line_of_its_own("err"), Ok(()));
         assert_eq!(streams4.finish_run(RunStatus::Exit(1)), 1);
         assert_eq!(state4.lock().unwrap().stdout, b"a");
@@ -1600,5 +1637,15 @@ mod tests {
             state.lock().unwrap().stderr.is_empty(),
             "waiting stderr bytes must not be written when stderr is closed"
         );
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_close_which_is_interrupted_or_goes_on_without_us_is_no_failure() {
+        let result_of = |number| result_of_close(&std::io::Error::from_raw_os_error(number));
+        assert_eq!(result_of(libc::EINTR), Ok(()));
+        assert_eq!(result_of(libc::EINPROGRESS), Ok(()));
+        let code = result_of(libc::EIO).expect_err("it's a failure").code;
+        assert_eq!(code.as_deref(), Some("EIO"));
     }
 }

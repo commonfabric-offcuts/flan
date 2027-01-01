@@ -4,6 +4,13 @@ messageOf(#core.problem.IndexNotInt@1 { className: "Symbol" })
 messageOf(#core.problem.IndexNotInt@1 { className: @Symbol, extra: 1 })
 messageOf(#core.problem.IoFailed@1 { code: @"", operation: @read })
 messageOf(#core.problem.IoFailed@1 { code: @EIO, operation: @nope })
+messageOf(#core.problem.IoFailed@1 {
+  code: @EIO,
+  operation: @close,
+  path: "out.txt"
+})
+messageOf(#core.problem.IoFailed@1 { code: @EIO, operation: @close })
+messageOf(#core.problem.IoFailed@1 { objectName: @stdin, operation: @close })
 messageOf(#core.problem.PartWrongClass@1 {
   part: "",
   expected: [@Boolean],

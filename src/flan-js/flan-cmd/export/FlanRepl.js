@@ -261,12 +261,15 @@ export class FlanRepl {
     this.#session = null;
     vat.finish();
 
-    if (fileSystem instanceof FabricFileSystem) {
-      fileSystem.closeAll();
-    }
+    const failures = [
+      ...((fileSystem instanceof FabricFileSystem)
+        ? fileSystem.closeAll()
+        : []),
+      ...((vats instanceof FabricVats) ? vats.endAll() : [])
+    ];
 
-    if (vats instanceof FabricVats) {
-      vats.endAll();
+    if (failures.length !== 0) {
+      throw failures[0];
     }
   }
 

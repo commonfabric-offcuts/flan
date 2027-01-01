@@ -167,7 +167,8 @@ export class VatMaker {
 
       return handle;
     } finally {
-      // One is still open only if the engine failed as it was read.
+      // One is still open only if it couldn't be read, and then that is the
+      // failure there is to report.
       files.closeAll();
     }
   }

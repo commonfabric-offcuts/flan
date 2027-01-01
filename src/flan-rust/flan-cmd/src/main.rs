@@ -46,7 +46,7 @@ use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
 use flan_host::run::run_cli;
 use flan_host::streams::{
     PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
-    WRITE_FAILED_STATUS,
+    WRITE_FAILED_STATUS, close_file,
 };
 use flan_host::terminal;
 
@@ -118,6 +118,13 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
         })?;
         let text =
             decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {}", e.into_line(path)))?;
+        close_file(file).map_err(|e| {
+            format!(
+                "--tty: {}: {}",
+                flan::util::visible_of(path),
+                io_failure_message("close", e.code, None)
+            )
+        })?;
         let parsed = parse_value(&text, Some(&path.into())).map_err(|e| format!("--tty: {e}"))?;
         return TtyOptions::from_value(&parsed)
             .map_err(|why| format!("--tty: {}: {why}", flan::util::visible_of(path)));
@@ -344,6 +351,14 @@ fn read_bounded_utf8_limit<R: Read>(
     decode_source_utf8(bytes, path)
 }
 
+/// Reads the text of an open file, and closes it. If it can't be closed, that's the failure,
+/// unless something else was wrong before.
+fn read_whole_file(file: File, path: &str) -> Result<String, ReadError> {
+    let text = read_bounded_utf8_limit(&file, path, MAX_STRING_LENGTH)?;
+    close_file(file).map_err(|e| ReadError::Failed(io_failure_message("close", e.code, None)))?;
+    Ok(text)
+}
+
 fn read_program_file(path: &str) -> Result<(String, String), String> {
     if path == "-" {
         let text = read_bounded_utf8_limit(RawStdin, SOURCE_STDIN, MAX_STRING_LENGTH)
@@ -358,8 +373,7 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
                 io_failure_message("open", errno_code_of(&e), None)
             )
         })?;
-        let text = read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)
-            .map_err(|e| e.into_line(path))?;
+        let text = read_whole_file(file, path).map_err(|e| e.into_line(path))?;
         Ok((text, path.to_string()))
     }
 }

@@ -72,8 +72,13 @@ export class FviHost {
    * the result file.
    */
   finish() {
-    this.#system?.end();
+    const [failure] = this.#system?.end() ?? [];
+
     this.#output.finish();
+
+    if (failure !== undefined) {
+      throw failure;
+    }
   }
 
   /**

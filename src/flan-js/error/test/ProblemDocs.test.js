@@ -45,7 +45,11 @@ describe('ProblemDocs', () => {
       'Cannot write to `<path>`: <code>.',
       'Cannot write to `<objectName>`: <code>.', 'Cannot write: <code>.',
       'Cannot write to `<path>`.', 'Cannot write to `<objectName>`.',
-      'Cannot write.'
+      'Cannot write.',
+      'Cannot close `<path>`: <code>.',
+      'Cannot close `<objectName>`: <code>.', 'Cannot close: <code>.',
+      'Cannot close `<path>`.', 'Cannot close `<objectName>`.',
+      'Cannot close.'
     ]);
   });
 

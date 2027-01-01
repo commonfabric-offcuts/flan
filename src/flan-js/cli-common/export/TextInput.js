@@ -35,40 +35,69 @@ export class TextInput {
    * @throws {FlanSyntaxError} Thrown if the input is not well-formed UTF-8.
    * @throws {FlanRuntimeError} Thrown if the text is longer than a string
    *   can be (`StringUtil.MAX_LENGTH`), as soon as that much of it has been
-   *   read, or if a read fails.
+   *   read, or if a read fails, or the closing does.
    */
   static readText(input, name) {
+    let result;
+
+    try {
+      result = TextInput.#readOpenText(input, name);
+    } catch (e) {
+      try {
+        input.close();
+      } catch {
+        // What was wrong first is what there is to report.
+      }
+
+      throw e;
+    }
+
+    try {
+      input.close();
+    } catch (e) {
+      throw FlanRuntimeError.ioFailureOf('close', e);
+    }
+
+    return result;
+  }
+
+  /**
+   * Reads an open input to its end, for {@link #readText}, which closes it.
+   *
+   * @param {{ read: Function }} input The open input.
+   * @param {string} name How the input is named in error messages.
+   * @returns {string} The text.
+   * @throws {FlanSyntaxError} Thrown if the input is not well-formed UTF-8.
+   * @throws {FlanRuntimeError} Thrown if the text is too long, or a read fails.
+   */
+  static #readOpenText(input, name) {
     const decoder = new Utf8Decoder();
     const buffer  = new Uint8Array(TextInput.#READ_CHUNK_SIZE);
     const pieces  = [];
     let   length  = 0;
 
-    try {
-      for (;;) {
-        const count = TextInput.#readSome(input, buffer);
-        const text  = (count === 0)
-          ? decoder.finish()
-          : decoder.decode(buffer.subarray(0, count));
+    for (;;) {
+      const count = TextInput.#readSome(input, buffer);
+      const text  = (count === 0)
+        ? decoder.finish()
+        : decoder.decode(buffer.subarray(0, count));
 
-        if (decoder.problemOffset !== null) {
-          throw TextInput.#invalidUtf8(
-            decoder.problemOffset, [...pieces, text], name);
-        } else if (text !== '') {
-          length += text.length;
+      if (decoder.problemOffset !== null) {
+        throw TextInput.#invalidUtf8(
+          decoder.problemOffset, [...pieces, text], name);
+      } else if (text !== '') {
+        length += text.length;
 
-          if (length > StringUtil.MAX_LENGTH) {
-            throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
-          }
-
-          pieces.push(text);
+        if (length > StringUtil.MAX_LENGTH) {
+          throw FlanRuntimeError.textTooLong(StringUtil.MAX_LENGTH);
         }
 
-        if (count === 0) {
-          break;
-        }
+        pieces.push(text);
       }
-    } finally {
-      input.close();
+
+      if (count === 0) {
+        break;
+      }
     }
 
     return (pieces.length === 1) ? pieces[0] : pieces.join('');

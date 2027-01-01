@@ -59,7 +59,8 @@ export class Fvi {
    *   the start of a `Uint8Array` and returning how many bytes it read (`0` at
    *   the end), or throws an `Error` whose message says why it could not be
    *   opened, and whose `code`, if it has one, is the host's error code, such
-   *   as `ENOENT`; `kindOf(path)`, which opens nothing, and gives what is at
+   *   as `ENOENT` (`close()` may throw such an `Error` too, and is called just
+   *   once even so); `kindOf(path)`, which opens nothing, and gives what is at
    *   the path, `'file'`, `'directory'`, or `'other'` for anything else, or
    *   `null` for nothing, or throws as `openSource()` does if it can't be told;
    *   `subDirectory(path, followLinks)`, which gives an object with these four

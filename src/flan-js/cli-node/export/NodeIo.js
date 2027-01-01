@@ -368,7 +368,7 @@ export class NodeIo {
       },
       close: () => {
         if (fd !== 0) {
-          fs.closeSync(fd);
+          NodeIo.#close(fd);
         }
       }
     };
@@ -386,7 +386,7 @@ export class NodeIo {
     return {
       write:      (text) => this.write(fd, text),
       writeBytes: (bytes) => this.writeBytes(fd, bytes),
-      close:      () => fs.closeSync(fd),
+      close:      () => NodeIo.#close(fd),
       isTTY:      stream !== null,
       columns:    stream?.columns ?? null
     };
@@ -446,6 +446,22 @@ export class NodeIo {
    * finds without asking the host.
    */
   static #INVALID_ARG_CODE = 'ERR_INVALID_ARG_VALUE';
+
+  /**
+   * Closes an open descriptor. Whether or not that fails, the descriptor isn't
+   * to be closed again, since its number may be another file's from then on.
+   *
+   * @param {number} fd The descriptor.
+   * @throws {Error} Thrown if the host fails. Its `code` is the host's error
+   *   code.
+   */
+  static #close(fd) {
+    try {
+      fs.closeSync(fd);
+    } catch (e) {
+      throw HostErrorCode.named(e);
+    }
+  }
 
   /**
    * Gives the error to report for a path which could not be used: the tools'

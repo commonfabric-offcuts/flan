@@ -127,15 +127,15 @@ one
   code for a path with an unpaired surrogate is always `EILSEQ`, for any other
   with a NUL in it, `EINVAL`, and for an empty path, `ENOENT`, as POSIX has it.
   (So [`.stat()`](#stat) of an empty path gives `void`.) The error is
-  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), with the path as the
-  method was given it. Its `operation` is `@open` for a file which cannot be
+  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), with the path as
+  the method was given it. Its `operation` is `@open` for a file which cannot be
   opened, and `@stat` for `.stat()` and `.subDirectory()`.
 * **The stream.** Each one opened is a new object, which takes the next `iota`
   sequence number of its
   [vat](../../../../../docs/flan/vats.md), and whose `iota` has
   the path as its name, which messages name the stream by. The program closes it
-  with its `.close()`, and the evaluating context closes any which is still open
-  when the program ends.
+  with its `.close()`, which raises an error if the host can't close it, and the
+  evaluating context closes any which is still open when the program ends.
 * **It is never a terminal.** Its `.isTerminal` is `false`, and the `.columns`
   of one opened to write is `void`. So what is printed to it is styled or laid
   out only as the program's keyword arguments specify.
