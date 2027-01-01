@@ -185,3 +185,19 @@ stderr:
 (stdin): Cannot write a pickle tagged `Unavailable@1` as FVJ1: Unknown unavailable reason: `a\e\u{9b,2028,feff}\t\u{d800}`.
 --
 exit 1
+
+#
+# A payload which the tag takes, with a string which FVJ1 has no form for: the
+# error is that of the string.
+#
+
+refusal-17.fval:
+#KeyPair@1 { algorithm: "\u{d83d, de00}", publicKey: #0x [01], privateKey: #0x [02] }
+--
+
+$ fvi --write-format=fvj1 < refusal-17.fval
+--
+stderr:
+(stdin): Cannot write a string with a split surrogate pair as FVJ1.
+--
+exit 1

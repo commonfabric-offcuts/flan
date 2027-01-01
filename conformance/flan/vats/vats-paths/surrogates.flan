@@ -1,0 +1,17 @@
+import { messageOf } from core:errors
+
+// Prints what is wrong with the path, as the error's problem has it.
+fn attempt(path) {
+  try {
+    vats.make(path, fileSystem: fileSystem)
+  } catch (e) {
+    const isSame = (e.problem.payload[@path] == path)
+    stdout.printStr(`${messageOf(e)}\n  ${isSame} ${e.cause.problem}\n`)
+  }
+}
+
+attempt("\u{d800}")
+attempt("\u{d83d, de00}")
+attempt("gen\u{d83d, de00}/project.flan")
+// It has a character between the two surrogates, so they aren't a split pair.
+attempt("\u{d83d, ffff, de00}")
