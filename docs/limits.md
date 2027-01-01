@@ -523,9 +523,9 @@ carry its state from one time round to the next.
   format](../src/flan-system/skeletons/core/dataFormats.flan)'s `write` is held
   the same way, whole, until it is written, unless the call's option
   `incrementalWrites` is `true`. With `--incremental-writes=on`, the text is
-  written as it is made, in batches of about 64 Ki characters, and is never held
-  whole: reading and writing back the same value then takes about twice its text
-  less than with `off`.
+  written as it is made, in batches of 65,536 bytes, and is never held whole:
+  reading and writing back the same value then takes about twice its text less
+  than with `off`.
 * **A single long token.** A string literal, a run of hex or base64 digits in a
   `blob` or `hash` value or an FVJ1 state, or an `int` literal is read in
   time and memory in proportion to its length: the heap grows by at most a few

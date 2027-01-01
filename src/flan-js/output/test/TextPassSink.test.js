@@ -45,9 +45,9 @@ describe('TextPassSink', () => {
   test('checks its arguments', () => {
     expect(() => new TextPassSink(() => null, null))
       .toThrow(FlanArgError);
-    expect(() => new TextPassSink(() => null, { batchLength: 0 }))
+    expect(() => new TextPassSink(() => null, { batchLength: 3 }))
       .toThrow(FlanArgError);
-    expect(() => new TextPassSink(() => null, { batchLength: 1.5 }))
+    expect(() => new TextPassSink(() => null, { batchLength: 4.5 }))
       .toThrow(FlanArgError);
     expect(() => new TextPassSink(() => null, { florp: 1 }))
       .toThrow(FlanArgError);
@@ -67,43 +67,30 @@ describe('TextPassSink', () => {
     expect(writes.length).toBe(1);
   });
 
-  test('passes on nothing until a batch is full, or until it ends or is flushed', () => {
+  test('passes on a batch once there is enough text for it, and the rest when it is flushed or ends', () => {
     const { out, writes } = logged({ batchLength: 10 });
 
     out.emit(SpanKind.INT, '1234');
-    out.emit(SpanKind.INT, '5678');
+    out.emit(SpanKind.INT, '56789');
     expect(writes).toStrictEqual([]);
 
-    // This piece would make the batch longer than 10: the batch goes on,
-    // and the piece starts the next.
-    out.emit(SpanKind.INT, '9ab');
-    expect(writes).toStrictEqual(['12345678']);
+    // This piece is in both the batch which it fills and the next.
+    out.emit(SpanKind.INT, 'abc');
+    expect(writes).toStrictEqual(['123456789a']);
 
     out.newline('  ');
-    expect(writes).toStrictEqual(['12345678']);
+    expect(writes).toStrictEqual(['123456789a']);
 
     out.flush();
-    expect(writes).toStrictEqual(['12345678', '9ab\n  ']);
+    expect(writes).toStrictEqual(['123456789a', 'bc\n  ']);
 
     // Nothing is held, so a flush or the end passes on nothing more.
     out.flush();
     out.end();
-    expect(writes).toStrictEqual(['12345678', '9ab\n  ']);
+    expect(writes).toStrictEqual(['123456789a', 'bc\n  ']);
   });
 
-  test('passes on a piece as long as a batch by itself, after the batch before it', () => {
-    const { out, writes } = logged({ batchLength: 4 });
-
-    out.emit(SpanKind.INT, 'ab');
-    out.emit(SpanKind.STRING, '"long"');
-    out.emit(SpanKind.INT, 'cd');
-    out.emit(SpanKind.INT, 'efgh');
-    out.end();
-
-    expect(writes).toStrictEqual(['ab', '"long"', 'cd', 'efgh']);
-  });
-
-  test('passes on batches no longer than the batch length, of the whole text in order', () => {
+  test('passes on batches of the batch length, of the whole text in order', () => {
     const { out, writes } = logged({ batchLength: 7 });
     const whole           = new TextSink();
 
@@ -111,15 +98,9 @@ describe('TextPassSink', () => {
     writeSample(whole);
     out.end();
 
-    // The pieces longer than a batch go on by themselves: the string, and
-    // the laid-out lines, which are one slice.
-    const lines = new TextSink();
-
-    lines.emitLines(SpanKind.BLOB, '0123456789abcdef'.repeat(9), 64, 8, '    ');
-
     expect(writes.join('')).toBe(whole.text);
-    expect(writes.filter((w) => w.length > 7))
-      .toStrictEqual(['"some text"', lines.text]);
+    expect(writes.every((w) => w.length <= 7)).toBe(true);
+    expect(writes.slice(0, -1).every((w) => w.length === 7)).toBe(true);
   });
 
   test('lays out a long text in lines 1,024 lines at a time', () => {
@@ -132,9 +113,9 @@ describe('TextPassSink', () => {
     out.end();
 
     expect(writes.join('')).toBe(whole.text);
-    // Each run of 1,024 lines is a piece of its own, longer than a batch.
     expect(writes.length).toBeGreaterThan(5);
-    expect(writes.every((w) => w.length < 100_000)).toBe(true);
+    expect(writes.every((w) => w.length <= TextPassSink.BATCH_LENGTH))
+      .toBe(true);
   });
 
   test('passes on text longer than a string can be, in batches no longer than that', () => {

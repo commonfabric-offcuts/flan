@@ -327,6 +327,42 @@ describe('Utf8.lengthOf()', () => {
   });
 });
 
+describe('Utf8.prefixLengthOf()', () => {
+  test.each`
+    label           | char
+    ${'one-byte'}   | ${'a'}
+    ${'two-byte'}   | ${'é'}
+    ${'three-byte'} | ${'\u{6f22}'}
+    ${'four-byte'}  | ${'\u{1f600}'}
+    ${'mixed'}      | ${'a\u{1f600}é\u{6f22}\u{1f601}'}
+  `('finds the most of $label text which fits', ({ char }) => {
+    const text  = char.repeat(30);
+    const total = referenceEncode(text).length;
+
+    for (let max = 0; max <= total + 2; max++) {
+      let want  = 0;
+      let count = 0;
+
+      for (const c of text) {
+        count += referenceEncode(c).length;
+
+        if (count > max) {
+          break;
+        }
+
+        want += c.length;
+      }
+
+      expect(Utf8.prefixLengthOf(text, max)).toBe(want);
+    }
+  });
+
+  test('takes text which ends with half of a pair, past what fits', () => {
+    expect(Utf8.prefixLengthOf('abc\ud83d', 4)).toBe(3);
+    expect(Utf8.prefixLengthOf('\u{1f600}ab\ud83d', 5)).toBe(3);
+  });
+});
+
 describe('Utf8.encodeInto()', () => {
   test('writes what `encode()` does, within the given range only', () => {
     for (const text of ENCODER_TEXTS) {

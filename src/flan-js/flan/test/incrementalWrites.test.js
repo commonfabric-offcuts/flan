@@ -327,7 +327,7 @@ describe('random values, written whole and as they are made', () => {
     const random   = randomFrom(seed);
     const width    = 50 + Math.floor(random() * 151);
     const palette  = PALETTES[seed % PALETTES.length];
-    const batch    = 1 + Math.floor(random() * 300);
+    const batch    = 4 + Math.floor(random() * 300);
     const values   = [false, true].map((jsonOnly) =>
       Fval1Parser.parseOne(new TextMaker(random, jsonOnly).value(5)));
 
