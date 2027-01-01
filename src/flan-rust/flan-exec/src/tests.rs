@@ -3506,6 +3506,18 @@ fn json_write_checks_array_elements_and_holes_in_index_order() {
         "[1.5,"
     );
 
+    // Indented, the break and the indentation before the hole are written too, whether the
+    // array is data or not.
+    for array in ["[1.5, hole]", "[1.5, hole, Int]"] {
+        out.0.lock().unwrap().clear();
+        let src = format!("dataFormats.json.write(stdout, {array}, incrementalWrites: true)");
+        s.eval(&src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+            "[\n  1.5,\n  "
+        );
+    }
+
     // Runtime array `[Int, hole]` also checks index 0 before the hole.
     let src3 = "dataFormats.json.write(stdout, [Int, hole])";
     let err3 = s.eval(src3, Some("program"), ParseMode::Eval).unwrap_err();

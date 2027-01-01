@@ -207,7 +207,19 @@ pub(super) fn write_json_value(
                             ));
                         }
                         if has_hole {
+                            // The error is found where an element would be, so what
+                            // comes before an element is written first.
                             stack.push(JsonWriteTask::Hole);
+                            if indented {
+                                stack.push(JsonWriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                                stack.push(JsonWriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
                         }
                         for i in (0..prefix_len).rev() {
                             let elem = arr.get(i).expect("dense prefix array element");
@@ -274,7 +286,19 @@ pub(super) fn write_json_value(
                             ));
                         }
                         if has_hole {
+                            // The error is found where an element would be, so what
+                            // comes before an element is written first.
                             stack.push(JsonWriteTask::Hole);
+                            if indented {
+                                stack.push(JsonWriteTask::Emit(
+                                    SpanKind::Indent,
+                                    Cow::Owned(child_indent.clone()),
+                                ));
+                                stack.push(JsonWriteTask::Emit(
+                                    SpanKind::Whitespace,
+                                    Cow::Borrowed("\n"),
+                                ));
+                            }
                         }
                         for (i, elem) in elements.into_iter().enumerate().rev() {
                             if i + 1 < len {
