@@ -25,7 +25,7 @@ show("jsonc:prefixed,indented")
 show("debug:indent=4")
 show("compact,prefixed")
 show("indent=16")
-show("json:indent=007")
+show("json:indent=7")
 
 // No such format, which for variants alone is the variant.
 show("")
@@ -50,6 +50,11 @@ show("indent=0")
 show("indent=17")
 show("indent=0x4")
 show("indent=-1")
+
+// An `indent` with a leading zero.
+show("indent=02")
+show("json:indent=002")
+show("indent=00")
 show("indent=0004")
 
 // Variants which do not go together, or with the format.
