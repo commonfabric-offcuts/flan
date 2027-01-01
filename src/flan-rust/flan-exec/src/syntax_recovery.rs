@@ -217,10 +217,18 @@ mod tests {
     #[test]
     fn goes_on_past_an_error_which_is_not_to_be_reported() {
         assert!(later_of("a(1 1)\n\na(1)").0.is_empty());
-        assert!(later_of("a(1 1)\n1 1").0.is_empty());
+        assert!(later_of("a(1 1)\nreturn 1").0.is_empty());
         assert_eq!(
-            later_of("a(1 1)\n1 1\n\na(1)\n\na(1)\n\na(2 2)").0,
+            later_of("a(1 1)\nreturn 1\n\na(1)\n\na(1)\n\na(2 2)").0,
             ["p:8:5: Unexpected token `2`; expected `,` or `)`."]
         );
+    }
+
+    #[test]
+    fn parses_a_bounded_number_of_times_for_a_long_run() {
+        let (errors, texts) = later_of(&"a b\n".repeat(200));
+        assert_eq!((errors.len(), texts.len()), (9, 9));
+        let (errors, texts) = later_of(&format!("a b\n{}", "return 1\n".repeat(200)));
+        assert_eq!((errors.len(), texts.len()), (0, 10));
     }
 }

@@ -18,6 +18,12 @@ How many errors of a text are reported, at most.
 const MAX_ERRORS = 10
 
 ---
+How many errors of a text there are, at most, which are not reported. There is
+another parse of the text after each.
+---
+const MAX_UNREPORTED = 10
+
+---
 The characters which matter here: brackets, and those which begin a string, a
 template, or a comment.
 ---
@@ -421,14 +427,29 @@ class Recovery {
   let lastColumn = 0
 
   ---
-  How many errors there were to report.
+  How many errors there were to report, and how many others.
   ---
-  let count = 0
+  let count           = 0
+  let unreportedCount = 0
 
   ---
-  The last line where an error may only follow from the one before.
+  The first line with anything on it after all that was left out, or `-1` if
+  nothing was yet. The parser got past what is before it, so an error there only
+  follows from what was left out. One on the line itself may, too.
   ---
   let doubtfulTo = -1
+
+  ---
+  The line which begins what is around the part which was left out last, if
+  there is such a line.
+  ---
+  let ?lineAround
+
+  ---
+  Whether the last error was one to report, at the end of its line. The line
+  after may then be the rest of that one.
+  ---
+  let isCutShort = false
 
   ---
   What is known of the brackets and the indentation, up to a line: whether they
@@ -459,9 +480,19 @@ class Recovery {
   public after(line :: Int, column :: Int, message :: String) :: Record {
     const isReported = (count == 0) || !isDoubtful(line, column, message)
 
-    count += isReported ? 1 : 0
+    count           += isReported ? 1 : 0
+    unreportedCount += isReported ? 0 : 1
 
-    if (isUnclear || (count == MAX_ERRORS) || !leaveOut(line)) {
+    if (isUnclear || (count == MAX_ERRORS)
+        || (unreportedCount == MAX_UNREPORTED)) {
+      return { :isReported }
+    }
+
+    isCutShort = isReported && (column >= endOf(lines[line]))
+
+    const ?cause = isReported ? void : causeOf(line, column, message)
+
+    if (!leaveOut(line, ?cause)) {
       return { :isReported }
     }
 
@@ -485,7 +516,8 @@ class Recovery {
   Tells whether an error may only follow from an earlier one.
   ---
   fn isDoubtful(line :: Int, column :: Int, message :: String) :: Boolean {
-    if ((line <= doubtfulTo) || isOfContext(message)) {
+    if ((line < doubtfulTo) || isOfContext(message)
+        || ((line == doubtfulTo) && isOfBefore(line, column, message))) {
       return true
     }
 
@@ -494,6 +526,53 @@ class Recovery {
 
     // A string which is not ended on the last line has its error there, too.
     return isAtEnd && !message.startsWithSeq("Unterminated string")
+  }
+
+  ---
+  Tells whether an error on the first line after what was left out is most
+  likely of what is before the line. Any is, if the line may be the rest of the
+  one before. So is one at the start of the line, as where the line before has
+  no comma at its end, unless the line is to be a member of a class, which needs
+  nothing before it. And so is a comma after something which is in no list.
+  ---
+  fn isOfBefore(line :: Int, column :: Int, message :: String) :: Boolean => (
+    isCutShort || isComma(message) || (isAtStart(line, column)
+      && !(message.locateSeq("; expected a class member ")?))
+  )
+
+  ---
+  Tells whether a place is the start of what a line has on it.
+  ---
+  fn isAtStart(line :: Int, column :: Int) :: Boolean => (
+    column <= shapes[line][@indent]
+  )
+
+  ---
+  Tells whether an error is a comma after something which is in no list: what
+  could be there instead is an operator or a closing bracket.
+  ---
+  fn isComma(message :: String) :: Boolean => (
+    message.startsWithSeq("Unexpected token `,`;")
+      && (message.locateSeq(" expected `")?
+        || message.locateSeq(" expected an expression operator")?)
+  )
+
+  ---
+  Gets a line whose part of the text most likely has the mistake which an error
+  follows from, given an error which is not reported. This gives nothing if
+  there is no such line but the error's own.
+  ---
+  fn causeOf(line :: Int, column :: Int, message :: String) :: ?Int {
+    if (line < doubtfulTo) {
+      // Such as a comma which is the last thing in a list now.
+      return ?lineAround
+    } else if (line > doubtfulTo) {
+      return
+    } else if (isComma(message)) {
+      return ?startAround(line)
+    } else if (isAtStart(line, column)) {
+      return ?startWith(line - 1)
+    }
   }
 
   ---
@@ -524,10 +603,10 @@ class Recovery {
   }
 
   ---
-  Leaves out the part of the text which has an error, given its line. This gives
-  whether it could.
+  Leaves out the part of the text which has an error, given its line, and that
+  of its cause, if that is another line. This gives whether it could.
   ---
-  fn leaveOut(line :: Int) :: Boolean {
+  fn leaveOut(line :: Int, ?cause) :: Boolean {
     let ?part = partWith(line)
 
     if (!part?) {
@@ -540,11 +619,17 @@ class Recovery {
       const inner = outermostWith(line)
       const outer = outermostWith(opened) ?? [opened, opened]
 
-      part = [least(outer[0], inner[0]), most(outer[1], inner[1])]
+      part = joined(outer, inner)
+    }
+
+    if (cause?) {
+      part = joined(part, partWith(cause))
     }
 
     const start = part[0]
     const end   = part[1]
+
+    lineAround = ?startAround(start)
 
     lines  = without(lines, start, end, "")
     shapes = without(shapes, start, end, BLANK)
@@ -553,7 +638,7 @@ class Recovery {
       checked = NOTHING_CHECKED
     }
 
-    doubtfulTo = end + 1
+    doubtfulTo = most(doubtfulTo, end + 1)
 
     while ((doubtfulTo < (lines.length - 1))
         && (shapes[doubtfulTo][@indent] < 0)) {
@@ -571,6 +656,14 @@ class Recovery {
     ...items[..!start],
     ...items[start..end].map(fn (-, -) => blank),
     ...items[(end + 1)..]
+  ]
+
+  ---
+  Gets the least part of the text which has two parts in it.
+  ---
+  fn joined(a :: Array, b :: Array) :: Array => [
+    least(a[0], b[0]),
+    most(a[1], b[1])
   ]
 
   ---

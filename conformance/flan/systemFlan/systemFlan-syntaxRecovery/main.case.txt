@@ -21,7 +21,7 @@ $ flan --eval "$(sh compose.txt exports.flan)"
 $ flan --eval "$(sh compose.txt rules.flan)"
 nothing wrong: 
 a statement: 6:18 12:20
-in an array: 2:5 5:5 (4:4) (3:4) 8:18
+in an array: 2:5 5:5 (4:4) 8:18
 in a block: 2:15 5:10 7:9 11:12
 after lines of a test: 4:9 7:9
 in a class: 2:19 6:3 12:20
@@ -30,10 +30,17 @@ after a closing bracket: 3:3 7:20
 a closing bracket alone: 1:1 5:20
 the rest of a string: 3:6 7:20
 a bracket missing before: 5:3 12:20
-and before other statements: 3:1 (5:20) (6:20) (8:20)
-and after another error: 2:7 (5:1) 10:5 13:5 (12:4) (11:4)
-the line after: 1:20 (3:20) (4:20)
-a `return`, first: 1:1 (3:20) (4:1) (5:3)
+and before other statements: 3:1 5:20 6:20 8:20
+and after another error: 2:7 (5:1) 10:5 13:5 (12:4)
+a run of lines: 1:20 3:20 4:20 5:18
+a line which is broken: 1:17 (2:3) 3:20
+several such: 1:17 (2:17) 3:17
+no comma at the end: 4:3 (5:3) 7:5 11:20
+members of a class: 2:3 3:3 5:3
+items of no list: 2:7 (3:7) 8:20 9:22
+items of an index: 2:7 (3:7) 8:20
+before what is left out: 4:5 (3:4) 6:20 8:20
+a `return`, first: 1:1 3:20 (4:1) 5:3
 of context: 1:18 (3:1) (5:1) (7:1) (9:1) (11:1) 13:3
 the end: 1:18 (3:17)
 a string at the end: 1:18 3:20
@@ -43,8 +50,10 @@ a template: 1:20 |
 a doc comment: 1:20 |
 a comment: 1:20 |
 brackets in others: 1:20 23:28
-others by an error: 2:12 4:11 6:10 9:9 11:5 (10:4) (7:4) (5:4) (3:4)
+others by an error: 2:12 4:11 6:10 9:9 11:5 (10:4) (12:1) (12:1)
 not indented: 3:5 |
 ten: 1:3 5:3 9:3 13:3 17:3 21:3 25:3 29:3 33:3 37:3 |
+ten in a run: 1:3 2:3 3:3 4:3 5:3 6:3 7:3 8:3 9:3 10:3 |
+ten others: 1:3 (4:1) (5:1) (6:1) (7:1) (8:1) (9:1) (10:1) (11:1) (12:1) (13:1) |
 line breaks: 1:5 5:5 8:3
 --

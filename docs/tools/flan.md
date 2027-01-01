@@ -369,8 +369,14 @@ It goes by how the file is indented, and checks that against the brackets. The
 language does not use indentation, but it shows what was meant where a bracket
 is missing. Where it can't tell, it reports less:
 
-* Of a part which is passed over, only the first syntax error is reported, and
-  nothing is reported of the line after it.
+* Of a part which is passed over, only the first syntax error is reported.
+* Each of a run of lines with errors is reported, but an error on the first line
+  after such a part is not if it most likely follows from what is before it:
+  * It is at the start of the line, as where the line before has no comma at its
+    end. (One where a member of a class would start is reported.)
+  * It is a comma after something which is in no list.
+  * The error before it was at the end of a line, and this may be the rest of
+    that line.
 * If the brackets of a part do not match, what is around it is passed over, too.
   If the brackets and the indentation disagree before the error, as where a
   bracket is missing, that is the whole of the outermost statement.
@@ -380,7 +386,8 @@ is missing. Where it can't tell, it reports less:
 * If a string, a template, or a comment never ends which can be more than a line
   long, or if the file is not indented as its brackets go, only the first error
   is reported.
-* At most 10 are reported for a file.
+* At most 10 are reported for a file, and nothing more is looked for after 10
+  which are not.
 
 So once those which are reported are fixed, there may be others. And now and
 then, one which is reported only follows from another.
