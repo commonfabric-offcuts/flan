@@ -688,14 +688,15 @@ The form is selected with
   `full` is for `debug` alone, and has it write each value in full, however
   large (see [below](#debug)). <code>indent=<i>n</i></code> is the number of
   spaces per level of the indented form, an integer from 1 through 16, written
-  in decimal digits (2 when not given); it goes with `indented`, and is an error
-  with `compact`. It is the one variant with a value, written after an `=`.
+  in decimal digits with no leading zero (2 when not given); it goes with
+  `indented`, and is an error with `compact`. It is the one variant with a value,
+  written after an `=`.
 * A list of variants with no format means `fval1:` and that list: `compact`
   is `fval1:compact`, and `compact,prefixed` is `fval1:compact,prefixed`.
 
 An unknown format or variant, an empty or repeated variant, both indentation
-variants, `indent` with `compact`, an `indent` out of range or not a
-decimal integer, a variant with a value it does not take (or without the one
+variants, `indent` with `compact`, an `indent` out of range, not a
+decimal integer, or with a leading zero, a variant with a value it does not take (or without the one
 it takes), variants on `fvj1`, `prefixed` on `json` or `debug`, or `full` on
 anything but `debug` is a usage error. A comma in place of the colon after a
 format name is one too, and the message gives the form with the colon: the
