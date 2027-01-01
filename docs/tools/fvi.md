@@ -537,10 +537,11 @@ has without writing them, of the namespaces `base`, `dataFormats`, `errors`,
 `implementation`, and `tty` (so `dataFormats.json`). A prelude's imports are the
 first of the program's, and their names are declared as any import's are, so the
 program may not declare them again. A program loaded with `--load-from` has only
-the universal prelude. Either way, as a top-level program, it has `exit`, its
-vat's [exit
-breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#exit-in-a-top-level-program),
-if it uses the name without binding it.
+the universal prelude. Either way, as a top-level program, it has the names of
+the [top-level form's prelude](../flan/programs.md#top-level-programs) which it
+uses without binding them: `emit`, which writes a result, and `exit`, its vat's
+[exit
+breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#exit-in-a-top-level-program).
 
 The program [imports](../flan/imports.md#imports), before its other statements,
 what else it uses, from every [import source](../flan/imports.md) `fvi` offers,
