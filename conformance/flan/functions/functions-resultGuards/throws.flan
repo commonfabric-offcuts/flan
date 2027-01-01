@@ -1,0 +1,64 @@
+fn inParentheses() :: Int { (throw #test.X@1 {}) }
+
+fn inBlock() :: Int {
+  { throw #test.X@1 {} }
+}
+
+fn byIf(c) :: Int {
+  if (c) { throw #test.Then@1 {} } else { throw #test.Else@1 {} }
+}
+
+fn byConditional(c) :: Int {
+  c ? (throw #test.Then@1 {}) : (throw #test.Else@1 {})
+}
+
+fn byNestedConditional(a, b) :: Int {
+  a ? (throw #test.A@1 {}) : (b ? (throw #test.B@1 {}) : (throw #test.C@1 {}))
+}
+
+fn inFinally(x) :: Int {
+  try { x.toString() } finally { throw #test.Finally@1 {} }
+}
+
+fn inFinallyOfCatch() :: Int {
+  try {
+    throw #test.Body@1 {}
+  } catch {
+    unused const x = 1
+  } finally {
+    throw #test.Finally@1 {}
+  }
+}
+
+fn inBodyAndCatch() :: Int {
+  try { throw #test.Body@1 {} } catch { throw #test.Catch@1 {} }
+}
+
+fn inBodyBeforeFinally() :: Int {
+  let n = 0
+  try { throw #test.Body@1 {} } finally { n += 1 }
+}
+
+class C {
+  public m(c) :: Int { c ? (throw #test.Then@1 {}) : (throw #test.Else@1 {}) }
+}
+
+fn problemOf(f) => try { => f() } catch (e) { => e.problem }
+
+[
+  problemOf(inParentheses),
+  problemOf(inBlock),
+  problemOf(fn () => byIf(true)),
+  problemOf(fn () => byIf(false)),
+  problemOf(fn () => byConditional(true)),
+  problemOf(fn () => byConditional(false)),
+  problemOf(fn () => byNestedConditional(true, true)),
+  problemOf(fn () => byNestedConditional(false, true)),
+  problemOf(fn () => byNestedConditional(false, false)),
+  problemOf(fn () => inFinally(1)),
+  problemOf(inFinallyOfCatch),
+  problemOf(inBodyAndCatch),
+  problemOf(inBodyBeforeFinally),
+  problemOf(fn () => new C().m(true)),
+  problemOf(fn () => new C().m(false))
+]
