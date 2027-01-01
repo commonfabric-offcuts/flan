@@ -48,6 +48,9 @@ export class FlanRunner {
    */
   static #AST_REGEX = /^[ \t\n\r]*fval1:/;
 
+  /** @type {ReadonlyArray<string>} The options which take no value. */
+  static #FLAGS = Object.freeze(['--check', '--eval', '--help', '--version']);
+
   /**
    * @type {PrintFormat} The format `--eval` prints the program's value in:
    * the default (`debug`, indented), showing an object's state.
@@ -321,6 +324,10 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       const name  = (eq === -1) ? arg : arg.slice(0, eq);
       const value = (eq === -1) ? null : arg.slice(eq + 1);
 
+      if ((value !== null) && FlanRunner.#FLAGS.includes(name)) {
+        tool.usageError(io, `\`${name}\` takes no value.`);
+      }
+
       switch (name) {
         case '--help': {
           io.write(1, `${FlanRunner.#USAGE}\n`);
@@ -343,17 +350,13 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
           break;
         }
 
-        case '--check':
-        case '--eval': {
-          if (value !== null) {
-            tool.usageError(io, `\`${MessageText.contentOf(name)}\` takes no value.`);
-          }
+        case '--check': {
+          check = true;
+          break;
+        }
 
-          if (name === '--check') {
-            check = true;
-          } else {
-            evaluate = true;
-          }
+        case '--eval': {
+          evaluate = true;
           break;
         }
 
