@@ -236,6 +236,13 @@ stderr:
 --
 exit 1
 
+$ flan --eval 'import { resolvePalette } from core:tty; class #ident("a b") {}; => resolvePalette({ int: { color: new #ident("a b")() } }, @rgb)'
+--
+stderr:
+(program):1:69-129: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: a value of class `"a b"` is not a color.
+--
+exit 1
+
 #
 # A name which the system makes: a program may give the same one, so it is shown
 # as any other.
@@ -309,10 +316,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'throw { #a@1(1), "a b": 1, b: 2, ...{}: 3 }'
+$ flan --eval 'throw { #a@1(1), "a b": 1, b: 2, ...: { c: 3 } }'
 --
 stderr:
-(program):1:18: Cannot use `"a b"` and `b` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `"a b"`, `b`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 1
 
