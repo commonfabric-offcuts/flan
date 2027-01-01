@@ -40,7 +40,9 @@ These hold today in both implementations, as far as their tests show:
 * **A supervisor is told.** A hostile vat can't end a
   [supervisor](../flan/vats.md#supervisors) by making what it's told of happen
   deep in a recursion, since it's told only once control is with a vat above it.
-  But a vat which never returns keeps it from being told.
+  But a vat which never returns keeps it from being told. Of what there is to
+  tell, at most 1,000 messages wait for one vat. An error past that goes to a
+  supervisor further up, and at last to the tool, whose list has no limit.
 
 These don't hold today in either:
 

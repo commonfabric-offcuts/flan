@@ -177,7 +177,10 @@ export final class Vats extends Object {
       waits](../../../../../docs/flan/vats.md#runs-are-synchronous) on one into
       the new vat.
     * supervisor: An object which is told of what becomes of the vat, by the
-      [supervisor protocol](../../../../../docs/flan/vats.md#supervisors).
+      [supervisor protocol](../../../../../docs/flan/vats.md#supervisors). If it
+      lacks the method `.unhandledError()` of that, this is the error
+      [`ObjectLacksMethod`](../../../../../docs/flan/errors.md#objectlacksmethod),
+      and no vat is made.
   * returns: The vat.
   ---
   public make(

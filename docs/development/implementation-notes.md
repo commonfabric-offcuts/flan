@@ -1216,6 +1216,12 @@ The [messages for supervisors](../flan/vats.md#supervisors) wait in a queue:
   that inside what an interrupt undoes, as part of the entry.
 * **The vat to which control returned is blocked** during a delivery, though it
   made no call, since it is in the middle of its own code.
+* **An error goes up when it's found that it can't be told,** and not only as it
+  is sent: a vat which ends may have had some waiting. So each ending is
+  followed by a pass over the queue (`VatHandle#passOn()`, and in the Rust,
+  `VatTable::pass_on()`), and the ended vat keeps its supervisor until then. In
+  the Rust, this has to come before the collector may take the vat away, since
+  its maker isn't known after that.
 
 ### The Rust evaluator
 
