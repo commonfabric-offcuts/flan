@@ -158,6 +158,61 @@ stderr:
 exit 1
 
 #
+# A namespace whose name, or one of whose bindings' names, is written as a
+# string: as a value, in a program's text and in its AST; in a guard; and with a
+# name which its source does not have. What to write in place of the first is as a
+# program writes it.
+#
+
+$ flan --eval 'import #ident("a b") from core:base; [#ident("a b")]'
+--
+stderr:
+(program):1:39: Cannot use namespace `"a b"` as a value; name one of its bindings, `#ident("a b").<name>`.
+--
+exit 1
+
+$ flan --eval 'import #ident("import") from core:base; fn f(x :: #ident("import")) => x; f(1)'
+--
+stderr:
+(program):1:51: Cannot use namespace `"import"` as a value; name one of its bindings, `#ident("import").<name>`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; vats.make(#core.flan.ast.Program@1 { ...flanCode.parse("1").payload, imports: [#core.flan.ast.Import@1 { source: "core:base", namespace: @"a b" }], body: #core.flan.ast.VarRef@1 { name: @"a b" } })'
+--
+stderr:
+(program):1:44-240: Argument 1 of `.make()` must be a `Program`: At `body`: Cannot use namespace `"a b"` as a value; name one of its bindings, `#ident("a b").<name>`.
+--
+exit 1
+
+$ flan --eval 'import #ident("a b") from core:base; #ident("a b")."x y"'
+--
+stderr:
+(program):1:38-56: Cannot import `"a b"."x y"`: `core:base` has no `"x y"`.
+--
+exit 1
+
+$ flan --eval 'import #ident("import") from core:base; #ident("import").import'
+--
+stderr:
+(program):1:41-63: Cannot import `"import".import`: `core:base` has no `import`.
+--
+exit 1
+
+$ flan --eval 'import { messageOf } from core:errors; try { vats.make(dataFormats.flanCode.parse("import #ident(\"\\u{d800}\") from core:base\nfn main() => #ident(\"\\u{d800}\").\"x y\"")) } catch (e) { stdout.printStr(messageOf(e)); debugger.inspectTo(e.problem, stdout) }'
+Cannot import `"\u{d800}"."x y"`: `core:base` has no `"x y"`.#core.problem.ImportNoNamespaceName@1 {
+  name: @"x y",
+  reference: "\"\\u{d800}\".\"x y\"",
+  source: "core:base",
+  span: {
+    length: 24,
+    path: "(text)",
+    start: 54
+  }
+}
+--
+
+#
 # A name which is that of a named block's breaker is shown as a `breaker`.
 #
 

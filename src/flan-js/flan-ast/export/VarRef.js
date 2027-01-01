@@ -93,6 +93,21 @@ export class VarRef extends FabricPickle {
   }
 
   /**
+   * Gets the text of a namespace's name as a message shows it where only a name
+   * can be meant: as it is, if a program can write it so, and otherwise as a
+   * string literal (`"a b"`), its content as a message shows a string's. Where
+   * the text is what a program would write, {@link #referenceTextOf} gives it.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static namespaceTextOf(name) {
+    return ReservedWords.has(name)
+      ? `"${name}"`
+      : IdentifierUtil.nameTextOf(name);
+  }
+
+  /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
    * identifier which is not a reserved word); for the name which `this` or

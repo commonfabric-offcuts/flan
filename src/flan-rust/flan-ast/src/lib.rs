@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::mem;
 
 use flan_data_model::{FabricArrayBuilder, FabricRecord, Value};
-use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier};
+use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier, name_text_of_atom};
 
 pub use project::{
     ModuleForm, NotInProject, PROJECT_FILE_MODULE_NAME, PROJECT_FILE_NAMES, Project, Suffixes,
@@ -72,6 +72,16 @@ pub const CLASS_NAME: &str = "class class";
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
 pub fn is_reserved_word(word: &str) -> bool {
     RESERVED_WORDS.contains(&word)
+}
+
+/// Formats a namespace's name as a message shows it where only a name can be meant: as it
+/// is, if a program can write it so, and otherwise as a string literal
+/// (`VarRef.namespaceTextOf`).
+pub fn namespace_text_of(name: &FlanStringAtom) -> String {
+    match name.as_ascii() {
+        Some(word) if is_reserved_word(word) => format!("\"{word}\""),
+        _ => name_text_of_atom(name),
+    }
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).

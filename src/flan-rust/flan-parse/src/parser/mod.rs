@@ -136,6 +136,7 @@ impl From<SyntaxError> for ParseError {
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
 pub(crate) use flan_ast::is_reserved_word;
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
+use flan_ast::namespace_text_of;
 pub use flan_ast::reference_text_of;
 
 /// Parses `source` in `mode` with the given `prelude` and `prior_bindings`,
@@ -1551,13 +1552,7 @@ impl<'a> Parser<'a> {
     ) -> Result<PrimaryResult, ParseError> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace) {
             if is_shorthand || !self.lexer.peek_token().is_punct(".") {
-                let ns = reference_text_of(&name);
-                return Err(self.syn_msg(
-                    start,
-                    format!(
-                        "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
-                    ),
-                ));
+                return Err(self.namespace_as_value(&name, start));
             }
             self.lexer.next_token()?;
             let (key, _) = self.parse_member_name()?;
@@ -1568,6 +1563,18 @@ impl<'a> Parser<'a> {
             name,
             span: self.span_from(start),
         }))
+    }
+
+    /// Makes the error of a namespace's name used as a value.
+    fn namespace_as_value(&self, name: &FlanStringAtom, start: usize) -> ParseError {
+        let shown = namespace_text_of(name);
+        let reference = reference_text_of(name);
+        self.syn_msg(
+            start,
+            format!(
+                "Cannot use namespace `{shown}` as a value; name one of its bindings, `{reference}.<name>`."
+            ),
+        )
     }
 
     fn namespace_ref_of(

@@ -59,16 +59,20 @@ The two forms:
     is. Any other name has one of two forms, by what it could be taken for:
     * As a string literal, where only a name can be meant. That is so of a
       method's or a getter's name (`` `."get length"()` ``); of a name which is
-      imported from a source (``it has no `"x y"`.``); and of an assignment to a
-      namespace's binding, for the names of both:
-      ``Cannot assign to import `"a b".String`.`` There, a namespace's name is
-      also shown so where it is a [reserved
+      imported from a source (``it has no `"x y"`.``); and of a namespace's, by
+      itself (``Cannot use namespace `"a b"` as a value``) or with the name of one
+      of its bindings, each part so (``Cannot assign to import
+      `"a b"."x y"`.``, ``Cannot import `"a b"."x y"`: ...``). A namespace's name
+      is also shown so where it is a [reserved
       word](./grammar.md#reserved-words).
     * In the `#ident(...)` form, where it is a variable in the text of a program,
       and a string literal could be taken for a string there. It is shown as a
       reference to the variable is written (`` `#ident("a b")` ``). That is so of
-      any variable: an argument, a class's member, an import, a namespace, or a
-      named block. A reserved word has this form too (as
+      any variable: an argument, a class's member, an import by itself, or a
+      named block; of a name which is declared, whatever it is the name of
+      (``Cannot declare `#ident("a b")` twice.``); and of what a message says to
+      write in a program (``name one of its bindings,
+      `#ident("a b").<name>`.``). A reserved word has this form too (as
       `` `#ident("import")` ``), and what `this` or `class` refers to is shown as
       the word.
 
@@ -1151,8 +1155,8 @@ before reading any input:
   binding's name, as the import writes it before any renaming.
 * ``Cannot import `<reference>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
-  bind, _reference_ as a program writes it,
-  <code><i>namespace</i>.<i>name</i></code>. Located at the first such
+  bind, _reference_ being <code><i>namespace</i>.<i>name</i></code> (see
+  [quoting in messages](#quoting-in-messages)). Located at the first such
   reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
   [guard](./guards.md#names-in-a-guard) whose name refers to a mutable

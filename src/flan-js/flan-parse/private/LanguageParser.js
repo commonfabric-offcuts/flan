@@ -1986,8 +1986,7 @@ export class LanguageParser extends LanguageValueParser {
           !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
     } else if (isShorthand || !this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(
-        VarRef.referenceTextOf(name), token.location);
+      throw LanguageParser.#namespaceAsValue(name, token);
     }
 
     this._prot_next();
@@ -2035,11 +2034,8 @@ export class LanguageParser extends LanguageValueParser {
       const binding = bindings.find((b) => b.name === name);
 
       if (binding !== undefined) {
-        const shown = ReservedWords.has(namespace)
-          ? `"${namespace}"`
-          : IdentifierUtil.nameTextOf(namespace);
-
-        return `${shown}.${IdentifierUtil.nameTextOf(binding.key)}`;
+        return `${VarRef.namespaceTextOf(namespace)}.`
+          + IdentifierUtil.nameTextOf(binding.key);
       }
     }
 
@@ -5709,8 +5705,7 @@ export class LanguageParser extends LanguageValueParser {
         && (this.#declarationOf(name)
           === LanguageParser.#NAMESPACE_DECLARATION)
         && !this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(
-        VarRef.referenceTextOf(name), token.location);
+      throw LanguageParser.#namespaceAsValue(name, token);
     }
 
     return VarRef.of(name, this.#spanOf(token.position));
@@ -8262,6 +8257,18 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #argTextOf(name) {
     return (name === null) ? Arg.PLACEHOLDER : VarRef.referenceTextOf(name);
+  }
+
+  /**
+   * Makes the error of a namespace's name used as a value.
+   *
+   * @param {string} name The name.
+   * @param {Token} token The token it starts with.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static #namespaceAsValue(name, token) {
+    return FlanSyntaxError.namespaceAsValue(VarRef.namespaceTextOf(name),
+      VarRef.referenceTextOf(name), token.location);
   }
 
   /**

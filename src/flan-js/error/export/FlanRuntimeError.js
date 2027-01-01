@@ -189,8 +189,8 @@ export class FlanRuntimeError extends FlanError {
    * whose source has no binding of the name. Found when the program is
    * prepared, before anything is evaluated.
    *
-   * @param {string} reference The reference, as a program writes it
-   *   (`<namespace>.<name>`).
+   * @param {string} reference The reference, `<namespace>.<name>`, each part
+   *   as a name is shown.
    * @param {string} name The name of the source's binding.
    * @param {string} source The source, `<scheme>:<path>`.
    * @returns {FlanRuntimeError} The error.

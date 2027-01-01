@@ -15,7 +15,7 @@ use super::expr::{is_assignment_operator, is_binary_operator, is_signed_start};
 use super::{
     BinderKind, BlockPending, DeclKind, DeferredAssignment, ParseError, ParseFrame, ParseMode,
     ParsedBody, Parser, PrimaryResult, ResultKind, Ret, Step, Task, ValueItem, is_reserved_word,
-    reference_text_of,
+    namespace_text_of, reference_text_of,
 };
 
 impl<'a> Parser<'a> {
@@ -881,11 +881,11 @@ impl<'a> Parser<'a> {
             .chain(own.flatten())
             .find(|(_, _, whole)| *whole == name)
             .expect("it's the name of a reference");
-        let shown = match namespace.as_ascii() {
-            Some(word) if is_reserved_word(word) => format!("\"{word}\""),
-            _ => name_text_of_atom(namespace),
-        };
-        format!("{shown}.{}", name_text_of_atom(key))
+        format!(
+            "{}.{}",
+            namespace_text_of(namespace),
+            name_text_of_atom(key)
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1147,13 +1147,7 @@ impl<'a> Parser<'a> {
         if self.declaration_of(&name) == Some(DeclKind::Namespace)
             && !self.lexer.peek_token().is_punct(".")
         {
-            let ns = reference_text_of(&name);
-            return Err(self.syn_msg(
-                tok.pos,
-                format!(
-                    "Cannot use namespace `{ns}` as a value; name one of its bindings, `{ns}.<name>`."
-                ),
-            ));
+            return Err(self.namespace_as_value(&name, tok.pos));
         }
         self.record_var_ref(&name, tok.pos);
         Ok(GuardRef {

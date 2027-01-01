@@ -33,7 +33,7 @@ import {
 } from this:places
 import {
   contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownMember,
-  shownName, shownNamespaced, stop, tagProblem, visible
+  shownName, shownNamespace, stop, tagProblem, visible
 } from this:problems
 import {
   projectKeyProblemOf, projectProblemOf, topLevelNode, UNIVERSAL_PRELUDE,
@@ -1114,12 +1114,10 @@ export class Parser {
   ---
   fn referenceTo(name :: String, start :: Int) :: Pickle {
     if (isNamespace(name)) {
-      const shown = shownName(name)
-
       stop(
         ```
-          Cannot use namespace `${shown}` as a value; name one of its \
-          bindings, `${shown}.<name>`.
+          Cannot use namespace `${shownNamespace(name)}` as a value; name one \
+          of its bindings, `${shownName(name)}.<name>`.
           -```,
         start)
     }
@@ -2284,7 +2282,7 @@ export class Parser {
     const isWhole  = first? && (name.string != first) && !found?
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
     const shown    = (isWhole
-      ? shownNamespaced(first, name.string[first.length + 1..])
+      ? `${shownNamespace(first)}.${shownMember(name.string[first.length + 1..])}`
       : shownName(name.string))
     const depth    = found? ? found[@depth] : -1
     const operator = tokens[at][@text]

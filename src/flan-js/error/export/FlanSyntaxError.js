@@ -2478,15 +2478,15 @@ export class FlanSyntaxError extends FlanError {
    * as a value: a namespace is not a value, and its name is written only before
    * a `.` and the name of one of its bindings.
    *
-   * @param {string} name The namespace's name, as a reference to it is
-   *   written.
+   * @param {string} name The namespace's name, as a name is shown.
+   * @param {string} reference The name, as a program writes it.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
-  static namespaceAsValue(name, location) {
+  static namespaceAsValue(name, reference, location) {
     return new FlanSyntaxError(
       `Cannot use namespace \`${name}\` as a value; name one of its `
-        + `bindings, \`${name}.<name>\`.`,
+        + `bindings, \`${reference}.<name>\`.`,
       location);
   }
 

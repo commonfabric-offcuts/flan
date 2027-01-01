@@ -22,7 +22,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::{CoreImport, CoreProgram, is_import_source, is_module_scheme};
-use flan_ast::{ModuleForm, PROJECT_FILE_MODULE_NAME, Project, WHICH_PROGRAMS, reference_text_of};
+use flan_ast::{
+    ModuleForm, PROJECT_FILE_MODULE_NAME, Project, WHICH_PROGRAMS, namespace_text_of,
+    reference_text_of,
+};
 use flan_data_model::Problem;
 use flan_fval1::parse_value;
 use flan_parse::{
@@ -1827,7 +1830,7 @@ impl ModuleLoader<'_> {
                     let ref_span =
                         attach_path(use_spans.get(&b.name), path).or_else(|| imp_span.clone());
                     let reference =
-                        format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
+                        format!("{}.{}", namespace_text_of(ns), name_text_of_atom(&b.key));
                     let mut re = problem_err(Problem::ImportNoNamespaceName {
                         reference: FlanStringAtom::from(reference),
                         name: b.key.clone(),

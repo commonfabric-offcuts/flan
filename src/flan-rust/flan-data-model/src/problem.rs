@@ -1341,7 +1341,7 @@ define_problems! {
     /// Namespace import reference to a name absent from its source.
     ImportNoNamespaceName {
         fields: {
-            /// The reference, as a program writes it (`<namespace>.<name>`).
+            /// The reference (`<namespace>.<name>`), each part as a name is shown.
             reference: String = "reference",
             /// Name of the missing source binding.
             name: Symbol = "name",
