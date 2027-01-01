@@ -331,6 +331,10 @@ In short:
   pins it, and the binary is checked against the SHA-256 in source for that
   version and the platform (see "The Tree-sitter CLI" below).
 * Rust crates: their versions and checksums, in `Cargo.lock`.
+* The `wasm-tools` which CI runs: one version, named in source with the SHA-256
+  of its archive for each kind of runner (see "Updating the supported versions of
+  Rust and the WASM tools" below). Any other machine has its own, which is not
+  pinned.
 * The Node of the standalone binary: one version, named in source with the
   SHA-256 of its official archive for each platform (see "The Node of the
   standalone build" below).
@@ -588,9 +592,9 @@ Install them:
 
 ### Updating the supported versions of Rust and the WASM tools
 
-The oldest supported versions are `rustMinVersion`, `wasmToolsMinVersion`,
-and `wasmtimeMinVersion` in `scripts/lib/dev-common.sh`, plus the text of
-the two sections above.
+The oldest supported versions are `rustMinVersion` and `wasmtimeMinVersion` in
+`scripts/lib/dev-common.sh`, and `VERSION` in
+`src/tester/build/WasmToolsRelease.js`, plus the text of the two sections above.
 
 * When a tool's own project drops a version, raise the oldest supported
   version past it: that it is no longer supported upstream is reason enough.
@@ -599,6 +603,16 @@ the two sections above.
 * When the project comes to use a feature that the oldest supported version
   lacks, raise it to the version with the feature, and name the feature in
   the tool's section as what sets it.
+* To change that of `wasm-tools`, run <code>node src/tester/build/wasm-tools.js
+  --digests <i>version</i></code>, which fetches the archive of that release for
+  each kind of runner, checks that its SHA-256 is the one which GitHub lists for
+  it in the release, and prints the `VERSION` and `ARCHIVES` to put in
+  `WasmToolsRelease.js`. CI runs that version, downloaded by the same script,
+  which checks the archive against the SHA-256 there and against nothing fetched
+  with it; if they differ, that is an error, and nothing is kept. The project
+  also publishes an attestation of how each archive was built, which
+  <code>gh attestation verify <i>archive</i> --repo
+  bytecodealliance/wasm-tools</code> checks, given a downloaded archive.
 * To lower one, run the checks that use the tool on the older version
   first (`scripts/dev-check --full`), and only to a version its own project
   still supports.
