@@ -13,6 +13,7 @@ use flan_fval1::{ByteChunkSource, StreamOrigin};
 use flan_util::{FlanString, FlanStringAtom};
 use num_bigint::BigInt;
 
+use crate::io_failure::{IoTarget, errno_code_of, io_failed};
 use crate::problem_err;
 use crate::runtime_value::{OutputStreamHandle, StreamWriteError, StreamWriter};
 use crate::session::EvalError;
@@ -22,7 +23,7 @@ use crate::vats::VatId;
 const REWIND_BLOCK_SIZE: usize = 65_536;
 
 /// Converts a stream name to an optional `Symbol`-sized `objectName` field for
-/// stream problems (`StreamClosed`, `StreamReadFailed`, `StreamReadStopped`).
+/// stream problems (`StreamClosed`, `IoFailed`, `StreamReadStopped`).
 pub(crate) fn stream_object_name(name: &FlanStringAtom) -> Option<FlanStringAtom> {
     if name.code_point_len() <= MAX_SYMBOL_LENGTH {
         Some(name.clone())
@@ -31,66 +32,13 @@ pub(crate) fn stream_object_name(name: &FlanStringAtom) -> Option<FlanStringAtom
     }
 }
 
-/// Maps a standard POSIX errno number to its symbolic code name when known.
-pub fn posix_errno_name(code: i32) -> Option<&'static str> {
-    match code {
-        1 => Some("EPERM"),
-        2 => Some("ENOENT"),
-        5 => Some("EIO"),
-        6 => Some("ENXIO"),
-        9 => Some("EBADF"),
-        11 => Some("EAGAIN"),
-        12 => Some("ENOMEM"),
-        13 => Some("EACCES"),
-        17 => Some("EEXIST"),
-        20 => Some("ENOTDIR"),
-        21 => Some("EISDIR"),
-        22 => Some("EINVAL"),
-        23 => Some("ENFILE"),
-        24 => Some("EMFILE"),
-        27 => Some("EFBIG"),
-        28 => Some("ENOSPC"),
-        30 => Some("EROFS"),
-        32 => Some("EPIPE"),
-        #[cfg(target_os = "macos")]
-        35 => Some("EAGAIN"),
-        #[cfg(target_os = "macos")]
-        63 => Some("ENAMETOOLONG"),
-        #[cfg(target_os = "macos")]
-        69 => Some("EDQUOT"),
-        #[cfg(not(target_os = "macos"))]
-        36 => Some("ENAMETOOLONG"),
-        #[cfg(not(target_os = "macos"))]
-        122 => Some("EDQUOT"),
-        _ => None,
-    }
-}
-
-/// Converts a [`std::io::Error`] into a host errno string such as `"ENOENT"`
-/// or `"EIO"`.
-pub fn io_error_code(err: &io::Error) -> String {
-    if let Some(code) = err.raw_os_error() {
-        if let Some(name) = posix_errno_name(code) {
-            return name.to_string();
-        }
-        return format!("ERRNO_{code}");
-    }
-    match err.kind() {
-        io::ErrorKind::NotFound => "ENOENT".to_string(),
-        io::ErrorKind::PermissionDenied => "EACCES".to_string(),
-        io::ErrorKind::IsADirectory => "EISDIR".to_string(),
-        io::ErrorKind::NotADirectory => "ENOTDIR".to_string(),
-        io::ErrorKind::AlreadyExists => "EEXIST".to_string(),
-        io::ErrorKind::InvalidInput => "EINVAL".to_string(),
-        io::ErrorKind::BrokenPipe => "EPIPE".to_string(),
-        _ => {
-            let msg = err.to_string();
-            if msg.is_empty() {
-                "read failed".to_string()
-            } else {
-                msg
-            }
-        }
+/// Gets what an operation on a stream is on, by the stream's name, which is a file's path
+/// for a file which a program opened.
+pub(crate) fn target_of(name: &FlanStringAtom, is_file: bool) -> IoTarget {
+    if is_file {
+        IoTarget::File((**name).clone())
+    } else {
+        IoTarget::Stream(name.clone())
     }
 }
 
@@ -100,33 +48,30 @@ pub enum StreamReadError {
     /// Reading was interrupted by the host (for example, `Ctrl-C` in an
     /// interactive session).
     Interrupted,
-    /// Any other host read failure, reported as catchable `StreamReadFailed`.
+    /// Any other host read failure, reported as `IoFailed`, which a program can catch.
     Failed {
-        /// Non-empty host error code or reason string (e.g., `"EIO"`, `"EBADF"`).
-        why: String,
+        /// The host's error code (e.g., `"EIO"`, `"EBADF"`), if it gave one.
+        code: Option<String>,
     },
     /// Flushing held-back output before a read failed, reported as
-    /// `StreamWriteFailed` (or `ReaderGone` / `Interrupted`), without doing
+    /// `IoFailed` of the write (or `ReaderGone` / `Interrupted`), without doing
     /// the read.
     FlushWrite(StreamWriteError),
 }
 
 impl StreamReadError {
-    /// Creates a read failure with the given reason string.
-    pub fn failed(why: impl Into<String>) -> Self {
-        let why = why.into();
+    /// Creates a read failure with the given error code.
+    pub fn failed(code: impl Into<String>) -> Self {
         Self::Failed {
-            why: if why.is_empty() {
-                "read failed".to_string()
-            } else {
-                why
-            },
+            code: Some(code.into()),
         }
     }
 
     /// Converts an [`io::Error`] into a [`StreamReadError`].
-    pub fn from_io(err: io::Error) -> Self {
-        Self::failed(io_error_code(&err))
+    pub fn from_io(err: &io::Error) -> Self {
+        Self::Failed {
+            code: errno_code_of(err),
+        }
     }
 }
 
@@ -147,8 +92,8 @@ impl FileOpenError {
     }
 
     /// Converts an [`io::Error`] into a [`FileOpenError`].
-    pub fn from_io(err: io::Error) -> Self {
-        Self::new(Some(io_error_code(&err)))
+    pub fn from_io(err: &io::Error) -> Self {
+        Self::new(errno_code_of(err))
     }
 }
 
@@ -187,7 +132,7 @@ impl<R: Read + Send> ByteSource for IoByteSource<R> {
             match self.0.read(buf) {
                 Ok(n) => return Ok(n),
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(StreamReadError::from_io(e)),
+                Err(e) => return Err(StreamReadError::from_io(&e)),
             }
         }
     }
@@ -312,6 +257,8 @@ pub(crate) struct InputStreamState {
     source: Box<dyn ByteSource>,
     source_name: Option<FlanStringAtom>,
     is_terminal: bool,
+    /// Whether it's of a file which a program opened, and so is named by its path.
+    is_file: bool,
     closed: bool,
     eof: bool,
 }
@@ -327,6 +274,7 @@ impl InputStreamState {
             source,
             source_name,
             is_terminal,
+            is_file: false,
             closed,
             eof: false,
         }
@@ -361,28 +309,18 @@ impl InputStreamState {
         Ok(())
     }
 
-    fn map_read_error(path: &FlanStringAtom, err: StreamReadError) -> EvalError {
+    fn map_read_error(&self, name: &FlanStringAtom, err: StreamReadError) -> EvalError {
         match err {
-            StreamReadError::Interrupted => EvalError::Interrupted,
-            StreamReadError::Failed { why } => {
-                EvalError::Runtime(problem_err(Problem::StreamReadFailed {
-                    object_name: stream_object_name(path),
-                    why: FlanStringAtom::from(why),
-                }))
-            }
+            StreamReadError::Interrupted
+            | StreamReadError::FlushWrite(StreamWriteError::Interrupted) => EvalError::Interrupted,
             StreamReadError::FlushWrite(StreamWriteError::ReaderGone) => EvalError::ReaderGone,
-            StreamReadError::FlushWrite(StreamWriteError::Interrupted) => EvalError::Interrupted,
-            StreamReadError::FlushWrite(StreamWriteError::Failed { stream, why }) => {
-                let raw_name = stream.unwrap_or_else(|| "stdout".to_string());
-                let why = if why.is_empty() {
-                    "write failed".to_string()
-                } else {
-                    why
-                };
-                EvalError::Runtime(problem_err(Problem::StreamWriteFailed {
-                    object_name: stream_object_name(&FlanStringAtom::from(raw_name)),
-                    why: FlanStringAtom::from(why),
-                }))
+            StreamReadError::Failed { code } => {
+                let target = target_of(name, self.is_file);
+                EvalError::Runtime(io_failed("read", code, Some(target)))
+            }
+            StreamReadError::FlushWrite(StreamWriteError::Failed { target, code }) => {
+                let target = target.unwrap_or_else(|| IoTarget::Stream("stdout".into()));
+                EvalError::Runtime(io_failed("write", code, Some(target)))
             }
         }
     }
@@ -396,7 +334,7 @@ impl InputStreamState {
         let n = self
             .source
             .read(&mut buf)
-            .map_err(|e| Self::map_read_error(path, e))?;
+            .map_err(|e| self.map_read_error(path, e))?;
         if n == 0 {
             self.eof = true;
             Ok(None)
@@ -422,7 +360,7 @@ impl InputStreamState {
             let n = self
                 .source
                 .read(&mut chunk[..want])
-                .map_err(|e| Self::map_read_error(path, e))?;
+                .map_err(|e| self.map_read_error(path, e))?;
             if n == 0 {
                 self.eof = true;
                 break;
@@ -453,7 +391,7 @@ impl InputStreamState {
         let n = self
             .source
             .read(&mut buf)
-            .map_err(|e| Self::map_read_error(path, e))?;
+            .map_err(|e| self.map_read_error(path, e))?;
         if n == 0 {
             self.eof = true;
             Ok(None)
@@ -499,6 +437,14 @@ impl fmt::Debug for InputStreamHandle {
 }
 
 impl InputStreamHandle {
+    /// Notes that the stream is of a file which a program opened, by its name.
+    fn mark_as_file(&self) {
+        self.state
+            .lock()
+            .expect("stream mutex not poisoned")
+            .is_file = true;
+    }
+
     /// Creates an open input stream backed by `source`.
     pub fn new(
         id: i64,
@@ -1553,17 +1499,13 @@ impl ByteChunkSource for RewindableChunkSource<'_> {
             Ok(chunk) => Ok(chunk),
             Err(EvalError::ReaderGone) => {
                 self.reader_gone = true;
-                Err(problem_err(Problem::StreamWriteFailed {
-                    object_name: Some(FlanStringAtom::from("stdout")),
-                    why: FlanStringAtom::from("EPIPE"),
-                }))
+                let stdout = IoTarget::Stream("stdout".into());
+                Err(io_failed("write", Some("EPIPE".to_string()), Some(stdout)))
             }
             Err(EvalError::Interrupted) => {
                 self.interrupted = true;
-                Err(problem_err(Problem::StreamReadFailed {
-                    object_name: stream_object_name(self.stream.name()),
-                    why: FlanStringAtom::from("EINTR"),
-                }))
+                let target = IoTarget::Stream(self.stream.name().clone());
+                Err(io_failed("read", Some("EINTR".to_string()), Some(target)))
             }
             Err(EvalError::Runtime(r)) => Err(r),
             Err(_) => unreachable!("peek_at only returns Runtime, Interrupted, or ReaderGone"),
@@ -1624,17 +1566,13 @@ impl ByteChunkSource for WholeChunkSource<'_> {
             Ok(chunk) => Ok(chunk),
             Err(EvalError::ReaderGone) => {
                 self.reader_gone = true;
-                Err(problem_err(Problem::StreamWriteFailed {
-                    object_name: Some(FlanStringAtom::from("stdout")),
-                    why: FlanStringAtom::from("EPIPE"),
-                }))
+                let stdout = IoTarget::Stream("stdout".into());
+                Err(io_failed("write", Some("EPIPE".to_string()), Some(stdout)))
             }
             Err(EvalError::Interrupted) => {
                 self.interrupted = true;
-                Err(problem_err(Problem::StreamReadFailed {
-                    object_name: stream_object_name(name),
-                    why: FlanStringAtom::from("EINTR"),
-                }))
+                let target = IoTarget::Stream(name.clone());
+                Err(io_failed("read", Some("EINTR".to_string()), Some(target)))
             }
             Err(EvalError::Runtime(r)) => Err(r),
             Err(_) => unreachable!("read_some only returns Runtime, Interrupted, or ReaderGone"),
@@ -1748,11 +1686,10 @@ fn code_of_bad_path(path: &FlanString) -> Option<&'static str> {
     }
 }
 
-/// Makes the error of a path of which the host can't tell what is there.
-fn stat_failure(error: FileOpenError) -> RuntimeError {
-    problem_err(Problem::FileStatFailed {
-        why: error.code.map(FlanStringAtom::from),
-    })
+/// Makes what gives the error of an operation on the file at a path for the failure of a
+/// host's opener.
+fn failure_at(operation: &str, path: &FlanString) -> impl Fn(FileOpenError) -> RuntimeError {
+    move |error| io_failed(operation, error.code, Some(IoTarget::File(path.clone())))
 }
 
 impl FileSystemHandle {
@@ -1806,18 +1743,18 @@ impl FileSystemHandle {
 
     /// Makes a `FileSystem` handle with the `iota` `id` which reaches only what is at
     /// or under the directory at `path` (see [`FileOpener::sub_directory`]). The
-    /// failure is `FileStatFailed`, as for [`Self::kind_of`].
+    /// failure is of a `stat`, as for [`Self::kind_of`].
     pub fn sub_directory(
         &self,
         path: &FlanString,
         follow_links: bool,
         id: i64,
     ) -> Result<Self, RuntimeError> {
-        Self::check_path_to_stat(path)?;
+        Self::check_path(path, "stat")?;
         let opener = self
             .opener
             .sub_directory(path, follow_links)
-            .map_err(stat_failure)?;
+            .map_err(failure_at("stat", path))?;
         Ok(self.limited_to(id, opener))
     }
 
@@ -1841,15 +1778,16 @@ impl FileSystemHandle {
         self.vat_id
     }
 
-    /// Checks that `path` is one which a file can have, before any host call.
-    /// Otherwise, the failure is `FileOpenFailed`, whose reason is `EILSEQ` for a
-    /// path with an unpaired surrogate, `EINVAL` for any other with a NUL in it, and
+    /// Checks that `path` is one which a file can have, before any host call for
+    /// `operation`. If it isn't, the failure is of that operation, with the code `EILSEQ`
+    /// for a path with an unpaired surrogate, `EINVAL` for any other with a NUL in it, and
     /// `ENOENT` for an empty one.
-    pub fn check_path(path: &FlanString) -> Result<(), RuntimeError> {
+    pub fn check_path(path: &FlanString, operation: &str) -> Result<(), RuntimeError> {
         match code_of_bad_path(path) {
-            Some(code) => Err(problem_err(Problem::FileOpenFailed {
-                why: Some(FlanStringAtom::from(code)),
-            })),
+            Some(code) => {
+                let error = FileOpenError::new(Some(code.to_string()));
+                Err(failure_at(operation, path)(error))
+            }
             None => Ok(()),
         }
     }
@@ -1861,14 +1799,14 @@ impl FileSystemHandle {
         path: &FlanString,
         stream_id: i64,
     ) -> Result<InputStreamHandle, RuntimeError> {
-        Self::check_path(path)?;
-        let source = self.opener.open_read(path).map_err(|e| {
-            problem_err(Problem::FileOpenFailed {
-                why: e.code.map(FlanStringAtom::from),
-            })
-        })?;
+        Self::check_path(path, "open")?;
+        let source = self
+            .opener
+            .open_read(path)
+            .map_err(failure_at("open", path))?;
         let handle =
             InputStreamHandle::new_in_vat(stream_id, self.vat_id, path.clone(), source, false);
+        handle.mark_as_file();
         self.opened
             .lock()
             .expect("opened files mutex not poisoned")
@@ -1884,12 +1822,11 @@ impl FileSystemHandle {
         append: bool,
         stream_id: i64,
     ) -> Result<OutputStreamHandle, RuntimeError> {
-        Self::check_path(path)?;
-        let writer = self.opener.open_write(path, append).map_err(|e| {
-            problem_err(Problem::FileOpenFailed {
-                why: e.code.map(FlanStringAtom::from),
-            })
-        })?;
+        Self::check_path(path, "open")?;
+        let writer = self
+            .opener
+            .open_write(path, append)
+            .map_err(failure_at("open", path))?;
         let handle = OutputStreamHandle::with_stream_writer_in_vat(
             stream_id,
             self.vat_id,
@@ -1898,6 +1835,7 @@ impl FileSystemHandle {
             false,
             None,
         );
+        handle.mark_as_file();
         self.opened
             .lock()
             .expect("opened files mutex not poisoned")
@@ -1906,24 +1844,15 @@ impl FileSystemHandle {
     }
 
     /// Finds out what is at `path`, or that there is nothing (`None`), opening
-    /// nothing. The failure is `FileStatFailed`. The host is not asked about a path
-    /// which no file can have (see [`Self::check_path_to_stat`]).
+    /// nothing. The failure is of a `stat`. The host is not asked about a path which no
+    /// file can have (see [`Self::check_path`]).
     pub fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, RuntimeError> {
         // The code for an empty path is one which means that nothing is there.
         if path.is_empty() {
             return Ok(None);
         }
-        Self::check_path_to_stat(path)?;
-        self.opener.kind_of(path).map_err(stat_failure)
-    }
-
-    /// Checks that `path` is one which a file can have, as [`Self::check_path`] does,
-    /// for a method whose failure is `FileStatFailed`.
-    pub fn check_path_to_stat(path: &FlanString) -> Result<(), RuntimeError> {
-        match code_of_bad_path(path) {
-            Some(code) => Err(stat_failure(FileOpenError::new(Some(code.to_string())))),
-            None => Ok(()),
-        }
+        Self::check_path(path, "stat")?;
+        self.opener.kind_of(path).map_err(failure_at("stat", path))
     }
 
     /// Returns a watermark of currently tracked opened files (for REPL rollback).

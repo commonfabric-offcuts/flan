@@ -79,24 +79,35 @@ export class HostErrorCode {
   }
 
   /**
-   * Calls a function of Node's, and throws an error of the host's again with
-   * its code as this class has it, for a caller which looks at the `code`.
+   * Gets what one of Node's functions threw with the code of an error of the
+   * host's as this class has it.
+   *
+   * @param {*} error What was thrown.
+   * @returns {*} If it has a code other than that, an `Error` with that as its
+   *   `code` and its message, and otherwise what was thrown.
+   */
+  static named(error) {
+    const code = HostErrorCode.ofElseNull(error);
+
+    return ((code === null) || (code === error.code))
+      ? error
+      : Object.assign(new Error(code), { code });
+  }
+
+  /**
+   * Calls a function of Node's, and throws what it throws as {@link #named}
+   * gives that, for a caller which looks at the `code`.
    *
    * @template T
    * @param {() => T} call Function which makes the call.
    * @returns {T} What it returns.
-   * @throws {*} What it throws: if that has a code, an `Error` with this
-   *   class's code as its `code`, and otherwise as it is.
+   * @throws {*} Thrown if the call throws.
    */
   static naming(call) {
     try {
       return call();
     } catch (e) {
-      const code = HostErrorCode.ofElseNull(e);
-
-      throw ((code === null) || (code === /** @type {*} */ (e).code))
-        ? e
-        : Object.assign(new Error(code), { code });
+      throw HostErrorCode.named(e);
     }
   }
 

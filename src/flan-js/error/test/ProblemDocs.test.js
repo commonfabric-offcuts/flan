@@ -35,8 +35,18 @@ describe('ProblemDocs', () => {
   });
 
   test('writes one template per form of a message', () => {
-    expect(ProblemDocs.templatesOf('FileOpenFailed'))
-      .toStrictEqual(['Cannot open file: <why>.', 'Cannot open file.']);
+    expect(ProblemDocs.templatesOf('IoFailed')).toStrictEqual([
+      'Cannot open file: <code>.', 'Cannot open file.',
+      'Cannot get file status: <code>.', 'Cannot get file status.',
+      'Cannot read from `<path>`: <code>.',
+      'Cannot read from `<objectName>`: <code>.', 'Cannot read: <code>.',
+      'Cannot read from `<path>`.', 'Cannot read from `<objectName>`.',
+      'Cannot read.',
+      'Cannot write to `<path>`: <code>.',
+      'Cannot write to `<objectName>`: <code>.', 'Cannot write: <code>.',
+      'Cannot write to `<path>`.', 'Cannot write to `<objectName>`.',
+      'Cannot write.'
+    ]);
   });
 
   test('matches a placeholder whose case the message changes', () => {

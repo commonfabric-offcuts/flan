@@ -27,8 +27,9 @@ writing it.
   reading of its arguments by that description, except for what needs a file,
   and the usage summary.
 * `moduleErrors.flan` -- The quoting of a string in the text of a problem, and
-  of a message, and the finding of the unknown keys of a record of options, for
-  the modules in `core/` and `sys:`.
+  of a message, the message of a problem where a file is already named, and the
+  finding of the unknown keys of a record of options, for the modules in `core/`
+  and `sys:`.
 * `syntaxRecovery.flan` -- What `flan --check` does after a syntax error, to
   find others in the same text: what part of the text to leave out, for the
   parser to go on, and which errors only follow from another.
@@ -236,7 +237,7 @@ Opens where the results go, and gives an `OutputStream` which writes there.
 * `notTerminal :: Boolean`. Whether to treat every output of the run as not a
   terminal, whatever it is (`--tty=none`).
 
-A file which cannot be opened is the error `FileOpenFailed`, just as from
+A file which cannot be opened is the error `IoFailed`, just as from
 `fileSystem.openWrite()`. `fviMain` calls this once at most, before the user's
 program runs, and exits if it fails. It does not call it at all for `--help`,
 `--version`, or a mistake found before then.
@@ -348,8 +349,9 @@ piece.
 
 #### A write which fails
 
-* It is the error `StreamWriteFailed`, with the output's name (`stdout`,
-  `stderr`, or the path) and the host's error code alone.
+* It is the error `IoFailed`, whose `operation` is `@write`, with the name of the
+  output (an `objectName`, `@stdout` or `@stderr`) or its `path`, and the host's
+  error code.
 * It arises at the call which found it. That may be a later one than wrote the
   text: a read, or a write to another output, whose writing out of what was held
   fails. That read or write is then not done. A program can catch the error, and

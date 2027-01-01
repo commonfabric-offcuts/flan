@@ -12,6 +12,6 @@ while (name.length < 5000) {
   try {
     files.stat(`${directory}/${name}`)
   } catch (e) {
-    stdout.printStr(`${directory}: ${e.problem.payload[@why]}\n`)
+    stdout.printStr(`${directory}: ${e.problem.payload[@code].string}\n`)
   }
 })

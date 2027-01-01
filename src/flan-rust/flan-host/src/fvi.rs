@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use flan::data_model::{Problem, RuntimeError, Value};
-use flan::exec::{ByteSource, FileOpenError, FileOpener, StreamWriteError, SystemProgramOutcome};
+use flan::exec::{
+    ByteSource, FileOpenError, FileOpener, IoTarget, StreamWriteError, SystemProgramOutcome,
+    io_failed,
+};
 use flan::fval1::SpanKind;
 use flan::tty::{ColorMode, Palette, PaletteKey, RenderWidth, Rgb, StreamFacts};
 use flan::util::FlanStringAtom;
@@ -326,14 +329,8 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
             Box::new(move |_args, _ctx| match streams.end_partial_line_raw() {
                 Ok(()) | Err(StreamWriteError::Interrupted) => Ok(None),
                 Err(StreamWriteError::ReaderGone) => Err(EvalError::ReaderGone),
-                Err(StreamWriteError::Failed { stream, why }) => {
-                    let object_name = stream.map(FlanStringAtom::from);
-                    let re = RuntimeError::try_new(Problem::StreamWriteFailed {
-                        object_name,
-                        why: FlanStringAtom::from(why),
-                    })
-                    .unwrap_or_else(|_| RuntimeError::symbol_too_long());
-                    Err(EvalError::Runtime(re))
+                Err(StreamWriteError::Failed { target, code }) => {
+                    Err(EvalError::Runtime(io_failed("write", code, target)))
                 }
             }),
         )
@@ -404,11 +401,12 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
                             *result_opened
                                 .lock()
                                 .expect("result_opened mutex not poisoned") = false;
-                            let re = RuntimeError::try_new(Problem::FileOpenFailed {
-                                why: e.code.map(FlanStringAtom::from),
-                            })
-                            .unwrap_or_else(|_| RuntimeError::symbol_too_long());
-                            return Err(EvalError::Runtime(re));
+                            let target = IoTarget::File((*path).clone());
+                            return Err(EvalError::Runtime(io_failed(
+                                "open",
+                                e.code,
+                                Some(target),
+                            )));
                         }
                     };
                     let writer = streams
@@ -481,14 +479,8 @@ fn map_flush_error(err: StreamWriteError) -> EvalError {
     match err {
         StreamWriteError::ReaderGone => EvalError::ReaderGone,
         StreamWriteError::Interrupted => EvalError::Interrupted,
-        StreamWriteError::Failed { stream, why } => {
-            let object_name = stream.map(FlanStringAtom::from);
-            let re = RuntimeError::try_new(Problem::StreamWriteFailed {
-                object_name,
-                why: FlanStringAtom::from(why),
-            })
-            .unwrap_or_else(|_| RuntimeError::symbol_too_long());
-            EvalError::Runtime(re)
+        StreamWriteError::Failed { target, code } => {
+            EvalError::Runtime(io_failed("write", code, target))
         }
     }
 }
@@ -1053,7 +1045,7 @@ fn main(grant) :: Object {
             "err-delivered\n"
         );
 
-        // 2. EPIPE on a named result file is a catchable `StreamWriteFailed` naming it,
+        // 2. EPIPE on a named result file is a catchable `IoFailed` naming it,
         // NOT exit 141.
         let epipe_file = r#"
 fn main(grant) :: Object {
@@ -1064,7 +1056,7 @@ fn main(grant) :: Object {
         out.writeBytes(#0x[41])
         => "ok"
       } catch (e) {
-        => `${e.problem.tag}:${e.problem.payload[@objectName]}:${e.problem.payload[@why]}`
+        => `${e.problem.tag}:${e.problem.payload[@path]}:${e.problem.payload[@code]}`
       }
       grant[@stdout].printStr(`${got}\n`)
     }
@@ -1084,7 +1076,7 @@ fn main(grant) :: Object {
         assert_eq!(run_fvi_program_text_with_io("epipeFile", epipe_file, io), 0);
         assert_eq!(
             String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
-            "@core.problem.StreamWriteFailed@1:@pipe.out:EPIPE\n"
+            "@core.problem.IoFailed@1:pipe.out:@EPIPE\n"
         );
 
         // 3. End-of-run flush failure on result file reports `Cannot write to <name>: <code>.`
@@ -1188,7 +1180,7 @@ fn main(grant) :: Object {
     #[test]
     fn result_file_buffering_epipe_partial_line_not_terminal_and_reopen_rules() {
         // 1. EPIPE on held result-file text flushed mid-run (via `stderr`) is a
-        //    catchable `StreamWriteFailed` naming the file, and at end-of-run
+        //    catchable `IoFailed` naming the file, and at end-of-run
         //    prints `Cannot write to ...: EPIPE.` with exit status 1 (never 141).
         let held_epipe_mid = r#"
 fn main(grant) :: Object {
@@ -1200,7 +1192,7 @@ fn main(grant) :: Object {
         grant[@stderr].printStr("flush-now\n")
         => "ok"
       } catch (e) {
-        => `${e.problem.tag}:${e.problem.payload[@objectName]}:${e.problem.payload[@why]}`
+        => `${e.problem.tag}:${e.problem.payload[@path]}:${e.problem.payload[@code]}`
       }
       grant[@stdout].printStr(`${got}\n`)
     }
@@ -1223,7 +1215,7 @@ fn main(grant) :: Object {
         );
         assert_eq!(
             String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
-            "@core.problem.StreamWriteFailed@1:@pipe.out:EPIPE\n"
+            "@core.problem.IoFailed@1:pipe.out:@EPIPE\n"
         );
 
         let held_epipe_end = r#"
@@ -1291,7 +1283,7 @@ fn main(grant) :: Object {
         out.printStr("x")
         => "still-buffered"
       } catch (e) {
-        => `${e.problem.tag}:${e.problem.payload[@why]}`
+        => `${e.problem.tag}:${e.problem.payload[@code]}`
       }
       grant[@stdout].printStr(`${under}|${atLimit}\n`)
     }
@@ -1314,7 +1306,7 @@ fn main(grant) :: Object {
         );
         assert_eq!(
             String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
-            "buffered|@core.problem.StreamWriteFailed@1:ENOSPC\n"
+            "buffered|@core.problem.IoFailed@1:@ENOSPC\n"
         );
 
         // 3. `writeBytes` on a named result file flushes held text first so raw
@@ -1497,7 +1489,7 @@ fn main(grant) :: Object {
         grant[@openResultFile]("denied.out", false, false)
         => "opened"
       } catch (e) {
-        => `${e.problem.tag}:${e.problem.payload[@why]}`
+        => `${e.problem.tag}:${e.problem.payload[@code]}`
       }
       const out = grant[@openResultFile]("ok.out", false, false)
       out.printStr(`${first}|recovered\n`)
@@ -1532,14 +1524,14 @@ fn main(grant) :: Object {
         );
         assert_eq!(
             String::from_utf8(log.lock().unwrap().file.clone()).unwrap(),
-            "@core.problem.FileOpenFailed@1:EACCES|recovered\n"
+            "@core.problem.IoFailed@1:@EACCES|recovered\n"
         );
     }
 
     #[test]
     fn end_partial_line_errors_ordering_closed_stderr_default_status_and_light_fallback() {
         // 8a. `endPartialLine()` propagates a write failure as catchable
-        //     `StreamWriteFailed` instead of swallowing it.
+        //     `IoFailed` instead of swallowing it.
         let end_partial_io_err = r#"
 fn main(grant) :: Object {
   class Face {
@@ -1550,7 +1542,7 @@ fn main(grant) :: Object {
         grant[@endPartialLine]()
         => "swallowed"
       } catch (e) {
-        => `${e.problem.tag}:${e.problem.payload[@why]}`
+        => `${e.problem.tag}:${e.problem.payload[@code]}`
       }
       grant[@stdout].printStr(`${got}\n`)
     }
@@ -1577,7 +1569,7 @@ fn main(grant) :: Object {
         );
         assert_eq!(
             String::from_utf8(log.lock().unwrap().stdout.clone()).unwrap(),
-            "@core.problem.StreamWriteFailed@1:EIO\n"
+            "@core.problem.IoFailed@1:@EIO\n"
         );
 
         // 8b. `endPartialLine()` propagates `EPIPE` as uncatchable exit 141.

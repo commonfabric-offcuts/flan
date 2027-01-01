@@ -127,8 +127,10 @@ stderr:
 exit 1
 
 $ flan --eval 'try { fileSystem.stat("a\u{0}b") } catch (e) { => e.problem }'
-#core.problem.FileStatFailed@1 {
-  why: "EINVAL"
+#core.problem.IoFailed@1 {
+  code: @EINVAL,
+  operation: @stat,
+  path: "a\u{0}b"
 }
 --
 

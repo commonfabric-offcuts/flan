@@ -5,6 +5,7 @@ import {
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 import { RunOutput } from '#p/RunOutput';
 
@@ -49,7 +50,7 @@ function outputOf(options = {}) {
       return {
         write:   (text) => {
           if (full.includes(path)) {
-            throw new Error('ENOSPC');
+            throw hostError('ENOSPC');
           }
 
           events.push(`${path}: ${text}`);

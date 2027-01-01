@@ -63,8 +63,8 @@ $ flan
 > import { messageOf } from core:errors
 > messageOf(#core.problem.HashAlgorithmUnknown@1 { algorithm: @"" })
 "Unknown hash algorithm: ``."
-> messageOf(#core.problem.ReadFailed@1 { why: "" })
-"#core.problem.ReadFailed@1{why:\"\"}"
+> messageOf(#core.problem.IoFailed@1 { code: @"", operation: @read })
+"#core.problem.IoFailed@1{code:@\"\",operation:@read}"
 > messageOf(#core.problem.ArgCount@1 { callee: @method, min: 1, actual: 2 })
 "#core.problem.ArgCount@1{actual:2,callee:@method,min:1}"
 > messageOf(#core.problem.NotAccepted@1 { className: @A, span: { path: "p", start: -1 } })

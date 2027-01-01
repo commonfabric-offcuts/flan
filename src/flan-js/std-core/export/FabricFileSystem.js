@@ -2,9 +2,7 @@ import {
   BaseFabricValue, FabricClass, FabricObject, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
-import {
-  FlanArgError, FlanError, FlanRuntimeError
-} from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { TextPrintSink } from '@this/std-print';
 import { FlanText } from '@this/text-syntax';
 
@@ -152,11 +150,11 @@ export class FabricFileSystem extends FabricObject {
    *   path is empty, or has an unpaired surrogate or a NUL, never can be.
    */
   _model_openRead(path) {
-    const name   = FabricFileSystem.#pathOf(
-      'openRead', path, FlanRuntimeError.cannotOpenFile);
-    const opened = FabricFileSystem.#reaching(
-      () => this.#opener.openSource(name), FlanRuntimeError.cannotOpenFile);
+    const name   = FabricFileSystem.#pathOf('openRead', path, 'open');
+    const opened = FabricFileSystem.#doing(
+      'open', name, () => this.#opener.openSource(name));
     const source = Object.freeze({
+      path:  name,
       read:  (/** @type {Uint8Array} */ buffer) => opened.read(buffer),
       close: () => opened.close?.()
     });
@@ -187,32 +185,20 @@ export class FabricFileSystem extends FabricObject {
    *   ``Cannot write to `<path>`: <code>.``.
    */
   _model_openWrite(path, keywords = null) {
-    const name   = FabricFileSystem.#pathOf(
-      'openWrite', path, FlanRuntimeError.cannotOpenFile);
+    const name   = FabricFileSystem.#pathOf('openWrite', path, 'open');
     const append =
       FabricFileSystem.#flagOf(keywords, FabricFileSystem.#KEY_APPEND);
-    const output = FabricFileSystem.#reaching(
-      () => this.#opener.openOutput(name, append),
-      FlanRuntimeError.cannotOpenFile);
-    const text   = new TextPrintSink((t) => {
-      try {
-        output.write(t);
-      } catch (e) {
-        throw FabricFileSystem.#writeFailureOf(name, e);
-      }
-    });
+    const output = FabricFileSystem.#doing(
+      'open', name, () => this.#opener.openOutput(name, append));
+    const text   = new TextPrintSink((t) =>
+      FabricFileSystem.#doing('write', name, () => output.write(t)));
 
     const sink = Object.freeze({
       printStr:   text.printStr.bind(text),
       printValue: text.printValue.bind(text),
       writeBytes: (typeof output.writeBytes === 'function')
-        ? (/** @type {Uint8Array} */ bytes) => {
-          try {
-            output.writeBytes?.(bytes);
-          } catch (e) {
-            throw FabricFileSystem.#writeFailureOf(name, e);
-          }
-        }
+        ? (/** @type {Uint8Array} */ bytes) => FabricFileSystem.#doing(
+          'write', name, () => output.writeBytes?.(bytes))
         : undefined,
       close:      () => output.close()
     });
@@ -251,10 +237,9 @@ export class FabricFileSystem extends FabricObject {
       return null;
     }
 
-    const name = FabricFileSystem.#pathOf(
-      'stat', path, FlanRuntimeError.cannotGetFileStatus);
-    const kind = FabricFileSystem.#reaching(
-      () => this.#opener.kindOf(name), FlanRuntimeError.cannotGetFileStatus);
+    const name = FabricFileSystem.#pathOf('stat', path, 'stat');
+    const kind = FabricFileSystem.#doing(
+      'stat', name, () => this.#opener.kindOf(name));
 
     return (kind === null)
       ? null
@@ -275,14 +260,12 @@ export class FabricFileSystem extends FabricObject {
    *   file system reaches at the path (``Cannot get file status: <code>.``).
    */
   _model_subDirectory(path, keywords = null) {
-    const name        = FabricFileSystem.#pathOf(
-      'subDirectory', path, FlanRuntimeError.cannotGetFileStatus);
+    const name        = FabricFileSystem.#pathOf('subDirectory', path, 'stat');
     const followLinks =
       FabricFileSystem.#flagOf(keywords, FabricFileSystem.#KEY_FOLLOW_LINKS);
 
-    return this.#limitedTo(FabricFileSystem.#reaching(
-      () => this.#opener.subDirectory(name, followLinks),
-      FlanRuntimeError.cannotGetFileStatus));
+    return this.#limitedTo(FabricFileSystem.#doing(
+      'stat', name, () => this.#opener.subDirectory(name, followLinks)));
   }
 
   /**
@@ -384,14 +367,13 @@ export class FabricFileSystem extends FabricObject {
    *
    * @param {string} methodName The method's name, for an error.
    * @param {BaseFabricValue} path The path, a `string` value.
-   * @param {(code: string) => FlanRuntimeError} failureOf Function which makes
-   *   the method's error for a failure with an error code.
+   * @param {string} operation What the method has the host do, for an error.
    * @returns {string} The path.
    * @throws {FlanRuntimeError} Thrown if it is not a string, or if no file can
    *   have it as a path: if it has an unpaired surrogate (the code `EILSEQ`),
    *   or otherwise a NUL (`EINVAL`), or if it is empty (`ENOENT`).
    */
-  static #pathOf(methodName, path, failureOf) {
+  static #pathOf(methodName, path, operation) {
     BaseFabricValue.mustBeValue(path);
 
     // A program's value, so checked: what it is is not known by construction.
@@ -400,7 +382,9 @@ export class FabricFileSystem extends FabricObject {
         methodName, 1, 'String', path.className);
     }
 
-    const result = path.text;
+    const result    = path.text;
+    const failureOf = (/** @type {string} */ code) =>
+      FlanRuntimeError.ioFailed(operation, code, { path: result });
 
     if (!FlanText.isWellFormed(result)) {
       // No file has such a name, and a host asked for one may open another
@@ -418,51 +402,23 @@ export class FabricFileSystem extends FabricObject {
   }
 
   /**
-   * Calls the opener, through a function which does, reporting a failure as a
-   * runtime error: one the opener threw as a `FlanError`, as it is; and any
-   * other, as the method's own error, with the host's error code if there is
-   * one. A failure of the engine is not one of the opener's, and goes on as it
-   * is.
+   * Does something with a file, through a function which has the host do it,
+   * making a failure of the host's a runtime error, which has the path (see
+   * `FlanRuntimeError.ioFailureOf()`).
    *
    * @template T
-   * @param {() => T} call Function which calls the opener.
-   * @param {(code: ?string) => FlanRuntimeError} failureOf Function which makes
-   *   the method's error, given the host's error code, or `null` for none.
-   * @returns {T} What the opener gave.
-   * @throws {FlanError} Thrown if the opener failed.
+   * @param {string} operation What the host does.
+   * @param {string} path The file's path.
+   * @param {() => T} call Function which has the host do it.
+   * @returns {T} What that gave.
+   * @throws {FlanRuntimeError} Thrown if the host failed.
    */
-  static #reaching(call, failureOf) {
+  static #doing(operation, path, call) {
     try {
       return call();
     } catch (e) {
-      if ((e instanceof FlanError) || FlanRuntimeError.isEngineError(e)) {
-        throw e;
-      }
-
-      const code = /** @type {*} */ (e)?.code;
-
-      throw failureOf((typeof code === 'string') ? code : null);
+      throw FlanRuntimeError.ioFailureOf(operation, e, { path });
     }
-  }
-
-  /**
-   * Gets the error to report for a write to a file which failed, made as for a
-   * read which fails: one the writer threw as a `FlanError`, as it is; and any
-   * other, as `` Cannot write to `<path>`: <why>. ``, with the reason from the
-   * writer's error (for a host's file, only its error code). A failure of the
-   * engine is not one of the writing, and goes on as it is.
-   *
-   * @param {string} name The file's path, the stream's name.
-   * @param {*} error What the write threw.
-   * @returns {*} What to throw.
-   */
-  static #writeFailureOf(name, error) {
-    if ((error instanceof FlanError) || FlanRuntimeError.isEngineError(error)) {
-      return error;
-    }
-
-    return FlanRuntimeError.outputWriteFailed(
-      name, (error instanceof Error) ? error.message : String(error));
   }
 
   static {

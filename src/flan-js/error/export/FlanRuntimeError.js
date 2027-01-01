@@ -664,6 +664,56 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * An operation of the host's which failed: one on a file, or on one of the
+   * standard streams.
+   *
+   * @param {string} operation What failed: `open`, `stat`, `read`, or `write`.
+   * @param {?string} [code] The host's error code, such as `ENOENT`, or `null`
+   *   if it gave none.
+   * @param {{ path?: ?string, objectName?: ?string }} [what] What it was on: a
+   *   file, by its path, or another stream, by its name; or neither, where what
+   *   reports the error names it.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static ioFailed(operation, code = null, { path, objectName } = {}) {
+    return FlanRuntimeError.ofProblem('IoFailed', {
+      operation, code, path: path ?? null, objectName: objectName ?? null
+    });
+  }
+
+  /**
+   * Gets the error to report for an operation of the host's which threw: what
+   * {@link #ioFailed} makes, with the `code` of what was thrown, if it is a
+   * string. What isn't the host's failure is given as it is: a failure of the
+   * engine, or any other `FlanError`. So is an error of that kind from further
+   * in, unless it has nothing of what the operation was on, which it then gets.
+   *
+   * @param {string} operation What failed, as for {@link #ioFailed}.
+   * @param {*} error What was thrown.
+   * @param {{ path?: ?string, objectName?: ?string }} [what] What it was on, as
+   *   for {@link #ioFailed}.
+   * @returns {*} The error to throw.
+   */
+  static ioFailureOf(operation, error, what = {}) {
+    if (FlanRuntimeError.isEngineError(error)) {
+      return error;
+    } else if (error instanceof FlanError) {
+      const { name, facts } = (/** @type {*} */ (error)).problem ?? {};
+
+      return ((name === 'IoFailed') && (facts.operation === operation)
+          && (facts.path === null) && (facts.objectName === null))
+        ? FlanRuntimeError.ioFailed(operation, facts.code, what)
+        : error;
+    }
+
+    const code = error?.code;
+
+    return FlanRuntimeError.ioFailed(
+      operation, ((typeof code === 'string') && (code !== '')) ? code : null,
+      what);
+  }
+
+  /**
    * Indicates whether an error which an operation of the host's threw is the
    * engine's own, for running out of something such as its stack, and not the
    * host's report that the operation failed: a `RangeError`, or
@@ -1236,20 +1286,6 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A read of an input stream which its source failed, as a host's input
-   * does with an I/O error.
-   *
-   * @param {?string} objectName The stream's name, or `null` if it has none.
-   * @param {string} problem What the source gave as the reason: for a
-   *   host's input, its error code, such as `EIO`.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static inputReadFailed(objectName, problem) {
-    return FlanRuntimeError.ofProblem('StreamReadFailed',
-      { objectName, why: problem });
-  }
-
-  /**
    * A read of a rewindable input stream that would look past an active mark's
    * `maxBytes` limit.
    *
@@ -1307,56 +1343,6 @@ export class FlanRuntimeError extends FlanError {
   static streamReadStopped(objectName, reader) {
     return FlanRuntimeError.ofProblem('StreamReadStopped',
       { objectName, kind: reader ? 'reader' : 'stream' });
-  }
-
-  /**
-   * A write to an output stream which failed where the output goes, as a
-   * host's output does with an I/O error.
-   *
-   * @param {?string} objectName The stream's name, or `null` if it has none.
-   * @param {string} problem What the output gave as the reason: for a
-   *   host's output, its error code, such as `ENOSPC`.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static outputWriteFailed(objectName, problem) {
-    return FlanRuntimeError.ofProblem('StreamWriteFailed',
-      { objectName, why: problem });
-  }
-
-  /**
-   * A read of an input of a command-line tool (its input values, a program
-   * file, an option file) which the input failed, as a host's input does
-   * with an I/O error. The tool names the input before the message.
-   *
-   * @param {string} problem What the input gave as the reason: for a
-   *   host's input, its error code, such as `EIO`.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static cannotRead(problem) {
-    return FlanRuntimeError.ofProblem('ReadFailed', { why: problem });
-  }
-
-  /**
-   * A file which a command-line tool cannot open, to read or to write. The
-   * tool names the file before the message.
-   *
-   * @param {?string} [problem] What the host gave as the reason: its error
-   *   code, such as `ENOENT`; or `null` if it gave none.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static cannotOpenFile(problem = null) {
-    return FlanRuntimeError.ofProblem('FileOpenFailed', { why: problem });
-  }
-
-  /**
-   * A path of which the host cannot tell what is there.
-   *
-   * @param {?string} [problem] What the host gave as the reason: its error
-   *   code, such as `EACCES`; or `null` if it gave none.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static cannotGetFileStatus(problem = null) {
-    return FlanRuntimeError.ofProblem('FileStatFailed', { why: problem });
   }
 
   /**

@@ -1,5 +1,5 @@
 import {
-  FlanError, FlanRuntimeError, FlanSyntaxError
+  FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import { LineTally, StringUtil, Utf8Decoder } from '@this/util';
 
@@ -26,9 +26,8 @@ export class TextInput {
    * For an invalid byte sequence, throws the syntax error which locates it,
    * by a count of the text before it that we make only then; for text longer
    * than a string can be, or a read which the input fails, a runtime error
-   * (saying, for a read, what the input said: its message, a host error code
-   * such as `EIO` for the tools' inputs), for the caller to report like any
-   * other.
+   * (with the host's error code for a read, such as `EIO`), for the caller to
+   * report like any other.
    *
    * @param {{ read: Function, close: Function }} input The open input.
    * @param {string} name How the input is named in error messages.
@@ -107,12 +106,7 @@ export class TextInput {
     try {
       return input.read(buffer);
     } catch (e) {
-      if (e instanceof FlanError) {
-        throw e;
-      }
-
-      throw FlanRuntimeError.cannotRead(
-        (e instanceof Error) ? e.message : String(e));
+      throw FlanRuntimeError.ioFailureOf('read', e);
     }
   }
 

@@ -20,14 +20,15 @@ const overflowingPath = () => {
 };
 
 describe('openSource()', () => {
-  test('reports a failed read by the host error code alone', () => {
+  test('reports a failed read by the host error code', () => {
     // A directory opens for reading, and each read of it fails (`EISDIR`): a
     // real host read error, without having to make one happen on a device.
     const dir   = fileURLToPath(new URL('.', import.meta.url));
     const input = new NodeIo(16).openSource(dir);
 
     try {
-      expect(() => input.read(new Uint8Array(8))).toThrow(/^EISDIR$/);
+      expect(() => input.read(new Uint8Array(8)))
+        .toThrow(expect.objectContaining({ code: 'EISDIR' }));
     } finally {
       input.close();
     }
@@ -238,16 +239,17 @@ describe('openOutput()', () => {
 });
 
 describe('write() and writeBytes()', () => {
-  test('report a failed write by the host error code alone', () => {
+  test('report a failed write by the host error code', () => {
     // A file opened only to read fails each write (`EBADF`): a real host
     // write error, as a standard stream opened only to read gives.
     const fd = fs.openSync(fileURLToPath(import.meta.url), 'r');
     const io = new NodeIo(16);
 
     try {
-      expect(() => io.write(fd, 'x')).toThrow(/^EBADF$/);
-      expect(() => io.writeBytes(fd, new Uint8Array([0x78])))
-        .toThrow(/^EBADF$/);
+      const failure = expect.objectContaining({ code: 'EBADF' });
+
+      expect(() => io.write(fd, 'x')).toThrow(failure);
+      expect(() => io.writeBytes(fd, new Uint8Array([0x78]))).toThrow(failure);
     } finally {
       fs.closeSync(fd);
     }

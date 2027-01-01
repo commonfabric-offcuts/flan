@@ -47,7 +47,7 @@ export class Fvi {
    *   asking it for its background color as `{ r, g, b }` or `null`, which
    *   `fvi` itself does for colored output to a terminal, and at most once;
    *   without it, there is no terminal to ask); `write(fd, text)` (writes to
-   *   stdout, `1`, or stderr, `2`, or throws an `Error` whose message is the
+   *   stdout, `1`, or stderr, `2`, or throws an `Error` whose `code` is the
    *   host's error code if it cannot: `EPIPE` for a reader gone);
    *   `writeBytes(fd, bytes)` (optional: writes a `Uint8Array` as it is,
    *   failing as `write` does; without it, bytes a program writes to `stdout`

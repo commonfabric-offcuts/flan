@@ -1,6 +1,7 @@
 ---
-Quoting a string in the text of a problem, and of a message, and finding the
-unknown keys of a record of options, for the modules in `core/` and `sys:`.
+Quoting a string in the text of a problem, and of a message, wording a problem
+where a file is already named, and finding the unknown keys of a record of
+options, for the modules in `core/` and `sys:`.
 ---
 
 import { locationOf, messageOf } from core:errors
@@ -36,6 +37,27 @@ export fn contentOf(text :: String) :: String {
 
   return `${text as Array, array: each}`
 }
+---
+Gets the message of a problem for a text which names a file, or another input,
+before the message. That of a read which failed is without the name, which would
+be there twice.
+
+* args:
+  * problem: The problem.
+* returns: The message.
+---
+export fn messageOfNamed(problem :: Pickle) :: String {
+  const payload = problem.payload
+
+  if ((problem.tag != @"core.problem.IoFailed@1")
+      || (payload[@operation] != @read)) {
+    return messageOf(problem)
+  }
+
+  return messageOf(
+    #core.problem.IoFailed@1 { code: ?payload[@code], operation: @read })
+}
+
 ---
 Gets a string's content as a whole message quotes it, for a message which is
 put together in Flan and not made from a problem's facts: as

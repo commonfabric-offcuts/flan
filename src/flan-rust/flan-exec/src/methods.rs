@@ -1647,7 +1647,7 @@ pub(crate) fn builtin_method(
                     args[0].class_name(),
                 )));
             };
-            crate::FileSystemHandle::check_path(path)?;
+            crate::FileSystemHandle::check_path(path, "open")?;
             let append = flag_keyword(keywords, "append")?;
             let id = *next_iota_id;
             let stream = fs.open_write(path, append, id)?;
@@ -1671,7 +1671,7 @@ pub(crate) fn builtin_method(
                     args[0].class_name(),
                 )));
             };
-            crate::FileSystemHandle::check_path_to_stat(path)?;
+            crate::FileSystemHandle::check_path(path, "stat")?;
             let follow_links = flag_keyword(keywords, "followLinks")?;
             let id = *next_iota_id;
             let limited = fs.sub_directory(path, follow_links, id)?;

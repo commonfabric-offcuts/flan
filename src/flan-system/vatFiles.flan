@@ -12,6 +12,7 @@ system has what the caller's reaches. What it opens takes none of the caller's
 
 import { flanCode, fval1, string } from core:dataFormats
 import { locationOf, messageOf } from core:errors
+import { messageOfNamed } from sys:moduleErrors
 
 ---
 The names of the project files.
@@ -85,15 +86,15 @@ Gets the problem of a failure to tell what is at a path as that of a failure to
 open the file, which is how a message has either.
 ---
 fn openFailureOf(error) :: Pickle => (
-  #core.problem.FileOpenFailed@1 { ...error.problem.payload })
+  #core.problem.IoFailed@1 { ...error.problem.payload, operation: @open })
 
 ---
 Tells whether an error is of the host's failure with a file. If the text of a file
 is not UTF-8, that isn't one: it's an error in the code, with its place there.
 ---
-fn isFileFailure(error) :: Boolean => [
-  @"core.problem.FileOpenFailed@1", @"core.problem.ReadFailed@1"
-].locate(error.problem.tag)?
+fn isFileFailure(error) :: Boolean => (
+  (error.problem.tag == @"core.problem.IoFailed@1")
+    && [@open, @read].locate(error.problem.payload[@operation])?)
 
 ---
 What is given to the vat from one path.
@@ -214,7 +215,7 @@ class CodeFiles {
       => textOf(path)
     } catch (e) {
       if (isFileFailure(e)) {
-        loader.fail(name, `${quoted(path)}: ${messageOf(e)}`)
+        loader.fail(name, `${quoted(path)}: ${messageOfNamed(e.problem)}`)
       }
 
       throw e
@@ -402,25 +403,18 @@ class CodeFiles {
   ---
   fn failAt(path :: String, problem :: Pickle) :: void {
     throw #sys.problem.CodeUnusable@1 {
-      :problem, why: `${shown(path)}: ${messageOf(problem)}`
+      :problem, why: `${shown(path)}: ${messageOfNamed(problem)}`
     }
   }
 
   ---
-  Reads the text of a file. If that fails, the error is `ReadFailed`, as it is one
-  of a file at a path, and not of a stream which the program has.
+  Reads the text of a file.
   ---
   fn textOf(path :: String) :: String {
     const stream = fileSystem.openRead(path)
 
     try {
       return string.readToEnd(stream)
-    } catch (e) {
-      if (e.problem.tag == @"core.problem.StreamReadFailed@1") {
-        throw #core.problem.ReadFailed@1 { why: e.problem.payload[@why] }
-      }
-
-      throw e
     } finally {
       stream.close()
     }

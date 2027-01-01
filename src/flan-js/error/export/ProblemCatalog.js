@@ -640,16 +640,6 @@ export class ProblemCatalog {
         (f) => `Cannot export the module \`project:${text(f.module)}\`:`
           + ` ${shown(f.why)}`],
 
-      ['FileOpenFailed', 'why?:string+',
-        (f) => (f.why === null)
-          ? 'Cannot open file.'
-          : `Cannot open file: ${shown(f.why)}.`],
-
-      ['FileStatFailed', 'why?:string+',
-        (f) => (f.why === null)
-          ? 'Cannot get file status.'
-          : `Cannot get file status: ${shown(f.why)}.`],
-
       ['Fvj1PayloadInvalid', 'tag:symbol detail:string+',
         (f) => `Cannot write a pickle tagged \`${text(f.tag)}\` as FVJ1:`
           + ` ${shown(f.detail)}`],
@@ -712,6 +702,28 @@ export class ProblemCatalog {
 
       ['IndexNotInt', 'className:symbol',
         (f) => `Index must be an \`Int\`; got ${value(f)}.`],
+
+      // `operation` is `open`, `stat`, `read`, or `write`. What a read or a
+      // write was on is a file, by its `path`, or a stream, by its
+      // `objectName`; or neither, where what shows the message names it.
+      ['IoFailed',
+        'operation:symbol code?:symbol+ path?:string objectName?:symbol',
+        (f) => {
+          const name = f.path ?? f.objectName;
+          const of   = (/** @type {string} */ word) =>
+            ((name === null) ? '' : ` ${word} \`${text(name)}\``);
+          const what = new Map([
+            ['open', () => 'open file'],
+            ['read', () => `read${of('from')}`],
+            ['stat', () => 'get file status'],
+            ['write', () => `write${of('to')}`]
+          ]).get(f.operation)
+            ?? (() => `do the operation \`${text(f.operation)}\`${of('on')}`);
+
+          return (f.code === null)
+            ? `Cannot ${what()}.`
+            : `Cannot ${what()}: ${shown(f.code)}.`;
+        }],
 
       ['JsonFloatNotWritable', 'text:string',
         (f) => `Cannot write the float \`${shown(f.text)}\` as JSON.`],
@@ -937,9 +949,6 @@ export class ProblemCatalog {
         (f) => `Cannot write the quant unit \`${text(f.unit)}\` as`
           + ` ${fmt(f)}.`],
 
-      ['ReadFailed', 'why:string+',
-        (f) => `Cannot read: ${shown(f.why)}.`],
-
       ['ReadSplitUnknown', 'name:symbol',
         (f) => `Unknown read split: \`${text(f.name)}\`.`],
 
@@ -982,15 +991,6 @@ export class ProblemCatalog {
           + 'stream with `new RewindableInputStream(stream)`, or use '
           + '`.readToEnd()`.'],
 
-      ['StreamReadFailed', 'objectName?:symbol why:string+',
-        (f) => {
-          const stream = (f.objectName === null)
-            ? 'an input stream'
-            : `\`${text(f.objectName)}\``;
-
-          return `Cannot read from ${stream}: ${shown(f.why)}.`;
-        }],
-
       ['StreamReadStopped', 'objectName?:symbol kind:symbol',
         (f) => {
           const what = (f.kind === 'reader')
@@ -1002,15 +1002,6 @@ export class ProblemCatalog {
 
           return `Cannot read from ${target}: a read of it was stopped.`
             + ' Make a new one.';
-        }],
-
-      ['StreamWriteFailed', 'objectName?:symbol why:string+',
-        (f) => {
-          const stream = (f.objectName === null)
-            ? 'an output stream'
-            : `\`${text(f.objectName)}\``;
-
-          return `Cannot write to ${stream}: ${shown(f.why)}.`;
         }],
 
       ['SuperLacksMethod', 'className:symbol name:symbol',

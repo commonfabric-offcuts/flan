@@ -6,6 +6,7 @@ import { FabricBoolean, FabricRecord, FabricSymbol } from '@this/data-model';
 import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
 import { StringUtil, Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 /**
  * Makes the error of a file which cannot be opened, as a host's is.
@@ -1580,7 +1581,7 @@ describe('`args`, `argv`, and `env`', () => {
 });
 
 describe('an input whose read fails', () => {
-  const eio = new Error('EIO');
+  const eio = hostError('EIO');
 
   test('reports a failed read of the input at its source, by its code', () => {
     expect(run(['--write-format=compact', 'it'], { '-': { text: '1 2', error: eio } }))
@@ -2484,7 +2485,7 @@ describe('writes which fail', () => {
       if (exited !== null) {
         return;
       } else if (code !== null) {
-        throw new Error(code);
+        throw hostError(code);
       }
 
       events.push(`${place}: ${(typeof data === 'string')

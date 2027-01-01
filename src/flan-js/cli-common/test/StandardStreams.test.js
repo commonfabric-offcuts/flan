@@ -1,5 +1,6 @@
 import { FlanRuntimeError } from '@this/error';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 import { Exit } from '#x/Exit';
 import { OutputBuffer } from '#x/OutputBuffer';
@@ -23,7 +24,7 @@ function hostOf(events, options = {}) {
     const code = failing[fd];
 
     if (code !== undefined) {
-      throw new Error(code);
+      throw hostError(code);
     }
 
     events.push(
@@ -99,7 +100,7 @@ describe('write() and writeBytes()', () => {
     expect(events).toStrictEqual(['1: a\n', '2: b\n']);
   });
 
-  test('report a write which fails as `StreamWriteFailed`, named for the stream, with the host\'s error code', () => {
+  test('report a write which fails as `IoFailed`, named for the stream, with the host\'s error code', () => {
     const streams =
       new StandardStreams(hostOf([], { failing: { 1: 'EBADF', 2: 'EIO' } }));
     const out     = thrownBy(() => streams.write(1, 'a'));
@@ -107,7 +108,10 @@ describe('write() and writeBytes()', () => {
 
     expect(out).toBeInstanceOf(FlanRuntimeError);
     expect(out.problem).toStrictEqual({
-      name: 'StreamWriteFailed', facts: { objectName: 'stdout', why: 'EBADF' }
+      name:  'IoFailed',
+      facts: {
+        operation: 'write', code: 'EBADF', path: null, objectName: 'stdout'
+      }
     });
     expect(out.message).toBe('Cannot write to `stdout`: EBADF.');
     expect(err.message).toBe('Cannot write to `stderr`: EIO.');
@@ -231,7 +235,7 @@ describe('writeMessage()', () => {
     const streams = new StandardStreams({
       write: (/** @type {number} */ fd, /** @type {string} */ text) => {
         if (failing[fd] !== undefined) {
-          throw new Error(failing[fd]);
+          throw hostError(failing[fd]);
         }
 
         written.push(`${fd}: ${text}`);
@@ -323,7 +327,8 @@ describe('endingStatusOf()', () => {
   test('reports a write which failed on stderr, with no location, and gives 1', () => {
     const events  = [];
     const streams = new StandardStreams(hostOf(events));
-    const failure = FlanRuntimeError.outputWriteFailed('stdout', 'EBADF');
+    const failure = FlanRuntimeError.ioFailed(
+      'write', 'EBADF', { objectName: 'stdout' });
 
     expect(streams.endingStatusOf(failure)).toBe(1);
     expect(events).toStrictEqual(['2: Cannot write to `stdout`: EBADF.\n']);
@@ -332,7 +337,8 @@ describe('endingStatusOf()', () => {
   test('gives 1 where the report cannot be written either', () => {
     const streams =
       new StandardStreams(hostOf([], { failing: { 2: 'EBADF' } }));
-    const failure = FlanRuntimeError.outputWriteFailed('stderr', 'EBADF');
+    const failure = FlanRuntimeError.ioFailed(
+      'write', 'EBADF', { objectName: 'stderr' });
 
     expect(streams.endingStatusOf(failure)).toBe(1);
   });
@@ -366,26 +372,5 @@ describe('run()', () => {
       return 0;
     }, () => buffer.flush())).toBe(1);
     expect(events).toStrictEqual(['2: Cannot write to `stdout`: EBADF.\n']);
-  });
-});
-
-describe('writeFailureOf()', () => {
-  test('reports a write to an output which failed as `StreamWriteFailed`, named for it', () => {
-    const failure =
-      StandardStreams.writeFailureOf('out.txt', new Error('EPIPE'));
-
-    expect(failure).toBeInstanceOf(FlanRuntimeError);
-    expect(failure.problem).toStrictEqual({
-      name: 'StreamWriteFailed', facts: { objectName: 'out.txt', why: 'EPIPE' }
-    });
-    expect(failure.message).toBe('Cannot write to `out.txt`: EPIPE.');
-  });
-
-  test('gives a `FlanError`, or the engine\'s own error, as it is', () => {
-    const engine = new RangeError('Maximum call stack size exceeded');
-    const flan   = FlanRuntimeError.streamClosed('out.txt', false);
-
-    expect(StandardStreams.writeFailureOf('out.txt', engine)).toBe(engine);
-    expect(StandardStreams.writeFailureOf('out.txt', flan)).toBe(flan);
   });
 });

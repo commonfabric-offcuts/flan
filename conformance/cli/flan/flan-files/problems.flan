@@ -1,0 +1,22 @@
+import { messageOf } from core:errors
+
+// Writes the problem of what a call raises, and its message, to `stderr`, since
+// `stdout` can't be written to.
+fn show(work) {
+  try {
+    work()
+  } catch (e) {
+    stderr.printStr(`${e.problem}\n  ${messageOf(e)}\n`)
+  }
+}
+
+show(fn () { fileSystem.openRead("no/such.txt") })
+show(fn () { fileSystem.openWrite("no/such.txt") })
+show(fn () { fileSystem.stat("a\u{0}b") })
+show(fn () { fileSystem.subDirectory("no") })
+// A directory opens to read, and can't be read.
+show(fn () { fileSystem.openRead("./").readAll() })
+show(fn () { stdout.writeBytes(#0x[41]) })
+// What was held back of `stdout` is written out before the read.
+stdout.printStr("x")
+show(fn () { stdin.readAll() })

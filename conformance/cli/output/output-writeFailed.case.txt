@@ -1,6 +1,6 @@
 #
 # A write to stdout or stderr which fails other than by finding the reader
-# gone is the runtime error `StreamWriteFailed`, with the host's error code,
+# gone is the runtime error `IoFailed`, with the host's error code,
 # and ends the run with status 1: here, a write to a stream opened only to
 # read, `/dev/null`, which fails with `EBADF`. One which a call of the
 # program's finds is located at the call, and one in writing out the results

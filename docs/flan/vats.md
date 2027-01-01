@@ -543,7 +543,7 @@ a replay gives a vat its input again, from a log. The input is:
 * What the vat's capabilities give it: which of them its grant holds, and what
   each call of one returns or raises. That covers the bytes read from `stdin` or
   from a file, as the values `fvi` reads are; whether a file opens, what is at a
-  path (as `fileSystem.stat()` tells), and the host's error code (`why`) where
+  path (as `fileSystem.stat()` tells), and the host's error code (`code`) where
   either fails; whether an output stream is a terminal, and its `.columns`; and
   whether there is a terminal, and how it answers a query, if it does in the
   time allowed.

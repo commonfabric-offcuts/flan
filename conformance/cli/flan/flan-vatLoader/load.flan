@@ -52,8 +52,8 @@ fn astOf(path :: String, isAst :: Boolean, form :: Symbol) :: Pickle {
 ---
 Says why the host can't do something with a file.
 ---
-fn failureAt(path :: String, why :: String) :: String => (
-  `${shown(path)}: ${messageOf(#core.problem.FileOpenFailed@1 { :why })}`)
+fn failureAt(path :: String, operation :: Symbol, code :: Symbol) :: String => (
+  `${shown(path)}: ${messageOf(#core.problem.IoFailed@1 { :code, :operation })}`)
 
 ---
 Finds and reads the modules of a project for a loader, by their names.
@@ -85,13 +85,11 @@ class ProjectFiles {
     const ast  = try {
       => astOf(path, file[@form] == @flanAst, @module)
     } catch (e) {
-      const ?why = e.problem.payload[@why]
+      const payload = e.problem.payload
 
-      if (e.problem.tag == @"core.problem.FileOpenFailed@1") {
-        loader.fail(name, failureAt(path, why))
-      } else if (e.problem.tag == @"core.problem.StreamReadFailed@1") {
-        loader.fail(name, `${shown(path)}: ${
-          messageOf(#core.problem.ReadFailed@1 { :why })}`)
+      if (e.problem.tag == @"core.problem.IoFailed@1") {
+        loader.fail(name,
+          failureAt(path, payload[@operation], payload[@code]))
       }
 
       throw e
@@ -170,7 +168,7 @@ class ProjectFiles {
 
       return ?(found? ? found[@type] : void)
     } catch (e) {
-      loader.fail(name, failureAt(path, e.problem.payload[@why]))
+      loader.fail(name, failureAt(path, @open, e.problem.payload[@code]))
     }
   }
 }
