@@ -265,13 +265,14 @@ In detail:
   is. When `false`, the whole text, with its trailing newline, is made and then
   written to the stream in a single write, never split into several: a value
   which the format cannot write prints nothing, and one which it can is written
-  as one unit. Whether the reader of the output then gets that write in one
-  piece depends on the operating system (POSIX promises it only for a pipe write
-  of up to `PIPE_BUF` bytes). When `true`, the text is written as it is made:
-  the start of a long text is written before its end is made, the text has no
-  limit on its length, and the text made of a value before it is found that the
-  format cannot write it is written before the error. Only this keyword argument
-  decides it, and not the stream or the host's own options (`fvi`'s
+  as one unit. What the operating system makes of that write is its own: POSIX
+  keeps one to a pipe of up to `PIPE_BUF` bytes from being mixed with what
+  others write there, and a reader may still get it in several pieces. When
+  `true`, the text is written as it is made: the start of a long text is written
+  before its end is made, the text has no limit on its length, and the text made
+  of a value before it is found that the format cannot write it is written
+  before the error. Only this keyword argument decides it, and not the stream or
+  the host's own options (`fvi`'s
   [`--incremental-writes`](../../../../docs/tools/fvi.md#incremental-writing) is
   for the results `fvi` writes, which it prints with this keyword argument).
 

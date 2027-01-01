@@ -165,7 +165,10 @@ object-capability model it embodies, as set out in Mark S. Miller's PhD thesis,
 Concurrency
 Control_](https://papers.agoric.com/papers/robust-composition/abstract) (Johns
 Hopkins University, 2006), are the foundation of Flan and the runtime around it.
-The [motto](#the-motto) comes from the same community.
+The [motto](#the-motto) comes from the same community: the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project's
+[`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#extra-enumerable-properties)
+credits it to Miller.
 
 Flan is this project's own design; no outside specification applies beyond the
 FVAL1 syntax of its literals. Its definition of forms as method calls, and two

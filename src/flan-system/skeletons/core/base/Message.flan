@@ -240,9 +240,10 @@ method call's parentheses hold its arguments, so `t.m(*msg)` is a syntax error
 too; to apply a message to the value of a getter, put the getter call in
 parentheses: `(t.m)(*msg)`.
 
-(In Python, `f(*args)` spreads positional arguments into a call. Here the `*`
-takes a message, which carries the method's name as well as its arguments;
-Flan's spread of arguments is `...`, as in `f(...args)`.)
+(In Python, `f(*args)` [spreads positional
+arguments](https://docs.python.org/3/reference/expressions.html#calls) into a
+call. Here the `*` takes a message, which carries the method's name as well as
+its arguments; Flan's spread of arguments is `...`, as in `f(...args)`.)
 
 The target is evaluated, then the message, which must be a `message`; then the
 method the message names is looked up on the target's value and called with
