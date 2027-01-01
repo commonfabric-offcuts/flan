@@ -7,7 +7,7 @@ use flan_ast::{
     Statement, core_ast::is_module_scheme,
 };
 use flan_data_model::Value;
-use flan_util::{FlanStringAtom, Span, is_identifier};
+use flan_util::{FlanStringAtom, Span, is_identifier, name_text_of_atom};
 
 use crate::lexer::{FlanToken, FlanTokenKind, LineModeState};
 
@@ -862,6 +862,32 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Formats a name which a reference like `<namespace>.<key>` has made, as an error which
+    /// can only mean a name shows it: each part as it is, if a program can write it so
+    /// there, and otherwise as a string literal (`LanguageParser.#namespaceRefTextOf`).
+    fn namespace_ref_text_of(&self, name: &FlanStringAtom) -> String {
+        let outer = self.outer_namespace_refs.iter();
+        let outer = outer.map(|r| (&r.namespace, &r.key, &r.name));
+        let own = self.imports.iter().filter_map(|import| {
+            let namespace = import.namespace.as_ref()?;
+            Some(
+                import
+                    .bindings
+                    .iter()
+                    .map(move |b| (namespace, &b.key, &b.name)),
+            )
+        });
+        let (namespace, key, _) = outer
+            .chain(own.flatten())
+            .find(|(_, _, whole)| *whole == name)
+            .expect("it's the name of a reference");
+        let shown = match namespace.as_ascii() {
+            Some(word) if is_reserved_word(word) => format!("\"{word}\""),
+            _ => name_text_of_atom(namespace),
+        };
+        format!("{shown}.{}", name_text_of_atom(key))
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn start_assignment(
         &mut self,
@@ -929,7 +955,7 @@ impl<'a> Parser<'a> {
         }
 
         let shown = if is_ns_ref {
-            name.to_string_lossy().into_owned()
+            self.namespace_ref_text_of(&name)
         } else {
             reference_text_of(&name)
         };

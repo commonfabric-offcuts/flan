@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricObject,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanSyntaxError } from '@this/error';
+import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
@@ -2022,6 +2022,31 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Gets the text of a name which a reference like `<namespace>.<key>` has made
+   * (see {@link #namespaceRefOf}), as an error which can only mean a name
+   * shows it: each part as it is, if a program can write it so there, and
+   * otherwise as a string literal (`"a b".key`). Called only for an error.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  #namespaceRefTextOf(name) {
+    for (const [namespace, { bindings }] of this.#namespaces) {
+      const binding = bindings.find((b) => b.name === name);
+
+      if (binding !== undefined) {
+        const shown = ReservedWords.has(namespace)
+          ? `"${namespace}"`
+          : IdentifierUtil.nameTextOf(namespace);
+
+        return `${shown}.${IdentifierUtil.nameTextOf(binding.key)}`;
+      }
+    }
+
+    throw FlanInternalError.unexpectedState('name of no namespace');
+  }
+
+  /**
    * Parses an import's source, after its `from`: `<scheme>:<path>`, tokens with
    * nothing between them, the scheme an identifier, and the path identifiers
    * joined by `.`, or nothing. A scheme of a program's own modules (see
@@ -2554,7 +2579,9 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseImplicitLetRest(name, first, closer);
     }
 
-    const text = LanguageParser.#assignedTextOf(name, isNsRef);
+    const text = isNsRef
+      ? this.#namespaceRefTextOf(name)
+      : VarRef.referenceTextOf(name);
 
     if (!waits) {
       LanguageParser.#checkAssignable(text, kind, first, null);
@@ -8235,19 +8262,6 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #argTextOf(name) {
     return (name === null) ? Arg.PLACEHOLDER : VarRef.referenceTextOf(name);
-  }
-
-  /**
-   * Gets an assignment's target as its errors write it: a namespace
-   * reference (`ns.key`) as it is, and any other name as a reference to it is
-   * written. Called only when such an error is being made.
-   *
-   * @param {string} name The target's name.
-   * @param {boolean} isNsRef Whether it is a namespace reference.
-   * @returns {string} The text.
-   */
-  static #assignedTextOf(name, isNsRef) {
-    return isNsRef ? name : VarRef.referenceTextOf(name);
   }
 
   /**

@@ -3316,6 +3316,18 @@ mod tests {
             "got: {assign_ns}"
         );
 
+        for (namespace, key, shown) in [
+            ("fmts", r#""x y""#, r#"fmts."x y""#),
+            (r#"#ident("a b")"#, "json", r#""a b".json"#),
+            (r#"#ident("if")"#, "if", r#""if".if"#),
+            (r#"#ident("\u{d800}")"#, "json", r#""\u{d800}".json"#),
+        ] {
+            let text = format!("import {namespace} from core:dataFormats; {namespace}.{key} = 1");
+            let err = parse_eval(&text).expect_err("cannot assign namespace ref");
+            let expected = format!("Cannot assign to import `{shown}`.");
+            assert!(err.to_string().contains(&expected), "got: {err}");
+        }
+
         let ns_as_val = parse_eval("import fmts from core:dataFormats; fmts")
             .expect_err("cannot use namespace as value");
         assert!(

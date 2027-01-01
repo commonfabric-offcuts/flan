@@ -96,8 +96,9 @@ stderr:
 exit 1
 
 #
-# What is assigned to: a name which every program has, a name of a namespace
-# whose own name has a space in it, and a variable whose name has a `.` in it.
+# What is assigned to: a name which every program has; a name of a namespace,
+# either of which may be one which is written as a string; and a variable whose
+# name has a `.` in it.
 #
 
 $ flan --eval 'intrinsics = 1'
@@ -110,7 +111,42 @@ exit 1
 $ flan namespace.flan
 --
 stderr:
-namespace.flan:2:1: Cannot assign to import `a b.String`.
+namespace.flan:2:1: Cannot assign to import `"a b".String`.
+--
+exit 1
+
+$ flan --eval 'import ns from core:base; ns."x y" = 1'
+--
+stderr:
+(program):1:27: Cannot assign to import `ns."x y"`.
+--
+exit 1
+
+$ flan --eval 'import ns from core:base; ns.import = 1'
+--
+stderr:
+(program):1:27: Cannot assign to import `ns.import`.
+--
+exit 1
+
+$ flan --eval 'import #ident("import") from core:base; #ident("import").String = 1'
+--
+stderr:
+(program):1:41: Cannot assign to import `"import".String`.
+--
+exit 1
+
+$ flan --eval 'import #ident("\u{dfff}") from core:base; #ident("\u{dfff}")."\u{d800}\"" = 1'
+--
+stderr:
+(program):1:43: Cannot assign to import `"\u{dfff}"."\u{d800}\""`.
+--
+exit 1
+
+$ flan --eval 'import #ident("a.b") from core:base; #ident("a.b").String += 1'
+--
+stderr:
+(program):1:38: Cannot assign to import `"a.b".String`.
 --
 exit 1
 

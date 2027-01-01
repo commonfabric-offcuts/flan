@@ -33,7 +33,7 @@ import {
 } from this:places
 import {
   contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownMember,
-  shownName, stop, tagProblem, visible
+  shownName, shownNamespaced, stop, tagProblem, visible
 } from this:problems
 import {
   projectKeyProblemOf, projectProblemOf, topLevelNode, UNIVERSAL_PRELUDE,
@@ -2283,7 +2283,9 @@ export class Parser {
     // One of a namespace's names is that of the namespace and more.
     const isWhole  = first? && (name.string != first) && !found?
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
-    const shown    = isWhole ? name.string : shownName(name.string)
+    const shown    = (isWhole
+      ? shownNamespaced(first, name.string[first.length + 1..])
+      : shownName(name.string))
     const depth    = found? ? found[@depth] : -1
     const operator = tokens[at][@text]
     const assigned = { :depth, :kind, :name, :shown, :start }
