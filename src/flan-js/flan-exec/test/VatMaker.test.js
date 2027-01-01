@@ -1347,6 +1347,99 @@ describe('ending a vat', () => {
       .toBe('core.problem.EndedByController@1');
   });
 
+  test('ending a vat closes its files and ends its children in order, each child entirely before the next', () => {
+    /** @type {Array<string>} */
+    const events = [];
+    const opener = {
+      openSource:   () => { throw new Error('unused'); },
+      openOutput:   (/** @type {string} */ path) => ({
+        write: () => null,
+        close: () => { events.push(`close ${path}`); }
+      }),
+      kindOf:       () => null,
+      subDirectory: () => { throw new Error('unused'); }
+    };
+    const maker  = {
+      make: (program, iotas, forHost, grant) => {
+        const handle = VatMaker.STANDARD.make(program, iotas, forHost, grant);
+        const name   = grant.getElseNull('name').value;
+
+        handle.whenEnded(() => events.push(`end ${name}`));
+        return handle;
+      }
+    };
+    const host   = new Vat(StandardImports.of({
+      fileSystem: opener, vats: maker
+    }));
+    const vats   = /** @type {FabricVats} */ (host.capabilityElseNull('vats'));
+
+    // Each vat opens a file by its own `fileSystem`. It has one child which its
+    // own `vats` makes for each level beneath it, and then another which it
+    // makes with the `vats` which its caller passes it.
+    const code = FlanParser.parseProgram(
+      `unused const out = fileSystem.openWrite(name)
+      fn child(maker, which, depth) {
+        const made = maker.make(code,
+          grant: { :code, :fileSystem, name: \`\${name}\${which}\`, :vats })
+        made.init()(vats, depth)
+      }
+      => fn (given, depth) {
+        let i = 0
+        while (i < depth) {
+          child(vats, i, i)
+          i += 1
+        }
+        if (depth > 0) { child(given, "x", 0) }
+      }`);
+    const made = vats._model_make(code, granting([
+      ['code', code],
+      ['fileSystem', host.capabilityElseNull('fileSystem')],
+      ['name', new FabricString('t')],
+      ['vats', vats]
+    ]));
+
+    /** @type {*} */ (made._model_init([]))
+      .forward('op ()', [vats, new FabricInt(2n)], new Map());
+    expect(events).toStrictEqual([]);
+    made._model_end();
+    expect(events).toStrictEqual([
+      'close t',
+      'close t0', 'end t0',
+      'close t1', 'close t10', 'end t10', 'close t1x', 'end t1x', 'end t1',
+      'close tx', 'end tx',
+      'end t'
+    ]);
+  });
+
+  test('ending a vat ends a chain of vats beneath it of any length', () => {
+    const vat   = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats  = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+    const code  = FlanParser.parseProgram(
+      '=> fn () => vats.make(code, grant: { :code, :vats }).init()');
+    const made  = vats._model_make(
+      code, granting([['code', code], ['vats', vats]]));
+    const depth = 5000;
+    let   next  = made._model_init([]);
+
+    for (let i = 0; i < depth; i++) {
+      next = call(next);
+    }
+
+    made._model_end();
+
+    let handle = vats.madeHandles[0];
+    let count  = 0;
+
+    while (handle.children().length === 1) {
+      handle = handle.children()[0];
+      count += handle.ended ? 1 : 0;
+    }
+
+    expect(count).toBe(depth);
+    expect(handle.endReasonElseNull()?.tag.string)
+      .toBe('core.problem.EndedByController@1');
+  });
+
   test('a `Vat` has `ended`, `endReason`, and `end()`', () => {
     const vat  = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
     const vats = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
