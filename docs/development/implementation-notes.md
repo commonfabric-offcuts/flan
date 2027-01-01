@@ -1165,7 +1165,13 @@ An error whose message is one which depends on the text around it, such as that 
 `return` is outside of a function, isn't reported after another. The module knows
 those by the words of their messages (`CONTEXT_PHRASES`), so rewording a message
 can change that. `SyntaxRecovery.test.js` has a text for each of the phrases, and
-fails if its message no longer has that.
+fails if its message no longer has that. The module also goes by the words of a
+few other messages, for an error on the line after another, and that test has
+those, too.
+
+Each error costs a parse of the whole text, whether it's reported or not. So the
+module stops at ten of either kind, and the time for a file doesn't grow with the
+number of its errors.
 
 The checks each find problems with a walk that keeps nothing for an error's
 sake, and walk again to say where only once there is a problem. A valid program

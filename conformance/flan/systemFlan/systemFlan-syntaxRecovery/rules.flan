@@ -200,11 +200,95 @@ show("and after another error", """
   ]
   -""")
 
-// Nothing is reported of the next line which has anything on it.
-show("the line after", """
+// Each of a run of lines is reported, but for what most likely follows from the
+// one before.
+show("a run of lines", """
   export const a = 1 1
 
   export const b = 1 1
+  export const c = 1 1
+  export const d = = 1
+  -""")
+
+// The line after one which has its error at its end may be the rest of it. The
+// line after that is not.
+show("a line which is broken", """
+  export const a =
+  1 1
+  export const b = 1 1
+  -""")
+show("several such", """
+  export const a =
+  export const b =
+  export const c =
+  export const d = 1
+  -""")
+
+// The mistake is most likely before a line which has its error at its start. So
+// the line before is left out with it.
+show("no comma at the end", """
+  export const a = [
+    1,
+    2
+    3,
+    4,
+    5,
+    6 6,
+    7
+  ]
+
+  export const b = 1 1
+  -""")
+
+// A member of a class needs nothing before it.
+show("members of a class", """
+  export class C {
+    pubilc a() => 1
+    pubilc b() => 2
+
+    pubilc c() => 3
+    public d() => 4
+  }
+  -""")
+
+// With no `[`, each line has a comma which is in no list, so all of them are
+// left out with the line before them. But a comma with nothing before it is a
+// mistake of its own line.
+show("items of no list", """
+  export const a = 1
+    b(1),
+    b(2),
+    b(3),
+    b(4)
+  ]
+
+  export const c = 1 1
+  export const d = [1, , 2]
+  -""")
+
+// The same goes where the `[` is taken for the start of an index.
+show("items of an index", """
+  export const a = f(b [
+    b(1),
+    b(2),
+    b(3),
+    b(4)
+  ])
+
+  export const c = 1 1
+  -""")
+
+// A part which is left out can make what is before it wrong, which is then left
+// out with all that is around the part. The comma after `2` is the last thing
+// in the array without what is after it.
+show("before what is left out", """
+  export const a = [
+    1,
+    2,
+    3 3
+  ]
+  export const b = 1 1
+
   export const c = 1 1
   -""")
 
@@ -320,12 +404,16 @@ show("not indented", """
   export const e = 1 1
   -""")
 
-// At most ten.
+// At most ten, and nothing more is looked for after ten which are not reported.
 const many = [
   "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1", "1 1"
 ]
 
 show("ten", `${many, array: { sep: "\n\nb()\n\n" }}`)
+show("ten in a run", `${many, array: { sep: "\n" }}`)
+show("ten others", `1 1\n\nb()\n${many.map(fn (-, -) => "return 1"), array: {
+  sep: "\n"
+}}\n\nb()\n\n1 1\n`)
 
 // Each kind of line break, and a column after a character which is not in the
 // BMP.

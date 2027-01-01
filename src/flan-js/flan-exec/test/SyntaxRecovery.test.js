@@ -96,6 +96,20 @@ describe('the messages which depend on the text around the error', () => {
   test('are not the ones at the end of the text with `Unterminated string`', () => {
     expect(messageOf('f("')).toMatch(/^Unterminated string/);
   });
+
+  test.each([
+    ['a, b',   ' expected an expression operator'],
+    ['(a, b)', ' expected `'],
+    ['a[b, c]', ' expected `']
+  ])('have what could replace a comma which is in no list: %j', (text, phrase) => {
+    expect(messageOf(text)).toMatch(/^Unexpected token `,`;/);
+    expect(messageOf(text)).toContain(phrase);
+  });
+
+  test('have what could be there where a member of a class is to be', () => {
+    expect(messageOf('class C { pubilc a() => 1 }'))
+      .toContain('; expected a class member ');
+  });
 });
 
 describe('laterErrorsOf()', () => {
@@ -109,12 +123,34 @@ describe('laterErrorsOf()', () => {
 
   test('gives none if there is one, or if the rest only follows from it', () => {
     expect(laterOf('a(1 1)\n\na(1)')).toStrictEqual([]);
-    expect(laterOf('a(1 1)\n1 1')).toStrictEqual([]);
+    expect(laterOf('a(1 1)\nreturn 1')).toStrictEqual([]);
+  });
+
+  test('gives each of a run of lines', () => {
+    expect(laterOf('a b\nc d\ne f')).toStrictEqual([
+      'p:2:3: Unexpected token `d`; expected an expression operator or end of statement.',
+      'p:3:3: Unexpected token `f`; expected an expression operator or end of statement.'
+    ]);
   });
 
   test('goes on past one which is not to be reported', () => {
-    expect(laterOf('a(1 1)\n1 1\n\na(1)\n\na(1)\n\na(2 2)'))
+    expect(laterOf('a(1 1)\nreturn 1\n\na(1)\n\na(1)\n\na(2 2)'))
       .toStrictEqual(['p:8:5: Unexpected token `2`; expected `,` or `)`.']);
+  });
+
+  test.each([
+    ['which are all reported',       'a b\n'.repeat(200)],
+    ['of which none is',             'return 1\n'.repeat(200)],
+    ['where a part is the last',     `const a = [\n${'  1,\n'.repeat(200)}  1 1\n]\n`],
+    ['where a bracket is missing',   `const a =\n${'  1,\n'.repeat(200)}  1\n]\n`]
+  ])('parses no more than 20 times for many lines %s', (desc_unused, text) => {
+    let count = 0;
+
+    laterOf(`a b\n\n${text}`, (left) => {
+      count++;
+      return parse(left);
+    });
+    expect(count).toBeLessThanOrEqual(20);
   });
 
   test('parses only while there is an error', () => {

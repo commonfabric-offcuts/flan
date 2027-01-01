@@ -315,6 +315,19 @@ severalRun.txt:1:13: Unexpected token `1`; expected an expression operator or en
 exit 1
 
 #
+# Each of a run of lines is reported, too.
+#
+
+$ printf 'a b\nc d\ne f\n' > run.txt; flan --check run.txt
+--
+stderr:
+run.txt:1:3: Unexpected token `b`; expected an expression operator or end of statement.
+run.txt:2:3: Unexpected token `d`; expected an expression operator or end of statement.
+run.txt:3:3: Unexpected token `f`; expected an expression operator or end of statement.
+--
+exit 1
+
+#
 # So it is of the project file, which then has nothing more checked.
 #
 
@@ -350,6 +363,7 @@ $ printf 'project {}\n\n1 1\n\nb(1)\n\nb(1 1)\n' > declares.txt; flan --check de
 --
 stderr:
 declares.txt:1:1: Cannot declare a project in a file with this name: only the program in a `project.flan` or a `project.fval1` can declare one.
+declares.txt:3:3: Unexpected token `1`; expected an expression operator or end of statement.
 declares.txt:7:5: Unexpected token `1`; expected `,` or `)`.
 --
 exit 1
