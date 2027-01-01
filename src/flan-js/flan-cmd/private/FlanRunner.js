@@ -679,6 +679,10 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
           .evaluateElseNull(vat.environmentFor(program))
         : loaded.evaluateElseNull();
 
+      // What there is to tell the program's own supervisors has waited for it
+      // to be done.
+      vat.deliverMessages();
+
       // With `--eval`, the program's value, if it produces one, is printed to
       // `stdout` as the program's own `core.dataFormats.debug.write(stdout,
       // v)` would with no options, except that an object of a user-defined

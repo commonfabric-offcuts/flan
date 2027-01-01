@@ -1015,6 +1015,9 @@ impl SessionHeap {
                 for root in vats_ref.iter_code_roots() {
                     marker.mark_value(root);
                 }
+                for root in vats_ref.iter_supervision_roots() {
+                    marker.mark_value(root);
+                }
                 for exit_bid in vats_ref.iter_live_exit_breakers() {
                     marker.mark_breaker(exit_bid);
                 }

@@ -463,6 +463,10 @@ ended, its result is not used.
 The page of [`Vat`](../../src/flan-system/skeletons/core/base/Vat.flan#ending)
 describes a vat which has ended.
 
+The caller whose call raises `VatEnded` need not be the vat's maker, which learns
+of the ending only if it looks, or if it gave the vat a
+[supervisor](#supervisors).
+
 ## Runs are synchronous
 
 `vat.init(...)` and a call through a forwarder run the vat's program to the
@@ -508,6 +512,113 @@ $ flan
 > vatOf("say(\"hello\")", { :say }).init()
 [child] hello
 ```
+
+## Supervisors
+
+A vat can be made with a **supervisor**, which is told of what becomes of the
+vat: <code>vats.make(<i>program</i>, supervisor: <i>object</i>)</code>. The
+**supervisor protocol** has one method, [`.vatEnded()`](#vatended), and any
+[`Object`](../../src/flan-system/skeletons/core/base/Object.flan) with that can
+be a supervisor. One object may be that of several vats.
+
+```console
+$ flan
+> class Log {
+|   let ended = []
+|   public vatEnded(-, reason) { ended = [...ended, reason] }
+|   public "get ended"() :: Array => ended
+| }
+> const log = new Log()
+> const v = vats.make(
+|   dataFormats.flanCode.parse("=> fn () => intrinsics.exit.break(3)"),
+|   supervisor: log
+| )
+> const f = v.init()
+> f()
+(entry #5):1:1-3: The vat has ended: The vat's program called `exit` with status 3.
+> log.ended
+[
+  #core.problem.Exited@1 {
+    status: 3
+  }
+]
+```
+
+### When a supervisor is told
+
+Nobody waits for what comes of telling a supervisor. So the system doesn't call
+the method in the middle of what happened. It sends a **message**, which waits
+until both of these are so:
+
+* The supervisor's own vat is not in the middle of a call.
+* Control returns, from a call between vats, to a vat **above** the
+  supervisor's: the one which made it, or that one's maker, and so on.
+
+Then the message is delivered: the method is called, before the vat to which
+control has returned goes on. It takes no call meanwhile, as if it had made this
+one.
+
+* **Messages are delivered one at a time, oldest first** of those which can be.
+  What the handling of one sends waits until that is done.
+* **When the supervisor is told** depends on which vat it is of:
+  * One in a vat of its own, which the maker made for it, is told before the
+    maker's own call returns. The maker takes [no
+    call](#runs-are-synchronous) then, but that vat does.
+  * One which is an object of the maker's own is told once the maker's outermost
+    call is done. For a program which `flan` runs, that is as the program ends,
+    before the value of `--eval` is printed. In an [interactive
+    session](../tools/flan.md#interactive-session), it is as each entry ends,
+    and what the supervisor does is part of the entry.
+* **If a vat which isn't above the supervisor's** made the call in which the vat
+  ended, the message waits until control is out of that vat too. So a supervisor
+  never runs while a vat which might mean it harm has most of the stack in use.
+* **Once the program has ended** by `exit` or an error, nothing more is
+  delivered, as its vats have ended with it.
+
+```console
+$ flan
+> const program = dataFormats.flanCode.parse("""
+|   class Log {
+|     public vatEnded(-, -) { stdout.printStr("told\\n") }
+|   }
+|   => new Log()
+|   """)
+> const log = vats.make(program, grant: { :stdout }).init()
+> const f = vats.make(
+|   dataFormats.flanCode.parse("=> fn () => intrinsics.exit.break(3)"),
+|   supervisor: log
+| ).init()
+> try { f() } catch { stdout.printStr("caught\n") }
+told
+caught
+```
+
+An error which the method raises goes no further. If it is one which ends the
+supervisor's vat, that vat ends, and its own supervisor is told of it.
+
+Two limits keep a mistake from going on for ever, or from filling memory. If the
+handling of one message sends another, and the handling of that one sends
+another, there are at most 10 such steps, and a message which would be one more
+is dropped. And at most 1,000 messages wait for one vat. One sent after that is
+dropped.
+
+For the supervisor's vat, a message is a call like any other, so a
+[replay](#determinism) has it at its place among the rest.
+
+### `.vatEnded()`
+
+```
+.vatEnded(vat :: Vat, reason :: Pickle) :: void
+```
+
+Is called once the vat has ended, whoever was told of it by a `VatEnded`, but
+not if its controller ended it, by `.end()` or by ending itself. `vat` is the
+maker's `Vat`, and `reason` its
+[`.endReason`](../../src/flan-system/skeletons/core/base/Vat.flan#endreason). A
+supervisor in another vat can compare `vat` with a `Vat` which it was given
+before. Calling it is a call into the maker's vat, and so is an error
+[while that waits](#runs-are-synchronous). What the method returns is not used.
+If the supervisor has no such method, nothing is called.
 
 ## Determinism
 

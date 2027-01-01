@@ -27,6 +27,7 @@ import { FabricLoader } from '#x/FabricLoader';
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => Array<FlanError>,
  *   passOn: (failures: ReadonlyArray<FlanError>) => void,
+ *   supervise: (supervisor: FabricObject, vat: FabricVat) => void,
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
  * The host side of a vat made by a `vats` object (see `FabricVats`). `init`
@@ -42,8 +43,10 @@ import { FabricLoader } from '#x/FabricLoader';
  * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds,
  * and gives the failures to close the files which it had open, or which a vat
  * beneath it had, in the order they were closed; `passOn()` gives such
- * failures, which no call is to raise, to whatever is to report them; and
- * `whenEnded()` registers a function to call once it ends (at once, if it has).
+ * failures, which no call is to raise, to whatever is to report them;
+ * `supervise()` gives it its supervisor, with the `Vat` which stands for it
+ * where that is told of it; and `whenEnded()` registers a function to call once
+ * it ends (at once, if it has).
  */
 
 /**

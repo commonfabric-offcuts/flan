@@ -176,12 +176,15 @@ export final class Vats extends Object {
       little use in it, since that vat takes no calls [while it
       waits](../../../../../docs/flan/vats.md#runs-are-synchronous) on one into
       the new vat.
+    * supervisor: An object which is told of what becomes of the vat, by the
+      [supervisor protocol](../../../../../docs/flan/vats.md#supervisors).
   * returns: The vat.
   ---
   public make(
     unused program     :: ?PickleOrString,
     unused :fileSystem :: ?FileSystem,
-    unused :grant      :: ?Record
+    unused :grant      :: ?Record,
+    unused :supervisor :: ?Object
   ) :: Vat {
     throw #core.DocSkeleton@1 {}
   }

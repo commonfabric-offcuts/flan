@@ -76,8 +76,9 @@ use crate::vat_crossing::{
     InternalCrossing, VatImportStep, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make,
     check_grant, cross_args, cross_value, end_vat_tree, file_system_for, hand_over_vat,
     make_vat_blocked_error, make_vat_ended_error, make_vat_not_made_error, ready_vat, release_root,
-    step_vat_import_binding,
+    step_vat_import_binding, supervisor_of,
 };
+use crate::vat_messages::{Supervision, VatMessage};
 use crate::vats::{
     ForwarderHandle, IdentityKey, LoaderHandle, VatEnding, VatId, VatInitState, VatObjHandle,
     VatTable, VatsHandle,
@@ -667,7 +668,8 @@ impl<'a> Vm<'a> {
             active_forwarder_reads: Vec::new(),
         };
         vm.push_root_frame(&code, current_vat);
-        let value = match vm.eval_root(&code) {
+        let result = vm.eval_root(&code);
+        let value = match vm.tell_supervisors_after_root(result) {
             Ok(val) => val,
             Err(stop) => vm.value_for_host(stop)?,
         };
@@ -702,6 +704,28 @@ impl<'a> Vm<'a> {
                 self.locate(&mut stop, &code.program_span);
                 self.settle(stop)
             })
+    }
+
+    /// Delivers what there is to tell the supervisors of the root and of all the vats beneath it,
+    /// now that the code which a host ran there is done, and returns its `result`. After an error,
+    /// that's only for an entry of a session, as otherwise the vat has ended.
+    fn tell_supervisors_after_root(&mut self, result: Evaluated) -> Evaluated {
+        let goes_on = match &result {
+            Ok(_) => true,
+            Err(Stop::Host(err)) => {
+                self.is_repl && !(err.ends_run() || matches!(**err, EvalError::Exit(_)))
+            }
+            Err(_) => self.is_repl,
+        };
+        if self.vats.messages.is_none() || self.current_vat != VatId::ROOT || !goes_on {
+            return result;
+        }
+        let held = match &result {
+            Ok(val) => val.clone(),
+            Err(stop) => stop.held_value(),
+        };
+        self.keeping(held, |vm| vm.tell_supervisors(true))?;
+        result
     }
 
     /// Returns what the host gets where a run stops, with nothing around to catch that.
@@ -1163,8 +1187,10 @@ impl<'a> Vm<'a> {
     }
 
     fn end_interrupted_vats(&mut self) {
-        let calls = self.vat_calls.iter().rev();
-        let interrupted: Vec<VatId> = calls.map(|call| call.callee_vat).collect();
+        // The root is among them if a supervisor of its own was being told of something. The session
+        // goes on with that.
+        let calls = self.vat_calls.iter().rev().map(|call| call.callee_vat);
+        let interrupted: Vec<VatId> = calls.filter(|&vid| vid != VatId::ROOT).collect();
         // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
         // before releasing any children so nested call-chain vats do not get
         // overwritten with `EndedByController`.
@@ -3254,7 +3280,7 @@ impl<'a> Vm<'a> {
             }
             (RuntimeValue::Vats(vats), Some("make")) => {
                 self.check_arg_count(&name, 0..=1, &pos_args, call_site, &built_ins)?;
-                check_allowed_keywords(&name, &keywords, &["fileSystem", "grant"])
+                check_allowed_keywords(&name, &keywords, &["fileSystem", "grant", "supervisor"])
                     .map_err(|e| self.error_of_call(e, call_site, &built_ins))?;
                 let program = pos_args.first();
                 self.make_vat(vats.clone(), program, &keywords, call_site, &built_ins)
@@ -3997,6 +4023,7 @@ impl<'a> Vm<'a> {
         };
         let files = check_grant(grant).and_then(|()| file_system_for(program, keywords));
         let files = files.map_err(|e| raise(self, e))?;
+        let supervisor = supervisor_of(keywords).map_err(|e| raise(self, e))?;
         let state = begin_vat_make(
             &vats_handle,
             program.filter(|_| files.is_none()),
@@ -4018,18 +4045,29 @@ impl<'a> Vm<'a> {
                 VatMakeStep::Ready => {
                     let vats_handle = ready_vat(state, self.vats);
                     if let Some((path, files)) = files {
-                        let loaded = self.load_files(child_id, path, files, call_site, built_ins);
+                        let loaded = self.keeping(supervisor.cloned(), |vm| {
+                            vm.load_files(child_id, path, files, call_site, built_ins)
+                        });
                         if let Err(stop) = loaded {
                             abort_vat_make(child_id, self.vats, self.heap);
                             return Err(stop);
                         }
                     }
                     let vat = hand_over_vat(&vats_handle, caller_vat, child_id, self.vats);
-                    return Ok(Some(RuntimeValue::Vat(vat)));
+                    let vat = RuntimeValue::Vat(vat);
+                    if let Some(supervisor) = supervisor {
+                        let child = self.vats.get_mut(child_id).expect("just made");
+                        child.supervision = Some(Box::new(Supervision {
+                            supervisor: supervisor.clone(),
+                            vat: vat.clone(),
+                        }));
+                    }
+                    return Ok(Some(vat));
                 }
             };
             let mut roots = state.held_values();
             roots.extend(pending.extra_roots.iter().cloned());
+            roots.extend(supervisor.cloned());
             let result = self.keeping(roots, |vm| vm.run_for_vat(&pending.code, child_id));
             self.current_vat = caller_vat;
             match result {
@@ -4270,7 +4308,7 @@ impl<'a> Vm<'a> {
         if result.is_err() {
             self.end_vat_init(callee_vat);
         }
-        result
+        self.tell_supervisors_after(result)
     }
 
     /// Evaluates the modules which a vat's program needs, in the vat, and compiles the program.
@@ -4492,7 +4530,9 @@ impl<'a> Vm<'a> {
         if is_own {
             evaluate(self)
         } else {
-            self.call_into_vat(vat_id, false, &method_name, call_site, built_ins, evaluate)
+            let result =
+                self.call_into_vat(vat_id, false, &method_name, call_site, built_ins, evaluate);
+            self.tell_supervisors_after(result)
         }
     }
 
@@ -4577,7 +4617,7 @@ impl<'a> Vm<'a> {
             &pos_args, &keywords, caller_vat, callee_vat, self.vats, None,
         );
         let method_name = (method_name.as_ascii() != Some("op ()")).then_some(method_name);
-        self.call_into_vat(callee_vat, false, &name, call_site, &built_ins, |vm| {
+        let result = self.call_into_vat(callee_vat, false, &name, call_site, &built_ins, |vm| {
             vm.call(
                 origin,
                 method_name,
@@ -4586,7 +4626,109 @@ impl<'a> Vm<'a> {
                 Site::Nowhere,
                 CallBuiltIns::none(),
             )
-        })
+        });
+        self.tell_supervisors_after(result)
+    }
+
+    /// Delivers what there is to tell supervisors, if anything can be, as control returns to the
+    /// current vat, out of a call into another, whose `result` this returns. What a supervisor does
+    /// has no effect on that, unless it ends the whole run.
+    #[inline]
+    fn tell_supervisors_after(&mut self, result: Evaluated) -> Evaluated {
+        if self.vats.messages.is_none() {
+            return result;
+        }
+        let held = match &result {
+            Ok(val) => val.clone(),
+            Err(stop) => stop.held_value(),
+        };
+        self.keeping(held, |vm| vm.tell_supervisors(false))?;
+        result
+    }
+
+    /// Delivers the messages which can be, one at a time, oldest first, until none can. If one is
+    /// being handled, this does nothing: what can be delivered is, once that's done.
+    ///
+    /// `is_run_done` is whether the current vat's own program is done. Then, if a method of a
+    /// supervisor in that vat stops the run, this returns how.
+    #[inline(never)]
+    fn tell_supervisors(&mut self, is_run_done: bool) -> Result<(), Stop> {
+        loop {
+            let Some(mut messages) = self.vats.messages.take_if(|m| !m.is_handling()) else {
+                return Ok(());
+            };
+            let in_calls: Vec<VatId> = self.vat_calls.iter().map(|call| call.callee_vat).collect();
+            let next = messages.take_next(self.vats, &in_calls, self.current_vat, is_run_done);
+            self.vats.messages = Some(messages);
+            let Some(message) = next else {
+                self.vats.drop_messages_if_done();
+                return Ok(());
+            };
+            let result = self.deliver(message, is_run_done);
+            if let Some(messages) = &mut self.vats.messages {
+                messages.finish_handling();
+            }
+            self.vats.drop_messages_if_done();
+            result?;
+        }
+    }
+
+    /// Calls the method of the supervisor which a message is for, in that object's vat. If it has no
+    /// such method, this does nothing. An error which the method raises goes no further, though one
+    /// which ends the supervisor's vat ends that.
+    fn deliver(&mut self, message: VatMessage, is_run_done: bool) -> Result<(), Stop> {
+        let VatMessage { from, to, .. } = message;
+        let object = match &message.supervisor {
+            RuntimeValue::Forwarder(fwd) => {
+                let key = IdentityKey::Forwarder(fwd.uid());
+                self.vats.lookup_origin(to, key).cloned()
+            }
+            own => Some(own.clone()),
+        };
+        let method = FlanStringAtom::from(message.method);
+        let Some(object) = object.filter(|object| self.has_method(object, &method)) else {
+            return Ok(());
+        };
+        // The current vat's code goes on once this is done, unless its run is, and so it takes no
+        // call meanwhile.
+        let current_vat = self.current_vat;
+        self.vat_calls.push(VatCall {
+            callee_vat: to,
+            call_base: self.call_stack.len(),
+        });
+        self.vats.set_blocked(current_vat, !is_run_done);
+        self.current_vat = to;
+        self.handlers += 1;
+        let (args, keywords) =
+            cross_args(&message.args, &BTreeMap::new(), from, to, self.vats, None);
+        let result = self.check_interrupt().and_then(|()| {
+            let (site, built_ins) = (Site::Nowhere, CallBuiltIns::none());
+            self.call(object, Some(method), args, keywords, site, built_ins)
+        });
+        let result = result.map_err(|stop| self.settle(stop));
+        self.handlers -= 1;
+        self.vat_calls.pop();
+        self.current_vat = current_vat;
+        self.vats.set_blocked(current_vat, false);
+        match result {
+            Err(stop @ Stop::Host(_)) => Err(stop),
+            _ => Ok(()),
+        }
+    }
+
+    /// Returns whether an object of the program's, or a class of its, has a method.
+    fn has_method(&self, object: &RuntimeValue, name: &FlanStringAtom) -> bool {
+        match object {
+            RuntimeValue::UserObject(oh) => {
+                let class = self.heap.user_class(oh.class.id);
+                class.method_table.contains_key(name)
+            }
+            RuntimeValue::Class(ClassObject::UserClass(uh)) => {
+                let class = self.heap.user_class(uh.id);
+                class.static_method_table.contains_key(name)
+            }
+            _ => false,
+        }
     }
 
     /// Makes a call into another vat, and brings its value, or what stopped it, back. The

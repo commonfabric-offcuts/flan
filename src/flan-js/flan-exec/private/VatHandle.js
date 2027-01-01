@@ -7,13 +7,16 @@ import { FabricError, FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
+import { VatMessages } from '#p/VatMessages';
 import { VatSides } from '#p/VatSides';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('@this/flan-ast').Program} Program */
+/** @typedef {import('@this/std-core').FabricVat} FabricVat */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/VatLoader').VatLoader} VatLoader */
@@ -87,6 +90,14 @@ export class VatHandle {
   #endReason = null;
 
   /**
+   * @type {?{ supervisor: FabricObject, vat: FabricVat }} The supervisor which
+   * the making vat gave, and the `Vat` which that vat has for this one; or
+   * `null` if it gave none, or once this vat has ended and there is nothing
+   * more to tell.
+   */
+  #supervision = null;
+
+  /**
    * @type {Array<() => void>} The functions to call once the vat ends (see
    * {@link #whenEnded}).
    */
@@ -125,6 +136,11 @@ export class VatHandle {
   /** @returns {boolean} Whether the vat has been initialized. */
   get initialized() {
     return this.#isBegun && (this.#ending === null);
+  }
+
+  /** @returns {VatSide} The vat, or the host, which made this one. */
+  get makerSide() {
+    return VatSides.of(this.#callerIotas);
   }
 
   /**
@@ -299,6 +315,17 @@ export class VatHandle {
   }
 
   /**
+   * Gives the vat its supervisor, which is told of what becomes of it.
+   *
+   * @param {FabricObject} supervisor The supervisor, as a value of the making
+   *   vat.
+   * @param {FabricVat} vat The `Vat` which that vat has for this one.
+   */
+  supervise(supervisor, vat) {
+    this.#supervision = { supervisor, vat };
+  }
+
+  /**
    * Registers a function to call once the vat ends, or calls it now if the
    * vat has ended.
    *
@@ -344,10 +371,16 @@ export class VatHandle {
     // What is wrong with the call itself is an error of the calling vat's.
     loader.checkHasExports(name, allowPrivate);
 
-    return isOwn
-      ? loader.exportsOf(name)
-      : /** @type {BaseFabricValue} */ (
+    if (isOwn) {
+      return loader.exportsOf(name);
+    }
+
+    try {
+      return /** @type {BaseFabricValue} */ (
         this.#callInto(callerSide, () => loader.exportsOf(name)));
+    } finally {
+      Frames.state.messages?.deliverAfterCall(callerSide);
+    }
   }
 
   /**
@@ -401,6 +434,9 @@ export class VatHandle {
       }
 
       throw e;
+    } finally {
+      // Only now is it settled whether the vat has ended.
+      Frames.state.messages?.deliverAfterCall(VatSides.of(callerIotas));
     }
   }
 
@@ -582,12 +618,37 @@ export class VatHandle {
     this.#loader   = null;
     this.#side.vat = null;
 
+    Frames.state.messages?.dropFor(this.#side);
+    this.#tellSupervisor();
+
     const listeners = this.#endListeners;
 
     this.#endListeners = [];
 
     for (const listener of listeners) {
       listener();
+    }
+  }
+
+  /**
+   * Tells the vat's supervisor, if it has one, that the vat has ended, unless
+   * its controller ended it. Nothing tells of the vat again after this.
+   */
+  #tellSupervisor() {
+    const supervision = this.#supervision;
+
+    if (supervision === null) {
+      return;
+    }
+
+    this.#supervision = null;
+
+    if (this.#ending !== VatHandle.#BY_CONTROLLER) {
+      const { supervisor, vat } = supervision;
+      const reason = /** @type {FabricPickle} */ (this.endReasonElseNull());
+
+      VatMessages.send(
+        supervisor, this.makerSide, 'vatEnded', [vat, reason]);
     }
   }
 

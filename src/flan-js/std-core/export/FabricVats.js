@@ -135,7 +135,8 @@ export class FabricVats extends FabricObject {
    * program uses free is bound to the entry of that name, and one with no
    * entry is an unbound variable, located in the program. The keyword argument
    * `fileSystem` is what reaches the files, for a program given by its path,
-   * and only for one.
+   * and only for one. The keyword argument `supervisor` is an object which is
+   * told of what becomes of the vat.
    *
    * @param {?BaseFabricValue} [program] The program, a `Program` AST; its path,
    *   or that of its project's directory, a `string` value; or `null` (the
@@ -144,8 +145,8 @@ export class FabricVats extends FabricObject {
    *   arguments, or `null` (the default) for none.
    * @returns {FabricVat} The vat.
    * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
-   *   vat, if `grant` is not a record, or if `fileSystem` is not what the
-   *   program needs.
+   *   vat, if `grant` is not a record, if `fileSystem` is not what the
+   *   program needs, or if `supervisor` is not an object.
    */
   _model_make(program = null, keywords = null) {
     if (program !== null) {
@@ -155,6 +156,7 @@ export class FabricVats extends FabricObject {
     const iotas      = this.#iotaFactory;
     const grant      = FabricVats.#grantOf(keywords);
     const fileSystem = FabricVats.#fileSystemFor(program, keywords);
+    const supervisor = FabricVats.#supervisorOf(keywords);
     const handle     = (fileSystem === null)
       ? this.#maker.make(program, iotas, false, grant)
       : this.#maker.makeOfPath(/** @type {FabricString} */ (program).text,
@@ -162,7 +164,13 @@ export class FabricVats extends FabricObject {
 
     this.#made.push(handle);
 
-    return new FabricVat(iotas.makeIota(), handle, iotas);
+    const vat = new FabricVat(iotas.makeIota(), handle, iotas);
+
+    if (supervisor !== null) {
+      handle.supervise(supervisor, vat);
+    }
+
+    return vat;
   }
 
   //
@@ -183,6 +191,9 @@ export class FabricVats extends FabricObject {
 
   /** @type {string} The keyword of `make`'s grant. */
   static #GRANT = 'grant';
+
+  /** @type {string} The keyword of `make`'s supervisor. */
+  static #SUPERVISOR = 'supervisor';
 
   /**
    * Gets what reaches the files which `make` needs, by its keyword argument
@@ -239,9 +250,28 @@ export class FabricVats extends FabricObject {
     return value;
   }
 
+  /**
+   * Gets the supervisor `make`'s keyword argument `supervisor` gives.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricObject} The supervisor, or `null` without the keyword.
+   * @throws {FlanRuntimeError} Thrown if it is not an object.
+   */
+  static #supervisorOf(keywords) {
+    const value = keywords?.get(FabricVats.#SUPERVISOR) ?? null;
+
+    if ((value !== null) && !(value instanceof FabricObject)) {
+      throw FlanRuntimeError.optionClass(FabricVats.#SUPERVISOR, ['Object'],
+        value.className, 'keyword');
+    }
+
+    return value;
+  }
+
   static {
-    this._prot_keywordArgs(
-      'make', [FabricVats.#FILE_SYSTEM, FabricVats.#GRANT]);
+    this._prot_keywordArgs('make',
+      [FabricVats.#FILE_SYSTEM, FabricVats.#GRANT, FabricVats.#SUPERVISOR]);
     this._prot_optArgs('make', 1);
     Object.freeze(this);
   }

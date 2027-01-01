@@ -7,6 +7,7 @@ import { Environment } from '#p/Environment';
 import { ErrorValues } from '#p/ErrorValues';
 import { FlanModules } from '#p/FlanModules';
 import { FlanRuntime } from '#p/FlanRuntime';
+import { Frames } from '#p/Frames';
 import { IotaPlan } from '#p/IotaPlan';
 import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
@@ -244,12 +245,27 @@ export class Vat {
   }
 
   /**
+   * Delivers the messages which wait for supervisors, in this vat and in all
+   * those beneath it, now that the program which a host ran in this vat is
+   * done. A host calls this if the program ran to its end, before {@link
+   * #finish}.
+   *
+   * @throws {*} What a method of a supervisor of this vat's threw, if that ends
+   *   the run: the program is then to be taken as having thrown it.
+   */
+  deliverMessages() {
+    Frames.state.messages?.deliverAfterRun(VatSides.of(this.#iotaFactory));
+  }
+
+  /**
    * Marks the program run in this vat as finished: after this, a call of
-   * `intrinsics.exit.break(...)` is an error. A host calls this when the
-   * program ends, however it ends.
+   * `intrinsics.exit.break(...)` is an error, and no message is delivered to a
+   * supervisor of this vat's. A host calls this when the program ends, however
+   * it ends.
    */
   finish() {
     this.#exit.finish();
+    Frames.state.messages?.dropFor(VatSides.of(this.#iotaFactory));
   }
 
   /**

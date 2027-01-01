@@ -1,0 +1,16 @@
+// All of these end before any is told of, as the supervisor is an object of the
+// program's own.
+class Counts {
+  let count = 0
+  public vatEnded(-, -) { count += 1; if (count >= 999) { say(`${count}`) } }
+}
+
+const counts = new Counts()
+let   n      = 0
+
+while (n < 1002) {
+  told(vatOf(EXITS, supervisor: counts).init())
+  n += 1
+}
+
+say(`${n} have ended`)

@@ -25,6 +25,7 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('@this/error').FlanError} FlanError */
 /** @typedef {import('#p/IdentityWalk').IdentityMap} IdentityMap */
 /** @typedef {import('#x/Vat').Vat} Vat */
+/** @typedef {import('#p/VatMessages').VatMessage} VatMessage */
 /** @typedef {import('#p/Frames').VatCall} VatCall */
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
@@ -130,6 +131,14 @@ export class VatSide {
    */
   get extras() {
     return this.#extras;
+  }
+
+  /**
+   * @returns {?VatSide} What made the vat with `VatMaker`: another vat, or a
+   * host; or `null` for a vat which a host made itself.
+   */
+  get makerElseNull() {
+    return this.handle?.makerSide ?? null;
   }
 
   /**
@@ -394,6 +403,10 @@ export class VatSides {
       state.iotaFactory   = iotaFactory;
       state.vatCall       = vatCall;
       state.isCheckingArg = isChecking;
+
+      if (state.messages !== null) {
+        state.messages.deliverAfterCall(callerSide);
+      }
     }
 
     return VatSides.resultFor(result, originSide, callerSide);
@@ -439,6 +452,72 @@ export class VatSides {
       VatSides.cross(new FabricRecord([...keywords]), from, to));
 
     return [inArgs, new Map(record.entries())];
+  }
+
+  /**
+   * Delivers a message: calls the method of the supervisor which it's for, in
+   * that object's vat, the arguments crossing into it. If the supervisor has no
+   * such method, this does nothing. Nobody waits for what comes of the call, so
+   * an error which it raises goes no further, though one which ends the
+   * supervisor's vat ends that.
+   *
+   * @param {VatMessage} message The message, whose vats have not ended.
+   * @param {?VatSide} caller The vat which control has returned to, whose code
+   *   goes on once this is done, and so which takes no call meanwhile; or
+   *   `null` for none.
+   * @throws {*} What the method threw, if it ends the run of the supervisor's
+   *   vat and a host evaluates that vat's program itself.
+   */
+  static deliver(message, caller) {
+    const { name, args, supervisor, from, to } = message;
+    const object = (from === to)
+      ? supervisor
+      : /** @type {BaseFabricValue} */ (to.originElseNull(supervisor));
+    const method = new MethodCaller(name);
+
+    if (!method.isMethodOf(object)) {
+      return;
+    }
+
+    // The call starts at the top of its vat's program, as one which another vat
+    // makes does (see {@link #call}).
+    const state       = Frames.state;
+    const top         = state.top;
+    const callSite    = state.callSite;
+    const iotaFactory = state.iotaFactory;
+    const vatCall     = state.vatCall;
+    const isChecking  = state.isCheckingArg;
+    const unsettled   = state.unsettled;
+
+    state.top           = null;
+    state.callSite      = null;
+    state.iotaFactory   = to.iotaFactory;
+    state.vatCall       = { side: to, outer: vatCall };
+    state.isCheckingArg = false;
+    state.unsettled     = null;
+    caller?.block();
+
+    try {
+      method.invoke(object, VatSides.crossArgs(args, null, from, to)[0]);
+    } catch (e) {
+      state.unsettled = { thrown: e, side: to, outer: state.unsettled };
+      VatSides.settle();
+
+      // The program of a vat which has no handle is run by a host, which ends
+      // the vat.
+      if ((to.handle === null) && (ErrorValues.endsVat(e)
+          || ((to.vat?.exitStatusOf(e) ?? null) !== null))) {
+        throw e;
+      }
+    } finally {
+      caller?.unblock();
+      state.top           = top;
+      state.callSite      = callSite;
+      state.iotaFactory   = iotaFactory;
+      state.vatCall       = vatCall;
+      state.isCheckingArg = isChecking;
+      state.unsettled     = unsettled;
+    }
   }
 
   /**

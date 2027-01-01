@@ -206,12 +206,33 @@ export class ReplSession {
     let result;
 
     try {
-      result = run(() => translated.exec.evaluateElseNull(frame));
+      result = run(() => {
+        let value;
+
+        try {
+          value = translated.exec.evaluateElseNull(frame);
+        } catch (e) {
+          const goesOn = !this.#shouldRollback(e)
+            && (this.#vat.exitStatusOf(e) === null);
+
+          if (goesOn) {
+            this.#vat.deliverMessages();
+          }
+
+          throw e;
+        }
+
+        // What there is to tell the session's own supervisors has waited for
+        // the entry to be done.
+        this.#vat.deliverMessages();
+        return value;
+      });
     } catch (e) {
       VatSides.settle();
 
       if (this.#shouldRollback(e)) {
         VatSides.endInterrupted(vatCall);
+        state.messages?.abandonHandling();
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
 
