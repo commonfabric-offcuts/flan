@@ -974,8 +974,11 @@ In the JS, the walk of the imports is a generator, which yields each need
 it asked for. (A generator holds on to the last value which it's sent, so the
 answer goes by a field.) In the Rust, a step of the walk which needs something returns
 `Stop::Needed`, and is done again once that's there, so a step changes nothing
-before it has all that it needs. Either way, the order is that of the walk,
-whatever gives the loader what it needs, and so is the first problem.
+before it has all that it needs. What it keeps is only how far it got in finding
+each module, and in checking those which a module exports. It goes on from there,
+since a step can need something for each part of a name, or for each export.
+Either way, the order is that of the walk, whatever gives the loader what it
+needs, and so is the first problem.
 
 For a project file, the host has one object which knows where the modules are
 (`ModuleTexts` in both), from which the loader is given everything
@@ -1270,10 +1273,12 @@ Another program which evaluates Flan, as a library, has the same choices:
 If nothing has declared how much a thread has, it is taken to have 512 KiB. That
 is enough only for programs which don't nest deeply, and less than what the
 manual [guarantees](../limits.md#recursion-depth). For a thread with less than
-512 KiB, the host has to declare it. In a debug build, 512 KiB is itself too
-little: what `flanCode.parse()` and `vats.make()` take there is more than the
-last quarter of it, so a program which gets near the limit and then calls one
-ends the process. 768 KiB is enough.
+512 KiB, the host has to declare it. In a build with no optimization, 512 KiB is
+itself too little: what `flanCode.parse()` and `vats.make()` take there can be
+more than the last quarter of it, so a program which gets near the limit and then
+calls one ends the process. 768 KiB is enough. The workspace's own debug builds
+have a little optimization, but Cargo takes no profile from a dependency, so a
+debug build of the host has none unless the host asks for it.
 
 **On WASM**, there are no threads, and two stacks: one in the program's own
 memory, and one which the WASM host keeps, whose size only that host can set.
@@ -2141,6 +2146,9 @@ the errors the manual specifies, to the character, for those who want them.
   the count at every 4096th character, and counts to the next location from the
   last of those before it. So the many errors which a check of a long program
   can have take time in proportion to its text, not to the text for each error.
+  An error which has a span in place of a location, such as that of an unbound
+  variable, is located by the host. It uses one `LineLocator` for all of the
+  errors in a text, which does the same with a span's indexes in code points.
 * **Errors are the same errors.** Since the same code finds a problem either
   way, the message is the same; the located error prefixes it with
   <code><i>path</i>:<i>line</i>:<i>column</i>: </code>, as the manual's errors

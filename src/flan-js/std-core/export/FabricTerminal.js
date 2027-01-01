@@ -29,8 +29,8 @@ import { FlanArgError } from '@this/error';
  * Its getter `isPresent` is whether there is a controlling terminal, fixed the
  * first time it is read; its method `queryBackground` asks that terminal for
  * its background color, as a string `"#rrggbb"`, or `void` for no answer. This
- * object does not judge whether the color is light or dark; `core.tty.modeOf()`
- * does.
+ * object does not judge whether the color is light or dark; `core:tty`'s
+ * `modeOf()` does.
  */
 export class FabricTerminal extends FabricObject {
   /**

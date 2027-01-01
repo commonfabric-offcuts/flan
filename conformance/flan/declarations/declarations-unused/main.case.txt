@@ -348,6 +348,43 @@ stderr:
 exit 1
 
 #
+# A `final` member class may be marked, `static` or not, and a `final` method may
+# not.
+#
+
+$ flan --eval 'class C { unused final class D {}; unused static final class E {} }; => new C().class.name'
+@C
+--
+
+$ flan --eval 'class C { unused final class D {}; public m() => D }; => new C().m()'
+--
+stderr:
+(program):1:18: Cannot mark `D` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'class C { unused final public m() => 1 }; => new C().m()'
+--
+stderr:
+(program):1:11: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, an argument, a catch name, or a class's variable, helper function, or member class.
+--
+exit 1
+
+$ flan --eval 'class C { unused static final public m() => 1 }; => C.m()'
+--
+stderr:
+(program):1:11: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, an argument, a catch name, or a class's variable, helper function, or member class.
+--
+exit 1
+
+$ flan --eval 'class C { final unused class D {} }; => new C()'
+--
+stderr:
+(program):1:17: Unexpected token `unused`; expected `public` or `class` after `final`.
+--
+exit 1
+
+#
 # A `VarDef` read from data, marked `unused` (`unused: true`) and read, is
 # the same error, as is one with a space in its name which nothing reads;
 # an unnamed `Function` has nothing to mark.

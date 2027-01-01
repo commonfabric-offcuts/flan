@@ -121,8 +121,8 @@ JSON has those escapes and as `\u00xx` (lowercase hex) otherwise; an unpaired
 surrogate as `\uxxxx` (lowercase hex); and every other character, including
 `/`, DEL, and U+2028, as itself. This is the same escaping FVJ1 writes.
 
-The text is, by default, an indented form in the vein of FVAL1's [simple
-indented form](./fval1/README.md#output-forms): two-space indentation
+The text is, by default, an indented form in the vein of FVAL1's [indented
+form](./fval1/README.md#output-forms): two-space indentation
 (or the <code>indent=<i>n</i></code> variant's number of spaces), one
 element or member per line, an opening bracket on the line that introduces it, a
 closing bracket on a line of its own, an empty array or object as `[]` or `{}`,

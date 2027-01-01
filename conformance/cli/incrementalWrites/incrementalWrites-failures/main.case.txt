@@ -100,6 +100,41 @@ $ fvi --incremental-writes=on --tty='{ color: @ansi16 }' --write-format=json \
 exit 1
 
 #
+# An array with a hole fails where the hole is, after the indentation of its
+# line, as an element which cannot be written does. Colored, the line before is
+# written.
+#
+$ fvi --incremental-writes=on --write-format=json --read-value='[1.5, hole]' 2>&1
+[
+  1.5,
+  (value #1): Cannot write an array with holes as JSON.
+--
+exit 1
+
+$ fvi --incremental-writes=on --write-format=json --read-value='[[hole, 1.5]]' 2>&1
+[
+  [
+    (value #1): Cannot write an array with holes as JSON.
+--
+exit 1
+
+$ fvi --incremental-writes=on --write-format=json:compact \
+  --read-value='[1.5, hole]' 2>&1
+[1.5,(value #1): Cannot write an array with holes as JSON.
+--
+exit 1
+
+$ fvi --incremental-writes=on --tty='{ color: @ansi16 }' --write-format=json \
+  --read-value='[1.5, hole]' 2>&1 | quote
+"""
+[
+  \e[34m1.5\e[0m,
+(value #1): Cannot write an array with holes as JSON.
+"""
+--
+exit 1
+
+#
 # A compact colored value is one line, so one that fails writes none of its
 # text.
 #

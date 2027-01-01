@@ -59,7 +59,7 @@ pub(crate) fn call_guard_constructor(
                         expected: FlanStringAtom::from("a guard"),
                         actual: FlanStringAtom::from(format!(
                             "a value of class `{}`",
-                            content_of_string(&member.class_name_atom())
+                            content_of_string(&member.class_name())
                         )),
                     })));
                 }
@@ -81,7 +81,7 @@ pub(crate) fn call_guard_constructor(
                     expected: FlanStringAtom::from("a guard"),
                     actual: FlanStringAtom::from(format!(
                         "a value of class `{}`",
-                        content_of_string(&args[0].class_name_atom())
+                        content_of_string(&args[0].class_name())
                     )),
                 })));
             }
@@ -123,7 +123,7 @@ fn check_callable(value: &RuntimeValue, heap: &SessionHeap) -> Result<(), EvalEr
             expected: FlanStringAtom::from("a value which can be called"),
             actual: FlanStringAtom::from(format!(
                 "a value of class `{}`",
-                content_of_string(&value.class_name_atom())
+                content_of_string(&value.class_name())
             )),
         }))
     };
@@ -226,7 +226,7 @@ fn parse_keywords(
                     FlanStringAtom::from("Symbol"),
                     FlanStringAtom::from("String"),
                 ],
-                class_name: other.class_name_atom(),
+                class_name: other.class_name(),
             })));
         }
     };
@@ -248,7 +248,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
             subject: FlanStringAtom::from("keyword"),
             key: FlanStringAtom::from("span"),
             expected: vec![FlanStringAtom::from("Record")],
-            class_name: value.class_name_atom(),
+            class_name: value.class_name(),
         })));
     }
     let map = record_map(value);

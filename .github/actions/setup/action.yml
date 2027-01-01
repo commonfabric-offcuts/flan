@@ -120,49 +120,28 @@ runs:
         restore-keys: |
           rust-${{ runner.os }}-${{ runner.arch }}-rustc${{ steps.rust.outputs.rustc }}-
 
-    # The oldest version the project supports (`wasmToolsMinVersion` in
-    # `scripts/lib/dev-common.sh`), from its release on GitHub.
-    - name: Find the wasm-tools version
-      id: wasm-tools
-      if: inputs.wasm-build == 'true'
-      shell: bash
-      run: |
-        version="$(sed -n "s/^wasmToolsMinVersion='\(.*\)'\$/\1/p" \
-          scripts/lib/dev-common.sh)"
-        if [[ ! ${version} =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-          echo "::error::Cannot read wasmToolsMinVersion: '${version}'"
-          exit 1
-        fi
-        if [[ ${version} =~ ^[0-9]+\.[0-9]+$ ]]; then
-          version+='.0'
-        fi
-        echo "version=${version}" >> "${GITHUB_OUTPUT}"
-        echo "dir=${HOME}/.local/wasm-tools-${version}" >> "${GITHUB_OUTPUT}"
-
+    # The oldest version the project supports, from its release on GitHub,
+    # checked against the SHA-256 in source. The cache's key has the hash of the
+    # file with that, so what the cache holds is what was checked against it.
     - name: Cache wasm-tools
       id: wasm-tools-cache
       if: inputs.wasm-build == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.wasm-tools.outputs.dir }}
-        key: wasm-tools-${{ runner.os }}-${{ runner.arch }}-${{ steps.wasm-tools.outputs.version }}
+        path: ~/.local/wasm-tools
+        key: wasm-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/tester/build/WasmToolsRelease.js') }}
 
     - name: Install wasm-tools
       if: inputs.wasm-build == 'true'
       shell: bash
       env:
-        VERSION: ${{ steps.wasm-tools.outputs.version }}
-        DIR: ${{ steps.wasm-tools.outputs.dir }}
         CACHE_HIT: ${{ steps.wasm-tools-cache.outputs.cache-hit }}
       run: |
+        dir="${HOME}/.local/wasm-tools"
         if [[ ${CACHE_HIT} != 'true' ]]; then
-          name="wasm-tools-${VERSION}-$(uname -m)-linux"
-          mkdir -p "${DIR}"
-          curl --fail --silent --show-error --location --retry 3 \
-            "https://github.com/bytecodealliance/wasm-tools/releases/download/v${VERSION}/${name}.tar.gz" \
-          | tar -xz -C "${DIR}" --strip-components=1 "${name}/wasm-tools"
+          node src/tester/build/wasm-tools.js --fetch "${dir}"
         fi
-        echo "${DIR}" >> "${GITHUB_PATH}"
+        echo "${dir}" >> "${GITHUB_PATH}"
 
     - name: Install the project-local dependencies
       shell: bash

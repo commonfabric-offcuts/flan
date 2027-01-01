@@ -378,6 +378,10 @@ describe('run()', () => {
       [['--check'], '`--check` needs a program.'],
       [['--check', '--tty=none', '--'], '`--check` needs a program.'],
       [['--check=1', 'p'], '`--check` takes no value.'],
+      [['--eval=1', '1'], '`--eval` takes no value.'],
+      [['--help=foo'], '`--help` takes no value.'],
+      [['--help='], '`--help` takes no value.'],
+      [['--version=foo'], '`--version` takes no value.'],
       [['--check', '-'], 'Cannot read a program from stdin with `--check`.'],
       [['--check', '--', '-'], 'Cannot read a program from stdin with `--check`.'],
       [['--check', '--eval', '1'], 'Cannot combine `--check` with `--eval`.'],
@@ -774,6 +778,18 @@ describe('FlanCmd: writing output', () => {
         .toStrictEqual(['open out.txt', 'close out.txt']);
     }
   });
+
+  test('ends a chain of vats of any length at the end of the program', () => {
+    const { status, stdout, stderr } = run(['--eval',
+      `const link = dataFormats.flanCode.parse(
+        "=> fn () => vats.make(link, grant: { :link, :vats }).init()")
+      let makeChild = vats.make(link, grant: { :link, :vats }).init()
+      let i = 0
+      while (i < 5000) { makeChild = makeChild(); i += 1 }
+      => i`]);
+
+    expect([status, stdout, stderr]).toStrictEqual([0, '5000\n', '']);
+  });
 });
 
 describe('FlanCmd: writes which fail', () => {
@@ -882,6 +898,22 @@ describe('FlanCmd: writes which fail', () => {
         events: ['2: (program):1:1-26: Cannot write to `stdout`: EBADF.\n']
       });
     expect(runFailing(['--eval', '[1][@x]'], { 2: 'EBADF' }))
+      .toStrictEqual({ status: 1, events: [] });
+  });
+
+  test('reports the program\'s own error first, where stdout\'s output can\'t be written before it', () => {
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n"); [1][@x]'],
+      { 1: 'ENOSPC' }))
+      .toStrictEqual({
+        status: 1,
+        events: [
+          '2: (program):1:25-31: Index must be an `Int`; got a value of class'
+            + ' `Symbol`.\n',
+          '2: Cannot write to `stdout`: ENOSPC.\n'
+        ]
+      });
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n"); [1][@x]'],
+      { 1: 'ENOSPC', 2: 'EIO' }))
       .toStrictEqual({ status: 1, events: [] });
   });
 

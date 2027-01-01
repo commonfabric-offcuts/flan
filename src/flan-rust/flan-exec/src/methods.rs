@@ -37,7 +37,7 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &FlanStringAtom)
             "instanceof"
         };
         return problem_err(Problem::NotAClass {
-            class_name: FlanStringAtom::from(target.class_name().as_ref()),
+            class_name: target.class_name(),
             operator: FlanStringAtom::from(operator),
         });
     }
@@ -61,7 +61,7 @@ pub(crate) fn missing_method_error(target: &RuntimeValue, name: &FlanStringAtom)
         });
     }
 
-    let class_name = FlanStringAtom::from(target.class_name().as_ref());
+    let class_name = target.class_name();
     match form {
         "getter" => problem_err(Problem::ClassLacksGetter {
             name: bare.expect("getter bare name"),
@@ -222,7 +222,7 @@ fn eval_char_arith(
         _ => Err(problem_err(Problem::OperandClassesDiffer {
             verb: FlanStringAtom::from(verb),
             first_class_name: FlanStringAtom::from("Char"),
-            second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
+            second_class_name: right.class_name(),
         })),
     }
 }
@@ -280,12 +280,12 @@ fn eval_int_binary(
             _ => Err(problem_err(Problem::OperandClassesDiffer {
                 verb: FlanStringAtom::from(verb),
                 first_class_name: FlanStringAtom::from("Int"),
-                second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
+                second_class_name: right.class_name(),
             })),
         },
         _ => Err(problem_err(Problem::ClassLacksMethod {
             name: FlanStringAtom::from(method),
-            class_name: FlanStringAtom::from(left.class_name().as_ref()),
+            class_name: left.class_name(),
         })),
     }
 }
@@ -351,7 +351,7 @@ pub(crate) fn builtin_instanceof(
     match cls {
         RuntimeValue::Class(c) => Ok(c.is_instance(val)),
         other => Err(problem_err(Problem::NotAClass {
-            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+            class_name: other.class_name(),
             operator: FlanStringAtom::from("instanceof"),
         })),
     }
@@ -364,7 +364,7 @@ pub(crate) fn builtin_as(
 ) -> Result<RuntimeValue, RuntimeError> {
     let RuntimeValue::Class(target) = cls else {
         return Err(problem_err(Problem::AsTargetNotClass {
-            class_name: cls.class_name_atom(),
+            class_name: cls.class_name(),
         }));
     };
     if target.is_instance(val) {
@@ -374,15 +374,15 @@ pub(crate) fn builtin_as(
         if !target.is_instance(&converted) {
             return Err(problem_err(Problem::AsWrongResult {
                 method_name: FlanStringAtom::from("op as"),
-                to_class_name: target.name_atom(),
-                class_name: converted.class_name_atom(),
+                to_class_name: target.name(),
+                class_name: converted.class_name(),
             }));
         }
         return Ok(converted);
     }
     Err(problem_err(Problem::NotConvertible {
-        class_name: val.class_name_atom(),
-        to_class_name: target.name_atom(),
+        class_name: val.class_name(),
+        to_class_name: target.name(),
     }))
 }
 
@@ -673,7 +673,7 @@ pub(crate) fn extract_dense_array_args(
         return Err(problem_err(Problem::PartWrongClass {
             part: FlanStringAtom::from("arguments"),
             expected: vec![FlanStringAtom::from("Array")],
-            class_name: FlanStringAtom::from(val.class_name().as_ref()),
+            class_name: val.class_name(),
         }));
     };
     array.to_dense_vec().map_err(args_have_hole_error)
@@ -695,7 +695,7 @@ fn eval_arith(
             _ => Err(problem_err(Problem::OperandClassesDiffer {
                 verb: FlanStringAtom::from(verb),
                 first_class_name: FlanStringAtom::from("Int"),
-                second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
+                second_class_name: right.class_name(),
             })),
         },
         RuntimeValue::Data(Value::Float(a)) => match right {
@@ -705,7 +705,7 @@ fn eval_arith(
             _ => Err(problem_err(Problem::OperandClassesDiffer {
                 verb: FlanStringAtom::from(verb),
                 first_class_name: FlanStringAtom::from("Float"),
-                second_class_name: FlanStringAtom::from(right.class_name().as_ref()),
+                second_class_name: right.class_name(),
             })),
         },
         RuntimeValue::Data(Value::Char(c)) if matches!(verb, "add" | "subtract") => {
@@ -715,7 +715,7 @@ fn eval_arith(
         // (even for `Object` receivers such as `stdout` or `Int`).
         _ => Err(problem_err(Problem::ClassLacksMethod {
             name: FlanStringAtom::from(method),
-            class_name: FlanStringAtom::from(left.class_name().as_ref()),
+            class_name: left.class_name(),
         })),
     }
 }
@@ -884,7 +884,7 @@ fn expect_index_int(key: &RuntimeValue) -> Result<Option<usize>, RuntimeError> {
             Ok(usize::try_from(n.as_bigint()).ok())
         }
         _ => Err(problem_err(Problem::IndexNotInt {
-            class_name: FlanStringAtom::from(key.class_name().as_ref()),
+            class_name: key.class_name(),
         })),
     }
 }
@@ -894,7 +894,7 @@ fn expect_record_key(key: &RuntimeValue) -> Result<&FlanString, RuntimeError> {
         RuntimeValue::Data(Value::Symbol(s)) => Ok(s.as_atom()),
         RuntimeValue::Data(Value::String(s)) => Ok(s),
         _ => Err(problem_err(Problem::RecordKeyWrongClass {
-            class_name: FlanStringAtom::from(key.class_name().as_ref()),
+            class_name: key.class_name(),
         })),
     }
 }
@@ -922,7 +922,7 @@ pub(crate) fn builtin_getter(
             Ok(Some(RuntimeValue::Data(Value::int(iota.id))))
         }
         (RuntimeValue::Class(cls), Some("name")) => {
-            Ok(Some(RuntimeValue::Data(Value::symbol(cls.name_atom())?)))
+            Ok(Some(RuntimeValue::Data(Value::symbol(cls.name())?)))
         }
         (RuntimeValue::Class(cls), Some("superclass")) => {
             Ok(cls.superclass().map(RuntimeValue::Class))
@@ -1151,8 +1151,8 @@ pub(crate) fn builtin_method(
             if target.type_key() != args[0].type_key() {
                 return Err(EvalError::Runtime(problem_err(
                     Problem::ComparedClassesDiffer {
-                        first_class_name: FlanStringAtom::from(target.class_name().as_ref()),
-                        second_class_name: FlanStringAtom::from(args[0].class_name().as_ref()),
+                        first_class_name: target.class_name(),
+                        second_class_name: args[0].class_name(),
                     },
                 )));
             }
@@ -1207,7 +1207,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["Symbol"],
-                    args[0].class_name().as_ref(),
+                    args[0].class_name(),
                 )));
             };
             let hashed = crate::hash::hash_runtime_value(target, alg.as_atom(), interrupt)?;
@@ -1228,8 +1228,8 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 1, Some(1), args.len())?;
             if !cls.is_instance(&args[0]) {
                 return Err(EvalError::Runtime(problem_err(Problem::NotAccepted {
-                    guard_name: Some(cls.name_atom()),
-                    class_name: args[0].class_name_atom(),
+                    guard_name: Some(cls.name()),
+                    class_name: args[0].class_name(),
                     span: None,
                 })));
             }
@@ -1264,14 +1264,14 @@ pub(crate) fn builtin_method(
                             name,
                             1,
                             &["InputStream"],
-                            other.class_name().as_ref(),
+                            other.class_name(),
                         )));
                     }
                 };
                 return Ok(Some(RuntimeValue::RewindableInputStream(wrapped)));
             }
             Err(EvalError::Runtime(problem_err(Problem::NotConstructable {
-                class_name: cls.name_atom(),
+                class_name: cls.name(),
             })))
         }
 
@@ -1340,7 +1340,7 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(
-                    *FormPart::PickleTag.wrong_class(args[0].class_name().as_ref()),
+                    *FormPart::PickleTag.wrong_class(args[0].class_name()),
                 )));
             };
             Ok(Some(RuntimeValue::from_pickle(
@@ -1352,7 +1352,7 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref unit)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(
-                    *FormPart::QuantUnit.wrong_class(args[0].class_name().as_ref()),
+                    *FormPart::QuantUnit.wrong_class(args[0].class_name()),
                 )));
             };
             let qval = match &args[1] {
@@ -1360,7 +1360,7 @@ pub(crate) fn builtin_method(
                 RuntimeValue::Data(Value::Float(f)) => QuantNumber::Float(*f),
                 other => {
                     return Err(EvalError::Runtime(problem_err(
-                        *FormPart::QuantValue.wrong_class(other.class_name().as_ref()),
+                        *FormPart::QuantValue.wrong_class(other.class_name()),
                     )));
                 }
             };
@@ -1373,12 +1373,12 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(2), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref tag)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(
-                    *FormPart::HashTag.wrong_class(args[0].class_name().as_ref()),
+                    *FormPart::HashTag.wrong_class(args[0].class_name()),
                 )));
             };
             let RuntimeValue::Data(Value::Blob(ref payload)) = args[1] else {
                 return Err(EvalError::Runtime(problem_err(
-                    *FormPart::HashPayload.wrong_class(args[1].class_name().as_ref()),
+                    *FormPart::HashPayload.wrong_class(args[1].class_name()),
                 )));
             };
             Ok(Some(RuntimeValue::Data(Value::hash(
@@ -1390,7 +1390,7 @@ pub(crate) fn builtin_method(
             check_arg_count(name, 2, Some(3), args.len())?;
             let RuntimeValue::Data(Value::Symbol(ref msg_name)) = args[0] else {
                 return Err(EvalError::Runtime(problem_err(
-                    *FormPart::MessageName.wrong_class(args[0].class_name().as_ref()),
+                    *FormPart::MessageName.wrong_class(args[0].class_name()),
                 )));
             };
             if !matches!(
@@ -1400,7 +1400,7 @@ pub(crate) fn builtin_method(
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
                     part: FlanStringAtom::from("arguments"),
                     expected: vec![FlanStringAtom::from("Array")],
-                    class_name: FlanStringAtom::from(args[1].class_name().as_ref()),
+                    class_name: args[1].class_name(),
                 })));
             }
             // Validate keywords' class BEFORE scanning `args` for holes,
@@ -1411,7 +1411,7 @@ pub(crate) fn builtin_method(
                 return Err(EvalError::Runtime(problem_err(Problem::PartWrongClass {
                     part: FlanStringAtom::from("keyword arguments"),
                     expected: vec![FlanStringAtom::from("Record")],
-                    class_name: FlanStringAtom::from(kw.class_name().as_ref()),
+                    class_name: kw.class_name(),
                 })));
             }
             check_dense_array_no_holes(&args[1])?;
@@ -1484,7 +1484,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["String"],
-                    other.class_name().as_ref(),
+                    other.class_name(),
                 ))),
             }
         }
@@ -1499,7 +1499,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["Blob"],
-                    other.class_name().as_ref(),
+                    other.class_name(),
                 ))),
             }
         }
@@ -1587,7 +1587,7 @@ pub(crate) fn builtin_method(
                     return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                         key: FlanStringAtom::from("maxBytes"),
                         expected: vec![FlanStringAtom::from("Int")],
-                        class_name: FlanStringAtom::from(val.class_name().as_ref()),
+                        class_name: val.class_name(),
                         subject: FlanStringAtom::from("keyword"),
                     })));
                 };
@@ -1633,7 +1633,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["String"],
-                    args[0].class_name().as_ref(),
+                    args[0].class_name(),
                 )));
             };
             let id = *next_iota_id;
@@ -1649,7 +1649,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["String"],
-                    args[0].class_name().as_ref(),
+                    args[0].class_name(),
                 )));
             };
             crate::FileSystemHandle::check_path(path)?;
@@ -1673,7 +1673,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["String"],
-                    args[0].class_name().as_ref(),
+                    args[0].class_name(),
                 )));
             };
             crate::FileSystemHandle::check_path_to_stat(path)?;
@@ -1690,7 +1690,7 @@ pub(crate) fn builtin_method(
                     name,
                     1,
                     &["String"],
-                    args[0].class_name().as_ref(),
+                    args[0].class_name(),
                 )));
             };
             Ok(fs.kind_of(path)?.map(|kind| {
@@ -2192,7 +2192,7 @@ pub(crate) fn builtin_method(
                         name,
                         idx + 1,
                         &["Array"],
-                        arg.class_name().as_ref(),
+                        arg.class_name(),
                     )));
                 }
                 let len = array_len(arg) as u64;
@@ -2268,7 +2268,7 @@ pub(crate) fn builtin_method(
                         name,
                         idx + 1,
                         &["Array"],
-                        arg.class_name().as_ref(),
+                        arg.class_name(),
                     )));
                 }
                 if array_size(arg) != 0 {
@@ -2353,7 +2353,7 @@ pub(crate) fn builtin_method(
                         name,
                         idx + 1,
                         &["Record"],
-                        arg.class_name().as_ref(),
+                        arg.class_name(),
                     )));
                 }
             }
@@ -2396,14 +2396,14 @@ pub(crate) fn arg_wrong_class(
     name: &FlanStringAtom,
     index: usize,
     expected: &[&str],
-    class_name: &str,
+    class_name: FlanStringAtom,
 ) -> RuntimeError {
     problem_err(Problem::ArgWrongClass {
         callee: FlanStringAtom::from("method"),
         name: name.clone(),
         index: BigInt::from(index),
         expected: expected.iter().map(|s| FlanStringAtom::from(*s)).collect(),
-        class_name: FlanStringAtom::from(class_name),
+        class_name,
     })
 }
 
@@ -2450,7 +2450,7 @@ fn expect_stream_count_with_open(
             name,
             index,
             &["Int"],
-            arg.class_name().as_ref(),
+            arg.class_name(),
         )));
     };
     check_open().map_err(EvalError::Runtime)?;
@@ -2477,7 +2477,7 @@ fn flag_keyword(
         Some(value) => Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
             key: FlanStringAtom::from(key),
             expected: vec![FlanStringAtom::from("Boolean")],
-            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+            class_name: value.class_name(),
             subject: FlanStringAtom::from("keyword"),
         }))),
     }
@@ -2525,12 +2525,7 @@ fn expect_nonneg_int_arg(
             }
             usize::try_from(n.as_bigint()).map_err(|_| RuntimeError::array_too_long())
         }
-        other => Err(arg_wrong_class(
-            name,
-            index,
-            &["Int"],
-            other.class_name().as_ref(),
-        )),
+        other => Err(arg_wrong_class(name, index, &["Int"], other.class_name())),
     }
 }
 
@@ -2613,7 +2608,7 @@ pub(crate) fn expect_key_class(
             name,
             index,
             &["Symbol", "String"],
-            other.class_name().as_ref(),
+            other.class_name(),
         )),
     }
 }
@@ -2629,7 +2624,7 @@ fn compute_slice_range(
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::SliceBoundNotInt {
                 bound: FlanStringAtom::from("start"),
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
             })));
         }
     };
@@ -2654,7 +2649,7 @@ fn compute_slice_range(
         other => {
             return Err(EvalError::Runtime(problem_err(Problem::SliceBoundNotInt {
                 bound: FlanStringAtom::from("end"),
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
             })));
         }
     };
@@ -2710,7 +2705,7 @@ fn parse_search_from(
         return Err(problem_err(Problem::OptionWrongClass {
             key: FlanStringAtom::from("from"),
             expected: vec![FlanStringAtom::from("Int")],
-            class_name: FlanStringAtom::from(fv.class_name().as_ref()),
+            class_name: fv.class_name(),
             subject: FlanStringAtom::from("keyword"),
         }));
     };
@@ -2736,12 +2731,7 @@ fn expect_char_arg(
 ) -> Result<FabricChar, RuntimeError> {
     match arg {
         RuntimeValue::Data(Value::Char(c)) => Ok(*c),
-        other => Err(arg_wrong_class(
-            name,
-            index,
-            &["Char"],
-            other.class_name().as_ref(),
-        )),
+        other => Err(arg_wrong_class(name, index, &["Char"], other.class_name())),
     }
 }
 
@@ -2751,12 +2741,7 @@ fn expect_string_search_arg<'a>(
     arg: &'a RuntimeValue,
 ) -> Result<&'a FlanString, RuntimeError> {
     let RuntimeValue::Data(Value::String(s)) = arg else {
-        return Err(arg_wrong_class(
-            name,
-            index,
-            &["String"],
-            arg.class_name().as_ref(),
-        ));
+        return Err(arg_wrong_class(name, index, &["String"], arg.class_name()));
     };
     Ok(s)
 }
@@ -2773,7 +2758,7 @@ fn expect_separator_arg(
             name,
             1,
             &["String", "Char"],
-            other.class_name().as_ref(),
+            other.class_name(),
         )),
     }
 }
@@ -2784,12 +2769,7 @@ fn expect_byte_arg(
     arg: &RuntimeValue,
 ) -> Result<u8, RuntimeError> {
     let RuntimeValue::Data(Value::Int(n)) = arg else {
-        return Err(arg_wrong_class(
-            name,
-            index,
-            &["Int"],
-            arg.class_name().as_ref(),
-        ));
+        return Err(arg_wrong_class(name, index, &["Int"], arg.class_name()));
     };
     let v = n.as_bigint();
     if v.sign() == Sign::Minus || v > &BigInt::from(255) {
@@ -2811,12 +2791,7 @@ fn expect_blob_search_arg<'a>(
     arg: &'a RuntimeValue,
 ) -> Result<&'a FabricBlob, RuntimeError> {
     let RuntimeValue::Data(Value::Blob(b)) = arg else {
-        return Err(arg_wrong_class(
-            name,
-            index,
-            &["Blob"],
-            arg.class_name().as_ref(),
-        ));
+        return Err(arg_wrong_class(name, index, &["Blob"], arg.class_name()));
     };
     Ok(b)
 }
@@ -2826,12 +2801,7 @@ fn expect_dense_array_seq_arg(
     arg: &RuntimeValue,
 ) -> Result<Vec<RuntimeValue>, RuntimeError> {
     let Some(array) = ArrayView::of(arg) else {
-        return Err(arg_wrong_class(
-            name,
-            1,
-            &["Array"],
-            arg.class_name().as_ref(),
-        ));
+        return Err(arg_wrong_class(name, 1, &["Array"], arg.class_name()));
     };
     array.to_dense_vec().map_err(|hole| {
         problem_err(Problem::ArgHasHole {

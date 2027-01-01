@@ -554,7 +554,7 @@ API, and their texts are not specified. The linter forbids `new Error()`,
 
 Each class composes its message text in `static` factory methods, one per
 distinct situation, named for the situation:
-`FlanRuntimeError.indexOutOfRange(index, length)`,
+`FlanRuntimeError.cannotConvert(className, toClassName)`,
 `FlanSyntaxError.expected(what, location)`,
 `FlanArgError.mustBe(argName, typeName)`, and so on. Code that
 detects a problem calls the factory with the facts and never writes message

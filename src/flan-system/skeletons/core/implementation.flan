@@ -10,9 +10,7 @@ so a one-liner writes `implementation.limits[@intBits]`.
 
 ```console
 $ flan
-> import { build, limits } from core:implementation
-> build[@name]
-"flan-js"
+> import { limits } from core:implementation
 > limits[@intBits]
 524288
 > limits[@nestingDepth]
@@ -85,8 +83,8 @@ letters alone.
 ---
 The build which is running.
 
-* `name :: String`: The implementation's name, `"flan-js"` for the JavaScript
-  one.
+* `name :: String`: The implementation's name: `"flan-js"` for the JavaScript
+  one, and `"flan-rust"` for the Rust one.
 * `version :: String`: The version of the
   [release](../../../../docs/flan/vats.md#determinism) of the
   runtime which the build is of, that of the build's packages.
@@ -94,8 +92,11 @@ The build which is running.
 ```console
 $ flan
 > import { build } from core:implementation
-> build[@name]
-"flan-js"
+> build.keys()
+[
+  @name,
+  @version
+]
 ```
 ---
 export const build :: Record = throw #core.DocSkeleton@1 {}

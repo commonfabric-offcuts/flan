@@ -509,7 +509,7 @@ impl<'a> Parser<'a> {
             if token.kind != FlanTokenKind::End
                 && let Some((word, _)) = bare_form
             {
-                return Err(self.form_not_operand(word, token.pos));
+                return Err(self.error_after_bare_form(word, &token));
             }
 
             if token.kind == FlanTokenKind::End {
@@ -1622,10 +1622,7 @@ impl<'a> Parser<'a> {
                         }));
                     }
                     "else" => {
-                        return Err(self.syn_msg(
-                            token.pos,
-                            "Cannot use `else` except after the `}` of an `if`, on the same line.",
-                        ));
+                        return Err(self.misplaced_else(token.pos));
                     }
                     "block" => {
                         return self.start_named_block(token.pos, in_list, stack);
@@ -1649,12 +1646,7 @@ impl<'a> Parser<'a> {
                         return self.start_try(token.pos, in_list, stack);
                     }
                     "catch" | "finally" => {
-                        return Err(self.syn_msg(
-                            token.pos,
-                            format!(
-                                "Cannot use `{word}` except after the `}}` of a `try`'s block, on the same line."
-                            ),
-                        ));
+                        return Err(self.misplaced_catch(word, token.pos));
                     }
                     "throw" => {
                         return self.start_throw(token.pos, in_list, closer, comma_ends, stack);

@@ -30,7 +30,7 @@ use flan_ast::{
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, Span, is_identifier};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, LineLocator, Span, is_identifier};
 
 use crate::check::{BindingKind, ScopeBindings};
 use crate::doc_section::DocSection;
@@ -95,15 +95,15 @@ pub enum ParseError {
 }
 
 impl ParseError {
-    /// Formats the error with its source location resolved against `text`.
+    /// Formats the error with its source location resolved by `locator`.
     pub fn format_with_source(
         &self,
-        text: Option<&str>,
+        locator: Option<&LineLocator<'_>>,
         source_path: Option<&FlanStringAtom>,
     ) -> String {
         match self {
             Self::Syntax(e) => e.to_string(),
-            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, locator, source_path),
         }
     }
 
@@ -1180,10 +1180,10 @@ struct Parser<'a> {
     mode: ParseMode,
     prelude_declared: Vec<(FlanStringAtom, DeclKind)>,
     decl_scopes: DeclScopes,
-    /// Code-point offsets where each identifier name appeared as a `Var` or
-    /// `GuardRef`, in ascending order per name, used by `check_initializer_names`
-    /// to skip walking nested subtrees that cannot reference outer constructor
-    /// arguments.
+    /// Code-point offsets where each name appeared as a `Var` or `GuardRef` (a
+    /// breaker's in an escape, such as a `break`, included), in ascending order
+    /// per name, used by `check_initializer_names` to skip walking nested
+    /// subtrees that cannot reference outer constructor arguments.
     var_ref_positions: HashMap<FlanStringAtom, Vec<usize>>,
     /// Whether any parsed class had static members (gating the single post-parse
     /// `rewrite_all_state_refs` pass).
@@ -1792,6 +1792,43 @@ impl<'a> Parser<'a> {
         self.syn_msg(
             pos,
             format!("Cannot use {article} `{word}` as an operand without parentheses."),
+        )
+    }
+
+    /// The error for a form which stands bare, not in parentheses, with a token after it which
+    /// doesn't end the expression. After an `if`, a `while`, or a `try`, a word which goes on with
+    /// an `if` or a `try` is meant to do so, where this one can't be gone on with. Anything else
+    /// would make the form an operand.
+    #[cold]
+    fn error_after_bare_form(&self, form: &str, next: &FlanToken) -> ParseError {
+        if matches!(form, "if" | "while" | "try")
+            && let FlanTokenKind::Word { .. } = next.kind
+        {
+            match next.text(self.src()) {
+                "else" => return self.misplaced_else(next.pos),
+                word @ ("catch" | "finally") => return self.misplaced_catch(word, next.pos),
+                _ => {}
+            }
+        }
+        self.form_not_operand(form, next.pos)
+    }
+
+    #[cold]
+    fn misplaced_else(&self, pos: usize) -> ParseError {
+        self.syn_msg(
+            pos,
+            "Cannot use `else` except after the `}` of an `if`, on the same line.",
+        )
+    }
+
+    /// The error for a misplaced `catch` or `finally`.
+    #[cold]
+    fn misplaced_catch(&self, word: &str, pos: usize) -> ParseError {
+        self.syn_msg(
+            pos,
+            format!(
+                "Cannot use `{word}` except after the `}}` of a `try`'s block, on the same line."
+            ),
         )
     }
 
@@ -3216,6 +3253,17 @@ mod tests {
         assert!(parse_eval("block k { break k 1 }").is_ok());
         assert!(parse_eval("try { => 1 } catch (e) { => e } finally { 2 }").is_ok());
         assert!(parse_eval("throw { #a@1(1), cause: ?c, stack: [] }").is_ok());
+
+        // A `final` member class may be marked `unused`, and a `final` method may not.
+        for (member, expected) in [
+            ("unused final class D {}", true),
+            ("unused static final class D {}", true),
+            ("unused final public m() => 1", false),
+            ("unused static final public m() => 1", false),
+        ] {
+            let found = parse_eval(&format!("class C {{ {member} }}"));
+            assert_eq!(found.is_ok(), expected, "{member}");
+        }
 
         // Import forms parse cleanly.
         let imp_prog = parse_eval("import { Breaker: B, Int } from core:base; B")

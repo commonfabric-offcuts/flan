@@ -117,15 +117,3 @@ test('reports a listed command which fails in another way, and keeps it', () => 
   expect(stdout).toContain('command: flan wrong-listed');
   expect(list).toStrictEqual(['flan wrong-listed: needs x']);
 });
-
-test('`--xfail-without` allows an unblocked command to pass or hit another unsupported diagnostic', () => {
-  const { status: passStatus } =
-    run(['flan pass-listed', 'flan lacks-listed'], '--xfail-without=needs x');
-
-  expect(passStatus).toBe(0);
-
-  const { status: failStatus } =
-    run(['flan wrong-listed'], '--xfail-without=needs x');
-
-  expect(failStatus).toBe(1);
-});

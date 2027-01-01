@@ -679,7 +679,8 @@ mod unix_tests {
             "(program):1:25-53: Cannot write to `stdout`: EBADF.\n"
         );
 
-        // 5. Program error after a failed held stdout write reports unlocated stdout EBADF, exit 1.
+        // 5. A program error, before whose message held `stdout` can't be written out: the
+        // message, and then the unlocated `EBADF` of `stdout`; exit 1.
         let out5 = flan_cmd()
             .args(["--eval", "stdout.printStr(\"x\\n\"); [1][@x]"])
             .stdout(Stdio::from(ro_devnull()))
@@ -689,7 +690,8 @@ mod unix_tests {
         assert_eq!(out5.status.code(), Some(1));
         assert_eq!(
             String::from_utf8(out5.stderr).unwrap(),
-            "Cannot write to `stdout`: EBADF.\n"
+            "(program):1:25-31: Index must be an `Int`; got a value of class `Symbol`.\n\
+             Cannot write to `stdout`: EBADF.\n"
         );
 
         // 6. Usage error whose message cannot be written exits 1 (matching JS).

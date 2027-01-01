@@ -57,7 +57,7 @@ impl FormPart {
     }
 
     /// Returns the problem of a value of a class which the part doesn't take.
-    pub fn wrong_class(self, class_name: &str) -> Box<Problem> {
+    pub fn wrong_class(self, class_name: FlanStringAtom) -> Box<Problem> {
         Box::new(Problem::PartWrongClass {
             part: FlanStringAtom::from(self.name()),
             expected: self
@@ -65,7 +65,7 @@ impl FormPart {
                 .iter()
                 .map(|t| FlanStringAtom::from(t.class_name()))
                 .collect(),
-            class_name: FlanStringAtom::from(class_name),
+            class_name,
         })
     }
 }

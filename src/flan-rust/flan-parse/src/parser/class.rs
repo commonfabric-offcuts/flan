@@ -831,9 +831,6 @@ impl<'a> Parser<'a> {
                             }));
                         }
                         Some("final") => {
-                            if let Some(pos) = marked_unused {
-                                return Err(self.unused_not_definition(pos));
-                            }
                             self.lexer.end_at_line_breaks();
                             let after_fin = self.lexer.peek_token();
                             self.check_static_not_after("final", &after_fin)?;
@@ -847,7 +844,7 @@ impl<'a> Parser<'a> {
                                 state.pending = ClassMemberPending::MemberClass {
                                     kw_pos: next.pos,
                                     member_start,
-                                    marked_unused: false,
+                                    marked_unused: marked_unused.is_some(),
                                     is_static: true,
                                 };
                                 stack.push(ParseFrame::ClassBody(Box::new(state)));
@@ -857,6 +854,9 @@ impl<'a> Parser<'a> {
                                     in_list: true,
                                 }));
                             } else if after_fin.is_word(self.src(), "public") {
+                                if let Some(pos) = marked_unused {
+                                    return Err(self.unused_not_definition(pos));
+                                }
                                 let pub_tok = self.lexer.next_token()?;
                                 self.lexer.end_at_line_breaks();
                                 let after_pub = self.lexer.peek_token();
@@ -957,9 +957,6 @@ impl<'a> Parser<'a> {
                     return self.start_member_fn(member_start, false, None, false, doc_tok, stack);
                 }
                 Some("final") => {
-                    if let Some(pos) = marked_unused {
-                        return Err(self.unused_not_definition(pos));
-                    }
                     self.lexer.end_at_line_breaks();
                     let next = self.lexer.peek_token();
                     self.check_static_not_after("final", &next)?;
@@ -973,12 +970,15 @@ impl<'a> Parser<'a> {
                         state.pending = ClassMemberPending::MemberClass {
                             kw_pos: member_start,
                             member_start,
-                            marked_unused: false,
+                            marked_unused: marked_unused.is_some(),
                             is_static: false,
                         };
                         stack.push(ParseFrame::ClassBody(Box::new(state)));
                         return self.start_class(&token, member_doc, true, stack);
                     } else if next.is_word(self.src(), "public") {
+                        if let Some(pos) = marked_unused {
+                            return Err(self.unused_not_definition(pos));
+                        }
                         let pub_tok = self.lexer.next_token()?;
                         self.lexer.end_at_line_breaks();
                         let after_pub = self.lexer.peek_token();

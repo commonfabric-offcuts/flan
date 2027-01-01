@@ -310,7 +310,7 @@ fn fn_arg_class(
         name: FlanStringAtom::from(name),
         index: BigInt::from(index),
         expected: expected.iter().map(|&s| FlanStringAtom::from(s)).collect(),
-        class_name: FlanStringAtom::from(actual.class_name().as_ref()),
+        class_name: actual.class_name(),
     }))
 }
 

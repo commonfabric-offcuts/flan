@@ -54,6 +54,24 @@ $ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, [1.5,
 exit 1
 
 #
+# An array with a hole fails where the hole is, after the indentation of its
+# line, also if it has an element which is not data.
+#
+$ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, [1.5, hole], incrementalWrites: true)' 2>&1
+[
+  1.5,
+  (program):1:40-95: Cannot write an array with holes as JSON.
+--
+exit 1
+
+$ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, [1.5, hole, stdout], incrementalWrites: true)' 2>&1
+[
+  1.5,
+  (program):1:40-103: Cannot write an array with holes as JSON.
+--
+exit 1
+
+#
 # `--incremental-writes` has no part in it, either way.
 #
 $ fvi --no-read --incremental-writes=on 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1

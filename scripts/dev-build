@@ -27,8 +27,8 @@
 # results in `out/flan-rust`: `flan` (native CLI), `fvi` (native CLI),
 # `fvi.wasm` (CLI for `wasmtime`), and `flan.wasm` with its extracted
 # `flan.wit`. `--rust-native` builds the two native CLIs alone. These are debug
-# builds, which are quick to make, aren't optimized, and stop on an integer
-# overflow or a failed `debug_assert!`. `--release` makes release builds instead,
+# builds, which are quick to make, are optimized only a little, and stop on an
+# integer overflow or a failed `debug_assert!`. `--release` makes release builds instead,
 # in the same place: they are the ones to use, and to time. It is an error where
 # the options leave the Rust out. `--rust-gc-stress` builds
 # `out/flan-rust/flan-gc-stress`, a `flan` which collects garbage at every

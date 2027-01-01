@@ -433,8 +433,16 @@ Java's (_The Java Language Specification_, [section
 
 A `break` in the body or the `catch` of a `try` whose `finally` cannot complete
 normally does not end anything, since the `finally` ends the `try` in some other
-way first. A [`breaker`](#named-blocks-and-break) which is used as a value may
-be called at any time, so that use counts as a `break`.
+way first. But code which may run later, after the `try`, may still end
+something. So these count, even there:
+
+* A [`breaker`](#named-blocks-and-break) which is used as a value, since it may
+  be called at any time.
+* A `break` in a function, which may be called at any time.
+* A `break` in a class, but for one in what runs only as the class is made. That
+  is its superclass expression, and for a `final` class, its [static
+  initialization](./initialization.md#class-initialization). The static
+  initialization of any other class runs again as each class under it is made.
 
 Any other statement can complete normally:
 
@@ -484,10 +492,12 @@ The syntax errors of blocks and control flow, each with where it is located. See
   named `block` is a statement, whose value is not used. Located at the
   `break`.
 * ``Cannot use `else` except after the `}` of an `if`, on the same line.``
-  -- The word `else` anywhere but directly after the `}` of an
-  [`if`](#if)'s block on the same line: in particular, one which
-  begins a line after that `}`, since the line break ended the `if` (and
-  its statement) there. Located at the `else`.
+  -- The word `else` where an expression should begin: in particular, one which
+  begins a line after the `}` of an [`if`](#if)'s block, since the line break
+  ended the `if` (and its statement) there. Or an `else` directly after the `}`
+  of an `if`, a [`while`](#while), or a [`try`](./try-and-throw.md) which it
+  cannot go on with, such as a second `else`. Located at the `else`. Anywhere
+  else in an expression, as in `1 else { 2 }`, an `else` is an unexpected token.
 * ``Cannot use an `if` as an operand without parentheses.`` -- An
   [`if`](#if) with an access or a binary operator after it, or as
   the operand of an operator (`if (c) { => 1 }.class`,

@@ -1145,8 +1145,9 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An `else` which does not follow the `}` of an `if`'s block on the same
-   * line: one which begins a statement (after a line break, which ends the
-   * `if`), or which stands anywhere else an `if` has not just ended.
+   * line, and so stands where an operand could (as after a line break, which
+   * ends the `if`), or after an `if`, a `while`, or a `try` which it cannot go
+   * on with.
    *
    * @param {object} location Where the `else` is.
    * @returns {FlanSyntaxError} The error.
@@ -1173,7 +1174,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A `catch` or a `finally` with no `try` before it.
+   * A `catch` or a `finally` with no `try` before it, or after an `if`, a
+   * `while`, or a `try` which it cannot go on with.
    *
    * @param {string} word The word, `catch` or `finally`.
    * @param {object} location Where the word is.

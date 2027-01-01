@@ -2517,11 +2517,18 @@ export class Parser {
 
     fn finish(node :: Pickle) :: void {
       const token = peek(place)
+      const next  = token[@text]
 
-      if ((token[@text] == "?") && !isPresenceTest(place)) {
+      if ((next == "?") && !isPresenceTest(place)) {
         // It would be the test of a conditional.
         failFormInside(word, start)
       } else if (!isEndOf(place, token)) {
+        if (["if", "while", "try"].locate(word)?
+            && ["else", "catch", "finally"].locate(next)?) {
+          // It is meant to go on with the form, which it can't.
+          stop(WORD_MESSAGES[next], token[@start])
+        }
+
         failFormInside(word, token[@start])
       }
 
@@ -3820,13 +3827,13 @@ export class Parser {
     } else if (word == "class") {
       parseMemberClass()
     } else if (word == "final") {
-      checkUnmarked()
       at += 1
       checkFirst("static", word)
 
       const next = peek(line)
 
       if (next[@text] == "public") {
+        checkUnmarked()
         parseNamed(true)
       } else if (next[@text] == "class") {
         at -= 1

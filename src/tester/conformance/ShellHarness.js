@@ -138,7 +138,7 @@ export class ShellHarness {
    * location, if any, and what it says up to that.
    */
   static #UNSUPPORTED_REGEX =
-    /^(?:(?:\([^)]*\)|\S+?):\d+:\d+(?:-[\d:]+)?: )?(.*?\bnot (?:supported yet|yet implemented)\b)/i;
+    /^(?:(?:\([^)]*\)|\S+?):\d+:\d+(?:-[\d:]+)?: )?(.*?\bnot supported yet\b)/i;
 
   /**
    * Parses a `--timeout=<seconds>` value into milliseconds for {@link #run}.
@@ -260,10 +260,7 @@ export class ShellHarness {
 
   /**
    * Gets what a command says is not supported, from the diagnostic it wrote (on
-   * stderr, or on stdout where the command sends that there). In a pipeline
-   * where both `flan` and a stub `fvi` write an unsupported diagnostic, any
-   * other diagnostic takes precedence over `fvi: Not yet implemented` so the
-   * result does not depend on which process wrote to stderr first.
+   * stderr, or on stdout where the command sends that there).
    *
    * @param {{ text?: string }} command The `CommandSection`.
    * @param {{ stdout: Buffer, stderr: Buffer }} result The command outcome.
@@ -275,21 +272,15 @@ export class ShellHarness {
       ? [result.stderr, result.stdout]
       : [result.stderr];
 
-    const lines    = streams.flatMap((s) => s.toString('utf8').split('\n'));
-    let   fallback = null;
-
-    for (const line of lines) {
+    for (const line of streams.flatMap((s) => s.toString('utf8').split('\n'))) {
       const found = ShellHarness.#UNSUPPORTED_REGEX.exec(line);
 
       if (found !== null) {
-        if (found[1] !== 'fvi: Not yet implemented') {
-          return found[1];
-        }
-        fallback ??= found[1];
+        return found[1];
       }
     }
 
-    return fallback;
+    return null;
   }
 
   /**

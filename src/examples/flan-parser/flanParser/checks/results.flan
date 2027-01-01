@@ -13,25 +13,46 @@ import {
 import { isIdentifier } from module:words
 
 ---
-Checks that each `break` and `continue` has a loop around it in its function.
+Checks that each `break` and `continue` has a loop around it in its function. A
+reference to what a declaration binds by such a name is neither.
 
 * args:
   * program: The program's node.
 ---
 export fn checkLoopEscapes(program :: Pickle) :: void {
+  // Tells whether a name is that of a block's breaker. For a loop's, the block
+  // is in the same function.
+  fn isBreaker(scope :: Record, name :: Symbol) :: Boolean => (
+    (scope[name] ?? true) :==: @breaker)
+
+  // Gets what is bound in a function, given what is around it: the loops' are
+  // `@outerBreaker`.
+  fn withinFunction(scope :: Record) :: Record {
+    let result = scope;
+
+    [LOOP_BREAK, LOOP_CONTINUE].forEach(fn (-, name) {
+      if (isBreaker(scope, name)) {
+        result = { ...result, (name): @outerBreaker }
+      }
+    })
+    return result
+  }
+
   // Stops at a reference to what a loop binds, if none around it does.
   fn check(ref :: Pickle, args :: Array, item :: Record) :: void {
-    const name  = ref.payload[@name]
-    const scope = item[@scope]
+    const name   = ref.payload[@name]
+    const scope  = item[@scope]
+    const ?bound = scope[name]
 
-    if (((name != LOOP_BREAK) && (name != LOOP_CONTINUE)) || scope[name]?) {
+    if (((name != LOOP_BREAK) && (name != LOOP_CONTINUE))
+        || (bound? && (bound :!=: @outerBreaker))) {
       return
     }
 
     const word  = name.string["break ".length..]
     const ?start = startOf(ref, ?startOf(item[@node], ?item[@start]))
 
-    if (item[@state]?) {
+    if (bound?) {
       stop(
         `Cannot use $`${word}$` here: no loop encloses it in this function.`,
         ?start)
@@ -44,7 +65,7 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
       ? value.payload[@name].string
       : void)
     const hint   = ((label? && isIdentifier(label)
-        && scope[`break ${label}` as Symbol]?)
+        && isBreaker(scope, `break ${label}` as Symbol))
       ? ```
         ; to break the block `${label}`, write `break ${label} <value>` or \
         `break ${label}`
@@ -54,11 +75,9 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
     stop(`Cannot use $`${word}$` outside a loop${hint}.`, ?start)
   }
 
-  // The state is whether there is a loop around the function which this is in.
   walk({ node: program, scope: {} }, fn (item) {
     const node    = item[@node]
     const payload = node.payload
-    const scope   = item[@scope]
 
     if (node.tag == @core.flan.ast.VarRef@1) {
       check(node, [], item)
@@ -72,11 +91,13 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
           ? message.payload[@args]
           : []),
         item)
-    } else if ((node.tag == @core.flan.ast.Function@1)
-        && (scope[LOOP_BREAK]? || scope[LOOP_CONTINUE]?)) {
-      return partsOf({
-        ...item, scope: scope.without(LOOP_BREAK, LOOP_CONTINUE), state: true
-      })
+    } else if (node.tag == @core.flan.ast.Function@1) {
+      // Its guards are not within it.
+      const guards = payload[@args].length + (payload[@resultGuard]? ? 1 : 0)
+
+      return partsOf(item).map(fn (i, part) => ((i < guards)
+        ? part
+        : { ...part, scope: withinFunction(part[@scope]) }))
     }
 
     return partsOf(item)
@@ -188,10 +209,12 @@ export fn checkResults(program :: Pickle) :: void {
       ? statements.length - 1
       : -1)
 
-    // Notes in a scope that the block's value is not used, if it is not.
-    fn noted(scope :: Record) :: Record => ((discard? && name?)
-      ? { ...scope, (name): @unused }
-      : scope)
+    // Notes in a scope that the block's value is not used, if it is not. What
+    // the block declares may hide its breaker.
+    fn noted(scope :: Record) :: Record => (
+      (discard? && name? && ((scope[name] ?? true) :==: @breaker))
+        ? { ...scope, (name): @unused }
+        : scope)
 
     const scope = noted(declared[@scope])
 

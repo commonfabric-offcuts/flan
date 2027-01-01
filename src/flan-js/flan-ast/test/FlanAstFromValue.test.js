@@ -135,7 +135,7 @@ describe('FlanAst.fromValue()', () => {
       ['static blocks', 'unused class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }'],
       ['class expressions', 'const P = class { public m() => 1 }; const Q = (class N extends P {}); => Q'],
       ['final methods', 'class P { final public m() => 1; static final public s() => 2 }; => P'],
-      ['member classes', 'class P { const n = 1; class I { public g() => n }; unused static class S {}; public m() => new I().g() }; => P']
+      ['member classes', 'class P { const n = 1; class I { public g() => n }; unused static class S {}; unused final class F {}; unused static final class G {}; public m() => new I().g() }; => P']
     ])('%s', (label_unused, text) => {
       const ast    = FlanParser.parseBlock(text, 'prog.flan');
       const asText = Fval1Stringifier.stringify(ast);
@@ -256,6 +256,7 @@ describe('FlanAst.fromValue()', () => {
     ['a `:: void` function with an expression body', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: lit(1) }), 'At `expr`: Cannot give a result in this function.'],
     ['a `:: void` function with a block result', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [], result: lit(1) }) }), 'At `expr.result`: Cannot give a result in this function.'],
     ['a `:: void` function with a `return` value', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerName: '@break return', statements: [], result: node('Block', { statements: [call(ref('break return'), '@break', [lit(1)])] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
+    ['a `:: void` function with a `return` value before a variable of the name', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), resultOpt: true, expr: node('Block', { breakerName: '@break return', vars: [node('VarDef', { name: '@x', expr: call(ref('break return'), '@break', [lit(1)]) }), node('VarDef', { name: '@break return', expr: ref('x') })], statements: [] }) }), 'At `expr.vars[0].expr`: Cannot return a value from this function.'],
     ['a `:: void` function escaping its `break return` breaker', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerName: '@break return', statements: [], result: node('Block', { statements: [ref('break return')] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
     ['a `:: void` function missing `resultOpt`', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [] }) }), 'At the root: Missing field `resultOpt` of a `Function`.'],
     ['a constructor with a `VoidGuard` result guard', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [] }), resultOpt: true }), staticConstructor: staticNode() }), 'At `instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.'],

@@ -94,6 +94,7 @@ export class RunOutput {
     this.#stderr          = this.#placeOf(2, Boolean(stderrIsTTY));
 
     streams.holdBack(() => this.flush());
+    streams.endLineBy(() => this.endPartialLine());
   }
 
   //

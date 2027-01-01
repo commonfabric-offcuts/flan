@@ -443,6 +443,19 @@ $ flan misbehavingForwarder.flan < empty.txt
 --
 
 #
+# The message for a `.readBytes()` with a wrong result has the counts of bytes,
+# of which one is `1 byte`.
+#
+
+$ flan byteCounts.flan < empty.txt
+[
+  "The result of `.readBytes()` must be a `Blob` of 1 byte; got `void`.",
+  "The result of `.readBytes()` must be a `Blob` of 1 byte; got a `Blob` of 2 bytes.",
+  "The result of `.readBytes()` must be a `Blob` of 3 bytes; got a `Blob` of 1 byte."
+]
+--
+
+#
 # What fails a read of another vat's stream comes out of it whole, whatever the
 # release of a mark does on the way: what's in the problem, and in its cause's,
 # can still be called.

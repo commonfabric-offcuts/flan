@@ -5,43 +5,43 @@
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
 #         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
-#         [--xfail-update] [--flan-only] [--js-fvi] [--gc-stress] \
-#         [--shell-only] [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] \
-#         [--flan=<path>] [--update]
+#         [--xfail-update] [--flan-only] [--gc-stress] [--shell-only] \
+#         [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] \
+#         [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against the
-# three implementations a default build makes: the JS CLI
-# (`out/flan-js/bin/fvi.js`), the native Rust CLI (`out/flan-rust/fvi`), and the
-# Rust WASM CLI (`out/flan-rust/fvi.wasm`, under `wasmtime`). `--sea` runs
-# against the standalone binary (`out/node-sea/fvi`, which `scripts/dev-build
-# --sea` makes), and `--fvi` against the given executable, with `--flan` naming
-# that implementation's `flan`, if it has one. The JS and standalone builds have
-# a `flan` (`out/flan-js/bin/flan.js`, `out/node-sea/flan`); the native Rust
-# build has a partial `flan` (`out/flan-rust/flan`), which runs only under
-# `--flan-only`, while full-suite `--rust` runs skip `flan` commands; and the
-# Rust WASM build has no `flan`. A `--flan-only` run of the native Rust build
-# takes `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`, unless
-# another is given, so it fails on a command which fails and is not listed
+# three implementations a default build makes: the JS CLIs
+# (`out/flan-js/bin/fvi.js` and `flan.js`), the native Rust CLIs
+# (`out/flan-rust/fvi` and `flan`), and the Rust WASM CLI
+# (`out/flan-rust/fvi.wasm`, under `wasmtime`), which has no `flan`, so that the
+# run skips the commands which use one. `--sea` runs against the standalone
+# binaries (`out/node-sea/fvi` and `flan`, which `scripts/dev-build --sea`
+# makes), and `--fvi` against the given executable, with `--flan` naming that
+# implementation's `flan`, if it has one.
+#
+# `--flan-only` runs just the commands which use `flan`. With `--gc-stress` too,
+# `--rust` runs them by the Rust `flan` which collects garbage at every chance,
+# `out/flan-rust/flan-gc-stress`; there is no such `fvi`.
+#
+# `--rust` takes `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`,
+# unless another is given, so it fails on a command which fails and is not listed
 # there, and on one which is listed there and passes. `--xfail-update` writes
 # that file again from what such a run observed, instead of failing on it: a
 # command which passes leaves the list, and one which now reports something as
 # not supported yet joins it; any other failure is reported still. It takes a
 # file with conflicts in it, as `git merge` leaves one, and so resolves them.
-# Review the result with `git diff`. With `--js-fvi`, that run has the JS `fvi`
-# beside the Rust `flan`, for the command lines which use both, and the commands
-# listed for want of the Rust `fvi` must pass. With `--gc-stress`, that run is
-# of the Rust `flan` which collects garbage at every chance,
-# `out/flan-rust/flan-gc-stress`. `--build` runs `scripts/dev-build` first,
-# building what the selected implementations need: always `--js` (the runner is
-# part of it), `--rust` for the Rust CLIs, `--rust-gc-stress` for `--gc-stress`,
-# and `--sea` for the standalone binary. `--only`, `--only-file`, `--flan-only`,
-# `--shell-only`, `--jobs`, and `--timeout` pass through to the runner,
-# `src/tester/conformance/run-cli.js`, which runs each case's command line
-# through a real shell with the chosen implementation as `fvi` (or `flan` alone
-# under `--flan-only`); see `conformance/README.md` for the harness contract.
-# `--update` rewrites the case files' expectations to what one implementation
-# produced (so exactly one of the implementation options must be given); see
-# "Updating expectations" there. Review the result with `git diff`.
+# Review the result with `git diff`.
+#
+# `--build` runs `scripts/dev-build` first, building what the selected
+# implementations need: always `--js` (the runner is part of it), `--rust` for the
+# Rust CLIs, `--rust-gc-stress` for `--gc-stress`, and `--sea` for the standalone
+# binary. `--only`, `--only-file`, `--flan-only`, `--shell-only`, `--jobs`, and
+# `--timeout` pass through to the runner, `src/tester/conformance/run-cli.js`,
+# which runs each case's command line through a real shell with the chosen
+# implementation as `fvi` and `flan`; see `conformance/README.md` for the harness
+# contract. `--update` rewrites the case files' expectations to what one
+# implementation produced (so exactly one of the implementation options must be
+# given); see "Updating expectations" there. Review the result with `git diff`.
 #
 # Reaches no network. Checks first that what the run needs is in place:
 # Node, for the runner; Python, for the cases of interactive sessions; with
@@ -67,7 +67,6 @@ doWasm=0
 doSea=0
 doUpdate=0
 doFlanOnly=0
-doJsFvi=0
 doGcStress=0
 hasXfailFile=0
 doXfailUpdate=0
@@ -92,7 +91,6 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --js-fvi)       doJsFvi=1 ;;
         --gc-stress)    doGcStress=1 ;;
         --xfail-update) doXfailUpdate=1 ;;
         --xfail-file=*)
@@ -113,18 +111,13 @@ for arg in "$@"; do
     esac
 done
 
-if (( doJsFvi && (!doRust || !doFlanOnly || doXfailUpdate) )); then
-    echo '`--js-fvi` is for use with `--rust --flan-only`, without `--xfail-update`.' 1>&2
-    exit 2
-fi
-
 if (( doGcStress && (!doRust || !doFlanOnly || doXfailUpdate) )); then
     echo '`--gc-stress` is for use with `--rust --flan-only`, without `--xfail-update`.' 1>&2
     exit 2
 fi
 
-if (( doXfailUpdate && (!doRust || !doFlanOnly || doUpdate) )); then
-    echo '`--xfail-update` is for use with `--rust --flan-only`.' 1>&2
+if (( doXfailUpdate && (!doRust || doUpdate) )); then
+    echo '`--xfail-update` is for use with `--rust`, without `--update`.' 1>&2
     exit 2
 fi
 
@@ -200,7 +193,7 @@ fi
 require-tool node
 require-tool python3
 
-if (( doJs || doJsFvi )); then
+if (( doJs )); then
     require-npm-tree flan-js
 fi
 
@@ -246,31 +239,22 @@ if (( doJs )); then
 fi
 
 if (( doRust )); then
-    rustFlan=''
+    rustFlan="${outDir}/flan-rust/flan"
     rustName='Rust (native)'
-    if (( doFlanOnly )); then
-        rustFlan="${outDir}/flan-rust/flan"
-        if (( doGcStress )); then
-            rustFlan+='-gc-stress'
-            rustName='Rust (native, collecting garbage at every chance)'
-        fi
+    if (( doGcStress )); then
+        rustFlan+='-gc-stress'
+        rustName='Rust (native, collecting garbage at every chance)'
+    fi
 
-        if (( !hasXfailFile && !doUpdate )); then
-            implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
-        fi
-        if (( doXfailUpdate )); then
-            implArgs+=(--xfail-update)
-        fi
+    if (( !hasXfailFile && !doUpdate )); then
+        implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
     fi
-    if (( doJsFvi )); then
-        implArgs+=('--xfail-without=fvi: Not yet implemented')
-        run-against "${rustName}"', with the JS `fvi`' "${rustFlan}" \
-            node "${outDir}/flan-js/bin/fvi.js" \
-        || (( errors++ ))
-    else
-        run-against "${rustName}" "${rustFlan}" "${outDir}/flan-rust/fvi" \
-        || (( errors++ ))
+    if (( doXfailUpdate )); then
+        implArgs+=(--xfail-update)
     fi
+
+    run-against "${rustName}" "${rustFlan}" "${outDir}/flan-rust/fvi" \
+    || (( errors++ ))
     implArgs=()
 fi
 

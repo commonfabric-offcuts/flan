@@ -1,0 +1,22 @@
+// The `finally` stops a `break` in the static initialization of a `final` class,
+// which runs only as the class is made, since there can be no class under it.
+
+fn f(x) {
+  block k {
+    try {
+      final class A {
+        static const y = x ?? (break k)
+
+        static { if (y == 1) { break k } }
+      }
+
+      A.class
+    } finally {
+      return 1
+    }
+  }
+
+  return 3
+}
+
+=> f(2)

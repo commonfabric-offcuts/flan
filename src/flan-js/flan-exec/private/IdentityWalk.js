@@ -1,11 +1,15 @@
 import { FabricIota, FabricObject } from '@this/data-model';
 
+import { ErrorFrame } from '#p/ErrorFrame';
 import { WalkFrame } from '#p/WalkFrame';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
- * @typedef {(value: FabricObject|FabricIota) => BaseFabricValue} IdentityMap
- * Function which gives what an identity-bearing value is to be replaced by.
+ * @typedef {(value: FabricObject|FabricIota) => (BaseFabricValue|ErrorFrame)}
+ *   IdentityMap
+ * Function which gives what an identity-bearing value is to be replaced by; or,
+ * for an `Error` which is to be made again, a frame with which the walk goes
+ * through its parts first, and which then makes it.
  */
 
 /**
@@ -25,28 +29,19 @@ import { WalkFrame } from '#p/WalkFrame';
  * Most values which cross are data, so we first look for an identity-bearing
  * value, which ends at the first one found, and give data as it is from
  * that; only a value which holds one is walked to replace them. Each goes
- * through the value once, keeping the containers it is within on a stack of
- * its own, not the engine's, so that a value of any depth is walked, bounded
- * by memory alone. An instance is the state of one walk.
+ * through the value once, keeping the containers it is within (and for the
+ * second, the `Error`s which the function gave a frame for) on a stack of its
+ * own, not the engine's, so that a value of any depth is walked, bounded by
+ * memory alone. An instance is the state of one walk.
  */
 export class IdentityWalk {
-  /** @type {IdentityMap} The function which replaces a value. */
-  #map;
-
   /**
-   * @type {Array<WalkFrame>} The containers the walk is within, innermost
-   * last.
+   * @type {Array<WalkFrame|ErrorFrame>} The containers and `Error`s which the
+   * walk is within, innermost last.
    */
   #frames = [];
 
-  /**
-   * Constructs an instance, the state of one walk.
-   *
-   * @param {IdentityMap} map The function which replaces a value.
-   */
-  constructor(map) {
-    this.#map = map;
-  }
+  // @defaultConstructor
 
   //
   // Instance members
@@ -54,16 +49,24 @@ export class IdentityWalk {
 
   /**
    * Starts walking a part: replaces it, if it is identity-bearing; enters
-   * it, pushing it onto the stack, if it is a container; and otherwise
-   * keeps it as it is.
+   * it, pushing it onto the stack, if it is a container, or an `Error` which
+   * the function gives a frame for; and otherwise keeps it as it is.
    *
    * @param {BaseFabricValue} part The part.
+   * @param {IdentityMap} map The function which replaces a value.
    * @returns {?BaseFabricValue} What replaces the part, or `null` if it is
-   *   a container now entered, whose parts are walked next.
+   *   now entered, and its parts are walked next.
    */
-  #enter(part) {
+  #enter(part, map) {
     if ((part instanceof FabricObject) || (part instanceof FabricIota)) {
-      return this.#map(part);
+      const mapped = map(part);
+
+      if (mapped instanceof ErrorFrame) {
+        this.#frames.push(mapped);
+        return null;
+      }
+
+      return mapped;
     }
 
     const cursor = WalkFrame.cursorElseNull(part);
@@ -72,7 +75,8 @@ export class IdentityWalk {
       return part;
     }
 
-    this.#frames.push(new WalkFrame(/** @type {*} */ (part), cursor));
+    this.#frames.push(
+      new WalkFrame(/** @type {*} */ (part), cursor, map));
 
     return null;
   }
@@ -81,17 +85,18 @@ export class IdentityWalk {
    * Walks a value.
    *
    * @param {BaseFabricValue} value The value.
+   * @param {IdentityMap} map The function which replaces a value.
    * @returns {BaseFabricValue} The value, with each identity-bearing value
    *   in it replaced.
    */
-  #walk(value) {
+  #walk(value, map) {
     const frames = this.#frames;
 
     /**
      * @type {?BaseFabricValue} What replaces the part just walked, or `null`
-     * if that is a container just entered.
+     * if that was just entered.
      */
-    let done = this.#enter(value);
+    let done = this.#enter(value, map);
     /** @type {BaseFabricValue} The part just walked. */
     let part = value;
 
@@ -110,13 +115,13 @@ export class IdentityWalk {
       const next  = frame.nextPartElseNull();
 
       if (next === null) {
-        // The innermost container's parts are used up.
+        // The innermost one's parts are used up.
         frames.pop();
         part = frame.container;
         done = frame.result();
       } else {
         part = next;
-        done = this.#enter(next);
+        done = this.#enter(next, frame.map);
       }
     }
   }
@@ -136,7 +141,7 @@ export class IdentityWalk {
    */
   static mapped(value, map) {
     return IdentityWalk.#holdsIdentity(value)
-      ? new IdentityWalk(map).#walk(value)
+      ? new IdentityWalk().#walk(value, map)
       : value;
   }
 

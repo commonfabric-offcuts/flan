@@ -1,8 +1,9 @@
 /**
  * A case of the check of how `flan`'s time grows with its input: a program made
  * to any size, which takes time in proportion to its size where nothing is
- * wrong. The size it is first run at takes some tens of msec, well over what
- * starting `flan` does. Runtime-neutral.
+ * wrong. It is either run, or checked with `--check`, which then reports as
+ * many problems as its size. The size it is first run at takes some tens of
+ * msec, well over what starting `flan` does. Runtime-neutral.
  */
 export class TimeCase {
   /** @type {string} The name. */
@@ -14,6 +15,9 @@ export class TimeCase {
   /** @type {(size: number) => string} Function that makes the program. */
   #textOf;
 
+  /** @type {boolean} Whether to check the program, and not run it. */
+  #isCheck;
+
   /**
    * Constructs an instance.
    *
@@ -21,17 +25,25 @@ export class TimeCase {
    * @param {number} size The size to run it at first.
    * @param {(size: number) => string} textOf Function that makes the program of
    *   a size.
+   * @param {{ isCheck?: boolean }} [options] The options. With `isCheck`, the
+   *   program is checked with `--check`, and not run (`false` by default).
    */
-  constructor(name, size, textOf) {
-    this.#name   = name;
-    this.#size   = size;
-    this.#textOf = textOf;
+  constructor(name, size, textOf, { isCheck = false } = {}) {
+    this.#name    = name;
+    this.#size    = size;
+    this.#textOf  = textOf;
+    this.#isCheck = isCheck;
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
+
+  /** @returns {boolean} Whether to check the program, and not run it. */
+  get isCheck() {
+    return this.#isCheck;
+  }
 
   /** @returns {string} The name. */
   get name() {
@@ -89,6 +101,13 @@ export class TimeCase {
     new TimeCase('operators', 6000, (n) => TimeCase.#list(n, () => '1', ' + ')),
     new TimeCase('a chain of calls', 4000,
       (n) => `[1]${'.concat([])'.repeat(n)}.length`),
+
+    // Problems to report.
+    new TimeCase('unbound names, checked', 4000,
+      (n) => TimeCase.#list(n, (i) => `x${i}.foo`, '\n'), { isCheck: true }),
+    new TimeCase('unused functions, checked', 4000, (n) =>
+      TimeCase.#list(n, (i) => `fn f${i}() {\n  fn g() => ${i}\n}\nf${i}()`, '\n'),
+    { isCheck: true }),
 
     // Literals.
     new TimeCase('array elements', 20000,
@@ -236,6 +255,24 @@ export class TimeCase {
       (n) => `("${'a\u{1f600}'.repeat(n)}" as Array).length`),
     new TimeCase('indexing a string', 15000,
       (n) => `const s = "${'a\u{1f600}'.repeat(n)}"; let i = 0; let c = 0; while (i < s.length) { if (s[i] == #char("a")) { c += 1 }; i += 1 }; => c`),
+
+    // Modules. A loader needs something for each part of a name, and the need
+    // has the whole name up to there. So the text of all the needs is in
+    // proportion to the square of the size. To keep that from being most of the
+    // time, the size is small, and there are several vats.
+    new TimeCase('the parts of the names of modules', 50, (n) => {
+      const nameOf = (part) => `${`${part}.`.repeat(n - 1)}${part}`;
+
+      return 'import { flanCode } from core:dataFormats\n'
+        + `const a = flanCode.parse("import { x } from module:${nameOf('b')}\\nexport const y = x", form: @module)\n`
+        + 'const b = flanCode.parse("export const x = 1", form: @module)\n'
+        + 'let i = 0\nwhile (i < 30) {\n'
+        + '  const loader = vats.make().loader\n'
+        + `  let ?need = loader.addModule("${nameOf('a')}", a)\n`
+        + '  while (need?) {\n'
+        + `    if (need[@name] == "${nameOf('b')}") { need = ?loader.addModule(need[@name], b) } else { need = ?loader.addName(need[@name], @plainDirectory) }\n`
+        + '  }\n  i += 1\n}\n=> i';
+    }),
 
     // Data formats.
     new TimeCase('FVAL1, read', 15000, (n) =>

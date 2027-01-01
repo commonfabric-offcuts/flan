@@ -93,7 +93,7 @@ pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<FlanStringAtom>, 
             name: FlanStringAtom::from("interpolate"),
             index: BigInt::from(1),
             expected: vec![FlanStringAtom::from("Array")],
-            class_name: FlanStringAtom::from(pieces.class_name().as_ref()),
+            class_name: pieces.class_name(),
         })));
     };
 
@@ -104,7 +104,7 @@ pub(crate) fn cook_pieces(pieces: &RuntimeValue) -> Result<Vec<FlanStringAtom>, 
                 Err(_) => format!("a hole at index {i}"),
                 Ok(v) => format!(
                     "a value of class `{}` at index {i}",
-                    content_of_string(&FlanStringAtom::from(v.class_name().as_ref()))
+                    content_of_string(&v.class_name())
                 ),
             };
             return Err(EvalError::Runtime(problem_err(Problem::ArgWrongValue {
@@ -160,7 +160,7 @@ pub(crate) fn parse_hole(
                 name: FlanStringAtom::from("interpolate"),
                 index: BigInt::from(arg_index),
                 expected: vec![FlanStringAtom::from("Record")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
             })));
         }
     };
@@ -198,7 +198,7 @@ pub(crate) fn parse_hole(
                 expected: FlanStringAtom::from(HOLE_EXPECTED),
                 actual: FlanStringAtom::from(format!(
                     "a `name` of class `{}`",
-                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
+                    content_of_string(&other.class_name())
                 )),
             })));
         }
@@ -217,7 +217,7 @@ pub(crate) fn parse_hole(
                 expected: FlanStringAtom::from(HOLE_EXPECTED),
                 actual: FlanStringAtom::from(format!(
                     "`keywords` of class `{}`",
-                    content_of_string(&FlanStringAtom::from(other.class_name().as_ref()))
+                    content_of_string(&other.class_name())
                 )),
             })));
         }
@@ -328,7 +328,7 @@ fn parse_width_keyword(key: &FlanStringAtom, value: &RuntimeValue) -> Result<Big
         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
             key: key.clone(),
             expected: vec![FlanStringAtom::from("Int")],
-            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+            class_name: value.class_name(),
             subject: FlanStringAtom::from("keyword"),
         })));
     };
@@ -359,7 +359,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
             return Err(EvalError::Runtime(problem_err(Problem::OptionWrongClass {
                 key,
                 expected: vec![FlanStringAtom::from("Record")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
                 subject: FlanStringAtom::from("keyword"),
             })));
         }
@@ -397,7 +397,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                 let RuntimeValue::Data(Value::String(s)) = v else {
                     return Err(bad(format!(
                         "its `{ks}` must be a `String`; got a value of class `{}`.",
-                        content_of_string(&FlanStringAtom::from(v.class_name().as_ref()))
+                        content_of_string(&v.class_name())
                     )));
                 };
                 match ks {
@@ -434,7 +434,7 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                         {
                             return Err(bad(format!(
                                 "its `map` must be callable; got a value of class `{}`.",
-                                content_of_string(&v.class_name_atom())
+                                content_of_string(&v.class_name())
                             )));
                         }
                     }
@@ -455,14 +455,14 @@ fn parse_array_spec(value: &RuntimeValue, heap: &SessionHeap) -> Result<ArraySpe
                         {
                             return Err(bad(format!(
                                 "its `map` must be callable; got a value of class `{}`.",
-                                content_of_string(&v.class_name_atom())
+                                content_of_string(&v.class_name())
                             )));
                         }
                     }
                     _ => {
                         return Err(bad(format!(
                             "its `map` must be callable; got a value of class `{}`.",
-                            content_of_string(&v.class_name_atom())
+                            content_of_string(&v.class_name())
                         )));
                     }
                 }
@@ -512,7 +512,7 @@ pub(crate) fn extract_template_array_elements(
         },
         None => Problem::TemplateArrayNotArray {
             template_hole: BigInt::from(hole_number),
-            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+            class_name: value.class_name(),
         },
     };
     Err(EvalError::Runtime(problem_err(problem)))
@@ -547,7 +547,7 @@ pub(crate) fn render_value_by_directive(
                 return Err(EvalError::Runtime(problem_err(
                     Problem::TemplateQuoteNotString {
                         template_hole: BigInt::from(hole_number),
-                        class_name: FlanStringAtom::from(val.class_name().as_ref()),
+                        class_name: val.class_name(),
                     },
                 )));
             }

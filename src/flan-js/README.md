@@ -5,8 +5,8 @@ This includes:
 
 * an implementation of the `flan` library for parsing, stringifying, and
   accessing `FabricValue` values.
-* an implementation of the CLI tool `fvi`, as described in the manual
-  (`docs/tools/fvi.md`).
+* an implementation of the CLI tools `flan` and `fvi`, as described in the
+  manual (`docs/tools/flan.md` and `docs/tools/fvi.md`).
 
 The implementation in this directory is pure JavaScript, using modest
 dependencies available via `npm`. As a standalone tool and library, it is
@@ -171,13 +171,12 @@ order, each depending only on those before it:
   declarations, `const` and `let`, each a `VarDef`; whose `funcs` are function
   statements; whose statements are expressions and assignments, each a `VarSet`;
   and which may have a breaker), `VarRef`, `Literal`, `Call`, `Message`,
-  `VoidWrangler`, `If`, `Loop`, `Function`, `Arg`, `IsVoid`, `GuardCheck`,
-  `Intrinsics`, `Try`, `Throw`, `Class`, `ClassVar`, `StaticRef`, `Super`,
-  `SuperConstruct`, `Import`, `ModuleExport`, and `Program`, each with a `kind` and a
-  static factory; the checks of a parsed tree (`ClassChecks`,
-  `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `PlainVoids`,
-  `UnusedBindings`, and
-  the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
+  `VoidWrangler`, `If`, `Loop`, `Function`, `Arg`, `OptionalGuard`,
+  `VoidGuard`, `IsVoid`, `GuardCheck`, `Intrinsics`, `Try`, `Throw`, `Class`,
+  `ClassVar`, `StaticRef`, `Super`, `SuperConstruct`, `Import`, `ModuleExport`,
+  and `Program`, each with a `kind` and a static factory; the checks of a parsed
+  tree (`ClassChecks`, `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`,
+  `PlainVoids`, `UnusedBindings`, and the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
   `Completion`, `TopLevelBlocks`); `Project`, a program's declaration of its
   project; `UniversalPrelude`, the names every program has without
   writing them; `ReservedWords`, the one list of Flan's reserved words, which
@@ -286,7 +285,8 @@ order, each depending only on those before it:
   what is written to stdout, stderr, and the result file.
 * `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `FlanCmd`, run by
   `bin/flan.js`, which runs a Flan program once with its arguments (or checks
-  it, `--check`, or writes its AST, `--debug-ast`).
+  it, `--check`, or writes its AST, `--debug-ast`), or with no program, runs an
+  interactive session (`FlanRepl`).
 
 Each package's `test/` holds its unit tests,
 <code><i>Subject</i>.test.js</code>, Jest-style; `flan/test/` holds the
@@ -297,6 +297,6 @@ and in Chromium (bundled, with a Jest-compatible harness); see
 `src/tester/README.md` again).
 
 Nothing is built or installed in this directory. `scripts/dev-build` assembles
-the packages under `out/flan-js/node_modules/@this/` and generates the
-`out/flan-js/bin/fvi.js` runner; `scripts/dev-test` runs the tests from
-there. See `docs/development/building.md`.
+the packages under `out/flan-js/node_modules/@this/` and generates the runners
+`out/flan-js/bin/flan.js` and `out/flan-js/bin/fvi.js`; `scripts/dev-test` runs
+the tests from there. See `docs/development/building.md`.

@@ -1,0 +1,33 @@
+// A program may declare something by the name of a breaker. A `break`, a
+// `continue`, a `return`, or a reference by that name is then to what is
+// declared, in a function as much as anywhere else.
+
+class Teller {
+  const name
+
+  constructor(name) {}
+
+  public break(?value) => [name, value ?? @none]
+}
+
+const #ident("break break") = new Teller(@break)
+const #ident("break continue") = new Teller(@continue)
+
+fn inFunction() => [(break), (break 1), (continue)]
+
+fn ofArgument(#ident("break break")) => fn () => #ident("break break")
+
+fn hiddenInLoop() {
+  while (true) {
+    const #ident("break break") = 42
+
+    return fn () => #ident("break break")
+  }
+}
+
+=> [
+  #ident("break break").class.name,
+  inFunction(),
+  ofArgument(2)(),
+  hiddenInLoop()()
+]

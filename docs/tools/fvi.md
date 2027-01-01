@@ -108,8 +108,10 @@ The options come before the program, and are read as
 [`core:options`](../../src/flan-system/core/options.flan) reads a command line:
 each value is attached to its option (`--write-to=out.txt`), and every argument
 which begins with `-` is an option word until the options end, at `--` or at the
-first argument which is not one (`-` alone included). So a program which begins
-with `-` follows `--`:
+first argument which is not one (`-` alone included). If `--read-format`,
+`--arg-format`, `--write-format`, `--incremental-writes`, or `--no-read` is
+given more than once, the last one counts. A program which begins with `-`
+follows `--`:
 
 ```console
 $ fvi --no-read -- '-1 + 3'
@@ -1162,6 +1164,11 @@ is reported at the input, as <code><i>source</i>: Cannot read:
 alone, such as `EIO`; a file an option names, as that option's usage error
 (<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
 
+A value error is reported even if results from before it can't be written, to
+stdout or to the file of `--write-to`. The failure of that
+[write](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+is then reported on a line of its own, after the error.
+
 Four of the usage errors above have a location: an argument that does not parse,
 a variable `fvi` does not bind, an import of what is not there, and an
 expression that cannot be parsed. Each is reported as one line on stderr, which
@@ -1262,15 +1269,18 @@ $ fvi --read-value='{ a: 1, b: [2, 3] }' 'it[@b].length'
 
 ## Implementations
 
-`fvi` is delivered by every implementation tree in this project, and all of
-them are required to behave identically; the conformance suite (see
-`conformance/README.md`) checks each of them against the same cases.
+This project has two implementations of `fvi`, which are required to behave
+identically. One conformance suite (see `conformance/README.md`) has the cases
+for both, and each change to the project is checked by running all of it against
+the JavaScript and against the native Rust binary.
 
 * `src/flan-js`: pure JavaScript, run with Node.
 * `src/flan-rust`: a native Rust binary, and a WASM build (`fvi.wasm`,
-  targeting `wasip2`) runnable via `wasmtime`.
-* `src/flan-js-wasm`: JavaScript bindings to the Rust WASM library, run with
-  Node.
+  targeting `wasip2`) runnable via `wasmtime`, which the same suite can be run
+  against.
+
+A third, `src/flan-js-wasm`, has no code yet. It is to be JavaScript bindings to
+the Rust WASM library, run with Node.
 
 See the `README.md` in each of those directories, and
 `docs/development/building.md` for how to build them.

@@ -1588,7 +1588,7 @@ mod tests {
         CoreCheckOptions, ParseMode, check_core_program, lower_program, lower_repl_program,
         parse_program, prelude_scope_bindings, vat_program_of,
     };
-    use flan_util::FlanStringAtom;
+    use flan_util::{FlanStringAtom, LineLocator};
 
     use super::*;
     use crate::compile::{CompileEnv, IotaPlan, compile_core_program};
@@ -1639,7 +1639,7 @@ mod tests {
         };
         compile_core_program(
             &lowered.program,
-            Rc::new(SourceEntry {
+            Arc::new(SourceEntry {
                 path: None,
                 text: None,
             }),
@@ -2013,9 +2013,9 @@ mod tests {
         };
         let code = compile_core_program(
             &vat_prog.program,
-            Rc::new(SourceEntry {
+            Arc::new(SourceEntry {
                 path: Some("top.flan".into()),
-                text: Some(src.to_string()),
+                text: Some(LineLocator::of_owned(src.to_string())),
             }),
             &env,
         );
@@ -2132,7 +2132,7 @@ mod tests {
             };
             let compiled = compile_core_program(
                 &call_init,
-                Rc::new(SourceEntry {
+                Arc::new(SourceEntry {
                     path: None,
                     text: None,
                 }),
@@ -2278,7 +2278,7 @@ mod tests {
         };
         let code = compile_core_program(
             &core_prog,
-            Rc::new(SourceEntry {
+            Arc::new(SourceEntry {
                 path: None,
                 text: None,
             }),
@@ -2859,9 +2859,9 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 };
                 let code = compile_core_program(
                     &vat_prog.program,
-                    Rc::new(SourceEntry {
+                    Arc::new(SourceEntry {
                         path: Some("p.flan".into()),
-                        text: Some(src.to_string()),
+                        text: Some(LineLocator::of_owned(src.to_string())),
                     }),
                     &env,
                 );
@@ -2924,9 +2924,9 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
             };
             let code = compile_core_program(
                 &core_program,
-                Rc::new(SourceEntry {
+                Arc::new(SourceEntry {
                     path: Some("driver.flan".into()),
-                    text: Some(driver_src.to_string()),
+                    text: Some(LineLocator::of_owned(driver_src.to_string())),
                 }),
                 &env,
             );

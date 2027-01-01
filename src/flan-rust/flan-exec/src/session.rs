@@ -20,14 +20,17 @@ use flan_parse::{
     program_from_value, program_from_value_at,
 };
 use flan_util::{
-    FlanStringAtom, SOURCE_STDIN, Span, format_span_location, visible_of, visible_of_string,
+    FlanStringAtom, LineLocator, SOURCE_STDIN, Span, format_span_location, visible_of,
+    visible_of_string,
 };
 
 use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_binding};
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
 use crate::heap::{CheckpointLog, SessionHeap};
 use crate::problem_err;
-use crate::program_modules::{ModuleLoader, ProgramModules, ProjectHost, bound_values, path_of};
+use crate::program_modules::{
+    Directory, ModuleLoader, ProgramModules, ProjectHost, bound_values, path_of,
+};
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
@@ -145,20 +148,17 @@ pub enum EvalError {
     /// at once with the given exit status `0..=255`, bypassing `catch` and
     /// `finally`.
     Exit(u8),
-    /// A recognized built-in method or feature outside the currently
-    /// implemented subset.
-    Unsupported(String),
 }
 
 impl EvalError {
-    /// Formats the error with its source location resolved against `text`.
+    /// Formats the error with its source location resolved by `locator`.
     pub fn format_with_source(
         &self,
-        text: Option<&str>,
+        locator: Option<&LineLocator<'_>>,
         source_path: Option<&FlanStringAtom>,
     ) -> String {
         match self {
-            Self::Parse(e) => e.format_with_source(text, source_path),
+            Self::Parse(e) => e.format_with_source(locator, source_path),
             Self::Ast { path, error } => match path.as_ref().or(source_path) {
                 Some(p) => format!("{}: {}", visible_of_string(p), error.message),
                 None => error.message.clone(),
@@ -166,17 +166,16 @@ impl EvalError {
             Self::Load(e) => match e
                 .span
                 .as_ref()
-                .and_then(|span| format_span_location(text, source_path, span))
+                .and_then(|span| format_span_location(locator, source_path, span))
                 .filter(|location| !location.is_empty())
             {
                 Some(location) => format!("{location}: {}", e.message),
                 None => e.message.clone(),
             },
-            Self::Runtime(e) => flan_fval1::format_runtime_error(e, text, source_path),
-            Self::Thrown(e) => e.format_uncaught(text, source_path),
+            Self::Runtime(e) => flan_fval1::format_runtime_error(e, locator, source_path),
+            Self::Thrown(e) => e.format_uncaught(locator, source_path),
             Self::Interrupted => "Interrupted.".to_string(),
             Self::ReaderGone | Self::Exit(_) => String::new(),
-            Self::Unsupported(msg) => msg.clone(),
         }
     }
 
@@ -187,7 +186,7 @@ impl EvalError {
             Self::Ast { .. } | Self::Load(_) => false,
             Self::Runtime(e) => e.ends_run(),
             Self::ReaderGone | Self::Interrupted => true,
-            Self::Thrown(_) | Self::Exit(_) | Self::Unsupported(_) => false,
+            Self::Thrown(_) | Self::Exit(_) => false,
         }
     }
 }
@@ -205,7 +204,6 @@ impl fmt::Display for EvalError {
             Self::Thrown(e) => f.write_str(&e.format_uncaught(None, None)),
             Self::Interrupted => f.write_str("Interrupted."),
             Self::ReaderGone | Self::Exit(_) => Ok(()),
-            Self::Unsupported(msg) => f.write_str(msg),
         }
     }
 }
@@ -792,7 +790,7 @@ impl Session {
         .map_err(|e| {
             system_modules::system_flan_error(
                 &source_path,
-                EvalError::Parse(e).format_with_source(Some(text), Some(&path)),
+                EvalError::Parse(e).format_with_source(Some(&LineLocator::new(text)), Some(&path)),
             )
         })?;
         let core_prog = lower_program(&parsed, &[], None);
@@ -805,7 +803,7 @@ impl Session {
         let prog_value = core_program_to_value(&core_prog).map_err(|e| {
             system_modules::system_flan_error(
                 &source_path,
-                flan_fval1::format_runtime_error(&e, Some(text), Some(&path)),
+                flan_fval1::format_runtime_error(&e, Some(&LineLocator::new(text)), Some(&path)),
             )
         })?;
 
@@ -921,7 +919,7 @@ impl Session {
         };
         let driver_code = compile_core_program(
             &driver_core,
-            std::rc::Rc::new(SourceEntry {
+            Arc::new(SourceEntry {
                 path: None,
                 text: None,
             }),
@@ -1043,8 +1041,9 @@ impl Session {
         current_text: Option<&str>,
         source_path: Option<&str>,
     ) -> String {
+        let locator = current_text.map(LineLocator::new);
         self.texts
-            .format_runtime_error(err, current_text, source_path)
+            .format_runtime_error(err, locator.as_ref(), source_path)
     }
 
     /// Gets the texts to locate errors in.
@@ -1059,7 +1058,8 @@ impl Session {
         current_text: Option<&str>,
         source_path: Option<&str>,
     ) -> String {
-        self.texts.format_error(err, current_text, source_path)
+        let locator = current_text.map(LineLocator::new);
+        self.texts.format_error(err, locator.as_ref(), source_path)
     }
 
     /// Loads a program, with all of its modules, and evaluates none of it. Calls
@@ -1435,7 +1435,7 @@ impl Session {
         let from_modules = { loader }.check_imports(
             program,
             effective_path,
-            "",
+            &Directory::default(),
             &modules,
             |index, import, name| is_hidden(top_level, repl_import_start, index, import, name),
         )?;

@@ -2560,6 +2560,30 @@ describe('writes which fail', () => {
       });
   });
 
+  test('report the run\'s own error first, where the results can\'t be written before it', () => {
+    const values  = ['--read-value=1', '--read-value="a"', 'it + 1'];
+    const message =
+      '(value #2): (program):1:1-6: Cannot call `."op +"()` on a value of'
+      + ' class `String`.';
+
+    expect(runFailing(values, { failing: { 1: 'ENOSPC' } }))
+      .toStrictEqual({
+        status: 1,
+        events: [
+          `2: ${message}\n`, '2: Cannot write to `stdout`: ENOSPC.\n'
+        ]
+      });
+    expect(runFailing(['--write-to=out', ...values], { outFails: 'ENOSPC' }))
+      .toStrictEqual({
+        status: 1,
+        events: [
+          'open out', `2: ${message}\n`, '2: Cannot write to `out`: ENOSPC.\n'
+        ]
+      });
+    expect(runFailing(values, { failing: { 1: 'ENOSPC', 2: 'EIO' } }))
+      .toStrictEqual({ status: 1, events: [] });
+  });
+
   test('report a write to the output file which fails as a runtime error naming it, with status 1', () => {
     expect(runFailing(['--write-to=out', '--read-value=1', 'it'],
       { outFails: 'EPIPE' }))

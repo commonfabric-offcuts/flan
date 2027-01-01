@@ -113,6 +113,16 @@ $ echo $?
 1
 ```
 
+If the run ends with an error of its own, the tool writes out what it holds back
+before it reports that error. If that fails, the tool still reports the error
+first, and then the failure, and the exit status is `1`.
+
+```console
+$ flan --eval 'stdout.printStr("x\n"); [1][@x]' 1< /dev/null
+(program):1:25-31: Index must be an `Int`; got a value of class `Symbol`.
+Cannot write to `stdout`: EBADF.
+```
+
 A write which finds that the reader of the standard output or the standard error
 has gone away (the host's `EPIPE`), as one of `flan`'s or `fvi`'s does when its
 output is piped to `head` and `head` has read all it needs, is not an error: the

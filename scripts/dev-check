@@ -16,10 +16,11 @@
 # half a minute or less), builds the manual and the reference as a site, which
 # checks their Markdown and their links (`dev-build-site`, a few seconds), runs
 # through the standalone binary the conformance suite's `cli/` area and those
-# command lines (`dev-conformance --shell-only`), and runs the suite's `flan`
-# commands through the Rust `flan`, which must fail on exactly those listed as
-# not supported yet (`dev-conformance --rust --flan-only`, a few seconds), and
-# again through one which collects garbage at every chance.
+# command lines (`dev-conformance --shell-only`), runs the whole suite through the
+# Rust `fvi` and `flan` (`dev-conformance --rust`, half a minute or so), and its `flan` commands
+# again through a `flan` which collects garbage at every chance, and runs the
+# manual's examples through the Rust ones (`dev-lint --rust-examples`), as
+# `dev-lint` itself does through the JS.
 #
 # `--full` runs the whole set, which takes about twenty minutes: it builds
 # everything (the Rust WASM builds included), runs the whole conformance suite
@@ -105,10 +106,13 @@ function labs-recorded-commit {
 
 # Prints the state of the conformance suite in the working tree, as far as
 # telling whether a step changed it: the files' status, and a checksum of
-# their changes.
+# their changes. Fails if `git` does.
 function conformance-state {
-    git -C "${projectDir}" status --porcelain -- conformance
-    git -C "${projectDir}" diff -- conformance | cksum
+    (
+        set -o pipefail
+        git -C "${projectDir}" status --porcelain -- conformance \
+        && git -C "${projectDir}" diff -- conformance | cksum
+    )
 }
 
 # Runs one step which updates the conformance suite's expectations
@@ -116,12 +120,13 @@ function conformance-state {
 # under `conformance/`: an update which changes nothing is a run in which
 # every case passed and every expectation is as the updater writes it.
 function run-update-step {
-    local before
-    before="$(conformance-state)"
+    local before after
+    before="$(conformance-state)" || exit "$?"
 
     run-step "$@"
 
-    if [[ "$(conformance-state)" != "${before}" ]]; then
+    after="$(conformance-state)" || exit "$?"
+    if [[ ${after} != "${before}" ]]; then
         git -C "${projectDir}" status --short -- conformance
         echo "Failed: scripts/$* changed the conformance suite;" \
             'see `git diff -- conformance`.' 1>&2
@@ -178,8 +183,9 @@ else
     run-step dev-conformance --sea --only=cli/
     run-step dev-conformance --sea --shell-only
 fi
-run-step dev-conformance --rust --flan-only
+run-step dev-conformance --rust
 run-step dev-conformance --rust --flan-only --gc-stress
+run-step dev-lint --rust-examples
 
 if (( doFull )); then
     run-update-step dev-conformance --update --js

@@ -35,8 +35,8 @@ import { Loop } from '#x/Loop';
  * How the evaluation of a node may end: whether it can complete normally; the
  * names of the breakers around the node to whose blocks' ends something in it
  * can escape; and those of them which something in it can hold on to and call
- * later (a reference to the breaker as a value, or anywhere in a function or
- * class), which are among the `escapes` too.
+ * later (a reference to the breaker as a value, or anywhere in a function or in
+ * the code of a class which may run later), which are among the `escapes` too.
  */
 
 /**
@@ -67,7 +67,11 @@ import { Loop } from '#x/Loop';
  *
  * An escape in a `try` whose `finally` can't complete normally does not get to
  * where it goes. A reference to a breaker as a value counts as an escape to it
- * wherever it is, since what has the value may call it later.
+ * wherever it is, since what has the value may call it later. So does an escape
+ * in a function; and so does one in a class, but for what runs only as the
+ * class is made: its superclass expression, and the static constructor of a
+ * `final` class. That of any other class runs again as each class under it is
+ * made.
  *
  * An escape refers to a breaker by name, as a reference to a variable does: the
  * name is that of its nearest binding. A program may declare a variable with a
@@ -240,25 +244,33 @@ export class Completion {
         return true;
       }
 
-      case 'class':
-      case 'function': {
-        // Its code runs later, if it does.
-        const later = new Set();
+      case 'class': {
+        const vars      = [...node.instanceVars, ...node.staticVars];
+        const functions = [
+          node.instanceConstructor, ...node.instanceMethods,
+          ...node.instanceFuncs, ...node.staticMethods, ...node.staticFuncs
+        ];
 
-        if (node.kind === 'class') {
-          this.#addParts(node, later, later);
+        add(node.superclass);
+
+        if (node.isFinal) {
+          add(node.staticConstructor.expr);
         } else {
-          const guards = node.args.map((/** @type {*} */ a) => a.guard);
-
-          for (const part of [...guards, node.resultGuardRef, node.expr]) {
-            if (part !== null) {
-              this.#addEscapes(part, later, later);
-            }
-          }
+          // It runs again as each class under this one is made.
+          functions.push(node.staticConstructor);
         }
 
-        Completion.#addAll(escapes, later);
-        Completion.#addAll(held, later);
+        this.#addLater(
+          [...vars.map((/** @type {ClassVar} */ v) => v.guard), ...functions],
+          escapes, held);
+        return true;
+      }
+
+      case 'function': {
+        const guards = node.args.map((/** @type {*} */ a) => a.guard);
+
+        this.#addLater([...guards, node.resultGuardRef, node.expr], escapes,
+          held);
         return true;
       }
 
@@ -358,6 +370,28 @@ export class Completion {
     }
 
     return completes;
+  }
+
+  /**
+   * Adds what code which runs later, if it does, can escape to. It can hold on
+   * to all of that.
+   *
+   * @param {ReadonlyArray<?FlanNode>} parts The code: nodes, and `null` for
+   *   each which there isn't.
+   * @param {Set<string>} escapes What can be escaped to, added to.
+   * @param {Set<string>} held What can be held on to, added to.
+   */
+  #addLater(parts, escapes, held) {
+    const later = new Set();
+
+    for (const part of parts) {
+      if (part !== null) {
+        this.#addEscapes(part, later, later);
+      }
+    }
+
+    Completion.#addAll(escapes, later);
+    Completion.#addAll(held, later);
   }
 
   /**

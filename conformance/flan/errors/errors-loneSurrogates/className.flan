@@ -1,0 +1,22 @@
+import { debug, fvj1, json } from core:dataFormats
+import { messageOf } from core:errors
+class #ident("\u{d800}\n") { }
+const odd = new #ident("\u{d800}\n")()
+fn report(call) {
+  try { call() } catch (e) {
+    stdout.printStr(`${messageOf(e)}\n`)
+    debugger.inspectTo(e.problem, stdout, layout: @compact)
+  }
+}
+fn take(x :: Int) => x
+fn give() => odd
+report(fn () { odd == 1 })
+report(fn () { 1 + #ident("\u{d800}\n") })
+report(fn () { "a".append(odd) })
+report(fn () { #(odd)(1) })
+report(fn () { take(odd) })
+report(fn () { "a".map(fn (-, -) => give()) })
+report(fn () { json.write(stdout, odd) })
+report(fn () { fvj1.write(stdout, odd) })
+report(fn () { debug.write(stdout, 1, palette: { float: { color: odd } }) })
+report(fn () { vats.make(odd, :fileSystem) })

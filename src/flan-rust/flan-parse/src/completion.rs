@@ -104,7 +104,7 @@ enum Work<'a> {
     EndBreaker(&'a FlanStringAtom),
     /// Ends the block of a `while (true)`.
     EndEndless,
-    /// Ends the code of a function or class.
+    /// Ends the code of a function or class which runs later, if it does.
     EndLater,
     /// Goes on with a `try` once its `finally` (if any) is visited. Takes that one's result.
     TryBody(&'a CoreTry),
@@ -235,8 +235,13 @@ impl<'a> Completion<'a> {
                     found.push(Escapes::default());
                 }
                 Work::Class(c) => {
+                    // These run only as the class is made.
+                    stack.push(Work::Part(&c.superclass));
+                    if c.is_final {
+                        stack.push(Work::Part(&c.static_constructor.expr));
+                    }
                     stack.push(Work::EndLater);
-                    push_class(c, &mut stack);
+                    push_class_later(c, &mut stack);
                     found.push(Escapes::default());
                 }
                 Work::Drop => {
@@ -500,12 +505,14 @@ fn push_function<'b>(f: &'b CoreFunction, stack: &mut Vec<Work<'b>>) {
     );
 }
 
-/// Pushes the steps for the parts of a class.
-fn push_class<'b>(c: &'b CoreClass, stack: &mut Vec<Work<'b>>) {
-    stack.push(Work::Part(&c.superclass));
+/// Pushes the steps for the parts of a class whose code may run later than as the class is made. A
+/// static constructor runs again as each class under its own is made, and a `final` class has none.
+fn push_class_later<'b>(c: &'b CoreClass, stack: &mut Vec<Work<'b>>) {
     let vars = c.instance_vars.iter().chain(&c.static_vars);
     stack.extend(vars.filter_map(|v| v.guard.as_ref()).map(Work::Guard));
-    stack.extend(functions_of(c).map(Work::Function));
+    let functions =
+        functions_of(c).filter(|f| !c.is_final || !std::ptr::eq(*f, c.static_constructor.as_ref()));
+    stack.extend(functions.map(Work::Function));
 }
 
 /// All of the functions which are a class's own parts.
@@ -866,6 +873,51 @@ mod tests {
             ),
             (
                 r#"block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }"#,
+                true,
+            ),
+            (
+                "block k { try { class extends (break k) {} } finally { throw a } }",
+                false,
+            ),
+            (
+                "block k { try { class extends (breaker k) {} } finally { throw a } }",
+                true,
+            ),
+            (
+                "block k { try { class { static { break k } } } finally { throw a } }",
+                true,
+            ),
+            (
+                "block k { try { final class { static { break k } } } finally { throw a } }",
+                false,
+            ),
+            (
+                "block k { try { final class { unused static const b = (break k) } } finally { throw a } }",
+                false,
+            ),
+            (
+                "block k { try { final class { static fn b() { break k }; static { b() } } } finally { throw a } }",
+                true,
+            ),
+            (
+                "block k { try { final class { static public b() { break k } } } finally { throw a } }",
+                true,
+            ),
+            (
+                "block k { try { final class { constructor() { break k } } } finally { throw a } }",
+                true,
+            ),
+            (
+                "block k { try { final class { unused static class B extends (break k) {} } } finally { throw a } }",
+                false,
+            ),
+            (
+                "block k { try { final class { unused static class B { static { break k } } } } finally { throw a } }",
+                true,
+            ),
+            ("block k { class extends (break k) {}; return }", true),
+            (
+                "block k { final class { static { break k } }; return }",
                 true,
             ),
         ] {

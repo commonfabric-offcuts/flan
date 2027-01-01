@@ -51,6 +51,7 @@ describe('StandardPickleTag', () => {
   test.each`
     tag                | payload
     ${'KeyPair@1'}     | ${'{ algorithm: "A", privateKey: #0x[], publicKey: #0x[01] }'}
+    ${'KeyPair@1'}     | ${'{ algorithm: "\\u{d83d, de00}", privateKey: #0x[], publicKey: #0x[] }'}
     ${'Unavailable@1'} | ${'{ reason: "pending" }'}
     ${'Unavailable@1'} | ${'{ reason: "syncing" }'}
     ${'Unavailable@1'} | ${'{ reason: "error", errorKind: "sync" }'}
