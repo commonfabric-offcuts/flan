@@ -13,7 +13,9 @@
 # (`out/flan-js/bin/fvi.js` and `flan.js`), the native Rust CLIs
 # (`out/flan-rust/fvi` and `flan`), and the Rust WASM CLI
 # (`out/flan-rust/fvi.wasm`, under `wasmtime`), which has no `flan`, so that the
-# run skips the commands which use one. `--sea` runs against the standalone
+# run skips the commands which use one. `wasmtime` compiles that once, ahead of
+# the run, to `out/flan-rust/fvi.cwasm`, and has the files of a case's directory
+# alone for each command. `--sea` runs against the standalone
 # binaries (`out/node-sea/fvi` and `flan`, which `scripts/dev-build --sea`
 # makes), and `--fvi` against the given executable, with `--flan` naming that
 # implementation's `flan`, if it has one.
@@ -227,11 +229,24 @@ fi
 
 if (( doWasm )); then
     use-dev-setup
+    wasmFvi="${outDir}/flan-rust/fvi.cwasm"
     # 16 MiB of stack is what a debug build needs for the depths which the suite
     # tests. A release build does with 2 MiB.
-    run-against 'Rust (WASM)' '' \
-        wasmtime run -W max-wasm-stack=16777216,async-stack-size=18874368 \
-        --env FLAN_WASM_STACK=16777216 "${outDir}/flan-rust/fvi.wasm" \
+    wasmStack='max-wasm-stack=16777216'
+    # It is compiled here since each command would otherwise compile it again:
+    # `wasmtime` keeps what it has compiled in the home directory, and the runner
+    # gives each case one of its own. It gets its name only once it is whole, as
+    # another run may be using the last one.
+    #
+    # The files which a command has are those of its working directory, the case's.
+    # With `--dir=/` too, `wasmtime` would take a relative path to be from there.
+    wasmtime compile -W "${wasmStack}" -o "${wasmFvi}.$$" \
+        "${outDir}/flan-rust/fvi.wasm" \
+    && mv "${wasmFvi}.$$" "${wasmFvi}" \
+    && run-against 'Rust (WASM)' '' \
+        wasmtime run -W "${wasmStack},async-stack-size=18874368" \
+        --allow-precompiled --dir=. -S inherit-env \
+        --env FLAN_WASM_STACK=16777216 "${wasmFvi}" \
     || (( errors++ ))
 fi
 
