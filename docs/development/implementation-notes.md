@@ -1270,10 +1270,12 @@ Another program which evaluates Flan, as a library, has the same choices:
 If nothing has declared how much a thread has, it is taken to have 512 KiB. That
 is enough only for programs which don't nest deeply, and less than what the
 manual [guarantees](../limits.md#recursion-depth). For a thread with less than
-512 KiB, the host has to declare it. In a debug build, 512 KiB is itself too
-little: what `flanCode.parse()` and `vats.make()` take there is more than the
-last quarter of it, so a program which gets near the limit and then calls one
-ends the process. 768 KiB is enough.
+512 KiB, the host has to declare it. In a build with no optimization, 512 KiB is
+itself too little: what `flanCode.parse()` and `vats.make()` take there can be
+more than the last quarter of it, so a program which gets near the limit and then
+calls one ends the process. 768 KiB is enough. The workspace's own debug builds
+have a little optimization, but Cargo takes no profile from a dependency, so a
+debug build of the host has none unless the host asks for it.
 
 **On WASM**, there are no threads, and two stacks: one in the program's own
 memory, and one which the WASM host keeps, whose size only that host can set.

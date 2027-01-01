@@ -62,6 +62,18 @@ ryu-js = "1"
 unicode-segmentation = "1"
 wit-bindgen = "0.63"
 
+# What `scripts/dev-build` and `cargo test` build. A little optimization takes hardly
+# longer to compile here than none does, and without it, most of the time which a short
+# run of `fvi` takes is in parsing its own program. The checks of a debug build
+# (`debug_assert!`, and integer overflow) stay on.
+[profile.dev]
+opt-level = 1
+
+# The evaluator has no optimization, so that the unit tests run it where its calls take
+# the most of the machine's stack.
+[profile.dev.package.flan-exec]
+opt-level = 0
+
 # What `scripts/dev-build --release` builds: slower to compile than Cargo's own
 # defaults for a release build, for a faster `flan`. A panic comes only of a bug
 # in the code here, so there is nothing for unwinding from one to save. Cargo
