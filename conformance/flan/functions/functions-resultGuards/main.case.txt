@@ -162,6 +162,85 @@ stderr:
 --
 exit 2
 
+#
+# A body which plainly throws needs no result: a `throw` in parentheses or in an
+# unnamed block; an `if` with an `else`, a conditional, or a `try`, each of whose
+# ways throws; and a `try` whose `finally` throws. A call has the error which the
+# body throws, and not one of the guard's.
+#
+
+$ fvi --no-read --write-format=compact --load-from=throws.flan
+[#test.X@1{},#test.X@1{},#test.Then@1{},#test.Else@1{},#test.Then@1{},#test.Else@1{},#test.A@1{},#test.B@1{},#test.C@1{},#test.Finally@1{},#test.Finally@1{},#test.Catch@1{},#test.Body@1{},#test.Then@1{},#test.Else@1{}]
+--
+
+#
+# The like bodies where one way through doesn't throw, or where the `throw` is
+# only a part of some other expression.
+#
+
+$ fvi --no-read 'fn f(c) :: Int { c ? (throw #test.X@1 {}) : 1 }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(c) :: Int { c ? 1 : (throw #test.X@1 {}) }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(c) :: Int { (c ? (throw #test.X@1 {}) : 1) }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { (throw #test.X@1 {}) ? 1 : 2 }'
+--
+stderr:
+(program):1:15: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { [(throw #test.X@1 {})] }'
+--
+stderr:
+(program):1:15: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) :: Int { x ?? (throw #test.X@1 {}) }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(c) :: Int { c && (throw #test.X@1 {}) }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) :: Int { try { x.toString() } finally { if (x) { throw #test.X@1 {} } } }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) :: Int { try { throw #test.X@1 {} } catch { x.toString() } finally { x.toString() } }'
+--
+stderr:
+(program):1:16: Cannot give a result guard to a function whose body has no result.
+--
+exit 2
+
 $ fvi --no-read 'fn f() :: Int { return }'
 --
 stderr:
