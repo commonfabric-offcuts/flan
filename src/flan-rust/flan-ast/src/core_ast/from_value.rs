@@ -1114,8 +1114,7 @@ impl<'s> Reader<'s> {
                         self.pop_steps(2);
                         return Err(err);
                     }
-                    let count =
-                        u64::try_from(n.as_bigint()).expect("0..=MAX_SAFE_SPAN_INT") as usize;
+                    let count = u64::try_from(n.as_bigint()).expect("0..=MAX_SAFE_SPAN_INT");
                     if f == "start" {
                         span.start = Some(count);
                     } else {

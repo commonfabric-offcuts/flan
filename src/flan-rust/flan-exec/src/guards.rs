@@ -275,8 +275,8 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
     }
 
     let mut path: Option<FlanStringAtom> = None;
-    let mut start: Option<usize> = None;
-    let mut length: Option<usize> = None;
+    let mut start: Option<u64> = None;
+    let mut length: Option<u64> = None;
 
     for (key, field_val) in &map {
         match key.as_ascii() {
@@ -332,7 +332,7 @@ fn parse_span(value: &RuntimeValue) -> Result<Span, EvalError> {
                         },
                     )));
                 }
-                let num = usize::try_from(v).expect("span count <= 2^53 - 1 fits in usize");
+                let num = u64::try_from(v).expect("it's checked just above");
                 if k == "start" {
                     start = Some(num);
                 } else {

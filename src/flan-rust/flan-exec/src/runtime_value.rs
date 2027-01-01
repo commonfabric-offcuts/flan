@@ -1331,15 +1331,13 @@ impl ErrorObject {
                     let start = match span_rec.get(&FlanStringAtom::from("start")) {
                         Some(Value::Int(n)) => u64::try_from(n.as_bigint())
                             .ok()
-                            .filter(|&v| v <= MAX_SAFE_SPAN_INT)
-                            .and_then(|v| usize::try_from(v).ok()),
+                            .filter(|&v| v <= MAX_SAFE_SPAN_INT),
                         _ => None,
                     };
                     let length = match span_rec.get(&FlanStringAtom::from("length")) {
                         Some(Value::Int(n)) => u64::try_from(n.as_bigint())
                             .ok()
-                            .filter(|&v| v <= MAX_SAFE_SPAN_INT)
-                            .and_then(|v| usize::try_from(v).ok()),
+                            .filter(|&v| v <= MAX_SAFE_SPAN_INT),
                         _ => None,
                     };
                     return if path.is_none() && start.is_none() && length.is_none() {
