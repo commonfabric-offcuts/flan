@@ -13,21 +13,21 @@ import { FlanParser } from '@this/flan-parse';
 /**
  * Makes `Arg`s of plain records of their fields.
  *
- * @param {*} records The records, each `{ name, kind, key? }`.
+ * @param {*} records The records, each `{ id, kind, key? }`.
  * @returns {Array<Arg>} The argument declarations.
  */
 const argsOf = (records) => records.map(
-  (/** @type {*} */ r) => Arg.of(r.name, r.kind,
+  (/** @type {*} */ r) => Arg.of(r.id, r.kind,
     (r.key === undefined) ? {} : { key: r.key }));
 
 /**
  * Gets plain records of the fields of `Arg`s, for comparing.
  *
  * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
- * @returns {Array<*>} The records, each `{ name, kind, key? }`.
+ * @returns {Array<*>} The records, each `{ id, kind, key? }`.
  */
 const shapeOf = (argDecls) => argDecls.map((a) => ({
-  name: a.name, kind: a.argKind, ...((a.key === null) ? {} : { key: a.key })
+  id: a.id, kind: a.argKind, ...((a.key === null) ? {} : { key: a.key })
 }));
 
 /** The vat this file's code is prepared in and evaluated in. */
@@ -210,22 +210,22 @@ describe('keyword arguments', () => {
 
   test('a `Function` node holds declared keyword arguments with their keys', () => {
     const fn = Function.of(null, argsOf([
-      { name: 'a', kind: 'required' },
-      { name: 'v', kind: 'keyword', key: 'k' },
-      { name: 'w', kind: 'optKeyword', key: 'j' }
+      { id: 'a', kind: 'required' },
+      { id: 'v', kind: 'keyword', key: 'k' },
+      { id: 'w', kind: 'optKeyword', key: 'j' }
     ]), VarRef.of('a'));
 
     expect(shapeOf(fn.args)[1])
-      .toStrictEqual({ name: 'v', kind: 'keyword', key: 'k' });
+      .toStrictEqual({ id: 'v', kind: 'keyword', key: 'k' });
   });
 
   test.each([
-    [[{ name: 'v', kind: 'keyword' }]],
-    [[{ name: 'v', kind: 'required', key: 'k' }]],
-    [[{ name: 'v', kind: 'keyword', key: 'k' }, { name: 'a', kind: 'required' }]],
-    [[{ name: 'v', kind: 'keyword', key: 'k' },
-      { name: 'w', kind: 'keyword', key: 'k' }]],
-    [[{ name: 'r', kind: 'rest' }, { name: 's', kind: 'rest' }]]
+    [[{ id: 'v', kind: 'keyword' }]],
+    [[{ id: 'v', kind: 'required', key: 'k' }]],
+    [[{ id: 'v', kind: 'keyword', key: 'k' }, { id: 'a', kind: 'required' }]],
+    [[{ id: 'v', kind: 'keyword', key: 'k' },
+      { id: 'w', kind: 'keyword', key: 'k' }]],
+    [[{ id: 'r', kind: 'rest' }, { id: 's', kind: 'rest' }]]
   ])('a `Function` node throws for argument declarations %j', (argDecls) => {
     expect(() => Function.of(null, argsOf(argDecls), VarRef.of('a')))
       .toThrow(FlanArgError);
@@ -320,20 +320,20 @@ describe('keyword rest arguments and keyword spreads', () => {
 
   test('a `Function` node holds a keyword rest argument', () => {
     const fn = Function.of(null, argsOf([
-      { name: 'a', kind: 'rest' },
-      { name: 'v', kind: 'keyword', key: 'k' },
-      { name: 'r', kind: 'keywordRest' }
+      { id: 'a', kind: 'rest' },
+      { id: 'v', kind: 'keyword', key: 'k' },
+      { id: 'r', kind: 'keywordRest' }
     ]), VarRef.of('a'));
 
     expect(shapeOf(fn.args)[2])
-      .toStrictEqual({ name: 'r', kind: 'keywordRest' });
+      .toStrictEqual({ id: 'r', kind: 'keywordRest' });
   });
 
   test.each([
-    [[{ name: 'r', kind: 'keywordRest' }, { name: 'v', kind: 'keyword', key: 'k' }]],
-    [[{ name: 'r', kind: 'keywordRest' }, { name: 's', kind: 'keywordRest' }]],
-    [[{ name: 'r', kind: 'keywordRest', key: 'k' }]],
-    [[{ name: 'r', kind: 'keywordRest' }, { name: 'a', kind: 'required' }]]
+    [[{ id: 'r', kind: 'keywordRest' }, { id: 'v', kind: 'keyword', key: 'k' }]],
+    [[{ id: 'r', kind: 'keywordRest' }, { id: 's', kind: 'keywordRest' }]],
+    [[{ id: 'r', kind: 'keywordRest', key: 'k' }]],
+    [[{ id: 'r', kind: 'keywordRest' }, { id: 'a', kind: 'required' }]]
   ])('a `Function` node throws for argument declarations %j', (argDecls) => {
     expect(() => Function.of(null, argsOf(argDecls), VarRef.of('a')))
       .toThrow(FlanArgError);

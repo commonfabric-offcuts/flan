@@ -105,7 +105,7 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
                   message: #core.flan.ast.Message@1 {
                     args: [
                       #core.flan.ast.VarRef@1 {
-                        name: @s,
+                        id: @s,
                         span: {
                           length: 1,
                           start: 24
@@ -159,8 +159,8 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
     target: #core.flan.ast.Function@1 {
       args: [
         #core.flan.ast.Arg@1 {
+          id: @r,
           kind: @keywordRest,
-          name: @r,
           span: {
             length: 6,
             start: 5
@@ -168,7 +168,7 @@ $ flan --debug-ast --eval '(fn (...: r) => r)(...: s, k: 1)'
         }
       ],
       expr: #core.flan.ast.VarRef@1 {
-        name: @r,
+        id: @r,
         span: {
           length: 1,
           start: 16

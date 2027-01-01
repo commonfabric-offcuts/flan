@@ -18,7 +18,7 @@ call of `concat` on the empty array, with `intrinsics.array(n)`,
               message: #core.flan.ast.Message@1 {
                 args: [
                   #core.flan.ast.VarRef@1 {
-                    name: @n
+                    id: @n
                   }
                 ],
                 name: @array
@@ -29,7 +29,7 @@ call of `concat` on the empty array, with `intrinsics.array(n)`,
               message: #core.flan.ast.Message@1 {
                 args: [
                   #core.flan.ast.VarRef@1 {
-                    name: @n
+                    id: @n
                   }
                 ],
                 name: @emptyArray
@@ -49,7 +49,7 @@ call of `concat` on the empty array, with `intrinsics.array(n)`,
                       name: @f
                     },
                     target: #core.flan.ast.VarRef@1 {
-                      name: @n
+                      id: @n
                     }
                   }
                 ],
@@ -73,10 +73,10 @@ call of `concat` on the empty array, with `intrinsics.array(n)`,
             name: @"get length"
           },
           target: #core.flan.ast.VarRef@1 {
-            name: @it
+            id: @it
           }
         },
-        name: @n
+        id: @n
       }
     ]
   }

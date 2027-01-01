@@ -46,7 +46,7 @@ export class VarRefExec {
    *   with any path it inherits filled in, or `null` if it has none.
    */
   constructor(variable, slotRef, span) {
-    this.#name         = variable.name;
+    this.#name         = variable.id;
     this.#kind         = slotRef.kind;
     this.#slot         = slotRef.slot;
     this.#mayBePending = slotRef.mayBePending;

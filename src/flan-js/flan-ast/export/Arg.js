@@ -45,8 +45,8 @@ import { AstPayload } from '#p/AstPayload';
  * declaration of any kind may be one, with no doc comment and no mark of being
  * unused.
  *
- * As a value, it is the pickle `core.flan.ast.Arg@1 { name?, kind, key?,
- * guard?, doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s,
+ * As a value, it is the pickle `core.flan.ast.Arg@1 { id?, kind, key?,
+ * guard?, doc?, unused? }`, whose `id`, `kind`, and `key` are `symbol`s,
  * whose `guard` is a `VarRef`, whose `doc` is a `string`, and whose `unused`
  * is `true`, each optional one only if there is one. The getter {@link
  * #argKind} gives the argument declaration's kind (since {@link #kind}, as for
@@ -57,10 +57,10 @@ export class Arg extends FabricPickle {
   #span;
 
   /**
-   * @type {?string} The name it binds, which may be any string, or `null`
+   * @type {?string} The id it binds, which may be any string, or `null`
    * for a placeholder, which binds none.
    */
-  #name;
+  #id;
 
   /** @type {ArgKind} Its kind. */
   #argKind;
@@ -83,23 +83,23 @@ export class Arg extends FabricPickle {
    * Constructs an instance. Use {@link Arg.of} rather than calling this
    * directly.
    *
-   * @param {?string} name The name it binds, or `null` for a placeholder.
+   * @param {?string} id The id it binds, or `null` for a placeholder.
    * @param {ArgKind} argKind Its kind.
    * @param {ArgOptions} [options] What else it has.
    */
-  constructor(name, argKind, options = {}) {
+  constructor(id, argKind, options = {}) {
     const {
       key = null, guard = null, doc = null, unused = false, span = null
     } = options ?? {};
     const isKeyword =
       (argKind === 'keyword') || (argKind === 'optKeyword');
 
-    if ((name !== null) && (typeof name !== 'string')) {
-      throw FlanArgError.mustBe('name', 'string or null');
+    if ((id !== null) && (typeof id !== 'string')) {
+      throw FlanArgError.mustBe('id', 'string or null');
     } else if (!Arg.#KINDS.has(argKind)) {
       throw FlanArgError.mustBeOneOf('argKind', [...Arg.#KINDS]);
-    } else if ((name === null) && ((doc !== null) || unused)) {
-      throw FlanArgError.mustBe('name',
+    } else if ((id === null) && ((doc !== null) || unused)) {
+      throw FlanArgError.mustBe('id',
         'a string for a documented or unused argument');
     } else if (isKeyword ? (typeof key !== 'string') : (key !== null)) {
       throw FlanArgError.mustBe('options.key',
@@ -132,8 +132,8 @@ export class Arg extends FabricPickle {
 
     fields.push(['kind', AstPayload.symbol(argKind)]);
 
-    if (name !== null) {
-      fields.push(['name', AstPayload.symbol(name)]);
+    if (id !== null) {
+      fields.push(['id', AstPayload.symbol(id)]);
     }
 
     if (unused) {
@@ -142,7 +142,7 @@ export class Arg extends FabricPickle {
 
     super(Arg.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name    = name;
+    this.#id      = id;
     this.#argKind = argKind;
     this.#key     = key;
     this.#guard   = guard;
@@ -181,11 +181,11 @@ export class Arg extends FabricPickle {
   }
 
   /**
-   * @returns {?string} The name it binds, or `null` for a placeholder, which
+   * @returns {?string} The id it binds, or `null` for a placeholder, which
    * binds none.
    */
-  get name() {
-    return this.#name;
+  get id() {
+    return this.#id;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -208,7 +208,7 @@ export class Arg extends FabricPickle {
    * @returns {Arg} The argument declaration.
    */
   withSpan(span) {
-    return new Arg(this.#name, this.#argKind, {
+    return new Arg(this.#id, this.#argKind, {
       key: this.#key, guard: this.#guard, doc: this.#doc, unused: this.#unused,
       span
     });
@@ -235,13 +235,13 @@ export class Arg extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {?string} name The name it binds, or `null` for a placeholder.
+   * @param {?string} id The id it binds, or `null` for a placeholder.
    * @param {ArgKind} argKind Its kind.
    * @param {ArgOptions} [options] What else it has.
    * @returns {Arg} The instance.
    */
-  static of(name, argKind, options = {}) {
-    return new Arg(name, argKind, options);
+  static of(id, argKind, options = {}) {
+    return new Arg(id, argKind, options);
   }
 
   static {

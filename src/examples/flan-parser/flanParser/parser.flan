@@ -496,7 +496,7 @@ export class Parser {
         names      = { ...names, (namespace): { depth: 0, kind: @namespace } }
       } else {
         node.payload[@bindings].forEach(fn (-, binding) {
-          const name = binding[@name]
+          const name = binding[@id]
 
           names        = { ...names, (name): { depth: 0, kind: @import } }
           preludeNames = { ...preludeNames, (name): true }
@@ -722,7 +722,7 @@ export class Parser {
     const own = prelude.map(fn (-, node) => (node.payload[@namespace]?
       ? finish(node)
       : withBindings(node, node.payload[@bindings].filter(
-        fn (-, binding) => used[binding[@name]]?)))
+        fn (-, binding) => used[binding[@id]]?)))
     ).filter(fn (-, node) => node.payload[@bindings]?)
     const all = [...own, ...written.map(fn (-, node) => finish(node))]
 
@@ -1187,7 +1187,7 @@ export class Parser {
     const key      = readMemberName(place)
     const bindings = namespaces[name]
     const ?found   = bindings.filter(fn (-, binding) => binding[@key] == key)[0]
-    const binding  = found ?? { :key, name: namespacedName(name, key.string) }
+    const binding  = found ?? { id: namespacedName(name, key.string), :key }
 
     if (!found?) {
       namespaces = { ...namespaces, (name): [...bindings, binding] }
@@ -1195,7 +1195,7 @@ export class Parser {
 
     lastNamespaced = { name: key.string, namespace: name, :start }
 
-    return varRefNode(binding[@name].string, spanFrom(start))
+    return varRefNode(binding[@id].string, spanFrom(start))
   }
 
   ---
@@ -1290,12 +1290,12 @@ export class Parser {
       declare(namespace, @namespace)
       namespaces = { ...namespaces, (namespace): [] }
     } else {
-      bindings.forEach(fn (-, binding) { declare(binding[@name], @import) })
+      bindings.forEach(fn (-, binding) { declare(binding[@id], @import) })
     }
 
     // One which has the name of a prelude's, `exit`, takes its place.
     [
-      ?namespace, ...(bindings ?? []).map(fn (-, binding) => binding[@name])
+      ?namespace, ...(bindings ?? []).map(fn (-, binding) => binding[@id])
     ].forEach(fn (-, name) { preludeNames = preludeNames.without(name) })
 
     return node
@@ -1345,7 +1345,7 @@ export class Parser {
       }
 
       names = { ...names, (name): true }
-      bindings.add({ key: key ?? name, :name })
+      bindings.add({ id: name, key: key ?? name })
     }
 
     readBinding()
@@ -1884,7 +1884,7 @@ export class Parser {
               -""",
             start)
         } else if (isExported) {
-          exports.add(node.payload[@name])
+          exports.add(node.payload[@id])
         }
 
         parseNext()
@@ -2255,20 +2255,20 @@ export class Parser {
       if (!expr? && !isMutable) {
         fail(peek(line), "`=`")
       } else if (!expr? && !var[@startsVoid]) {
-        const name  = shownName(fields[@name].string)
+        const name  = shownName(fields[@id].string)
         const form  = (fields[@guard]?
-          ? `${name} :: ?${shownName(fields[@guard].payload[@name].string)}`
+          ? `${name} :: ?${shownName(fields[@guard].payload[@id].string)}`
           : `?${name}`)
 
         stop(
           ```
-            Cannot declare `${shownVariable(fields[@name].string)}` without a \
+            Cannot declare `${shownVariable(fields[@id].string)}` without a \
             value: only `let ${form}` may omit it.
             -```,
           var[@nameStart])
       }
 
-      declare(fields[@name], kind)
+      declare(fields[@id], kind)
       go(then, {
         kind: @var,
         node: #core.flan.ast.VarDef@1 {
@@ -2310,8 +2310,8 @@ export class Parser {
     const isOpt  = guard[@isOpt]
     const fields = {
       guard:   ?guard[@node],
+      id:      name,
       mutable: ?(isMutable ? true : void),
-      :name,
       opt:     ?(isOpt ? true : void)
     }
 
@@ -2351,7 +2351,7 @@ export class Parser {
     }
 
     const target   = readReference(line)
-    const name     = target.payload[@name]
+    const name     = target.payload[@id]
     const ?found   = lookUp(name, true)
     const isWhole  = lastNamespaced? && (lastNamespaced[@start] == start)
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
@@ -2371,7 +2371,7 @@ export class Parser {
       go(then, {
         kind: @other,
         node: #core.flan.ast.VarSet@1 {
-          :expr, :name, opt: ?isOpt, span: spanFrom(start)
+          :expr, id: name, opt: ?isOpt, span: spanFrom(start)
         }
       })
     }
@@ -2751,7 +2751,7 @@ export class Parser {
       parseBlock(place, fn (body) {
         const span = spanFrom(start)
         const done = callNode(
-          #core.flan.ast.VarRef@1 { name: @"break break" }, @break, [])
+          #core.flan.ast.VarRef@1 { id: @"break break" }, @break, [])
         const turn = plainBlockNode(
           [ifNode(test, body, done, span)], span,
           breakerName: @"break continue")
@@ -3003,7 +3003,7 @@ export class Parser {
 
       if (catchArg?) {
         enterScope()
-        declare(catchArg.payload[@name], @catch)
+        declare(catchArg.payload[@id], @catch)
       }
 
       parseBlock(place, fn (handler) {
@@ -3028,7 +3028,7 @@ export class Parser {
 
     expect(")")
     return #core.flan.ast.Arg@1 {
-      kind: @required, :name, :span, unused: ?(isUnused ? true : void)
+      id: name, kind: @required, :span, unused: ?(isUnused ? true : void)
     }
   }
 
@@ -3159,7 +3159,8 @@ export class Parser {
       go(then, #core.flan.ast.Function@1 {
         :args,
         :expr,
-        :?name,
+        id:        ?((isMember ?? false) ? void : name),
+        name:      ?((isMember ?? false) ? name : void),
         :?resultGuard,
         resultOpt: ?(isOpt ? true : void),
         span:      spanFrom(start)
@@ -3174,8 +3175,8 @@ export class Parser {
     }
 
     args.forEach(fn (-, arg) {
-      if (arg.payload[@name]?) {
-        declare(arg.payload[@name], @argument)
+      if (arg.payload[@id]?) {
+        declare(arg.payload[@id], @argument)
       }
     })
     returning = { guard: kind }
@@ -3224,7 +3225,7 @@ export class Parser {
     while (true) {
       const arg    = readArgDecl(before)
       const fields = arg.payload
-      const ?name  = fields[@name]
+      const ?name  = fields[@id]
       const ?key   = fields[@key]
       const kind   = fields[@kind]
 
@@ -3320,13 +3321,13 @@ export class Parser {
 
     return #core.flan.ast.Arg@1 {
       guard:  ?guard[@node],
+      id:     ?name,
       key:    ?((isColon && !isRest) ? name : written),
       kind:   (isRest
         ? (isKeyword ? @keywordRest : @rest)
         : (isKeyword
           ? (isOpt ? @optKeyword : @keyword)
           : (isOpt ? @opt : @required))),
-      :?name,
       span:   spanFrom(start),
       unused: ?(isUnused ? true : void)
     }
@@ -3494,7 +3495,7 @@ export class Parser {
       return call
     }
 
-    const ?found = lookUp(target.payload[@name], false)
+    const ?found = lookUp(target.payload[@id], false)
 
     if (!found? || !found[@members]?) {
       return call
@@ -3687,7 +3688,7 @@ export class Parser {
         }
 
         const identity = {
-          final: ?(isFinal ? true : void), :?name, span: spanFrom(start),
+          final: ?(isFinal ? true : void), id: ?name, span: spanFrom(start),
           :superclass
         }
 
@@ -3888,13 +3889,13 @@ export class Parser {
     fn addVar(kind :: Symbol, fields :: Record, ?expr) :: void {
       const span = spanFrom(start)
 
-      declare(fields[@name], kind)
+      declare(fields[@id], kind)
       side[@vars].add(marked(
         #core.flan.ast.ClassVar@1 { ...fields, :span }))
 
       if (expr?) {
         side[@inits].add(#core.flan.ast.VarSet@1 {
-          :expr, name: fields[@name], opt: ?fields[@opt], :span
+          :expr, id: fields[@id], opt: ?fields[@opt], :span
         })
       }
 
@@ -3910,11 +3911,11 @@ export class Parser {
 
       defining = { :at, memberStart: own }
       parseClass(line, fn (node) {
-        if (!node.payload[@name]?) {
+        if (!node.payload[@id]?) {
           stop("Cannot declare a member class without a name.", own)
         }
 
-        addVar(@class, { memberClass: true, name: node.payload[@name] }, node)
+        addVar(@class, { id: node.payload[@id], memberClass: true }, node)
       })
     }
 
@@ -3923,7 +3924,7 @@ export class Parser {
         const fields = var[@fields]
 
         if (var[@startsVoid]) {
-          side[@voids].add(fields[@name])
+          side[@voids].add(fields[@id])
         }
 
         addVar(fields[@opt]? ? @optLet : @let, fields, ?(var[@startsVoid]

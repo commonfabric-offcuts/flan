@@ -216,13 +216,13 @@ export class Completion {
     } else if (tag == @core.flan.ast.Throw@1) {
       visitParts(false)
     } else if ((tag == @core.flan.ast.Call@1) && isEscape(payload)) {
-      escapes = { ...escapes, (payload[@target].payload[@name]): true }
+      escapes = { ...escapes, (payload[@target].payload[@id]): true }
       steps.doNext([
         fn () { visit(payload[@message]) }, fn () { completes = false }
       ])
     } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(node)) {
-      escapes = { ...escapes, (payload[@name]): true }
-      held    = { ...held, (payload[@name]): true }
+      escapes = { ...escapes, (payload[@id]): true }
+      held    = { ...held, (payload[@id]): true }
     } else if (tag == @core.flan.ast.Class@1) {
       visitClass(payload)
     } else if (tag == @core.flan.ast.Function@1) {
@@ -384,7 +384,7 @@ export class Completion {
 
     if ((node.tag != @core.flan.ast.Call@1)
         || (payload[@target].tag != @core.flan.ast.VarRef@1)
-        || (payload[@target].payload[@name].string != EMIT_NAME)
+        || (payload[@target].payload[@id].string != EMIT_NAME)
         || (payload[@message].tag != @core.flan.ast.Call@1)) {
       return
     }
@@ -485,7 +485,7 @@ export class Completion {
   * returns: Whether it is.
   ---
   fn isBreaker(ref :: Pickle) :: Boolean {
-    const name   = ref.payload[@name]
+    const name   = ref.payload[@id]
     const ?start = startOf(ref)
 
     if (!name.string.startsWithSeq("break ")) {
@@ -512,7 +512,7 @@ export class Completion {
       const node = item[@node]
 
       if (node.tag == @core.flan.ast.VarRef@1) {
-        const name   = node.payload[@name]
+        const name   = node.payload[@id]
         const ?start = startOf(node)
 
         if (start? && ((item[@scope][name] ?? true) :==: @breaker)) {

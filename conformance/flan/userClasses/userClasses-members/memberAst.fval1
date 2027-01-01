@@ -2,19 +2,19 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @O,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        id: @O,
+        superclass: #core.flan.ast.VarRef@1 { id: @Object },
         staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @I, memberClass: true } ],
+        instanceVars: [ #core.flan.ast.ClassVar@1 { id: @I, memberClass: true } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.VarSet@1 {
-                name: @I,
+                id: @I,
                 expr: #core.flan.ast.Class@1 {
-                  name: @I,
-                  superclass: #core.flan.ast.VarRef@1 { name: @Object },
+                  id: @I,
+                  superclass: #core.flan.ast.VarRef@1 { id: @Object },
                   staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
                   instanceConstructor: #core.flan.ast.Function@1 {
                     args: [],
@@ -34,7 +34,7 @@ fval1: #core.flan.ast.Program@1 {
             name: @make,
             args: [],
             expr: #core.flan.ast.Call@1 {
-              target: #core.flan.ast.VarRef@1 { name: @I },
+              target: #core.flan.ast.VarRef@1 { id: @I },
               message: #core.flan.ast.Call@1 {
                 target: #core.flan.ast.Intrinsics@1(null),
                 message: #core.flan.ast.Message@1 {
@@ -52,14 +52,14 @@ fval1: #core.flan.ast.Program@1 {
     ],
     statements: [
       #core.flan.ast.Call@1 {
-        target: #core.flan.ast.VarRef@1 { name: @stdout },
+        target: #core.flan.ast.VarRef@1 { id: @stdout },
         message: #core.flan.ast.Message@1 {
           name: @printStr,
           args: [
           #core.flan.ast.Call@1 {
             target: #core.flan.ast.Call@1 {
               target: #core.flan.ast.Call@1 {
-                target: #core.flan.ast.VarRef@1 { name: @O },
+                target: #core.flan.ast.VarRef@1 { id: @O },
                 message: #core.flan.ast.Call@1 {
                   target: #core.flan.ast.Intrinsics@1(null),
                   message: #core.flan.ast.Message@1 {

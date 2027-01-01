@@ -2,17 +2,17 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @P,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        id: @P,
+        superclass: #core.flan.ast.VarRef@1 { id: @Object },
         staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @x } ],
+        instanceVars: [ #core.flan.ast.ClassVar@1 { id: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } },
               #core.flan.ast.VarSet@1 {
-                name: @x,
+                id: @x,
                 expr: #core.flan.ast.Literal@1 { value: 1 }
               }
             ]
@@ -25,7 +25,7 @@ fval1: #core.flan.ast.Program@1 {
             expr: #core.flan.ast.Block@1 {
               statements: [
                 #core.flan.ast.VarSet@1 {
-                  name: @x,
+                  id: @x,
                   expr: #core.flan.ast.Literal@1 { value: 2 }
                 }
               ]

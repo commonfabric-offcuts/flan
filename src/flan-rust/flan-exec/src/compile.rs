@@ -1143,7 +1143,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     let CoreExpr::VarRef(test_ref) = &*iv.expr else {
         return None;
     };
-    if test_ref.name != var.name {
+    if test_ref.id != var.id {
         return None;
     }
     let CoreExpr::Literal(then_lit) = &*if_node.then_branch else {
@@ -1167,7 +1167,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     let CoreExpr::VarRef(arg_ref) = &msg.args[0] else {
         return None;
     };
-    if arg_ref.name != var.name {
+    if arg_ref.id != var.id {
         return None;
     }
     Some((&var.expr, b.span.as_ref(), var.span.as_ref()))
@@ -2300,10 +2300,10 @@ impl<'a> Compiler<'a> {
         g: &CoreVarRef,
         span: Span,
     ) -> CompiledGuardRef {
-        let loc = self.resolve_in_boundary(boundary_idx, &g.name, None);
+        let loc = self.resolve_in_boundary(boundary_idx, &g.id, None);
         CompiledGuardRef {
             loc,
-            name: g.name.clone(),
+            name: g.id.clone(),
             span,
             is_static_member: false,
         }
@@ -2328,10 +2328,10 @@ impl<'a> Compiler<'a> {
         } else {
             resolved_wrapper
         };
-        if static_member_names.is_some_and(|names| names.contains(&g.name)) {
+        if static_member_names.is_some_and(|names| names.contains(&g.id)) {
             return CompiledGuardRef {
                 loc: VarLoc::Unbound,
-                name: g.name.clone(),
+                name: g.id.clone(),
                 span,
                 is_static_member: true,
             };
@@ -2343,7 +2343,7 @@ impl<'a> Compiler<'a> {
         let CoreExpr::VarRef(vr) = target else {
             return StaticRefContext::Nested;
         };
-        let tname = &vr.name;
+        let tname = &vr.id;
         let Some(lvl_idx) = self.boundaries.iter().rposition(|b| {
             matches!(
                 b.kind,
@@ -2624,7 +2624,7 @@ impl<'a> Compiler<'a> {
                             stmt_span,
                         });
                         stack.push(CompileWork::BindLet {
-                            name: v.name.clone(),
+                            name: v.id.clone(),
                             slot,
                             optional: v.opt,
                             is_cell: initially_boxed,
@@ -2649,7 +2649,7 @@ impl<'a> Compiler<'a> {
                             stmt_span,
                         });
                         stack.push(CompileWork::BindConst {
-                            name: v.name.clone(),
+                            name: v.id.clone(),
                             slot,
                             is_top_level_repl: is_top_repl,
                         });
@@ -2681,7 +2681,7 @@ impl<'a> Compiler<'a> {
                                 .expect("active boundary")
                                 .alloc_slot();
                             let func_code_id = self.reserve_func();
-                            if let Some(ref name) = fn_def.name {
+                            if let Some(ref name) = fn_def.id {
                                 self.note_module_func_iota(name, func_code_id, is_top_level);
                                 if is_top_repl {
                                     self.root_top_bindings.push(TopLevelBindingSpec {
@@ -2730,18 +2730,16 @@ impl<'a> Compiler<'a> {
                             match def {
                                 CoreBlockDef::Function(fn_def) => {
                                     let func_code_id = self.reserve_func();
-                                    let name = fn_def
-                                        .name
-                                        .clone()
-                                        .expect("a function statement has a name");
-                                    if let Some(ref fn_name) = fn_def.name {
+                                    let name =
+                                        fn_def.id.clone().expect("a function statement has an id");
+                                    if let Some(ref fn_name) = fn_def.id {
                                         self.note_module_func_iota(
                                             fn_name,
                                             func_code_id,
                                             is_top_level,
                                         );
                                     }
-                                    if is_top_repl && fn_def.name.is_some() {
+                                    if is_top_repl && fn_def.id.is_some() {
                                         self.root_top_bindings.push(TopLevelBindingSpec {
                                             name: name.clone(),
                                             kind: BindingKind::Function,
@@ -2749,7 +2747,7 @@ impl<'a> Compiler<'a> {
                                             is_cell: false,
                                         });
                                     }
-                                    if fn_def.name.is_some() {
+                                    if fn_def.id.is_some() {
                                         self.insert_binding(
                                             name.clone(),
                                             LocalBinding {
@@ -2772,18 +2770,16 @@ impl<'a> Compiler<'a> {
                                 }
                                 CoreBlockDef::Class(class_def) => {
                                     let class_code_id = self.reserve_class();
-                                    let name = class_def
-                                        .name
-                                        .clone()
-                                        .expect("a class statement has a name");
-                                    if let Some(ref cls_name) = class_def.name {
+                                    let name =
+                                        class_def.id.clone().expect("a class statement has an id");
+                                    if let Some(ref cls_name) = class_def.id {
                                         self.note_module_class_iota(
                                             cls_name,
                                             class_code_id,
                                             is_top_level,
                                         );
                                     }
-                                    if is_top_repl && class_def.name.is_some() {
+                                    if is_top_repl && class_def.id.is_some() {
                                         self.root_top_bindings.push(TopLevelBindingSpec {
                                             name: name.clone(),
                                             kind: BindingKind::Class,
@@ -2791,7 +2787,7 @@ impl<'a> Compiler<'a> {
                                             is_cell: false,
                                         });
                                     }
-                                    if class_def.name.is_some() {
+                                    if class_def.id.is_some() {
                                         self.insert_binding(
                                             name.clone(),
                                             LocalBinding {
@@ -2914,7 +2910,7 @@ impl<'a> Compiler<'a> {
                     let (boundary_kind, self_name) = match &kind {
                         CompileFnKind::Normal { is_standalone } => {
                             let sn = if *is_standalone && !is_ownless {
-                                fn_def.name.clone()
+                                fn_def.id.clone()
                             } else {
                                 None
                             };
@@ -2940,7 +2936,7 @@ impl<'a> Compiler<'a> {
                     let mut arg_guard_checks = Vec::new();
 
                     for (p, gidx_opt) in fn_def.args.iter().zip(param_guard_indices) {
-                        let slot = if let Some(ref pname) = p.name {
+                        let slot = if let Some(ref pname) = p.id {
                             let s = self
                                 .boundaries
                                 .last_mut()
@@ -3043,7 +3039,7 @@ impl<'a> Compiler<'a> {
 
                     let const_guards = self.const_guards(&arg_guards, result_guard.as_ref());
                     self.funcs[func_code_id.0 as usize] = FuncCode {
-                        name: fn_def.name.clone(),
+                        name: fn_def.shown_name().cloned(),
                         required_slots,
                         opt_slots,
                         has_rest,
@@ -3088,7 +3084,7 @@ impl<'a> Compiler<'a> {
                             let ivar_names: HashSet<FlanStringAtom> = class_def
                                 .instance_vars
                                 .iter()
-                                .map(|v| v.name.clone())
+                                .map(|v| v.id.clone())
                                 .collect();
                             let b = self.boundaries.last_mut().expect("ctor boundary");
                             b.ctor_ivar_names = Some(ivar_names);
@@ -3106,11 +3102,8 @@ impl<'a> Compiler<'a> {
                             class_def,
                             static_member_guards,
                         } => {
-                            let svar_names: HashSet<FlanStringAtom> = class_def
-                                .static_vars
-                                .iter()
-                                .map(|v| v.name.clone())
-                                .collect();
+                            let svar_names: HashSet<FlanStringAtom> =
+                                class_def.static_vars.iter().map(|v| v.id.clone()).collect();
                             let b = self.boundaries.last_mut().expect("static ctor boundary");
                             b.ctor_ivar_names = Some(svar_names);
                             b.ctor_member_kind = MemberVarKind::Static;
@@ -3187,18 +3180,18 @@ impl<'a> Compiler<'a> {
                     is_standalone,
                     super_id,
                 } => {
-                    let class_own_name = class_def.name.as_ref().map(|own_name| {
+                    let class_own_name = class_def.id.as_ref().map(|own_name| {
                         let vars = class_def.instance_vars.iter().chain(&class_def.static_vars);
                         let funcs = class_def
                             .instance_funcs
                             .iter()
                             .chain(&class_def.static_funcs);
-                        let name_hidden = vars.map(|v| &v.name).any(|n| n == own_name)
-                            || funcs.filter_map(|f| f.name.as_ref()).any(|n| n == own_name);
+                        let name_hidden = vars.map(|v| &v.id).any(|n| n == own_name)
+                            || funcs.filter_map(|f| f.id.as_ref()).any(|n| n == own_name);
                         (own_name.clone(), name_hidden)
                     });
                     let self_name = if is_standalone {
-                        class_def.name.clone()
+                        class_def.id.clone()
                     } else {
                         None
                     };
@@ -3248,7 +3241,7 @@ impl<'a> Compiler<'a> {
                             .expect("instance level boundary")
                             .alloc_slot();
                         self.insert_binding(
-                            v.name.clone(),
+                            v.id.clone(),
                             LocalBinding {
                                 slot,
                                 is_mutable: true,
@@ -3258,7 +3251,7 @@ impl<'a> Compiler<'a> {
                             },
                         );
                         vars.push(CompiledClassVar {
-                            name: v.name.clone(),
+                            name: v.id.clone(),
                             level_slot: slot,
                             member_class: v.member_class,
                         });
@@ -3271,7 +3264,7 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("instance level boundary")
                             .alloc_slot();
-                        let fname = f.name.clone().expect("a helper function has a name");
+                        let fname = f.id.clone().expect("a helper function has an id");
                         self.insert_binding(
                             fname.clone(),
                             LocalBinding {
@@ -3299,7 +3292,7 @@ impl<'a> Compiler<'a> {
 
                     let has_statics = class_def.has_statics();
                     self.classes[class_code_id.0 as usize] = ClassCode {
-                        name: class_def.name.clone(),
+                        name: class_def.id.clone(),
                         is_final: class_def.is_final,
                         superclass: super_id,
                         superclass_span: self.resolve_exec_span(&class_def.superclass),
@@ -3419,7 +3412,7 @@ impl<'a> Compiler<'a> {
                             .expect("static level boundary")
                             .alloc_slot();
                         self.insert_binding(
-                            v.name.clone(),
+                            v.id.clone(),
                             LocalBinding {
                                 slot,
                                 is_mutable: true,
@@ -3428,9 +3421,9 @@ impl<'a> Compiler<'a> {
                                 promotables: Vec::new(),
                             },
                         );
-                        static_member_names.insert(v.name.clone());
+                        static_member_names.insert(v.id.clone());
                         static_vars.push(CompiledClassVar {
-                            name: v.name.clone(),
+                            name: v.id.clone(),
                             level_slot: slot,
                             member_class: v.member_class,
                         });
@@ -3443,7 +3436,7 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("static level boundary")
                             .alloc_slot();
-                        let fname = f.name.clone().expect("a static helper function has a name");
+                        let fname = f.id.clone().expect("a static helper function has an id");
                         self.insert_binding(
                             fname.clone(),
                             LocalBinding {
@@ -3470,7 +3463,7 @@ impl<'a> Compiler<'a> {
                         let mut g_idx = 0u32;
                         for p in &m.args {
                             if let Some(ref g) = p.guard {
-                                if static_member_names.contains(&g.name) {
+                                if static_member_names.contains(&g.id) {
                                     static_member_guards.push(StaticMemberGuardSpec {
                                         guard: g,
                                         wrapper_span: p.span.as_ref(),
@@ -3484,7 +3477,7 @@ impl<'a> Compiler<'a> {
                         }
                         match &m.result_guard {
                             Some(CoreResultGuard::VarRef(g))
-                                if static_member_names.contains(&g.name) =>
+                                if static_member_names.contains(&g.id) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: g,
@@ -3495,7 +3488,7 @@ impl<'a> Compiler<'a> {
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
-                                if static_member_names.contains(&og.guard.name) =>
+                                if static_member_names.contains(&og.guard.id) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: &og.guard,
@@ -3512,7 +3505,7 @@ impl<'a> Compiler<'a> {
                         let mut g_idx = 0u32;
                         for p in &f.args {
                             if let Some(ref g) = p.guard {
-                                if static_member_names.contains(&g.name) {
+                                if static_member_names.contains(&g.id) {
                                     static_member_guards.push(StaticMemberGuardSpec {
                                         guard: g,
                                         wrapper_span: p.span.as_ref(),
@@ -3526,7 +3519,7 @@ impl<'a> Compiler<'a> {
                         }
                         match &f.result_guard {
                             Some(CoreResultGuard::VarRef(g))
-                                if static_member_names.contains(&g.name) =>
+                                if static_member_names.contains(&g.id) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: g,
@@ -3537,7 +3530,7 @@ impl<'a> Compiler<'a> {
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
-                                if static_member_names.contains(&og.guard.name) =>
+                                if static_member_names.contains(&og.guard.id) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: &og.guard,
@@ -3629,21 +3622,21 @@ impl<'a> Compiler<'a> {
                     CoreBlockStmt::VarSet(a) => {
                         let a_span = self.resolve_span(a.span.as_ref());
                         self.push_resolved_span(a_span.clone(), stack);
-                        let (target, target_opt) = self.resolve_assign(&a.name, target_id);
+                        let (target, target_opt) = self.resolve_assign(&a.id, target_id);
                         let (member_kind, guard_mode) =
                             if matches!(target, AssignTarget::LevelCell(_)) {
                                 let b = self.boundaries.last().expect("active boundary");
                                 let kind = if b
                                     .ctor_ivar_names
                                     .as_ref()
-                                    .is_some_and(|set| set.contains(&a.name))
+                                    .is_some_and(|set| set.contains(&a.id))
                                 {
                                     b.ctor_member_kind
                                 } else {
                                     MemberVarKind::Local
                                 };
                                 let gm = if let Some(&(guard_slot, ref guard_span)) =
-                                    b.ctor_body_guard_slots.get(&a.name)
+                                    b.ctor_body_guard_slots.get(&a.id)
                                 {
                                     let check_span = if a_span.start.is_some() {
                                         a_span.clone()
@@ -3664,7 +3657,7 @@ impl<'a> Compiler<'a> {
                         let val_id = self.reserve_expr();
                         self.stmts[target_id.0 as usize] = CompiledStmt::Assign(CompiledAssign {
                             target,
-                            name: a.name.clone(),
+                            name: a.id.clone(),
                             optional: a.opt,
                             target_opt,
                             value: val_id,
@@ -3717,13 +3710,13 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Literal(cidx);
             }
             CoreExpr::VarRef(vr) => {
-                if vr.name.starts_with("break ") && !self.break_targets.remove(&target_id) {
-                    self.note_reachable_breaker(&vr.name);
+                if vr.id.starts_with("break ") && !self.break_targets.remove(&target_id) {
+                    self.note_reachable_breaker(&vr.id);
                 }
-                let loc = self.resolve_var(&vr.name, target_id);
+                let loc = self.resolve_var(&vr.id, target_id);
                 self.exprs[target_id.0 as usize] = CompiledExpr::Var {
                     loc,
-                    name: vr.name.clone(),
+                    name: vr.id.clone(),
                     span: self.resolve_span(vr.span.as_ref()),
                 };
             }
@@ -3765,8 +3758,8 @@ impl<'a> Compiler<'a> {
                 self.push_resolved_span(sp.clone(), stack);
                 let eid = self.reserve_expr();
                 let guard_ref = gc.guard.var_ref();
-                if guard_ref.name.starts_with("break ") {
-                    self.note_reachable_breaker(&guard_ref.name);
+                if guard_ref.id.starts_with("break ") {
+                    self.note_reachable_breaker(&guard_ref.id);
                 }
                 self.exprs[target_id.0 as usize] = CompiledExpr::GuardCheck(CompiledGuardCheck {
                     expr: eid,
@@ -3947,16 +3940,12 @@ impl<'a> Compiler<'a> {
                 let body_id = self.reserve_expr();
                 let handler_id = t.handler.as_ref().map(|_| self.reserve_expr());
                 let finally_id = t.finally_expr.as_ref().map(|_| self.reserve_expr());
-                let catch_slot = t
-                    .catch_arg
-                    .as_ref()
-                    .and_then(|ca| ca.name.as_ref())
-                    .map(|_| {
-                        self.boundaries
-                            .last_mut()
-                            .expect("active boundary")
-                            .alloc_slot()
-                    });
+                let catch_slot = t.catch_arg.as_ref().and_then(|ca| ca.id.as_ref()).map(|_| {
+                    self.boundaries
+                        .last_mut()
+                        .expect("active boundary")
+                        .alloc_slot()
+                });
                 self.exprs[target_id.0 as usize] = CompiledExpr::Try(CompiledTry {
                     body: body_id,
                     catch_slot,
@@ -3975,7 +3964,7 @@ impl<'a> Compiler<'a> {
                 }
                 if let (Some(h), Some(hid)) = (t.handler.as_deref(), handler_id) {
                     if let (Some(cname), Some(slot)) = (
-                        t.catch_arg.as_ref().and_then(|ca| ca.name.as_ref()),
+                        t.catch_arg.as_ref().and_then(|ca| ca.id.as_ref()),
                         catch_slot,
                     ) {
                         stack.push(CompileWork::PopBlockScope);
@@ -4172,15 +4161,15 @@ impl<'a> Compiler<'a> {
         let CoreExpr::VarRef(vr) = target else {
             return None;
         };
-        if !vr.name.starts_with("break ") {
+        if !vr.id.starts_with("break ") {
             return None;
         }
         let top = self.boundaries.last_mut().expect("active boundary");
         let has_ret = top.has_return_breaker;
-        match top.lookup_local_or_breaker(&vr.name) {
+        match top.lookup_local_or_breaker(&vr.id) {
             Some(Ok(_)) => None, // shadowed by a regular variable
             Some(Err(brk)) => Some(LocalEscapeKind::Block(brk.expr_id)),
-            None if vr.name.as_ascii() == Some("break return") && has_ret => {
+            None if vr.id.as_ascii() == Some("break return") && has_ret => {
                 Some(LocalEscapeKind::Return)
             }
             None => None,
@@ -4347,7 +4336,7 @@ impl<'a> Compiler<'a> {
             let is_escape_call = msg.name.as_ascii() == Some("break")
                 && matches!(
                     &*call.target,
-                    CoreExpr::VarRef(v) if v.name.starts_with("break ")
+                    CoreExpr::VarRef(v) if v.id.starts_with("break ")
                 );
             if is_escape_call
                 && msg.keywords.is_empty()
@@ -4730,11 +4719,11 @@ impl<'a> Compiler<'a> {
         expr_work: &mut Vec<(&'a CoreExpr, ExprId)>,
     ) -> StmtId {
         let sid = self.reserve_stmt();
-        let (target, target_opt) = self.resolve_assign(&a.name, sid);
+        let (target, target_opt) = self.resolve_assign(&a.id, sid);
         let val_id = self.reserve_expr();
         self.stmts[sid.0 as usize] = CompiledStmt::Assign(CompiledAssign {
             target,
-            name: a.name.clone(),
+            name: a.id.clone(),
             optional: a.opt,
             target_opt,
             value: val_id,
@@ -4772,7 +4761,7 @@ impl<'a> Compiler<'a> {
             return;
         }
 
-        let var_names: HashSet<&FlanStringAtom> = vars.iter().map(|v| &v.name).collect();
+        let var_names: HashSet<&FlanStringAtom> = vars.iter().map(|v| &v.id).collect();
         let level_b_idx = self.boundaries.len() - 2;
 
         let level_slot_of = |boundaries: &mut [Boundary], name: &FlanStringAtom| -> u32 {
@@ -4792,9 +4781,9 @@ impl<'a> Compiler<'a> {
                     b.result.is_some()
                 };
                 res_ok
-                    && b.statements.iter().all(|st| {
-                        matches!(st, CoreBlockStmt::VarSet(vs) if var_names.contains(&vs.name))
-                    })
+                    && b.statements.iter().all(
+                        |st| matches!(st, CoreBlockStmt::VarSet(vs) if var_names.contains(&vs.id)),
+                    )
             }
             _ => false,
         };
@@ -4806,7 +4795,7 @@ impl<'a> Compiler<'a> {
                     let cg = self.resolve_guard_with_wrapper(g, v.span.as_ref());
                     let sid = self.reserve_stmt();
                     if v.mutable {
-                        let level_slot = level_slot_of(&mut self.boundaries, &v.name);
+                        let level_slot = level_slot_of(&mut self.boundaries, &v.id);
                         self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
                             guard: cg,
                             mode: MemberGuardMode::InitCell(level_slot),
@@ -4821,7 +4810,7 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("ctor boundary")
                             .ctor_body_guard_slots
-                            .insert(v.name.clone(), (slot, cg.span.clone()));
+                            .insert(v.id.clone(), (slot, cg.span.clone()));
                         self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard {
                             guard: cg,
                             mode: MemberGuardMode::StoreLocal(slot),
@@ -4876,8 +4865,7 @@ impl<'a> Compiler<'a> {
                 ctor.args
                     .iter()
                     .filter_map(|p| {
-                        p.name
-                            .as_ref()
+                        p.id.as_ref()
                             .map(|n| (n, self.resolve_span(p.span.as_ref())))
                     })
                     .collect()
@@ -4893,7 +4881,7 @@ impl<'a> Compiler<'a> {
         let mut arg_sets: HashMap<&FlanStringAtom, Vec<(&'a CoreVarSet, Span)>> = vars
             .iter()
             .filter(|v| v.guard.is_some())
-            .map(|v| (&v.name, Vec::new()))
+            .map(|v| (&v.id, Vec::new()))
             .collect();
 
         // 1. Leading constructor-arg -> instance-var assignments, but for those of guarded
@@ -4901,9 +4889,9 @@ impl<'a> Compiler<'a> {
         if !is_static {
             while let Some(CoreBlockStmt::VarSet(a)) = statements.get(idx)
                 && let CoreExpr::VarRef(ref rhs_vr) = *a.expr
-                && let Some(arg_span) = ctor_arg_spans.get(&rhs_vr.name)
+                && let Some(arg_span) = ctor_arg_spans.get(&rhs_vr.id)
             {
-                if let Some(of_guarded) = arg_sets.get_mut(&a.name) {
+                if let Some(of_guarded) = arg_sets.get_mut(&a.id) {
                     of_guarded.push((a, arg_span.clone()));
                 } else {
                     compiled_stmts.push(self.compile_member_set(
@@ -4937,12 +4925,12 @@ impl<'a> Compiler<'a> {
                     }
                 }
             };
-            for (a, arg_span) in arg_sets.remove(&v.name).unwrap_or_default() {
+            for (a, arg_span) in arg_sets.remove(&v.id).unwrap_or_default() {
                 let mode = guard_mode(guard.take(), Some(arg_span));
                 compiled_stmts.push(self.compile_member_set(a, member_kind, mode, &mut expr_work));
             }
             if let Some(CoreBlockStmt::VarSet(a)) = statements.get(idx)
-                && a.name == v.name
+                && a.id == v.id
             {
                 idx += 1;
                 let mode = guard_mode(guard.take(), None);
@@ -4950,12 +4938,12 @@ impl<'a> Compiler<'a> {
             } else if let Some(cg) = guard {
                 let sid = self.reserve_stmt();
                 let mode = if v.mutable {
-                    MemberGuardMode::InitCell(level_slot_of(&mut self.boundaries, &v.name))
+                    MemberGuardMode::InitCell(level_slot_of(&mut self.boundaries, &v.id))
                 } else {
                     let b = self.boundaries.last_mut().expect("ctor boundary");
                     let slot = b.alloc_slot();
                     b.ctor_body_guard_slots
-                        .insert(v.name.clone(), (slot, cg.span.clone()));
+                        .insert(v.id.clone(), (slot, cg.span.clone()));
                     MemberGuardMode::StoreLocal(slot)
                 };
                 self.stmts[sid.0 as usize] = CompiledStmt::MemberGuard { guard: cg, mode };
@@ -5035,19 +5023,19 @@ enum LocalEscapeKind {
 fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
     let ctor = &class_def.instance_constructor;
     let ivar_names: HashSet<&FlanStringAtom> =
-        class_def.instance_vars.iter().map(|v| &v.name).collect();
+        class_def.instance_vars.iter().map(|v| &v.id).collect();
     let two_rests = ctor.args.len() == 2
         && ctor.args[0].kind == CoreArgKind::Rest
         && ctor.args[0].guard.is_none()
         && ctor.args[1].kind == CoreArgKind::KeywordRest
         && ctor.args[1].guard.is_none();
     let args_name = if two_rests {
-        ctor.args[0].name.as_ref()
+        ctor.args[0].id.as_ref()
     } else {
         None
     };
     let kw_name = if two_rests {
-        ctor.args[1].name.as_ref()
+        ctor.args[1].id.as_ref()
     } else {
         None
     };
@@ -5071,7 +5059,7 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         }
         for st in &b.statements {
             match st {
-                CoreBlockStmt::VarSet(a) if ivar_names.contains(&a.name) => {
+                CoreBlockStmt::VarSet(a) if ivar_names.contains(&a.id) => {
                     if calls > 0 {
                         has_post = true;
                     }
@@ -5079,10 +5067,10 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
                 CoreBlockStmt::Expr(expr) => {
                     let is_ok_super = if let CoreExpr::SuperConstruct(sc) = expr.as_ref() {
                         if pass {
-                            matches!(&*sc.args, CoreExpr::VarRef(v) if Some(&v.name) == args_name)
+                            matches!(&*sc.args, CoreExpr::VarRef(v) if Some(&v.id) == args_name)
                                 && matches!(
                                     sc.keywords.as_deref(),
-                                    Some(CoreExpr::VarRef(v)) if Some(&v.name) == kw_name
+                                    Some(CoreExpr::VarRef(v)) if Some(&v.id) == kw_name
                                 )
                         } else {
                             sc.keywords.is_none()
@@ -5115,7 +5103,7 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         .instance_vars
         .iter()
         .filter(|v| !v.mutable && v.guard.is_some())
-        .map(|v| &v.name)
+        .map(|v| &v.id)
         .collect();
     if !guarded_consts.is_empty() {
         let CoreExpr::Block(b) = ctor.expr.as_ref() else {
@@ -5129,7 +5117,7 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
             || !b
                 .statements
                 .iter()
-                .all(|st| matches!(st, CoreBlockStmt::VarSet(a) if ivar_names.contains(&a.name)))
+                .all(|st| matches!(st, CoreBlockStmt::VarSet(a) if ivar_names.contains(&a.id)))
         {
             return (false, false);
         }
@@ -5137,10 +5125,10 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         for v in &class_def.instance_vars {
             if idx < b.statements.len()
                 && let CoreBlockStmt::VarSet(a) = &b.statements[idx]
-                && a.name == v.name
+                && a.id == v.id
             {
                 idx += 1;
-            } else if guarded_consts.contains(&v.name) {
+            } else if guarded_consts.contains(&v.id) {
                 return (false, false);
             }
         }

@@ -413,8 +413,8 @@ When `run()` is over, the host does these in order.
    files were closed. The status is then `1`.
 6. **It closes the standard output, and then the standard error.** If the first
    can't be closed, the host writes ``Cannot close `stdout`: <code>.``, and if
-   either can't, the status is `1`. It is no failure if the stream was never open
-   (`EBADF`), and nothing was written to it.
+   either can't, the status is `1`. It is no failure if the stream was never
+   open (`EBADF`), and nothing was written to it.
 7. **It exits** with the status.
 
 A message which the host cannot write, here or below, is left unwritten, and the

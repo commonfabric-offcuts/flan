@@ -62,7 +62,7 @@ describe('the spans of a parse\'s bindings', () => {
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
     const [a]    = node.instanceConstructor.args;
 
-    expect(a.name).not.toBe('x');
+    expect(a.id).not.toBe('x');
     expect(textOf(source, a)).toBe('x');
   });
 });

@@ -3,7 +3,7 @@ Flan AST types: `VarSetAst`
 
 ```ts
 type VarSetAst = #core.flan.ast.VarSet@1 {
-  name :: Symbol, expr :: ExpressionAst, opt :: ?true
+  id :: Symbol, expr :: ExpressionAst, opt :: ?true
 }
 ```
 
@@ -11,7 +11,7 @@ type VarSetAst = #core.flan.ast.VarSet@1 {
 [assignment](../declarations.md#let-declarations-and-assignments), which has
 no value.
 
-* `name`: the name of the variable assigned, which may be any
+* `id`: the name of the variable assigned, which may be any
   string. It must be bound, where the assignment is evaluated, to the
   variable a mutable `VarDef` makes: a name bound otherwise, or not at all,
   is a [runtime error](../errors.md#runtime-errors). (The parser makes no

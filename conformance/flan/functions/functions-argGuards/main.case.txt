@@ -192,14 +192,14 @@ $ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
     args: [
       #core.flan.ast.Arg@1 {
         guard: #core.flan.ast.VarRef@1 {
-          name: @Int,
+          id: @Int,
           span: {
             length: 3,
             start: 10
           }
         },
+        id: @x,
         kind: @required,
-        name: @x,
         span: {
           length: 8,
           start: 5
@@ -207,14 +207,14 @@ $ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
       },
       #core.flan.ast.Arg@1 {
         guard: #core.flan.ast.VarRef@1 {
-          name: @String,
+          id: @String,
           span: {
             length: 6,
             start: 21
           }
         },
+        id: @y,
         kind: @opt,
-        name: @y,
         span: {
           length: 12,
           start: 15
@@ -225,7 +225,7 @@ $ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
       message: #core.flan.ast.Message@1 {
         args: [
           #core.flan.ast.VarRef@1 {
-            name: @x,
+            id: @x,
             span: {
               length: 1,
               start: 33
@@ -242,7 +242,7 @@ $ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
             },
             target: #core.flan.ast.IsVoid@1 {
               expr: #core.flan.ast.VarRef@1 {
-                name: @y,
+                id: @y,
                 span: {
                   length: 1,
                   start: 36
@@ -272,12 +272,12 @@ $ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         },
         {
-          key: @String,
-          name: @String
+          id: @String,
+          key: @String
         }
       ],
       source: "core:base"

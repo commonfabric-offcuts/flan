@@ -126,9 +126,9 @@ export fn checkVoids(program :: Pickle) :: void {
 
     const isEscape = ((name == @break)
       && (target.tag == @core.flan.ast.VarRef@1)
-      && target.payload[@name].string.startsWithSeq("break "))
+      && target.payload[@id].string.startsWithSeq("break "))
     const label    = (isEscape
-      ? target.payload[@name].string["break ".length..]
+      ? target.payload[@id].string["break ".length..]
       : "")
     const word     = (label == "return") ? "return" : "break"
     const form     = ((label == word)

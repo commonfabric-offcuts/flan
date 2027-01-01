@@ -87,8 +87,8 @@ $ flan --eval 'import { flanCode } from core:dataFormats; => flanCode.parse("[js
   #core.flan.ast.Import@1 {
     bindings: [
       {
-        key: @json,
-        name: @json
+        id: @json,
+        key: @json
       }
     ],
     source: "core:dataFormats",
@@ -101,8 +101,8 @@ $ flan --eval 'import { flanCode } from core:dataFormats; => flanCode.parse("[js
   #core.flan.ast.Import@1 {
     bindings: [
       {
-        key: @modeOf,
-        name: @tty.modeOf
+        id: @tty.modeOf,
+        key: @modeOf
       }
     ],
     namespace: @tty,
@@ -379,8 +379,8 @@ Ran.
   "box",
   [
     {
-      key: @twice,
-      name: @ns.twice
+      id: @ns.twice,
+      key: @twice
     }
   ]
 ]

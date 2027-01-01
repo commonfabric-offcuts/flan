@@ -136,7 +136,7 @@ export class TailBreaks {
 
     AstWalk.firstOf(contents, null, new Set(), null,
       (node, path_unused, shadow) => {
-        if ((node.kind === 'varRef') && (node.name === name)) {
+        if ((node.kind === 'varRef') && (node.id === name)) {
           if (/** @type {Set<string>} */ (shadow).has(name)) {
             if (targets.has(node)) {
               hidden = true;
@@ -312,7 +312,7 @@ export class TailBreaks {
   static #isBreak(node, name, mayBeVoid) {
     if ((node.kind !== 'call') || (node.message.kind !== 'message')
         || (node.name !== 'break') || (node.keywords !== null)
-        || (node.target.kind !== 'varRef') || (node.target.name !== name)) {
+        || (node.target.kind !== 'varRef') || (node.target.id !== name)) {
       return false;
     }
 

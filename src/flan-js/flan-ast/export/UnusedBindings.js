@@ -217,12 +217,12 @@ export class UnusedBindings {
             walk(v.guard, 'vars', i, 'guard');
           }
           walk(v.expr, 'vars', i, 'expr');
-          this.#declare(v.name, 'variable', v.unused,
+          this.#declare(v.id, 'variable', v.unused,
             [...path, 'vars', i], v.span ?? span, v);
         }
 
         for (const [i, f] of node.funcs.entries()) {
-          this.#declare(/** @type {string} */ (f.name),
+          this.#declare(/** @type {string} */ (f.id),
             (f.kind === 'class') ? 'class' : 'function', f.unused,
             [...path, 'funcs', i], f.span ?? span, f);
         }
@@ -258,7 +258,7 @@ export class UnusedBindings {
 
           if (catchArg !== null) {
             // A catch name is never a placeholder.
-            this.#declare(/** @type {string} */ (catchArg.name), 'variable',
+            this.#declare(/** @type {string} */ (catchArg.id), 'variable',
               catchArg.unused,
               [...path, 'catchArg'], catchArg.span ?? span);
           }
@@ -274,14 +274,14 @@ export class UnusedBindings {
       }
 
       case 'varRef': {
-        this.#noteUse(this.#lookup(node.name));
+        this.#noteUse(this.#lookup(node.id));
         break;
       }
 
       case 'varSet': {
         // An assignment is not a read of its variable.
         const { expr } = node;
-        const binding  = this.#lookup(node.name);
+        const binding  = this.#lookup(node.id);
 
         if ((expr.kind === 'class')
             && (binding?.what === UnusedBindings.#STATIC_MEMBER_CLASS)) {
@@ -425,8 +425,8 @@ export class UnusedBindings {
       const exported = new Set(node.exports);
 
       for (const d of TopLevelBlocks.definitionsOf(body)) {
-        if (exported.has(d.name)
-            || ((d.kind === 'function') && (d.name === UnusedBindings.#MAIN))) {
+        if (exported.has(d.id)
+            || ((d.kind === 'function') && (d.id === UnusedBindings.#MAIN))) {
           this.#readAnyway.add(d);
         }
       }
@@ -469,7 +469,7 @@ export class UnusedBindings {
         }
       }
 
-      for (const { name } of imp.bindings) {
+      for (const { id: name } of imp.bindings) {
         const binding = this.#declare(name,
           (imp.namespace === null) ? 'import' : null, false, at, impSpan);
 
@@ -480,7 +480,7 @@ export class UnusedBindings {
     }
 
     if ((body.kind === 'function')
-        && (body.args[0]?.name === Function.EMIT_NAME)) {
+        && (body.args[0]?.id === Function.EMIT_NAME)) {
       // A top-level program's function, whose arguments its run binds.
       this.#walkFunction(body, [...path, 'body'], span, false);
     } else {
@@ -535,14 +535,14 @@ export class UnusedBindings {
   #walkFunctionCode(node, path, span, argsCount) {
     this.#scopes.push(new Map());
 
-    if (node.ownName !== null) {
-      this.#declare(node.ownName, null, false, path, span);
+    if (node.ownId !== null) {
+      this.#declare(node.ownId, null, false, path, span);
     }
 
     for (const [i, a] of node.args.entries()) {
       // A placeholder binds no name.
-      if (a.name !== null) {
-        this.#declare(a.name, argsCount ? 'argument' : null, a.unused,
+      if (a.id !== null) {
+        this.#declare(a.id, argsCount ? 'argument' : null, a.unused,
           [...path, 'args', i], a.span ?? span);
       }
     }
@@ -577,7 +577,7 @@ export class UnusedBindings {
   #walkClassCode(node, path, span) {
     this.#scopes.push(new Map());
 
-    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.name]) {
+    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.id]) {
       if (name !== null) {
         this.#declare(name, null, false, path, span);
       }
@@ -588,11 +588,11 @@ export class UnusedBindings {
     const member  = (/** @type {*} */ m, /** @type {string} */ what,
         /** @type {string} */ field, /** @type {number} */ i,
         isStatic = false) => {
-      const binding = this.#declare(m.name, what, m.unused ?? false,
+      const binding = this.#declare(m.id, what, m.unused ?? false,
         [...path, field, i], m.span ?? span);
 
       if (isStatic && (binding !== null)) {
-        statics.set(m.name, binding);
+        statics.set(m.id, binding);
       }
     };
 
@@ -617,7 +617,7 @@ export class UnusedBindings {
       member(f, 'static helper function', 'staticFuncs', i, true);
     }
 
-    this.#classes.push({ ownName: node.name, statics });
+    this.#classes.push({ ownName: node.id, statics });
 
     for (const [i, v] of node.instanceVars.entries()) {
       if (v.guard !== null) {
@@ -645,7 +645,7 @@ export class UnusedBindings {
 
       for (const [i, f] of node[field].entries()) {
         this.#walkFunction(f, [...path, field, i], span, true,
-          isHelper ? this.#lookup(f.name) : null);
+          isHelper ? this.#lookup(f.id) : null);
       }
     }
 
@@ -700,7 +700,7 @@ export class UnusedBindings {
     for (let i = this.#classes.length - 1; i >= 0; i--) {
       const cls = this.#classes[i];
 
-      if ((target.name === Class.CLASS_NAME) || (target.name === cls.ownName)) {
+      if ((target.id === Class.CLASS_NAME) || (target.id === cls.ownName)) {
         this.#noteUse(cls.statics.get(node.name) ?? null);
         return;
       }

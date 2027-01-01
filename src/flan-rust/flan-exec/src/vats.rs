@@ -1042,10 +1042,10 @@ pub(crate) struct VatTable {
     /// Number of ended vats currently still in `vats` (used for O(1) skip of
     /// ended-vat reachability tracking when no vats have ended).
     ended_vat_count: usize,
-    /// What the system has to tell supervisors, if there is anything.
-    pub(crate) messages: Option<Box<VatMessages>>,
     /// Errors which no call raised and no supervisor handled, in order, for the host to take.
     pub(crate) unhandled_errors: Vec<EvalError>,
+    /// What the system has to tell supervisors, if there is anything.
+    pub(crate) messages: Option<Box<VatMessages>>,
 }
 
 impl VatTable {
@@ -1091,8 +1091,8 @@ impl VatTable {
             module_library: ModuleLibrary::embedded(),
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
-            messages: None,
             unhandled_errors: Vec::new(),
+            messages: None,
         }
     }
 
@@ -2024,7 +2024,7 @@ mod tests {
         for imp in &vat_prog.program.imports {
             for b in &imp.bindings {
                 if let Some(v) = prelude_vals.get(&b.key) {
-                    resolved_imports.insert(b.name.clone(), v.clone());
+                    resolved_imports.insert(b.id.clone(), v.clone());
                 }
             }
         }
@@ -2119,7 +2119,7 @@ mod tests {
             let CoreExpr::Function(ref mut f) = body else {
                 unreachable!();
             };
-            f.name = Some(FlanStringAtom::from("f"));
+            f.id = Some(FlanStringAtom::from("f"));
             // Wrap `(init_fn)()` so `Vm::run_root` actually invokes the init fn.
             let call_init = CoreProgram {
                 project: None,
@@ -2870,7 +2870,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 for imp in &vat_prog.program.imports {
                     for b in &imp.bindings {
                         if let Some(v) = prelude_vals.get(&b.key) {
-                            resolved_imports.insert(b.name.clone(), v.clone());
+                            resolved_imports.insert(b.id.clone(), v.clone());
                         }
                     }
                 }

@@ -219,7 +219,7 @@ export fn optItem(node :: Pickle, span :: Record, optName :: String) :: Record {
     statements: [],
     vars:       [
       #core.flan.ast.VarDef@1 {
-        expr: node, name: optName as Symbol, opt: true, :span
+        expr: node, id: optName as Symbol, opt: true, :span
       }
     ]
   }

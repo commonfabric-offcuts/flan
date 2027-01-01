@@ -395,23 +395,23 @@ export class IgnoredResults {
         // and the helper functions hide breakers of those names.
         let inner = scope;
 
-        if (node.name !== null) {
-          inner = { name: node.name, entry: null, parent: inner };
+        if (node.id !== null) {
+          inner = { name: node.id, entry: null, parent: inner };
         }
 
         inner = { name: 'this', entry: null, parent: inner };
 
         for (const v of node.instanceVars) {
-          inner = { name: v.name, entry: null, parent: inner };
+          inner = { name: v.id, entry: null, parent: inner };
         }
 
         for (const f of [...node.instanceFuncs, ...node.staticFuncs]) {
-          inner = { name: /** @type {string} */ (f.name), entry: null,
+          inner = { name: /** @type {string} */ (f.id), entry: null,
             parent: inner };
         }
 
         for (const v of node.staticVars) {
-          inner = { name: v.name, entry: null, parent: inner };
+          inner = { name: v.id, entry: null, parent: inner };
         }
 
         return IgnoredResults.#visitFunction(node.instanceConstructor,
@@ -563,7 +563,7 @@ export class IgnoredResults {
       return null;
     }
 
-    const entry = IgnoredResults.#lookup(scope, target.name)?.entry ?? null;
+    const entry = IgnoredResults.#lookup(scope, target.id)?.entry ?? null;
 
     if ((entry === null) || !entry.discarded) {
       return null;
@@ -571,7 +571,7 @@ export class IgnoredResults {
       return IgnoredResults.#FOUND;
     }
 
-    const naming = IgnoredResults.#namingOf(target.name);
+    const naming = IgnoredResults.#namingOf(target.id);
 
     results?.push(Object.freeze({
       kind:           'break',
@@ -657,11 +657,11 @@ export class IgnoredResults {
         return varFound;
       }
 
-      inner = { name: v.name, entry: null, parent: inner };
+      inner = { name: v.id, entry: null, parent: inner };
     }
 
     for (const f of funcs) {
-      inner = { name: /** @type {string} */ (f.name), entry: null,
+      inner = { name: /** @type {string} */ (f.id), entry: null,
         parent: inner };
     }
 
@@ -731,13 +731,13 @@ export class IgnoredResults {
     // hide breakers of those names.
     let   inner    = scope;
 
-    if (node.ownName !== null) {
-      inner = { name: node.ownName, entry: null, parent: inner };
+    if (node.ownId !== null) {
+      inner = { name: node.ownId, entry: null, parent: inner };
     }
 
     for (const a of node.args) {
-      if (a.name !== null) {
-        inner = { name: a.name, entry: null, parent: inner };
+      if (a.id !== null) {
+        inner = { name: a.id, entry: null, parent: inner };
       }
     }
 

@@ -19,7 +19,7 @@ describe('imports in a program as `flan` runs one', () => {
     expect(imp).toBeInstanceOf(Import);
     expect(imp.source).toBe('core:base');
     expect(imp.bindings).toStrictEqual(
-      [{ key: 'a', name: 'a' }, { key: 'b', name: 'c' }]);
+      [{ key: 'a', id: 'a' }, { key: 'b', id: 'c' }]);
     expect(imp.span).toStrictEqual({ start: 0, length: 33 });
   });
 
@@ -33,7 +33,7 @@ describe('imports in a program as `flan` runs one', () => {
   test('allows line breaks inside the braces', () => {
     const [imp] = importsOf('import {\n  a,\n  b: c\n} from cap:\n=> [a, c]');
 
-    expect(imp.bindings.map((b) => b.name)).toStrictEqual(['a', 'c']);
+    expect(imp.bindings.map((b) => b.id)).toStrictEqual(['a', 'c']);
   });
 
   test('throws for a trailing comma inside the braces, at the comma', () => {
@@ -225,8 +225,8 @@ describe('namespace imports', () => {
     expect(imp.namespace).toBe('ns');
     expect(imp.source).toBe('core:dataFormats');
     expect(imp.bindings).toStrictEqual([
-      { key: 'json', name: 'ns.json' },
-      { key: 'fval1', name: 'ns.fval1' }
+      { key: 'json', id: 'ns.json' },
+      { key: 'fval1', id: 'ns.fval1' }
     ]);
     expect(imp.span).toStrictEqual({ start: 0, length: 31 });
     expect(program.importedNames).toStrictEqual(['ns.json', 'ns.fval1']);
@@ -238,7 +238,7 @@ describe('namespace imports', () => {
     const body    = /** @type {VarRef} */ (program.body);
 
     expect(body).toBeInstanceOf(VarRef);
-    expect(body.name).toBe('ns.Function');
+    expect(body.id).toBe('ns.Function');
     expect(body.span).toStrictEqual({ start: 26, length: 11 });
   });
 
@@ -246,7 +246,7 @@ describe('namespace imports', () => {
     const program = FlanParser.parseEvalProgram(
       'import ns from core:base; ns."a b"');
 
-    expect(/** @type {VarRef} */ (program.body).name).toBe('ns.a b');
+    expect(/** @type {VarRef} */ (program.body).id).toBe('ns.a b');
   });
 
   test.each`
@@ -259,7 +259,7 @@ describe('namespace imports', () => {
   `('binds fresh names where others have them: `$text`', ({ text, names }) => {
     const program = FlanParser.parseProgram(`import a from core:base\n${text}`);
     const bound   = program.imports.filter((i) => i.namespace === 'a')
-      .flatMap(({ bindings }) => bindings.map(({ name }) => name));
+      .flatMap(({ bindings }) => bindings.map(({ id: name }) => name));
 
     expect(bound).toStrictEqual(names);
   });
@@ -270,7 +270,7 @@ describe('namespace imports', () => {
         + '[#ident("a.b").c, a."b.c"]');
 
     expect(program.imports.map(({ bindings }) => bindings)).toStrictEqual([
-      [{ key: 'b.c', name: 'a.b.c 2' }], [{ key: 'c', name: 'a.b.c' }]
+      [{ key: 'b.c', id: 'a.b.c 2' }], [{ key: 'c', id: 'a.b.c' }]
     ]);
   });
 
@@ -284,7 +284,7 @@ describe('namespace imports', () => {
       'import ns from core:base; fn f(ns) => ns + 1; => [f(1), ns.Function]');
 
     expect(program.imports[0].bindings)
-      .toStrictEqual([{ key: 'Function', name: 'ns.Function' }]);
+      .toStrictEqual([{ key: 'Function', id: 'ns.Function' }]);
   });
 
   test('takes a later declaration to hide it only where that is in scope', () => {
@@ -348,7 +348,7 @@ describe('namespace imports', () => {
 
 describe('a prelude', () => {
   const PRELUDE = Object.freeze([
-    Import.of('cap:', [{ key: 'out', name: 'out' }, { key: 'err', name: 'err' }]),
+    Import.of('cap:', [{ key: 'out', id: 'out' }, { key: 'err', id: 'err' }]),
     Import.namespaceOf('core:dataFormats', 'formats'),
     Import.namespaceOf('core:tty', 'tty')
   ]);
@@ -361,9 +361,9 @@ describe('a prelude', () => {
 
     expect(program.imports.map((i) => [i.source, i.bindings, i.span]))
       .toStrictEqual([
-        ['cap:', [{ key: 'out', name: 'out' }], null],
-        ['core:dataFormats', [{ key: 'json', name: 'formats.json' }], null],
-        ['core:base', [{ key: 'x', name: 'x' }], { start: 0, length: 27 }]
+        ['cap:', [{ key: 'out', id: 'out' }], null],
+        ['core:dataFormats', [{ key: 'json', id: 'formats.json' }], null],
+        ['core:base', [{ key: 'x', id: 'x' }], { start: 0, length: 27 }]
       ]);
   });
 
@@ -394,7 +394,7 @@ describe('a prelude', () => {
       'err.printStr(it)', null, 'it', PRELUDE);
 
     expect(program.imports.map((i) => i.bindings))
-      .toStrictEqual([[{ key: 'err', name: 'err' }]]);
+      .toStrictEqual([[{ key: 'err', id: 'err' }]]);
     expect(() => FlanParser.parseTopLevelProgram('const out = it', null, 'it',
       PRELUDE)).toThrow('Cannot declare `out` twice.');
   });

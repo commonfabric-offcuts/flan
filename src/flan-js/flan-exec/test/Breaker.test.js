@@ -124,7 +124,7 @@ describe('a block with a breaker', () => {
       expect(node.name).toBe('break');
       expect(node.args).toEqual([]);
       expect(node.target).toBeInstanceOf(VarRef);
-      expect(/** @type {VarRef} */ (node.target).name).toBe('break k');
+      expect(/** @type {VarRef} */ (node.target).id).toBe('break k');
     });
 
     test('`break <name> <expr>` passes the expression', () => {
@@ -135,7 +135,7 @@ describe('a block with a breaker', () => {
       expect(node.name).toBe('break');
       expect(/** @type {*} */ (node.args).length).toBe(1);
       expect(/** @type {*} */ (node.args)[0]).toBeInstanceOf(Literal);
-      expect(/** @type {VarRef} */ (node.target).name).toBe('break k');
+      expect(/** @type {VarRef} */ (node.target).id).toBe('break k');
     });
 
     test('a named `break` needs no loop, and works in one', () => {
@@ -155,14 +155,14 @@ describe('a block with a breaker', () => {
         const named = loopBreakOf('while (true) { block k { break k } }')
           .statements[0];
 
-        expect(named.target.name).toBe('break k');
+        expect(named.target.id).toBe('break k');
         expect(named.args).toEqual([]);
 
         const loop = loopBreakOf('while (true) { break k }');
 
-        expect(loop.target.name).toBe('break break');
+        expect(loop.target.id).toBe('break break');
         expect(loop.args[0]).toBeInstanceOf(VarRef);
-        expect(loop.args[0].name).toBe('k');
+        expect(loop.args[0].id).toBe('k');
       });
 
     test('the innermost `block` of a name is the one broken', () => {
@@ -241,7 +241,7 @@ describe('a block with a breaker', () => {
         'breaker k'));
 
       expect(node).toBeInstanceOf(VarRef);
-      expect(node.name).toBe('break k');
+      expect(node.id).toBe('break k');
     });
 
     test('a value follows `break <name>` directly, or none', () => {

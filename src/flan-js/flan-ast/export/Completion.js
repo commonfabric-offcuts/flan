@@ -236,7 +236,7 @@ export class Completion {
           return add(emitted);
         } else if (this.#isEscape(node)) {
           add(node.message);
-          escapes.add(node.target.name);
+          escapes.add(node.target.id);
           return false;
         }
 
@@ -326,8 +326,8 @@ export class Completion {
 
       case 'varRef': {
         if (this.#isBreaker(node)) {
-          escapes.add(node.name);
-          held.add(node.name);
+          escapes.add(node.id);
+          held.add(node.id);
         }
 
         return true;
@@ -459,7 +459,7 @@ export class Completion {
    * @returns {boolean} Whether it is.
    */
   #isBreaker(ref) {
-    if (!ref.name.startsWith(Completion.#BREAKER_PREFIX)) {
+    if (!ref.id.startsWith(Completion.#BREAKER_PREFIX)) {
       return false;
     }
 
@@ -516,7 +516,7 @@ export class Completion {
   static #addBreakerRefs(node, scope, refs) {
     AstWalk.firstOf(node, null, null, null, (n) => {
       if (n.kind === 'varRef') {
-        if (Completion.#isBreakerIn(n.name, scope)) {
+        if (Completion.#isBreakerIn(n.id, scope)) {
           refs.add(n);
         }
 
@@ -566,7 +566,7 @@ export class Completion {
         // Each variable is in scope after its own declaration.
         for (const v of node.vars) {
           add([v.guard, v.expr], inner);
-          declare([v.name]);
+          declare([v.id]);
         }
 
         declare(node.funcs.map(Completion.#nameOf));
@@ -661,11 +661,11 @@ export class Completion {
   /**
    * Gets the name which a node declares.
    *
-   * @param {{ name: ?string }} node The node.
+   * @param {{ id: ?string }} node The node.
    * @returns {?string} The name, or `null` if it declares none.
    */
   static #nameOf(node) {
-    return node.name;
+    return node.id;
   }
 
   /**
@@ -685,13 +685,13 @@ export class Completion {
       }
 
       case 'class': {
-        return [node.name, ...node.instanceVars.map(nameOf),
+        return [node.id, ...node.instanceVars.map(nameOf),
           ...node.instanceFuncs.map(nameOf), ...node.staticVars.map(nameOf),
           ...node.staticFuncs.map(nameOf)];
       }
 
       case 'function': {
-        return [node.ownName, ...node.args.map(nameOf)];
+        return [node.ownId, ...node.args.map(nameOf)];
       }
 
       case 'program': {
@@ -718,7 +718,7 @@ export class Completion {
    */
   static #emittedOf(call) {
     if ((call.target.kind !== 'varRef')
-        || (call.target.name !== FunctionNode.EMIT_NAME)
+        || (call.target.id !== FunctionNode.EMIT_NAME)
         || (call.name !== Call.CALL_METHOD) || (call.args !== null)) {
       return null;
     }

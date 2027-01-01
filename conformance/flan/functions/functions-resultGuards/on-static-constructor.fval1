@@ -1,14 +1,14 @@
 fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Class@1 {
-    name: @C,
-    superclass: #core.flan.ast.VarRef@1 { name: @Object },
+    id: @C,
+    superclass: #core.flan.ast.VarRef@1 { id: @Object },
     instanceConstructor: #core.flan.ast.Function@1 {
       args: [],
       expr: #core.flan.ast.Block@1 { statements: [] }
     },
     staticConstructor: #core.flan.ast.Function@1 {
       args: [],
-      resultGuard: #core.flan.ast.VarRef@1 { name: @Int },
+      resultGuard: #core.flan.ast.VarRef@1 { id: @Int },
       expr: #core.flan.ast.Block@1 { statements: [] }
     }
   }

@@ -136,7 +136,7 @@ impl<'a> Completion<'a> {
     /// Makes the analysis of a program's tree.
     pub(crate) fn of(program: &'a CoreProgram) -> Self {
         let imported = program.imports.iter().flat_map(|i| &i.bindings);
-        Self::new(&program.body, imported.map(|b| &b.name).collect())
+        Self::new(&program.body, imported.map(|b| &b.id).collect())
     }
 
     /// Whether a statement can complete normally.
@@ -199,7 +199,7 @@ impl<'a> Completion<'a> {
                         .method_name()
                         .is_some_and(|n| n.as_ascii() == Some("break")) =>
             {
-                Some(&v.name)
+                Some(&v.id)
             }
             _ => None,
         }
@@ -207,7 +207,7 @@ impl<'a> Completion<'a> {
 
     /// Whether a reference is to a block's breaker.
     fn is_breaker(&self, var_ref: &CoreVarRef) -> bool {
-        var_ref.name.starts_with(BREAKER_PREFIX)
+        var_ref.id.starts_with(BREAKER_PREFIX)
             && self
                 .breaker_refs
                 .get_or_init(|| breaker_refs_of(self.root, &self.imported))
@@ -406,8 +406,8 @@ impl<'a> Completion<'a> {
     fn note_ref(&self, var_ref: &CoreVarRef, found: &mut [Escapes]) {
         if self.is_breaker(var_ref) {
             let inner = found.last_mut().expect("a part being visited");
-            inner.to.insert(var_ref.name.clone());
-            inner.held.insert(var_ref.name.clone());
+            inner.to.insert(var_ref.id.clone());
+            inner.held.insert(var_ref.id.clone());
         }
     }
 }
@@ -535,8 +535,7 @@ fn emitted_of(call: &CoreCall) -> Option<&CoreExpr> {
     let CoreExpr::VarRef(target) = call.target.as_ref() else {
         return None;
     };
-    if target.name.as_ascii() != Some(EMIT_NAME) || call.method_name()?.as_ascii() != Some("op ()")
-    {
+    if target.id.as_ascii() != Some(EMIT_NAME) || call.method_name()?.as_ascii() != Some("op ()") {
         return None;
     }
     // The arguments are an array which is made of the statement's value, by a block which declares a
@@ -613,17 +612,17 @@ fn breaker_refs_of(root: &CoreExpr, imported: &[&FlanStringAtom]) -> HashSet<*co
                 }
             }
             Step::Ref(v) => {
-                if v.name.starts_with(BREAKER_PREFIX) && scopes.get(&v.name) == Some(true) {
+                if v.id.starts_with(BREAKER_PREFIX) && scopes.get(&v.id) == Some(true) {
                     refs.insert(std::ptr::from_ref(v));
                 }
             }
             Step::Function { f, binds_own_name } => {
                 stack.push(Step::PopScope);
                 stack.push(Step::Expr(&f.expr));
-                let names = f.args.iter().filter_map(|a: &CoreArg| a.name.as_ref());
+                let names = f.args.iter().filter_map(|a: &CoreArg| a.id.as_ref());
                 stack.extend(names.map(|name| Step::Bind(name, false)));
                 if binds_own_name {
-                    stack.extend(f.name.iter().map(|name| Step::Bind(name, false)));
+                    stack.extend(f.id.iter().map(|name| Step::Bind(name, false)));
                 }
                 stack.push(Step::PushScope);
                 // The guards are outside of the function's scope.
@@ -643,9 +642,9 @@ fn breaker_refs_of(root: &CoreExpr, imported: &[&FlanStringAtom]) -> HashSet<*co
                 }));
                 let vars = || c.instance_vars.iter().chain(&c.static_vars);
                 stack.extend(vars().filter_map(|v| v.guard.as_ref()).map(Step::Ref));
-                stack.extend(vars().map(|v: &CoreClassVar| Step::Bind(&v.name, false)));
+                stack.extend(vars().map(|v: &CoreClassVar| Step::Bind(&v.id, false)));
                 let funcs = c.instance_funcs.iter().chain(&c.static_funcs);
-                let names = funcs.filter_map(|f| f.name.as_ref()).chain(&c.name);
+                let names = funcs.filter_map(|f| f.id.as_ref()).chain(&c.id);
                 stack.extend(names.map(|name| Step::Bind(name, false)));
                 stack.push(Step::PushScope);
                 stack.push(Step::Expr(&c.superclass));
@@ -664,11 +663,11 @@ fn breaker_refs_of(root: &CoreExpr, imported: &[&FlanStringAtom]) -> HashSet<*co
                         binds_own_name: true,
                     },
                 }));
-                let names = b.funcs.iter().filter_map(CoreBlockDef::name);
+                let names = b.funcs.iter().filter_map(CoreBlockDef::id);
                 stack.extend(names.map(|name| Step::Bind(name, false)));
                 // Each variable is in scope after its own declaration.
                 for v in b.vars.iter().rev() {
-                    stack.push(Step::Bind(&v.name, false));
+                    stack.push(Step::Bind(&v.id, false));
                     stack.push(Step::Expr(&v.expr));
                     stack.extend(v.guard.iter().map(Step::Ref));
                 }
@@ -681,7 +680,7 @@ fn breaker_refs_of(root: &CoreExpr, imported: &[&FlanStringAtom]) -> HashSet<*co
                 if let Some(ref handler) = t.handler {
                     stack.push(Step::PopScope);
                     stack.push(Step::Expr(handler));
-                    let name = t.catch_arg.as_ref().and_then(|a| a.name.as_ref());
+                    let name = t.catch_arg.as_ref().and_then(|a| a.id.as_ref());
                     stack.extend(name.map(|name| Step::Bind(name, false)));
                     stack.push(Step::PushScope);
                 }

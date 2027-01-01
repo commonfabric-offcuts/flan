@@ -231,22 +231,22 @@ $ flan --debug-ast --eval 'unused const C = class {}'
           instanceConstructor: #core.flan.ast.Function@1 {
             args: [
               #core.flan.ast.Arg@1 {
-                kind: @rest,
-                name: @"new args"
+                id: @"new args",
+                kind: @rest
               },
               #core.flan.ast.Arg@1 {
-                kind: @keywordRest,
-                name: @"new keywords"
+                id: @"new keywords",
+                kind: @keywordRest
               }
             ],
             expr: #core.flan.ast.Block@1 {
               statements: [
                 #core.flan.ast.SuperConstruct@1 {
                   args: #core.flan.ast.VarRef@1 {
-                    name: @"new args"
+                    id: @"new args"
                   },
                   keywords: #core.flan.ast.VarRef@1 {
-                    name: @"new keywords"
+                    id: @"new keywords"
                   }
                 }
               ]
@@ -269,10 +269,10 @@ $ flan --debug-ast --eval 'unused const C = class {}'
             resultOpt: true
           },
           superclass: #core.flan.ast.VarRef@1 {
-            name: @Object
+            id: @Object
           }
         },
-        name: @C,
+        id: @C,
         span: {
           length: 18,
           start: 7
@@ -285,8 +285,8 @@ $ flan --debug-ast --eval 'unused const C = class {}'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Object,
-          name: @Object
+          id: @Object,
+          key: @Object
         }
       ],
       source: "core:base"
@@ -307,7 +307,7 @@ anonymous
 $ flan unnamedStatement.fval1
 --
 stderr:
-unnamedStatement.fval1: At `body.funcs[0]`: Expected a `Class` with a `name`; got one without.
+unnamedStatement.fval1: At `body.funcs[0]`: Expected a `Class` with an `id`; got one without.
 --
 exit 1
 

@@ -37,7 +37,7 @@ $ flan --debug-ast - < <(fvi --read-format=flan-code --read-from=sum.flan --writ
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @x,
+              id: @x,
               span: {
                 length: 1,
                 start: 0
@@ -81,7 +81,7 @@ $ flan --debug-ast sum.flan
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @x,
+              id: @x,
               span: {
                 length: 1,
                 start: 0
@@ -242,7 +242,7 @@ exit 1
 $ flan deep.fval1
 --
 stderr:
-deep.fval1: At `body.statements[1].message.args[0].name`: Expected a `symbol`; got a value of class `String`.
+deep.fval1: At `body.statements[1].message.args[0].id`: Expected a `symbol`; got a value of class `String`.
 --
 exit 1
 
@@ -295,7 +295,7 @@ root.fval1: At the root: Expected a `Program`; got a `VarDef`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
+$ flan --eval 'fval1: #core.flan.ast.VarSet@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }'
 --
 stderr:
 (program): At the root: Expected a `Program`; got a `VarSet`.

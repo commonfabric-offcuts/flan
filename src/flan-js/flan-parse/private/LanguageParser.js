@@ -269,7 +269,7 @@ export class LanguageParser extends LanguageValueParser {
    * (see {@link #namespaceRefOf}), in order of first reference.
    *
    * @type {Map<string, { source: string,
-   *   bindings: Array<{ key: string, name: string }> }>}
+   *   bindings: Array<{ key: string, id: string }> }>}
    */
   #namespaces = new Map();
 
@@ -795,7 +795,7 @@ export class LanguageParser extends LanguageValueParser {
 
     for (const node of prelude) {
       if (node.namespace === null) {
-        for (const { name } of node.bindings) {
+        for (const { id: name } of node.bindings) {
           this.#preludeDeclared.push(
             [name, LanguageParser.#IMPORT_DECLARATION]);
         }
@@ -954,9 +954,9 @@ export class LanguageParser extends LanguageValueParser {
     let block = this.blockOf(body, null, span);
 
     if (prelude !== null) {
-      const { name } = prelude;
+      const { id } = prelude;
       const isNested =
-        [...block.vars, ...block.funcs].some((d) => d.name === name);
+        [...block.vars, ...block.funcs].some((d) => d.id === id);
 
       block = isNested
         ? Block.of([block], null, span, null, [prelude])
@@ -1042,7 +1042,7 @@ export class LanguageParser extends LanguageValueParser {
       return null;
     }
 
-    const { name } = /** @type {*} */ (before).target;
+    const { id: name } = /** @type {*} */ (before).target;
 
     switch (name) {
       case Block.breakerNameOf(FunctionNode.RETURN_KEYWORD): {
@@ -1875,7 +1875,7 @@ export class LanguageParser extends LanguageValueParser {
 
     // That the name is not declared already was checked when it was read (see
     // `#checkStatementName()`).
-    const name = /** @type {string} */ (node.name);
+    const name = /** @type {string} */ (node.id);
 
     this.#declared.set(name, (node.kind === 'class')
       ? LanguageParser.#CLASS_DECLARATION
@@ -1908,7 +1908,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const open     = this._prot_expectPunctuation('{');
     const lineMode = this._prot_saveLineMode();
-    /** @type {Array<{ key: string, name: string }>} */
+    /** @type {Array<{ key: string, id: string }>} */
     const bindings = [];
     /** @type {Array<[string, Token]>} */
     const declared = [];
@@ -1923,7 +1923,7 @@ export class LanguageParser extends LanguageValueParser {
           VarRef.variableTextOf(name), nameToken.location);
       }
 
-      bindings.push({ key, name });
+      bindings.push({ key, id: name });
       declared.push([name, nameToken]);
 
       const after = this._prot_next();
@@ -2077,15 +2077,15 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {VarRef} The reference.
    */
   #namespaceRefOf(namespace, key, position) {
-    /** @type {{ bindings: Array<{ key: string, name: string }> }} */
+    /** @type {{ bindings: Array<{ key: string, id: string }> }} */
     const found = /** @type {*} */ (this.#namespaces.get(namespace));
-    let   name  = found.bindings.find((b) => b.key === key)?.name;
+    let   name  = found.bindings.find((b) => b.key === key)?.id;
 
     if (name === undefined) {
       name = LanguageParser.#freshName(`${namespace}.${key}`, {
         has: (n) => this.#takenNames.has(n) || this.#namespaceRefNames.has(n)
       });
-      found.bindings.push({ key, name });
+      found.bindings.push({ key, id: name });
       this.#namespaceRefNames.add(name);
     }
 
@@ -2427,7 +2427,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   #exportedNameOf(statement, exported) {
     if (statement.kind === 'varDef') {
-      const { mutable, name, opt } = /** @type {VarDef} */ (statement);
+      const { id, mutable, opt } = /** @type {VarDef} */ (statement);
 
       if (mutable) {
         throw FlanSyntaxError.exportLet(exported.location);
@@ -2435,9 +2435,9 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.exportOptional(exported.location);
       }
 
-      return name;
+      return id;
     } else if (this.isFunctionStatement(statement)) {
-      return /** @type {string} */ (/** @type {*} */ (statement).name);
+      return /** @type {string} */ (/** @type {*} */ (statement).id);
     }
 
     throw FlanSyntaxError.exportNotDefinition(exported.location);
@@ -2493,7 +2493,7 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.letWithoutValue(
           VarRef.variableTextOf(name),
           VarRef.referenceTextOf(name),
-          (guard === null) ? null : VarRef.referenceTextOf(guard.name),
+          (guard === null) ? null : VarRef.referenceTextOf(guard.id),
           nameToken.location);
       }
 
@@ -2623,7 +2623,7 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.notAssignable(shown, 'import', first.location);
     }
 
-    const name    = target.name;
+    const name    = target.id;
     const kind    = this.#declarationOf(name);
     const depth   = this.#depthOf(name);
     const inClass = this.#classScopes.at(-1);
@@ -4179,9 +4179,9 @@ export class LanguageParser extends LanguageValueParser {
     // and the function's own name, if it has one and binds it, are in scope in
     // the body (and none of them is a variable an assignment may change).
     this.#outerScopes.push(this.#declared);
-    this.#declared = new Map(argDecls.flatMap((a) => ((a.name === null)
+    this.#declared = new Map(argDecls.flatMap((a) => ((a.id === null)
       ? []
-      : [[a.name, LanguageParser.#ARG_DECLARATION]])));
+      : [[a.id, LanguageParser.#ARG_DECLARATION]])));
 
     if (bindsName && (name !== null) && !this.#declared.has(name)) {
       this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
@@ -4265,15 +4265,18 @@ export class LanguageParser extends LanguageValueParser {
         ? argDecls
         : argDecls.map((a, at) => ((argDocs[at] === null)
           ? a
-          : Arg.of(a.name, a.argKind, {
+          : Arg.of(a.id, a.argKind, {
             key: a.key, guard: a.guard, doc: argDocs[at], unused: a.unused,
             span: a.span
           })));
     }
 
-    const node = FunctionNode.of(name, args, expr,
-      this.#spanOf(keyword.position), doc, resultOpt, false, resultGuard,
-      resultDoc);
+    const span = this.#spanOf(keyword.position);
+    const node = (memberName !== null)
+      ? FunctionNode.methodOf(memberName.name, args, expr, span, doc,
+        resultOpt, resultGuard, resultDoc)
+      : FunctionNode.of(name, args, expr, span, doc, resultOpt, false,
+        resultGuard, resultDoc);
 
     this.#bareForms.set(node, keyword);
 
@@ -4439,10 +4442,10 @@ export class LanguageParser extends LanguageValueParser {
     const unusedOf   = () => (memberUnused ? { unused: true } : {});
     const addMemberClass = (/** @type {Class} */ cls,
         /** @type {number} */ position) => {
-      const memberName = /** @type {string} */ (cls.name);
+      const memberName = /** @type {string} */ (cls.id);
 
       vars.push({
-        name: memberName, memberClass: true, ...unusedOf(),
+        id: memberName, memberClass: true, ...unusedOf(),
         span: this.#spanOf(position)
       });
       varFrom ??= position;
@@ -4455,10 +4458,10 @@ export class LanguageParser extends LanguageValueParser {
     // initializers, before the static block.
     const addStaticMemberClass = (/** @type {Class} */ cls,
         /** @type {number} */ position) => {
-      const memberName = /** @type {string} */ (cls.name);
+      const memberName = /** @type {string} */ (cls.id);
 
       staticVars.push({
-        name: memberName, memberClass: true, ...unusedOf(),
+        id: memberName, memberClass: true, ...unusedOf(),
         span: this.#spanOf(position)
       });
       staticFrom ??= position;
@@ -4542,11 +4545,11 @@ export class LanguageParser extends LanguageValueParser {
             vars.push(rest);
 
             if (implicitInit) {
-              implicitInits.add(v.name);
+              implicitInits.add(v.id);
             }
 
             varFrom ??= token.position;
-            varInit.push(VarSet.of(v.name, expr,
+            varInit.push(VarSet.of(v.id, expr,
               this.#spanOf(token.position), v.opt ?? false));
             varSpan = this.#spanOf(varFrom);
           }
@@ -4571,7 +4574,7 @@ export class LanguageParser extends LanguageValueParser {
 
               staticVars.push(rest);
               staticFrom ??= token.position;
-              staticInit.push(VarSet.of(v.name, expr,
+              staticInit.push(VarSet.of(v.id, expr,
                 this.#spanOf(token.position), v.opt ?? false));
               staticSpan = this.#spanOf(staticFrom);
             }
@@ -4659,9 +4662,9 @@ export class LanguageParser extends LanguageValueParser {
 
     if ((implicitInits.size !== 0) && (construct !== null)) {
       const argNames = new Set(construct.args.flatMap((a) =>
-        (a.name === null) ? [] : [a.name]));
+        (a.id === null) ? [] : [a.id]));
       const filtered = varInit.filter((st) =>
-        !(implicitInits.has(st.name) && argNames.has(st.name)));
+        !(implicitInits.has(st.id) && argNames.has(st.id)));
 
       if (filtered.length !== varInit.length) {
         varInit.length = 0;
@@ -4700,7 +4703,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const staticCtor   = LanguageParser.#staticConstructorOf(
       staticBlock, staticBlockSpan, staticInit, staticSpan);
-    const classVarOf   = (/** @type {*} */ v) => ClassVar.of(v.name, v);
+    const classVarOf   = (/** @type {*} */ v) => ClassVar.of(v.id, v);
     const parsed       = Class.of(name, vars.map(classVarOf), instanceCtor,
       methods, funcs, classSpan, isFinal, doc,
       {
@@ -4784,17 +4787,17 @@ export class LanguageParser extends LanguageValueParser {
 
     // An argument can't assign a member class's slot.
     const ivars      = new Map(vars.filter((v) => !v.memberClass)
-      .map((v) => [v.name, v]));
-    const initByName = new Map(varInit.map((st) => [st.name, st]));
+      .map((v) => [v.id, v]));
+    const initByName = new Map(varInit.map((st) => [st.id, st]));
     /** @type {Array<VarSet>} */
     const sets     = [];
     const argDecls = construct.args.map((a) => {
-      if (a.name === null) {
+      if (a.id === null) {
         // A placeholder, which binds nothing.
         return a;
       }
 
-      const v = ivars.get(a.name);
+      const v = ivars.get(a.id);
 
       if (v === undefined) {
         return a;
@@ -4804,34 +4807,34 @@ export class LanguageParser extends LanguageValueParser {
 
       if (opt && !v.opt) {
         const kw      = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
-        const ref     = VarRef.referenceTextOf(a.name);
+        const ref     = VarRef.referenceTextOf(a.id);
         const optForm = (v.guard === undefined)
           ? `?${ref}`
-          : `${ref} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
+          : `${ref} :: ?${VarRef.referenceTextOf(v.guard.id)}`;
 
         this.#noteClassProblem(`Cannot bind instance variable `
-          + `\`${VarRef.variableTextOf(a.name)}\` to an optional argument: declare it `
+          + `\`${VarRef.variableTextOf(a.id)}\` to an optional argument: declare it `
           + `\`${kw} ${optForm}\`.`, a.span ?? construct.span);
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
         this.#unusedProblems.push(FlanSyntaxError.unusedBinding(
           UnusedBindings.messageOf({
-            kind: 'markedUsed', what: 'argument', name: a.name, path: [],
+            kind: 'markedUsed', what: 'argument', name: a.id, path: [],
             span: null
           }),
           this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span))));
-      } else if (v.mutable && initByName.has(a.name)) {
-        const init = /** @type {VarSet} */ (initByName.get(a.name));
+      } else if (v.mutable && initByName.has(a.id)) {
+        const init = /** @type {VarSet} */ (initByName.get(a.id));
 
         this.#noteClassProblem(
-          `Cannot assign instance variable \`${VarRef.variableTextOf(a.name)}\` twice.`,
+          `Cannot assign instance variable \`${VarRef.variableTextOf(a.id)}\` twice.`,
           init.span ?? construct.span);
       }
 
       const renamed = LanguageParser.#freshName(
-        `${LanguageParser.#ARG_PREFIX}${a.name}`, this.#identNames);
+        `${LanguageParser.#ARG_PREFIX}${a.id}`, this.#identNames);
 
-      sets.push(VarSet.of(a.name, VarRef.of(renamed, null), null, opt));
+      sets.push(VarSet.of(a.id, VarRef.of(renamed, null), null, opt));
 
       return Arg.of(renamed, a.argKind,
         { key: a.key, guard: a.guard, doc: a.doc, span: a.span });
@@ -5172,23 +5175,23 @@ export class LanguageParser extends LanguageValueParser {
    *   classes' slots, all of them.
    */
   #checkInitializerNames(inits, construct, vars) {
-    const initNames = new Set(inits.map((v) => v.name));
+    const initNames = new Set(inits.map((v) => v.id));
     const ivarNames = new Set(vars.filter((v) => !v.memberClass)
-      .map((v) => v.name));
+      .map((v) => v.id));
     // `ClassChecks` finds the error of an argument named like an instance
     // variable with an initializer (an assignment of it twice).
     const argDecls  = new Set(construct.args
-      .flatMap((a) => (((a.name === null) || initNames.has(a.name))
+      .flatMap((a) => (((a.id === null) || initNames.has(a.id))
         ? []
-        : [a.name])));
+        : [a.id])));
 
     if (argDecls.size === 0) {
       return;
     }
 
     for (const v of vars) {
-      if ((v.guard !== undefined) && argDecls.has(v.guard.name)) {
-        const name  = v.guard.name;
+      if ((v.guard !== undefined) && argDecls.has(v.guard.id)) {
+        const name  = v.guard.id;
         const shown = VarRef.variableTextOf(name);
 
         this.#noteClassProblem(
@@ -5210,14 +5213,14 @@ export class LanguageParser extends LanguageValueParser {
       };
 
       for (const ref of FreeVariables.occurrencesOf(expr)) {
-        const name = ref.name;
+        const name = ref.id;
 
         if (!argDecls.has(name)) {
           continue;
         } else if (!ivarNames.has(name)) {
           fail(ref, `Cannot use \`${VarRef.variableTextOf(name)}\` in `
             + (isMember
-              ? `member class \`${VarRef.variableTextOf(init.name)}\``
+              ? `member class \`${VarRef.variableTextOf(init.id)}\``
               : 'an instance variable\'s initializer')
             + ': the constructor declares an argument of that name.');
         } else if (!isMember) {
@@ -5230,8 +5233,8 @@ export class LanguageParser extends LanguageValueParser {
         // What runs as the member class is made, in which its own static
         // members' names (for static parts) and its own name are its own.
         const own = new Set([
-          ...expr.staticVars.map((/** @type {*} */ v) => v.name),
-          ...expr.staticFuncs.map((/** @type {*} */ f) => f.name)
+          ...expr.staticVars.map((/** @type {*} */ v) => v.id),
+          ...expr.staticFuncs.map((/** @type {*} */ f) => f.id)
         ]);
         const fnGuardRefsOf = (/** @type {ReadonlyArray<*>} */ fns) =>
           fns.flatMap((f) => [
@@ -5242,10 +5245,10 @@ export class LanguageParser extends LanguageValueParser {
 
         for (const ref of fnGuardRefsOf([expr.instanceConstructor,
           ...expr.instanceMethods, ...expr.instanceFuncs])) {
-          if (argDecls.has(ref.name) && ivarNames.has(ref.name)
-              && (ref.name !== expr.name)) {
-            fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.name)}\` as `
-              + `member class \`${VarRef.variableTextOf(init.name)}\` is made: only the `
+          if (argDecls.has(ref.id) && ivarNames.has(ref.id)
+              && (ref.id !== expr.id)) {
+            fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.id)}\` as `
+              + `member class \`${VarRef.variableTextOf(init.id)}\` is made: only the `
               + 'constructor assigns it.');
           }
         }
@@ -5259,10 +5262,10 @@ export class LanguageParser extends LanguageValueParser {
         for (const part of [expr.superclass, expr.staticConstructor,
           ...staticGuardRefs]) {
           for (const ref of FreeVariables.occurrencesOf(part)) {
-            if (argDecls.has(ref.name) && ivarNames.has(ref.name)
-                && !own.has(ref.name) && (ref.name !== expr.name)) {
-              fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.name)}\``
-                + ` as member class \`${VarRef.variableTextOf(init.name)}\` is made: only the `
+            if (argDecls.has(ref.id) && ivarNames.has(ref.id)
+                && !own.has(ref.id) && (ref.id !== expr.id)) {
+              fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.id)}\``
+                + ` as member class \`${VarRef.variableTextOf(init.id)}\` is made: only the `
                 + 'constructor assigns it.');
             }
           }
@@ -5281,7 +5284,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} doc The text of its doc comment, or `null`.
    * @param {boolean} isStaticVar Whether it is a static variable.
    * @param {string} word The word which declares it, `const` or `let`.
-   * @returns {{ name: string, opt?: boolean, mutable?: boolean,
+   * @returns {{ id: string, opt?: boolean, mutable?: boolean,
    *   doc?: string, expr?: FlanExpression, implicitInit?: boolean }} The
    *   variable, as the fields of its `ClassVar` (but its span), with its
    *   initializer, if it has one.
@@ -5308,7 +5311,7 @@ export class LanguageParser extends LanguageValueParser {
     const { guard, opt } = this.#parseDeclGuard(nameMark);
 
     /** @type {*} */
-    const result = { name };
+    const result = { id: name };
 
     if (opt) {
       result.opt = true;
@@ -5406,7 +5409,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const func = this.#parseFunctionRest(keyword, true, '}', false, isHelper,
       memberName, docToken);
-    const name = func.name;
+    const name = func.id;
 
     if (isHelper) {
       this.#declared.set(/** @type {string} */ (name),
@@ -5438,7 +5441,7 @@ export class LanguageParser extends LanguageValueParser {
     // Its superclass expression is the outer class's code (the constructor's,
     // or the static code's, for a static member class).
     const node = this.#parseClassRest(keyword, doc);
-    const name = node.name;
+    const name = node.id;
 
     if (name === null) {
       throw FlanSyntaxError.classRule(
@@ -6263,7 +6266,7 @@ export class LanguageParser extends LanguageValueParser {
       if (catchArg === null) {
         handler = this._impl_parseBlockRest(open);
       } else {
-        const catchName = /** @type {string} */ (catchArg.name);
+        const catchName = /** @type {string} */ (catchArg.id);
 
         // The catch name is in scope in the handler (and is not a variable
         // which an assignment may change).

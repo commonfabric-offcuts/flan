@@ -32,7 +32,7 @@ export fn checkOwnUses(program :: Pickle) :: void {
     const pending = item[@state]
 
     if ((tag == @core.flan.ast.VarRef@1) || (tag == @core.flan.ast.VarSet@1)) {
-      const name = payload[@name]
+      const name = payload[@id]
 
       if (pending[name]? && !item[@scope][name]?) {
         const shown = shownVariable(name.string)
@@ -52,7 +52,7 @@ export fn checkOwnUses(program :: Pickle) :: void {
 
       payload[@vars].forEach(fn (-, var) {
         const own  = var.payload
-        const name = own[@name]
+        const name = own[@id]
         const hers = pending.filter(fn (key, -) => !scope[key]?)
 
         items.addAll(itemsOf(
@@ -162,7 +162,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
   // Makes the binding of a node which declares something.
   fn bindingOf(node :: Pickle, what :: String, ?start) :: Binding => (
     new Binding(
-      node.payload[@name], what, node.payload[@unused] ?? false,
+      node.payload[@id], what, node.payload[@unused] ?? false,
       ?startOf(node, ?start)))
 
   // Binds what some nodes declare, each of the kind which `whatOf` gives for
@@ -178,8 +178,8 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const items = nodes.map(fn (-, node) {
       const binding = bindingOf(node, whatOf(node), ?start)
 
-      inner = { ...inner, (node.payload[@name]): binding }
-      return { :binding, name: node.payload[@name] }
+      inner = { ...inner, (node.payload[@id]): binding }
+      return { :binding, name: node.payload[@id] }
     })
 
     return { :items, scope: inner }
@@ -208,7 +208,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       const own   = var.payload
       const bound = bindAll([var], scope, fn (-) => "variable", ?start)
 
-      if (isTop && exported[own[@name]]?) {
+      if (isTop && exported[own[@id]]?) {
         bound[@items][0][@binding].use()
       }
 
@@ -226,7 +226,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
 
     if (isTop) {
       funcs.forEach(fn (i, node) {
-        const name = node.payload[@name]
+        const name = node.payload[@id]
 
         if (exported[name]? || ((name == @main)
             && (node.tag == @core.flan.ast.Function@1))) {
@@ -268,7 +268,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const bound   = (isTop
       ? { items: [], scope: withNames(scope, args) }
       : bindAll(
-        args.filter(fn (-, arg) => arg.payload[@name]?), scope,
+        args.filter(fn (-, arg) => arg.payload[@id]?), scope,
         fn (-) => "argument", ?shared[@start]))
 
     return [
@@ -285,7 +285,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const payload  = item[@node].payload
     const shared   = sharedOf(item)
     const scope    = item[@scope]
-    const ?ownName = payload[@name]
+    const ?ownName = payload[@id]
 
     fn varWord(node :: Pickle) :: String => (
       node.payload[@memberClass]? ? "member class" : "instance variable")
@@ -329,7 +329,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       isMember: true,
       :node,
       scope: own[@scope],
-      state: { ...code[@state], within: own[@scope][node.payload[@name]] }
+      state: { ...code[@state], within: own[@scope][node.payload[@id]] }
     })
 
     return [
@@ -354,7 +354,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
   // Notes the use of a static member by way of its class, which is the nearest
   // class of the name. A use in the member's own code does not count.
   fn useStatic(node :: Pickle, ?classes) :: void {
-    const target = node.payload[@target].payload[@name]
+    const target = node.payload[@target].payload[@id]
     let ?here    = classes
 
     while (here? && (target != CLASS_NAME)
@@ -385,7 +385,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       : void)
     const isTop   = ((body.tag == @core.flan.ast.Block@1)
       || (first?
-        && ((first.payload[@name] ?? @"") == (EMIT_NAME as Symbol))))
+        && ((first.payload[@id] ?? @"") == (EMIT_NAME as Symbol))))
     let scope     = { intrinsics: true };
 
     (payload[@imports] ?? []).forEach(fn (-, node) {
@@ -407,7 +407,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       }
 
       names.forEach(fn (i, both) {
-        const name    = both[@name]
+        const name    = both[@id]
         const binding = new Binding(
           name, "import", false, ?start, index: i)
 
@@ -433,7 +433,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const payload = node.payload
 
     if (tag == @core.flan.ast.VarRef@1) {
-      const ?found = item[@scope][payload[@name]]
+      const ?found = item[@scope][payload[@id]]
 
       if (found? && (found instanceof Binding)) {
         found.use()
@@ -452,7 +452,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       const scope  = item[@scope]
       const shared = sharedOf(item)
       const bound  = bindAll(
-        [?payload[@catchArg]].filter(fn (-, arg) => arg.payload[@name]?),
+        [?payload[@catchArg]].filter(fn (-, arg) => arg.payload[@id]?),
         scope,
         fn (-) => "variable",
         ?shared[@start])
@@ -467,7 +467,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       useStatic(node, ?item[@state])
     } else if ((tag == @core.flan.ast.VarSet@1)
         && (payload[@expr].tag == @core.flan.ast.Class@1)) {
-      const ?bound = item[@scope][payload[@name]]
+      const ?bound = item[@scope][payload[@id]]
 
       if (bound? && (bound instanceof Binding)
           && (bound.what == STATIC_MEMBER_CLASS)) {

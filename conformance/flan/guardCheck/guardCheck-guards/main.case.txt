@@ -308,12 +308,12 @@ exit 1
 $ flan --eval '=> dataFormats.flanCode.parse("=> String :: Object").payload[@imports][0].payload[@bindings]'
 [
   {
-    key: @Object,
-    name: @Object
+    id: @Object,
+    key: @Object
   },
   {
-    key: @String,
-    name: @String
+    id: @String,
+    key: @String
   }
 ]
 --

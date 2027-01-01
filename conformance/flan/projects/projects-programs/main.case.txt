@@ -45,7 +45,7 @@ $ flan --debug-ast project.flan
           start: 93
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @stdout,
+          id: @stdout,
           span: {
             length: 6,
             start: 93
@@ -95,7 +95,7 @@ $ flan --debug-ast project.fval1
           start: 93
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @stdout,
+          id: @stdout,
           span: {
             length: 6,
             start: 93

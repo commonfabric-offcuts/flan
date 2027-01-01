@@ -203,7 +203,7 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
               start: 17
             },
             target: #core.flan.ast.VarRef@1 {
-              name: @"break return",
+              id: @"break return",
               span: {
                 length: 6,
                 start: 17

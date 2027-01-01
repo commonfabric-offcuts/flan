@@ -39,7 +39,7 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
 
   // Stops at a reference to what a loop binds, if none around it does.
   fn check(ref :: Pickle, args :: Array, item :: Record) :: void {
-    const name   = ref.payload[@name]
+    const name   = ref.payload[@id]
     const scope  = item[@scope]
     const ?bound = scope[name]
 
@@ -61,7 +61,7 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
     const ?value = args[0]
     const ?label = (((name == LOOP_BREAK) && (args.length == 1)
         && (value.tag == @core.flan.ast.VarRef@1))
-      ? value.payload[@name].string
+      ? value.payload[@id].string
       : void)
     const hint   = ((label? && isBreaker(scope, `break ${label}` as Symbol))
       ? ```
@@ -170,11 +170,11 @@ export fn checkResults(program :: Pickle) :: void {
     if (!name? || (name != @break)
         || (isPlain && (message.payload[@args].length == 0))
         || (target.tag != @core.flan.ast.VarRef@1)
-        || ((item[@scope][target.payload[@name]] ?? true) :!=: @unused)) {
+        || ((item[@scope][target.payload[@id]] ?? true) :!=: @unused)) {
       return
     }
 
-    const own   = constructOf(target.payload[@name])
+    const own   = constructOf(target.payload[@id])
     const shown = own[@name] ?? ""
 
     stop(
@@ -256,9 +256,10 @@ export fn checkResults(program :: Pickle) :: void {
     } else if (tag == @core.flan.ast.Call@1) {
       checkBreak(item)
     } else if (tag == @core.flan.ast.Function@1) {
-      // A constructor or a static one, the only member with no name, gives no
-      // value.
-      const isBody = !(item[@isMember] ?? false) || payload[@name]?
+      // A constructor or a static one, the only member with neither an id nor a
+      // name, gives no value.
+      const isBody = (!(item[@isMember] ?? false) || payload[@id]?
+        || payload[@name]?)
 
       return partsOf(item).map(fn (-, part) => { ...part, :isBody })
     } else if (tag == @core.flan.ast.If@1) {

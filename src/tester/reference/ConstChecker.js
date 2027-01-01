@@ -58,7 +58,7 @@ export class ConstChecker {
    */
   problems() {
     const { FabricFunction, FabricRecord } = this.#library;
-    const { name, guard, expr, doc } = this.#node;
+    const { id: name, guard, expr, doc } = this.#node;
     const value = this.#value;
 
     if (value instanceof FabricFunction) {
@@ -75,14 +75,14 @@ export class ConstChecker {
       this.#problems.push(`The constant \`${name}\` in a skeleton must have a `
         + 'guard');
     } else {
-      const accepts = this.#guardValues.acceptsElseNull(guard.name, value);
+      const accepts = this.#guardValues.acceptsElseNull(guard.id, value);
 
       if (accepts === null) {
-        this.#problems.push(`The guard \`${guard.name}\` of \`${name}\` must `
+        this.#problems.push(`The guard \`${guard.id}\` of \`${name}\` must `
           + 'be one which can be asked about the built-in member, and not one '
           + 'which just describes a type');
       } else if (!accepts) {
-        this.#problems.push(`The guard \`${guard.name}\` of \`${name}\` must `
+        this.#problems.push(`The guard \`${guard.id}\` of \`${name}\` must `
           + 'accept the built-in member, which is of class '
           + `\`${value.className}\``);
       }

@@ -113,7 +113,7 @@ export class ClassRefs {
       && (expr.funcs.length === 0)
       && (isStatic || (expr.result !== null))
       && expr.statements.every((/** @type {*} */ st) =>
-        (st.kind === 'varSet') && memberNames.has(st.name));
+        (st.kind === 'varSet') && memberNames.has(st.id));
   }
 
   /**
@@ -209,10 +209,10 @@ export class ClassRefs {
     const members = new Set([Class.THIS_NAME, ...[
       ...node.instanceVars, ...node.instanceFuncs,
       ...node.staticVars, ...node.staticFuncs
-    ].map((m) => m.name)]);
+    ].map((m) => m.id)]);
 
     return (target, shadow) => {
-      const name = target.name;
+      const name = target.id;
 
       if ((target.kind !== 'varRef') || members.has(name)
           || shadow.has(name)) {
@@ -221,7 +221,7 @@ export class ClassRefs {
         return { viaKeyword: true };
       }
 
-      return (name === node.name) ? { viaKeyword: false } : null;
+      return (name === node.id) ? { viaKeyword: false } : null;
     };
   }
 
@@ -238,9 +238,9 @@ export class ClassRefs {
    *   resolver.
    */
   static resolverOf(node) {
-    const cvars       = new Set(node.staticVars.map((v) => v.name));
+    const cvars       = new Set(node.staticVars.map((v) => v.id));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
-      /** @type {string} */ (f.name)));
+      /** @type {string} */ (f.id)));
     const staticMeths = new Set(node.staticMethods.map((m) =>
       /** @type {string} */ (m.name)));
     const classMeths  = ClassRefs.classMethodNames();

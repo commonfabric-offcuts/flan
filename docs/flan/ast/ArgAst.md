@@ -3,7 +3,7 @@ Flan AST types: `ArgAst`
 
 ```ts
 type ArgAst = #core.flan.ast.Arg@1 {
-  name :: ?Symbol,
+  id :: ?Symbol,
   kind :: @required | @opt | @rest | @keyword | @optKeyword | @keywordRest,
   key :: ?Symbol, doc :: ?String, unused :: ?true, guard :: ?VarRefAst
 }
@@ -15,7 +15,7 @@ type ArgAst = #core.flan.ast.Arg@1 {
 which is a `required` one. What a call binds it to, by its `kind`, is on
 the `Function`'s page.
 
-* `name`: the name the argument binds. Absent for a
+* `id`: the name the argument binds. Absent for a
   [placeholder](../functions.md#placeholder-arguments), `-`, which binds
   nothing: a `Function`'s argument of any kind, with no `doc` and no
   `unused` (it may still have a `guard`). A `Try`'s `catchArg` always has
@@ -23,7 +23,7 @@ the `Function`'s page.
 * `kind`: the argument's kind. An `@opt` or an `@optKeyword` is one written with
   a `?`, before its name or before its `guard` (see [guards which allow
   `void`](../guards.md#guards-which-allow-void)). A shorthand, `:k` or `:?k`, is
-  a `@keyword` or `@optKeyword` whose `name` and `key` are the same.
+  a `@keyword` or `@optKeyword` whose `id` and `key` are the same.
 * `key`: for `@keyword` and `@optKeyword` only, the keyword.
 * `doc`: the text of the argument's entry in its function's
   [`* args:`](../doc-comments.md#arguments-and-result). Never on a `Try`'s

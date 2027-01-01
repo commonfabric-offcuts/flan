@@ -128,7 +128,7 @@ $ flan --debug-ast --eval '1 as Float'
           value: 1
         },
         #core.flan.ast.VarRef@1 {
-          name: @Float,
+          id: @Float,
           span: {
             length: 5,
             start: 5
@@ -147,8 +147,8 @@ $ flan --debug-ast --eval '1 as Float'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Float,
-          name: @Float
+          id: @Float,
+          key: @Float
         }
       ],
       source: "core:base"
@@ -208,7 +208,7 @@ $ flan --debug-ast=docs documented.flan
               value: 1
             },
             #core.flan.ast.VarRef@1 {
-              name: @Float,
+              id: @Float,
               span: {
                 length: 5,
                 start: 76
@@ -232,8 +232,8 @@ $ flan --debug-ast=docs documented.flan
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Float,
-          name: @Float
+          id: @Float,
+          key: @Float
         }
       ],
       source: "core:base"

@@ -106,11 +106,11 @@ export class AstWalk {
             return got;
           }
 
-          inner?.add(v.name);
+          inner?.add(v.id);
         }
 
         for (const f of node.funcs) {
-          inner?.add(/** @type {string} */ (f.name));
+          inner?.add(/** @type {string} */ (f.id));
         }
 
         return walkAll(node.funcs, 'funcs', inner)
@@ -163,11 +163,11 @@ export class AstWalk {
         // The class's own name, if it has one, is bound in its code too (as a
         // function's is in its expression): a class expression's only there.
         const inner = plus(() => [Class.THIS_NAME, Class.CLASS_NAME,
-          ...((node.name === null) ? [] : [node.name]),
-          ...node.instanceVars.map((/** @type {*} */ v) => v.name),
-          ...node.instanceFuncs.map((/** @type {*} */ f) => f.name),
-          ...node.staticVars.map((/** @type {*} */ v) => v.name),
-          ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
+          ...((node.id === null) ? [] : [node.id]),
+          ...node.instanceVars.map((/** @type {*} */ v) => v.id),
+          ...node.instanceFuncs.map((/** @type {*} */ f) => f.id),
+          ...node.staticVars.map((/** @type {*} */ v) => v.id),
+          ...node.staticFuncs.map((/** @type {*} */ f) => f.id)]);
 
         isInCode = true;
 
@@ -235,10 +235,10 @@ export class AstWalk {
 
         if (shadow !== null) {
           const names = node.args.flatMap((/** @type {*} */ a) =>
-            (a.name === null) ? [] : [a.name]);
+            (a.id === null) ? [] : [a.id]);
 
-          if (node.ownName !== null) {
-            names.push(node.ownName);
+          if (node.ownId !== null) {
+            names.push(node.ownId);
           }
 
           inner = new NameScope(shadow, names, null, true);

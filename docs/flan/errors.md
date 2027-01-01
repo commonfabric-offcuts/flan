@@ -855,10 +855,12 @@ keyword:
   of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
-* ``Expected a `Function` with a `name`; got one without.`` -- one of a
-  block's `funcs` with no `name`.
-* ``Expected a `Class` with a `name`; got one without.`` -- likewise, a
-  `Class` among a block's `funcs` (a class statement) with no `name`.
+* ``Expected a `Function` with an `id`; got one without.`` -- one of a block's
+  `funcs`, or of a class's helper functions, with no `id`.
+* ``Expected a `Function` with a `name`; got one without.`` -- one of a class's
+  methods with no `name`.
+* ``Expected a `Class` with an `id`; got one without.`` -- likewise, a `Class`
+  among a block's `funcs` (a class statement) with no `id`.
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent,
@@ -875,7 +877,7 @@ keyword:
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
   `source` (or, for a `string` which is not a source, ``an import source,
   `<scheme>:<path>`; got `<string>`.``), and a non-empty array of binding
-  records `{ key, name }` for its `bindings` (which a namespace import, one with
+  records `{ key, id }` for its `bindings` (which a namespace import, one with
   a `symbol` `namespace`, may leave out); a span record, a `string` for its
   `path`, and a non-negative `int` for its `start` and `length`.
 * `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
@@ -883,7 +885,7 @@ keyword:
   field.
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
-  name, two of an `Import`'s `bindings` with one `name`, or two of a
+  name, two of an `Import`'s `bindings` with one `id`, or two of a
   function's arguments; located at the second. Names which the nodes of an array
   declare are compared once all of those nodes are read, so what is wrong with
   any one of them comes first.
@@ -928,7 +930,7 @@ keyword:
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
 * ``Cannot use `<name>` in its own declaration.`` -- a `VarRef` or a
-  `VarSet` of a `VarDef`'s `name` in its `guard` or `expr`, which no binding
+  `VarSet` of a `VarDef`'s `id` in its `guard` or `expr`, which no binding
   inside the `expr` hides, as the syntax error for the same declaration's text
   (see [declarations](./declarations.md#errors)); located at the `VarRef` or
   `VarSet`.

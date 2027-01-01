@@ -16,7 +16,7 @@ import { VarSet } from '#x/VarSet';
 const ref   = (/** @type {string} */ name) => VarRef.of(name);
 const one   = () => Literal.of(new FabricInt(1n));
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
-  FunctionNode.of(name, [], body);
+  FunctionNode.methodOf(name, [], body);
 
 /**
  * Makes a class with one static variable, `v`, and the given methods.

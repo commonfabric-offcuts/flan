@@ -12,7 +12,7 @@ fval1: #core.flan.ast.Program@1 {
                   value: #.break(5)
                 },
                 target: #core.flan.ast.VarRef@1 {
-                  name: @"break return"
+                  id: @"break return"
                 }
               }
             ]
@@ -20,7 +20,7 @@ fval1: #core.flan.ast.Program@1 {
           resultOpt: true,
           statements: []
         },
-        name: @f,
+        id: @f,
         resultGuard: #core.flan.ast.VoidGuard@1 {},
         resultOpt: true
       }
@@ -32,7 +32,7 @@ fval1: #core.flan.ast.Program@1 {
           name: @"op ()"
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @f
+          id: @f
         }
       }
     ]

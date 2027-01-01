@@ -43,7 +43,7 @@ $ flan madeNames.flan
 
 $ flan prelude.flan
 [true,true]
-[#core.flan.ast.Import@1{bindings:[{key:@Int,name:@"a.Int 2"}],namespace:@a,source:"core:base",span:{length:23,path:"(prelude)",start:0}}]
+[#core.flan.ast.Import@1{bindings:[{id:@"a.Int 2",key:@Int}],namespace:@a,source:"core:base",span:{length:23,path:"(prelude)",start:0}}]
 --
 
 #
@@ -85,21 +85,21 @@ $ flan --debug-ast ast.flan
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @"a.Int 2",
+              id: @"a.Int 2",
               span: {
                 length: 5,
                 start: 51
               }
             },
             #core.flan.ast.VarRef@1 {
-              name: @a.String,
+              id: @a.String,
               span: {
                 length: 8,
                 start: 58
               }
             },
             #core.flan.ast.VarRef@1 {
-              name: @a.Int,
+              id: @a.Int,
               span: {
                 length: 15,
                 start: 68
@@ -124,7 +124,7 @@ $ flan --debug-ast ast.flan
           },
           value: 1
         },
-        name: @a.Int,
+        id: @a.Int,
         span: {
           length: 25,
           start: 24
@@ -136,12 +136,12 @@ $ flan --debug-ast ast.flan
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @"a.Int 2"
+          id: @"a.Int 2",
+          key: @Int
         },
         {
-          key: @String,
-          name: @a.String
+          id: @a.String,
+          key: @String
         }
       ],
       namespace: @a,

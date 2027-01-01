@@ -79,14 +79,14 @@ $ flan --debug-ast --eval 'x as Int'
     message: #core.flan.ast.Message@1 {
       args: [
         #core.flan.ast.VarRef@1 {
-          name: @x,
+          id: @x,
           span: {
             length: 1,
             start: 0
           }
         },
         #core.flan.ast.VarRef@1 {
-          name: @Int,
+          id: @Int,
           span: {
             length: 3,
             start: 5
@@ -105,8 +105,8 @@ $ flan --debug-ast --eval 'x as Int'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         }
       ],
       source: "core:base"

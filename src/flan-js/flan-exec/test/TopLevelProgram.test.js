@@ -178,10 +178,10 @@ describe('a top-level program', () => {
     expect(parsed.imports).toStrictEqual([]);
     expect(program).toBeInstanceOf(FunctionNode);
     expect(program.name).toBeNull();
-    expect(emit.name).toBe(FunctionNode.EMIT_NAME);
+    expect(emit.id).toBe(FunctionNode.EMIT_NAME);
     expect(emit.argKind).toBe('required');
     expect(FunctionNode.EMIT_NAME).toBe('emit result');
-    expect(program.args[1].name).toBe('it');
+    expect(program.args[1].id).toBe('it');
     expect(program.args[1].argKind).toBe('required');
     expect(noItem.args).toHaveLength(1);
 
@@ -192,7 +192,7 @@ describe('a top-level program', () => {
 
     expect(statement).toBeInstanceOf(Call);
     expect(statement.staticMessage).toBeNull();
-    expect(statement.target.name).toBe(FunctionNode.EMIT_NAME);
+    expect(statement.target.id).toBe(FunctionNode.EMIT_NAME);
     expect(statement.name).toBe('op ()');
   });
 
@@ -243,10 +243,10 @@ describe('a top-level program', () => {
 
     // The second declaration begins a nested block, the last statement,
     // since the text states no result.
-    expect(body.vars.map((v) => v.name)).toStrictEqual(['a']);
+    expect(body.vars.map((v) => v.id)).toStrictEqual(['a']);
     expect(body.statements).toHaveLength(2);
     expect(body.result).toBeNull();
-    expect(body.statements[1].vars.map((v) => v.name)).toStrictEqual(['b']);
+    expect(body.statements[1].vars.map((v) => v.id)).toStrictEqual(['b']);
     expect(body.statements[1].statements).toHaveLength(1);
 
     const first = /** @type {VarDef} */ (body.vars[0]);
@@ -469,8 +469,8 @@ describe('VarDef', () => {
     const one = FlanParser.parseExpression('1');
     const bad = (/** @type {*} */ thing) => thing;
 
-    expect(new VarDef('1a', one).name).toBe('1a');
-    expect(new VarDef('', one).name).toBe('');
+    expect(new VarDef('1a', one).id).toBe('1a');
+    expect(new VarDef('', one).id).toBe('');
     expect(() => new VarDef(bad(1), one))
       .toThrow(FlanArgError);
     expect(() => new VarDef('a', one, bad('p:0')))
@@ -480,7 +480,7 @@ describe('VarDef', () => {
 
     const declaration = new VarDef('a_1', one);
 
-    expect(declaration.name).toBe('a_1');
+    expect(declaration.id).toBe('a_1');
     expect(declaration.span).toBe(null);
     expect(declaration.expr).toBe(one);
     expect(Object.isFrozen(declaration)).toBe(true);

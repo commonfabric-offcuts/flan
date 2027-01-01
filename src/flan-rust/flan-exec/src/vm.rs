@@ -4472,7 +4472,7 @@ impl<'a> Vm<'a> {
                         .map_err(|e| Stop::Host(Box::new(e)))?;
                 };
                 let value = value.expect("it was checked that it's there");
-                result.insert(binding.name.clone(), value);
+                result.insert(binding.id.clone(), value);
             }
         }
         Ok(result)

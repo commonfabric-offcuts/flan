@@ -5,7 +5,7 @@ fval1: #core.flan.ast.Program@1 {
         args: [
           #core.flan.ast.Arg@1 {
             kind: @required,
-            name: @c
+            id: @c
           }
         ],
         expr: #core.flan.ast.Block@1 {
@@ -14,7 +14,7 @@ fval1: #core.flan.ast.Program@1 {
             statements: [
               #core.flan.ast.If@1 {
                 test: #core.flan.ast.VarRef@1 {
-                  name: @c
+                  id: @c
                 },
                 then: #core.flan.ast.Block@1 {
                   statements: [
@@ -23,7 +23,7 @@ fval1: #core.flan.ast.Program@1 {
                         value: #.break()
                       },
                       target: #core.flan.ast.VarRef@1 {
-                        name: @"break return"
+                        id: @"break return"
                       }
                     }
                   ]
@@ -41,7 +41,7 @@ fval1: #core.flan.ast.Program@1 {
                   name: @printStr
                 },
                 target: #core.flan.ast.VarRef@1 {
-                  name: @stdout
+                  id: @stdout
                 }
               }
             ]
@@ -49,7 +49,7 @@ fval1: #core.flan.ast.Program@1 {
           resultOpt: true,
           statements: []
         },
-        name: @f,
+        id: @f,
         resultGuard: #core.flan.ast.VoidGuard@1 {},
         resultOpt: true
       }
@@ -65,7 +65,7 @@ fval1: #core.flan.ast.Program@1 {
           name: @"op ()"
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @f
+          id: @f
         }
       },
       #core.flan.ast.Call@1 {
@@ -78,7 +78,7 @@ fval1: #core.flan.ast.Program@1 {
           name: @"op ()"
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @f
+          id: @f
         }
       }
     ]

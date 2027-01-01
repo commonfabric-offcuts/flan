@@ -409,27 +409,28 @@ export class FlanAstErrors {
   }
 
   /**
-   * A `Function` without a `name` among a `Block`'s `funcs`, where each
-   * must have one.
+   * A `Function` without an `id` where each must have one, as among a `Block`'s
+   * `funcs`; or without a `name`, as each of a class's methods has.
    *
    * @param {string} path Where.
+   * @param {string} what What it is without: ``an `id` `` or ``a `name` ``.
    * @returns {FlanAstError} The error.
    */
-  static unnamedFunction(path) {
+  static functionWithout(path, what) {
     return FlanAstErrors.#error(path,
-      'Expected a `Function` with a `name`; got one without.');
+      `Expected a \`Function\` with ${what}; got one without.`);
   }
 
   /**
-   * A class with no `name` among a block's `funcs`, where each is a class
+   * A class with no `id` among a block's `funcs`, where each is a class
    * statement, which a name defines.
    *
    * @param {string} path Where.
    * @returns {FlanAstError} The error.
    */
-  static unnamedClass(path) {
+  static classWithoutId(path) {
     return FlanAstErrors.#error(path,
-      'Expected a `Class` with a `name`; got one without.');
+      'Expected a `Class` with an `id`; got one without.');
   }
 
   /**
