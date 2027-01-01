@@ -322,7 +322,8 @@ jobs:
       - name: Check that the update changed nothing
         if: inputs.set != 'everyday'
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
+          changes="$(git status --porcelain)"
+          if [[ -n ${changes} ]]; then
             git status --short
             git diff
             echo '::error::The conformance update (--update --sea) changed files.'
@@ -353,7 +354,8 @@ jobs:
         run: scripts/dev-conformance --update --js
       - name: Check that the update changed nothing
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
+          changes="$(git status --porcelain)"
+          if [[ -n ${changes} ]]; then
             git status --short
             git diff
             echo '::error::The conformance update (--update --js) changed files.'
@@ -401,7 +403,8 @@ jobs:
         run: scripts/dev-sync-labs-fixtures "--labs=${LABS_DIR}" --recorded
       - name: Check that the sync changed nothing
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
+          changes="$(git status --porcelain)"
+          if [[ -n ${changes} ]]; then
             git status --short
             git diff
             echo '::error::The labs fixture sync changed files.'

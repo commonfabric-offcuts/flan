@@ -377,8 +377,24 @@ nodeVersionLabel='26 or later'
 npmMinVersion='11'
 pythonMinVersion='3.6'
 rustMinVersion='1.99'
-wasmToolsMinVersion='1.262'
 wasmtimeMinVersion='50'
+
+# Prints the oldest supported version of `wasm-tools`, which is the one that CI
+# runs, and is written where the checksums of its release are. Node may be what
+# is missing, so this does not use it.
+function wasm-tools-min-version {
+    local version
+    version="$(sed -n "s/^  static VERSION = '\([0-9.]*\)';\$/\1/p" \
+        "${srcDir}/tester/build/WasmToolsRelease.js")"
+
+    if [[ ${version} == '' ]]; then
+        echo 'Cannot read the version in src/tester/build/WasmToolsRelease.js.' \
+            1>&2
+        return 1
+    fi
+
+    echo "${version}"
+}
 
 # Whether the first dotted version number in the given text is at least the
 # given one, comparing number by number (a number the text's version lacks
@@ -598,9 +614,10 @@ function tool-is-present {
                 > /dev/null
             ;;
         wasm-tools)
+            local least
+            least="$(wasm-tools-min-version)" || exit "$?"
             use-dev-setup
-            version-at-least "$(wasm-tools --version 2>/dev/null)" \
-                "${wasmToolsMinVersion}"
+            version-at-least "$(wasm-tools --version 2>/dev/null)" "${least}"
             ;;
         wasmtime)
             use-dev-setup
@@ -1116,8 +1133,9 @@ function check-wasm-tool {
 }
 
 function check-wasm-tools {
-    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools' \
-        "${wasmToolsMinVersion}"
+    local least
+    least="$(wasm-tools-min-version)" || exit "$?"
+    check-wasm-tool 'wasm-tools' 'wasm-tools' 'wasm-tools' "${least}"
 }
 
 function check-wasmtime {

@@ -3,11 +3,12 @@
  * which typechecks the JS packages from their JSDoc. Usage:
  *
  *     node filter-diagnostics.js [--update-baseline] <src-dir> \
- *         <baseline-file> < <tsc-output>
+ *         <baseline-file> <tsc-status> < <tsc-output>
  *
  * `<src-dir>` is the directory the compiler ran over (a copy of `src/`), used
- * to find the value classes; `<baseline-file>` is the ratchet (see below). The
- * script reads the compiler's output from stdin.
+ * to find the value classes; `<baseline-file>` is the ratchet (see below); and
+ * `<tsc-status>` is the compiler's exit status. The script reads the compiler's
+ * output from stdin.
  *
  * Policy. A diagnostic is kept, and fails the check, unless it is in a
  * suppressed category: a pattern each instance of which only an inline type
@@ -32,6 +33,14 @@
  *   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
  *   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
  *   the code's logic; its only fix would be a redundant guard or a cast.
+ *
+ * Failures of the compiler. Each line which the compiler writes must be a
+ * diagnostic with a place in a file, or an indented line which goes on with
+ * the one before it. Its status must be 0 if it reported no diagnostic, and 1
+ * or 2 if it did. Anything else (the compiler is missing, or crashed, or it
+ * reports something wrong with its configuration) means that the code may not
+ * have been checked. Then the script shows all of the output, writes no
+ * baseline, and fails.
  *
  * Directives. The only `@ts-` comment the source may carry is
  * `// @ts-expect-error: <reason>`, in a test file, with a reason. This script
@@ -58,6 +67,12 @@ import { argv, exit, stdin } from 'node:process';
  */
 const DIAGNOSTIC_REGEX =
   /^([^(\n]+)\((\d+),(\d+)\): error (TS\d+): (.*)$/;
+
+/**
+ * @type {Array<number>} The statuses with which the compiler exits when it has
+ * reported diagnostics: with no output files written, and with some.
+ */
+const DIAGNOSTIC_STATUSES = [1, 2];
 
 /** @type {RegExp} Matcher for a property-not-found message: name, type. */
 const PROPERTY_REGEX =
@@ -233,6 +248,45 @@ function directiveProblemsOf(srcDir) {
 }
 
 /**
+ * Parses the compiler's output.
+ *
+ * @param {string} output The output.
+ * @param {number} status The compiler's exit status.
+ * @returns {{ diagnostics: Array<{ file: string, code: string,
+ *   message: string, line: string }>, failure: ?string }} The diagnostics, each
+ *   with its line; and what shows that the compiler failed other than by
+ *   reporting them, or `null` if nothing does.
+ */
+function parseOutput(output, status) {
+  const diagnostics = [];
+  const unknown     = [];
+
+  for (const line of output.split('\n')) {
+    const match = DIAGNOSTIC_REGEX.exec(line);
+
+    if (match) {
+      const [, file, , , code, message] = match;
+      diagnostics.push({ file, code, message, line });
+    } else if ((line !== '')
+        && !(/^\s/.test(line) && (diagnostics.length !== 0))) {
+      unknown.push(line);
+    }
+  }
+
+  const expected = (diagnostics.length === 0) ? [0] : DIAGNOSTIC_STATUSES;
+  let   failure  = null;
+
+  if (!expected.includes(status)) {
+    failure = `it exited with status ${status}, having reported `
+      + `${diagnostics.length} diagnostic(s) with a place in a file`;
+  } else if (unknown.length !== 0) {
+    failure = `it wrote something other than diagnostics with a place in a file: ${unknown[0]}`;
+  }
+
+  return { diagnostics, failure };
+}
+
+/**
  * Reads all of stdin.
  *
  * @returns {Promise<string>} The text.
@@ -260,31 +314,31 @@ async function main() {
     args.shift();
   }
 
-  const [srcDir, baselineFile] = args;
+  const [srcDir, baselineFile, status] = args;
 
-  if (!srcDir || !baselineFile) {
-    console.error('Usage: node filter-diagnostics.js [--update-baseline] <src-dir> <baseline-file>');
+  if (!srcDir || !baselineFile || !/^[0-9]+$/.test(status ?? '')) {
+    console.error('Usage: node filter-diagnostics.js [--update-baseline] <src-dir> <baseline-file> <tsc-status>');
     return 2;
   }
 
+  const output                   = await readStdin();
+  const { diagnostics, failure } = parseOutput(output, Number(status));
+
+  if (failure !== null) {
+    console.log(output.trimEnd());
+    console.log(`Typecheck: the compiler failed: ${failure}.`);
+    return 1;
+  }
+
   const valueClasses = scanValueClasses(srcDir);
-  const input        = await readStdin();
   const kept         = directiveProblemsOf(srcDir);
   const suppressed   = { dispatch: 0, nullability: 0 };
 
-  for (const line of input.split('\n')) {
-    const match = DIAGNOSTIC_REGEX.exec(line);
-
-    if (!match) {
-      continue;
-    }
-
-    const [, file, , , code, message] = match;
-    const d        = { file, code, message };
+  for (const d of diagnostics) {
     const category = categoryOf(d, valueClasses);
 
     if (category === null) {
-      kept.push(line);
+      kept.push(d.line);
     } else {
       suppressed[category]++;
     }

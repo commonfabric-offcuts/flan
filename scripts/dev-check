@@ -106,10 +106,13 @@ function labs-recorded-commit {
 
 # Prints the state of the conformance suite in the working tree, as far as
 # telling whether a step changed it: the files' status, and a checksum of
-# their changes.
+# their changes. Fails if `git` does.
 function conformance-state {
-    git -C "${projectDir}" status --porcelain -- conformance
-    git -C "${projectDir}" diff -- conformance | cksum
+    (
+        set -o pipefail
+        git -C "${projectDir}" status --porcelain -- conformance \
+        && git -C "${projectDir}" diff -- conformance | cksum
+    )
 }
 
 # Runs one step which updates the conformance suite's expectations
@@ -117,12 +120,13 @@ function conformance-state {
 # under `conformance/`: an update which changes nothing is a run in which
 # every case passed and every expectation is as the updater writes it.
 function run-update-step {
-    local before
-    before="$(conformance-state)"
+    local before after
+    before="$(conformance-state)" || exit "$?"
 
     run-step "$@"
 
-    if [[ "$(conformance-state)" != "${before}" ]]; then
+    after="$(conformance-state)" || exit "$?"
+    if [[ ${after} != "${before}" ]]; then
         git -C "${projectDir}" status --short -- conformance
         echo "Failed: scripts/$* changed the conformance suite;" \
             'see `git diff -- conformance`.' 1>&2

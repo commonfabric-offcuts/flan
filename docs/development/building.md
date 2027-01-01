@@ -331,6 +331,10 @@ In short:
   pins it, and the binary is checked against the SHA-256 in source for that
   version and the platform (see "The Tree-sitter CLI" below).
 * Rust crates: their versions and checksums, in `Cargo.lock`.
+* The `wasm-tools` which CI runs: one version, named in source with the SHA-256
+  of its archive for each kind of runner (see "Updating the supported versions of
+  Rust and the WASM tools" below). Any other machine has its own, which is not
+  pinned.
 * The Node of the standalone binary: one version, named in source with the
   SHA-256 of its official archive for each platform (see "The Node of the
   standalone build" below).
@@ -589,9 +593,9 @@ Install them:
 
 ### Updating the supported versions of Rust and the WASM tools
 
-The oldest supported versions are `rustMinVersion`, `wasmToolsMinVersion`,
-and `wasmtimeMinVersion` in `scripts/lib/dev-common.sh`, plus the text of
-the two sections above.
+The oldest supported versions are `rustMinVersion` and `wasmtimeMinVersion` in
+`scripts/lib/dev-common.sh`, and `VERSION` in
+`src/tester/build/WasmToolsRelease.js`, plus the text of the two sections above.
 
 * When a tool's own project drops a version, raise the oldest supported
   version past it: that it is no longer supported upstream is reason enough.
@@ -600,6 +604,16 @@ the two sections above.
 * When the project comes to use a feature that the oldest supported version
   lacks, raise it to the version with the feature, and name the feature in
   the tool's section as what sets it.
+* To change that of `wasm-tools`, run <code>node src/tester/build/wasm-tools.js
+  --digests <i>version</i></code>, which fetches the archive of that release for
+  each kind of runner, checks that its SHA-256 is the one which GitHub lists for
+  it in the release, and prints the `VERSION` and `ARCHIVES` to put in
+  `WasmToolsRelease.js`. CI runs that version, downloaded by the same script,
+  which checks the archive against the SHA-256 there and against nothing fetched
+  with it; if they differ, that is an error, and nothing is kept. The project
+  also publishes an attestation of how each archive was built, which
+  <code>gh attestation verify <i>archive</i> --repo
+  bytecodealliance/wasm-tools</code> checks, given a downloaded archive.
 * To lower one, run the checks that use the tool on the older version
   first (`scripts/dev-check --full`), and only to a version its own project
   still supports.
@@ -1022,14 +1036,15 @@ JavaScript: ESLint over the JavaScript trees under `src/` (`flan-js`,
 configuration in `src/eslint.config.mjs`, run from its install in `out/lint/`
 (made by `scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and
 its lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the
-run. A warning fails the lint as an error does, whatever the rule's level. It
-also checks that each `TODO` in the shell scripts under `scripts/` names its
-person, as ESLint does in the JavaScript (see "`TODO` comments" in the coding
-guidelines), and that the package diagram's source,
-`docs/development/packages.dot`, is what the package manifests make (see
-"Rendering the package diagram" below). And it checks that Unicode's data files
-are the listed ones, all of one version (see "Checks" in the
-[README](../../src/vendor/unicode/README.md#checks) of `src/vendor/unicode`).
+run, and it is an error if one names nothing to lint. A warning fails the lint
+as an error does, whatever the rule's level. It also checks that each `TODO` in
+the shell scripts under `scripts/` names its person, as ESLint does in the
+JavaScript (see "`TODO` comments" in the coding guidelines), and that the
+package diagram's source, `docs/development/packages.dot`, is what the package
+manifests make (see "Rendering the package diagram" below). And it checks that
+Unicode's data files are the listed ones, all of one version (see "Checks" in
+the [README](../../src/vendor/unicode/README.md#checks) of
+`src/vendor/unicode`).
 
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
@@ -1446,6 +1461,10 @@ directive when its line has no error, and that report is kept, so a directive
 cannot outlive its error. The script also scans the source for `@ts-` directives
 and keeps a problem for each one that is not a `@ts-expect-error` with a reason
 in a test file.
+
+If the compiler itself fails, so does the check, since the code may not have been
+checked: the compiler is missing, or crashes, or reports an error with no place
+in a file, as it does for a problem with its configuration.
 
 The suppressed counts are ratcheted: `scripts/lib/typecheck-baseline.json`
 records them, and a category that grows fails the check, so a new instance

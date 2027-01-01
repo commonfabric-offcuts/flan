@@ -10,9 +10,10 @@
 # `docs/development/building.md`, nothing lands outside `out/`). The script
 # copies the config file next to that install so that its imports resolve,
 # and runs ESLint with `src/` as the working directory. <path>s are relative
-# to `src/`; the default is every JS tree that exists, plus the config file
-# itself. A warning fails the lint as an error does (`--max-warnings=0`).
-# `--fix` passes through to ESLint. Also runs
+# to `src/`, and it is an error if one names nothing to lint; the default is
+# every JS tree which has any code, plus the config file itself. A warning
+# fails the lint as an error does (`--max-warnings=0`). `--fix` passes through
+# to ESLint. Also runs
 # `src/tester/lint/check-deps.js` over each product tree (no circular
 # dependencies, cross-package imports only through package entry points,
 # declared dependencies that match the imports, and `import` statements in
@@ -186,8 +187,18 @@ errors=0
 # outside a code span, as ESLint's `local/tagged-todo` rule does for the
 # JavaScript. Returns nonzero if there is one.
 function check-todos {
-    if grep -nE '(^|[^`[:alnum:]_])TODO([^(`[:alnum:]_]|$)' "$@"; then
+    local status
+
+    grep -nE '(^|[^`[:alnum:]_])TODO([^(`[:alnum:]_]|$)' "$@"
+    status="$?"
+
+    # The status is 1 if nothing matched, and more if the search failed.
+    if (( status == 0 )); then
         echo 'Write a `TODO` as `TODO(<person>): <what and when>`.' 1>&2
+        return 1
+    elif (( status != 1 )); then
+        echo "Cannot search for \`TODO\`s: \`grep\` failed (status ${status})." \
+            1>&2
         return 1
     fi
 }
@@ -229,8 +240,7 @@ function check-build-output {
     local places=()
     local path place count i files
 
-    if ! git -C "${projectDir}" rev-parse --is-inside-work-tree \
-        > /dev/null 2>&1; then
+    if [[ ! -e ${projectDir}/.git ]]; then
         echo 'Not a git checkout, so no file is tracked.'
         return 0
     fi
@@ -246,6 +256,13 @@ function check-build-output {
                 ;;
         esac
     done < <(git -C "${projectDir}" ls-files -z)
+
+    # Bash does not give the status of a command whose output is read this way,
+    # but there is always a file which is tracked.
+    if (( ${#paths[@]} == 0 )); then
+        echo 'Cannot list the tracked files: `git ls-files` gave none.' 1>&2
+        return 1
+    fi
 
     for path in "${paths[@]}"; do
         place=''
@@ -393,7 +410,9 @@ cp "${srcDir}/eslint.config.mjs" "${lintDir}/eslint.config.mjs" || exit "$?"
 if (( ${#paths[@]} == 0 )); then
     paths=('eslint.config.mjs')
     for tree in flan-js flan-js-wasm tester; do
-        if [[ -d ${srcDir}/${tree} ]]; then
+        # It is an error to give ESLint a directory with nothing to lint.
+        if [[ $(find "${srcDir}/${tree}" -name '*.js' -print -quit) != '' ]]
+        then
             paths+=("${tree}")
         fi
     done
@@ -403,7 +422,6 @@ eslintOpts=(
     --config "${lintDir}/eslint.config.mjs"
     --cache --cache-location "${lintDir}/cache"
     --no-warn-ignored
-    --no-error-on-unmatched-pattern
     --max-warnings=0
 )
 

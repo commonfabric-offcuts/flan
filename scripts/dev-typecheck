@@ -18,6 +18,8 @@
 # whose only fix would be an inline annotation in the source and ratchets
 # their counts against `scripts/lib/typecheck-baseline.json`. See the policy
 # in that script's header and "Typechecking" in `docs/development/building.md`.
+# If `tsc` cannot be run, or fails other than by reporting diagnostics, that fails
+# the check.
 #
 # `--update-baseline` records the current suppressed counts as the baseline.
 # Exits 0 if no diagnostic is kept and the ratchet holds.
@@ -165,8 +167,13 @@ if (( doUpdateBaseline )); then
     filterOpts+=(--update-baseline)
 fi
 
-# `tsc` exits nonzero whenever it reports anything; the filter decides.
-(cd "${copyDir}" && "${checkDir}/node_modules/.bin/tsc" -p tsconfig.json) \
-    2>&1 \
-| node "${srcDir}/tester/typecheck/filter-diagnostics.js" "${filterOpts[@]}" \
-    "${copyDir}" "${baselineFile}"
+# `tsc` exits nonzero whenever it reports anything; the filter decides, given
+# that status.
+tscOutput="$(
+    cd "${copyDir}" \
+    && "${checkDir}/node_modules/.bin/tsc" -p tsconfig.json 2>&1
+)"
+tscStatus="$?"
+
+node "${srcDir}/tester/typecheck/filter-diagnostics.js" "${filterOpts[@]}" \
+    "${copyDir}" "${baselineFile}" "${tscStatus}" <<< "${tscOutput}"
