@@ -288,6 +288,32 @@ w #my.Mistake@1 {} } }
 >
 --
 
+# If an interrupt stops a supervisor as it is told of an error, the error is
+# reported.
+
+$ session flan --tty=none -- \
+  'class S { public unhandledError(-, -) { stdout.printStr("told\n"); while (true) {} }; public vatEnded(-, -) {} }' Enter \
+  'const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")' Enter \
+  'const text = "class T { public unhandledError(-, -) {}; public vatEnded(-, -) { throw #my.Mistake@1 {} } }; try { vats.make(code, supervisor: new T()).init() } catch {}"' Enter \
+  'vats.make(dataFormats.flanCode.parse(text), grant: { :code, :vats }, supervisor: new S()).init()' Enter \
+  Line:told Ctrl-C 1 Enter Ctrl-D
+> class S { public unhandledError(-, -) { stdout.printStr("told\n"); while (true
+) {} }; public vatEnded(-, -) {} }
+> const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")
+> const text = "class T { public unhandledError(-, -) {}; public vatEnded(-, -)
+{ throw #my.Mistake@1 {} } }; try { vats.make(code, supervisor: new T()).init()
+} catch {}"
+> vats.make(dataFormats.flanCode.parse(text), grant: { :code, :vats }, superviso
+r: new S()).init()
+told
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+(text)@66+22: #my.Mistake@1{}
+> 1
+1
+>
+--
+
 #
 # The supervisor is an `Object`, and has the method `unhandledError()`.
 #

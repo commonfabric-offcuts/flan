@@ -136,7 +136,10 @@ impl VatMessages {
             UnhandledError::Thrown(err, _) => Some(RuntimeValue::Error(Arc::clone(err))),
             UnhandledError::System(_) => None,
         };
-        let handled = self.handling.iter().flat_map(|handling| &handling.unhandled);
+        let handled = self
+            .handling
+            .iter()
+            .flat_map(|handling| &handling.unhandled);
         let waiting = self.waiting.values().flatten().flat_map(move |message| {
             let Supervision { supervisor, vat } = message.supervision.clone();
             let error = match &message.news {
@@ -231,7 +234,11 @@ impl VatTable {
         // with a vat above it. So its code never runs on the stack of a vat which might mean it
         // harm.
         let next = messages.take_next(|to| {
-            let first = if is_run_done { Some(to) } else { self.maker_of(to) };
+            let first = if is_run_done {
+                Some(to)
+            } else {
+                self.maker_of(to)
+            };
             !in_calls.contains(&to)
                 && std::iter::successors(first, |&id| self.maker_of(id)).any(|id| id == current)
         });
@@ -243,7 +250,10 @@ impl VatTable {
     /// ended, and sends the errors among them up. An error whose handling ended the vat which was
     /// told of it goes up too.
     fn take_out_dead_messages(&mut self) {
-        let handling = self.messages.as_ref().and_then(|messages| messages.handling.as_ref());
+        let handling = self
+            .messages
+            .as_ref()
+            .and_then(|messages| messages.handling.as_ref());
         if let Some((from, to)) = handling.map(|handling| (handling.from, handling.to)) {
             if self.is_ended(to) {
                 self.send_up_handled();
@@ -262,8 +272,8 @@ impl VatTable {
         let Some(mut messages) = self.messages.take() else {
             return;
         };
-        let dead = messages
-            .take_out(|message| self.is_ended(message.to) || self.is_ended(message.from));
+        let dead =
+            messages.take_out(|message| self.is_ended(message.to) || self.is_ended(message.from));
         self.messages = Some(messages);
         for message in dead {
             if let News::Unhandled(unhandled) = message.news {

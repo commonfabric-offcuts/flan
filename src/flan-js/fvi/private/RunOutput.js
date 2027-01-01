@@ -229,8 +229,9 @@ export class RunOutput {
         throw failure;
       }
 
-      this.#streams.noteUnhandled(
-        [/** @type {*} */ (failure).catalogMessage]);
+      const { catalogMessage } = /** @type {*} */ (failure);
+
+      this.#streams.noteUnhandled([catalogMessage]);
     }
   }
 

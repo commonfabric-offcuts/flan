@@ -730,7 +730,9 @@ fn run_check(
         }
     }
     let unhandled = session.finish();
-    let messages = unhandled.iter().map(|e| session.format_error(e, None, None));
+    let messages = unhandled
+        .iter()
+        .map(|e| session.format_error(e, None, None));
     streams.note_unhandled(messages.collect());
     streams.finish_run(status)
 }

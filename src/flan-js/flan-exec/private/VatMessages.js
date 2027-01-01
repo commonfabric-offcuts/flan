@@ -196,7 +196,7 @@ export class VatMessages {
     }
   }
 
-  /** Sends up the error which the message being handled is of, if it has not. */
+  /** Sends up the error of the message being handled, if it has not gone. */
   #sendUpHandled() {
     if (this.#hasError) {
       const { from, step, unhandled } = /** @type {VatMessage} */ (

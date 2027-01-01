@@ -18,7 +18,6 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use flan::RuntimeError;
 use flan::exec::{
     ByteSource, CloseError, FileKind, FileOpenError, FileOpener, IoTarget, StreamReadError,
     StreamWriteError, StreamWriter, io_error_to_stream_error, io_failure_message,
@@ -373,13 +372,6 @@ struct StreamsInner {
     unhandled: Vec<String>,
     /// Whether [`StandardStreams::end`] has been called.
     is_ended: bool,
-}
-
-/// Gets the message of a failure to close a file which no call raised, and so with no
-/// location.
-pub fn message_of_failure(failure: &RuntimeError) -> String {
-    let message = failure.message();
-    message.map_or_else(String::new, |m| m.to_string_lossy().into_owned())
 }
 
 /// Gets what a write to one of the standard streams is on.
@@ -1464,7 +1456,7 @@ impl StreamWriter for OsFileWriter {
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use flan::exec::{CloseError, FileKind, FileOpener, IoTarget, StreamWriteError, io_failed};
+    use flan::exec::{CloseError, FileKind, FileOpener, StreamWriteError};
     use flan::util::FlanString;
 
     use super::{
@@ -1826,16 +1818,10 @@ mod tests {
 
     #[test]
     fn the_end_reports_what_could_not_be_closed_and_closes_both_streams_once() {
-        let failures = ["x", "y"].map(|path| {
-            io_failed(
-                "close",
-                Some("EIO".to_string()),
-                Some(IoTarget::File(path.into())),
-            )
-        });
+        let messages = ["Cannot close `x`: EIO.", "Cannot close `y`: EIO."].map(String::from);
         let (streams, state) = streams_closing(&[]);
         streams.write_stdout_text(b"a\n").unwrap();
-        streams.note_unhandled(failures.iter().map(message_of_failure).collect());
+        streams.note_unhandled(messages.to_vec());
         assert_eq!(streams.finish_run(RunStatus::Exit(3)), CLOSE_FAILED_STATUS);
         assert_eq!(streams.end(3), 3, "another call does nothing");
         let state = state.lock().unwrap();
@@ -1869,8 +1855,7 @@ mod tests {
         let (streams, state) = streams_closing(&[]);
         state.lock().unwrap().stdout_err = Some(StreamWriteError::ReaderGone);
         streams.write_stdout_text(b"x").unwrap();
-        let failure = io_failed("close", None, Some(IoTarget::File("x".into())));
-        streams.note_unhandled(vec![message_of_failure(&failure)]);
+        streams.note_unhandled(vec!["Cannot close `x`.".to_string()]);
         assert_eq!(streams.finish_run(RunStatus::Exit(0)), READER_GONE_STATUS);
         let state = state.lock().unwrap();
         assert!(state.stderr.is_empty() && state.closes.is_empty());
