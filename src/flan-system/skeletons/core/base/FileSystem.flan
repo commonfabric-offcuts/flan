@@ -127,8 +127,8 @@ one
   code for a path with an unpaired surrogate is always `EILSEQ`, for any other
   with a NUL in it, `EINVAL`, and for an empty path, `ENOENT`, as POSIX has it.
   (So [`.stat()`](#stat) of an empty path gives `void`.) The error is
-  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), with the path as the
-  method was given it. Its `operation` is `@open` for a file which cannot be
+  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), with the path as
+  the method was given it. Its `operation` is `@open` for a file which cannot be
   opened, and `@stat` for `.stat()` and `.subDirectory()`.
 * **The stream.** Each one opened is a new object, which takes the next `iota`
   sequence number of its
