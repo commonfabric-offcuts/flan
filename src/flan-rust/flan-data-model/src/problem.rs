@@ -1133,7 +1133,7 @@ define_problems! {
     /// Reference to a top-level definition before it is evaluated.
     DefinitionNotEvaluated {
         fields: {
-            /// The reference, as a program writes it.
+            /// The variable's name, as the message shows it.
             reference: String = "reference",
         },
         render: |f, out| {
@@ -2287,7 +2287,7 @@ define_problems! {
     VariableNotAssigned {
         ends_run: true,
         fields: {
-            /// The reference, as a program writes it.
+            /// The variable's name, as the message shows it.
             reference: String = "reference",
             /// Whether it is an assignment, and not a read.
             is_assignment: Opt(Boolean) = "assignment",

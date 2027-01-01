@@ -38,7 +38,7 @@ export class ProgramChecks {
 
         return {
           message: 'Unbound variable: '
-            + `\`${VarRef.referenceTextOf(name)}\`${hintOf(name)}.`,
+            + `\`${VarRef.variableTextOf(name)}\`${hintOf(name)}.`,
           span: spanOf(variable)
         };
       });

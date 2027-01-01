@@ -829,7 +829,7 @@ describe('quoting in messages', () => {
     ${'ClassLacksGetter'}    | ${{ name: 'x\u2028', className: 'Int' }}                       | ${'Cannot get `."x\\u{2028}"` of a value of class `Int`.'}
     ${'TagNotWritable'}      | ${{ formatName: 'fval1', kind: 'pickle', tag: 'a\x9bb' }}      | ${'Cannot write the pickle tag `a\\u{9b}b` as FVAL1.'}
     ${'ImportNoName'}        | ${{ name: 'a b', source: 'core:\x1b' }}                        | ${'Cannot import `"a b"` from `core:\\e`: it has no `"a b"`.'}
-    ${'UnboundVariable'}     | ${{ reference: '#ident("a\\eb")' }}                           | ${'Unbound variable: `#ident("a\\eb")`.'}
+    ${'UnboundVariable'}     | ${{ reference: '"a\\eb"' }}                                   | ${'Unbound variable: `"a\\eb"`.'}
     ${'UnboundVariable'}     | ${{ reference: 'a\x1bb' }}                                    | ${'Unbound variable: `a\\u{1b}b`.'}
     ${'ArgWrongValue'}       | ${{ callee: 'method', name: 'm', index: 1, expected: 'a `"x"`', actual: '`"\ufeff"`' }} | ${'Argument 1 of `.m()` must be a `"x"`; got `"\\u{feff}"`.'}
     ${'VatEnded'}            | ${{ reason: 'Oops\ud800' }}                                   | ${'The vat has ended: Oops\\u{d800}'}

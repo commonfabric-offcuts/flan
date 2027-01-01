@@ -136,8 +136,7 @@ impl From<SyntaxError> for ParseError {
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
 pub(crate) use flan_ast::is_reserved_word;
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
-use flan_ast::namespace_text_of;
-pub use flan_ast::reference_text_of;
+pub use flan_ast::{reference_text_of, variable_text_of};
 
 /// Parses `source` in `mode` with the given `prelude` and `prior_bindings`,
 /// returning an AST [`Program`].
@@ -1185,7 +1184,6 @@ impl DeclScopes {
 
 struct DeferredAssignment {
     name: FlanStringAtom,
-    text: String,
     kind: Option<DeclKind>,
     depth: usize,
     first_pos: usize,
@@ -1600,7 +1598,7 @@ impl<'a> Parser<'a> {
 
     /// Makes the error of a namespace's name used as a value.
     fn namespace_as_value(&self, name: &FlanStringAtom, start: usize) -> ParseError {
-        let shown = namespace_text_of(name);
+        let shown = variable_text_of(name);
         let reference = reference_text_of(name);
         self.syn_msg(
             start,
@@ -1724,7 +1722,7 @@ impl<'a> Parser<'a> {
                 name_pos,
                 format!(
                     "Cannot declare `{}`: it is used above as a namespace.",
-                    reference_text_of(name)
+                    variable_text_of(name)
                 ),
             ));
         }

@@ -616,9 +616,9 @@ describe('variables', () => {
     expect(() => run('#ident("b")')).toThrow('Unbound variable: `b`.');
     expect(() => run('#ident("b").class')).toThrow('Unbound variable: `b`.');
     expect(() => run('#ident("op ==")(1, 2)'))
-      .toThrow('Unbound variable: `#ident("op ==")`.');
+      .toThrow('Unbound variable: `"op =="`.');
     expect(() => run('[#ident("const")]'))
-      .toThrow('Unbound variable: `#ident("const")`.');
+      .toThrow('Unbound variable: `"const"`.');
   });
 
   test.each`

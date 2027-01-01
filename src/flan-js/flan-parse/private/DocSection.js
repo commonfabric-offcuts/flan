@@ -141,7 +141,8 @@ export class DocSection {
 
       if (name === undefined) {
         throw FlanSyntaxError.docSectionExtraEntry(DocSection.#entryName(rest),
-          /** @type {string} */ (names.at(-1)), this.#locate(line, 4));
+          VarRef.variableTextOf(/** @type {string} */ (named.at(-1)?.name)),
+          this.#locate(line, 4));
       } else if (!rest.startsWith(`${name}:`)) {
         throw this.#nameError(named[at], names, at, rest, line);
       }
@@ -207,7 +208,9 @@ export class DocSection {
 
     if (written.startsWith(name)
         && ((after === '') || /^[\t :]/.test(after))) {
-      return FlanSyntaxError.docSectionEntryForm(name, this.#locate(line, 2));
+      return FlanSyntaxError.docSectionEntryForm(
+        VarRef.variableTextOf(/** @type {string} */ (arg.name)), name,
+        this.#locate(line, 2));
     }
 
     const got     = DocSection.#entryName(rest);

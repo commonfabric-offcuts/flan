@@ -70,8 +70,14 @@ describe('ReservedWords', () => {
         .toBe(`#ident("break ${word}")`);
     });
 
+  test.each(ReservedWords.WORDS)(
+    'a message shows the variable `%s` as a string literal', (word) => {
+      expect(VarRef.variableTextOf(word)).toBe(`"${word}"`);
+    });
+
   test.each([...ReservedWords.REFERENCE_WORDS])(
     'a reference to `%s` is written `%s`', (name, word) => {
       expect(VarRef.referenceTextOf(name)).toBe(word);
+      expect(VarRef.variableTextOf(name)).toBe(word);
     });
 });

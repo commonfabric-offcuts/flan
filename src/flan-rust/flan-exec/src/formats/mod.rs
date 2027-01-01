@@ -29,8 +29,8 @@ use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
 use flan_util::{
-    FlanString, FlanStringAtom, FlanStringAtomBuf, LineTally, SOURCE_PRELUDE, SOURCE_TEXT,
-    content_of_string, exceeds_utf16_len, list_of, wtf8_utf16_len,
+    FlanString, FlanStringAtom, LineTally, SOURCE_PRELUDE, SOURCE_TEXT, content_of_string,
+    exceeds_utf16_len, list_of, name_text_of_atom, wtf8_utf16_len,
 };
 use num_bigint::BigInt;
 
@@ -520,15 +520,13 @@ fn eval_flan_code_parse(
             Some("expression") => FlanCodeForm::Expression,
             Some("module") => FlanCodeForm::Module,
             _ => {
-                let mut actual = FlanStringAtomBuf::from("`@");
-                actual.push_string(sym.as_atom());
-                actual.push_str("`");
+                let actual = format!("`@{}`", name_text_of_atom(sym.as_atom()));
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                     key: FlanStringAtom::from("form"),
                     expected: FlanStringAtom::from(
                         "`@program`, `@topLevel`, `@expression`, or `@module`",
                     ),
-                    actual: actual.into_atom(),
+                    actual: FlanStringAtom::from(actual),
                     subject: FlanStringAtom::from("keyword"),
                 })));
             }
@@ -726,7 +724,7 @@ fn parse_limit_option(
             Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                 key: key.clone(),
                 expected: FlanStringAtom::from("a positive integer or `@none`"),
-                actual: FlanStringAtom::from(format!("`@{}`", content_of_string(sym.as_atom()))),
+                actual: FlanStringAtom::from(format!("`@{}`", name_text_of_atom(sym.as_atom()))),
                 subject: subject.clone(),
             })))
         }

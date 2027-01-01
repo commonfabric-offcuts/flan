@@ -2007,7 +2007,7 @@ impl<'a> Vm<'a> {
             AssignTarget::NotAVariable => {
                 return Err(Stop::from(EvalError::Runtime(
                     problem_err(Problem::NotAVariable {
-                        reference: FlanStringAtom::from(flan_parse::reference_text_of(name)),
+                        reference: FlanStringAtom::from(flan_parse::variable_text_of(name)),
                     })
                     .with_span(self.stamp(stmt_span)),
                 )));
@@ -6721,7 +6721,7 @@ fn not_yet_err(
     is_assignment: bool,
     span: Span,
 ) -> EvalError {
-    let reference = |name| FlanStringAtom::from(flan_parse::reference_text_of(name));
+    let reference = |name| FlanStringAtom::from(flan_parse::variable_text_of(name));
     let err = match *not_yet {
         NotYet::Defined(ref name) => problem_err(Problem::DefinitionNotEvaluated {
             reference: reference(name),
@@ -6744,7 +6744,7 @@ fn not_yet_err(
 fn unbound_variable(name: &FlanStringAtom, span: Span) -> EvalError {
     EvalError::Runtime(
         problem_err(Problem::UnboundVariable {
-            reference: FlanStringAtom::from(flan_parse::reference_text_of(name)),
+            reference: FlanStringAtom::from(flan_parse::variable_text_of(name)),
             span: Some(span.clone()),
         })
         .with_span(span),

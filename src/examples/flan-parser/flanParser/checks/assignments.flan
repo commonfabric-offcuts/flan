@@ -4,7 +4,7 @@ The check of what a class's constructor assigns.
 
 import { ListBuilder } from module:lists
 import { guardsOf } from module:nodes
-import { RETURN_REFUSALS, shownName, stop } from module:problems
+import { RETURN_REFUSALS, shownVariable, stop } from module:problems
 import { partsOf, startOf, walk, withNames } from module:scopes
 import {
   CLASS_NAME, RETURN_BREAKER, THIS_NAME
@@ -253,7 +253,7 @@ export class AssignmentChecker {
 
     vars.forEach(fn (-, var) {
       const name  = var.payload[@name]
-      const shown = shownName(name.string)
+      const shown = shownVariable(name.string)
 
       if (!ever[name]?) {
         stop(
@@ -473,7 +473,7 @@ export class AssignmentChecker {
         stop(
           ```
             Cannot assign ${isStatic ? "static" : "instance"} variable \
-            `${shownName(name.string)}` twice.
+            `${shownVariable(name.string)}` twice.
             -```,
           here)
       }
@@ -659,7 +659,7 @@ export class AssignmentChecker {
               && (!var[@guard]? || guarded[name]?))) {
           stop(
             ```
-              Cannot assign ${side} variable `${shownName(name.string)}` \
+              Cannot assign ${side} variable `${shownVariable(name.string)}` \
               here: a ${isStatic ? "static block" : "constructor"} assigns \
               one ${place}
               -```,
@@ -683,7 +683,7 @@ export class AssignmentChecker {
 
           stop(
             ```
-              Cannot use ${word} `${shownName(name.string)}` before every \
+              Cannot use ${word} `${shownVariable(name.string)}` before every \
               ${side} variable is assigned.
               -```,
             at)
@@ -749,7 +749,7 @@ export class AssignmentChecker {
 
     if (var?) {
       stop(
-        `Cannot declare $`${shownName(name.string)}$` in ${isStatic
+        `Cannot declare $`${shownVariable(name.string)}$` in ${isStatic
           ? "a static block: it is a static variable"
           : var[@memberClass]?
             ? "the constructor: it is a member class"
@@ -767,7 +767,7 @@ export class AssignmentChecker {
   ---
   fn unassignedMessage(name :: Symbol) :: String => ```
     Cannot use ${isStatic ? "static" : "instance"} variable \
-    `${shownName(name.string)}` before it is assigned.
+    `${shownVariable(name.string)}` before it is assigned.
     -```
 
   ---
@@ -779,6 +779,6 @@ export class AssignmentChecker {
   ---
   fn unmadeMessage(name :: Symbol) :: String => ```
     Cannot use ${isStatic ? "static " : ""}member class \
-    `${shownName(name.string)}` before it is made.
+    `${shownVariable(name.string)}` before it is made.
     -```
 }

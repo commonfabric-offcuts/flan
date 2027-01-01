@@ -200,7 +200,27 @@ describe('Environment', () => {
 
     expect(VarRef.referenceTextOf(name)).toBe(text);
     expect(evaluate).toThrow(FlanRuntimeError);
-    expect(evaluate).toThrow(`Unbound variable: \`${text}\`.`);
+    expect(evaluate)
+      .toThrow(`Unbound variable: \`${VarRef.variableTextOf(name)}\`.`);
+  });
+
+  test.each`
+    name              | text
+    ${'a'}            | ${'a'}
+    ${'escape'}       | ${'escape'}
+    ${''}             | ${'""'}
+    ${'a b'}          | ${'"a b"'}
+    ${'x"y'}          | ${'"x\\"y"'}
+    ${'two\nlines'}   | ${'"two\\nlines"'}
+    ${'\u{d800}'}     | ${'"\\u{d800}"'}
+    ${'if'}           | ${'"if"'}
+    ${'break k'}      | ${'breaker k'}
+    ${'break a b'}    | ${'breaker #ident("a b")'}
+    ${'break if'}     | ${'breaker #ident("if")'}
+    ${'break break'}  | ${'"break break"'}
+    ${'break return'} | ${'"break return"'}
+  `('a message shows the variable $name as $text', ({ name, text }) => {
+    expect(VarRef.variableTextOf(name)).toBe(text);
   });
 
   test('throws an argument error for a name which is not a string, and a non-value', () => {
@@ -216,6 +236,8 @@ describe('Environment', () => {
     }
     for (const name of /** @type {Array<*>} */ ([7, null, undefined, ['a']])) {
       expect(() => VarRef.referenceTextOf(name))
+        .toThrow(FlanArgError);
+      expect(() => VarRef.variableTextOf(name))
         .toThrow(FlanArgError);
     }
     // @ts-expect-error: a bigint for a value, on purpose

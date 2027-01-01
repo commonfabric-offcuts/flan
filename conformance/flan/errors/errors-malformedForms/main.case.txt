@@ -153,7 +153,7 @@ exit 1
 $ flan --eval '#ident("a.b") = 1'
 --
 stderr:
-(program):1:1: Cannot assign to undeclared variable `#ident("a.b")`.
+(program):1:1: Cannot assign to undeclared variable `"a.b"`.
 --
 exit 1
 
@@ -233,7 +233,7 @@ exit 1
 $ flan --eval '#ident("break a b") = 1'
 --
 stderr:
-(program):1:1: Cannot assign to undeclared variable `#ident("break a b")`.
+(program):1:1: Cannot assign to undeclared variable `breaker #ident("a b")`.
 --
 exit 1
 

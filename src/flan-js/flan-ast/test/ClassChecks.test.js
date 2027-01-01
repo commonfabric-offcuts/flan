@@ -498,7 +498,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       expect(messageOf(sCls(statics, [], [named('m', node)]))).toBe(message);
     });
 
-    test('shows the names of a `StaticRef` as a program writes them', () => {
+    test('shows a `StaticRef` as a program writes it, and its name as a string literal', () => {
       const odd = Class.of('C\x1b', ...desugared([], null),
         [named('m', state('C\x1b', 'z\u2028'))], [], null, false, null,
         { ...statics, staticVars: (statics.staticVars ?? []).map(cvar) },
@@ -506,7 +506,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
       expect(messageOf(odd)).toBe('Cannot use `#ident("C\\e")."z\\u{2028}"`:'
         + ' class `C\\e` has no static variable, static member class, or'
-        + ' static helper function `#ident("z\\u{2028}")`.');
+        + ' static helper function `"z\\u{2028}"`.');
     });
 
     test('finds a `StaticRef` of a name for which its class has a getter', () => {

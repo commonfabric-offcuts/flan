@@ -21,7 +21,7 @@ use super::func::return_block_of;
 
 use super::{
     BinderKind, ClassScope, DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, ResultKind,
-    Ret, ReturnContext, Step, Task, reference_text_of,
+    Ret, ReturnContext, Step, Task, reference_text_of, variable_text_of,
 };
 
 /// Active member being parsed inside a [`ParseFrame::ClassBody`].
@@ -469,10 +469,7 @@ impl<'a> Parser<'a> {
                 if self.decl_scopes.contains_in_current(&member_name) {
                     return Err(self.syn_msg(
                         kw_pos,
-                        format!(
-                            "Cannot declare `{}` twice.",
-                            reference_text_of(&member_name)
-                        ),
+                        format!("Cannot declare `{}` twice.", variable_text_of(&member_name)),
                     ));
                 }
                 self.decl_scopes
@@ -593,7 +590,7 @@ impl<'a> Parser<'a> {
                     if self.decl_scopes.contains_in_current(&var_name) {
                         return Err(self.syn_msg(
                             name_tok.pos,
-                            format!("Cannot declare `{}` twice.", reference_text_of(&var_name)),
+                            format!("Cannot declare `{}` twice.", variable_text_of(&var_name)),
                         ));
                     }
                     self.check_not_namespace(
@@ -697,7 +694,7 @@ impl<'a> Parser<'a> {
                                     name_tok.pos,
                                     format!(
                                         "Cannot declare `{}` twice.",
-                                        reference_text_of(&var_name)
+                                        variable_text_of(&var_name)
                                     ),
                                 ));
                             }
@@ -1087,7 +1084,7 @@ impl<'a> Parser<'a> {
         for assignment in scope.assignments {
             if let Some(member_kind) = self.decl_scopes.get_in_current(&assignment.name) {
                 self.check_assignable(
-                    &assignment.text,
+                    &assignment.name,
                     Some(member_kind),
                     assignment.first_pos,
                     assignment.mark_pos,
@@ -1098,7 +1095,7 @@ impl<'a> Parser<'a> {
                 around.assignments.push(assignment);
             } else {
                 self.check_assignable(
-                    &assignment.text,
+                    &assignment.name,
                     assignment.kind,
                     assignment.first_pos,
                     assignment.mark_pos,
@@ -1242,7 +1239,7 @@ impl<'a> Parser<'a> {
             if let Some(ref g) = v.guard
                 && arg_decls.contains(&g.name)
             {
-                let shown = reference_text_of(&g.name);
+                let shown = variable_text_of(&g.name);
                 let msg = if ivar_names.contains(&g.name) {
                     format!(
                         "Cannot use instance variable `{shown}` in a guard: only the constructor assigns it."
@@ -1284,14 +1281,14 @@ impl<'a> Parser<'a> {
                 Vec::new()
             };
             for (ref_name, ref_span) in found {
-                let shown = reference_text_of(&ref_name);
+                let shown = variable_text_of(&ref_name);
                 let msg = if ivar_names.contains(&ref_name) {
                     format!(
                         "Cannot use instance variable `{shown}` in an initializer: only the constructor assigns it."
                     )
                 } else {
                     let where_text = if is_member {
-                        format!("member class `{}`", reference_text_of(&init.name))
+                        format!("member class `{}`", variable_text_of(&init.name))
                     } else {
                         "an instance variable's initializer".to_string()
                     };
@@ -1321,8 +1318,8 @@ impl<'a> Parser<'a> {
                         cp,
                         format!(
                             "Cannot use instance variable `{}` as member class `{}` is made: only the constructor assigns it.",
-                            reference_text_of(name),
-                            reference_text_of(&init.name),
+                            variable_text_of(name),
+                            variable_text_of(&init.name),
                         ),
                     );
                 };
@@ -1513,10 +1510,11 @@ impl<'a> Parser<'a> {
 
             if opt && !var.optional {
                 let kw = if var.mutable { "let" } else { "const" };
-                let shown = reference_text_of(pname);
+                let shown = variable_text_of(pname);
+                let reference = reference_text_of(pname);
                 let opt_form = match &var.guard {
-                    None => format!("?{shown}"),
-                    Some(g) => format!("{shown} :: ?{}", reference_text_of(&g.name)),
+                    None => format!("?{reference}"),
+                    Some(g) => format!("{reference} :: ?{}", reference_text_of(&g.name)),
                 };
                 self.note_class_problem(
                     class_start,
@@ -1530,7 +1528,7 @@ impl<'a> Parser<'a> {
                     err_cp,
                     format!(
                         "Cannot mark `{}` unused: it is used.",
-                        reference_text_of(pname)
+                        variable_text_of(pname)
                     ),
                 );
             } else if var.mutable
@@ -1542,7 +1540,7 @@ impl<'a> Parser<'a> {
                     cp,
                     format!(
                         "Cannot assign instance variable `{}` twice.",
-                        reference_text_of(pname)
+                        variable_text_of(pname)
                     ),
                 );
             }

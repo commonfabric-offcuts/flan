@@ -90,7 +90,7 @@ export class OwnDeclarationUses {
    * @returns {string} The message.
    */
   static messageOf(found) {
-    return `Cannot use \`${VarRef.referenceTextOf(found.name)}\` in its own `
+    return `Cannot use \`${VarRef.variableTextOf(found.name)}\` in its own `
       + 'declaration.';
   }
 

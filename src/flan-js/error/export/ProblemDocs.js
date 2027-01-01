@@ -465,7 +465,7 @@ export class ProblemDocs {
           + 'or class statement of its run which comes at or after it: a '
           + 'run\'s definitions are evaluated in order (see '
           + '[subclasses](./classes.md#subclasses)). _reference_ is the name '
-          + 'as a reference to it is written.'
+          + 'as the message shows it.'
       }],
 
       ['DivisionByZero', {
@@ -1434,9 +1434,9 @@ export class ProblemDocs {
           + 'included, if the program has it). (`fvi` finds this before '
           + 'evaluating anything and reports it as a usage error instead, '
           + 'located where the variable first appears.) _reference_ is the '
-          + 'variable as a program writes it: the name, or '
-          + '<code>#ident("<i>name</i>")</code> for a name which is not an '
-          + 'identifier or which is a reserved word. For a few names, the '
+          + 'variable\'s name, as a string literal if it is not an identifier '
+          + 'or is a reserved word (see [quoting in '
+          + 'messages](#quoting-in-messages)). For a few names, the '
           + 'message adds, before its period, what to do instead: for '
           + '`core`, ``; import what is used from a `core:` source, such as '
           + '`import { json } from core:dataFormats` ``; for `globals`, ``; '
@@ -1465,8 +1465,9 @@ export class ProblemDocs {
           + 'function which such code calls; with _static_ `true`, of a static '
           + 'one. Or, with _memberClass_ `true`, a use of a member class '
           + 'before it is made. With _assignment_ `true`, it is an assignment '
-          + 'of the variable by such code. _reference_ is the variable as a '
-          + 'program writes it. Located at the read or the assignment.',
+          + 'of the variable by such code. _reference_ is the variable\'s '
+          + 'name, as for an unbound variable. Located at the read or the '
+          + 'assignment.',
         forms: [
           {}, { static: true }, { memberClass: true },
           { memberClass: true, static: true }, { assignment: true },

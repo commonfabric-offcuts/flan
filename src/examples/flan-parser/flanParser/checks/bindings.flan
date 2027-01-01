@@ -4,7 +4,7 @@ marked `unused`, and not in its own declaration.
 ---
 
 import { ListBuilder } from module:lists
-import { shownName, stop } from module:problems
+import { shownVariable, stop } from module:problems
 import {
   itemsOf, ownNameOf, partsOf, sharedOf, startOf, walk, withNames
 } from module:scopes
@@ -36,7 +36,7 @@ export fn checkOwnUses(program :: Pickle) :: void {
 
       if (pending[name]? && !item[@scope][name]?) {
         stop(
-          `Cannot use $`${shownName(name.string)}$` in its own declaration.`,
+          `Cannot use $`${shownVariable(name.string)}$` in its own declaration.`,
           ?startOf(node, ?item[@start]))
       }
     } else if ((tag == @core.flan.ast.Block@1) && payload[@vars]?) {
@@ -118,7 +118,7 @@ class Binding {
       return
     }
 
-    const shown = shownName(name.string)
+    const shown = shownVariable(name.string)
     const way   = (what == "import") ? "remove it" : "mark it `unused`"
 
     stop(
@@ -137,7 +137,7 @@ Makes the message for a name which is marked `unused` and is used.
 * returns: The message.
 ---
 export fn markedMessage(name :: Symbol) :: String => (
-  `Cannot mark $`${shownName(name.string)}$` unused: it is used.`)
+  `Cannot mark $`${shownVariable(name.string)}$` unused: it is used.`)
 
 ---
 Checks that whatever a program binds is used, and that what it marks `unused` is

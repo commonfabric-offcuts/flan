@@ -306,7 +306,7 @@ fn if_and_boolean_test_errors_locate_whole_operand() {
             "#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")",
             ParseMode::Eval
         ),
-        "e:1:1-38: Unbound variable: `#ident(\"\\e\\u{9b,2028,feff}\\t\\u{d800}\")`."
+        "e:1:1-38: Unbound variable: `\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"`."
     );
     assert_eq!(
         eval_err_msg("!{ 1; const v = @b; => v }", ParseMode::Eval),
@@ -711,6 +711,19 @@ fn enforces_tag_place_and_reserved_reference_words() {
         flan_parse::reference_text_of(&"break this".into()),
         "#ident(\"break this\")"
     );
+
+    for (name, expected) in [
+        ("a", "a"),
+        ("a b", "\"a b\""),
+        ("import", "\"import\""),
+        ("class this", "this"),
+        ("break k", "breaker k"),
+        ("break a b", "breaker #ident(\"a b\")"),
+        ("break if", "breaker #ident(\"if\")"),
+        ("break break", "\"break break\""),
+    ] {
+        assert_eq!(flan_parse::variable_text_of(&name.into()), expected);
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -120,12 +120,12 @@ describe('an unused import', () => {
     ${'import { "a": b } from cap:'}             | ${'1:15: Unused import `b`'}
     ${'import { a: b, b: a } from cap:\nb'}      | ${'1:19: Unused import `a`'}
     ${'import { import: a } from cap:'}          | ${'1:18: Unused import `a`'}
-    ${'import { a, #ident("b, c") } from cap:\na'} | ${'1:13: Unused import `#ident("b, c")`'}
+    ${'import { a, #ident("b, c") } from cap:\na'} | ${'1:13: Unused import `"b, c"`'}
     ${'import { /* 😀 */ a } from cap:'}         | ${'1:18: Unused import `a`'}
     ${'import { a } from cap:; import { b } from cap:\na'} | ${'1:34: Unused import `b`'}
     ${'import ns from cap:'}                     | ${'1:8: Unused import `ns`'}
     ${'import /* a */ ns from cap:'}             | ${'1:16: Unused import `ns`'}
-    ${'import #ident("a b") from cap:'}          | ${'1:8: Unused import `#ident("a b")`'}
+    ${'import #ident("a b") from cap:'}          | ${'1:8: Unused import `"a b"`'}
   `('throws at the name, for `$text`', ({ text, where }) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(where);
   });

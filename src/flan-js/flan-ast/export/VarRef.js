@@ -78,6 +78,13 @@ export class VarRef extends FabricPickle {
    */
   static FORM_WORD = 'ident';
 
+  /**
+   * @type {Set<string>} The names which loops and functions bind their breakers
+   * under, which no `breaker` form refers to.
+   */
+  static #FORM_BREAKERS = Object.freeze(new Set(
+    ['break', 'continue', 'return'].map((word) => Block.breakerNameOf(word))));
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('VarRef');
 
@@ -93,21 +100,6 @@ export class VarRef extends FabricPickle {
   }
 
   /**
-   * Gets the text of a namespace's name as a message shows it where only a name
-   * can be meant: as it is, if a program can write it so, and otherwise as a
-   * string literal (`"a b"`), its content as a message shows a string's. Where
-   * the text is what a program would write, {@link #referenceTextOf} gives it.
-   *
-   * @param {string} name The name.
-   * @returns {string} The text.
-   */
-  static namespaceTextOf(name) {
-    return ReservedWords.has(name)
-      ? `"${name}"`
-      : IdentifierUtil.nameTextOf(name);
-  }
-
-  /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
    * identifier which is not a reserved word); for the name which `this` or
@@ -117,8 +109,9 @@ export class VarRef extends FabricPickle {
    * otherwise the `#ident("<name>")` form (as for the names loops and
    * functions bind theirs under, `break break` and the like), its string
    * literal's content as a message shows a string's
-   * (`MessageText.contentOf()`). As messages write a variable's name, and as
-   * a doc comment's `* args:` names an argument.
+   * (`MessageText.contentOf()`). It is for a message's text of a program, and
+   * is how a doc comment's `* args:` names an argument. Where a message says
+   * what the name is of, {@link #variableTextOf} gives its text.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -152,6 +145,43 @@ export class VarRef extends FabricPickle {
     }
 
     return `#${VarRef.FORM_WORD}("${MessageText.contentOf(name)}")`;
+  }
+
+  /**
+   * Gets the text of a name of a variable (of any kind, a namespace's and a
+   * named block's included) as a message shows it where it says what the name
+   * is of, or where only a name can be meant: the name itself where that is a
+   * reference to the variable; for the name which `this` or `class` refers to,
+   * the word; for the name a `block` binds its breaker under, the form
+   * `breaker <name>`, as a program writes it; and otherwise a string literal
+   * (`"a b"`), its content as a message shows a string's. A reserved word is in
+   * a string literal too, as by itself it would be read as the word.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static variableTextOf(name) {
+    if (typeof name !== 'string') {
+      throw FlanArgError.mustBe('name', 'string');
+    }
+
+    const word = ReservedWords.REFERENCE_WORDS.get(name);
+
+    if (word !== undefined) {
+      return word;
+    } else if (IdentifierUtil.isIdentifier(name) && !ReservedWords.has(name)) {
+      return name;
+    }
+
+    const prefix = Block.breakerNameOf('');
+
+    if (name.startsWith(prefix) && !VarRef.#FORM_BREAKERS.has(name)) {
+      const rest = name.slice(prefix.length);
+
+      return `${Block.BREAKER_KEYWORD} ${VarRef.referenceTextOf(rest)}`;
+    }
+
+    return `"${MessageText.contentOf(name)}"`;
   }
 
   static {

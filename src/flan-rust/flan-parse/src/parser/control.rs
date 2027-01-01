@@ -12,7 +12,7 @@ use crate::lexer::{FlanToken, FlanTokenKind};
 use super::stmt::ends_escape_form;
 use super::{
     DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret, Step, Task, TryState, WhileState,
-    reference_text_of,
+    reference_text_of, variable_text_of,
 };
 
 /// Prefixes a plain block/escape name with `"break "`.
@@ -38,7 +38,7 @@ impl<'a> Parser<'a> {
                 pos,
                 format!(
                     "Cannot use `{}` as both a block's name and a variable's name where both are in scope.",
-                    reference_text_of(name)
+                    variable_text_of(name)
                 ),
             ));
         }
@@ -59,7 +59,7 @@ impl<'a> Parser<'a> {
                 name_tok.pos,
                 format!(
                     "Cannot use `{}` as both a block's name and a variable's name where both are in scope.",
-                    reference_text_of(&plain_name)
+                    variable_text_of(&plain_name)
                 ),
             ));
         }

@@ -18,7 +18,7 @@ use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
 use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
 use crate::completion::Completion;
-use crate::parser::reference_text_of;
+use crate::parser::{reference_text_of, variable_text_of};
 
 /// Names of methods every `Object` has (cannot be defined by a user class),
 /// matching JS `ClassRefs.objectMethodNames()`.
@@ -106,7 +106,7 @@ fn cross_use_msg(is_static: bool, word: &str, name: &FlanStringAtom) -> String {
     } else {
         "outside the class's static code."
     };
-    format!("Cannot use {word} `{}` {side}", reference_text_of(name))
+    format!("Cannot use {word} `{}` {side}", variable_text_of(name))
 }
 
 fn static_ref_text(target: &CoreExpr, name: &FlanStringAtom) -> String {
@@ -635,7 +635,7 @@ impl<'a> Checker<'a> {
                     NodePtr::Function(f),
                     format!(
                         "Cannot name helper function `{}` like {}.",
-                        reference_text_of(name),
+                        variable_text_of(name),
                         var_word_of(v, true)
                     ),
                 );
@@ -794,7 +794,7 @@ impl<'a> Checker<'a> {
                                 NodePtr::VarRef(g),
                                 format!(
                                     "Cannot use static helper function `{}` in {owner} guard.",
-                                    reference_text_of(&g.name)
+                                    variable_text_of(&g.name)
                                 ),
                             );
                         }
@@ -811,7 +811,7 @@ impl<'a> Checker<'a> {
                             NodePtr::VarRef(g),
                             format!(
                                 "Cannot use static helper function `{}` in {owner} guard.",
-                                reference_text_of(&g.name)
+                                variable_text_of(&g.name)
                             ),
                         );
                     }
@@ -877,7 +877,7 @@ impl<'a> Checker<'a> {
                         gptr,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
-                            reference_text_of(&v.name)
+                            variable_text_of(&v.name)
                         ),
                     ));
                     continue;
@@ -1025,7 +1025,7 @@ impl<'a> Checker<'a> {
                                     target,
                                     format!(
                                         "Cannot use static helper function `{}` before every {side} variable is assigned.",
-                                        reference_text_of(name)
+                                        variable_text_of(name)
                                     ),
                                 );
                             }
@@ -1266,7 +1266,7 @@ impl<'a> Checker<'a> {
                         target,
                         format!(
                             "Cannot use helper function `{}` before every {side} variable is assigned.",
-                            reference_text_of(name)
+                            variable_text_of(name)
                         ),
                     );
                 }
@@ -1280,7 +1280,7 @@ impl<'a> Checker<'a> {
                         target,
                         format!(
                             "Cannot use static helper function `{}` before every {side} variable is assigned.",
-                            reference_text_of(name)
+                            variable_text_of(name)
                         ),
                     );
                 }
@@ -1296,7 +1296,7 @@ impl<'a> Checker<'a> {
                             target,
                             format!(
                                 "Cannot use member class `{}` before every {side} variable is assigned.",
-                                reference_text_of(name)
+                                variable_text_of(name)
                             ),
                         );
                     }
@@ -1308,7 +1308,7 @@ impl<'a> Checker<'a> {
                         target,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
-                            reference_text_of(name)
+                            variable_text_of(name)
                         ),
                     );
                 }
@@ -1324,7 +1324,7 @@ impl<'a> Checker<'a> {
                             target,
                             format!(
                                 "Cannot use static member class `{}` before every {side} variable is assigned.",
-                                reference_text_of(name)
+                                variable_text_of(name)
                             ),
                         );
                     }
@@ -1336,7 +1336,7 @@ impl<'a> Checker<'a> {
                         target,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
-                            reference_text_of(name)
+                            variable_text_of(name)
                         ),
                     );
                 }
@@ -1381,7 +1381,7 @@ impl<'a> Checker<'a> {
                     aptr,
                     format!(
                         "Cannot assign to static variable `{}` outside a static block.",
-                        reference_text_of(&a.name)
+                        variable_text_of(&a.name)
                     ),
                 );
             } else if !part.is_static() {
@@ -1408,7 +1408,7 @@ impl<'a> Checker<'a> {
                     aptr,
                     format!(
                         "Cannot assign to {what} `{}` outside the constructor.",
-                        reference_text_of(&a.name)
+                        variable_text_of(&a.name)
                     ),
                 );
             } else if part.is_static() {
@@ -1424,7 +1424,7 @@ impl<'a> Checker<'a> {
                     aptr,
                     format!(
                         "Cannot use {what} `{}` in the class's static code.",
-                        reference_text_of(&a.name)
+                        variable_text_of(&a.name)
                     ),
                 );
             }
@@ -1462,7 +1462,7 @@ impl<'a> Checker<'a> {
                         aptr,
                         format!(
                             "Cannot assign {side} variable `{}` here: {where_allowed}",
-                            reference_text_of(&a.name)
+                            variable_text_of(&a.name)
                         ),
                     );
                 }
@@ -1587,7 +1587,7 @@ impl<'a> Checker<'a> {
                     "Cannot use `{}`: class `{}` has no static variable, static member class, or static helper function `{}`.",
                     static_ref_text(target, name),
                     content_of_string(&shown_name),
-                    reference_text_of(name)
+                    variable_text_of(name)
                 ),
             );
         } else if has_getter {
@@ -1611,7 +1611,7 @@ impl<'a> Checker<'a> {
                 node_ptr,
                 format!(
                     "Cannot use static variable `{}` before it is assigned.",
-                    reference_text_of(name)
+                    variable_text_of(name)
                 ),
             );
         }
@@ -1764,7 +1764,7 @@ impl<'a> Checker<'a> {
                             NodePtr::VarRef(g),
                             format!(
                                 "Cannot use static helper function `{}` before every {side} variable is assigned.",
-                                reference_text_of(&g.name)
+                                variable_text_of(&g.name)
                             ),
                         );
                         continue;
@@ -1807,19 +1807,19 @@ impl<'a> Checker<'a> {
                 let msg = match (is_static, v.member_class) {
                     (false, true) => format!(
                         "Member class `{}` is not made by the constructor.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                     (false, false) => format!(
                         "Instance variable `{}` has no initializer, and no constructor assigns it.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                     (true, true) => format!(
                         "Static member class `{}` is not made by the static constructor.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                     (true, false) => format!(
                         "Static variable `{}` has no initializer, and no static block assigns it.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                 };
                 self.record_err(class_id, phase, vspan, NodePtr::ClassVar(v), msg);
@@ -1829,19 +1829,19 @@ impl<'a> Checker<'a> {
                 let msg = match (is_static, v.member_class) {
                     (false, true) => format!(
                         "Member class `{}` is not made on every path through the constructor.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                     (false, false) => format!(
                         "Instance variable `{}` is not assigned on every path through the constructor.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                     (true, true) => format!(
                         "Static member class `{}` is not made on every path through the static constructor.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                     (true, false) => format!(
                         "Static variable `{}` is not assigned on every path through the static block.",
-                        reference_text_of(&v.name)
+                        variable_text_of(&v.name)
                     ),
                 };
                 self.record_err(
@@ -1891,12 +1891,12 @@ impl<'a> Checker<'a> {
                         let msg = if is_member {
                             format!(
                                 "Cannot use static member class `{}` before it is made.",
-                                reference_text_of(&g.name)
+                                variable_text_of(&g.name)
                             )
                         } else {
                             format!(
                                 "Cannot use static variable `{}` before it is assigned.",
-                                reference_text_of(&g.name)
+                                variable_text_of(&g.name)
                             )
                         };
                         err = Some((
@@ -1916,12 +1916,12 @@ impl<'a> Checker<'a> {
                     let msg = if is_member {
                         format!(
                             "Cannot use static member class `{}` before it is made.",
-                            reference_text_of(&g.name)
+                            variable_text_of(&g.name)
                         )
                     } else {
                         format!(
                             "Cannot use static variable `{}` before it is assigned.",
-                            reference_text_of(&g.name)
+                            variable_text_of(&g.name)
                         )
                     };
                     let rg_span = f.result_guard.as_ref().and_then(|rg| rg.span());
@@ -1955,13 +1955,13 @@ fn instance_member_in_guard_msg(
         };
         return Some(format!(
             "Cannot use {what} `{}` in {owner} guard.",
-            reference_text_of(&g.name)
+            variable_text_of(&g.name)
         ));
     }
     if ihelpers.contains(&g.name) {
         return Some(format!(
             "Cannot use helper function `{}` in {owner} guard.",
-            reference_text_of(&g.name)
+            variable_text_of(&g.name)
         ));
     }
     None
@@ -2337,7 +2337,7 @@ fn check_core_classes_in_expr(
                     NodePtr::VarSet(a),
                     format!(
                         "Cannot assign {word} `{}` anything but a class.",
-                        reference_text_of(&a.name)
+                        variable_text_of(&a.name)
                     ),
                 );
                 stack.push(Frame::Expr(&a.expr, here));
@@ -2351,7 +2351,7 @@ fn check_core_classes_in_expr(
                     NodePtr::VarSet(a),
                     format!(
                         "Cannot assign {word} `{}` anything but a class.",
-                        reference_text_of(&a.name)
+                        variable_text_of(&a.name)
                     ),
                 );
             } else if cls.assign_state.maybe.contains(var_idx) {
@@ -2360,7 +2360,7 @@ fn check_core_classes_in_expr(
                     phase,
                     here,
                     NodePtr::VarSet(a),
-                    format!("Cannot make {word} `{}` twice.", reference_text_of(&a.name)),
+                    format!("Cannot make {word} `{}` twice.", variable_text_of(&a.name)),
                 );
             }
             checker.active_classes[class_idx].making_var_idx = Some(var_idx);
@@ -2469,7 +2469,7 @@ fn check_core_classes_in_expr(
                                     NodePtr::VarRef(sup_ref.as_ref()),
                                     format!(
                                         "Cannot use {word} `{}` before it is made.",
-                                        reference_text_of(&sup_ref.name)
+                                        variable_text_of(&sup_ref.name)
                                     ),
                                 );
                             }
@@ -2801,7 +2801,7 @@ fn check_core_classes_in_expr(
                                     NodePtr::Arg(p),
                                     format!(
                                         "Cannot declare `{}` in the constructor: it is {}'s name.",
-                                        reference_text_of(n),
+                                        variable_text_of(n),
                                         var_word_of(v, true)
                                     ),
                                 ));
@@ -3103,7 +3103,7 @@ fn check_core_classes_in_expr(
                             NodePtr::VarSet(assign),
                             format!(
                                 "Cannot assign with `?` to `{}`: it is declared without `?`, so it may not hold `void`.",
-                                reference_text_of(&assign.name)
+                                variable_text_of(&assign.name)
                             ),
                         );
                     } else if twice_err {
@@ -3114,7 +3114,7 @@ fn check_core_classes_in_expr(
                             NodePtr::VarSet(assign),
                             format!(
                                 "Cannot assign {side} variable `{}` twice.",
-                                reference_text_of(&assign.name)
+                                variable_text_of(&assign.name)
                             ),
                         );
                     }
@@ -3301,12 +3301,12 @@ fn check_core_classes_in_expr(
                                 let msg = if is_static {
                                     format!(
                                         "Cannot declare `{}` in a static block: it is a static variable's name.",
-                                        reference_text_of(&v.name)
+                                        variable_text_of(&v.name)
                                     )
                                 } else {
                                     format!(
                                         "Cannot declare `{}` in the constructor: it is {}'s name.",
-                                        reference_text_of(&v.name),
+                                        variable_text_of(&v.name),
                                         var_word_of(cv, true)
                                     )
                                 };
@@ -3337,12 +3337,12 @@ fn check_core_classes_in_expr(
                                     let msg = if is_static {
                                         format!(
                                             "Cannot declare `{}` in a static block: it is a static variable's name.",
-                                            reference_text_of(n)
+                                            variable_text_of(n)
                                         )
                                     } else {
                                         format!(
                                             "Cannot declare `{}` in the constructor: it is {}'s name.",
-                                            reference_text_of(n),
+                                            variable_text_of(n),
                                             var_word_of(cv, true)
                                         )
                                     };

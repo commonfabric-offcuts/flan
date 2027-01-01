@@ -92,7 +92,7 @@ those of the [grammar](./grammar.md#grammar).
   > #ident("two words") + 1
   6
   > #ident("three little words")
-  (entry #6):1:1-28: Unbound variable: `#ident("three little words")`.
+  (entry #6):1:1-28: Unbound variable: `"three little words"`.
   > #ident(it)
   (entry #7):1:8: Unexpected token `it`; expected a string.
   > fn labeled(class: #ident("class")) => `<b class=${#ident("class")}>`

@@ -2171,7 +2171,7 @@ export class Translator {
 
     if (slotRef.isLet && !this.#badGuards.has(varRef)) {
       this.#note(FlanRuntimeError.withSpan(
-        FlanRuntimeError.mutableGuard(VarRef.referenceTextOf(varRef.name)),
+        FlanRuntimeError.mutableGuard(VarRef.variableTextOf(varRef.name)),
         guardSpan ?? this.#nearestSpanOf(varRef)));
       this.#badGuards.add(varRef);
     }
@@ -2612,7 +2612,7 @@ export class Translator {
       (namespace === null)
         ? FlanRuntimeError.importNoName(key, source)
         : FlanRuntimeError.importNoNamespaceName(
-          `${VarRef.namespaceTextOf(namespace)}.`
+          `${VarRef.variableTextOf(namespace)}.`
             + IdentifierUtil.nameTextOf(key),
           key, source),
       span));

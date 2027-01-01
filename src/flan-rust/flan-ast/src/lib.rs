@@ -81,17 +81,26 @@ pub fn is_reserved_word(word: &str) -> bool {
     RESERVED_WORDS.contains(&word)
 }
 
-/// Formats a namespace's name as a message shows it where only a name can be meant: as it
-/// is, if a program can write it so, and otherwise as a string literal
-/// (`VarRef.namespaceTextOf`).
-pub fn namespace_text_of(name: &FlanStringAtom) -> String {
+/// Formats a name of a variable, of any kind, as a message shows it where it says what the name is
+/// of, or where only a name can be meant: as it is, if a program can write it so, and otherwise as a
+/// string literal (`VarRef.variableTextOf`).
+pub fn variable_text_of(name: &FlanStringAtom) -> String {
     match name.as_ascii() {
-        Some(word) if is_reserved_word(word) => format!("\"{word}\""),
-        _ => name_text_of_atom(name),
+        Some(THIS_NAME) => return "this".to_string(),
+        Some(CLASS_NAME) => return "class".to_string(),
+        Some(word) if is_reserved_word(word) => return format!("\"{word}\""),
+        Some("break break" | "break continue" | "break return") => {}
+        _ => {
+            if let Some(rest) = name.strip_prefix("break ") {
+                return format!("breaker {}", reference_text_of(&rest));
+            }
+        }
     }
+    name_text_of_atom(name)
 }
 
-/// Formats a variable name as Flan source (`VarRef.referenceTextOf`).
+/// Formats a variable name as Flan source (`VarRef.referenceTextOf`), for a message's text of a
+/// program. Where a message says what the name is of, [`variable_text_of`] gives its text.
 pub fn reference_text_of(name: &FlanStringAtom) -> String {
     if let Some(s) = name.as_ascii() {
         if is_identifier(s) && !is_reserved_word(s) {

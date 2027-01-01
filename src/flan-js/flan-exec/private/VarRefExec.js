@@ -162,7 +162,7 @@ export class VarRefExec {
   #readExternal(bound) {
     if (bound === Environment.UNBOUND) {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.unboundVariable(VarRef.referenceTextOf(this.#name)),
+        FlanRuntimeError.unboundVariable(VarRef.variableTextOf(this.#name)),
         this.#span);
     }
 

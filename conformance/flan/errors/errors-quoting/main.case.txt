@@ -1,7 +1,7 @@
 #
 # What a message quotes, as the manual's errors page states ("Quoting in
-# messages"): a name which a program writes as Flan source (a method's or a
-# getter's after a `.`, a variable's) as Flan writes it, and a key, a
+# messages"): a variable's, a method's, or a getter's name as a string
+# literal, unless it is an identifier, and a key, a
 # keyword, a tag, or a name standing for itself as a message shows a string,
 # its content as a string literal writes it, without the quotes. Either way,
 # every character which is not graphic is in a `\u{...}` escape, so that a
@@ -15,8 +15,7 @@
 #
 # The syntax errors of a program: a record literal's repeated key, a keyword
 # given twice in a call and in a message, a keyword declared twice, a keyword
-# a braced `throw` does not take, and a variable's name, as a reference to it
-# is written.
+# a braced `throw` does not take, and a variable's name.
 #
 
 $ fvi --no-read \
@@ -60,21 +59,21 @@ exit 2
 $ fvi --no-read 'fn (k: a, #ident("\e\u{9b,2028,feff}\t\u{d800}")) => a'
 --
 stderr:
-(program):1:11: Cannot put the positional argument `#ident("\e\u{9b,2028,feff}\t\u{d800}")` after a keyword argument.
+(program):1:11: Cannot put the positional argument `"\e\u{9b,2028,feff}\t\u{d800}"` after a keyword argument.
 --
 exit 2
 
 $ fvi --no-read --load-from=staticCode.flan
 --
 stderr:
-staticCode.flan:4:24: Cannot use instance variable `#ident("\e\u{9b,2028,feff}\t\u{d800}")` in the class's static code.
+staticCode.flan:4:24: Cannot use instance variable `"\e\u{9b,2028,feff}\t\u{d800}"` in the class's static code.
 --
 exit 2
 
 $ fvi --no-read '#ident("\e\u{9b,2028,feff}\t\u{d800}")'
 --
 stderr:
-(program):1:1-38: Unbound variable: `#ident("\e\u{9b,2028,feff}\t\u{d800}")`.
+(program):1:1-38: Unbound variable: `"\e\u{9b,2028,feff}\t\u{d800}"`.
 --
 exit 2
 

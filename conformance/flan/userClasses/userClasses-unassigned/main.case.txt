@@ -284,7 +284,7 @@ exit 1
 $ flan --eval 'class A { class D { public n() => #ident("a b"); static { new (this)().n() } }; const #ident("a b") = 1; public m() => [D, #ident("a b")] }; => new A().m()'
 --
 stderr:
-(program):1:35-47: Cannot use instance variable `#ident("a b")` before it is assigned.
+(program):1:35-47: Cannot use instance variable `"a b"` before it is assigned.
 --
 exit 1
 
