@@ -29,14 +29,14 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @v,
+              id: @v,
               span: {
                 length: 1,
                 start: 96
               }
             },
             #core.flan.ast.VarRef@1 {
-              name: @stdout,
+              id: @stdout,
               span: {
                 length: 6,
                 start: 99
@@ -50,7 +50,7 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
           start: 77
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @debugger,
+          id: @debugger,
           span: {
             length: 8,
             start: 77
@@ -63,8 +63,8 @@ $ bash tree.txt debugAst onlyAst.flan && flan --debug-ast debugAst
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @v,
-          name: @v
+          id: @v,
+          key: @v
         }
       ],
       source: "module:once",
@@ -100,8 +100,8 @@ $ flan --eval 'dataFormats.fval1.write(stdout, dataFormats.flanCode.parse(dataFo
       #core.flan.ast.Function@1 {
         args: [
           #core.flan.ast.Arg@1 {
+            id: @x,
             kind: @required,
-            name: @x,
             span: {
               length: 1,
               start: 17
@@ -112,7 +112,7 @@ $ flan --eval 'dataFormats.fval1.write(stdout, dataFormats.flanCode.parse(dataFo
           message: #core.flan.ast.Message@1 {
             args: [
               #core.flan.ast.VarRef@1 {
-                name: @x,
+                id: @x,
                 span: {
                   length: 1,
                   start: 23
@@ -134,7 +134,7 @@ $ flan --eval 'dataFormats.fval1.write(stdout, dataFormats.flanCode.parse(dataFo
           },
           target: #core.flan.ast.Intrinsics@1(null)
         },
-        name: @double,
+        id: @double,
         span: {
           length: 21,
           start: 7
@@ -163,7 +163,7 @@ $ flan --eval 'dataFormats.fval1.write(stdout, dataFormats.flanCode.parse(dataFo
             }
           ]
         },
-        name: @fail,
+        id: @fail,
         resultOpt: true,
         span: {
           length: 35,

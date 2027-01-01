@@ -614,7 +614,7 @@ describe('`const` class member guards', () => {
     const v    = /** @type {ClassVar} */ (node.instanceVars[0]);
 
     expect(v.guard).toBeInstanceOf(VarRef);
-    expect(v.guard?.name).toBe('Int');
+    expect(v.guard?.id).toBe('Int');
     expect(v.doc).toBe('Count.\n');
     expect(v.unused).toBe(true);
   });
@@ -659,8 +659,8 @@ describe('`const` class member guards', () => {
         body: #core.flan.ast.Block@1 {
           funcs: [
             #core.flan.ast.Class@1 {
-              name: @C,
-              superclass: #core.flan.ast.VarRef@1 { name: @Object },
+              id: @C,
+              superclass: #core.flan.ast.VarRef@1 { id: @Object },
               instanceConstructor: #core.flan.ast.Function@1 {
                 args: [],
                 expr: #core.flan.ast.Block@1 {
@@ -674,9 +674,9 @@ describe('`const` class member guards', () => {
               },
               staticVars: [
                 #core.flan.ast.ClassVar@1 {
-                  name: @x,
+                  id: @x,
                   guard: #core.flan.ast.VarRef@1 {
-                    name: @Int,
+                    id: @Int,
                     span: { path: "f", start: 10, length: 3 }
                   },
                   unused: true
@@ -687,14 +687,14 @@ describe('`const` class member guards', () => {
                 expr: #core.flan.ast.Block@1 {
                   vars: [
                     #core.flan.ast.VarDef@1 {
-                      name: @v,
+                      id: @v,
                       expr: #core.flan.ast.Literal@1 { value: ${rhsFval} }
                     }
                   ],
                   statements: [
                     #core.flan.ast.VarSet@1 {
-                      name: @x,
-                      expr: #core.flan.ast.VarRef@1 { name: @v },
+                      id: @x,
+                      expr: #core.flan.ast.VarRef@1 { id: @v },
                       span: { path: "f", start: 40, length: 5 }
                     }
                   ]
@@ -704,7 +704,7 @@ describe('`const` class member guards', () => {
             }
           ],
           statements: [],
-          result: #core.flan.ast.VarRef@1 { name: @C }
+          result: #core.flan.ast.VarRef@1 { id: @C }
         }
       }
     `;
@@ -717,7 +717,7 @@ describe('`const` class member guards', () => {
     // valid passes, invalid fails at the annotation span.
     const staticInitOnly = unwrappedStaticOf('"bad"')
       .replace(/vars: \[[\s\S]*?\],\n\s*statements:/, 'statements:')
-      .replace('#core.flan.ast.VarRef@1 { name: @v }',
+      .replace('#core.flan.ast.VarRef@1 { id: @v }',
         '#core.flan.ast.Literal@1 { value: "bad" }');
 
     expect(astErrorOf(staticInitOnly).span)
@@ -733,7 +733,7 @@ describe('`const` class member guards', () => {
         body: #core.flan.ast.Block@1 {
           vars: [
             #core.flan.ast.VarDef@1 {
-              name: @NoGuard,
+              id: @NoGuard,
               opt: true,
               expr: #core.flan.ast.Block@1 { statements: [] },
               unused: true
@@ -741,21 +741,21 @@ describe('`const` class member guards', () => {
           ],
           funcs: [
             #core.flan.ast.Class@1 {
-              name: @C,
-              superclass: #core.flan.ast.VarRef@1 { name: @Object },
+              id: @C,
+              superclass: #core.flan.ast.VarRef@1 { id: @Object },
               instanceVars: [
                 #core.flan.ast.ClassVar@1 {
-                  name: @a,
+                  id: @a,
                   guard: #core.flan.ast.VarRef@1 {
-                    name: @${aGuard},
+                    id: @${aGuard},
                     span: { path: "f", start: 10, length: 3 }
                   },
                   unused: true
                 },
                 #core.flan.ast.ClassVar@1 {
-                  name: @b,
+                  id: @b,
                   guard: #core.flan.ast.VarRef@1 {
-                    name: @String,
+                    id: @String,
                     span: { path: "f", start: 20, length: 6 }
                   },
                   unused: true
@@ -766,12 +766,12 @@ describe('`const` class member guards', () => {
                 expr: #core.flan.ast.Block@1 {
                   statements: [
                     #core.flan.ast.VarSet@1 {
-                      name: @b,
+                      id: @b,
                       expr: #core.flan.ast.Literal@1 { value: "ok" },
                       span: { path: "f", start: 30, length: 6 }
                     },
                     #core.flan.ast.VarSet@1 {
-                      name: @a,
+                      id: @a,
                       expr: #core.flan.ast.Literal@1 { value: ${aVal} },
                       span: { path: "f", start: 40, length: 6 }
                     }
@@ -796,7 +796,7 @@ describe('`const` class member guards', () => {
           ],
           statements: [],
           result: #core.flan.ast.Call@1 {
-            target: #core.flan.ast.VarRef@1 { name: @C },
+            target: #core.flan.ast.VarRef@1 { id: @C },
             message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
           }
         }
@@ -824,12 +824,12 @@ describe('`const` class member guards', () => {
         body: #core.flan.ast.Block@1 {
           funcs: [
             #core.flan.ast.Class@1 {
-              name: @C,
-              superclass: #core.flan.ast.VarRef@1 { name: @Object },
+              id: @C,
+              superclass: #core.flan.ast.VarRef@1 { id: @Object },
               instanceVars: [
                 #core.flan.ast.ClassVar@1 {
-                  name: @x,
-                  guard: #core.flan.ast.VarRef@1 { name: @Int },
+                  id: @x,
+                  guard: #core.flan.ast.VarRef@1 { id: @Int },
                   unused: true
                 }
               ],
@@ -838,7 +838,7 @@ describe('`const` class member guards', () => {
                 expr: #core.flan.ast.Block@1 {
                   statements: [
                     #core.flan.ast.VarSet@1 {
-                      name: @x,
+                      id: @x,
                       expr: #core.flan.ast.Literal@1 { value: 1 }
                     }
                   ],
@@ -862,7 +862,7 @@ describe('`const` class member guards', () => {
           ],
           statements: [],
           result: #core.flan.ast.Call@1 {
-            target: #core.flan.ast.VarRef@1 { name: @C },
+            target: #core.flan.ast.VarRef@1 { id: @C },
             message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
           }
         }

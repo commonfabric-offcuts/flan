@@ -368,17 +368,17 @@ export class FlanAst {
 
     switch (n.kind) {
       case 'varDef': {
-        return /** @type {T} */ (VarDef.of(n.name, n.expr, n.span, n.opt,
+        return /** @type {T} */ (VarDef.of(n.id, n.expr, n.span, n.opt,
           n.mutable, n.doc, true, n.guard));
       }
 
       case 'function': {
-        return /** @type {T} */ (Function.of(n.name, n.args, n.expr,
+        return /** @type {T} */ (Function.of(n.id, n.args, n.expr,
           n.span, n.doc, n.resultOpt, true, n.resultGuard, n.resultDoc));
       }
 
       case 'class': {
-        return /** @type {T} */ (Class.of(n.name, n.instanceVars,
+        return /** @type {T} */ (Class.of(n.id, n.instanceVars,
           n.instanceConstructor, [...n.instanceMethods],
           [...n.instanceFuncs], n.span, n.isFinal, n.doc,
           {
@@ -447,7 +447,7 @@ export class FlanAst {
       }
 
       case 'class': {
-        return Class.of(node.name,
+        return Class.of(node.id,
           /** @type {*} */ (mapAll(node.instanceVars)),
           /** @type {*} */ (map(node.instanceConstructor)),
           /** @type {*} */ (mapAll(node.instanceMethods)),
@@ -465,14 +465,14 @@ export class FlanAst {
       }
 
       case 'function': {
-        return Function.of(node.name,
+        return new Function(node.id,
           /** @type {*} */ (mapAll(node.args)),
           /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt,
           node.unused,
           (node.resultGuard === null)
             ? null
             : /** @type {*} */ (map(node.resultGuard)),
-          node.resultDoc);
+          node.resultDoc, node.name);
       }
 
       case 'guardCheck': {
@@ -526,7 +526,7 @@ export class FlanAst {
       }
 
       case 'arg': {
-        return Arg.of(node.name, node.argKind, {
+        return Arg.of(node.id, node.argKind, {
           key:    node.key,
           guard:  (node.guard === null)
             ? null
@@ -538,7 +538,7 @@ export class FlanAst {
       }
 
       case 'classVar': {
-        return ClassVar.of(node.name, {
+        return ClassVar.of(node.id, {
           guard:       (node.guard === null)
             ? null
             : /** @type {*} */ (map(node.guard)),
@@ -552,13 +552,13 @@ export class FlanAst {
       }
 
       case 'varDef': {
-        return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
+        return VarDef.of(node.id, /** @type {*} */ (map(node.expr)),
           span, node.opt, node.mutable, node.doc, node.unused,
           (node.guard === null) ? null : /** @type {*} */ (map(node.guard)));
       }
 
       case 'varSet': {
-        return VarSet.of(node.name, /** @type {*} */ (map(node.expr)),
+        return VarSet.of(node.id, /** @type {*} */ (map(node.expr)),
           span, node.opt);
       }
 
@@ -607,7 +607,7 @@ export class FlanAst {
       }
 
       case 'varRef': {
-        return VarRef.of(node.name, span);
+        return VarRef.of(node.id, span);
       }
 
       case 'voidGuard': {

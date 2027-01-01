@@ -3,7 +3,7 @@ fval1: #core.flan.ast.Program@1 {
   imports: [
     #core.flan.ast.Import@1 {
       source: "core:base",
-      bindings: [{ key: @Object, name: @Object }]
+      bindings: [{ key: @Object, id: @Object }]
     }
   ],
   body: #core.flan.ast.Try@1 {
@@ -11,17 +11,17 @@ fval1: #core.flan.ast.Program@1 {
       span: { start: 1, length: 80 },
       funcs: [
         #core.flan.ast.Function@1 {
-          name: @f,
+          id: @f,
           unused: true,
           span: { start: 40, length: 9 },
           args: [],
           expr: #core.flan.ast.Literal@1 { value: 1 }
         },
         #core.flan.ast.Class@1 {
-          name: @C,
+          id: @C,
           unused: true,
           span: { path: "elsewhere" },
-          superclass: #core.flan.ast.VarRef@1 { name: @Object },
+          superclass: #core.flan.ast.VarRef@1 { id: @Object },
           staticConstructor: #core.flan.ast.Function@1 {
             args: [],
             resultOpt: true,
@@ -49,9 +49,9 @@ fval1: #core.flan.ast.Program@1 {
       ],
       statements: []
     },
-    catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e },
+    catchArg: #core.flan.ast.Arg@1 { kind: @required, id: @e },
     handler: #core.flan.ast.Call@1 {
-      target: #core.flan.ast.VarRef@1 { name: @e },
+      target: #core.flan.ast.VarRef@1 { id: @e },
       message: #core.flan.ast.Message@1 { name: @"get stack", args: [] }
     }
   }

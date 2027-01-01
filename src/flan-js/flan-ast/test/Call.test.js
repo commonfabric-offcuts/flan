@@ -210,7 +210,7 @@ describe('the sugar forms, parsed', () => {
     expect(call.kind).toBe('call');
     expect(call.name).toBe('get length');
     expect(call.args).toStrictEqual([]);
-    expect(/** @type {VarRef} */ (call.target).name).toBe('a');
+    expect(/** @type {VarRef} */ (call.target).id).toBe('a');
     expect(FreeVariables.of(call)).toStrictEqual(['a']);
   });
 

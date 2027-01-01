@@ -15,14 +15,14 @@ import { Block } from '#x/Block';
  * `#ident("<name>")` for any name; the two mean the same. Make one with
  * {@link VarRef.of}.
  *
- * As a value, it is the pickle `core.flan.ast.VarRef@1 { name }` (see the
- * manual's page on Flan AST types), whose `name` is a `symbol`; the getter
- * {@link #name} gives it as a plain JS string, as {@link VarRef.of} takes
+ * As a value, it is the pickle `core.flan.ast.VarRef@1 { id }` (see the
+ * manual's page on Flan AST types), whose `id` is a `symbol`; the getter
+ * {@link #id} gives it as a plain JS string, as {@link VarRef.of} takes
  * it.
  */
 export class VarRef extends FabricPickle {
-  /** @type {string} The name. */
-  #name;
+  /** @type {string} The id. */
+  #id;
 
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
@@ -31,20 +31,20 @@ export class VarRef extends FabricPickle {
    * Constructs an instance. Use {@link VarRef.of} rather than calling this
    * directly.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(name, span = null) {
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
+  constructor(id, span = null) {
+    if (typeof id !== 'string') {
+      throw FlanArgError.mustBe('id', 'string');
     }
 
     const theSpan = AstPayload.spanOf(span);
 
     super(VarRef.TAG,
-      AstPayload.payload([['name', AstPayload.symbol(name)]], theSpan));
+      AstPayload.payload([['id', AstPayload.symbol(id)]], theSpan));
 
-    this.#name = name;
+    this.#id = id;
     this.#span = theSpan;
   }
 
@@ -57,9 +57,9 @@ export class VarRef extends FabricPickle {
     return 'varRef';
   }
 
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
+  /** @returns {string} The id. */
+  get id() {
+    return this.#id;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -99,12 +99,12 @@ export class VarRef extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {VarRef} The instance.
    */
-  static of(name, span = null) {
-    return new VarRef(name, span);
+  static of(id, span = null) {
+    return new VarRef(id, span);
   }
 
   /**

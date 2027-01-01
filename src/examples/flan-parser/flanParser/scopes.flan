@@ -65,14 +65,14 @@ Adds the names which some nodes bind to those of a scope.
 
 * args:
   * scope: The scope: a record of what the checks have of each name, by name.
-  * nodes: The nodes. One may have no name.
+  * nodes: The nodes. One may have no id.
 * returns: The scope with them, each `true`.
 ---
 export fn withNames(scope :: Record, nodes :: Array) :: Record {
   let result = scope
 
   nodes.forEach(fn (-, node) {
-    const ?name = node.payload[@name]
+    const ?name = node.payload[@id]
 
     if (name?) {
       result = { ...result, (name): true }
@@ -89,8 +89,8 @@ has one.
   * payload: Its node's payload.
 * returns: A scope with just that.
 ---
-export fn ownNameOf(payload :: Record) :: Record => (payload[@name]?
-  ? { (payload[@name]): true }
+export fn ownNameOf(payload :: Record) :: Record => (payload[@id]?
+  ? { (payload[@id]): true }
   : {})
 
 ---
@@ -151,7 +151,7 @@ export fn declaredIn(item :: Record) :: Record {
     const own = var.payload
 
     items.addAll(itemsOf([?own[@guard], own[@expr]], scope, shared))
-    scope = { ...scope, (own[@name]): true }
+    scope = { ...scope, (own[@id]): true }
   })
   scope = withNames(scope, funcs)
   items.addAll(itemsOf(funcs, scope, shared))
@@ -274,7 +274,7 @@ export fn partsOf(item :: Record, :classFields :: ?Array) :: Array {
 
     (payload[@imports] ?? []).forEach(fn (-, node) {
       (node.payload[@bindings] ?? []).forEach(fn (-, binding) {
-        inner = { ...inner, (binding[@name]): true }
+        inner = { ...inner, (binding[@id]): true }
       })
     })
     return itemsOf([payload[@body]], inner, shared)
@@ -332,7 +332,7 @@ export fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
     const node = item[@node]
 
     if (node.tag == @core.flan.ast.VarRef@1) {
-      const name = node.payload[@name]
+      const name = node.payload[@id]
 
       if (names[name]? && !item[@scope][name]?) {
         found = { ...found, (name): true }

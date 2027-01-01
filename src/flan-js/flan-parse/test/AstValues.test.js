@@ -20,7 +20,7 @@ const T = 'core.flan.ast';
 
 describe('Flan AST nodes as values', () => {
   describe('each type is a pickle with its tag and payload', () => {
-    const x   = `#${T}.VarRef@1{name:@x}`;
+    const x   = `#${T}.VarRef@1{id:@x}`;
     const one = `#${T}.Literal@1{value:1}`;
     const I   = `#${T}.Intrinsics@1(null)`;
 
@@ -57,11 +57,11 @@ describe('Flan AST nodes as values', () => {
     const xr = spreadOf('Record');
 
     // The block an optional argument, element, or value of `x` is.
-    const opt      = `#${T}.VarRef@1{name:@"opt value"}`;
+    const opt      = `#${T}.VarRef@1{id:@"opt value"}`;
     const optBlock = `#${T}.Block@1{result:#${T}.If@1{`
       + `else:${call(I, 'array', opt)},`
       + `test:#${T}.IsVoid@1{expr:${opt}},then:#${T}.Literal@1{value:[]}},`
-      + `statements:[],vars:[#${T}.VarDef@1{expr:${x},name:@"opt value",`
+      + `statements:[],vars:[#${T}.VarDef@1{expr:${x},id:@"opt value",`
       + 'opt:true}]}';
     const lit = (text) => `#${T}.Literal@1{value:${text}}`;
 
@@ -157,8 +157,8 @@ describe('Flan AST nodes as values', () => {
       const program = FlanParser.parseBlock('const a = 1; a');
 
       expect(fval1(FlanAst.withoutSpans(program))).toBe(`#${T}.Block@1{`
-        + `statements:[#${T}.VarRef@1{name:@a}],`
-        + `vars:[#${T}.VarDef@1{expr:#${T}.Literal@1{value:1},name:@a}]}`);
+        + `statements:[#${T}.VarRef@1{id:@a}],`
+        + `vars:[#${T}.VarDef@1{expr:#${T}.Literal@1{value:1},id:@a}]}`);
     });
   });
 
@@ -186,16 +186,18 @@ describe('Flan AST nodes as values', () => {
       Call.of(ref, 'get length', []).message);
     const method = /** @type {Message} */ (Call.of(ref, 'op !', []).message);
 
-    for (const node of [ref, def, getter, method]) {
+    for (const [node, field, got] of /** @type {Array<[*, string, *]>} */ ([
+      [ref, 'id', ref.id], [def, 'id', def.id],
+      [getter, 'name', getter.name], [method, 'name', method.name]])) {
       const payload = /** @type {FabricRecord} */ (node.payload);
-      const name    = payload.getElseNull('name');
+      const symbol  = payload.getElseNull(field);
 
-      expect(name).toBeInstanceOf(FabricSymbol);
-      expect(/** @type {FabricSymbol} */ (name).string).toBe(node.name);
-      expect(typeof node.name).toBe('string');
+      expect(symbol).toBeInstanceOf(FabricSymbol);
+      expect(/** @type {FabricSymbol} */ (symbol).string).toBe(got);
+      expect(typeof got).toBe('string');
     }
 
-    expect(fval1(ref)).toBe(`#${T}.VarRef@1{name:@"two words"}`);
+    expect(fval1(ref)).toBe(`#${T}.VarRef@1{id:@"two words"}`);
   });
 
   test('gives an optional `VarDef` `opt: true`, and others none', () => {
@@ -205,9 +207,9 @@ describe('Flan AST nodes as values', () => {
     expect(plain.opt).toBe(false);
     expect(opt.opt).toBe(true);
     expect(fval1(plain))
-      .toBe(`#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n}`);
+      .toBe(`#${T}.VarDef@1{expr:#${T}.VarRef@1{id:@x},id:@n}`);
     expect(fval1(opt)).toBe(
-      `#${T}.VarDef@1{expr:#${T}.VarRef@1{name:@x},name:@n,opt:true}`);
+      `#${T}.VarDef@1{expr:#${T}.VarRef@1{id:@x},id:@n,opt:true}`);
     expect(/** @type {*} */ (FlanAst.withoutSpans(
       VarDef.of('n', VarRef.of('x'), { start: 0 }, true))).opt)
       .toBe(true);
@@ -234,7 +236,7 @@ describe('Flan AST nodes as values', () => {
 
     expect(literal.value).toBe(inner);
     expect(fval1(literal))
-      .toBe(`#${T}.Literal@1{value:#${T}.VarRef@1{name:@x}}`);
+      .toBe(`#${T}.Literal@1{value:#${T}.VarRef@1{id:@x}}`);
 
     const back = /** @type {FabricPickle} */ (Fval1Parser.parseOne(
       Fval1Stringifier.stringify(literal)));
@@ -294,7 +296,7 @@ describe('Flan AST nodes as values', () => {
     }
 
     expect(fval1(VarRef.of('x', { start: 2 })))
-      .toBe(`#${T}.VarRef@1{name:@x,span:{start:2}}`);
+      .toBe(`#${T}.VarRef@1{id:@x,span:{start:2}}`);
     expect(VarRef.of('x', {}).span).toBe(null);
     expect(VarRef.of('x', {}).equals(VarRef.of('x'))).toBe(true);
   });

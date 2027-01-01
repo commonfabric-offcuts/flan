@@ -1,12 +1,12 @@
 /** @typedef {import('#x/Function').Function} FlanFunction */
 
 /**
- * The record of which `Function` nodes do not bind their own name in their
+ * The record of which `Function` nodes do not bind their own id in their
  * expressions, if they have one, as a function expression or statement does:
  * a class's members
  * (its constructors, methods, and helper functions), which a `Class` notes as
  * it is made, and a top-level program's function, which a `Program` notes.
- * See `Function`'s `ownName`.
+ * See `Function`'s `ownId`.
  */
 export class OwnlessFunctions {
   // @defaultConstructor
@@ -19,7 +19,7 @@ export class OwnlessFunctions {
   static #FUNCTIONS = new WeakSet();
 
   /**
-   * Tells whether a function has been noted as not binding its own name.
+   * Tells whether a function has been noted as not binding its own id.
    *
    * @param {FlanFunction} node The function.
    * @returns {boolean} Whether it has.
@@ -29,7 +29,7 @@ export class OwnlessFunctions {
   }
 
   /**
-   * Notes that a function does not bind its own name.
+   * Notes that a function does not bind its own id.
    *
    * @param {FlanFunction} node The function.
    */

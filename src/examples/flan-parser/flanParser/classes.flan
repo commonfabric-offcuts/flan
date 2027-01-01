@@ -110,8 +110,8 @@ fn passingConstructorNode(
   return constructorNode(
     expr,
     [
-      #core.flan.ast.Arg@1 { kind: @rest, name: args as Symbol },
-      #core.flan.ast.Arg@1 { kind: @keywordRest, name: keywords as Symbol }
+      #core.flan.ast.Arg@1 { kind: @rest, id: args as Symbol },
+      #core.flan.ast.Arg@1 { kind: @keywordRest, id: keywords as Symbol }
     ],
     true,
     span)
@@ -132,7 +132,7 @@ export fn initsOf(side :: Record, args :: Array) :: Array {
   const argNames = withNames({}, args)
 
   return side[@inits].build().filter(fn (-, init) {
-    const name = init.payload[@name]
+    const name = init.payload[@id]
 
     return !(argNames[name]? && voids.locate(name)?)
   })
@@ -169,12 +169,12 @@ fn instanceConstructorNode(
 
   side[@vars].build().forEach(fn (-, var) {
     if (!var.payload[@memberClass]?) {
-      varNames = { ...varNames, (var.payload[@name]): true }
+      varNames = { ...varNames, (var.payload[@id]): true }
     }
   })
 
   const args = own[@args].map(fn (-, arg) {
-    const ?name = arg.payload[@name]
+    const ?name = arg.payload[@id]
 
     if (!name? || !varNames[name]?) {
       return arg
@@ -185,10 +185,10 @@ fn instanceConstructorNode(
     const isOpt   = (kind == @opt) || (kind == @optKeyword)
 
     sets.add(#core.flan.ast.VarSet@1 {
-      expr: varRefNode(newName), :name, opt: ?(isOpt ? true : void)
+      expr: varRefNode(newName), id: name, opt: ?(isOpt ? true : void)
     })
     return #core.flan.ast.Arg@1 {
-      ...arg.payload.without(@unused), name: newName as Symbol
+      ...arg.payload.without(@unused), id: newName as Symbol
     }
   })
 

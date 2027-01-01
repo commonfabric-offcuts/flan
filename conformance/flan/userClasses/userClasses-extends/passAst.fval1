@@ -2,16 +2,16 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @A,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @x } ],
+        id: @A,
+        superclass: #core.flan.ast.VarRef@1 { id: @Object },
+        instanceVars: [ #core.flan.ast.ClassVar@1 { id: @x } ],
         instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
-          args: [ #core.flan.ast.Arg@1 { kind: @required, name: @"arg x" } ],
+          args: [ #core.flan.ast.Arg@1 { kind: @required, id: @"arg x" } ],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.VarSet@1 {
-                name: @x,
-                expr: #core.flan.ast.VarRef@1 { name: @"arg x" }
+                id: @x,
+                expr: #core.flan.ast.VarRef@1 { id: @"arg x" }
               },
               #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
             ]
@@ -23,28 +23,28 @@ fval1: #core.flan.ast.Program@1 {
             name: @show,
             args: [],
             expr: #core.flan.ast.Call@1 {
-              target: #core.flan.ast.VarRef@1 { name: @stdout },
+              target: #core.flan.ast.VarRef@1 { id: @stdout },
               message: #core.flan.ast.Message@1 {
                 name: @printStr,
-                args: [ #core.flan.ast.VarRef@1 { name: @x } ]
+                args: [ #core.flan.ast.VarRef@1 { id: @x } ]
               }
             }
           }
         ]
       },
       #core.flan.ast.Class@1 {
-        name: @B,
-        superclass: #core.flan.ast.VarRef@1 { name: @A },
+        id: @B,
+        superclass: #core.flan.ast.VarRef@1 { id: @A },
         instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
           args: [
-            #core.flan.ast.Arg@1 { kind: @rest, name: @args },
-            #core.flan.ast.Arg@1 { kind: @keywordRest, name: @keywords }
+            #core.flan.ast.Arg@1 { kind: @rest, id: @args },
+            #core.flan.ast.Arg@1 { kind: @keywordRest, id: @keywords }
           ],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.SuperConstruct@1 {
-                args: #core.flan.ast.VarRef@1 { name: @args },
-                keywords: #core.flan.ast.VarRef@1 { name: @keywords }
+                args: #core.flan.ast.VarRef@1 { id: @args },
+                keywords: #core.flan.ast.VarRef@1 { id: @keywords }
               }
             ]
           }
@@ -55,7 +55,7 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Call@1 {
         target: #core.flan.ast.Call@1 {
-          target: #core.flan.ast.VarRef@1 { name: @B },
+          target: #core.flan.ast.VarRef@1 { id: @B },
           message: #core.flan.ast.Message@1 {
             name: @"op new",
             args: [ #core.flan.ast.Literal@1 { value: "passed\n" } ]

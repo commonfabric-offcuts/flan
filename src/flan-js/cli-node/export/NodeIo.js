@@ -134,6 +134,16 @@ export class NodeIo {
   }
 
   /**
+   * Closes stdout or stderr, as the last thing before the process exits.
+   *
+   * @param {number} fd The descriptor: `1` for stdout, `2` for stderr.
+   * @throws {Error} Thrown if the host fails, as for {@link #write}.
+   */
+  closeOutput(fd) {
+    NodeIo.#close(fd);
+  }
+
+  /**
    * Exits the process.
    *
    * @param {number} status The exit status.

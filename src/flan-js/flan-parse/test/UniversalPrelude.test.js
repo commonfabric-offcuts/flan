@@ -9,7 +9,7 @@ import { FlanParser } from '@this/flan-parse';
  * @returns {Array<[string, Array<string>]>} The sources and names.
  */
 const bindingsOf = (program) =>
-  program.imports.map((i) => [i.source, i.bindings.map((b) => b.name)]);
+  program.imports.map((i) => [i.source, i.bindings.map((b) => b.id)]);
 
 describe.each`
   label                     | parse

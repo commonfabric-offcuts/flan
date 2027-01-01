@@ -3,9 +3,9 @@ fval1: #core.flan.ast.Program@1 {
     target: #core.flan.ast.Function@1 {
       args: [
         #core.flan.ast.Arg@1 { kind: @required },
-        #core.flan.ast.Arg@1 { kind: @required, name: @x }
+        #core.flan.ast.Arg@1 { kind: @required, id: @x }
       ],
-      expr: #core.flan.ast.VarRef@1 { name: @x }
+      expr: #core.flan.ast.VarRef@1 { id: @x }
     },
     message: #core.flan.ast.Message@1 {
       name: @"op ()",

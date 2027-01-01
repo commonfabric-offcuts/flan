@@ -1,4 +1,4 @@
 fval1:#core.flan.ast.Program@1 {
-  body: #core.flan.ast.VarRef@1 { name: @zork, span: { start: 0, length: 4 } },
+  body: #core.flan.ast.VarRef@1 { id: @zork, span: { start: 0, length: 4 } },
   span: { path: "\u{d800}", start: 0, length: 4 }
 }

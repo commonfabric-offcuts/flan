@@ -37,7 +37,7 @@ describe('.IMPORTS', () => {
 
     expect(program.imports.map((i) => [i.source, i.bindings]))
       .toStrictEqual([
-        ['core:dataFormats', [{ key: 'json', name: 'dataFormats.json' }]]
+        ['core:dataFormats', [{ key: 'json', id: 'dataFormats.json' }]]
       ]);
 
     // A name of the vat's grant is free, which the program takes its grant

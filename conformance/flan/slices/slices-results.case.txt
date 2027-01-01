@@ -116,7 +116,7 @@ $ flan --debug-ast --eval 'x[1..!2]'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @x,
+      id: @x,
       span: {
         length: 1,
         start: 0
@@ -154,7 +154,7 @@ $ flan --debug-ast --eval 'x[..2]'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @x,
+      id: @x,
       span: {
         length: 1,
         start: 0

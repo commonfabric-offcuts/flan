@@ -1041,6 +1041,8 @@ pub(crate) struct VatTable {
     /// Number of ended vats currently still in `vats` (used for O(1) skip of
     /// ended-vat reachability tracking when no vats have ended).
     ended_vat_count: usize,
+    /// Failures to close files which no call raised, in order, for the host to take.
+    close_failures: Vec<RuntimeError>,
     /// What the system has to tell supervisors, if there is anything.
     pub(crate) messages: Option<Box<VatMessages>>,
 }
@@ -1088,6 +1090,7 @@ impl VatTable {
             module_library: ModuleLibrary::embedded(),
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
+            close_failures: Vec::new(),
             messages: None,
         }
     }
@@ -1516,13 +1519,16 @@ impl VatTable {
             .flat_map(|v| v.module_records.values())
     }
 
-    /// Closes all opened files across every vat (called when the host session
-    /// drops), and gives the failures.
-    pub(crate) fn close_all_opened_files(&self) -> Vec<RuntimeError> {
-        self.vats
-            .values()
-            .flat_map(VatState::close_opened_files)
-            .collect()
+    /// Passes on failures to close files which no call raises, as where a vat which another
+    /// made ended by itself, for the host to take and report
+    /// ([`Self::take_close_failures`]).
+    pub(crate) fn pass_on(&mut self, mut failures: Vec<RuntimeError>) {
+        self.close_failures.append(&mut failures);
+    }
+
+    /// Takes the failures which were passed on, in the order the files were closed.
+    pub(crate) fn take_close_failures(&mut self) -> Vec<RuntimeError> {
+        std::mem::take(&mut self.close_failures)
     }
 
     /// Iterates all live vats' exit breaker IDs for GC root marking.
@@ -2050,7 +2056,7 @@ mod tests {
         for imp in &vat_prog.program.imports {
             for b in &imp.bindings {
                 if let Some(v) = prelude_vals.get(&b.key) {
-                    resolved_imports.insert(b.name.clone(), v.clone());
+                    resolved_imports.insert(b.id.clone(), v.clone());
                 }
             }
         }
@@ -2145,7 +2151,7 @@ mod tests {
             let CoreExpr::Function(ref mut f) = body else {
                 unreachable!();
             };
-            f.name = Some(FlanStringAtom::from("f"));
+            f.id = Some(FlanStringAtom::from("f"));
             // Wrap `(init_fn)()` so `Vm::run_root` actually invokes the init fn.
             let call_init = CoreProgram {
                 project: None,
@@ -2896,7 +2902,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 for imp in &vat_prog.program.imports {
                     for b in &imp.bindings {
                         if let Some(v) = prelude_vals.get(&b.key) {
-                            resolved_imports.insert(b.name.clone(), v.clone());
+                            resolved_imports.insert(b.id.clone(), v.clone());
                         }
                     }
                 }

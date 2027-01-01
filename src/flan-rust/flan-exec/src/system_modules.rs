@@ -456,12 +456,12 @@ fn prepare_module_step(
                 if !is_self_naked && vats.module_library().has("core", key_str) {
                     match next_step_recursive("core", key_str, chain, vats, current_vat)? {
                         ModuleLoadStep::Cached(rec) => {
-                            resolved_imports.insert(b.name.clone(), rec);
+                            resolved_imports.insert(b.id.clone(), rec);
                         }
                         step @ ModuleLoadStep::EvalNext(_) => return Ok(step),
                     }
                 } else if let Some(bi) = builtin_core_record(key_str) {
-                    resolved_imports.insert(b.name.clone(), bi);
+                    resolved_imports.insert(b.id.clone(), bi);
                 } else {
                     return Err(system_flan_error(
                         source_path,
@@ -479,7 +479,7 @@ fn prepare_module_step(
             if let Some(ref bi) = built_in
                 && let Some(val) = lookup_source_binding(bi, &b.key)
             {
-                resolved_imports.insert(b.name.clone(), val);
+                resolved_imports.insert(b.id.clone(), val);
                 continue;
             }
 
@@ -503,7 +503,7 @@ fn prepare_module_step(
                         ),
                     ));
                 };
-                resolved_imports.insert(b.name.clone(), val);
+                resolved_imports.insert(b.id.clone(), val);
                 continue;
             }
 

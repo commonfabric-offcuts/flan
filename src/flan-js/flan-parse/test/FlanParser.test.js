@@ -236,7 +236,7 @@ describe('FlanParser', () => {
 
       expect(parsed).toBeInstanceOf(Program);
       expect(program).toBeInstanceOf(FunctionNode);
-      expect(program.args.map((a) => a.name))
+      expect(program.args.map((a) => a.id))
         .toStrictEqual([FunctionNode.EMIT_NAME]);
       expect(body.vars).toHaveLength(1);
       expect(body.vars[0]).toBeInstanceOf(VarDef);
@@ -249,7 +249,7 @@ describe('FlanParser', () => {
       const program = FlanParser.parseTopLevelProgram('it.length', null, 'it');
 
       expect(/** @type {FunctionNode} */ (program.body).args
-        .map((a) => a.name))
+        .map((a) => a.id))
         .toStrictEqual([FunctionNode.EMIT_NAME, 'it']);
       expect(FreeVariables.of(program)).toStrictEqual([]);
       expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it.length')))
@@ -271,11 +271,11 @@ describe('FlanParser', () => {
         const target = /** @type {Call} */ (exit.expr);
 
         expect(exit).toBeInstanceOf(VarDef);
-        expect(exit.name).toBe('exit');
+        expect(exit.id).toBe('exit');
         expect(exit.span).toBeNull();
         expect(target).toBeInstanceOf(Call);
         expect(target.name).toBe('get exit');
-        expect(/** @type {*} */ (target.target).name).toBe('intrinsics');
+        expect(/** @type {*} */ (target.target).id).toBe('intrinsics');
         expect(FreeVariables.of(used)).toStrictEqual([]);
         // `intrinsics` is the universal prelude's, no import.
         expect(used.imports).toStrictEqual([]);
@@ -296,10 +296,10 @@ describe('FlanParser', () => {
       const outer    = /** @type {*} */ (body).expr;
       const [inner]  = outer.statements;
 
-      expect(outer.vars.map((/** @type {*} */ v) => v.name))
+      expect(outer.vars.map((/** @type {*} */ v) => v.id))
         .toStrictEqual(['exit']);
       expect(outer.statements).toHaveLength(1);
-      expect([...inner.vars, ...inner.funcs].map((d) => d.name))
+      expect([...inner.vars, ...inner.funcs].map((d) => d.id))
         .toStrictEqual(inside);
       expect(inner.span).toStrictEqual(outer.span);
     });
@@ -402,7 +402,7 @@ describe('FlanParser', () => {
         expect(module.exports).toStrictEqual(['String']);
         expect(module.imports.map((i) => [i.source, i.bindings]))
           .toMatchObject([
-            ['core:base', [{ name: 'Value' }, { name: 'Int' }]]
+            ['core:base', [{ id: 'Value' }, { id: 'Int' }]]
           ]);
       });
 
@@ -551,14 +551,14 @@ describe('FlanParser', () => {
       const without    = /** @type {*} */ (FlanParser.parseBlock(
         'f(); const a = 1; g(a)', 'f'));
 
-      expect(withResult.result.vars[0].name).toBe('a');
+      expect(withResult.result.vars[0].id).toBe('a');
       expect(withResult.resultOpt).toBe(false);
       expect(marked.resultOpt).toBe(true);
       expect(marked.result.resultOpt).toBe(true);
       expect(without.result).toBeNull();
       expect(without.resultOpt).toBe(false);
       expect(without.statements.length).toBe(2);
-      expect(without.statements[1].vars[0].name).toBe('a');
+      expect(without.statements[1].vars[0].id).toBe('a');
       expect(without.statements[1].result).toBeNull();
     });
 
@@ -647,7 +647,7 @@ describe('FlanParser', () => {
         FlanParser.parseProgram(`unused ${source}`).body).funcs;
       const applied = Fval1Stringifier.stringify(cls);
 
-      expect(applied).toContain('name: @"class class"');
+      expect(applied).toContain('id: @"class class"');
       expect(applied).toContain('name: @m');
     });
   });

@@ -3,7 +3,7 @@ fval1: #core.flan.ast.Program@1 {
     breakerName: @k,
     statements: [
       #core.flan.ast.VarSet@1 {
-        name: @k,
+        id: @k,
         expr: #core.flan.ast.Literal@1 { value: 1 }
       }
     ]

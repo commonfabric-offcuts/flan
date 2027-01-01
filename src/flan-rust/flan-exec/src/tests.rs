@@ -3576,7 +3576,7 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
 
     // `VarSet { opt: true }` on a non-`?` `let` rejects `void` without a
     // synthetic `program:` prefix when spanless.
-    let void_let = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }";
+    let void_let = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { id: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { id: @x } } }";
     let err = s
         .eval(void_let, Some("program"), ParseMode::Eval)
         .unwrap_err();
@@ -3587,7 +3587,7 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
 
     // `VarSet` on an immutable binding reports `NotAVariable` without a
     // synthetic location prefix.
-    let const_set = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 2 } }], result: #core.flan.ast.VarRef@1 { name: @x } } }";
+    let const_set = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [#core.flan.ast.VarSet@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: 2 } }], result: #core.flan.ast.VarRef@1 { id: @x } } }";
     let err = s
         .eval(const_set, Some("program"), ParseMode::Eval)
         .unwrap_err();
@@ -3598,11 +3598,11 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
 
     // A class constructor without `resultOpt: true` still permits a `void`
     // body, and a root span's path is inherited by child spans that lack one.
-    let ctor_ok = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @\"op new\", args: [] } } } }";
+    let ctor_ok = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @C }, message: #core.flan.ast.Message@1 { name: @\"op new\", args: [] } } } }";
     s.eval(ctor_ok, Some("program"), ParseMode::Eval)
         .expect("constructor without resultOpt succeeds on void body");
 
-    let rooted_err = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @nope, span: { start: 5, length: 4 } }, span: { path: \"from-root.flan\" } }";
+    let rooted_err = "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @nope, span: { start: 5, length: 4 } }, span: { path: \"from-root.flan\" } }";
     let err = s
         .eval(rooted_err, Some("stdin"), ParseMode::Program)
         .unwrap_err();
@@ -6293,7 +6293,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     )
     .unwrap();
 
-    sess.close_opened_files();
+    assert!(sess.finish().is_empty());
     assert!(
         state
             .lock()
@@ -7310,7 +7310,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // B1: Error in spanless call locates at enclosing Function.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { span: { start: 7, length: 20 }, name: @f, args: [], expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } } } ], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { span: { start: 7, length: 20 }, id: @f, args: [], expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } } } ], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
         ),
         "nowhere@7+20: Index must be an `Int`; got a value of class `Symbol`."
     );
@@ -7327,13 +7327,13 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // and finally also inherit Try's span.
     assert_eq!(
         run_ok(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @e }, message: #core.flan.ast.Message@1 { name: @"get stack", args: [] } } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, id: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @e }, message: #core.flan.ast.Message@1 { name: @"get stack", args: [] } } } }"#
         ),
         r#"[{builtIn:true,name:@"op []",span:{path:"core:base"}},{span:{length:20,path:"nowhere",start:7}}]"#
     );
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, unused: true }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @y } ] } } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Try@1 { span: { start: 7, length: 20 }, body: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @x } ] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, id: @e, unused: true }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [ #core.flan.ast.Literal@1 { value: @y } ] } } } }"#
         ),
         "p@7+20: Index must be an `Int`; got a value of class `Symbol`."
     );
@@ -7382,7 +7382,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // A (spanless StaticRef): falls back to enclosing Function, not caller Call.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @A, unused: true, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticVars: [#core.flan.ast.ClassVar@1 { name: @T }, #core.flan.ast.ClassVar@1 { name: @S, unused: true }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @T, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.VarSet@1 { name: @S, expr: #core.flan.ast.Call@1 { span: { start: 40, length: 10 }, target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @A }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @f, args: [] } } }] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, instanceMethods: [#core.flan.ast.Function@1 { span: { start: 60, length: 15 }, name: @f, args: [], expr: #core.flan.ast.StaticRef@1 { target: #core.flan.ast.VarRef@1 { name: @A }, name: @T } }] }], statements: [] } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, id: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { id: @A, unused: true, superclass: #core.flan.ast.VarRef@1 { id: @Object }, staticVars: [#core.flan.ast.ClassVar@1 { id: @T }, #core.flan.ast.ClassVar@1 { id: @S, unused: true }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { id: @T, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.VarSet@1 { id: @S, expr: #core.flan.ast.Call@1 { span: { start: 40, length: 10 }, target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @A }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @f, args: [] } } }] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } }, instanceMethods: [#core.flan.ast.Function@1 { span: { start: 60, length: 15 }, name: @f, args: [], expr: #core.flan.ast.StaticRef@1 { target: #core.flan.ast.VarRef@1 { id: @A }, name: @T } }] }], statements: [] } }"#
         ),
         "p@60+15: Cannot use class `A` before its initialization is complete."
     );
@@ -7390,13 +7390,13 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // C1 & C2: Result guard with no span uses `expr` (not caller's Block).
     assert_eq!(
         run_ok(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, name: @String }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @String }, expr: #core.flan.ast.Literal@1 { span: { start: 20, length: 1 }, value: 5 } }], statements: [], result: #core.flan.ast.Try@1 { body: #core.flan.ast.Block@1 { span: { start: 30, length: 12 }, statements: [], result: #core.flan.ast.Call@1 { span: { start: 35, length: 3 }, target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @e }, message: #core.flan.ast.Message@1 { name: @"get stack", args: [] } } } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, id: @String }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { id: @f, args: [], resultGuard: #core.flan.ast.VarRef@1 { id: @String }, expr: #core.flan.ast.Literal@1 { span: { start: 20, length: 1 }, value: 5 } }], statements: [], result: #core.flan.ast.Try@1 { body: #core.flan.ast.Block@1 { span: { start: 30, length: 12 }, statements: [], result: #core.flan.ast.Call@1 { span: { start: 35, length: 3 }, target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, id: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @e }, message: #core.flan.ast.Message@1 { name: @"get stack", args: [] } } } } }"#
         ),
         r#"[{name:@f,span:{length:1,path:"p",start:20}},{span:{length:3,path:"p",start:35}}]"#
     );
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { span: { start: 20, length: 3 }, value: "x" } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, id: @Int }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { id: @f, args: [], resultGuard: #core.flan.ast.VarRef@1 { id: @Int }, expr: #core.flan.ast.Literal@1 { span: { start: 20, length: 3 }, value: "x" } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#
         ),
         "p@20+3: The value must be accepted by `Int`; got a value of class `String`."
     );
@@ -7405,7 +7405,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // constructors locates at the Block around `new`, not the Class definition.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Class@1 { span: { start: 50, length: 30 }, instanceConstructor: #core.flan.ast.Function@1 { args: [ #core.flan.ast.Arg@1 { kind: @rest, name: @"new args" }, #core.flan.ast.Arg@1 { kind: @keywordRest, name: @"new keywords" } ], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.VarRef@1 { name: @"new args" }, keywords: #core.flan.ast.VarRef@1 { name: @"new keywords" } } ] }}, name: @A, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }}, superclass: #core.flan.ast.VarRef@1 { name: @Object } } ], result: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [ #core.flan.ast.Literal@1 { value: 1 } ], name: @"op new" }, target: #core.flan.ast.VarRef@1 { name: @A } } }, statements: [] }}"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, id: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Class@1 { span: { start: 50, length: 30 }, instanceConstructor: #core.flan.ast.Function@1 { args: [ #core.flan.ast.Arg@1 { kind: @rest, id: @"new args" }, #core.flan.ast.Arg@1 { kind: @keywordRest, id: @"new keywords" } ], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.VarRef@1 { id: @"new args" }, keywords: #core.flan.ast.VarRef@1 { id: @"new keywords" } } ] }}, id: @A, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }}, superclass: #core.flan.ast.VarRef@1 { id: @Object } } ], result: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.Call@1 { message: #core.flan.ast.Message@1 { args: [ #core.flan.ast.Literal@1 { value: 1 } ], name: @"op new" }, target: #core.flan.ast.VarRef@1 { id: @A } } }, statements: [] }}"#
         ),
         "p@7+20: Method `.\"op new\"()` takes 0 arguments; got 1."
     );
@@ -7413,7 +7413,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // C4: NotExtendable with spanless superclass locates at Class.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @StreamMark, name: @StreamMark }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { span: { start: 7, length: 20 }, name: @C, unused: true, superclass: #core.flan.ast.VarRef@1 { name: @StreamMark }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @StreamMark, id: @StreamMark }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { span: { start: 7, length: 20 }, id: @C, unused: true, superclass: #core.flan.ast.VarRef@1 { id: @StreamMark }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#
         ),
         "p@7+20: Cannot extend class `StreamMark`: it is final."
     );
@@ -7421,7 +7421,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // C5: Guarded static variable initializer locates at staticConstructor.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }, { key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { span: { start: 7, length: 60 }, name: @C, unused: true, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticVars: [#core.flan.ast.ClassVar@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, unused: true }], staticConstructor: #core.flan.ast.Function@1 { span: { start: 20, length: 9 }, args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, id: @Int }, { key: @Object, id: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { span: { start: 7, length: 60 }, id: @C, unused: true, superclass: #core.flan.ast.VarRef@1 { id: @Object }, staticVars: [#core.flan.ast.ClassVar@1 { id: @x, guard: #core.flan.ast.VarRef@1 { id: @Int }, unused: true }], staticConstructor: #core.flan.ast.Function@1 { span: { start: 20, length: 9 }, args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#
         ),
         "p@20+9: The value must be accepted by `Int`; got a value of class `String`."
     );
@@ -7429,7 +7429,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // C6: Span on unwrapped `"break return"` Block locates the spanless test inside it.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerName: @"break return", span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, name: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerName: @"break return", span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, id: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
         ),
         "p@7+20: A test must be a `Boolean`; got a value of class `Message`."
     );
@@ -7438,19 +7438,19 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // site); namespace import missing name locates at enclosing span of use.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:nope", bindings: [{ key: @x, name: @x }] }], body: #core.flan.ast.VarRef@1 { span: { start: 40, length: 1 }, name: @x } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:nope", bindings: [{ key: @x, id: @x }] }], body: #core.flan.ast.VarRef@1 { span: { start: 40, length: 1 }, id: @x } }"#
         ),
         "p@0+90: Cannot import from `core:nope`: no such source."
     );
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @NoSuch, name: @NoSuch }] }], body: #core.flan.ast.VarRef@1 { span: { start: 40, length: 1 }, name: @NoSuch } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @NoSuch, id: @NoSuch }] }], body: #core.flan.ast.VarRef@1 { span: { start: 40, length: 1 }, id: @NoSuch } }"#
         ),
         "p@0+90: Cannot import `NoSuch` from `core:base`: it has no `NoSuch`."
     );
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", namespace: @b, bindings: [{ key: @NoSuch, name: @"b NoSuch" }] }], body: #core.flan.ast.IsVoid@1 { span: { start: 15, length: 8 }, expr: #core.flan.ast.VarRef@1 { name: @"b NoSuch" } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", namespace: @b, bindings: [{ key: @NoSuch, id: @"b NoSuch" }] }], body: #core.flan.ast.IsVoid@1 { span: { start: 15, length: 8 }, expr: #core.flan.ast.VarRef@1 { id: @"b NoSuch" } } }"#
         ),
         "p@15+8: Cannot import `b.NoSuch`: `core:base` has no `NoSuch`."
     );
@@ -7467,7 +7467,7 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     // name, in a stack and in a report.
     assert_eq!(
         run_ok(
-            r#"fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:errors", bindings: [{ key: @locationOf, name: @locationOf }] }], body: #core.flan.ast.Try@1 { body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @locationOf }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.VarRef@1 { name: @e }] } } } }"#
+            r#"fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:errors", bindings: [{ key: @locationOf, id: @locationOf }] }], body: #core.flan.ast.Try@1 { body: #core.flan.ast.Call@1 { span: { start: 52, length: 7 }, target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }, catchArg: #core.flan.ast.Arg@1 { kind: @required, id: @e }, handler: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @locationOf }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.VarRef@1 { id: @e }] } } } }"#
         ),
         r#""program@52+7""#
     );
@@ -7479,14 +7479,14 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
     );
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { span: { start: 3, length: 4 }, name: @nope } }"#
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { span: { start: 3, length: 4 }, id: @nope } }"#
         ),
         "program@3+4: Unbound variable: `nope`."
     );
     // An AST with no spans has nothing to name.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @nope } }"#
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @nope } }"#
         ),
         "Unbound variable: `nope`."
     );
@@ -7591,42 +7591,42 @@ fn fused_wrapper_spans_preserved_on_spanless_asts() {
         ),
         // 6. Super args list.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Call@1 { span: { start: 7, length: 20 }, target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @array, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, id: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Call@1 { span: { start: 7, length: 20 }, target: #core.flan.ast.Intrinsics@1(null), message: #core.flan.ast.Message@1 { name: @array, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } } } }"#,
             idx_err,
         ),
         // 7. Break of a block.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }] } }], result: #core.flan.ast.Literal@1 { value: 1 } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }] } }], result: #core.flan.ast.Literal@1 { value: 1 } } }"#,
             idx_err,
         ),
         // 8. Break in tail position.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [], resultOpt: true, result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [], resultOpt: true, result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } } }"#,
             idx_err,
         ),
         // 9. Optional result guard.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.OptionalGuard@1 { span: { start: 7, length: 20 }, guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Literal@1 { value: "x" } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, id: @Int }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { id: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.OptionalGuard@1 { span: { start: 7, length: 20 }, guard: #core.flan.ast.VarRef@1 { id: @Int } }, expr: #core.flan.ast.Literal@1 { value: "x" } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
             "p@7+20: The value must be accepted by `Int`; got a value of class `String`.",
         ),
         // 10. Argument guard, pending.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, name: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [#core.flan.ast.Arg@1 { span: { start: 7, length: 20 }, kind: @required, name: @a, guard: #core.flan.ast.VarRef@1 { name: @D } }], expr: #core.flan.ast.VarRef@1 { name: @a } }, #core.flan.ast.Class@1 { name: @C, unused: true, superclass: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 1 }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }, #core.flan.ast.Class@1 { name: @D, superclass: #core.flan.ast.VarRef@1 { name: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, id: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { id: @f, args: [#core.flan.ast.Arg@1 { span: { start: 7, length: 20 }, kind: @required, id: @a, guard: #core.flan.ast.VarRef@1 { id: @D } }], expr: #core.flan.ast.VarRef@1 { id: @a } }, #core.flan.ast.Class@1 { id: @C, unused: true, superclass: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 1 }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }, #core.flan.ast.Class@1 { id: @D, superclass: #core.flan.ast.VarRef@1 { id: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#,
             "p@7+20: Cannot use `D` before its definition is evaluated.",
         ),
         // 11. Unwrapped `"break return"` Block with no span must not leak inner
         //     Block's span onto a spanless result guard failure.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, name: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { name: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { name: @String }, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, id: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { id: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { id: @String }, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
             "p@7+20: The value must be accepted by `String`; got a value of class `Int`.",
         ),
         // 12. Guard check with a span, and with only the parts around it having one.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.GuardCheck@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.Literal@1 { value: "x" }, guard: #core.flan.ast.VarRef@1 { name: @Int } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, id: @Int }] }], body: #core.flan.ast.GuardCheck@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.Literal@1 { value: "x" }, guard: #core.flan.ast.VarRef@1 { id: @Int } } }"#,
             "p@7+20: The value must be accepted by `Int`; got a value of class `String`.",
         ),
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, name: @Int }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Block@1 { statements: [] }, guard: #core.flan.ast.VarRef@1 { span: { start: 40, length: 3 }, name: @Int } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Int, id: @Int }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, statements: [], result: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Block@1 { statements: [] }, guard: #core.flan.ast.VarRef@1 { span: { start: 40, length: 3 }, id: @Int } } } }"#,
             "p@7+20: Cannot use an expression which produces `void` as the value which a guard checks.",
         ),
     ];

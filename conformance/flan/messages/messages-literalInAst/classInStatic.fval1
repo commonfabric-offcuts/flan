@@ -6,28 +6,28 @@ fval1: #core.flan.ast.Program@1 {
           args: [
             #core.flan.ast.Arg@1 {
               kind: @rest,
-              name: @"new args"
+              id: @"new args"
             },
             #core.flan.ast.Arg@1 {
               kind: @keywordRest,
-              name: @"new keywords"
+              id: @"new keywords"
             }
           ],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.SuperConstruct@1 {
                 args: #core.flan.ast.VarRef@1 {
-                  name: @"new args"
+                  id: @"new args"
                 },
                 keywords: #core.flan.ast.VarRef@1 {
-                  name: @"new keywords"
+                  id: @"new keywords"
                 }
               }
             ]
           },
           resultOpt: true
         },
-        name: @A,
+        id: @A,
         staticConstructor: #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.Block@1 {
@@ -38,10 +38,10 @@ fval1: #core.flan.ast.Program@1 {
                     value: #.mm()
                   },
                   target: #core.flan.ast.VarRef@1 {
-                    name: @"class class"
+                    id: @"class class"
                   }
                 },
-                name: @x
+                id: @x
               }
             ]
           },
@@ -58,18 +58,18 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             args: [],
             expr: #core.flan.ast.VarRef@1 {
-              name: @x
+              id: @x
             },
             name: @n
           }
         ],
         staticVars: [
           #core.flan.ast.ClassVar@1 {
-            name: @x
+            id: @x
           }
         ],
         superclass: #core.flan.ast.VarRef@1 {
-          name: @Object
+          id: @Object
         }
       }
     ],
@@ -98,7 +98,7 @@ fval1: #core.flan.ast.Program@1 {
                             name: @n
                           },
                           target: #core.flan.ast.VarRef@1 {
-                            name: @A
+                            id: @A
                           }
                         }
                       ],
@@ -115,7 +115,7 @@ fval1: #core.flan.ast.Program@1 {
           name: @printStr
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @stdout
+          id: @stdout
         }
       }
     ]
@@ -125,7 +125,7 @@ fval1: #core.flan.ast.Program@1 {
       bindings: [
         {
           key: @Object,
-          name: @Object
+          id: @Object
         }
       ],
       source: "core:base"

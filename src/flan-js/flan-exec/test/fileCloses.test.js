@@ -64,8 +64,8 @@ const makeVat = (texts = {}) => {
  *
  * @param {string} text The program, which produces a string.
  * @param {Record<string, string>} [texts] The texts of files, by path.
- * @returns {{ result: string, closes: Array<string> }} The string, and the
- *   closes.
+ * @returns {{ result: string, closes: Array<string>, left: Array<string> }} The
+ *   string, the closes, and the messages of the failures which no call raised.
  */
 const run = (text, texts = {}) => {
   const { vat, closes } = makeVat(texts);
@@ -83,7 +83,11 @@ const run = (text, texts = {}) => {
   const value   = vat.prepareProgram(program)
     .evaluate(vat.environmentFor(program));
 
-  return { result: /** @type {*} */ (value).text, closes };
+  return {
+    result: /** @type {*} */ (value).text,
+    closes,
+    left:   vat.takeCloseFailures().map((failure) => failure.message)
+  };
 };
 
 /**
@@ -126,7 +130,7 @@ describe('a file which can\'t be closed', () => {
   });
 
   test('is an error of the `.close()` which another vat calls, and ends neither', () => {
-    const { result } = run(`
+    const { result, left } = run(`
       const v = vats.make(flanCode.parse("""
         => fn (f) {
           try { f.close() } catch (e) { return e.problem }
@@ -136,10 +140,11 @@ describe('a file which can\'t be closed', () => {
       => \`\${[closer(fileSystem.openWrite("bad")), v.ended]}\``);
 
     expect(result).toBe(`[${failureOf('bad')},false]`);
+    expect(left).toStrictEqual([]);
   });
 
   test('is an error of `.end()`, once every file is closed, and every vat ended', () => {
-    const { result, closes } = run(`
+    const { result, closes, left } = run(`
       const code = flanCode.parse("""
         unused const own = fileSystem.openWrite("1")
         => fn (files, name) {
@@ -164,10 +169,39 @@ describe('a file which can\'t be closed', () => {
     // system did it, before any vat which it made ends.
     expect(closes).toStrictEqual(
       ['1', 'bad a', 'a own', '1', 'bad b', 'b own', '1']);
+    // The one which the call didn't raise is the host's to report.
+    expect(left).toStrictEqual(['Cannot close `bad b`: EIO.']);
+  });
+
+  test('is the host\'s to report where a vat ended by itself, at any depth', () => {
+    const { result, left } = run(`
+      const inner = flanCode.parse("""
+        fileSystem.openWrite("bad inner")
+        => fn () { intrinsics.exit.break(3) }
+        """)
+      const outer = flanCode.parse("""
+        const v = vats.make(inner, grant: { :fileSystem })
+        const f = v.init()
+        => fn (ends) {
+          fileSystem.openWrite("bad outer")
+          try { f() } catch (unused e) { fileSystem.openWrite("bad after") }
+          if (ends) { (fn g(n) => g(n + 1))(0) }
+        }
+        """)
+      const v = vats.make(outer, grant: { :fileSystem, :inner, :vats })
+      const f = v.init()
+      f(false)
+      => \`\${[v.ended, problemOf(fn () { f(true) }).tag]}\``);
+
+    expect(result).toBe('[false,@core.problem.VatEnded@1]');
+    // Each call of `f()` opens the last two.
+    expect(left).toStrictEqual(
+      ['bad inner', 'bad outer', 'bad after', 'bad outer', 'bad after'].map(
+        (path) => `Cannot close \`${path}\`: EIO.`));
   });
 
   test('doesn\'t matter to another vat whose call the vat ends in', () => {
-    const { result, closes } = run(`
+    const { result, closes, left } = run(`
       const a = vats.make(flanCode.parse("""
         fileSystem.openWrite("bad")
         => fn () { intrinsics.exit.break(3) }
@@ -183,6 +217,7 @@ describe('a file which can\'t be closed', () => {
     expect(result).toBe('[@core.problem.VatEnded@1,'
       + '#core.problem.Exited@1{status:3},false,@core.problem.VatEnded@1]');
     expect(closes).toStrictEqual(['bad']);
+    expect(left).toStrictEqual(['Cannot close `bad`: EIO.']);
   });
 
   test.each([
@@ -221,5 +256,8 @@ describe('a file which can\'t be closed', () => {
         + ' (fn f(n) => f(n + 1))(0)'))
       .toThrow('Maximum call stack size exceeded');
     expect(closes).toStrictEqual(['bad', 'x']);
+    expect(vat.takeCloseFailures().map(({ message }) => message))
+      .toStrictEqual(['Cannot close `bad`: EIO.']);
+    expect(vat.takeCloseFailures()).toStrictEqual([]);
   });
 });

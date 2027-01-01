@@ -243,7 +243,7 @@ export class VatMains {
       // imports, so the program has it, though it may not use it.
       if (!program.importedNames.includes(VatMains.#OBJECT_NAME)) {
         imports.unshift(Import.of(UniversalPrelude.SOURCE,
-          [{ key: VatMains.#OBJECT_NAME, name: VatMains.#OBJECT_NAME }]));
+          [{ key: VatMains.#OBJECT_NAME, id: VatMains.#OBJECT_NAME }]));
       }
     } else if (VatMains.declaresMain(program)) {
       ({ call, init } =
@@ -352,7 +352,7 @@ export class VatMains {
 
     // The program's body goes where the template has the mark.
     return /** @type {Block} */ (FlanAst.rewritten(parsed, (node) =>
-      (((node.kind === 'varRef') && (node.name === n.mark))
+      (((node.kind === 'varRef') && (node.id === n.mark))
         ? topLevel
         : null)));
   }
@@ -425,7 +425,7 @@ export class VatMains {
     const argDecls = fn.args;
 
     return (argDecls.length >= 1) && (argDecls.length <= 2)
-      && (argDecls[0].name === FunctionNode.EMIT_NAME)
+      && (argDecls[0].id === FunctionNode.EMIT_NAME)
       && (fn.resultGuard === null)
       && argDecls.every((a) => (a.argKind === 'required') && (a.guard === null))
       && (fn.expr instanceof Block);
@@ -441,7 +441,7 @@ export class VatMains {
    */
   static #declares(body, name) {
     return TopLevelBlocks.definitionsOf(body).some(
-      (d) => (d.kind === 'function') && (d.name === name));
+      (d) => (d.kind === 'function') && (d.id === name));
   }
 
   /**

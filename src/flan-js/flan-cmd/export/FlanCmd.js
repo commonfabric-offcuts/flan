@@ -61,7 +61,9 @@ export class FlanCmd {
       return { interactive, tty, exitStatus: null };
     } catch (e) {
       return {
-        interactive: false, tty: null, exitStatus: streams.endingStatusOf(e)
+        interactive: false,
+        tty:         null,
+        exitStatus:  streams.end(streams.endingStatusOf(e))
       };
     }
   }
@@ -95,7 +97,9 @@ export class FlanCmd {
    *   `exit(status)` (optional: ends the process at once with the status,
    *   which a write that finds the reader of stdout or stderr gone calls;
    *   without it, such a write fails as any other does, see
-   *   `StandardStreams`); `openSource(path)`, which
+   *   `StandardStreams`); `closeOutput(fd)` (optional: closes stdout or
+   *   stderr, throwing as `write` does, which is called for each once the run
+   *   has ended); `openSource(path)`, which
    *   opens a file (`-` for stdin) as `{ read(buffer), close() }`, `read`
    *   filling the start of a `Uint8Array` and returning how many bytes it
    *   read (`0` at the end), or throws an `Error` whose message says why it

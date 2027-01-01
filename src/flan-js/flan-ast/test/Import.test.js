@@ -16,7 +16,7 @@ import {
  * @returns {Import} The import.
  */
 const importOf = (source, ...names) =>
-  Import.of(source, names.map((name) => ({ key: name, name })));
+  Import.of(source, names.map((name) => ({ key: name, id: name })));
 
 /**
  * Reads FVAL1 text as an AST.
@@ -29,11 +29,11 @@ const read = (text) => FlanAst.fromValue(Fval1Parser.parseOne(text));
 describe('Import', () => {
   test('holds its source and bindings', () => {
     const node =
-      Import.of('core:base', [{ key: 'Function', name: 'F' }], { start: 3 });
+      Import.of('core:base', [{ key: 'Function', id: 'F' }], { start: 3 });
 
     expect(node.kind).toBe('import');
     expect(node.source).toBe('core:base');
-    expect(node.bindings).toStrictEqual([{ key: 'Function', name: 'F' }]);
+    expect(node.bindings).toStrictEqual([{ key: 'Function', id: 'F' }]);
     expect(node.span).toStrictEqual({ start: 3 });
     expect(Object.isFrozen(node.bindings)).toBe(true);
   });
@@ -51,7 +51,7 @@ describe('Import', () => {
     expect(payload.getElseNull('bindings')).toStrictEqual(
       new FabricArray([new FabricRecord([
         ['key',  new FabricSymbol('stdout')],
-        ['name', new FabricSymbol('stdout')]
+        ['id', new FabricSymbol('stdout')]
       ])]));
   });
 
@@ -95,8 +95,8 @@ describe('Import', () => {
   test.each`
     what                  | bindings
     ${'no bindings'}      | ${[]}
-    ${'a name twice'}     | ${[{ key: 'a', name: 'x' }, { key: 'b', name: 'x' }]}
-    ${'a key not string'} | ${[{ key: 1, name: 'x' }]}
+    ${'a name twice'}     | ${[{ key: 'a', id: 'x' }, { key: 'b', id: 'x' }]}
+    ${'a key not string'} | ${[{ key: 1, id: 'x' }]}
     ${'not an array'}     | ${'x'}
   `('throws for $what', ({ bindings }) => {
     expect(() => Import.of('core:', bindings)).toThrow(FlanArgError);
@@ -104,7 +104,7 @@ describe('Import', () => {
 
   test('allows one key bound under two names', () => {
     const node = Import.of('core:base',
-      [{ key: 'Any', name: 'a' }, { key: 'Any', name: 'b' }]);
+      [{ key: 'Any', id: 'a' }, { key: 'Any', id: 'b' }]);
 
     expect(node.bindings.length).toBe(2);
   });
@@ -165,7 +165,7 @@ describe('Program', () => {
 
   test('keeps its imports through `withoutSpans()`', () => {
     const program = Program.of(
-      [Import.of('cap:', [{ key: 'a', name: 'a' }], { start: 0 })],
+      [Import.of('cap:', [{ key: 'a', id: 'a' }], { start: 0 })],
       VarRef.of('a', { start: 1 }), { start: 0 });
     const bare    = FlanAst.withoutSpans(program);
 
@@ -206,8 +206,8 @@ describe('FreeVariables with imports', () => {
 
 describe('reading an AST with imports', () => {
   const IMPORT = '#core.flan.ast.Import@1 { source: "cap:", '
-    + 'bindings: [{ key: @stdout, name: @out }] }';
-  const BODY   = '#core.flan.ast.VarRef@1 { name: @out }';
+    + 'bindings: [{ key: @stdout, id: @out }] }';
+  const BODY   = '#core.flan.ast.VarRef@1 { id: @out }';
 
   test('reads a program\'s imports', () => {
     const node = read('#core.flan.ast.Program@1 { imports: [' + IMPORT + '], '
@@ -216,7 +216,7 @@ describe('reading an AST with imports', () => {
     expect(node).toBeInstanceOf(Program);
     expect(node.imports[0].source).toBe('cap:');
     expect(node.imports[0].bindings).toStrictEqual(
-      [{ key: 'stdout', name: 'out' }]);
+      [{ key: 'stdout', id: 'out' }]);
     expect(node.body).toBeInstanceOf(VarRef);
   });
 
@@ -234,16 +234,16 @@ describe('reading an AST with imports', () => {
     ${'a program as a body'}   | ${'#core.flan.ast.Program@1 { body: #core.flan.ast.Program@1 { body: ' + BODY + ' } }'}
     ${'a block with imports'}  | ${'#core.flan.ast.Block@1 { imports: [' + IMPORT + '], statements: [] }'}
     ${'no body'}               | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + '] }'}
-    ${'a statement body'}      | ${'#core.flan.ast.Program@1 { body: #core.flan.ast.VarSet@1 { name: @a, expr: ' + BODY + ' } }'}
+    ${'a statement body'}      | ${'#core.flan.ast.Program@1 { body: #core.flan.ast.VarSet@1 { id: @a, expr: ' + BODY + ' } }'}
     ${'an empty `imports`'}    | ${'#core.flan.ast.Program@1 { imports: [], body: ' + BODY + ' }'}
-    ${'a non-import'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.VarRef@1 { name: @x }], body: ' + BODY + ' }'}
-    ${'a bad source'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap", bindings: [{ key: @a, name: @a }] }], body: ' + BODY + ' }'}
-    ${'a symbol source'}       | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: @"cap:", bindings: [{ key: @a, name: @a }] }], body: ' + BODY + ' }'}
+    ${'a non-import'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.VarRef@1 { id: @x }], body: ' + BODY + ' }'}
+    ${'a bad source'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap", bindings: [{ key: @a, id: @a }] }], body: ' + BODY + ' }'}
+    ${'a symbol source'}       | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: @"cap:", bindings: [{ key: @a, id: @a }] }], body: ' + BODY + ' }'}
     ${'no bindings'}           | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [] }], body: ' + BODY + ' }'}
     ${'a binding not a record'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [@a] }], body: ' + BODY + ' }'}
-    ${'a binding with no key'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ name: @a }] }], body: ' + BODY + ' }'}
-    ${'a binding field more'}  | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a, as: @b }] }], body: ' + BODY + ' }'}
-    ${'a name twice'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, name: @a }, { key: @b, name: @a }] }], body: ' + BODY + ' }'}
+    ${'a binding with no key'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ id: @a }] }], body: ' + BODY + ' }'}
+    ${'a binding field more'}  | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, id: @a, as: @b }] }], body: ' + BODY + ' }'}
+    ${'a name twice'}          | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", bindings: [{ key: @a, id: @a }, { key: @b, id: @a }] }], body: ' + BODY + ' }'}
     ${'a name in two imports'} | ${'#core.flan.ast.Program@1 { imports: [' + IMPORT + ', ' + IMPORT + '], body: ' + BODY + ' }'}
     ${'an import as a statement'} | ${'#core.flan.ast.Block@1 { statements: [' + IMPORT + '] }'}
   `('throws for $what', ({ text }) => {
@@ -261,7 +261,7 @@ describe('reading an AST with imports', () => {
 
   test('reads back what a node is as a value', () => {
     const program = Program.of(
-      [Import.of('core:base', [{ key: 'Function', name: 'F' }])],
+      [Import.of('core:base', [{ key: 'Function', id: 'F' }])],
       VarRef.of('F'));
 
     expect(FlanAst.fromValue(program)).toStrictEqual(program);
@@ -269,7 +269,7 @@ describe('reading an AST with imports', () => {
 });
 
 describe('reading a program\'s AST', () => {
-  const BODY = '#core.flan.ast.VarRef@1 { name: @a }';
+  const BODY = '#core.flan.ast.VarRef@1 { id: @a }';
 
   test('reads a `Program`', () => {
     const node = FlanAst.programFromValue(
@@ -296,26 +296,26 @@ describe('reading a program\'s AST', () => {
 
 describe('namespace imports', () => {
   const NS_IMPORT = '#core.flan.ast.Import@1 { source: "core:base", '
-    + 'namespace: @ns, bindings: [{ key: @Function, name: @"ns.Function" }] }';
+    + 'namespace: @ns, bindings: [{ key: @Function, id: @"ns.Function" }] }';
 
   test('holds its namespace and its bindings, possibly none', () => {
     const empty = Import.namespaceOf('core:tty', 'ns');
     const some  = Import.namespaceOf('core:base', 'ns',
-      [{ key: 'Function', name: 'ns.Function' }]);
+      [{ key: 'Function', id: 'ns.Function' }]);
 
     expect(empty.namespace).toBe('ns');
     expect(empty.bindings).toStrictEqual([]);
     expect(/** @type {FabricRecord} */ (empty.payload).getElseNull('bindings'))
       .toBeNull();
     expect(some.bindings).toStrictEqual(
-      [{ key: 'Function', name: 'ns.Function' }]);
-    expect(Import.of('cap:', [{ key: 'a', name: 'a' }]).namespace).toBeNull();
+      [{ key: 'Function', id: 'ns.Function' }]);
+    expect(Import.of('cap:', [{ key: 'a', id: 'a' }]).namespace).toBeNull();
   });
 
   test('is a value which reads back as itself', () => {
     const program = Program.of(
       [Import.namespaceOf('core:base', 'ns',
-        [{ key: 'Function', name: 'ns.Function' }])],
+        [{ key: 'Function', id: 'ns.Function' }])],
       VarRef.of('ns.Function'));
 
     expect(FlanAst.fromValue(program)).toStrictEqual(program);
@@ -325,7 +325,7 @@ describe('namespace imports', () => {
   test('binds its references\' names, not the namespace\'s', () => {
     const program = Program.of(
       [Import.namespaceOf('core:base', 'ns',
-        [{ key: 'Function', name: 'ns.Function' }])],
+        [{ key: 'Function', id: 'ns.Function' }])],
       VarRef.of('ns.Function'));
 
     expect(program.importedNames).toStrictEqual(['ns.Function']);
@@ -342,7 +342,7 @@ describe('namespace imports', () => {
 
   test('reads one from data', () => {
     const node = read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
-      + '], body: #core.flan.ast.VarRef@1 { name: @"ns.Function" } }');
+      + '], body: #core.flan.ast.VarRef@1 { id: @"ns.Function" } }');
 
     expect(node.imports[0].namespace).toBe('ns');
   });
@@ -350,16 +350,16 @@ describe('namespace imports', () => {
   test('reads one with no `bindings` as binding nothing, so unused', () => {
     expect(() => read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
       + ', #core.flan.ast.Import@1 { source: "core:tty", namespace: @t }], '
-      + 'body: #core.flan.ast.VarRef@1 { name: @"ns.Function" } }'))
+      + 'body: #core.flan.ast.VarRef@1 { id: @"ns.Function" } }'))
       .toThrow('At `imports[1]`: Unused import `t`: use it, or remove it.');
   });
 
   test.each`
     what                        | text | message
-    ${'no bindings and no namespace'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:" }], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[0]`: Missing field `bindings` of an `Import`.'}
-    ${'a namespace as a value'}   | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { name: @ns } }'} | ${'At `body`: Cannot use namespace `ns` as a value; name one of its bindings, `ns.<name>`.'}
-    ${'a namespace named twice'}  | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + ', ' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[1]`: Cannot declare `ns` twice.'}
-    ${'a namespace not a symbol'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", namespace: "ns" }], body: #core.flan.ast.VarRef@1 { name: @x } }'} | ${'At `imports[0].namespace`'}
+    ${'no bindings and no namespace'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:" }], body: #core.flan.ast.VarRef@1 { id: @x } }'} | ${'At `imports[0]`: Missing field `bindings` of an `Import`.'}
+    ${'a namespace as a value'}   | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { id: @ns } }'} | ${'At `body`: Cannot use namespace `ns` as a value; name one of its bindings, `ns.<name>`.'}
+    ${'a namespace named twice'}  | ${'#core.flan.ast.Program@1 { imports: [' + NS_IMPORT + ', ' + NS_IMPORT + '], body: #core.flan.ast.VarRef@1 { id: @x } }'} | ${'At `imports[1]`: Cannot declare `ns` twice.'}
+    ${'a namespace not a symbol'} | ${'#core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "cap:", namespace: "ns" }], body: #core.flan.ast.VarRef@1 { id: @x } }'} | ${'At `imports[0].namespace`'}
   `('gives the place where $what is wrong', ({ text, message }) => {
     expect(() => read(text)).toThrow(FlanAstError);
     expect(() => read(text)).toThrow(message);
@@ -367,8 +367,8 @@ describe('namespace imports', () => {
 
   test('allows a reference to the namespace\'s name a nearer binding hides', () => {
     const node = read('#core.flan.ast.Program@1 { imports: [' + NS_IMPORT
-      + '], body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { name: '
-      + '@ns, kind: @required }], expr: #core.flan.ast.VarRef@1 { name: @ns } } }');
+      + '], body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { id: '
+      + '@ns, kind: @required }], expr: #core.flan.ast.VarRef@1 { id: @ns } } }');
 
     expect(node).toBeInstanceOf(Program);
   });

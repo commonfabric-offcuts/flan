@@ -25,13 +25,13 @@ const programText = ({ imports = '', vars = [], result }) => {
   const varsText = (vars.length === 0)
     ? ''
     : ', vars: [' + vars.map((n) =>
-      `#core.flan.ast.VarDef@1 { name: @${n}, `
+      `#core.flan.ast.VarDef@1 { id: @${n}, `
         + 'expr: #core.flan.ast.Literal@1 { value: 1 } }').join(', ') + ']';
 
   return '#core.flan.ast.Program@1 { '
     + (imports ? `imports: [${imports}], ` : '')
     + 'body: #core.flan.ast.Block@1 { statements: []' + varsText
-    + `, result: #core.flan.ast.VarRef@1 { name: @${result} } } }`;
+    + `, result: #core.flan.ast.VarRef@1 { id: @${result} } } }`;
 };
 
 describe('UniversalPrelude', () => {
@@ -57,7 +57,7 @@ describe('UniversalPrelude', () => {
     expect(classes.source).toBe('core:base');
     expect(classes.span).toBeNull();
     expect(classes.bindings).toStrictEqual(
-      UniversalPrelude.CLASS_NAMES.map((name) => ({ key: name, name })));
+      UniversalPrelude.CLASS_NAMES.map((name) => ({ key: name, id: name })));
   });
 
   test.each`
@@ -83,7 +83,7 @@ describe('UniversalPrelude', () => {
       expect(rest).toStrictEqual([]);
       expect(classes.source).toBe('core:base');
       expect(classes.bindings).toStrictEqual([
-        { key: 'Int', name: 'Int' }, { key: 'String', name: 'String' }]);
+        { key: 'Int', id: 'Int' }, { key: 'String', id: 'String' }]);
     });
 
     test('leaves out a name already declared', () => {
@@ -91,7 +91,7 @@ describe('UniversalPrelude', () => {
         ['String', 'Int', 'intrinsics'], new Set(['Int', 'intrinsics']));
 
       expect(rest).toStrictEqual([]);
-      expect(imp.bindings).toStrictEqual([{ key: 'String', name: 'String' }]);
+      expect(imp.bindings).toStrictEqual([{ key: 'String', id: 'String' }]);
     });
 
     test('is empty when it would bind no name', () => {
@@ -108,7 +108,7 @@ describe('the universal prelude in a program read from data', () => {
     const program = readProgram(programText({ result: 'Float' }));
 
     expect(program.imports.map((i) => [i.source, i.bindings])).toStrictEqual(
-      [['core:base', [{ key: 'Float', name: 'Float' }]]]);
+      [['core:base', [{ key: 'Float', id: 'Float' }]]]);
   });
 
   test('supplies none when the body uses none', () => {
@@ -120,13 +120,13 @@ describe('the universal prelude in a program read from data', () => {
   test('supplies none the program\'s own imports declare', () => {
     const program = readProgram(programText({
       imports: '#core.flan.ast.Import@1 { source: "core:base", '
-        + 'bindings: [{ key: @Float, name: @Float }] }',
+        + 'bindings: [{ key: @Float, id: @Float }] }',
       result: 'Float'
     }));
 
     expect(program.imports.length).toBe(1);
     expect(program.imports[0].bindings).toStrictEqual(
-      [{ key: 'Float', name: 'Float' }]);
+      [{ key: 'Float', id: 'Float' }]);
   });
 
   test('is an error for a declaration of one of its names at the top', () => {
@@ -137,7 +137,7 @@ describe('the universal prelude in a program read from data', () => {
   test('is an error for a declaration of a name the program imports', () => {
     expect(() => readProgram(programText({
       imports: '#core.flan.ast.Import@1 { source: "cap:", '
-        + 'bindings: [{ key: @stdout, name: @stdout }] }',
+        + 'bindings: [{ key: @stdout, id: @stdout }] }',
       vars: ['stdout'],
       result: 'stdout'
     }))).toThrow(new FlanAstError('At `body`: Cannot declare `stdout` twice.'));
@@ -146,8 +146,8 @@ describe('the universal prelude in a program read from data', () => {
   test('allows a function body (not a top-level program\'s) to bind one', () => {
     const program = readProgram('#core.flan.ast.Program@1 { '
       + 'body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 '
-      + '{ name: @Int, kind: @required }], '
-      + 'expr: #core.flan.ast.VarRef@1 { name: @Int } } }');
+      + '{ id: @Int, kind: @required }], '
+      + 'expr: #core.flan.ast.VarRef@1 { id: @Int } } }');
 
     expect(program.imports).toStrictEqual([]);
   });

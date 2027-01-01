@@ -74,9 +74,9 @@ use crate::templates::{
 use crate::vat_code::{ReadyProgram, VatCode, check_loader_call, exports_args};
 use crate::vat_crossing::{
     InternalCrossing, VatImportStep, VatMakeStep, abort_vat_make, advance_vat_make, begin_vat_make,
-    check_grant, cross_args, cross_value, end_all_children_of, end_vat_tree, file_system_for,
-    hand_over_vat, make_vat_blocked_error, make_vat_ended_error, make_vat_not_made_error,
-    ready_vat, step_vat_import_binding, supervisor_of,
+    check_grant, cross_args, cross_value, end_vat_tree, file_system_for, hand_over_vat,
+    make_vat_blocked_error, make_vat_ended_error, make_vat_not_made_error, ready_vat, release_root,
+    step_vat_import_binding, supervisor_of,
 };
 use crate::vat_messages::{Supervision, VatMessage};
 use crate::vats::{
@@ -845,10 +845,12 @@ impl<'a> Vm<'a> {
                     let problem = Problem::Exited {
                         status: BigInt::from(status),
                     };
-                    self.end_vat(self.current_vat, VatEnding::new(problem, Vec::new()));
+                    let failures =
+                        self.end_vat(self.current_vat, VatEnding::new(problem, Vec::new()));
+                    self.vats.pass_on(failures);
                     return Stop::EndedVat(Box::new(Some(err)));
                 }
-                end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                release_root(self.vats, self.heap);
                 Stop::Host(Box::new(err))
             }
             EvalError::Interrupted => {
@@ -856,7 +858,7 @@ impl<'a> Vm<'a> {
                 if self.is_repl {
                     self.end_interrupted_vats();
                 } else {
-                    end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                    release_root(self.vats, self.heap);
                 }
                 Stop::Host(Box::new(err))
             }
@@ -872,12 +874,14 @@ impl<'a> Vm<'a> {
             } else {
                 self.capture_stack(re.span().cloned(), built_ins)
             };
-            self.end_vat(self.current_vat, VatEnding::from_runtime_error(&re, stack));
+            let ending = VatEnding::from_runtime_error(&re, stack);
+            let failures = self.end_vat(self.current_vat, ending);
+            self.vats.pass_on(failures);
             return Stop::EndedVat(Box::new(Some(EvalError::Runtime(re))));
         }
         if re.ends_run() {
             if !self.is_repl {
-                end_all_children_of(self.vats, self.heap, VatId::ROOT);
+                release_root(self.vats, self.heap);
             }
         } else if self.call_stack[1..]
             .iter()
@@ -1196,12 +1200,9 @@ impl<'a> Vm<'a> {
         // Pass 2: release each marked vat and end its idle descendants with
         // `EndedByController`.
         for &vid in &interrupted {
-            end_vat_tree(
-                self.vats,
-                self.heap,
-                vid,
-                VatEnding::new(Problem::EndedByInterrupt {}, Vec::new()),
-            );
+            let ending = VatEnding::new(Problem::EndedByInterrupt {}, Vec::new());
+            let failures = self.end_vat(vid, ending);
+            self.vats.pass_on(failures);
         }
     }
 
@@ -3512,13 +3513,15 @@ impl<'a> Vm<'a> {
         match name.as_ascii() {
             Some("end") => {
                 let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
-                let failures = self.end_vat(vat.target_vat(), ending);
+                let mut failures = self.end_vat(vat.target_vat(), ending).into_iter();
                 if self.vats.is_ended(self.current_vat) {
+                    self.vats.pass_on(failures.collect());
                     return Err(Stop::EndedVat(Box::new(None)));
                 }
-                match failures.into_iter().next() {
+                match failures.next() {
                     None => Ok(None),
                     Some(failure) => {
+                        self.vats.pass_on(failures.collect());
                         let error = EvalError::Runtime(failure);
                         Err(self.error_of_method(error, call_site, name, built_ins))
                     }
@@ -4462,7 +4465,7 @@ impl<'a> Vm<'a> {
                         .map_err(|e| Stop::Host(Box::new(e)))?;
                 };
                 let value = value.expect("it was checked that it's there");
-                result.insert(binding.name.clone(), value);
+                result.insert(binding.id.clone(), value);
             }
         }
         Ok(result)

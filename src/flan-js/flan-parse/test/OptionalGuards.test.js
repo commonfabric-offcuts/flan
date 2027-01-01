@@ -68,11 +68,11 @@ describe('the `?` of what may be `void`', () => {
 
     for (const arg of args) {
       expect(arg.argKind).toBe(kind);
-      expect(arg.name).toBe(name);
+      expect(arg.id).toBe(name);
       expect(arg.key).toBe(key);
     }
 
-    expect(args.map((arg) => arg.guard?.name ?? null)).toEqual(['Int', null]);
+    expect(args.map((arg) => arg.guard?.id ?? null)).toEqual(['Int', null]);
   });
 
   test.each([
@@ -83,12 +83,12 @@ describe('the `?` of what may be `void`', () => {
     const defs = [guarded, bare].map((text) => varDefOf(`unused ${text}`));
 
     for (const def of defs) {
-      expect(def.name).toBe('x');
+      expect(def.id).toBe('x');
       expect(def.opt).toBe(true);
       expect(def.mutable).toBe(mutable);
     }
 
-    expect(defs.map((def) => def.guard?.name ?? null)).toEqual(['Int', null]);
+    expect(defs.map((def) => def.guard?.id ?? null)).toEqual(['Int', null]);
   });
 
   test.each([
@@ -102,12 +102,12 @@ describe('the `?` of what may be `void`', () => {
     const vars = [guarded, bare].map((text) => classVarOf(`unused ${text}`));
 
     for (const v of vars) {
-      expect(v.name).toBe('x');
+      expect(v.id).toBe('x');
       expect(v.opt).toBe(true);
       expect(v.mutable).toBe(mutable);
     }
 
-    expect(vars.map((v) => v.guard?.name ?? null)).toEqual(['Int', null]);
+    expect(vars.map((v) => v.guard?.id ?? null)).toEqual(['Int', null]);
   });
 
   test('is not there for a guard without one', () => {
@@ -123,7 +123,7 @@ describe('the `?` of what may be `void`', () => {
       'unused a ::?Int, unused b\n  ::\n  ?\n  Int, unused c :: ? #ident("my type")');
 
     expect([a.argKind, b.argKind, c.argKind]).toEqual(['opt', 'opt', 'opt']);
-    expect(c.guard.name).toBe('my type');
+    expect(c.guard.id).toBe('my type');
   });
 
   test('of a guard counts for the order of the arguments', () => {

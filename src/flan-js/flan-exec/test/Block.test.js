@@ -120,7 +120,7 @@ describe('Block', () => {
         FlanParser.parseExpression('{ const a = 1; x; => a }'));
 
       expect(block.kind).toBe('block');
-      expect(block.vars.map((v) => v.name)).toEqual(['a']);
+      expect(block.vars.map((v) => v.id)).toEqual(['a']);
       expect(block.statements.map((s) => s.kind)).toEqual(['varRef']);
       expect(block.result?.kind).toBe('varRef');
     });

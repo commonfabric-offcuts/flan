@@ -42,7 +42,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   `resultDoc`, without the section in its `doc`. The text is kept only when
   the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
-  `Function` with no `name`, whose `args` are the `required` argument
+  `Function` with no `id`, whose `args` are the `required` argument
   `emit result`, the function it emits its results with, and, when it runs
   against a value (`fvi`'s `it`), a `required` argument of that value's name;
   and whose `expr` is the `Block` of its statements, made as a block's are
@@ -64,12 +64,12 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   `imports`, in order, each an `Import`: <code>import { <i>name</i>, <i>key</i>:
   <i>name</i> } from <i>scheme</i>:<i>path</i></code> gives one whose `source`
   is the string <code>"<i>scheme</i>:<i>path</i>"</code> and whose `bindings`
-  are <code>{ key: @<i>name</i>, name: @<i>name</i> }</code> and <code>{ key:
-  @<i>key</i>, name: @<i>name</i> }</code>. Its span covers it from `import`
+  are <code>{ key: @<i>name</i>, id: @<i>name</i> }</code> and <code>{ key:
+  @<i>key</i>, id: @<i>name</i> }</code>. Its span covers it from `import`
   through its source. A namespace import, <code>import <i>namespace</i> from
   <i>scheme</i>:<i>path</i></code>, gives one whose `namespace` is
   <code>@<i>namespace</i></code>, and whose `bindings` are, in order of the
-  first reference to each, <code>{ key: @<i>name</i>, name:
+  first reference to each, <code>{ key: @<i>name</i>, id:
   @"<i>namespace</i>.<i>name</i>" }</code> for each name the program refers to
   as <code><i>namespace</i>.<i>name</i></code>, each such reference parsing to
   the `VarRef` of <code><i>namespace</i>.<i>name</i></code> (spanning the
@@ -128,7 +128,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
 * <code>fn <i>name</i>(<i>args</i>) <i>block</i></code> (with an optional
   <code>:: <i>name</i></code>, <code>:: ?<i>name</i></code>, or `:: void` before
-  the body) is a `Function`, its `name` the name if there is one, its `args` the
+  the body) is a `Function`, its `id` the name if there is one, its `args` the
   declared arguments in order (`?`, before the name or the guard, marking the
   `opt` ones, `...` the `rest` one, and the name after `::` as the `Arg`'s
   `guard`, a `VarRef` which covers only that name), its
@@ -147,7 +147,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
 * <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
   a function statement is. Where an operand is expected, and for a class with no
   name, it is in expression position, as a function expression is (with no
-  `name` for an anonymous class). Its members give its fields, each in order:
+  `id` for an anonymous class). Its members give its fields, each in order:
   * `final` is for `final class`.
   * `superclass` is the expression after `extends`, or, with no `extends`, a
     `VarRef` of `Object` (with no span).
@@ -155,15 +155,15 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
     `memberClass`) for each of its `class` members. The name after a `::` gives
     `guard`, a `VarRef`, and a `?`, before the name or the guard, gives `opt`.
   * `instanceMethods` has the `Function`s of its `public` members, each made as
-    <code>fn <i>name</i>(...)</code>'s is, and `instanceFuncs` those of its `fn`
-    members.
+    <code>fn <i>name</i>(...)</code>'s is, but with a `name` in place of the
+    `id`, and `instanceFuncs` those of its `fn` members.
   * `staticVars`, `staticMethods`, and `staticFuncs` have the same for its
     members with `static`.
 
   Initializers are sugar for assignments in the constructor of their side, and
   every class has both constructors.
 
-  Its `instanceConstructor` is a `Function` with no `name`. That of
+  Its `instanceConstructor` is a `Function` with no `id` or `name`. That of
   <code>constructor(<i>args</i>) <i>block</i></code> is made as
   <code>fn(<i>args</i>) <i>block</i></code>'s is, except in these cases:
   * If _block_ calls no `super(...)`, the `expr` is a `Block` whose one
@@ -195,7 +195,7 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   which the text does not write (`new args 2`), so that none hides or is hidden
   by a name of the text.
 
-  Its `staticConstructor` is a `Function` with no `name` and no `args`, whose
+  Its `staticConstructor` is a `Function` with no `id`, `name`, or `args`, whose
   `expr` is a `Block`. The `statements` of that are a `VarSet` of each static
   variable with an initializer (with `opt` for one which may hold `void`) and
   each static member class, in the order of the text. Its `result` is the

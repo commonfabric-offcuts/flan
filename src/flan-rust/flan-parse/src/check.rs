@@ -627,7 +627,7 @@ fn check_core_loop_breaks_impl(
     if let Some(program) = program {
         for imp in &program.imports {
             for b in &imp.bindings {
-                scopes.insert(b.name.clone(), false);
+                scopes.insert(b.id.clone(), false);
             }
         }
         stack.push(LoopBreakWork::Expr(&program.body, program.span.as_ref()));
@@ -722,15 +722,9 @@ fn check_core_loop_breaks_impl(
                 fn_boundary = prev_boundary;
             }
             LoopBreakWork::GuardRef(v, outer) => {
-                if is_loopless(&v.name, &scopes, fn_boundary) {
+                if is_loopless(&v.id, &scopes, fn_boundary) {
                     let err_span = opt_span_or(v.span.as_ref(), outer);
-                    on_problem(make_err(
-                        &v.name,
-                        err_span,
-                        NodePtr::VarRef(v),
-                        &scopes,
-                        None,
-                    ))?;
+                    on_problem(make_err(&v.id, err_span, NodePtr::VarRef(v), &scopes, None))?;
                 }
             }
             LoopBreakWork::BlockDef(def, outer) => match def {
@@ -773,22 +767,22 @@ fn check_core_loop_breaks_impl(
                     }
                 }
                 for f in &cls.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(LoopBreakWork::Declare(n.clone()));
                     }
                 }
                 for v in &cls.static_vars {
-                    stack.push(LoopBreakWork::Declare(v.name.clone()));
+                    stack.push(LoopBreakWork::Declare(v.id.clone()));
                 }
                 for f in &cls.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(LoopBreakWork::Declare(n.clone()));
                     }
                 }
                 for v in &cls.instance_vars {
-                    stack.push(LoopBreakWork::Declare(v.name.clone()));
+                    stack.push(LoopBreakWork::Declare(v.id.clone()));
                 }
-                stack.extend(cls.name.clone().map(LoopBreakWork::Declare));
+                stack.extend(cls.id.clone().map(LoopBreakWork::Declare));
                 stack.push(LoopBreakWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(LoopBreakWork::Declare(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(LoopBreakWork::PushScope);
@@ -800,12 +794,12 @@ fn check_core_loop_breaks_impl(
                 stack.push(LoopBreakWork::LeaveFn(prev_boundary));
                 stack.push(LoopBreakWork::Expr(&fn_def.expr, here));
                 for a in &fn_def.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(LoopBreakWork::Declare(n.clone()));
                     }
                 }
                 if binds_own_name {
-                    stack.extend(fn_def.name.clone().map(LoopBreakWork::Declare));
+                    stack.extend(fn_def.id.clone().map(LoopBreakWork::Declare));
                 }
                 stack.push(LoopBreakWork::EnterFn);
                 if let Some(g) = fn_def.result_guard_ref() {
@@ -822,7 +816,7 @@ fn check_core_loop_breaks_impl(
             }
             LoopBreakWork::VarDef(v, outer) => {
                 let here = opt_span_or(v.span.as_ref(), outer);
-                stack.push(LoopBreakWork::Declare(v.name.clone()));
+                stack.push(LoopBreakWork::Declare(v.id.clone()));
                 stack.push(LoopBreakWork::Expr(&v.expr, here));
                 if let Some(ref g) = v.guard {
                     stack.push(LoopBreakWork::GuardRef(g, here));
@@ -840,9 +834,9 @@ fn check_core_loop_breaks_impl(
                 match expr {
                     CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                     CoreExpr::VarRef(v) => {
-                        if is_loopless(&v.name, &scopes, fn_boundary) {
+                        if is_loopless(&v.id, &scopes, fn_boundary) {
                             on_problem(make_err(
-                                &v.name,
+                                &v.id,
                                 here,
                                 NodePtr::VarRef(v.as_ref()),
                                 &scopes,
@@ -852,18 +846,18 @@ fn check_core_loop_breaks_impl(
                     }
                     CoreExpr::Call(c) => {
                         if let CoreExpr::VarRef(v) = c.target.as_ref()
-                            && is_loopless(&v.name, &scopes, fn_boundary)
+                            && is_loopless(&v.id, &scopes, fn_boundary)
                         {
                             let single_var_arg = c
                                 .static_message()
                                 .filter(|m| m.arg_count() == 1 && !m.has_keywords())
                                 .and_then(|m| match m.arg_exprs() {
-                                    [CoreExpr::VarRef(av)] => Some(&av.name),
+                                    [CoreExpr::VarRef(av)] => Some(&av.id),
                                     _ => None,
                                 });
                             let err_span = opt_span_or(v.span.as_ref(), here);
                             on_problem(make_err(
-                                &v.name,
+                                &v.id,
                                 err_span,
                                 NodePtr::VarRef(v.as_ref()),
                                 &scopes,
@@ -887,7 +881,7 @@ fn check_core_loop_breaks_impl(
                             stack.push(LoopBreakWork::BlockDef(f, here));
                         }
                         for f in &b.funcs {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 stack.push(LoopBreakWork::Declare(n.clone()));
                             }
                         }
@@ -907,7 +901,7 @@ fn check_core_loop_breaks_impl(
                             stack.push(LoopBreakWork::PopScope);
                             stack.push(LoopBreakWork::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref cn) = ca.name
+                                && let Some(ref cn) = ca.id
                             {
                                 stack.push(LoopBreakWork::Declare(cn.clone()));
                             }
@@ -1073,7 +1067,7 @@ fn check_core_ignored_results_impl(
     if let Some(program) = program {
         for imp in &program.imports {
             for b in &imp.bindings {
-                breaker_scopes.insert(b.name.clone(), None);
+                breaker_scopes.insert(b.id.clone(), None);
             }
         }
         stack.push(IgnoredWork::Expr(
@@ -1142,20 +1136,20 @@ fn check_core_ignored_results_impl(
                     FnRole::Ctor,
                 ));
                 for f in &cls.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                     }
                 }
                 for v in &cls.static_vars {
-                    stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
+                    stack.push(IgnoredWork::BindBreaker(v.id.clone(), None));
                 }
                 for f in &cls.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                     }
                 }
                 for v in &cls.instance_vars {
-                    stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
+                    stack.push(IgnoredWork::BindBreaker(v.id.clone(), None));
                 }
                 stack.push(IgnoredWork::BindBreaker(
                     FlanStringAtom::from(THIS_NAME),
@@ -1165,7 +1159,7 @@ fn check_core_ignored_results_impl(
                     FlanStringAtom::from(CLASS_NAME),
                     None,
                 ));
-                if let Some(ref n) = cls.name {
+                if let Some(ref n) = cls.id {
                     stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                 }
                 stack.push(IgnoredWork::PushScope);
@@ -1178,12 +1172,12 @@ fn check_core_ignored_results_impl(
                     role != FnRole::Ctor && matches!(fn_def.expr.as_ref(), CoreExpr::Block(_));
                 stack.push(IgnoredWork::Expr(&fn_def.expr, None, is_body, here));
                 for a in &fn_def.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                     }
                 }
                 if role == FnRole::Plain
-                    && let Some(ref n) = fn_def.name
+                    && let Some(ref n) = fn_def.id
                 {
                     stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                 }
@@ -1250,13 +1244,13 @@ fn check_core_ignored_results_impl(
                             stack.push(IgnoredWork::BlockDef(f, here));
                         }
                         for f in &b.funcs {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 stack.push(IgnoredWork::BindBreaker(n.clone(), None));
                             }
                         }
                         // Each variable is in scope only after its own declaration.
                         for v in b.vars.iter().rev() {
-                            stack.push(IgnoredWork::BindBreaker(v.name.clone(), None));
+                            stack.push(IgnoredWork::BindBreaker(v.id.clone(), None));
                             stack.push(IgnoredWork::VarDef(v, here));
                         }
                         if let Some(ref br) = b.breaker_name {
@@ -1319,7 +1313,7 @@ fn check_core_ignored_results_impl(
                                 here,
                             ));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref cn) = ca.name
+                                && let Some(ref cn) = ca.id
                             {
                                 stack.push(IgnoredWork::BindBreaker(cn.clone(), None));
                             }
@@ -1329,12 +1323,12 @@ fn check_core_ignored_results_impl(
                     }
                     CoreExpr::Call(c) => {
                         if let CoreExpr::VarRef(v) = c.target.as_ref()
-                            && breaker_scopes.get(&v.name) == Some(Some(true))
+                            && breaker_scopes.get(&v.id) == Some(Some(true))
                             && is_break_call_with_value(c)
                         {
                             breaks.insert(here.and_then(|span| span.start));
                             on_problem(make_problem(
-                                format_ignored_break(&v.name),
+                                format_ignored_break(&v.id),
                                 here,
                                 Some(NodePtr::Expr(expr)),
                             ))?;
@@ -1393,7 +1387,7 @@ fn line_ended_escape_of(statement: &CoreExpr, locator: &LineLocator<'_>) -> Opti
     if (words.start, words.length) != (span.start, span.length) {
         return None;
     }
-    let name = target.name.strip_prefix("break ")?;
+    let name = target.id.strip_prefix("break ")?;
     let form = match name.as_ascii() {
         Some("return") => "return".to_string(),
         Some("break") => "break".to_string(),
@@ -1643,7 +1637,7 @@ impl<'a> PlainVoids<'a> {
         self.check(&call.target, void_receiver_use(name), "");
         if let CoreExpr::VarRef(v) = &*call.target
             && name == "break"
-            && let Some((use_desc, form)) = escape_of(&v.name)
+            && let Some((use_desc, form)) = escape_of(&v.id)
         {
             self.escape_start = call.span.as_ref().and_then(|span| span.start);
             for arg in message.arg_exprs() {
@@ -1837,11 +1831,11 @@ fn check_core_own_declaration_uses_impl(
                 block_shadows.pop();
             }
             OwnUseWork::GuardRef(g, outer) => {
-                if is_own_use(&g.name, &pending, &block_shadows) {
+                if is_own_use(&g.id, &pending, &block_shadows) {
                     on_problem(make_problem(
                         format!(
                             "Cannot use `{}` in its own declaration.",
-                            variable_text_of(&g.name)
+                            variable_text_of(&g.id)
                         ),
                         opt_span_or(g.span.as_ref(), outer),
                         Some(NodePtr::VarRef(g)),
@@ -1880,22 +1874,22 @@ fn check_core_own_declaration_uses_impl(
                     }
                 }
                 for f in &cls.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(OwnUseWork::AddShadow(n.clone()));
                     }
                 }
                 for v in &cls.static_vars {
-                    stack.push(OwnUseWork::AddShadow(v.name.clone()));
+                    stack.push(OwnUseWork::AddShadow(v.id.clone()));
                 }
                 for f in &cls.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(OwnUseWork::AddShadow(n.clone()));
                     }
                 }
                 for v in &cls.instance_vars {
-                    stack.push(OwnUseWork::AddShadow(v.name.clone()));
+                    stack.push(OwnUseWork::AddShadow(v.id.clone()));
                 }
-                stack.extend(cls.name.clone().map(OwnUseWork::AddShadow));
+                stack.extend(cls.id.clone().map(OwnUseWork::AddShadow));
                 stack.push(OwnUseWork::AddShadow(FlanStringAtom::from(THIS_NAME)));
                 stack.push(OwnUseWork::PushScope);
                 stack.push(OwnUseWork::Expr(&cls.superclass, here));
@@ -1905,12 +1899,12 @@ fn check_core_own_declaration_uses_impl(
                 stack.push(OwnUseWork::PopScope);
                 stack.push(OwnUseWork::Expr(&fn_def.expr, here));
                 for a in &fn_def.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(OwnUseWork::AddShadow(n.clone()));
                     }
                 }
                 if binds_own_name {
-                    stack.extend(fn_def.name.clone().map(OwnUseWork::AddShadow));
+                    stack.extend(fn_def.id.clone().map(OwnUseWork::AddShadow));
                 }
                 stack.push(OwnUseWork::PushScope);
                 if let Some(g) = fn_def.result_guard_ref() {
@@ -1924,9 +1918,9 @@ fn check_core_own_declaration_uses_impl(
             }
             OwnUseWork::VarDef(v, outer) => {
                 let here = opt_span_or(v.span.as_ref(), outer);
-                let prev = pending.insert(v.name.clone(), block_shadows.len());
-                stack.push(OwnUseWork::AddShadow(v.name.clone()));
-                stack.push(OwnUseWork::PopPending(v.name.clone(), prev));
+                let prev = pending.insert(v.id.clone(), block_shadows.len());
+                stack.push(OwnUseWork::AddShadow(v.id.clone()));
+                stack.push(OwnUseWork::PopPending(v.id.clone(), prev));
                 stack.push(OwnUseWork::Expr(&v.expr, here));
                 if let Some(ref g) = v.guard {
                     stack.push(OwnUseWork::GuardRef(g, here));
@@ -1935,11 +1929,11 @@ fn check_core_own_declaration_uses_impl(
             OwnUseWork::BlockStmt(stmt, outer) => match stmt {
                 CoreBlockStmt::VarSet(vs) => {
                     let here = opt_span_or(vs.span.as_ref(), outer);
-                    if is_own_use(&vs.name, &pending, &block_shadows) {
+                    if is_own_use(&vs.id, &pending, &block_shadows) {
                         on_problem(make_problem(
                             format!(
                                 "Cannot use `{}` in its own declaration.",
-                                variable_text_of(&vs.name)
+                                variable_text_of(&vs.id)
                             ),
                             here,
                             Some(NodePtr::VarSet(vs.as_ref())),
@@ -1954,11 +1948,11 @@ fn check_core_own_declaration_uses_impl(
                 match expr {
                     CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                     CoreExpr::VarRef(v) => {
-                        if is_own_use(&v.name, &pending, &block_shadows) {
+                        if is_own_use(&v.id, &pending, &block_shadows) {
                             on_problem(make_problem(
                                 format!(
                                     "Cannot use `{}` in its own declaration.",
-                                    variable_text_of(&v.name)
+                                    variable_text_of(&v.id)
                                 ),
                                 here,
                                 Some(NodePtr::VarRef(v.as_ref())),
@@ -1977,7 +1971,7 @@ fn check_core_own_declaration_uses_impl(
                             stack.push(OwnUseWork::BlockDef(f, here));
                         }
                         for f in &b.funcs {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 stack.push(OwnUseWork::AddShadow(n.clone()));
                             }
                         }
@@ -1997,7 +1991,7 @@ fn check_core_own_declaration_uses_impl(
                             stack.push(OwnUseWork::PopScope);
                             stack.push(OwnUseWork::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref cn) = ca.name
+                                && let Some(ref cn) = ca.id
                             {
                                 stack.push(OwnUseWork::AddShadow(cn.clone()));
                             }
@@ -2107,7 +2101,7 @@ fn core_unused_bindings_impl(
         while let Some(b) = cur {
             let allow_repl_unused = depth < options.allow_unused_top_block_depth;
             for v in &b.vars {
-                if exported_names.contains(&v.name) || (allow_repl_unused && !v.unused) {
+                if exported_names.contains(&v.id) || (allow_repl_unused && !v.unused) {
                     read_anyway_vars.insert(std::ptr::from_ref(v));
                 }
             }
@@ -2115,9 +2109,9 @@ fn core_unused_bindings_impl(
                 let is_main = matches!(
                     f,
                     CoreBlockDef::Function(fn_def)
-                        if fn_def.name.as_ref().and_then(FlanStringAtom::as_ascii) == Some("main")
+                        if fn_def.id.as_ref().and_then(FlanStringAtom::as_ascii) == Some("main")
                 );
-                let is_exported = f.name().is_some_and(|n| exported_names.contains(n));
+                let is_exported = f.id().is_some_and(|n| exported_names.contains(n));
                 if is_main || is_exported || (allow_repl_unused && !f.unused()) {
                     read_anyway_defs.insert(std::ptr::from_ref(f));
                 }
@@ -2152,13 +2146,13 @@ fn core_unused_bindings_impl(
                 });
                 scopes.insert(ns.clone(), Some(idx));
                 for b in &imp.bindings {
-                    scopes.insert(b.name.clone(), None);
+                    scopes.insert(b.id.clone(), None);
                 }
             } else {
                 for b in &imp.bindings {
                     let idx = tracked.len();
                     tracked.push(TrackedBinding {
-                        name: b.name.clone(),
+                        name: b.id.clone(),
                         what: "import",
                         span: imp_span.clone(),
                         target: imp_ptr,
@@ -2166,7 +2160,7 @@ fn core_unused_bindings_impl(
                         used: options.allow_unused_imports,
                         in_own_code: false,
                     });
-                    scopes.insert(b.name.clone(), Some(idx));
+                    scopes.insert(b.id.clone(), Some(idx));
                 }
             }
         }
@@ -2176,7 +2170,7 @@ fn core_unused_bindings_impl(
         if let CoreExpr::Function(f) = program.body.as_ref()
             && f.args
                 .first()
-                .and_then(|a| a.name.as_ref())
+                .and_then(|a| a.id.as_ref())
                 .and_then(FlanStringAtom::as_ascii)
                 == Some("emit result")
         {
@@ -2282,7 +2276,7 @@ fn core_unused_bindings_impl(
                 scopes.insert(name, entry);
             }
             UnusedWork::GuardRef(g) => {
-                mark_used(&g.name, &scopes, &mut tracked);
+                mark_used(&g.id, &scopes, &mut tracked);
             }
             UnusedWork::BlockDef(def, outer) => match def {
                 CoreBlockDef::Function(f) => stack.push(UnusedWork::FnDef(f, true, true, outer)),
@@ -2296,7 +2290,7 @@ fn core_unused_bindings_impl(
                 stack.push(UnusedWork::PopScope);
                 stack.push(UnusedWork::PopClass);
                 for f in cls.static_funcs.iter().rev() {
-                    let name = f.name.as_ref().expect("helper function has a name");
+                    let name = f.id.as_ref().expect("helper function has an id");
                     stack.push(UnusedWork::OwnCode(name, false));
                     stack.push(UnusedWork::FnDef(f, true, true, here));
                     stack.push(UnusedWork::OwnCode(name, true));
@@ -2333,7 +2327,7 @@ fn core_unused_bindings_impl(
                     }
                 }
                 for f in cls.static_funcs.iter().rev() {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(UnusedWork::DeclareStatic {
                             name: n.clone(),
                             what: "static helper function",
@@ -2345,7 +2339,7 @@ fn core_unused_bindings_impl(
                 }
                 for v in cls.static_vars.iter().rev() {
                     stack.push(UnusedWork::DeclareStatic {
-                        name: v.name.clone(),
+                        name: v.id.clone(),
                         what: if v.member_class {
                             "static member class"
                         } else {
@@ -2357,7 +2351,7 @@ fn core_unused_bindings_impl(
                     });
                 }
                 for f in cls.instance_funcs.iter().rev() {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(UnusedWork::Declare {
                             name: n.clone(),
                             what: Some("helper function"),
@@ -2370,7 +2364,7 @@ fn core_unused_bindings_impl(
                 }
                 for v in cls.instance_vars.iter().rev() {
                     stack.push(UnusedWork::Declare {
-                        name: v.name.clone(),
+                        name: v.id.clone(),
                         what: Some(if v.member_class {
                             "member class"
                         } else {
@@ -2382,7 +2376,7 @@ fn core_unused_bindings_impl(
                         pre_used: false,
                     });
                 }
-                for name in cls.name.iter().cloned().chain([
+                for name in cls.id.iter().cloned().chain([
                     FlanStringAtom::from(CLASS_NAME),
                     FlanStringAtom::from(THIS_NAME),
                 ]) {
@@ -2395,7 +2389,7 @@ fn core_unused_bindings_impl(
                         pre_used: false,
                     });
                 }
-                stack.push(UnusedWork::PushClass(cls.name.as_ref()));
+                stack.push(UnusedWork::PushClass(cls.id.as_ref()));
                 stack.push(UnusedWork::PushScope);
                 if let Some(name) = slot {
                     stack.push(UnusedWork::OwnCode(name, true));
@@ -2407,7 +2401,7 @@ fn core_unused_bindings_impl(
                 stack.push(UnusedWork::PopScope);
                 stack.push(UnusedWork::Expr(&fn_def.expr, here));
                 for a in fn_def.args.iter().rev() {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(UnusedWork::Declare {
                             name: n.clone(),
                             what: if args_count { Some("argument") } else { None },
@@ -2418,7 +2412,7 @@ fn core_unused_bindings_impl(
                         });
                     }
                 }
-                if binds_own_name && let Some(ref name) = fn_def.name {
+                if binds_own_name && let Some(ref name) = fn_def.id {
                     stack.push(UnusedWork::Declare {
                         name: name.clone(),
                         what: None,
@@ -2442,7 +2436,7 @@ fn core_unused_bindings_impl(
                 let here = opt_span_or(v.span.as_ref(), outer);
                 let pre_used = read_anyway_vars.contains(&std::ptr::from_ref(v));
                 stack.push(UnusedWork::Declare {
-                    name: v.name.clone(),
+                    name: v.id.clone(),
                     what: Some("variable"),
                     span: here.cloned(),
                     target: Some(NodePtr::VarDef(v)),
@@ -2462,7 +2456,7 @@ fn core_unused_bindings_impl(
                     let here = opt_span_or(vs.span.as_ref(), outer);
                     let is_member_class = || {
                         scopes
-                            .get(&vs.name)
+                            .get(&vs.id)
                             .flatten()
                             .is_some_and(|idx| tracked[idx].what == "static member class")
                     };
@@ -2470,7 +2464,7 @@ fn core_unused_bindings_impl(
                         && is_member_class()
                     {
                         // The making of a static member class, which its slot is assigned.
-                        stack.push(UnusedWork::ClassDef(c, here, Some(&vs.name)));
+                        stack.push(UnusedWork::ClassDef(c, here, Some(&vs.id)));
                     } else {
                         stack.push(UnusedWork::Expr(&vs.expr, here));
                     }
@@ -2482,7 +2476,7 @@ fn core_unused_bindings_impl(
                 match expr {
                     CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                     CoreExpr::VarRef(v) => {
-                        mark_used(&v.name, &scopes, &mut tracked);
+                        mark_used(&v.id, &scopes, &mut tracked);
                     }
                     CoreExpr::Block(b) => {
                         stack.push(UnusedWork::PopScope);
@@ -2496,7 +2490,7 @@ fn core_unused_bindings_impl(
                             stack.push(UnusedWork::BlockDef(f, here));
                         }
                         for f in b.funcs.iter().rev() {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 let what = match f {
                                     CoreBlockDef::Function(_) => "function",
                                     CoreBlockDef::Class(_) => "class",
@@ -2535,7 +2529,7 @@ fn core_unused_bindings_impl(
                             stack.push(UnusedWork::PopScope);
                             stack.push(UnusedWork::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref cn) = ca.name
+                                && let Some(ref cn) = ca.id
                             {
                                 stack.push(UnusedWork::Declare {
                                     name: cn.clone(),
@@ -2555,8 +2549,7 @@ fn core_unused_bindings_impl(
                     CoreExpr::StaticRef(sr) => {
                         if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
                             for (cls_own, statics) in class_stack.iter().rev() {
-                                if tv.name.as_ascii() == Some(CLASS_NAME)
-                                    || Some(&tv.name) == *cls_own
+                                if tv.id.as_ascii() == Some(CLASS_NAME) || Some(&tv.id) == *cls_own
                                 {
                                     if let Some(&idx) = statics.get(&sr.name)
                                         && !tracked[idx].in_own_code
@@ -2725,7 +2718,7 @@ pub fn core_binding_problems(
         scopes.push_scope();
         for imp in &program.imports {
             for b in &imp.bindings {
-                scopes.insert(b.name.clone(), false);
+                scopes.insert(b.id.clone(), false);
             }
         }
         scopes
@@ -2863,15 +2856,15 @@ fn bindings_in<'a>(
                     cur.cloned()
                 };
                 let sp = locating_span(g.span.as_ref(), around.as_ref());
-                match scopes.get_skip_innermost(&g.name, skip_innermost) {
+                match scopes.get_skip_innermost(&g.id, skip_innermost) {
                     // One which only what is skipped binds is an error of `ClassChecks`.
                     None if !except.contains(&NodePtr::VarRef(g))
-                        && scopes.get(&g.name).is_none() =>
+                        && scopes.get(&g.id).is_none() =>
                     {
-                        found.note_unbound(&g.name, sp, NodePtr::VarRef(g));
+                        found.note_unbound(&g.id, sp, NodePtr::VarRef(g));
                     }
                     Some(true) => found.mutable_guards.push(BindingError::MutableGuard {
-                        name: g.name.clone(),
+                        name: g.id.clone(),
                         span: sp,
                     }),
                     None | Some(false) => {}
@@ -2927,7 +2920,7 @@ fn bindings_in<'a>(
                 };
                 stack.extend(parts.into_iter().rev());
                 for f in &cls.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(UnboundWork::Declare {
                             name: n.clone(),
                             is_mutable: false,
@@ -2936,12 +2929,12 @@ fn bindings_in<'a>(
                 }
                 for v in &cls.static_vars {
                     stack.push(UnboundWork::Declare {
-                        name: v.name.clone(),
+                        name: v.id.clone(),
                         is_mutable: v.mutable,
                     });
                 }
                 for f in &cls.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(UnboundWork::Declare {
                             name: n.clone(),
                             is_mutable: false,
@@ -2950,7 +2943,7 @@ fn bindings_in<'a>(
                 }
                 for v in &cls.instance_vars {
                     stack.push(UnboundWork::Declare {
-                        name: v.name.clone(),
+                        name: v.id.clone(),
                         is_mutable: v.mutable,
                     });
                 }
@@ -2963,7 +2956,7 @@ fn bindings_in<'a>(
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);
-                if let Some(ref name) = cls.name {
+                if let Some(ref name) = cls.id {
                     stack.push(UnboundWork::Declare {
                         name: name.clone(),
                         is_mutable: false,
@@ -2977,14 +2970,14 @@ fn bindings_in<'a>(
                 stack.push(UnboundWork::PopScope);
                 stack.push(UnboundWork::Expr(&fn_def.expr));
                 for a in &fn_def.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(UnboundWork::Declare {
                             name: n.clone(),
                             is_mutable: false,
                         });
                     }
                 }
-                if binds_own_name && let Some(ref name) = fn_def.name {
+                if binds_own_name && let Some(ref name) = fn_def.id {
                     stack.push(UnboundWork::Declare {
                         name: name.clone(),
                         is_mutable: false,
@@ -3007,7 +3000,7 @@ fn bindings_in<'a>(
             UnboundWork::VarDef(v) => {
                 push_span(v.span.as_ref(), &mut span_stack, &mut stack);
                 stack.push(UnboundWork::Declare {
-                    name: v.name.clone(),
+                    name: v.id.clone(),
                     is_mutable: v.mutable,
                 });
                 stack.push(UnboundWork::Expr(&v.expr));
@@ -3016,10 +3009,10 @@ fn bindings_in<'a>(
                 }
             }
             UnboundWork::VarSetName(vs) => {
-                if scopes.get(&vs.name).is_none() && !except.contains(&NodePtr::VarSet(vs)) {
+                if scopes.get(&vs.id).is_none() && !except.contains(&NodePtr::VarSet(vs)) {
                     let sp =
                         locating_span(vs.span.as_ref(), span_stack.last().and_then(Option::as_ref));
-                    found.note_unbound(&vs.name, sp, NodePtr::VarSet(vs));
+                    found.note_unbound(&vs.id, sp, NodePtr::VarSet(vs));
                 }
             }
             UnboundWork::BlockStmt(stmt) => match stmt {
@@ -3033,14 +3026,13 @@ fn bindings_in<'a>(
             UnboundWork::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::VarRef(v) => {
-                    if scopes.get(&v.name).is_none()
-                        && !except.contains(&NodePtr::VarRef(v.as_ref()))
+                    if scopes.get(&v.id).is_none() && !except.contains(&NodePtr::VarRef(v.as_ref()))
                     {
                         let sp = locating_span(
                             v.span.as_ref(),
                             span_stack.last().and_then(Option::as_ref),
                         );
-                        found.note_unbound(&v.name, sp, NodePtr::VarRef(v.as_ref()));
+                        found.note_unbound(&v.id, sp, NodePtr::VarRef(v.as_ref()));
                     }
                 }
                 CoreExpr::Block(b) => {
@@ -3056,7 +3048,7 @@ fn bindings_in<'a>(
                         stack.push(UnboundWork::BlockDef(f));
                     }
                     for f in &b.funcs {
-                        if let Some(n) = f.name() {
+                        if let Some(n) = f.id() {
                             stack.push(UnboundWork::Declare {
                                 name: n.clone(),
                                 is_mutable: false,
@@ -3083,7 +3075,7 @@ fn bindings_in<'a>(
                         stack.push(UnboundWork::PopScope);
                         stack.push(UnboundWork::Expr(h));
                         if let Some(ref ca) = t.catch_arg
-                            && let Some(ref cn) = ca.name
+                            && let Some(ref cn) = ca.id
                         {
                             stack.push(UnboundWork::Declare {
                                 name: cn.clone(),
@@ -4757,7 +4749,7 @@ export class Box {
         // Spanless VarRef inside spanned IsVoid inherits IsVoid's span and
         // Program's path.
         let val = parse_value(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.IsVoid@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.VarRef@1 { name: @x } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.IsVoid@1 { span: { start: 7, length: 20 }, expr: #core.flan.ast.VarRef@1 { id: @x } } }"#,
             None,
         )
         .unwrap();
@@ -4770,7 +4762,7 @@ export class Box {
 
         // Spanless MutableGuard inherits enclosing Arg / Function / Program span.
         let val = parse_value(
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @g, mutable: true, expr: #core.flan.ast.Literal@1 { value: 1 } }], funcs: [#core.flan.ast.Function@1 { span: { start: 12, length: 18 }, name: @f, args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VarRef@1 { name: @g } }], expr: #core.flan.ast.VarRef@1 { name: @x } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @f } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "nowhere", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { id: @g, mutable: true, expr: #core.flan.ast.Literal@1 { value: 1 } }], funcs: [#core.flan.ast.Function@1 { span: { start: 12, length: 18 }, id: @f, args: [#core.flan.ast.Arg@1 { kind: @required, id: @x, guard: #core.flan.ast.VarRef@1 { id: @g } }], expr: #core.flan.ast.VarRef@1 { id: @x } }], statements: [], result: #core.flan.ast.VarRef@1 { id: @f } } }"#,
             None,
         )
         .unwrap();

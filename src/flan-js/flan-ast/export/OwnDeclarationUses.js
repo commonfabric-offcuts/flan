@@ -130,10 +130,10 @@ export class OwnDeclarationUses {
 
           case 'varRef':
           case 'varSet': {
-            return (pending.has(node.name)
-                && !(/** @type {NamesInScope} */ (inScope)).has(node.name))
+            return (pending.has(node.id)
+                && !(/** @type {NamesInScope} */ (inScope)).has(node.id))
               ? note({
-                name: node.name, node, path: at, span: node.span ?? span
+                name: node.id, node, path: at, span: node.span ?? span
               })
               : null;
           }
@@ -180,7 +180,7 @@ export class OwnDeclarationUses {
     }
 
     for (let i = 0; i < block.vars.length; i++) {
-      const { name, guard, expr } = block.vars[i];
+      const { id, guard, expr } = block.vars[i];
 
       // In its own guard and expression, a declaration's name is pending, and
       // so is each name pending around the block which nothing between hides.
@@ -188,7 +188,7 @@ export class OwnDeclarationUses {
         ? new Set()
         : new Set([...pending].filter((n) => !before.has(n)));
 
-      inner.add(name);
+      inner.add(id);
 
       const got = ((guard === null)
         ? null
@@ -199,13 +199,13 @@ export class OwnDeclarationUses {
         return got;
       }
 
-      before?.add(name);
+      before?.add(id);
     }
 
     const all = (before === null)
       ? null
       : new NameScope(before,
-        block.funcs.map((/** @type {*} */ f) => f.name));
+        block.funcs.map((/** @type {*} */ f) => f.id));
     const walkAll = (/** @type {ReadonlyArray<*>} */ list,
         /** @type {string} */ field) => {
       for (let i = 0; i < list.length; i++) {

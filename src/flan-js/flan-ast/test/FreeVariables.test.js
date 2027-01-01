@@ -64,7 +64,7 @@ describe('occurrencesOf()', () => {
     const program = FlanParser.parseTopLevelProgram('b; a.x(b, [c]); a', 'test');
     const result  = FreeVariables.occurrencesOf(program);
 
-    expect(result.map((v) => v.name)).toStrictEqual(FreeVariables.of(program));
+    expect(result.map((v) => v.id)).toStrictEqual(FreeVariables.of(program));
     expect(result.map((v) => v.span?.start)).toStrictEqual([0, 3, 11]);
     expect(Object.isFrozen(result)).toBe(true);
   });
@@ -73,7 +73,7 @@ describe('occurrencesOf()', () => {
     const program = FlanParser.parseTopLevelProgram('const a = 1; b; const b = a; b', 'test');
     const [first] = FreeVariables.occurrencesOf(program);
 
-    expect(first.name).toBe('b');
+    expect(first.id).toBe('b');
     expect(first.span?.start).toBe(13);
   });
 
@@ -81,7 +81,7 @@ describe('occurrencesOf()', () => {
     const result =
       FreeVariables.occurrencesOf(FlanParser.parseExpression('[1, x]'));
 
-    expect(result.map((v) => v.name)).toStrictEqual(['x']);
+    expect(result.map((v) => v.id)).toStrictEqual(['x']);
     expect(result[0].span).toStrictEqual({ start: 4, length: 1 });
   });
 

@@ -311,7 +311,7 @@ export class ClassChecks {
       (node, at) => (node.kind === 'class')
         ? ClassChecks.#checkClass(/** @type {Class} */ (node), at, claimed,
           completion,
-          (node.name !== null) && builtInClasses.includes(node.name),
+          (node.id !== null) && builtInClasses.includes(node.id),
           (problem) => note({ ...problem, ofClass: node }))
         : null)
       ?? ClassChecks.#walk(root, path, null, null,
@@ -344,15 +344,15 @@ export class ClassChecks {
   static #checkClass(node, path, claimed, completion, isBuiltIn, note) {
     const span    = node.span;
     // The instance variables, member classes' slots among them.
-    const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
+    const ivars   = new Map(node.instanceVars.map((v) => [v.id, v]));
     // The helper functions' and member classes' names, each with what it is.
     const helpers = new Map([
       ...node.instanceFuncs.map((f) => /** @type {[string, string]} */ ([
-        /** @type {string} */ (f.name), ClassChecks.#memberWordOf(f)
+        /** @type {string} */ (f.id), ClassChecks.#memberWordOf(f)
       ])),
       ...node.instanceVars.filter((v) => v.memberClass)
         .map((v) => /** @type {[string, string]} */ (
-          [v.name, 'member class']))
+          [v.id, 'member class']))
     ]);
     const problem = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
@@ -393,7 +393,7 @@ export class ClassChecks {
     }
 
     for (const [i, f] of node.instanceFuncs.entries()) {
-      const name = /** @type {string} */ (f.name);
+      const name = /** @type {string} */ (f.id);
 
       if (ivars.has(name)) {
         const what  = ClassChecks.#varWordOf(
@@ -504,9 +504,9 @@ export class ClassChecks {
    * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
   static #checkStatics(node, path, note) {
-    const cvars        = new Map(node.staticVars.map((v) => [v.name, v]));
+    const cvars        = new Map(node.staticVars.map((v) => [v.id, v]));
     const staticFuncs  = new Set(node.staticFuncs.map((f) =>
-      /** @type {string} */ (f.name)));
+      /** @type {string} */ (f.id)));
     const methodNames  = new Set();
 
     for (const [i, m] of node.staticMethods.entries()) {
@@ -574,11 +574,11 @@ export class ClassChecks {
    * @returns {?ClassProblem} What `note` ended the check with, or `null`.
    */
   static #checkSides(node, path, ivars, helpers, claimed, note) {
-    const cvars       = new Set(node.staticVars.map((v) => v.name));
+    const cvars       = new Set(node.staticVars.map((v) => v.id));
     const letCvars    = new Set(node.staticVars.filter((v) => v.mutable)
-      .map((v) => v.name));
+      .map((v) => v.id));
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
-      /** @type {string} */ (f.name)));
+      /** @type {string} */ (f.id)));
     const problem     = (/** @type {string} */ message,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) =>
@@ -612,12 +612,12 @@ export class ClassChecks {
     }
 
     for (const v of node.staticVars) {
-      ofClass.set(v.name,
+      ofClass.set(v.id,
         v.memberClass ? 'static member class' : 'static variable');
     }
 
     for (const f of node.staticFuncs) {
-      ofClass.set(/** @type {string} */ (f.name), 'static helper function');
+      ofClass.set(/** @type {string} */ (f.id), 'static helper function');
     }
 
     const checkVarGuards = (/** @type {ReadonlyArray<ClassVar>} */ vars,
@@ -631,7 +631,7 @@ export class ClassChecks {
           continue;
         }
 
-        const guardName = v.guard.name;
+        const guardName = v.guard.id;
         const guardAt   = AstWalk.step(path, field, i, 'guard');
         const where     = v.guard.span ?? v.span;
 
@@ -639,9 +639,9 @@ export class ClassChecks {
 
         if (others.has(guardName)) {
           message = crossUse(others, guardName);
-        } else if (guardName === v.name) {
+        } else if (guardName === v.id) {
           message = `Cannot use ${side} variable `
-            + `\`${VarRef.variableTextOf(v.name)}\` before it is assigned.`;
+            + `\`${VarRef.variableTextOf(v.id)}\` before it is assigned.`;
         } else if (targetOf(v.guard, new Set())?.viaKeyword) {
           message = 'Cannot use `class` except to begin a class or '
             + '`class.<name>`.';
@@ -680,7 +680,7 @@ export class ClassChecks {
       // checks say (see `#checkStaticConstructor`).
       const assigns   = (part === node.staticConstructor);
       const ofMembers = ClassChecks.#memberCodeSets(assigns ? part : null,
-        new Map(node.staticVars.map((v) => [v.name, v])));
+        new Map(node.staticVars.map((v) => [v.id, v])));
       // The `class` and `super` references which are the targets of calls,
       // as each call is found (before its target is).
       const targets = new Set();
@@ -711,7 +711,7 @@ export class ClassChecks {
               return problem('Cannot use'
                 + ` \`${ClassChecks.#staticRefTextOf(n)}\`: class`
                 + ` \`${IdentifierUtil.loneNameTextOf(
-                  node.name ?? FabricObject.ANONYMOUS_NAME)}\` has no`
+                  node.id ?? FabricObject.ANONYMOUS_NAME)}\` has no`
                 + ' static variable, static member class, or static helper'
                 + ` function \`${VarRef.variableTextOf(n.name)}\`.`,
               n.span ?? where, nAt);
@@ -755,22 +755,22 @@ export class ClassChecks {
             return null;
           } else if ((n.kind !== 'varRef') && (n.kind !== 'varSet')) {
             return null;
-          } else if (shadow.has(n.name)) {
+          } else if (shadow.has(n.id)) {
             return null;
-          } else if ((n.kind === 'varSet') && cvars.has(n.name)
+          } else if ((n.kind === 'varSet') && cvars.has(n.id)
               && (!assigns || ofMembers.has(n))) {
-            if (!letCvars.has(n.name)) {
+            if (!letCvars.has(n.id)) {
               return problem('Cannot assign to static variable'
-                + ` \`${VarRef.variableTextOf(n.name)}\` outside a static block.`,
+                + ` \`${VarRef.variableTextOf(n.id)}\` outside a static block.`,
               n.span ?? where, nAt);
             } else if (!isStatic) {
               // A `static let` is assigned by the class's static code only.
-              return problem(crossUse(ofClass, n.name), n.span ?? where, nAt);
+              return problem(crossUse(ofClass, n.id), n.span ?? where, nAt);
             }
 
             return null;
-          } else if ((n.kind === 'varRef') && others.has(n.name)) {
-            return problem(crossUse(others, n.name), n.span ?? where, nAt);
+          } else if ((n.kind === 'varRef') && others.has(n.id)) {
+            return problem(crossUse(others, n.id), n.span ?? where, nAt);
           } else if (targetOf(n, shadow)?.viaKeyword && !targets.has(n)) {
             // `class` other than as the target of a call (which only an AST
             // read as data can have).
@@ -809,7 +809,7 @@ export class ClassChecks {
     const all     = [...ivars.keys()];
     const ctor    = node.instanceConstructor;
     const members = new Set(node.instanceVars.filter((v) => v.memberClass)
-      .map((v) => v.name));
+      .map((v) => v.id));
     const neverAssigned = (/** @type {string} */ name) => ({
       message: members.has(name)
         ? `Member class \`${VarRef.variableTextOf(name)}\` is not made by the constructor.`
@@ -835,7 +835,7 @@ export class ClassChecks {
     };
 
     for (const [i, a] of ctor.args.entries()) {
-      const { name, guard } = a;
+      const { id: name, guard } = a;
 
       if (guard !== null) {
         const guardFound = ClassChecks.#uses(guard,
@@ -922,10 +922,10 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
   static #checkStaticConstructor(node, path, completion) {
-    const all     = node.staticVars.map((v) => v.name);
+    const all     = node.staticVars.map((v) => v.id);
     const ctor    = node.staticConstructor;
     const members = new Set(node.staticVars.filter((v) => v.memberClass)
-      .map((v) => v.name));
+      .map((v) => v.id));
     const neverAssigned = (/** @type {string} */ name) => ({
       message: members.has(name)
         ? `Static member class \`${VarRef.variableTextOf(name)}\` is not made by the static `
@@ -946,15 +946,15 @@ export class ClassChecks {
     const state   = ClassChecks.#newState();
     /** @type {AssignContext} */
     const context = {
-      ivars: new Map(node.staticVars.map((v) => [v.name, v])),
+      ivars: new Map(node.staticVars.map((v) => [v.id, v])),
       // The static helper functions and static member classes, which read
       // the static variables, and so may be used only once all are
       // assigned.
       helpers: new Map([
         ...node.staticFuncs.map((f) => /** @type {[string, string]} */ ([
-          /** @type {string} */ (f.name), 'static helper function'])),
+          /** @type {string} */ (f.id), 'static helper function'])),
         ...node.staticVars.filter((v) => v.memberClass).map((v) =>
-          /** @type {[string, string]} */ ([v.name, 'static member class']))
+          /** @type {[string, string]} */ ([v.id, 'static member class']))
       ]),
       all, shadow: new Set(), isStatic: true,
       targetOf: ClassRefs.targetResolverOf(node), hasSuper: false,
@@ -1021,7 +1021,7 @@ export class ClassChecks {
     const guardContext        = { ...context, shadow: new Set() };
     const ctorArgNames        = isStatic
       ? null
-      : new Set(ctor.args.flatMap((a) => (a.name === null) ? [] : [a.name]));
+      : new Set(ctor.args.flatMap((a) => (a.id === null) ? [] : [a.id]));
     const hasInitPhase        = ClassRefs.hasInitPhase(expr, ivars, isStatic);
 
     if (!hasInitPhase) {
@@ -1035,7 +1035,7 @@ export class ClassChecks {
             return found;
           }
 
-          state.guarded.add(v.name);
+          state.guarded.add(v.id);
         }
       }
 
@@ -1056,7 +1056,7 @@ export class ClassChecks {
 
     if (ctorArgNames !== null) {
       while ((idx < stmts.length) && (stmts[idx].expr.kind === 'varRef')
-          && ctorArgNames.has(stmts[idx].expr.name)) {
+          && ctorArgNames.has(stmts[idx].expr.id)) {
         const found = ClassChecks.#statement(stmts[idx],
           AstWalk.step(exprPath, 'statements', idx), state, context, here);
 
@@ -1078,10 +1078,10 @@ export class ClassChecks {
           return found;
         }
 
-        state.guarded.add(v.name);
+        state.guarded.add(v.id);
       }
 
-      if ((idx < stmts.length) && (stmts[idx].name === v.name)) {
+      if ((idx < stmts.length) && (stmts[idx].id === v.id)) {
         const found = ClassChecks.#statement(stmts[idx],
           AstWalk.step(exprPath, 'statements', idx), state, context, here);
 
@@ -1185,7 +1185,7 @@ export class ClassChecks {
         const fnPath = AstWalk.step(path, field, i);
         const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => {
-            const name = ref.name;
+            const name = ref.id;
 
             if (ivars.has(name)) {
               const what = ivars.get(name)?.memberClass
@@ -1235,7 +1235,7 @@ export class ClassChecks {
     }
 
     const staticFuncs = new Set(node.staticFuncs.map((f) =>
-      /** @type {string} */ (f.name)));
+      /** @type {string} */ (f.id)));
     /** @type {Array<[string, ReadonlyArray<FlanFunction>, string]>} */
     const groups = [
       ['staticMethods', node.staticMethods, 'a static method\'s'],
@@ -1246,9 +1246,9 @@ export class ClassChecks {
       for (const [i, fn] of list.entries()) {
         const fnPath = AstWalk.step(path, field, i);
         const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
-          (ref, refPath, fallbackSpan) => (staticFuncs.has(ref.name)
+          (ref, refPath, fallbackSpan) => (staticFuncs.has(ref.id)
             ? note({
-              message: `Cannot use static helper function \`${VarRef.variableTextOf(ref.name)}\` in `
+              message: `Cannot use static helper function \`${VarRef.variableTextOf(ref.id)}\` in `
                 + `${owner} guard.`,
               span: ref.span ?? fallbackSpan,
               path: refPath
@@ -1278,12 +1278,12 @@ export class ClassChecks {
     for (const list of [node.staticMethods, node.staticFuncs]) {
       for (const fn of list) {
         for (const a of fn.args) {
-          if ((a.guard !== null) && ivars.has(a.guard.name)) {
+          if ((a.guard !== null) && ivars.has(a.guard.id)) {
             return true;
           }
         }
 
-        if ((fn.resultGuardRef !== null) && ivars.has(fn.resultGuardRef.name)) {
+        if ((fn.resultGuardRef !== null) && ivars.has(fn.resultGuardRef.id)) {
           return true;
         }
       }
@@ -1317,7 +1317,7 @@ export class ClassChecks {
         const fnPath = AstWalk.step(path, field, i);
         const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => {
-            const name = ref.name;
+            const name = ref.id;
 
             if (ivars.has(name) && !state.assigned.has(name)) {
               const isMember = ivars.get(name)?.memberClass ?? false;
@@ -1381,7 +1381,7 @@ export class ClassChecks {
 
         const decls    = [...node.vars, ...node.funcs];
         const declared =
-          decls.map((d) => /** @type {string} */ (d.name));
+          decls.map((d) => /** @type {string} */ (d.id));
 
         for (const [i, name] of declared.entries()) {
           if (context.ivars.has(name)) {
@@ -1417,11 +1417,11 @@ export class ClassChecks {
             return found;
           }
 
-          inner.shadow.add(v.name);
+          inner.shadow.add(v.id);
         }
 
         for (const f of node.funcs) {
-          inner.shadow.add(f.name);
+          inner.shadow.add(f.id);
         }
 
         for (const [i, f] of node.funcs.entries()) {
@@ -1486,7 +1486,7 @@ export class ClassChecks {
 
     switch (node.kind) {
       case 'varSet': {
-        const name = node.name;
+        const name = node.id;
 
         if (!context.ivars.has(name) || context.shadow.has(name)) {
           return ClassChecks.#leaf(node, path, state, context, here);
@@ -1727,7 +1727,7 @@ export class ClassChecks {
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
   static #memberClassMade(node, path, state, context, here) {
-    const name = node.name;
+    const name = node.id;
     const cls  = node.expr;
     const word = context.isStatic ? 'static member class' : 'member class';
 
@@ -1751,13 +1751,13 @@ export class ClassChecks {
     const sup     = cls.superclass;
     const supAt   = AstWalk.step(clsPath, 'superclass');
 
-    if ((sup.kind === 'varRef') && !context.shadow.has(sup.name)
-        && (context.ivars.get(sup.name)?.memberClass ?? false)) {
+    if ((sup.kind === 'varRef') && !context.shadow.has(sup.id)
+        && (context.ivars.get(sup.id)?.memberClass ?? false)) {
       // A superclass which is an earlier member class, named alone: a class
       // made already, none of whose code runs as this one is made.
-      if (!state.assigned.has(sup.name)) {
+      if (!state.assigned.has(sup.id)) {
         return {
-          message: `Cannot use ${word} \`${VarRef.variableTextOf(sup.name)}\` before it is made.`,
+          message: `Cannot use ${word} \`${VarRef.variableTextOf(sup.id)}\` before it is made.`,
           span: sup.span ?? here,
           path: supAt
         };
@@ -1773,10 +1773,10 @@ export class ClassChecks {
 
     const own     = new Map([
       ...cls.staticFuncs.map((/** @type {*} */ f) =>
-        /** @type {[string, string]} */ ([f.name, 'static helper function'])),
+        /** @type {[string, string]} */ ([f.id, 'static helper function'])),
       ...cls.staticVars.filter((/** @type {*} */ v) => v.memberClass)
         .map((/** @type {*} */ v) =>
-          /** @type {[string, string]} */ ([v.name, 'static member class']))
+          /** @type {[string, string]} */ ([v.id, 'static member class']))
     ]);
     // What `this` and `class` refer to in the member class's code is its own.
     const shadow = [...context.shadow, Class.THIS_NAME, Class.CLASS_NAME];
@@ -1786,15 +1786,15 @@ export class ClassChecks {
     const clsGuardCtx = {
       ...context,
       making: name,
-      shadow: new Set([...shadow, cls.name])
+      shadow: new Set([...shadow, cls.id])
     };
     const clsStaticGuardCtx = {
       ...context,
       making:  name,
       helpers: new Map([...context.helpers, ...own]),
-      shadow:  new Set([...shadow, cls.name,
-        ...cls.staticVars.map((/** @type {*} */ v) => v.name),
-        ...cls.staticFuncs.map((/** @type {*} */ f) => f.name)])
+      shadow:  new Set([...shadow, cls.id,
+        ...cls.staticVars.map((/** @type {*} */ v) => v.id),
+        ...cls.staticFuncs.map((/** @type {*} */ f) => f.id)])
     };
     const memberFnChecks = [
       {
@@ -1847,9 +1847,9 @@ export class ClassChecks {
       // Its static initialization is its own code, though it runs here, so its
       // members' names are its own, if of the wrong side.
       shadow:   new Set([...shadow,
-        ...cls.instanceVars.map((/** @type {*} */ v) => v.name),
-        ...cls.instanceFuncs.map((/** @type {*} */ f) => f.name),
-        ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
+        ...cls.instanceVars.map((/** @type {*} */ v) => v.id),
+        ...cls.instanceFuncs.map((/** @type {*} */ f) => f.id),
+        ...cls.staticVars.map((/** @type {*} */ v) => v.id)])
     };
     for (const [i, v] of cls.staticVars.entries()) {
       if (v.guard !== null) {
@@ -1954,13 +1954,13 @@ export class ClassChecks {
 
         if (mayReturn && !shadow.has(returns)) {
           const isCall = (n.kind === 'call') && (n.target.kind === 'varRef')
-            && (n.target.name === returns);
+            && (n.target.id === returns);
 
           if (isCall && (n.name === Block.BREAK_METHOD)
               && (n.args?.length === 0) && (n.keywords === null)) {
             return AstWalk.SKIP;
           } else if (isCall
-              || ((n.kind === 'varRef') && (n.name === returns))) {
+              || ((n.kind === 'varRef') && (n.id === returns))) {
             return {
               message: `Cannot return a value from a ${isStatic
                 ? 'static block'
@@ -1971,15 +1971,15 @@ export class ClassChecks {
           }
         }
 
-        if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
-            && !shadow.has(n.name)
-            && !(ivars.get(n.name).mutable && state.assigned.has(n.name)
-              && ((ivars.get(n.name).guard === null)
-                || state.guarded.has(n.name)))) {
+        if ((n.kind === 'varSet') && noAssigning && ivars.has(n.id)
+            && !shadow.has(n.id)
+            && !(ivars.get(n.id).mutable && state.assigned.has(n.id)
+              && ((ivars.get(n.id).guard === null)
+                || state.guarded.has(n.id)))) {
           // A `let` once assigned (on every path so far) may be assigned
           // again anywhere; any first assignment is a statement's.
           return {
-            message: `Cannot assign ${side} variable \`${VarRef.variableTextOf(n.name)}\` here: `
+            message: `Cannot assign ${side} variable \`${VarRef.variableTextOf(n.id)}\` here: `
               + (isStatic
                 ? 'a static block assigns one only in a statement of its '
                   + 'body, or of a block of an `if` there.'
@@ -2004,11 +2004,11 @@ export class ClassChecks {
             && ivars.has(n.name) && !state.assigned.has(n.name))
             ? unassigned(n.name, n, where, at)
             : null;
-        } else if ((n.kind !== 'varRef') || shadow.has(n.name)) {
+        } else if ((n.kind !== 'varRef') || shadow.has(n.id)) {
           return null;
         }
 
-        const name = n.name;
+        const name = n.id;
 
         if (helpers.has(name) || (name === context.making)) {
           // Its code reads the instance (or static) variables, which may not
@@ -2071,14 +2071,14 @@ export class ClassChecks {
   static #assignmentIn(node, path, ivars, template, note, only = undefined) {
     return ClassChecks.#walk(node, path, new Set(), node.span ?? null,
       (n, at, s, where) =>
-        ((n.kind === 'varSet') && ivars.has(n.name)
-          && !(/** @type {NamesInScope} */ (s)).has(n.name)
+        ((n.kind === 'varSet') && ivars.has(n.id)
+          && !(/** @type {NamesInScope} */ (s)).has(n.id)
           && (only?.has(n) ?? true))
           ? note({
-            message: (ivars.get(n.name).memberClass
+            message: (ivars.get(n.id).memberClass
               ? template.replace('instance variable', 'member class')
               : template)
-              .replace('%', () => VarRef.variableTextOf(n.name)),
+              .replace('%', () => VarRef.variableTextOf(n.id)),
             span:    n.span ?? where,
             path:    at
           })
@@ -2117,7 +2117,7 @@ export class ClassChecks {
 
     AstWalk.firstOf(ctor, null, new Set(), null, (n, at_unused, shadow) => {
       if ((n.kind === 'varSet') && (n.expr.kind === 'class')
-          && vars.get(n.name)?.memberClass && !shadow?.has(n.name)) {
+          && vars.get(n.id)?.memberClass && !shadow?.has(n.id)) {
         findIn(n.expr);
       }
 
@@ -2173,7 +2173,7 @@ export class ClassChecks {
   static #staticRefTextOf(node) {
     const { target } = node;
     const shown      = (target.kind === 'varRef')
-      ? VarRef.referenceTextOf(target.name)
+      ? VarRef.referenceTextOf(target.id)
       : '...';
 
     return `${shown}.${IdentifierUtil.nameTextOf(node.name)}`;
@@ -2189,7 +2189,7 @@ export class ClassChecks {
    * @returns {string} The text.
    */
   static #refTextOf(node, ref) {
-    const target = VarRef.referenceTextOf(node.target.name);
+    const target = VarRef.referenceTextOf(node.target.id);
 
     if (ref.kind !== 'method') {
       const member = /** @type {string} */ (ref.member);
@@ -2290,7 +2290,7 @@ export class ClassChecks {
    *   span and path.
    */
   static #varPlaceOf(node, path, field, name) {
-    const index = node[field].findIndex((v) => (v.name === name));
+    const index = node[field].findIndex((v) => (v.id === name));
     const found = node[field][index];
 
     return {

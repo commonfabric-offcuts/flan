@@ -106,7 +106,7 @@ export class PreparedTopLevelProgram {
     const argDecls = (func?.kind === 'function') ? func.args : [];
 
     if ((argDecls.length < 1) || (argDecls.length > 2)
-        || (argDecls[0].name !== FunctionNode.EMIT_NAME)
+        || (argDecls[0].id !== FunctionNode.EMIT_NAME)
         || (/** @type {FlanFunction} */ (func).resultGuard !== null)
         || argDecls.some((a) => (a.argKind !== 'required')
           || (a.guard !== null))) {
@@ -124,7 +124,7 @@ export class PreparedTopLevelProgram {
     this.#frameSize     = translated.frameSize;
     this.#externalNames = translated.externalNames;
     this.#takesItem     = (argDecls.length === 2);
-    this.#item          = this.#takesItem ? argDecls[1].name : null;
+    this.#item          = this.#takesItem ? argDecls[1].id : null;
     Object.freeze(this);
   }
 

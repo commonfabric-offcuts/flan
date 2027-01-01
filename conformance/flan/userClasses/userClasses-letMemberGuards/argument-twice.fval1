@@ -6,11 +6,11 @@ fval1: #core.flan.ast.Program@1 {
           args: [
             #core.flan.ast.Arg@1 {
               kind: @required,
-              name: @"arg x"
+              id: @"arg x"
             },
             #core.flan.ast.Arg@1 {
               kind: @required,
-              name: @"arg y"
+              id: @"arg y"
             }
           ],
           expr: #core.flan.ast.Block@1 {
@@ -24,16 +24,16 @@ fval1: #core.flan.ast.Program@1 {
             resultOpt: true,
             statements: [
               #core.flan.ast.VarSet@1 {
-                expr: #core.flan.ast.VarRef@1 { name: @"arg x" },
-                name: @x
+                expr: #core.flan.ast.VarRef@1 { id: @"arg x" },
+                id: @x
               },
               #core.flan.ast.VarSet@1 {
-                expr: #core.flan.ast.VarRef@1 { name: @"arg y" },
-                name: @x
+                expr: #core.flan.ast.VarRef@1 { id: @"arg y" },
+                id: @x
               },
                 #core.flan.ast.VarSet@1 {
                   expr: #core.flan.ast.Literal@1 { value: 0 },
-                  name: @y
+                  id: @y
                 }
               ]
           },
@@ -56,7 +56,7 @@ fval1: #core.flan.ast.Program@1 {
                     message: #core.flan.ast.Message@1 {
                       args: [
                         #core.flan.ast.Literal@1 { value: @value },
-                        #core.flan.ast.VarRef@1 { name: @x }
+                        #core.flan.ast.VarRef@1 { id: @x }
                       ],
                       name: @record
                     },
@@ -66,7 +66,7 @@ fval1: #core.flan.ast.Program@1 {
                     message: #core.flan.ast.Message@1 {
                       args: [
                         #core.flan.ast.Literal@1 { value: @value },
-                        #core.flan.ast.VarRef@1 { name: @y }
+                        #core.flan.ast.VarRef@1 { id: @y }
                       ],
                       name: @record
                     },
@@ -82,22 +82,22 @@ fval1: #core.flan.ast.Program@1 {
         ],
         instanceVars: [
           #core.flan.ast.ClassVar@1 {
-            guard: #core.flan.ast.VarRef@1 { name: @Int },
+            guard: #core.flan.ast.VarRef@1 { id: @Int },
             mutable: true,
-            name: @x
+            id: @x
           },
           #core.flan.ast.ClassVar@1 {
             mutable: true,
-            name: @y
+            id: @y
           }
         ],
-        name: @C,
+        id: @C,
         staticConstructor: #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.Block@1 { statements: [] },
           resultOpt: true
         },
-        superclass: #core.flan.ast.VarRef@1 { name: @Object }
+        superclass: #core.flan.ast.VarRef@1 { id: @Object }
       }
     ],
     statements: [
@@ -117,13 +117,13 @@ fval1: #core.flan.ast.Program@1 {
                   ],
                   name: @"op new"
                 },
-                target: #core.flan.ast.VarRef@1 { name: @C }
+                target: #core.flan.ast.VarRef@1 { id: @C }
               }
             }
           ],
           name: @printStr
         },
-        target: #core.flan.ast.VarRef@1 { name: @stdout }
+        target: #core.flan.ast.VarRef@1 { id: @stdout }
       }
     ]
   },
@@ -132,11 +132,11 @@ fval1: #core.flan.ast.Program@1 {
       bindings: [
         {
           key: @Object,
-          name: @Object
+          id: @Object
         },
         {
           key: @Int,
-          name: @Int
+          id: @Int
         }
       ],
       source: "core:base"

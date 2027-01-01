@@ -26,6 +26,7 @@ import { FabricLoader } from '#x/FabricLoader';
  *   loader: LoaderVat['loader'],
  *   endReasonElseNull: () => ?FabricPickle,
  *   end: () => Array<FlanError>,
+ *   passOn: (failures: ReadonlyArray<FlanError>) => void,
  *   supervise: (supervisor: FabricObject, vat: FabricVat) => void,
  *   whenEnded: (listener: () => void) => void
  * }} VatHandle
@@ -41,9 +42,11 @@ import { FabricLoader } from '#x/FabricLoader';
  * `null` while it has not; `loader()` and `exportsOf()` are as for a
  * `LoaderVat`; `end()` ends it, if it has not ended, releasing what it holds,
  * and gives the failures to close the files which it had open, or which a vat
- * beneath it had, in the order they were closed; `supervise()` gives it its
- * supervisor, with the `Vat` which stands for it where that is told of it; and
- * `whenEnded()` registers a function to call once it ends (at once, if it has).
+ * beneath it had, in the order they were closed; `passOn()` gives such
+ * failures, which no call is to raise, to whatever is to report them;
+ * `supervise()` gives it its supervisor, with the `Vat` which stands for it
+ * where that is told of it; and `whenEnded()` registers a function to call once
+ * it ends (at once, if it has).
  */
 
 /**
@@ -167,12 +170,14 @@ export class FabricVat extends FabricObject {
    * @returns {null} `void`.
    * @throws {FlanError} Thrown if a file which the vat had open, or a vat
    *   beneath it, can't be closed. By then, everything which was to be closed
-   *   has been, and every vat has ended. It is the first such failure.
+   *   has been, and every vat has ended. It is the first such failure. The
+   *   others are passed on.
    */
   _model_end() {
-    const [failure] = this.#handle.end();
+    const [failure, ...rest] = this.#handle.end();
 
     if (failure !== undefined) {
+      this.#handle.passOn(rest);
       throw failure;
     }
 

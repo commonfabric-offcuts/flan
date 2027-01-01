@@ -207,7 +207,7 @@ export class Program extends FabricPickle {
    * of its references is a binding of its own).
    */
   get importedNames() {
-    return this.#imports.flatMap((i) => i.bindings.map((b) => b.name));
+    return this.#imports.flatMap((i) => i.bindings.map((b) => b.id));
   }
 
   /** @returns {'program'} The kind of node this is. */
@@ -256,7 +256,7 @@ export class Program extends FabricPickle {
   static declaredNamesOf(imports) {
     return imports.flatMap((i) => [
       ...((i.namespace === null) ? [] : [i.namespace]),
-      ...i.bindings.map((b) => b.name)
+      ...i.bindings.map((b) => b.id)
     ]);
   }
 
@@ -284,7 +284,7 @@ export class Program extends FabricPickle {
     const seen        = new Set();
 
     for (const [index, name] of exports.entries()) {
-      const found = definitions.find((d) => d.name === name);
+      const found = definitions.find((d) => d.id === name);
       let   problem = null;
 
       if (seen.has(name)) {

@@ -740,28 +740,17 @@ pub(crate) fn end_vat_tree(
     failures
 }
 
-/// Ends all unreaped children of `parent` (without ending `parent` itself),
-/// used when a batch host run finishes or an interactive session exits. Gives the failures to
-/// close files, in order.
-pub(crate) fn end_all_children_of(
-    vats: &mut VatTable,
-    heap: &mut SessionHeap,
-    parent: VatId,
-) -> Vec<RuntimeError> {
-    let children = vats
-        .get(parent)
-        .map(|v| v.children_ids())
-        .unwrap_or_default();
-    let mut failures = Vec::new();
-    for child in children {
-        failures.append(&mut end_vat_tree(
-            vats,
-            heap,
-            child,
-            VatEnding::new(Problem::EndedByController {}, Vec::new()),
-        ));
+/// Does for the root vat what the ending of any other does, without ending it, when a batch
+/// host run finishes or an interactive session exits: closes the files which it opened, in
+/// order, and then ends each of its children which isn't reaped. Passes on the failures.
+pub(crate) fn release_root(vats: &mut VatTable, heap: &mut SessionHeap) {
+    let failures = vats.root().close_opened_files();
+    vats.pass_on(failures);
+    for child in vats.root().children_ids() {
+        let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
+        let failures = end_vat_tree(vats, heap, child, ending);
+        vats.pass_on(failures);
     }
-    failures
 }
 
 /// Constructs the `VatBlocked` [`ErrorObject`] raised in `caller_vat` by a call
@@ -1155,13 +1144,13 @@ pub(crate) fn advance_vat_make(
                 )? {
                     VatImportStep::EvalModule(pending) => return Ok(Some(pending)),
                     VatImportStep::Resolved(Some(val)) => {
-                        state.resolved_imports.insert(b.name.clone(), val);
+                        state.resolved_imports.insert(b.id.clone(), val);
                         state.next_binding_idx += 1;
                     }
                     VatImportStep::Resolved(None) => {
                         if let Some(ref ns) = imp.namespace {
                             let ref_span = first_use_spans(&given.vat_prog.program)
-                                .remove(&b.name)
+                                .remove(&b.id)
                                 .or(imp_span);
                             let reference =
                                 format!("{}.{}", variable_text_of(ns), name_text_of_atom(&b.key));

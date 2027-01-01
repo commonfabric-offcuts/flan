@@ -407,7 +407,15 @@ When `run()` is over, the host does these in order.
    ``Cannot write to `<name>`: <code>.``, and the status is `1`, even if the
    program gave another.
 4. **It closes the result file,** if it is a file.
-5. **It exits** with the status.
+5. **It reports each file which couldn't be closed,** as it ended the vat or
+   after, or before then if no call raised the failure. Each is a line on the
+   standard error, ``Cannot close `<path>`: <code>.``, in the order in which the
+   files were closed. The status is then `1`.
+6. **It closes the standard output, and then the standard error.** If the first
+   can't be closed, the host writes ``Cannot close `stdout`: <code>.``, and if
+   either can't, the status is `1`. It is no failure if the stream was never
+   open (`EBADF`), and nothing was written to it.
+7. **It exits** with the status.
 
 A message which the host cannot write, here or below, is left unwritten, and the
 status is `1`, or `141` if the reader has gone.

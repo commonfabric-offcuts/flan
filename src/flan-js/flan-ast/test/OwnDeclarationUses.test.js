@@ -113,9 +113,9 @@ describe('reading an AST from data', () => {
   test('throws for a `VarDef` whose `expr` uses its `name`', () => {
     const read = () => FlanAst.programFromValue(Fval1Parser.parseOne(
       '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { '
-      + 'statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, '
-      + 'expr: #core.flan.ast.VarRef@1 { name: @a } }], '
-      + 'result: #core.flan.ast.VarRef@1 { name: @a } } }'));
+      + 'statements: [], vars: [#core.flan.ast.VarDef@1 { id: @a, '
+      + 'expr: #core.flan.ast.VarRef@1 { id: @a } }], '
+      + 'result: #core.flan.ast.VarRef@1 { id: @a } } }'));
 
     expect(read).toThrow(FlanAstError);
     expect(read).toThrow(

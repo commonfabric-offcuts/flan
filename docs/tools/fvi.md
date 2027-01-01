@@ -577,7 +577,8 @@ before the program waits for input. The program opens files through
 `fileSystem`, the [file
 system](../../src/flan-system/skeletons/core/base/FileSystem.flan), as a program
 run by `flan` does, and `fvi` closes the files still open when the program ends,
-however it ends.
+however it ends. If it can't close one, it [reports
+that](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail).
 
 A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
@@ -1103,6 +1104,10 @@ A value error (status `1`) is any of:
 * A write to stdout, to stderr, or to the file `--write-to` or `--append-to`
   names fails where the output goes, as when a disk fills up, other than by
   finding the reader of stdout or stderr gone (status `141`).
+* One of those, or a file which the program opened, can't be closed as the run
+  ends (see [closes which
+  fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)).
+  The status is `1` even if the program gave another, or there is a usage error.
 
 A usage error (status `2`) is any of:
 

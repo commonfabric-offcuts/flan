@@ -3,10 +3,10 @@ fval1: #core.flan.ast.Program@1 {
     statements: [
       #core.flan.ast.Literal@1 { value: 1 },
       #core.flan.ast.Call@1 {
-        target: #core.flan.ast.VarRef@1 { name: @f },
+        target: #core.flan.ast.VarRef@1 { id: @f },
         message: #core.flan.ast.Message@1 {
           name: @"op ()",
-          args: [ #core.flan.ast.VarRef@1 { name: "x" } ]
+          args: [ #core.flan.ast.VarRef@1 { id: "x" } ]
         }
       }
     ]

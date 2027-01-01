@@ -12,7 +12,7 @@ $ flan places.flan
 "At the root: Expected a Flan AST node; got a pickle tagged `other.Thing@1`."
 "At `body`: Expected a Flan AST node; got a value of class `Function`."
 "At `body`: Expected the payload of a `VarRef` to be a `record`; got a value of class `Function`."
-"At `body.name`: Expected a `symbol`; got a value of class `\"metaclass C\"`."
+"At `body.id`: Expected a `symbol`; got a value of class `\"metaclass C\"`."
 "At `body`: Expected the payload of an `Intrinsics` to be `null`; got a value of class `Function`."
 "At `body.statements`: Expected an `array` of expressions and `VarSet`s; got a value of class `Function`."
 "At `body.statements[1]`: Expected a Flan AST node; got a value of class `Function`."
@@ -25,7 +25,7 @@ $ flan places.flan
 "At `imports`: Expected a non-empty `array` of `Import`s (or no such field); got a value of class `Function`."
 "At `imports[0]`: Expected a Flan AST node; got a value of class `Function`."
 "At `imports[0].source`: Expected a `string` source, `<scheme>:<path>`; got a value of class `Function`."
-"At `imports[0].bindings[0].name`: Expected a `symbol`; got a value of class `Function`."
+"At `imports[0].bindings[0].id`: Expected a `symbol`; got a value of class `Function`."
 "At `moduleExports[0]`: Expected a Flan AST node; got a value of class `Function`."
 "At `project`: Expected a `record`; got a value of class `Function`."
 "At `project`: A project's `suffixes` must be a `Record`; got a value of class `Function`."
@@ -48,7 +48,7 @@ $ flan literals.flan
 "At `body.value.payload.a`: A `Literal` cannot hold a value of class `Function`."
 "At `body.value.args[1][0]`: A `Literal` cannot hold a value of class `Function`."
 "At `body.value.keywords.k[1]`: A `Literal` cannot hold a value of class `Function`."
-"At `body.value.payload.name`: A `Literal` cannot hold a value of class `Function`."
+"At `body.value.payload.id`: A `Literal` cannot hold a value of class `Function`."
 --
 
 #

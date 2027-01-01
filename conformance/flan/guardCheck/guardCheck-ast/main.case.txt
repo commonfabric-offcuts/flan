@@ -19,7 +19,7 @@ $ flan --debug-ast --eval '(1) :: Int'
       value: 1
     },
     guard: #core.flan.ast.VarRef@1 {
-      name: @Int,
+      id: @Int,
       span: {
         length: 3,
         start: 7
@@ -34,8 +34,8 @@ $ flan --debug-ast --eval '(1) :: Int'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         }
       ],
       source: "core:base"
@@ -85,7 +85,7 @@ $ flan --debug-ast --eval '[1][0] :: ?Int'
     },
     guard: #core.flan.ast.OptionalGuard@1 {
       guard: #core.flan.ast.VarRef@1 {
-        name: @Int,
+        id: @Int,
         span: {
           length: 3,
           start: 11
@@ -105,8 +105,8 @@ $ flan --debug-ast --eval '[1][0] :: ?Int'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         }
       ],
       source: "core:base"

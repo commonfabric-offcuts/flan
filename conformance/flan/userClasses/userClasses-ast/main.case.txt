@@ -11,11 +11,12 @@ $ flan --debug-ast small.flan
     funcs: [
       #core.flan.ast.Class@1 {
         final: true,
+        id: @P,
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [
             #core.flan.ast.Arg@1 {
+              id: @"arg x",
               kind: @required,
-              name: @"arg x",
               span: {
                 length: 1,
                 start: 70
@@ -52,9 +53,9 @@ $ flan --debug-ast small.flan
             statements: [
               #core.flan.ast.VarSet@1 {
                 expr: #core.flan.ast.VarRef@1 {
-                  name: @"arg x"
+                  id: @"arg x"
                 },
-                name: @x
+                id: @x
               },
               #core.flan.ast.VarSet@1 {
                 expr: #core.flan.ast.Literal@1 {
@@ -64,7 +65,7 @@ $ flan --debug-ast small.flan
                   },
                   value: 2
                 },
-                name: @y,
+                id: @y,
                 opt: true,
                 span: {
                   length: 12,
@@ -83,13 +84,13 @@ $ flan --debug-ast small.flan
           #core.flan.ast.Function@1 {
             args: [],
             expr: #core.flan.ast.VarRef@1 {
-              name: @x,
+              id: @x,
               span: {
                 length: 1,
                 start: 120
               }
             },
-            name: @h,
+            id: @h,
             span: {
               length: 11,
               start: 110
@@ -101,7 +102,7 @@ $ flan --debug-ast small.flan
           #core.flan.ast.Function@1 {
             args: [],
             expr: #core.flan.ast.VarRef@1 {
-              name: @"class this",
+              id: @"class this",
               span: {
                 length: 4,
                 start: 95
@@ -116,14 +117,14 @@ $ flan --debug-ast small.flan
         ],
         instanceVars: [
           #core.flan.ast.ClassVar@1 {
-            name: @x,
+            id: @x,
             span: {
               length: 7,
               start: 25
             }
           },
           #core.flan.ast.ClassVar@1 {
-            name: @y,
+            id: @y,
             opt: true,
             span: {
               length: 12,
@@ -132,7 +133,6 @@ $ flan --debug-ast small.flan
             unused: true
           }
         ],
-        name: @P,
         span: {
           length: 116,
           start: 7
@@ -145,7 +145,7 @@ $ flan --debug-ast small.flan
           resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
-          name: @Object
+          id: @Object
         },
         unused: true
       }
@@ -160,8 +160,8 @@ $ flan --debug-ast small.flan
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Object,
-          name: @Object
+          id: @Object,
+          key: @Object
         }
       ],
       source: "core:base"

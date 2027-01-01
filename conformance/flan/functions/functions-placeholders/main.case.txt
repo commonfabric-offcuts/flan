@@ -268,20 +268,20 @@ $ flan --eval "$(cat optional.fval1)"
 $ flan documented.fval1
 --
 stderr:
-documented.fval1: At `body.args[0].doc`: Expected no such field (only a named `Arg` has a doc comment); got a value of class `String`.
+documented.fval1: At `body.args[0].doc`: Expected no such field (only an `Arg` with an `id` has a doc comment); got a value of class `String`.
 --
 exit 1
 
 $ flan markedUnused.fval1
 --
 stderr:
-markedUnused.fval1: At `body.args[0].unused`: Expected no such field (only a name is marked unused); got `true`.
+markedUnused.fval1: At `body.args[0].unused`: Expected no such field (only an `id` is marked unused); got `true`.
 --
 exit 1
 
 $ flan catchArg.fval1
 --
 stderr:
-catchArg.fval1: At `body.catchArg`: Expected an `Arg` of kind `@required` with a `name` and no `doc`; got one of kind `@required` with no `name`.
+catchArg.fval1: At `body.catchArg`: Expected an `Arg` of kind `@required` with an `id` and no `doc`; got one of kind `@required` with no `id`.
 --
 exit 1

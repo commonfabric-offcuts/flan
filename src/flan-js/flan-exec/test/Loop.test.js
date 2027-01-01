@@ -187,12 +187,12 @@ describe('while', () => {
 
     const test1 = /** @type {If} */ (inner.statements[0]);
     expect(test1).toBeInstanceOf(If);
-    expect(/** @type {VarRef} */ (test1.test).name).toBe('c');
+    expect(/** @type {VarRef} */ (test1.test).id).toBe('c');
 
     const exit = /** @type {Call} */ (test1.else);
     expect(exit).toBeInstanceOf(Call);
     expect(exit.name).toBe('break');
-    expect(/** @type {VarRef} */ (exit.target).name).toBe('break break');
+    expect(/** @type {VarRef} */ (exit.target).id).toBe('break break');
   });
 
   test('`break` and `continue` are calls of `break` on the breakers', () => {
@@ -207,9 +207,9 @@ describe('while', () => {
     const cont  = /** @type {Call} */ (inner.then.statements[0]);
     const brk   = /** @type {Call} */ (inner.else.statements[0]);
 
-    expect(/** @type {VarRef} */ (cont.target).name).toBe('break continue');
+    expect(/** @type {VarRef} */ (cont.target).id).toBe('break continue');
     expect(cont.args).toEqual([]);
-    expect(/** @type {VarRef} */ (brk.target).name).toBe('break break');
+    expect(/** @type {VarRef} */ (brk.target).id).toBe('break break');
     expect(/** @type {*} */ (brk.args).length).toBe(1);
   });
 

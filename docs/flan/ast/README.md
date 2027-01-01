@@ -96,6 +96,11 @@ statement of an `instanceConstructor`. A `CheckGuardAst` stands as a
 nowhere else). Each of the other types stands only where a shape names it, and a
 `Program`, which none names, only at the root of a tree.
 
+Each node which binds something, and each which refers to or assigns a variable,
+says which by an `id`, a `symbol`: the variable's name. A reference is to the
+nearest binding around it which has the same `id`. What is not a variable, as a
+class's method is not, has a `name` instead, where it has one.
+
 The types, each on a page of its own:
 
 * [`ArgAst`](./ArgAst.md)

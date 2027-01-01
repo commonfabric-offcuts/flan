@@ -34,7 +34,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
 
   const vars  = side[@vars].build()
   const args  = body[@node].payload[@args].filter(
-    fn (-, arg) => arg.payload[@name]?)
+    fn (-, arg) => arg.payload[@id]?)
   const inits = initsOf(side, args)
   let ?found
 
@@ -51,26 +51,26 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
 
   vars.forEach(fn (-, var) {
     if (!var.payload[@memberClass]?) {
-      varsByName = { ...varsByName, (var.payload[@name]): var.payload }
+      varsByName = { ...varsByName, (var.payload[@id]): var.payload }
     }
   })
   inits.forEach(fn (-, init) {
-    initNames = { ...initNames, (init.payload[@name]): init }
+    initNames = { ...initNames, (init.payload[@id]): init }
   })
   args.forEach(fn (-, arg) {
-    if (!initNames[arg.payload[@name]]?) {
-      argNames = { ...argNames, (arg.payload[@name]): true }
+    if (!initNames[arg.payload[@id]]?) {
+      argNames = { ...argNames, (arg.payload[@id]): true }
     }
   })
 
   vars.forEach(fn (-, var) {
     const ?guard = var.payload[@guard]
 
-    if (!guard? || !argNames[guard.payload[@name]]?) {
+    if (!guard? || !argNames[guard.payload[@id]]?) {
       return
     }
 
-    const name  = guard.payload[@name]
+    const name  = guard.payload[@id]
     const shown = shownVariable(name.string)
 
     note(
@@ -97,13 +97,13 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
 
         if (part.tag == @core.flan.ast.VarSet@1) {
           // The use of its variable comes after those in its expression.
-          const name = payload[@name].string
+          const name = payload[@id].string
 
           return [
             ...parts, { ...item, node: varRefNode(name, ?payload[@span]) }
           ]
         } else if (part.tag == @core.flan.ast.VarRef@1) {
-          const name     = payload[@name]
+          const name     = payload[@id]
           const ?message = ((argNames[name]? && !item[@scope][name]?)
             ? messageOf(name, shownVariable(name.string))
             : void)
@@ -121,7 +121,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
   inits.forEach(fn (-, init) {
     const expr     = init.payload[@expr]
     const isMember = expr.tag == @core.flan.ast.Class@1
-    const shownOwn = shownVariable(init.payload[@name].string)
+    const shownOwn = shownVariable(init.payload[@id].string)
     const where    = (isMember
       ? `member class $`${shownOwn}$``
       : "an instance variable's initializer")
@@ -175,7 +175,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
   })
 
   args.forEach(fn (-, arg) {
-    const name  = arg.payload[@name]
+    const name  = arg.payload[@id]
     const kind  = arg.payload[@kind]
     const start = startOf(arg)
     const ?var  = varsByName[name]
@@ -187,7 +187,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
       const word = var[@mutable]? ? "let" : "const"
       const ref  = shownName(name.string)
       const form = (var[@guard]?
-        ? `${ref} :: ?${shownName(var[@guard].payload[@name].string)}`
+        ? `${ref} :: ?${shownName(var[@guard].payload[@id].string)}`
         : `?${ref}`)
 
       note(
