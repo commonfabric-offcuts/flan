@@ -486,10 +486,12 @@ Because a named result guard states that the call produces a value, producing
   `=>` of `void`, with a `?` or not (`return ?void`, `=> void`).
 * It is also a syntax error where the parse can tell that the function has no
   result: a block body with no `=>` result and no `return`, except for a body
-  that plainly throws: a `throw`, an unnamed block containing one, or an
-  `if`/`else` or `try` each of whose ways throws. Other bodies that never finish
-  normally (such as a `while` loop, a named `block`, a call to a helper that
-  always throws, or a named `break` out of the function) are not exempt.
+  that plainly throws: a `throw`, in parentheses or not; an unnamed block
+  containing one; an `if`/`else`, a
+  [conditional](./operators.md#the-conditional-operator), or a `try`, each of
+  whose ways throws; or a `try` whose `finally` throws. Other bodies that never
+  finish normally (such as a `while` loop, a named `block`, a call to a helper
+  that always throws, or a named `break` out of the function) are not exempt.
 * Otherwise -- for example, falling off the end of a block that only returns
   in an `if`, or returning `void` via `=> ?x` or `return ?x` -- producing `void`
   is a runtime error, ``Cannot return `void` from this function.``
@@ -702,8 +704,9 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot give a result guard to a function whose body has no result.`` -- A
   function with a [named result guard](#named-result-guards) whose block body
   has no `=>` result and no `return`, except for a body that plainly throws: a
-  `throw`, an unnamed block containing one, or an `if`/`else` or `try` each of
-  whose ways throws. (Other bodies that never finish normally -- a `while`
+  `throw`, in parentheses or not; an unnamed block containing one; an
+  `if`/`else`, a conditional, or a `try`, each of whose ways throws; or a `try`
+  whose `finally` throws. (Other bodies that never finish normally -- a `while`
   loop, a named `block`, a call to a throwing helper, or a named `break` out
   of the function -- are not exempt.) Located at the block's `{`.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two

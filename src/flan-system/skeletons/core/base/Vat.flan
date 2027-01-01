@@ -200,7 +200,8 @@ export final class Vat extends Object {
   Drops an ended child from [`.children`](#children), and with it everything
   beneath it. Nothing else drops one, so a program which runs for long, and
   makes many vats, reaps each when it is done with it. The `Vat` which was
-  dropped still tells that it ended, and why.
+  dropped still tells that it ended, and why. A vat which has itself ended can
+  have its children reaped too.
 
   ```console
   $ flan

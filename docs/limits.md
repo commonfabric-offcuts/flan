@@ -20,8 +20,8 @@ The limits are of two kinds:
   JavaScript implementation's own: the bounds of `flan` and `fvi` as built
   here where the conformance suite pins none, which the host engine and the
   implementation's structure impose, and what happens when an input is too
-  large. Another implementation sets its own there. The [Rust one's
-  stack](#the-rust-implementations-stack) has a section of its own.
+  large. Another implementation sets its own there. Those of the [Rust
+  one](#limits-of-the-rust-implementation) have a section of their own.
 
 ## Limits of the data model and formats
 
@@ -307,13 +307,13 @@ would write some of them otherwise.
 ## Limits of this implementation
 
 These are the bounds of the JavaScript implementation, `src/flan-js`,
-which the standalone `fvi` binary packages, where the conformance suite pins
-none, and the figures of what it does within the limits of the language. The
-figures were measured with that binary, on Node 26 (26.13.1, the version the
-standalone build holds) on a 16 GiB macOS host, where Node's default heap limit
-is about 4 GiB. Node sizes that limit from the host's memory, and the stack
-figures depend on the code, so the figures are approximate and hold only for
-such a host.
+which the standalone `fvi` and `flan` binaries package, where the conformance
+suite pins none, and the figures of what it does within the limits of the
+language. The figures were measured with the `fvi` one, on Node 26 (26.13.1, the
+version the standalone build holds) on a 16 GiB macOS host, where Node's default
+heap limit is about 4 GiB. Node sizes that limit from the host's memory, and the
+stack figures depend on the code, so the figures are approximate and hold only
+for such a host.
 
 The bound on strings is chosen to be portable, as the language's limit on
 integers is: it sits within the bounds of each of the major JavaScript engines
@@ -653,11 +653,25 @@ carry its state from one time round to the next.
   see [asking the
   terminal](../src/flan-system/skeletons/core/base/Terminal.flan#asking-the-terminal).
 
-## The Rust implementation's stack
+## Limits of the Rust implementation
 
-The Rust implementation, `src/flan-rust`, evaluates on a stack of 256 MiB, which
-the native `flan` and `fvi` provide for themselves, whatever limit on the stack
-they are run with. Past any of these bounds, the run ends with the problem
+These are the bounds of the Rust implementation, `src/flan-rust`, where the
+conformance suite pins none.
+
+### The length of a string
+
+A string holds at most 268,435,440 UTF-16 code units (2^28 - 16), where the
+JavaScript implementation's [bound on strings](#sizes) is about twice that. A
+program can read the bound as `core:implementation`'s
+[`limits[@stringLength]`](../src/flan-system/skeletons/core/implementation.flan).
+A template whose text would be longer, for example, is the runtime error `Text
+too long: more than 268435440 UTF-16 code units.`
+
+### The stack
+
+The Rust implementation evaluates on a stack of 256 MiB, which the native `flan`
+and `fvi` provide for themselves, whatever limit on the stack they are run with.
+Past any of these bounds, the run ends with the problem
 [`EngineFailure`](./flan/errors.md#enginefailure), as in the JavaScript
 implementation.
 

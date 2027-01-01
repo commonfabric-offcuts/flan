@@ -232,11 +232,16 @@ wrangler](./operators.md#the-void-wrangler), which is core syntax and has no
 other form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of `postfixed "?"`;
 `??` is one token, so a test of a test is written with a space or parentheses
-(`a? ?`, `(a?)?`). In each `"?" operand` (a `result`, an `assignment`'s value,
-an `arg`, a `keywordArg`'s value, an `element`, an `indexed` entry's value, a
-`property`'s value, or a `templateHole`'s), the `operand` stands alone, so that
-a binary operator or a conditional there needs parentheses; it is in a position
-which [accepts `void`](./evaluation.md#producing-void). In a slice form, each
+(`a? ?`, `(a?)?`). An `operand` which begins with a `prefixOp` can't be the one
+before a `comparisonOp`, an `as`, or a `??` without parentheses, and nor can a
+presence test before a `??` (see [prefix
+operators](./operators.md#prefix-operators) and [the `?`
+operator](./operators.md#the--operator)). In each `"?" operand` (a `result`, an
+`assignment`'s value, an `arg`, a `keywordArg`'s value, an `element`, an
+`indexed` entry's value, a `property`'s value, or a `templateHole`'s), the
+`operand` stands alone, so that a binary operator or a conditional there needs
+parentheses; it is in a position which [accepts
+`void`](./evaluation.md#producing-void). In a slice form, each
 `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are each one
 token, and a number takes a `.` only where a digit directly follows it (see [the
 slice

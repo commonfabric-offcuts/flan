@@ -108,8 +108,10 @@ The options come before the program, and are read as
 [`core:options`](../../src/flan-system/core/options.flan) reads a command line:
 each value is attached to its option (`--write-to=out.txt`), and every argument
 which begins with `-` is an option word until the options end, at `--` or at the
-first argument which is not one (`-` alone included). So a program which begins
-with `-` follows `--`:
+first argument which is not one (`-` alone included). If `--read-format`,
+`--arg-format`, `--write-format`, `--incremental-writes`, or `--no-read` is
+given more than once, the last one counts. A program which begins with `-`
+follows `--`:
 
 ```console
 $ fvi --no-read -- '-1 + 3'
