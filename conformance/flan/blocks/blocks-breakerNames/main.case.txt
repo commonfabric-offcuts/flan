@@ -1,0 +1,140 @@
+#
+# What a program declares by the name of a breaker, as `#ident()` lets it, and
+# what its `break`s and its references by that name are then to: as for any
+# other name, the nearest thing around which is declared by then. The checks of
+# a program go by that, too.
+#
+
+#
+# A declaration, not a loop's breaker, though in a function, or in a loop.
+#
+
+$ flan --eval "$(cat declared.flan)"
+[
+  @Teller,
+  [
+    [
+      @break,
+      @none
+    ],
+    [
+      @break,
+      1
+    ],
+    [
+      @continue,
+      @none
+    ]
+  ],
+  2,
+  42
+]
+--
+
+#
+# A function's guards are in the scope around it.
+#
+
+$ flan --eval "$(cat guards.flan)"
+[
+  @Function,
+  5
+]
+--
+
+#
+# A variable hides a breaker only after its own declaration.
+#
+
+$ flan before.flan
+--
+stderr:
+before.flan:6:31: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
+
+$ flan --eval "$(cat after.flan)"
+[
+  [
+    @variable,
+    [
+      1
+    ]
+  ],
+  [
+    @function,
+    1
+  ]
+]
+--
+
+#
+# A method's name hides nothing in the method.
+#
+
+$ flan method.flan
+--
+stderr:
+method.flan:7:9: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
+
+#
+# The argument of a constructor.
+#
+
+$ flan initializer.flan
+--
+stderr:
+initializer.flan:5:14: Cannot use `#ident("break break")` in an instance variable's initializer: the constructor declares an argument of that name.
+--
+exit 1
+
+#
+# The hint to break a `block` is only for the name of one.
+#
+
+$ flan --eval 'block k { break (k) }'
+--
+stderr:
+(program):1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k <value>` or `break k`.
+--
+exit 1
+
+$ flan --eval 'const #ident("break k") = 1; break (k)'
+--
+stderr:
+(program):1:30: Cannot use `break` outside a loop.
+--
+exit 1
+
+#
+# In an AST: a `:: void` function whose block declares something by the name of
+# what a `return` calls, after something uses that, and before; and a loop's
+# breaker, where another of a loop's breakers is outside of the function, and
+# where that one is.
+#
+
+$ flan voidBefore.fval1
+--
+stderr:
+voidBefore.fval1: At `body.expr.vars[0].expr`: Cannot return a value from this function.
+--
+exit 1
+
+$ flan --eval "$(cat voidAfter.fval1)"
+--
+
+$ flan otherBreaker.fval1
+--
+stderr:
+otherBreaker.fval1: At `body.result.expr`: Cannot use `continue` outside a loop.
+--
+exit 1
+
+$ flan outerBreaker.fval1
+--
+stderr:
+outerBreaker.fval1: At `body.result.expr`: Cannot use `break` here: no loop encloses it in this function.
+--
+exit 1

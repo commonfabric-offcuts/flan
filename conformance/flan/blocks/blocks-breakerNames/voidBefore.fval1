@@ -1,0 +1,27 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [],
+    resultGuard: #core.flan.ast.VoidGuard@1 {},
+    resultOpt: true,
+    expr: #core.flan.ast.Block@1 {
+      breakerName: @"break return",
+      vars: [
+        #core.flan.ast.VarDef@1 {
+          name: @x,
+          expr: #core.flan.ast.Call@1 {
+            target: #core.flan.ast.VarRef@1 { name: @"break return" },
+            message: #core.flan.ast.Message@1 {
+              name: @break,
+              args: [#core.flan.ast.Literal@1 { value: 1 }]
+            }
+          }
+        },
+        #core.flan.ast.VarDef@1 {
+          name: @"break return",
+          expr: #core.flan.ast.VarRef@1 { name: @x }
+        }
+      ],
+      statements: [#core.flan.ast.VarRef@1 { name: @"break return" }]
+    }
+  }
+}

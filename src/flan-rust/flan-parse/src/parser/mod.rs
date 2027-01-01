@@ -1180,10 +1180,10 @@ struct Parser<'a> {
     mode: ParseMode,
     prelude_declared: Vec<(FlanStringAtom, DeclKind)>,
     decl_scopes: DeclScopes,
-    /// Code-point offsets where each identifier name appeared as a `Var` or
-    /// `GuardRef`, in ascending order per name, used by `check_initializer_names`
-    /// to skip walking nested subtrees that cannot reference outer constructor
-    /// arguments.
+    /// Code-point offsets where each name appeared as a `Var` or `GuardRef` (a
+    /// breaker's in an escape, such as a `break`, included), in ascending order
+    /// per name, used by `check_initializer_names` to skip walking nested
+    /// subtrees that cannot reference outer constructor arguments.
     var_ref_positions: HashMap<FlanStringAtom, Vec<usize>>,
     /// Whether any parsed class had static members (gating the single post-parse
     /// `rewrite_all_state_refs` pass).

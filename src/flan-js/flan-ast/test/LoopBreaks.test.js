@@ -3,10 +3,12 @@ import { FlanArgError, FlanAstError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
+import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function as FunctionNode } from '#x/Function';
 import { LoopBreaks } from '#x/LoopBreaks';
+import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 
 // Small builders for hand-made trees.
@@ -15,6 +17,8 @@ const breakOf = (/** @type {string} */ name) =>
 const fn = (/** @type {*} */ body) => FunctionNode.of(null, [], body);
 const loopBlock = (/** @type {string} */ breaker, /** @type {*} */ body) =>
   Block.of([body], null, null, breaker);
+const declaring = (/** @type {string} */ name, /** @type {*} */ body) =>
+  Block.of([body], null, null, null, [VarDef.of(name, VarRef.of('x'))]);
 
 describe('LoopBreaks.firstOf()', () => {
   test('finds a function which refers to `break break` outside itself', () => {
@@ -75,6 +79,50 @@ describe('LoopBreaks.firstOf()', () => {
     const tree = fn(loopBlock('break break', breakOf('break break')));
 
     expect(LoopBreaks.firstOf(tree)).toBeNull();
+  });
+
+  test('finds none where the name is a declaration\'s, in a function or not',
+    () => {
+      const inner = fn(breakOf('break break'));
+      const arg   = FunctionNode.of(null, [Arg.of('break break', 'required')],
+        inner);
+
+      expect(LoopBreaks.firstOf(arg)).toBeNull();
+      expect(LoopBreaks.firstOf(loopBlock('break break', arg))).toBeNull();
+      expect(LoopBreaks.firstOf(loopBlock('break break',
+        declaring('break break', inner)))).toBeNull();
+    });
+
+  test('finds one before the declaration of its name, or in its guard', () => {
+    const call  = breakOf('break break');
+    const block = Block.of([], null, null, null,
+      [VarDef.of('x', call), VarDef.of('break break', VarRef.of('x'))]);
+
+    expect(LoopBreaks.allOf(block)).toMatchObject(
+      [{ inFunction: false, node: call.target }]);
+  });
+
+  test('finds none in a function\'s guard, which is not in the function', () => {
+    const guarded = FunctionNode.of(null,
+      [Arg.of('x', 'required', { guard: VarRef.of('break break') })],
+      VarRef.of('x'), null, null, false, false, VarRef.of('break break'));
+
+    expect(LoopBreaks.firstOf(loopBlock('break break', guarded))).toBeNull();
+    expect(LoopBreaks.allOf(guarded)).toHaveLength(2);
+  });
+
+  test('tells which of a loop\'s breakers is outside of the function', () => {
+    const tree = loopBlock('break break', fn(breakOf('break continue')));
+
+    expect(LoopBreaks.firstOf(tree))
+      .toMatchObject({ word: 'continue', inFunction: false });
+  });
+
+  test('names no `block` where the name is a declaration\'s', () => {
+    const call = Call.of(VarRef.of('break break'), 'break', [VarRef.of('k')]);
+
+    expect(LoopBreaks.firstOf(declaring('break k', call))?.blockName)
+      .toBeNull();
   });
 
   test('finds none for a named block\'s breaker', () => {

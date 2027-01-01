@@ -115,6 +115,7 @@ impl<'a> Parser<'a> {
         let plain_name = self.name_from(&name_tok, false)?;
         let name = breaker_name_of(&plain_name);
         let span = self.span_from(kw_pos);
+        self.record_var_ref(&name, kw_pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
             name,
             span,
@@ -162,9 +163,11 @@ impl<'a> Parser<'a> {
                 return Err(self.syn_msg(next.pos, "Cannot give a value to `continue`."));
             }
             let span = self.span_from(kw_pos);
+            let target_name = FlanStringAtom::from("break continue");
+            self.record_var_ref(&target_name, kw_pos);
             let call = Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from("break continue"),
+                    name: target_name,
                     span: span.clone(),
                 }),
                 name: FlanStringAtom::from("break"),
