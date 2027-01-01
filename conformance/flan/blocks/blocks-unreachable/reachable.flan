@@ -75,9 +75,39 @@ fn stopper(x) {
   return 17
 }
 
+// A class's static block runs again as a class under it is made, which here is
+// after the `try` whose `finally` stops a `break` in it the first time.
+fn subclass(x) {
+  let isMade = false
+  let base   = Object
+
+  block k {
+    block made {
+      try {
+        class A {
+          static { if (isMade) { break k } }
+        }
+
+        base = A
+      } finally {
+        break made
+      }
+    }
+
+    isMade = true
+    if (!x) { return 18 }
+
+    class B extends base {}
+
+    return B.name
+  }
+
+  return 19
+}
+
 const functions = [
   afterIfTrue, neverRun, afterOneArm, afterTest, afterBreak, afterTry,
-  inExpression, heldBreaker, stopper
+  inExpression, heldBreaker, stopper, subclass
 ]
 
 [true, false].forEach(fn (-, x) {

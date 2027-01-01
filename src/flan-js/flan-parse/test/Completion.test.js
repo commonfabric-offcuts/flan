@@ -93,6 +93,18 @@ describe('canComplete()', () => {
     ${'try { return } catch (#ident("break outer")) { break outer }'} | ${true}
     ${'try { return } catch (unused #ident("break k")) { break outer }'} | ${false}
     ${'block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }'} | ${true}
+    ${'block k { try { class extends (break k) {} } finally { throw a } }'} | ${false}
+    ${'block k { try { class extends (breaker k) {} } finally { throw a } }'} | ${true}
+    ${'block k { try { class { static { break k } } } finally { throw a } }'} | ${true}
+    ${'block k { try { final class { static { break k } } } finally { throw a } }'} | ${false}
+    ${'block k { try { final class { unused static const b = (break k) } } finally { throw a } }'} | ${false}
+    ${'block k { try { final class { static fn b() { break k }; static { b() } } } finally { throw a } }'} | ${true}
+    ${'block k { try { final class { static public b() { break k } } } finally { throw a } }'} | ${true}
+    ${'block k { try { final class { constructor() { break k } } } finally { throw a } }'} | ${true}
+    ${'block k { try { final class { unused static class B extends (break k) {} } } finally { throw a } }'} | ${false}
+    ${'block k { try { final class { unused static class B { static { break k } } } } finally { throw a } }'} | ${true}
+    ${'block k { class extends (break k) {}; return }'} | ${true}
+    ${'block k { final class { static { break k } }; return }'} | ${true}
   `('returns $expected for: $text', ({ text, expected }) => {
     const { completion, statements } = parse(text);
 
