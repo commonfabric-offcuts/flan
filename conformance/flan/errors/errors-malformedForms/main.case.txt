@@ -195,7 +195,7 @@ exit 1
 $ flan --eval 'import #ident("import") from core:base; #ident("import").import'
 --
 stderr:
-(program):1:41-63: Cannot import `"import".import`: `core:base` has no `import`.
+(program):1:41-63: Cannot import `"import".import`: `core:base` has no `"import"`.
 --
 exit 1
 

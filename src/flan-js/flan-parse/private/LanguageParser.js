@@ -7,10 +7,10 @@ import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
   IsVoid, Literal, Loop, Message, ModuleExport, OptionalGuard, Program, Project,
-  ReservedWords, StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
+  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
   UnusedBindings, VarDef, VarRef, VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
-import { IdentifierUtil } from '@this/text-syntax';
+import { IdentifierUtil, ReservedWords } from '@this/text-syntax';
 
 import { ArgRules } from '#p/ArgRules';
 import { DocSection } from '#p/DocSection';

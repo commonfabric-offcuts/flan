@@ -29,8 +29,9 @@ order, each depending only on those before it:
   recommended for general interchange).
 * `text-syntax/` (`@this/text-syntax`): the basics of Flan's text syntax
   which the error classes need, with no dependency but `@this/unicode`:
-  `IdentifierUtil` (the identifier syntax) and `StringEscapes` (a string's
-  escapes).
+  `IdentifierUtil` (the identifier syntax), `ReservedWords` (the one list of
+  Flan's reserved words, which the parser checks names against), and
+  `StringEscapes` (a string's escapes).
 * `error/` (`@this/error`): the error classes, `FlanError` and its
   subclasses `FlanSyntaxError` and `FlanRuntimeError` (the
   language-level errors, whose texts the manual specifies),
@@ -179,8 +180,7 @@ order, each depending only on those before it:
   `PlainVoids`, `UnusedBindings`, and the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
   `Completion`, `TopLevelBlocks`); `Project`, a program's declaration of its
   project; `UniversalPrelude`, the names every program has without
-  writing them; `ReservedWords`, the one list of Flan's reserved words, which
-  the parser checks names against and by which `VarRef` writes a reference;
+  writing them;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.

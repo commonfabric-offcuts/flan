@@ -2,7 +2,7 @@
 //! ("Quoting in messages").
 //!
 //! Based on `src/flan-js/text-syntax/export/MessageText.js` and
-//! `IdentifierUtil.nameTextOf()` in
+//! `IdentifierUtil.nameTextOf()` and `loneNameTextOf()` in
 //! `src/flan-js/text-syntax/export/IdentifierUtil.js`.
 
 use std::borrow::Borrow;
@@ -12,7 +12,7 @@ use icu_properties::CodePointMapData;
 use icu_properties::props::GeneralCategory;
 
 use crate::flan_string::{FlanString, FlanStringAtom, decode_wtf8_next};
-use crate::identifier::is_identifier;
+use crate::identifier::{is_identifier, is_reserved_word};
 
 /// Returns `true` if `cp` is not a graphic character for message quoting:
 /// Unicode general category `C` (`Cc`, `Cf`, `Cs`, `Co`, `Cn`), `Zl`, `Zp`,
@@ -137,6 +137,16 @@ pub fn name_text_of_atom(name: &FlanStringAtom) -> String {
     format!("\"{}\"", content_of_string(name))
 }
 
+/// Formats a name as an error message shows it where it stands by itself, and not after a `.`: as
+/// [`name_text_of_atom`] does, but with a reserved word as a string literal too, as by itself it
+/// would be read as the word (`IdentifierUtil.loneNameTextOf`).
+pub fn lone_name_text_of_atom(name: &FlanStringAtom) -> String {
+    match name.as_ascii() {
+        Some(word) if is_reserved_word(word) => format!("\"{word}\""),
+        _ => name_text_of_atom(name),
+    }
+}
+
 fn named_escape(cp: u32) -> Option<&'static str> {
     match cp {
         0x22 => Some("\\\""),
@@ -190,8 +200,8 @@ fn format_code_points(cps: impl Iterator<Item = u32>, content_mode: bool) -> Str
 #[cfg(test)]
 mod tests {
     use super::{
-        content_of, content_of_string, name_text_of, name_text_of_atom, visible_of,
-        visible_of_string,
+        content_of, content_of_string, lone_name_text_of_atom, name_text_of, name_text_of_atom,
+        visible_of, visible_of_string,
     };
     use crate::flan_string::FlanStringAtomBuf;
 
@@ -267,5 +277,17 @@ mod tests {
             name_text_of_atom(&weird),
             "\"\\e\\u{9b,2028,feff}\\t\\u{d800}\""
         );
+    }
+
+    #[test]
+    fn lone_name_text_of_quotes_reserved_words() {
+        for (name, expected) in [
+            ("map", "map"),
+            ("from", "from"),
+            ("import", "\"import\""),
+            ("op +", "\"op +\""),
+        ] {
+            assert_eq!(lone_name_text_of_atom(&name.into()), expected);
+        }
     }
 }

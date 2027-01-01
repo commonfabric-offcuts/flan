@@ -14,7 +14,9 @@ use flan_ast::core_ast::{
 };
 use flan_ast::{CLASS_NAME, THIS_NAME, shown_name_of};
 use flan_data_model::Value;
-use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
+use flan_util::{
+    FlanStringAtom, Span, content_of_string, lone_name_text_of_atom, name_text_of_atom,
+};
 
 use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
 use crate::completion::Completion;
@@ -583,7 +585,10 @@ impl<'a> Checker<'a> {
                     PHASE_DECLS,
                     mspan,
                     mptr,
-                    format!("Cannot define method `{}` twice.", name_text_of_atom(name)),
+                    format!(
+                        "Cannot define method `{}` twice.",
+                        lone_name_text_of_atom(name)
+                    ),
                 );
                 continue;
             }
@@ -596,7 +601,7 @@ impl<'a> Checker<'a> {
                     mptr,
                     format!(
                         "Cannot name method `{}` like {}.",
-                        name_text_of_atom(name),
+                        lone_name_text_of_atom(name),
                         var_word_of(v, true)
                     ),
                 );
@@ -613,7 +618,7 @@ impl<'a> Checker<'a> {
                     mptr,
                     format!(
                         "Cannot define method `{}`: every object has a method of that name.",
-                        name_text_of_atom(name)
+                        lone_name_text_of_atom(name)
                     ),
                 );
                 continue;
@@ -663,7 +668,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot define static method `{}` twice.",
-                            name_text_of_atom(name)
+                            lone_name_text_of_atom(name)
                         ),
                     );
                     continue;
@@ -682,7 +687,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot name static method `{}` like {what}.",
-                            name_text_of_atom(name)
+                            lone_name_text_of_atom(name)
                         ),
                     );
                     continue;
@@ -695,7 +700,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot name static method `{}` like a static helper function.",
-                            name_text_of_atom(name)
+                            lone_name_text_of_atom(name)
                         ),
                     );
                     continue;
@@ -710,7 +715,7 @@ impl<'a> Checker<'a> {
                         mptr,
                         format!(
                             "Cannot define static method `{}`: every class has a method of that name.",
-                            name_text_of_atom(name)
+                            lone_name_text_of_atom(name)
                         ),
                     );
                     continue;
@@ -1969,7 +1974,7 @@ fn instance_member_in_guard_msg(
 
 fn method_kind_problem(method: &CoreFunction, is_static: bool) -> Option<String> {
     let name = method.name.as_ref()?;
-    let shown = name_text_of_atom(name);
+    let shown = lone_name_text_of_atom(name);
     let what = if is_static { "static method" } else { "method" };
     if name.starts_with("get ") {
         if !method.args.is_empty() {

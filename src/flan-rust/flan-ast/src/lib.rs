@@ -9,56 +9,14 @@ use std::collections::{BTreeMap, HashSet};
 use std::mem;
 
 use flan_data_model::{FabricArrayBuilder, FabricRecord, Value};
-use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier, name_text_of_atom};
+use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier, lone_name_text_of_atom};
+pub use flan_util::{RESERVED_WORDS, is_reserved_word};
 
 pub use project::{
     ModuleForm, NotInProject, PROJECT_FILE_MODULE_NAME, PROJECT_FILE_NAMES, Project, Suffixes,
     WHICH_PROGRAMS, is_project_file,
 };
 pub use stand_ins::StandIns;
-
-/// Reserved words (`ReservedWords.WORDS`).
-pub const RESERVED_WORDS: &[&str] = &[
-    "true",
-    "false",
-    "null",
-    "undefined",
-    "infinity",
-    "nan",
-    "void",
-    "hole",
-    "delete",
-    "project",
-    "import",
-    "export",
-    "module",
-    "unused",
-    "const",
-    "let",
-    "if",
-    "else",
-    "block",
-    "breaker",
-    "while",
-    "break",
-    "continue",
-    "fn",
-    "return",
-    "try",
-    "catch",
-    "finally",
-    "throw",
-    "new",
-    "class",
-    "final",
-    "public",
-    "static",
-    "this",
-    "extends",
-    "super",
-    "as",
-    "instanceof",
-];
 
 /// The name which `this` refers to, bound in a class's code. It is neither an
 /// identifier nor a reserved word, as with the names of breakers (`break k`), so
@@ -76,11 +34,6 @@ pub fn shown_name_of(name: Option<&FlanStringAtom>) -> FlanStringAtom {
         .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
 }
 
-/// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
-pub fn is_reserved_word(word: &str) -> bool {
-    RESERVED_WORDS.contains(&word)
-}
-
 /// Formats a name of a variable, of any kind, as a message shows it where it says what the name is
 /// of, or where only a name can be meant: as it is, if a program can write it so, and otherwise as a
 /// string literal (`VarRef.variableTextOf`).
@@ -88,7 +41,6 @@ pub fn variable_text_of(name: &FlanStringAtom) -> String {
     match name.as_ascii() {
         Some(THIS_NAME) => return "this".to_string(),
         Some(CLASS_NAME) => return "class".to_string(),
-        Some(word) if is_reserved_word(word) => return format!("\"{word}\""),
         Some("break break" | "break continue" | "break return") => {}
         _ => {
             if let Some(rest) = name.strip_prefix("break ") {
@@ -96,7 +48,7 @@ pub fn variable_text_of(name: &FlanStringAtom) -> String {
             }
         }
     }
-    name_text_of_atom(name)
+    lone_name_text_of_atom(name)
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`), for a message's text of a

@@ -20,7 +20,7 @@ use flan_parse::{
     BindingInfo, BindingKind, CoreCheckOptions, ParseMode, ScopeBindings, check_core_program,
     lower_repl_program, parse_program,
 };
-use flan_util::{FlanStringAtom, LineLocator, content_of_string, name_text_of_atom};
+use flan_util::{FlanStringAtom, LineLocator, content_of_string, lone_name_text_of_atom};
 
 use crate::builtins::{builtin_core_record, lookup_source_binding};
 use crate::compile::{CodeUnit, CompileEnv, TopLevelEntry, compile_core_program};
@@ -467,7 +467,7 @@ fn prepare_module_step(
                         source_path,
                         format!(
                             "Import source `core:` has no `{}`.",
-                            name_text_of_atom(&b.key)
+                            lone_name_text_of_atom(&b.key)
                         ),
                     ));
                 }
@@ -499,7 +499,7 @@ fn prepare_module_step(
                         source_path,
                         format!(
                             "Import source `{src_str}` has no `{}`.",
-                            name_text_of_atom(&b.key)
+                            lone_name_text_of_atom(&b.key)
                         ),
                     ));
                 };
@@ -512,7 +512,7 @@ fn prepare_module_step(
                     source_path,
                     format!(
                         "Import source `{src_str}` has no `{}`.",
-                        name_text_of_atom(&b.key)
+                        lone_name_text_of_atom(&b.key)
                     ),
                 ));
             }

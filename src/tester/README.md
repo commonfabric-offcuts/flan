@@ -170,7 +170,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     palettes in `src/flan-system/core/tty.flan` must be verbatim those of
     `DefaultPalette.js` and `palette.rs`, and the table in
     `docs/flan/grammar.md` must have the reserved words of `ReservedWords.js`
-    and of `flan-ast`'s `lib.rs`; and the version of Unicode which the manual
+    and of `flan-util`'s `identifier.rs`; and the version of Unicode which the manual
     states must be that of the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.

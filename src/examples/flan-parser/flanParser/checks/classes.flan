@@ -4,7 +4,7 @@ constructors' arguments.
 ---
 
 import { guardsOf, madeName } from module:nodes
-import { shownMember, shownVariable, stop } from module:problems
+import { shownLone, shownMember, shownVariable, stop } from module:problems
 import {
   CHECK_ORDER, itemsOf, membersOf, partsOf, scopeOfClass, sharedOf, startOf,
   walk
@@ -206,7 +206,7 @@ class ClassChecker {
     nodesAt(isStatic ? @staticMethods : @instanceMethods).forEach(
       fn (-, method) {
         const name  = method.payload[@name]
-        const shown = shownMember(name.string)
+        const shown = shownLone(name.string)
         const ?word = words[name]
 
         fn fail(problem :: String) :: void {
@@ -252,7 +252,7 @@ class ClassChecker {
     isStatic :: Boolean
   ) :: ?String {
     const args  = method.payload[@args]
-    const shown = shownMember(name)
+    const shown = shownLone(name)
     const what  = isStatic ? "static method" : "method"
     const key   = name as Symbol
 

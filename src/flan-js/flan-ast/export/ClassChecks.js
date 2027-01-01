@@ -364,7 +364,7 @@ export class ClassChecks {
 
     for (const [i, m] of node.instanceMethods.entries()) {
       const name     = /** @type {string} */ (m.name);
-      const nameText = () => IdentifierUtil.nameTextOf(name);
+      const nameText = () => IdentifierUtil.loneNameTextOf(name);
       let   message;
 
       if (methodNames.has(name)) {
@@ -511,7 +511,7 @@ export class ClassChecks {
 
     for (const [i, m] of node.staticMethods.entries()) {
       const name     = /** @type {string} */ (m.name);
-      const nameText = () => IdentifierUtil.nameTextOf(name);
+      const nameText = () => IdentifierUtil.loneNameTextOf(name);
       let   message;
 
       if (methodNames.has(name)) {
@@ -2233,19 +2233,19 @@ export class ClassChecks {
     if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
       return (argDecls.length === 0)
         ? null
-        : `Cannot define getter \`${IdentifierUtil.nameTextOf(name)}\` with arguments: a`
+        : `Cannot define getter \`${IdentifierUtil.loneNameTextOf(name)}\` with arguments: a`
           + ' getter call passes none.';
     } else if (!name.startsWith(ClassChecks.#OPERATOR_PREFIX)) {
       return null;
     } else if (!isStatic && ClassChecks.#CLASS_SIDE_OPERATORS.has(name)) {
-      return `Cannot define method \`${IdentifierUtil.nameTextOf(name)}\`: it is a class's own`
+      return `Cannot define method \`${IdentifierUtil.loneNameTextOf(name)}\`: it is a class's own`
         + ' method, not an object\'s.';
     } else if (!ClassChecks.#OBJECT_OPERATORS.has(name)
         && !(isStatic && ClassChecks.#CLASS_OPERATORS.has(name))) {
       return isStatic
-        ? `Cannot define static method \`${IdentifierUtil.nameTextOf(name)}\`: no operator a`
+        ? `Cannot define static method \`${IdentifierUtil.loneNameTextOf(name)}\`: no operator a`
           + ' class may define for itself calls it.'
-        : `Cannot define method \`${IdentifierUtil.nameTextOf(name)}\`: no operator a class`
+        : `Cannot define method \`${IdentifierUtil.loneNameTextOf(name)}\`: no operator a class`
           + ' may define for its objects calls it.';
     }
 
@@ -2273,7 +2273,7 @@ export class ClassChecks {
       : `${count(min)} or ${count(max)}`;
     const how    = (max === 0) ? '' : ', positionally';
 
-    return `Cannot define ${what} \`${IdentifierUtil.nameTextOf(name)}\` with these arguments:`
+    return `Cannot define ${what} \`${IdentifierUtil.loneNameTextOf(name)}\` with these arguments:`
       + ` its operator passes ${passes}${how}.`;
   }
 

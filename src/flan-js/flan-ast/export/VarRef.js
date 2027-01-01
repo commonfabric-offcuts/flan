@@ -1,10 +1,9 @@
 import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { IdentifierUtil, MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText, ReservedWords } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';
-import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -79,6 +78,15 @@ export class VarRef extends FabricPickle {
   static FORM_WORD = 'ident';
 
   /**
+   * @type {ReadonlyMap<string, string>} The reserved words which are references
+   * themselves, in a class's code, by the names which they refer to:
+   * `Class.THIS_NAME` and `Class.CLASS_NAME`. Neither is a word, so that no
+   * reserved word written plainly is a reference to a variable of its own name.
+   */
+  static REFERENCE_WORDS =
+    new Map([['class this', 'this'], ['class class', 'class']]);
+
+  /**
    * @type {Set<string>} The names which loops and functions bind their breakers
    * under, which no `breaker` form refers to.
    */
@@ -103,7 +111,7 @@ export class VarRef extends FabricPickle {
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
    * identifier which is not a reserved word); for the name which `this` or
-   * `class` refers to, the word (see `ReservedWords.REFERENCE_WORDS`); for the
+   * `class` refers to, the word (see {@link #REFERENCE_WORDS}); for the
    * name a `block` binds its breaker under, `break <name>`, the form
    * `breaker <name>`; and
    * otherwise the `#ident("<name>")` form (as for the names loops and
@@ -125,7 +133,7 @@ export class VarRef extends FabricPickle {
       return name;
     }
 
-    const word = ReservedWords.REFERENCE_WORDS.get(name);
+    const word = VarRef.REFERENCE_WORDS.get(name);
 
     if (word !== undefined) {
       return word;
@@ -165,12 +173,10 @@ export class VarRef extends FabricPickle {
       throw FlanArgError.mustBe('name', 'string');
     }
 
-    const word = ReservedWords.REFERENCE_WORDS.get(name);
+    const word = VarRef.REFERENCE_WORDS.get(name);
 
     if (word !== undefined) {
       return word;
-    } else if (IdentifierUtil.isIdentifier(name) && !ReservedWords.has(name)) {
-      return name;
     }
 
     const prefix = Block.breakerNameOf('');
@@ -181,7 +187,7 @@ export class VarRef extends FabricPickle {
       return `${Block.BREAKER_KEYWORD} ${VarRef.referenceTextOf(rest)}`;
     }
 
-    return `"${MessageText.contentOf(name)}"`;
+    return IdentifierUtil.loneNameTextOf(name);
   }
 
   static {

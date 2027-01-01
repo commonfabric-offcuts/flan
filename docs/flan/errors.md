@@ -55,20 +55,20 @@ The two forms:
     character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
     after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
     the value.``
-  * A name of a variable of any kind (a function, an argument, a class's member,
-    an import, or a namespace, say), or of a method or a getter. An identifier is
-    shown as it is. Any other name has one of two forms:
-    * As a string literal, where the message says what the name is of, or where
-      only a name can be meant: ``Unused variable `"a b"`: ...``, ``Cannot
-      declare `"a b"` twice.``, `` `."get length"()` ``. So is each part of a
-      name with more than one (``Cannot assign to import `"a b"."x y"`.``). A
-      variable's name which is a [reserved word](./grammar.md#reserved-words) is
-      shown so too (``Unbound variable: `"import"`.``).
-    * In the `#ident(...)` form, in the text of a program: what the message says
-      to write, or a piece of the program which it shows, with more in it than
-      the name. So a message can have both forms: ``Cannot declare `"a b"`
-      without a value: only `let ?#ident("a b")` may omit it.`` A doc comment's
-      entry for an argument is such a text.
+  * A name of a variable of any kind, or of a method or a getter. An identifier
+    is shown as it is. Any other name has one of two forms:
+    * A string literal, where what is between the backticks is the name alone
+      (``Unused variable `"a b"`: ...``, ``Cannot declare `"a b"` twice.``), and
+      for each name of a dotted one (``Cannot assign to import
+      `"a b"."x y"`.``) and the name in a call (`` `."get length"()` ``). A
+      name which is a [reserved word](./grammar.md#reserved-words) is shown so
+      too, but for one after a `.`, where a program may write the word as it is:
+      ``Unbound variable: `"import"`.``, `` `.import()` ``.
+    * The `#ident(...)` form, for a variable in the text of a program: what is
+      between the backticks is more of the program than the name (`` `block
+      #ident("a b")` ``), or is what is to be written in one. So a message can
+      have both forms: ``Cannot declare `"a b"` without a value: only `let
+      ?#ident("a b")` may omit it.``
 
     What `this` or `class` refers to is shown as the word, and what the breaker
     of a named block is bound by, as `breaker` and the block's name. The content
