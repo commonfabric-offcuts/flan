@@ -1,6 +1,6 @@
 import { FabricArray, FabricRecord } from '@this/data-model';
 import {
-  FlanArgError, FlanRuntimeError, FlanSyntaxError
+  FlanArgError, FlanRuntimeError, FlanSyntaxError, LineLocator
 } from '@this/error';
 import { ImportSources, ProgramModules, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -57,20 +57,31 @@ function projectOf(texts) {
  * @param {string} text The program's text.
  * @param {?object} project Where the project's modules come from, or `null` for
  *   none.
- * @param {Map<string, string>} [texts] Where to put the texts of the modules.
+ * @param {Map<string, LineLocator>} [locators] Where to put the locators of the
+ *   modules' texts.
  * @param {?((problem: *) => void)} [onProblem] Function to call with each
  *   problem, or `null` (the default) to throw the first.
  * @returns {ProgramModules} The program, with its modules.
  */
-function load(text, project, texts = new Map(), onProblem = null) {
+function load(text, project, locators = new Map(), onProblem = null) {
   const loaded = new ProgramModules(new Vat(ImportSources.CORE),
-    FlanParser.parseProgram(text, 'p'), (project !== null), texts, onProblem);
+    FlanParser.parseProgram(text, 'p'), (project !== null), locators, onProblem);
 
   if (project !== null) {
     loaded.loadFrom(/** @type {*} */ (project));
   }
 
   return loaded;
+}
+
+/**
+ * Gets the texts which a program gives its host the locators of.
+ *
+ * @param {Map<string, LineLocator>} locators The locators, by path.
+ * @returns {Array<[string, string]>} The texts, each after its path.
+ */
+function textsOf(locators) {
+  return [...locators].map(([path, locator]) => [path, locator.text]);
 }
 
 /**
@@ -128,23 +139,23 @@ describe('a program with modules', () => {
   });
 
   test('gives the host the texts, to locate errors in', () => {
-    const texts = new Map();
-    const text  = 'import { x } from module:a.b\n=> x';
+    const locators = new Map();
+    const text     = 'import { x } from module:a.b\n=> x';
 
-    expect(() => load(text, projectOf({ 'a.b': '\n nope' }), texts))
+    expect(() => load(text, projectOf({ 'a.b': '\n nope' }), locators))
       .toThrow(FlanRuntimeError);
-    expect([...texts]).toStrictEqual([['(a.b)', '\n nope']]);
+    expect(textsOf(locators)).toStrictEqual([['(a.b)', '\n nope']]);
   });
 
   test('gives the host the texts by name, of what is to run, once it is loaded', () => {
-    const texts   = new Map();
-    const project = projectOf({
+    const locators = new Map();
+    const project  = projectOf({
       'a':   'export module b',
       'a.b': 'export const x = 1'
     });
 
-    load('export module a; import { x } from project:a.b; x', project, texts);
-    expect([...texts]).toStrictEqual([['project:a.b', 'export const x = 1']]);
+    load('export module a; import { x } from project:a.b; x', project, locators);
+    expect(textsOf(locators)).toStrictEqual([['project:a.b', 'export const x = 1']]);
   });
 
   test('shows the path of a module with escapes, in an error of its AST', () => {
@@ -234,11 +245,11 @@ describe('a module which is an AST', () => {
     const a = astOf('#core.flan.ast.VarRef@1 { name: @nope, span: '
       + '{ path: "z", start: 3, length: 4 } }',
     ', exports: [@x], span: { path: "y", start: 1, length: 9 }');
-    const texts = new Map();
+    const locators = new Map();
 
-    expect(() => load(TEXT, projectOf({ a }), texts))
+    expect(() => load(TEXT, projectOf({ a }), locators))
       .toThrow('(a)@3+4: Unbound variable: `nope`.');
-    expect(texts.size).toBe(0);
+    expect(locators.size).toBe(0);
   });
 
   test.each`
