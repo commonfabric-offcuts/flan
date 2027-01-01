@@ -9,8 +9,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use flan_ast::NotInProject;
 use flan_ast::core_ast::AstError;
+use flan_ast::{NotInProject, namespace_text_of};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
@@ -1141,7 +1141,7 @@ pub(crate) fn advance_vat_make(
                                 .remove(&b.name)
                                 .or(imp_span);
                             let reference =
-                                format!("{}.{}", reference_text_of(ns), name_text_of_atom(&b.key));
+                                format!("{}.{}", namespace_text_of(ns), name_text_of_atom(&b.key));
                             let mut re = problem_err(Problem::ImportNoNamespaceName {
                                 reference: FlanStringAtom::from(reference),
                                 name: b.key.clone(),

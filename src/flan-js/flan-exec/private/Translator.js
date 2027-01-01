@@ -2611,7 +2611,7 @@ export class Translator {
       (namespace === null)
         ? FlanRuntimeError.importNoName(key, source)
         : FlanRuntimeError.importNoNamespaceName(
-          `${VarRef.referenceTextOf(namespace)}.`
+          `${VarRef.namespaceTextOf(namespace)}.`
             + IdentifierUtil.nameTextOf(key),
           key, source),
       span));

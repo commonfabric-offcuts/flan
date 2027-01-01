@@ -55,15 +55,29 @@ The two forms:
     character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
     after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
     the value.``
-  * A name which the message shows as Flan source, as a program writes it: a
-    method's or a getter's name (`` `."get length"()` ``) as an identifier where
-    it is one, and otherwise as a string literal; and a variable's (an
-    argument's, a class's member's, a namespace's, a named block's), as a
-    reference to it is written (`` `#ident("a b")` ``), the name where it is an
-    identifier which is not a [reserved word](./grammar.md#reserved-words), and
-    otherwise the `#ident(...)` form (as `` `#ident("import")` ``); what `this`
-    or `class` refers to is shown as the word. Such a string literal's content
-    is as the next form shows a string.
+  * A name which the message shows as Flan source. An identifier is shown as it
+    is. Any other name has one of two forms, by what it could be taken for:
+    * As a string literal, where only a name can be meant. That is so of a
+      method's or a getter's name (`` `."get length"()` ``); of a name which is
+      imported from a source (``it has no `"x y"`.``); and of a namespace's, by
+      itself (``Cannot use namespace `"a b"` as a value``) or with the name of one
+      of its bindings, each part so (``Cannot assign to import
+      `"a b"."x y"`.``, ``Cannot import `"a b"."x y"`: ...``). A namespace's name
+      is also shown so where it is a [reserved
+      word](./grammar.md#reserved-words).
+    * In the `#ident(...)` form, where it is a variable in the text of a program,
+      and a string literal could be taken for a string there. It is shown as a
+      reference to the variable is written (`` `#ident("a b")` ``). That is so of
+      any variable: an argument, a class's member, an import by itself, or a
+      named block; of a name which is declared, whatever it is the name of
+      (``Cannot declare `#ident("a b")` twice.``); and of what a message says to
+      write in a program (``name one of its bindings,
+      `#ident("a b").<name>`.``). A reserved word has this form too (as
+      `` `#ident("import")` ``), and what `this` or `class` refers to is shown as
+      the word.
+
+    The content of the string literal, in either, is as the next form shows a
+    string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
@@ -1141,8 +1155,8 @@ before reading any input:
   binding's name, as the import writes it before any renaming.
 * ``Cannot import `<reference>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
-  bind, _reference_ as a program writes it,
-  <code><i>namespace</i>.<i>name</i></code>. Located at the first such
+  bind, _reference_ being <code><i>namespace</i>.<i>name</i></code> (see
+  [quoting in messages](#quoting-in-messages)). Located at the first such
   reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
   [guard](./guards.md#names-in-a-guard) whose name refers to a mutable

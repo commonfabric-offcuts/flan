@@ -196,11 +196,9 @@ export class FlanAstErrors {
    * @returns {FlanAstError} The error.
    */
   static namespaceAsValue(path, name) {
-    const shown = VarRef.referenceTextOf(name);
-
     return FlanAstErrors.#error(path,
-      `Cannot use namespace \`${shown}\` as a value; name one of its `
-        + `bindings, \`${shown}.<name>\`.`);
+      `Cannot use namespace \`${VarRef.namespaceTextOf(name)}\` as a value; `
+        + `name one of its bindings, \`${VarRef.referenceTextOf(name)}.<name>\`.`);
   }
 
   /**

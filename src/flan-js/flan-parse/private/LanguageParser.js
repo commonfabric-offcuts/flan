@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricObject,
   FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
-import { FlanSyntaxError } from '@this/error';
+import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
@@ -1986,8 +1986,7 @@ export class LanguageParser extends LanguageValueParser {
           !== LanguageParser.#NAMESPACE_DECLARATION)) {
       return VarRef.of(name, this.#spanOf(position));
     } else if (isShorthand || !this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(
-        VarRef.referenceTextOf(name), token.location);
+      throw LanguageParser.#namespaceAsValue(name, token);
     }
 
     this._prot_next();
@@ -2019,6 +2018,28 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return VarRef.of(name, this.#spanOf(position));
+  }
+
+  /**
+   * Gets the text of a name which a reference like `<namespace>.<key>` has made
+   * (see {@link #namespaceRefOf}), as an error which can only mean a name
+   * shows it: each part as it is, if a program can write it so there, and
+   * otherwise as a string literal (`"a b".key`). Called only for an error.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  #namespaceRefTextOf(name) {
+    for (const [namespace, { bindings }] of this.#namespaces) {
+      const binding = bindings.find((b) => b.name === name);
+
+      if (binding !== undefined) {
+        return `${VarRef.namespaceTextOf(namespace)}.`
+          + IdentifierUtil.nameTextOf(binding.key);
+      }
+    }
+
+    throw FlanInternalError.unexpectedState('name of no namespace');
   }
 
   /**
@@ -2554,7 +2575,9 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseImplicitLetRest(name, first, closer);
     }
 
-    const text = LanguageParser.#assignedTextOf(name, isNsRef);
+    const text = isNsRef
+      ? this.#namespaceRefTextOf(name)
+      : VarRef.referenceTextOf(name);
 
     if (!waits) {
       LanguageParser.#checkAssignable(text, kind, first, null);
@@ -5682,8 +5705,7 @@ export class LanguageParser extends LanguageValueParser {
         && (this.#declarationOf(name)
           === LanguageParser.#NAMESPACE_DECLARATION)
         && !this._prot_peek().isPunctuation('.')) {
-      throw FlanSyntaxError.namespaceAsValue(
-        VarRef.referenceTextOf(name), token.location);
+      throw LanguageParser.#namespaceAsValue(name, token);
     }
 
     return VarRef.of(name, this.#spanOf(token.position));
@@ -8238,16 +8260,15 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets an assignment's target as its errors write it: a namespace
-   * reference (`ns.key`) as it is, and any other name as a reference to it is
-   * written. Called only when such an error is being made.
+   * Makes the error of a namespace's name used as a value.
    *
-   * @param {string} name The target's name.
-   * @param {boolean} isNsRef Whether it is a namespace reference.
-   * @returns {string} The text.
+   * @param {string} name The name.
+   * @param {Token} token The token it starts with.
+   * @returns {FlanSyntaxError} The error.
    */
-  static #assignedTextOf(name, isNsRef) {
-    return isNsRef ? name : VarRef.referenceTextOf(name);
+  static #namespaceAsValue(name, token) {
+    return FlanSyntaxError.namespaceAsValue(VarRef.namespaceTextOf(name),
+      VarRef.referenceTextOf(name), token.location);
   }
 
   /**

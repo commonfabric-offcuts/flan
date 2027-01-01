@@ -165,6 +165,17 @@ export fn shownMember(name :: String) :: String => (
   isIdentifier(name) ? name : `"${contentOf(name)}"`)
 
 ---
+Shows a namespace's name where only a name can be meant: as it is, if a program
+can write it so, and otherwise as a string.
+
+* args:
+  * name: The name.
+* returns: The text to show.
+---
+export fn shownNamespace(name :: String) :: String => (
+  isReserved(name) ? `"${name}"` : shownMember(name))
+
+---
 Lists some things as a sentence does: `a` for one, `a and b` for two, and `a, b,
 and c` for more.
 

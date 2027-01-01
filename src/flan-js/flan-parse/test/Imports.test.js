@@ -300,6 +300,10 @@ describe('namespace imports', () => {
     ${'import ns from core:base\n=> #ident("ns")'}   | ${'2:4: Cannot use namespace `ns` as a value'}
     ${'import ns from core:base\nns = 1'}             | ${'2:1: Cannot use namespace `ns` as a value'}
     ${'import ns from core:base\nns.a = 1'}           | ${'2:1: Cannot assign to import `ns.a`.'}
+    ${'import ns from core:base\nns."x y" = 1'}       | ${'2:1: Cannot assign to import `ns."x y"`.'}
+    ${'import #ident("a b") from core:base\n#ident("a b").x = 1'} | ${'2:1: Cannot assign to import `"a b".x`.'}
+    ${'import #ident("if") from core:base\n#ident("if").if = 1'} | ${'2:1: Cannot assign to import `"if".if`.'}
+    ${'import #ident("\\u{d800}") from core:base\n#ident("\\u{d800}").x = 1'} | ${'2:1: Cannot assign to import `"\\u{d800}".x`.'}
     ${'import ns from core:base\nconst ns = 1\n=> 1'} | ${'2:7: Cannot declare `ns` twice.'}
     ${'import { ns } from cap:\nimport ns from core:base\n=> 1'} | ${'2:8: Cannot declare `ns` twice.'}
     ${'import if from core:base\n=> 1'}               | ${'1:8: Cannot declare `if`: it is a reserved word.'}

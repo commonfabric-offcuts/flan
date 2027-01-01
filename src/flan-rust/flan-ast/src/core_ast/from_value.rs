@@ -23,7 +23,9 @@ use crate::core_ast::{
     NodeKind, NodeSpec, Want, normalize_span,
 };
 use crate::stand_ins::class_text_of;
-use crate::{CLASS_NAME, NotInProject, Project, StandIns, THIS_NAME, reference_text_of};
+use crate::{
+    CLASS_NAME, NotInProject, Project, StandIns, THIS_NAME, namespace_text_of, reference_text_of,
+};
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
 const MAX_SAFE_SPAN_INT: u64 = 9_007_199_254_740_991;
@@ -4647,11 +4649,12 @@ impl<'s> Reader<'s> {
             && let Some(used) = free.iter().find(|n| namespaces.contains(n))
         {
             self.push_static("body");
-            let shown = reference_text_of(used);
+            let shown = namespace_text_of(used);
+            let reference = reference_text_of(used);
             let err = AstError::at_path(
                 self.cur_path(),
                 format!(
-                    "Cannot use namespace `{shown}` as a value; name one of its bindings, `{shown}.<name>`."
+                    "Cannot use namespace `{shown}` as a value; name one of its bindings, `{reference}.<name>`."
                 ),
             );
             self.pop_steps(1);
