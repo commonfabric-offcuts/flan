@@ -260,7 +260,8 @@ EACCES
 
 #
 # `readOnly()` gives one which can't write, and does all else as before. A write
-# is `EROFS`, whatever is there.
+# is `EROFS`, whatever is there. A path which no file can have has the same code
+# as for any other file system.
 #
 
 $ bash tree.txt readOnly && cd readOnly && flan ../readOnly.flan \
@@ -283,6 +284,34 @@ $ flan --eval 'fileSystem.readOnly().openWrite("x.txt")'
 --
 stderr:
 (program):1:1-40: Cannot open file: EROFS.
+--
+exit 1
+
+$ flan --eval 'fileSystem.readOnly().openWrite("a\u{0}b")'
+--
+stderr:
+(program):1:1-42: Cannot open file: EINVAL.
+--
+exit 1
+
+$ flan --eval 'fileSystem.readOnly().openWrite("a\u{0}b\u{d83d}", append: true)'
+--
+stderr:
+(program):1:1-64: Cannot open file: EILSEQ.
+--
+exit 1
+
+$ flan --eval 'fileSystem.subDirectory(".").readOnly().openWrite("a\u{0}b")'
+--
+stderr:
+(program):1:1-60: Cannot open file: EINVAL.
+--
+exit 1
+
+$ flan --eval 'fileSystem.readOnly().subDirectory(".").openWrite("a\u{0}b")'
+--
+stderr:
+(program):1:1-60: Cannot open file: EINVAL.
 --
 exit 1
 

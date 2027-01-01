@@ -244,7 +244,8 @@ pub trait FileOpener: Send + Sync {
 
 /// A [`FileOpener`] which opens files only to read, by means of another. To open
 /// one to write is always a failure with the code `EROFS`, whatever the path is, so
-/// that the failure tells nothing of what is there.
+/// that the failure tells nothing of what is there. (A [`FileSystemHandle`] checks
+/// for a path which no file can have before it calls its opener.)
 struct ReadOnlyOpener(Arc<dyn FileOpener>);
 
 impl FileOpener for ReadOnlyOpener {
@@ -1735,6 +1736,17 @@ impl fmt::Debug for FileSystemHandle {
     }
 }
 
+/// Gets the error code for a path which no file can have: `EILSEQ` for one with an
+/// unpaired surrogate, and `EINVAL` for any other with a NUL in it. It is `None` for
+/// any other path.
+fn code_of_bad_path(path: &FlanString) -> Option<&'static str> {
+    match path.to_utf8() {
+        None => Some("EILSEQ"),
+        Some(text) if text.contains('\0') => Some("EINVAL"),
+        Some(_) => None,
+    }
+}
+
 /// Makes the error of a path of which the host can't tell what is there.
 fn stat_failure(error: FileOpenError) -> RuntimeError {
     problem_err(Problem::FileStatFailed {
@@ -1828,16 +1840,16 @@ impl FileSystemHandle {
         self.vat_id
     }
 
-    /// Checks that `path` contains no unpaired surrogates (valid UTF-8),
-    /// returning `FileOpenFailed { why: Some("EILSEQ") }` otherwise before any
-    /// host call.
+    /// Checks that `path` is one which a file can have, before any host call.
+    /// Otherwise, the failure is `FileOpenFailed`, whose reason is `EILSEQ` for a
+    /// path with an unpaired surrogate, and `EINVAL` for any other with a NUL in it.
     pub fn check_path(path: &FlanString) -> Result<(), RuntimeError> {
-        if path.to_utf8().is_none() {
-            return Err(problem_err(Problem::FileOpenFailed {
-                why: Some(FlanStringAtom::from("EILSEQ")),
-            }));
+        match code_of_bad_path(path) {
+            Some(code) => Err(problem_err(Problem::FileOpenFailed {
+                why: Some(FlanStringAtom::from(code)),
+            })),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// Opens `path` for reading, allocating a new [`InputStreamHandle`] with
@@ -1892,20 +1904,20 @@ impl FileSystemHandle {
     }
 
     /// Finds out what is at `path`, or that there is nothing (`None`), opening
-    /// nothing. The failure is `FileStatFailed`, whose reason is `EILSEQ` for a
-    /// path with an unpaired surrogate, which the host is not asked about.
+    /// nothing. The failure is `FileStatFailed`. The host is not asked about a path
+    /// which no file can have (see [`Self::check_path_to_stat`]).
     pub fn kind_of(&self, path: &FlanString) -> Result<Option<FileKind>, RuntimeError> {
         Self::check_path_to_stat(path)?;
         self.opener.kind_of(path).map_err(stat_failure)
     }
 
-    /// Checks that `path` has no unpaired surrogate, as [`Self::check_path`] does, for
-    /// a method whose failure is `FileStatFailed`.
+    /// Checks that `path` is one which a file can have, as [`Self::check_path`] does,
+    /// for a method whose failure is `FileStatFailed`.
     pub fn check_path_to_stat(path: &FlanString) -> Result<(), RuntimeError> {
-        if path.to_utf8().is_none() {
-            return Err(stat_failure(FileOpenError::new(Some("EILSEQ".to_string()))));
+        match code_of_bad_path(path) {
+            Some(code) => Err(stat_failure(FileOpenError::new(Some(code.to_string())))),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// Returns a watermark of currently tracked opened files (for REPL rollback).
