@@ -307,9 +307,9 @@ const STRINGS = Object.freeze([
 ]);
 
 /**
- * Makes the shapes of the Common Fabric `labs` project's hashing bench
- * (`base/data-model/bench/hashing.bench.ts`): its medium object and large
- * tree.
+ * Makes the shapes of the Common Fabric `labs` project's hashing bench: its
+ * medium object and large tree. Adapted from `labs`
+ * `base/data-model/bench/hashing.bench.ts` (0BSD).
  *
  * @returns {{ medium: object, tree: object }} The plain data.
  */

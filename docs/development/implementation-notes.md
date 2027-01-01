@@ -1039,7 +1039,9 @@ project, for its program not to be able to tell:
   others is a directory that isn't a module.
 
 For the path of a module, it would give its own, `!/`, and the path of the
-module within it, as Java does for a `.jar`.
+module within it, as a URL of Java's for [what is in a
+`.jar`](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/net/JarURLConnection.html)
+does.
 
 A module is **reached** by an import, by being on the way to one which is
 imported by its public name, or by an `export module` in one which is reached.
@@ -1834,15 +1836,16 @@ A value printed with incremental writes off (`incrementalWrites: false`, or
 terminal) is made whole, with its trailing newline, and then written in a
 single write. An implementation must not split that write into several, not
 even to save memory: holding the whole text, and joining its pieces into one
-string, is the accepted price of the write being one unit. Whether the
-operating system then delivers it in one piece (POSIX promises that only for
-a pipe write of up to `PIPE_BUF` bytes) is outside the contract; the
-implementation's part is to make one write. (The one exception is forced
-by the engine: in JS, a text exactly as long as a string can be has no room
-for the newline, which then follows in a second write.) A value that cannot
-be written in the format writes nothing. With incremental writes on, the text is
-written in pieces as it is made, and a failure partway leaves what was
-written before it.
+string, is the accepted price of the write being one unit. What the operating
+system makes of it is outside the contract: POSIX keeps a [write to a
+pipe](https://pubs.opengroup.org/onlinepubs/9799919799/functions/write.html) of
+up to `PIPE_BUF` bytes from being mixed with what others write there, but a
+reader may still get it in several pieces. The implementation's part is to make
+one write. (The one exception is forced by the engine: in JS, a text exactly as
+long as a string can be has no room for the newline, which then follows in a
+second write.) A value that cannot be written in the format writes nothing. With
+incremental writes on, the text is written in pieces as it is made, and a
+failure partway leaves what was written before it.
 
 ## Names a desugaring makes
 

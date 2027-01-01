@@ -171,7 +171,8 @@ $ flan
 ## Named blocks and `break`
 
 A **`block`** is an expression which evaluates a block that may end early,
-with a value or with none; a **named `break`** ends it:
+with a value or with none; a **named `break`** ends it. Both follow E's `escape`
+expression (see the [references](./README.md#references)).
 
 <pre>
 block <i>name</i> { ... }
@@ -287,10 +288,10 @@ and `void` there is an ordinary expression, as after a named `break`'s name
 (see [named blocks](#named-blocks-and-break)). What ends the `break` ends it
 with
 `void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
-where a line break ends a statement, a line break. So, as in JS, a `break`
-followed by a line break breaks with `void`, and the next line is a statement of
-its own. A `=>` directly after `break` is a syntax error.
-A `while` and these words are [keyword forms](#keyword-forms).
+where a line break ends a statement, a line break. So a `break` followed by a
+line break breaks with `void`, and the next line is a statement of its own. A
+`=>` directly after `break` is a syntax error. A `while` and these words are
+[keyword forms](#keyword-forms).
 
 A `while` is made of an outer [`block`](#named-blocks-and-break), which `break`
 ends; a [loop](./ast/LoopAst.md) in that, which repeats forever; and an inner

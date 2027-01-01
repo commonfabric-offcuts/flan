@@ -179,7 +179,7 @@ export class VatMaker {
     } finally {
       // One is still open only if it couldn't be read, and then that is the
       // failure there is to report.
-      files.closeAll();
+      void files.closeAll();
     }
   }
 

@@ -331,7 +331,7 @@ $ flan
 * **A block's value is its `=>` statement,** last in the block. The
   statements before it are not the value: `{ 1 }` produces `void`.
 * **A `return` or a `break` has its value on the same line as the
-  word:** a line break right after the word means no value, as in JS.
+  word:** a line break right after the word means no value.
 
 ```console
 $ flan

@@ -286,7 +286,8 @@ $ fvi --no-read --write-format=compact \
 #
 # Powers hard to round, very near a point halfway between two floats, from
 # CORE-MATH's worst cases for `pow` (`src/binary64/pow/pow.wc` in
-# <https://gitlab.inria.fr/core-math/core-math>).
+# <https://gitlab.inria.fr/core-math/core-math>, at commit
+# `2ce8a3cef5a8403648c8651010e3e2d6927fc8e9`; MIT).
 #
 
 $ fvi --no-read --write-format=compact \

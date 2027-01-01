@@ -1908,12 +1908,9 @@ mod tests {
         // ended, from what the second has.
         let third = crossed(&passed, second, ids[2], &mut vats);
         assert_eq!(third.stack_vat, first);
-        crate::vat_crossing::end_vat_tree(
-            &mut vats,
-            &mut heap,
-            first,
-            VatEnding::new(Problem::EndedByController {}, Vec::new()),
-        );
+        let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
+        let failures = crate::vat_crossing::end_vat_tree(&mut vats, &mut heap, first, ending);
+        assert!(failures.is_empty());
         let again = crossed(&around, second, ids[3], &mut vats);
         assert_eq!(again.stack_vat, second);
         assert_eq!(again.cause.as_ref().expect("it has one").stack_vat, first);

@@ -437,7 +437,7 @@ fn call_errors_location_of(
                 _ => None,
             }
         };
-        let parse_span_int = |key: &str| -> Result<Option<usize>, EvalError> {
+        let parse_span_int = |key: &str| -> Result<Option<u64>, EvalError> {
             let Some(val) = lookup_field(key) else {
                 return Ok(None);
             };
@@ -467,11 +467,7 @@ fn call_errors_location_of(
                     format!("`{key}` too large: more than {MAX_SAFE_SPAN_INT}."),
                 ));
             }
-            let v = u64::try_from(bi)
-                .ok()
-                .and_then(|u| usize::try_from(u).ok())
-                .unwrap_or(usize::MAX);
-            Ok(Some(v))
+            Ok(Some(u64::try_from(bi).expect("it's checked just above")))
         };
 
         let start = parse_span_int("start")?;
@@ -506,7 +502,10 @@ fn call_errors_location_of(
         }
         (Some(_), None) => where_str,
         (Some(text), Some(s)) => {
-            let (sl, sc) = position_in_string(text, s);
+            // What is past the end of the text is at its end.
+            let position_of =
+                |index: u64| position_in_string(text, usize::try_from(index).unwrap_or(usize::MAX));
+            let (sl, sc) = position_of(s);
             let at = format!("{sl}:{sc}");
             let head = match &where_str {
                 None => at,
@@ -515,7 +514,7 @@ fn call_errors_location_of(
             if len <= 1 {
                 Some(head)
             } else {
-                let (el, ec) = position_in_string(text, s.saturating_add(len - 1));
+                let (el, ec) = position_of(s + len - 1);
                 if el == sl {
                     Some(format!("{head}-{ec}"))
                 } else {

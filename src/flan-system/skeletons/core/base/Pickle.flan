@@ -25,10 +25,11 @@ for example, an error is a live object, and the problem it carries, its data
 component, is a pickle. That is the intended use, not a rule: a pickle takes any
 tag and any payload, and a program may use one however it likes.
 
-The word means something else in Python, whose `pickle` module makes a pickle
-of an object as the bytes it serializes to. A Flan pickle is a value, not an
-encoding of one; its [FVAL1](../../../../../docs/formats/fval1/README.md)
-text is what Python would call the pickle.
+The word means something else in Python, whose [`pickle`
+module](https://docs.python.org/3/library/pickle.html) makes a pickle of an
+object as the bytes it serializes to. A Flan pickle is a value, not an encoding
+of one. What does the part of Python's is its
+[FVAL1](../../../../../docs/formats/fval1/README.md) text.
 
 A pickle corresponds to `FabricInstance` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, as that

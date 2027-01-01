@@ -10,3 +10,9 @@ guardAt({ path: "p", start: -1 })
 guardAt({ path: 1, start: 3, length: "2" })
 guardAt({ start: 9007199254740992 })
 guardAt(1)
+
+// The greatest count which a span may have.
+messageOf(#core.problem.NotAccepted@1 {
+  className: @Int,
+  span: { path: "p", start: 9007199254740991, length: 9007199254740991 }
+})

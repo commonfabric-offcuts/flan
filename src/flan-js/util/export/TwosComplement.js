@@ -12,14 +12,14 @@ import { Hex } from '#x/Hex';
  *
  * Based on `labs` `base/bytes/src/bigint-uint8-direct.ts`,
  * `bigint-uint8-hex-string.ts`, and `bigint-shared-impl.ts` (the Common
- * Fabric `labs` project): a value of up to 8 bytes goes through `number`s
- * or a 64-bit `DataView` field, a mid-sized one through a loop over 64-bit
- * pieces, and a large one through hex digits, which the host's `Uint8Array`
- * hex methods convert fast where there are some (see {@link Hex}); a
- * negative value's bytes are the complement of those of `~value`, which is
- * non-negative. Each private method's doc comment names what it is based
- * on. Reading a large negative value as the signed reinterpretation of its
- * unsigned one (`BigInt.asIntN()`) is this class's own.
+ * Fabric `labs` project, 0BSD): a value of up to 8 bytes goes through
+ * `number`s or a 64-bit `DataView` field, a mid-sized one through a loop over
+ * 64-bit pieces, and a large one through hex digits, which the host's
+ * `Uint8Array` hex methods convert fast where there are some (see
+ * {@link Hex}); a negative value's bytes are the complement of those of
+ * `~value`, which is non-negative. Each private method's doc comment names
+ * what it is based on. Reading a large negative value as the signed
+ * reinterpretation of its unsigned one (`BigInt.asIntN()`) is this class's own.
  */
 export class TwosComplement {
   //
@@ -297,7 +297,7 @@ export class TwosComplement {
    * Converts 1 to 8 bytes to a `bigint`, through `number`s: up to 4 bytes
    * sign-extended from the top of a 32-bit integer, and the rest unsigned.
    * Copied from `labs` `base/bytes/src/bigint-uint8-direct.ts`,
-   * `bigintFromMtcDirect()`, with its types removed.
+   * `bigintFromMtcDirect()` (0BSD), with its types removed.
    *
    * @param {Uint8Array} bytes The bytes, 1 to 8.
    * @returns {bigint} The integer.

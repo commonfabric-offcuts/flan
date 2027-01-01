@@ -86,8 +86,8 @@ export class FloatFma {
 
     const ul = FloatFma.#productError(a, b, uh);
 
-    // `(th, tl) = ExactAdd(c, uh)`, Knuth's two-sum, as CORE-MATH's `two_sum`
-    // computes it (see `FloatPow`).
+    // `(th, tl) = ExactAdd(c, uh)`, Knuth's two-sum, as CORE-MATH's `two_sum()`
+    // in `pow.h` computes it (MIT; see `FloatPow`).
     const th = c + uh;
     const cp = th - uh;
     const up = th - cp;

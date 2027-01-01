@@ -31,7 +31,7 @@ of the time a context does. `Sha256.create()` makes an incremental hasher.
   from its [example
   values](https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values)),
   for `"abc"` and the 448-bit message; and DI Management's [test vectors for
-  SHA-1, SHA-2 and SHA-3](https://www.di-mgt.com.au/sha_testvectors.html),
+  SHA-1, SHA-2 and SHA-3](https://di-mgt.com.au/sha_testvectors.html),
   which list those two along with the empty message, the 896-bit message,
   and a million `a`s.
 * [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) (Paul Miller, MIT

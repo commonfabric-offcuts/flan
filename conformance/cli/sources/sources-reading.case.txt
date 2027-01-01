@@ -158,3 +158,10 @@ stderr:
 fvi: missing.txt: Cannot open file: ENOENT.
 --
 exit 1
+
+$ ln -s loop.txt loop.txt && fvi --read-from=loop.txt
+--
+stderr:
+fvi: loop.txt: Cannot open file: ELOOP.
+--
+exit 1

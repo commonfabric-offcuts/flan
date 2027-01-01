@@ -1401,11 +1401,7 @@ impl<'a> Parser<'a> {
     fn span_of(&self, start: usize, end: usize) -> Span {
         let s = self.byte_to_cp(start);
         let e = self.byte_to_cp(end);
-        Span {
-            path: None,
-            start: Some(s),
-            length: Some(e.saturating_sub(s)),
-        }
+        Span::of_text(s, e.saturating_sub(s))
     }
 
     #[inline]
@@ -1421,7 +1417,7 @@ impl<'a> Parser<'a> {
     /// Returns the location where a span begins.
     #[cold]
     fn loc_of_span(&self, span: &Span) -> SyntaxLocation {
-        let start = span.start.unwrap_or(0);
+        let start = span.start_index().unwrap_or(0);
         self.loc(match &self.cp_offsets {
             None => start,
             Some(tbl) => tbl.partition_point(|&cp| cp < start),
@@ -3580,7 +3576,7 @@ mod tests {
             assert_eq!(span.start, Some(9), "call start for {src}");
             assert_eq!(
                 span.length,
-                Some(expected_call_len),
+                Some(expected_call_len as u64),
                 "call length for {src}"
             );
         }

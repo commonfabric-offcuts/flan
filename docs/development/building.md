@@ -560,13 +560,13 @@ rustup default stable
 rustup target add wasm32-wasip2
 ```
 
-Rust 1.99 or later. Rust supports only its current stable release, which is
-1.100 as of November 2026; the project also takes the release before it,
+Rust 1.100 or later. Rust supports only its current stable release, which is
+1.101 as of January 2027; the project also takes the release before it,
 since a `stable` toolchain stays at the release it was installed at until
 `rustup update` is run. That is what sets the oldest supported version:
 nothing the crates use needs it (the 2024 edition arrived in 1.85, and the
 newest release any dependency asks for is 1.88). The checks have been run
-on 1.99.1.
+on 1.100.1.
 
 ### WASM tooling
 
@@ -575,10 +575,11 @@ on 1.99.1.
   support period and has a new release every few weeks; 1.262 (October
   2026) is the oldest the checks have been run on.
 * `wasmtime`: runs the `wasip2` build of the `fvi` CLI, in
-  `scripts/dev-conformance --wasm`. Version 50 or later. Wasmtime supports
-  its two newest releases and its long-term-support releases (36 and 48, as
-  of November 2026); 50, the current release, is the oldest the checks have
-  been run on.
+  `scripts/dev-conformance --wasm`. Version 51 or later. Wasmtime has a release
+  each month, and [supports
+  it](https://docs.wasmtime.dev/stability-release.html) for two months, or for
+  24 if its number is a multiple of 12. As of January 2027, that is 51, 52, 36,
+  and 48; 51 is the oldest the checks have been run on.
 
 The component is built with `wit-bindgen` for the plain `wasm32-wasip2`
 target, so it needs no tool beyond these and the target.
@@ -712,7 +713,8 @@ calls for a local run before the merge:
   binary, `scripts/dev-conformance --sea`.
 * Anything that could behave differently in the JS build and the standalone
   binary: the suite against the JS build, `scripts/dev-conformance --js`.
-* The importers of the `labs` fixtures, or the fixtures:
+* The importers of the fixtures of the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project, or the fixtures:
   `scripts/dev-sync-labs-fixtures --recorded`.
 * Anything in the Rust tree that could behave differently in its WASM builds:
   `scripts/dev-build --rust`, since CI on a pull request builds only the native
@@ -1254,11 +1256,12 @@ which `@this/sha256` falls back on for SHA-256 where the host has no
 implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
 source rather than be written here. A further cryptographic primitive takes
-the same shape, which is that of `base/content-hash` in the Common Fabric
-[`labs`](https://github.com/commonfabric/labs) project: a module that picks
-the best implementation available as it loads (the host's, such as
-`node:crypto` under Node) and otherwise falls back on the matching Noble
-package (`@noble/hashes`, `@noble/ed25519`, and so on). The project otherwise
+the same shape: a module that picks an implementation as it loads, the host's if
+it has one (such as `node:crypto` under Node), and otherwise that of the matching
+Noble package (`@noble/hashes`, `@noble/ed25519`, and so on). Picking one at load
+time is the technique of `base/content-hash` in the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project, which also has a WASM
+implementation to pick, between those two. The project otherwise
 keeps to the ECMAScript built-ins, and to data of its own for what those would
 take from the host's version of Unicode (see "Runtime neutrality" in the
 [JavaScript guidelines](./coding-guidelines/javascript.md#runtime-neutrality)).
@@ -1505,6 +1508,15 @@ disables the timeout; positive values must round to at least `1` ms and fit in a
 32-bit signed millisecond timer, i.e., `0.0005` to `2147483.647` seconds).
 `--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
 JS build), and `--rust`, `--rust-gc-stress`, and `--sea` as the run needs.
+
+By the WASM build, the whole suite takes well under twice as long as by the
+native `fvi`: about 35 seconds on a machine with 18 cores. To run so fast, the
+script has `wasmtime` compile the `fvi.wasm` ahead, to `fvi.cwasm` beside it,
+which takes a second. (`wasmtime` would otherwise compile it for each command,
+since it keeps what it compiles in the home directory, and each case has one of
+its own.) A program under `wasmtime` has only the files and the environment
+variables which it is given: here, the files of the case's directory, and the
+environment of the command line.
 
 The runner is `src/tester/conformance/run-cli.js`; it runs each case's
 command line through a real shell under the harness contract that
@@ -2060,9 +2072,11 @@ case, nanoseconds per hash on each side (the median over the rounds, and
 its spread), the ratio of flan's median to `labs`', and a verdict as
 for `--baseline`; then the SHA-256 backends of each side on 32 bytes, 1
 KiB, and 1 MiB, in nanoseconds per digest: `node-crypto-hasher` (a
-`node:crypto` hash context made, fed, and digested, which is `labs`'
-`denoImplementation.sha256()`) on both, so that Deno's `node:crypto` and Node's can be set
-side by side, and each side's others.
+`node:crypto` hash context made, fed, and digested) on both, so that Deno's
+`node:crypto` and Node's can be set side by side, and each side's others.
+`labs-one-shot` is what `labs` itself uses under Deno,
+`denoImplementation.sha256()`: WASM for an input of up to 192 bytes, and
+`node:crypto` for a longer one. The WASM is ready before anything is timed.
 
 To read it: `labs` keeps a cache of string encodings (8 MiB), and flan
 caches nothing, so a long string hashed again costs `labs` almost nothing;

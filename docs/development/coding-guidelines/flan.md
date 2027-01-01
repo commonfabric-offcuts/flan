@@ -169,8 +169,9 @@ manual.
   anchor as any other heading on the page, including an entry's. The docs lint
   reports one which does.
 * The sections of a type's page are these, in this order:
-  * "Overview and semantics": what a value of the type is, and the part of the
-    `labs` data model it corresponds to.
+  * "Overview and semantics": what a value of the type is, and which part of
+    the data model of the Common Fabric
+    [`labs`](https://github.com/commonfabric/labs) project it corresponds to.
   * "FVAL1 syntax": how a value of the type is written in FVAL1, as productions
     in the [notation](../../formats/fval1/README.md#notation) of FVAL1's page
     and the rules that go with them. That page collects every type's productions

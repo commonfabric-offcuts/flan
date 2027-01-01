@@ -100,7 +100,9 @@ A float is a token: no whitespace is allowed inside it.
   `1e_-5` is not a float with a `_` before its sign: it is `1e_`, an invalid
   number (``Invalid number: `1e_`.``), and then `-5`. The rules above apply to
   the float with its `_`s taken out, so `0_1.5` has an unnecessary leading
-  zero. This is looser than Python, which only allows `_` between digits.
+  zero. This is looser than Python, whose
+  [floats](https://docs.python.org/3/reference/lexical_analysis.html#floating-point-literals)
+  may have only a single `_` between two digits.
 
 Examples:
 

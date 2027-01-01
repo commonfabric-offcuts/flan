@@ -288,7 +288,9 @@ describe('the hand scanner', () => {
     '@0123', '@1234', '@1a', '@a', '@1.2', '@1@2', '@-1', '@1 ', '@_1', '@1_'
   ];
 
-  // A deterministic generator (`mulberry32`, as `src/tester/bench/` uses).
+  // A deterministic generator: Tommy Ettinger's `mulberry32` (CC0), with
+  // bryc's JavaScript arithmetic (public domain, or MIT), as in the benchmark
+  // documents (see `src/tester/README.md`).
   const randomFrom = (seed) => {
     let state = seed >>> 0;
     return () => {

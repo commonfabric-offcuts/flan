@@ -898,6 +898,7 @@ impl<'a> Vm<'a> {
     }
 
     /// Ends a vat, and gives the failures to close files, in order.
+    #[must_use = "a failure which no call raises is to be passed on"]
     fn end_vat(&mut self, vat_id: VatId, ending: VatEnding) -> Vec<RuntimeError> {
         end_vat_tree(self.vats, self.heap, vat_id, ending)
     }
@@ -4138,7 +4139,9 @@ impl<'a> Vm<'a> {
         let result = self.keeping([load.clone(), args[0].clone()], |vm| {
             vm.call(load, None, args, BTreeMap::new(), call_site, callback)
         });
-        files.close_all();
+        // One is still open only if it couldn't be read, and then that is the failure there is
+        // to report.
+        let _ = files.close_all();
         let Some(failure) = result? else {
             return Ok(());
         };

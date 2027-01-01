@@ -9,7 +9,7 @@
  * against the strict rule.
  *
  * The base64url decoder is based on `labs` `base/bytes/src/base64url.ts` (the
- * Common Fabric `labs` project), `fromBase64url()` and
+ * Common Fabric `labs` project, 0BSD), `fromBase64url()` and
  * `hasNonzeroTrailingBits()`: the host's decoder, then a check of the final
  * digit's spare bits. Where `labs` finds whitespace by a scan of the text and
  * throws, and accepts padding, this finds both by the decoded length and

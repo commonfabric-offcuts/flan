@@ -578,11 +578,11 @@ $ flan
   and the Unicode Character Database's other properties ([UAX
   #44](https://www.unicode.org/reports/tr44/));
   [`string-width`](https://github.com/sindresorhus/string-width) (MIT, version
-  8), which the rules for a cluster are based on; ECMA-48 (ISO/IEC 6429) for the
-  forms of control sequences and control strings; and, for the other escape
+  8.3.0), which the rules for a cluster are based on; ECMA-48 (ISO/IEC 6429) for
+  the forms of control sequences and control strings; and, for the other escape
   sequences and for where a control string or other escape sequence ends, Paul
-  Williams' description of the DEC terminal parser
-  ([vt100.net](https://vt100.net/emu/dec_ansi_parser)), xterm's
+  Flo Williams's [parser for DEC's ANSI-compatible video
+  terminals](https://vt100.net/emu/dec_ansi_parser) (CC BY 4.0), xterm's
   [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
   source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's source
   also for `SUB`'s column.

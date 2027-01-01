@@ -97,3 +97,9 @@ same form (by `ast_from_value`, in `flan-parse`).
   `src/flan-js/std-builtins/`, `src/flan-js/std-print/`,
   `src/flan-js/std-core/private/TemplateRenderer.js` (`TemplateRenderer`), and
   `src/flan-system/core/tty.flan`.
+* ECMA-262's [`Math.round()`](https://tc39.es/ecma262/#sec-math.round) and
+  [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate):
+  how a `float` is rounded, and the special cases of `**`.
+* [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html): JSON.
+* [`ryu-js`](https://crates.io/crates/ryu-js) (Apache-2.0 OR BSL-1.0): the text
+  of a `float` in JSON.

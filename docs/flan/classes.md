@@ -263,9 +263,10 @@ has no name, and is not a method: only `new`, and a subclass's `super(...)`, can
 run it. It calls the superclass's construction, <code>super(<i>args</i>)</code>,
 exactly once on every path (see [subclasses](#subclasses)). If its text has no
 such call, it calls `super()`, with no arguments, after the initializers and
-before its body. (Java's constructors do the same, as best we know.) For a class
-with no `extends`, whose superclass is `Object`, `super()` does nothing, so its
-constructor has no need to call it.
+before its body. (Java's constructors call it too, but [before the
+initializers](https://docs.oracle.com/javase/specs/jls/se21/html/jls-12.html#jls-12.5).)
+For a class with no `extends`, whose superclass is `Object`, `super()` does
+nothing, so its constructor has no need to call it.
 
 A class with no `constructor` has one which takes any arguments, and passes them
 all to `super(...)` after the initializers. For a class with no `extends`, that
@@ -275,7 +276,8 @@ error.
 An argument of the constructor named like an instance variable **is** that
 instance variable: the value passed for it is the variable's value, and nothing
 else in the constructor assigns it. `constructor(x, y) {}` makes a `Point` of
-its arguments. (CoffeeScript's class constructors have a similar form,
+its arguments. ([CoffeeScript's class
+constructors](https://coffeescript.org/#classes) have a similar form,
 `constructor: (@x, @y) ->`, which assigns an argument straight to an instance
 variable.) The rules for such an argument:
 
@@ -718,9 +720,12 @@ name. Until the static constructor returns, the class is not
 called. If an initializer or a static block fails, that ends the evaluation of
 the run, as any statement's error does, and the class is never ready.
 
-The `static { ... }` syntax is that of JavaScript (ECMAScript 2022). The order,
-with all of the static initializers before the one static block, is that of C#'s
-static constructors, and of Flan's own construction of objects.
+The `static { ... }` syntax is that of
+[JavaScript](https://tc39.es/ecma262/2026/#sec-class-definitions) (ECMAScript
+2022). The order, with all of the static initializers before the one static
+block, is that of C#'s [static
+constructors](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/static-constructors),
+and of Flan's own construction of objects.
 
 ### Static methods
 
@@ -818,7 +823,7 @@ inside it, which is how an inner class reaches an outer class's state
 or where the name is declared anew, `Point.x` is the ordinary getter call it
 always is. Since a getter the class defines is the one reached wherever there is
 one, the two readings agree wherever both could apply. Java is the precedent
-here, as best we know: its [access
+here: its [access
 rule](https://docs.oracle.com/javase/specs/jls/se21/html/jls-6.html#jls-6.6.1)
 (_The Java Language Specification_, section 6.6.1) lets code anywhere within the
 body of the top-level class around a `private` member's declaration reach it, so
@@ -1044,16 +1049,17 @@ during construction, as the object is not yet ready. A [mutable instance
 variable](#mutable-instance-variables) may be given such a value afterward, by a
 method of the object which a static method calls once `new` returns.
 
-This follows JavaScript's `class ... extends` and `super`, as best we know,
-with two differences. In JavaScript, a call or a property access may follow
-`extends` without parentheses. And in JavaScript, the object comes from the
-topmost class's constructor, so a subclass's constructor does nothing with `this`
-before `super()`, and its field initializers run after `super()` returns.
-In Flan, `new` makes the whole object first, so a subclass's initializers,
-and its constructor's statements before `super(...)`, may assign its
-instance variables before the superclass's construction runs; and a
-constructor may use `this` anywhere, but not the object until it is
-[ready](#readiness).
+This follows JavaScript's [`class ... extends` and
+`super`](https://tc39.es/ecma262/2026/#sec-class-definitions), with two
+differences. In JavaScript, a call or a property access may follow `extends`
+without parentheses. And in JavaScript, `super()` is what gives a subclass's
+constructor its object, which is usually one that the topmost class's
+constructor began with. So the constructor does nothing with `this` before then,
+and its field initializers run as the last part of `super()`. In Flan, `new`
+makes the whole object first, so a subclass's initializers, and its
+constructor's statements before `super(...)`, may assign its instance variables
+before the superclass's construction runs; and a constructor may use `this`
+anywhere, but not the object until it is [ready](#readiness).
 
 **The static side.** A subclass's metaclass is under its superclass's (see
 [the class as an object](#the-class-as-an-object)), and the subclass has

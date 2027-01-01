@@ -5,14 +5,12 @@
  * as they are; a `Uint8Array` as a `FabricBytes` and a `HashData` as a
  * `FabricHash`, both from `base/data-model/src/fabric-primitives/`; a
  * `bigint` as it is), hashes them with `ValueHasher.computeHash()` (from
- * `base/data-model/src/value-hash/ValueHasher.ts`), and times the SHA-256
- * backends of `base/content-hash/src/` (`denoImplementation.sha256()`,
- * which is a `node:crypto` hash context of Deno's made, fed, and digested in
- * one call, as `node-crypto-hasher`; the incremental hasher of
+ * `base/data-model/src/value-hash/ValueHasher.ts`), and times Deno's own
+ * `node:crypto` hasher and the SHA-256 backends of `base/content-hash/src/`
+ * (`denoImplementation.sha256()`; the incremental hasher of
  * `denoImplementation.createHasher()`, fed once; `sha256Wasm()`; and
- * `sha256Noble()`). Prints the result of
- * `HashCompareSide`'s `digests()` or `times()` to stdout, as JSON. It writes
- * nothing. `compare-labs.js` runs
+ * `sha256Noble()`). Prints the result of `HashCompareSide`'s `digests()` or
+ * `times()` to stdout, as JSON. It writes nothing. `compare-labs.js` runs
  * this, with Deno's working directory and configuration those of `labs`'
  * `base/data-model` member, so that the imports of the `labs` modules resolve
  * through that member's import map; it is not meant to be run by hand.
@@ -20,6 +18,8 @@
  * Usage: `deno run ... compare-labs-deno.js <labs-dir> (digests | times)
  * [--time=<ms>] [--only=<text>]`.
  */
+
+import { createHash } from 'node:crypto';
 
 import { HashCompareCase } from './HashCompareCase.js';
 import { HashCompareSide } from './HashCompareSide.js';
@@ -55,8 +55,9 @@ const { ValueHasher } =
   await importLabs('base/data-model/src/value-hash/ValueHasher.ts');
 const { FabricBytes, FabricHash } =
   await importLabs('base/data-model/src/fabric-primitives/index.ts');
-// `labs` exports the `node:crypto` hasher as one object, which is `null`
-// without `node:crypto`; Deno has it.
+// What `labs` uses under Deno: WASM for an input of up to 192 bytes, and
+// `node:crypto` for a longer one. It is `null` without `node:crypto`; Deno has
+// it.
 const { denoImplementation } =
   await importLabs('base/content-hash/src/sha256-deno.ts');
 const { sha256Noble } =
@@ -65,6 +66,16 @@ const { initWasm, sha256Wasm } =
   await importLabs('base/content-hash/src/sha256-wasm.ts');
 
 await initWasm();
+
+// `denoImplementation` hashes a short input with `node:crypto` until its WASM
+// is ready. It asks for that at the first short input, and learns that it is
+// ready only when the event loop runs, which it does not do while we time
+// things. So we hash a short input now, and let the event loop run, to time
+// `labs` as it is in a process which has run for a moment.
+denoImplementation.sha256(new Uint8Array(1));
+await new Promise((resolve) => {
+  setTimeout(resolve, 0);
+});
 
 /**
  * Makes a `labs` value from plain data. An array's holes stay holes.
@@ -94,8 +105,9 @@ const side = new HashCompareSide({
   backends: [
     {
       name:   'node-crypto-hasher',
-      digest: (b) => denoImplementation.sha256(b)
+      digest: (b) => createHash('sha256').update(b).digest()
     },
+    { name: 'labs-one-shot', digest: (b) => denoImplementation.sha256(b) },
     {
       name:   'labs-hasher',
       digest: (b) => {

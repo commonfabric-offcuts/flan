@@ -819,8 +819,8 @@ export class FabricBlob extends BaseFabricValue {
    * `WebAssembly.Memory`'s) makes this throw.
    *
    * Based on `labs` `base/bytes/src/buffers.ts` (the Common Fabric `labs`
-   * project), whose `toOwnedUint8Array()` takes over a ceded buffer under the
-   * same conditions.
+   * project, 0BSD), whose `toOwnedUint8Array()` takes over a ceded buffer under
+   * the same conditions.
    *
    * @param {Uint8Array} buffer The buffer, handed over.
    * @returns {FabricBlob} The instance.

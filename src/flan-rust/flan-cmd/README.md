@@ -57,3 +57,6 @@ not a terminal, `SIGINT` is not caught, so that `Ctrl-C` ends the session.
   policy.
 * `src/flan-js/cli-node/`: Node host I/O, terminal query, and interactive
   session driver (`NodeIo.js`, `TerminalQuery.js`, `NodeRepl.js`).
+* ECMA-262's
+  [`String.prototype.trim()`](https://tc39.es/ecma262/#sec-string.prototype.trim):
+  what is trimmed from a session's entry.
