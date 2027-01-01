@@ -442,7 +442,7 @@ export class FlanModules {
   static #exportedDefinitionsOf(program) {
     return TopLevelBlocks.definitionsOf(/** @type {*} */ (program.body))
       .filter((node) => (node.kind !== 'varDef')
-        && program.exports.includes(/** @type {string} */ (node.name)));
+        && program.exports.includes(/** @type {string} */ (node.id)));
   }
 
   /**
@@ -618,12 +618,12 @@ export class FlanModules {
         if ((path === '') && (from === CoreSources.SCHEME)
             && !((scheme === from) && (key === name))
             && FlanModules.#hasIn(library, from, key)) {
-          imports.push({ name: binding.name, scheme: from, path: key,
+          imports.push({ name: binding.id, scheme: from, path: key,
             key: null });
         } else if (!isOwn && (path !== '')
             && FlanModules.#hasIn(library, from, path)
             && (builtIn?.getElseNull(key) ?? null) === null) {
-          imports.push({ name: binding.name, scheme: from, path, key });
+          imports.push({ name: binding.id, scheme: from, path, key });
         } else {
           keep.push(binding);
         }

@@ -13,21 +13,21 @@ import { Environment } from '#p/Environment';
 /**
  * Makes `Arg`s of plain records of their fields.
  *
- * @param {*} records The records, each `{ name, kind, key? }`.
+ * @param {*} records The records, each `{ id, kind, key? }`.
  * @returns {Array<Arg>} The argument declarations.
  */
 const argsOf = (records) => records.map(
-  (/** @type {*} */ r) => Arg.of(r.name, r.kind,
+  (/** @type {*} */ r) => Arg.of(r.id, r.kind,
     (r.key === undefined) ? {} : { key: r.key }));
 
 /**
  * Gets plain records of the fields of `Arg`s, for comparing.
  *
  * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
- * @returns {Array<*>} The records, each `{ name, kind, key? }`.
+ * @returns {Array<*>} The records, each `{ id, kind, key? }`.
  */
 const shapeOf = (argDecls) => argDecls.map((a) => ({
-  name: a.name, kind: a.argKind, ...((a.key === null) ? {} : { key: a.key })
+  id: a.id, kind: a.argKind, ...((a.key === null) ? {} : { key: a.key })
 }));
 
 /** The vat this file's code is prepared in and evaluated in. */
@@ -104,13 +104,13 @@ const messageOf = (fn, errorClass) => {
 
 describe('Function', () => {
   describe('constructor', () => {
-    test('makes a node with a name, argument declarations, and an expression', () => {
+    test('makes a node with an id, argument declarations, and an expression', () => {
       const expr     = VarRef.of('x');
       const argDecls = [Arg.of('x', 'required')];
       const node     = Function.of('f', argDecls, expr);
 
       expect(node.kind).toBe('function');
-      expect(node.name).toBe('f');
+      expect(node.id).toBe('f');
       expect(node.args).toEqual(argDecls);
       expect(node.expr).toBe(expr);
       expect(node.span).toBeNull();
@@ -126,24 +126,39 @@ describe('Function', () => {
       expect(FlanAst.isExpression(node)).toBe(true);
     });
 
-    test('has a `name` field only for a named function', () => {
+    test('has an `id` field only for a function bound to one', () => {
       const node    = Function.of('g', [], Literal.of(new FabricInt(1n)));
       const payload = /** @type {*} */ (node.payload);
 
+      expect([...payload.keys()]).toEqual(['args', 'expr', 'id']);
+    });
+
+    test('has a `name` and no `id` for a method, which binds neither', () => {
+      const node    = Function.methodOf('m', [], Literal.of(new FabricInt(1n)));
+      const payload = /** @type {*} */ (node.payload);
+
       expect([...payload.keys()]).toEqual(['args', 'expr', 'name']);
+      expect([node.id, node.name, node.ownId, node.shownName])
+        .toEqual([null, 'm', null, 'm']);
+      expect(FlanAst.withoutSpans(node)).toStrictEqual(node);
+    });
+
+    test('throws for both an id and a name', () => {
+      expect(() => new Function('f', [], Literal.of(new FabricInt(1n)), null,
+        null, false, false, null, null, 'm')).toThrow(FlanArgError);
     });
 
     test.each([
       ['not an array', 'x'],
-      ['a duplicate name', [
-        { name: 'a', kind: 'required' }, { name: 'a', kind: 'required' }]],
+      ['a duplicate id', [
+        { id: 'a', kind: 'required' }, { id: 'a', kind: 'required' }]],
       ['a rest argument not last', [
-        { name: 'a', kind: 'rest' }, { name: 'b', kind: 'required' }]],
+        { id: 'a', kind: 'rest' }, { id: 'b', kind: 'required' }]],
       ['a required argument after an optional one', [
-        { name: 'a', kind: 'opt' }, { name: 'b', kind: 'required' }]],
+        { id: 'a', kind: 'opt' }, { id: 'b', kind: 'required' }]],
       ['an optional argument after a rest one', [
-        { name: 'a', kind: 'rest' }, { name: 'b', kind: 'opt' }]],
-      ['an unknown kind', [{ name: 'a', kind: 'maybe' }]]
+        { id: 'a', kind: 'rest' }, { id: 'b', kind: 'opt' }]],
+      ['an unknown kind', [{ id: 'a', kind: 'maybe' }]]
     ])('throws for argument declarations that are %s', (label_unused, argDecls) => {
       expect(() => Function.of(null,
         Array.isArray(argDecls)
@@ -154,8 +169,8 @@ describe('Function', () => {
 
     test('takes required, then optional, then rest arguments', () => {
       const argDecls = /** @type {*} */ ([
-        { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
-        { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }]);
+        { id: 'a', kind: 'required' }, { id: 'b', kind: 'opt' },
+        { id: 'c', kind: 'opt' }, { id: 'd', kind: 'rest' }]);
       const node     = Function.of(null, argsOf(argDecls), VarRef.of('a'));
       const array    = /** @type {*} */ (node.payload).getElseNull('args');
       const kinds    = [0, 1, 2, 3].map((i) =>
@@ -171,7 +186,7 @@ describe('Function', () => {
 
       expect(bare).toBeInstanceOf(Function);
       expect(bare.span).toBeNull();
-      expect(bare.name).toBe('f');
+      expect(bare.id).toBe('f');
     });
   });
 
@@ -195,10 +210,10 @@ describe('Function', () => {
         FlanParser.parseExpression('fn (a, b, ...c) { return [a, b, c] }'));
 
       expect(node.kind).toBe('function');
-      expect(node.name).toBeNull();
+      expect(node.id).toBeNull();
       expect(shapeOf(node.args)).toEqual([
-        { name: 'a', kind: 'required' }, { name: 'b', kind: 'required' },
-        { name: 'c', kind: 'rest' }
+        { id: 'a', kind: 'required' }, { id: 'b', kind: 'required' },
+        { id: 'c', kind: 'rest' }
       ]);
       expect(node.expr.kind).toBe('block');
     });
@@ -208,8 +223,8 @@ describe('Function', () => {
         FlanParser.parseExpression('fn (a, ?b, ? c, ...d) => [a, ?b, ?c, d]'));
 
       expect(shapeOf(node.args)).toEqual([
-        { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
-        { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }
+        { id: 'a', kind: 'required' }, { id: 'b', kind: 'opt' },
+        { id: 'c', kind: 'opt' }, { id: 'd', kind: 'rest' }
       ]);
     });
 

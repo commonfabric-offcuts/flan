@@ -62,7 +62,7 @@ describe('parsing `new`', () => {
     expect(node).toBeInstanceOf(Call);
     expect(node.name).toBe(Call.NEW_METHOD);
     expect(node.name).toBe('op new');
-    expect(node.target.name).toBe('C');
+    expect(node.target.id).toBe('C');
     expect(node.args.length).toBe(2);
   });
 
@@ -81,7 +81,7 @@ describe('parsing `new`', () => {
     const after = /** @type {*} */ (FlanParser.parseExpression('new C(1).x'));
 
     expect(paren.name).toBe('op new');
-    expect(paren.target.name).toBe('c');
+    expect(paren.target.id).toBe('c');
     expect(after.name).toBe('get x');
     expect(after.target.name).toBe('op new');
   });

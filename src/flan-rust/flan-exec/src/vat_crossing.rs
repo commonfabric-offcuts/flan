@@ -716,13 +716,15 @@ pub(crate) fn cross_args(
 
 /// Iteratively ends `root` (with `ending` if not already ended) and all of its
 /// descendant vats (with `EndedByController`), finishing exit breakers, closing
-/// opened files, and releasing crossing tables and init states.
+/// opened files, and releasing crossing tables and init states. Gives the failures to close
+/// files, in the order they were closed. None keeps anything else from being closed or ended.
 pub(crate) fn end_vat_tree(
     vats: &mut VatTable,
     heap: &mut SessionHeap,
     root: VatId,
     ending: VatEnding,
-) {
+) -> Vec<RuntimeError> {
+    let mut failures = Vec::new();
     let mut stack: Vec<(VatId, Option<VatEnding>)> = vec![(root, Some(ending))];
     while let Some((vid, custom_ending)) = stack.pop() {
         if let Some(exit_bid) = vats.get(vid).map(|v| v.exit_breaker_id) {
@@ -730,27 +732,31 @@ pub(crate) fn end_vat_tree(
         }
         let reason = custom_ending
             .unwrap_or_else(|| VatEnding::new(Problem::EndedByController {}, Vec::new()));
-        let children = vats.end_vat_single(vid, reason);
+        let children = vats.end_vat_single(vid, reason, &mut failures);
+        if vid != root
+            && let Some(vat) = vats.get_mut(vid)
+        {
+            // What there is to tell is for the supervisor of the vat which all of these are beneath.
+            vat.supervision = None;
+        }
         for child in children.into_iter().rev() {
             stack.push((child, None));
         }
     }
+    failures
 }
 
-/// Ends all unreaped children of `parent` (without ending `parent` itself),
-/// used when a batch host run finishes or an interactive session exits.
-pub(crate) fn end_all_children_of(vats: &mut VatTable, heap: &mut SessionHeap, parent: VatId) {
-    let children = vats
-        .get(parent)
-        .map(|v| v.children_ids())
-        .unwrap_or_default();
-    for child in children {
-        end_vat_tree(
-            vats,
-            heap,
-            child,
-            VatEnding::new(Problem::EndedByController {}, Vec::new()),
-        );
+/// Does for the root vat what the ending of any other does, without ending it, when a batch
+/// host run finishes or an interactive session exits: closes the files which it opened, in
+/// order, and then ends each of its children which isn't reaped. The failures are for the host.
+pub(crate) fn release_root(vats: &mut VatTable, heap: &mut SessionHeap) {
+    vats.end_messages();
+    let failures = vats.root().close_opened_files();
+    vats.report(failures);
+    for child in vats.root().children_ids() {
+        let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
+        let failures = end_vat_tree(vats, heap, child, ending);
+        vats.report(failures);
     }
 }
 
@@ -942,6 +948,18 @@ pub(crate) fn check_grant(grant: Option<&RuntimeValue>) -> Result<(), EvalError>
 }
 
 /// Makes the error of a keyword argument which isn't of its class.
+/// Gets the supervisor which a vat is to be made with, if there is one.
+pub(crate) fn supervisor_of(
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<Option<&RuntimeValue>, EvalError> {
+    match keywords.get(&FlanStringAtom::from("supervisor")) {
+        Some(value) if !value.is_object() => {
+            Err(keyword_wrong_class("supervisor", "Object", value))
+        }
+        value => Ok(value),
+    }
+}
+
 fn keyword_wrong_class(key: &str, expected: &str, value: &RuntimeValue) -> EvalError {
     EvalError::Runtime(problem_err(Problem::OptionWrongClass {
         subject: FlanStringAtom::from("keyword"),
@@ -1057,6 +1075,7 @@ pub(crate) fn begin_vat_make(
     let exit_breaker = heap.alloc_exit_breaker(1, child_id);
     let created_id = vats.create_child(exit_breaker.id, is_system);
     debug_assert_eq!(created_id, child_id);
+    vats.get_mut(child_id).expect("just made").maker = Some(caller_vat);
 
     let mut prelude_vals: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
     for &cls in BuiltinClass::PRELUDE {
@@ -1141,13 +1160,13 @@ pub(crate) fn advance_vat_make(
                 )? {
                     VatImportStep::EvalModule(pending) => return Ok(Some(pending)),
                     VatImportStep::Resolved(Some(val)) => {
-                        state.resolved_imports.insert(b.name.clone(), val);
+                        state.resolved_imports.insert(b.id.clone(), val);
                         state.next_binding_idx += 1;
                     }
                     VatImportStep::Resolved(None) => {
                         if let Some(ref ns) = imp.namespace {
                             let ref_span = first_use_spans(&given.vat_prog.program)
-                                .remove(&b.name)
+                                .remove(&b.id)
                                 .or(imp_span);
                             let reference =
                                 format!("{}.{}", variable_text_of(ns), name_text_of_atom(&b.key));

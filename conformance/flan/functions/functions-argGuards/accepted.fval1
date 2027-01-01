@@ -4,11 +4,11 @@ fval1: #core.flan.ast.Program@1 {
       args: [
         #core.flan.ast.Arg@1 {
           kind: @required,
-          name: @x,
-          guard: #core.flan.ast.VarRef@1 { name: @Int }
+          id: @x,
+          guard: #core.flan.ast.VarRef@1 { id: @Int }
         }
       ],
-      expr: #core.flan.ast.VarRef@1 { name: @x }
+      expr: #core.flan.ast.VarRef@1 { id: @x }
     },
     message: #core.flan.ast.Message@1 {
       name: @"op ()",

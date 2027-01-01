@@ -1,0 +1,31 @@
+const log = loggerOf("log")
+
+say("its program exits")
+const a = vatOf(EXITS, supervisor: log)
+say(told(a.init()))
+
+say("an error past a limit")
+const b = vatOf("=> fn () => 2 ** 1000000000", supervisor: log)
+say(told(b.init()))
+
+say("the engine runs out of stack")
+const c = vatOf("fn g(n) => 1 + g(n)\n=> fn () => g(0)", supervisor: log)
+say(told(c.init()))
+
+say("its initialization fails")
+const d = vatOf("fn main() { throw #my.Mistake@1 {} }", supervisor: log)
+say(told(fn () => d.init()))
+
+say("an error which ends only the call")
+const e = vatOf("=> fn () { throw #my.Mistake@1 {} }", supervisor: log)
+say(told(e.init()))
+
+say("its controller ends it")
+e.end()
+
+say("its maker ends, and so it does")
+const m = vatOf(
+  "vats.make(code, supervisor: log).init(); intrinsics.exit.break(1)",
+  grant: { :log, :vats, code: flanCode.parse("=> 1") }
+)
+say(told(fn () => m.init()))

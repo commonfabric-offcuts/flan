@@ -13,7 +13,7 @@ use flan_fval1::{ByteChunkSource, StreamOrigin};
 use flan_util::{FlanString, FlanStringAtom};
 use num_bigint::BigInt;
 
-use crate::io_failure::{IoTarget, errno_code_of, io_failed};
+use crate::io_failure::{CloseError, IoTarget, errno_code_of, io_failed};
 use crate::problem_err;
 use crate::runtime_value::{OutputStreamHandle, StreamWriteError, StreamWriter};
 use crate::session::EvalError;
@@ -103,8 +103,11 @@ pub trait ByteSource: Send {
     /// EOF arrives). Returns `Ok(0)` at EOF.
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, StreamReadError>;
 
-    /// Closes the underlying descriptor/resource if owned. Idempotent.
-    fn close(&mut self) {}
+    /// Closes the underlying descriptor/resource if owned. Idempotent: whether or not it
+    /// fails, a later call does nothing.
+    fn close(&mut self) -> Result<(), CloseError> {
+        Ok(())
+    }
 }
 
 /// Empty byte source immediately returning EOF (used for default test sessions).
@@ -292,11 +295,16 @@ impl InputStreamState {
         self.is_terminal
     }
 
-    pub(crate) fn close(&mut self) {
-        if !self.closed {
-            self.closed = true;
-            self.source.close();
+    /// Closes the stream, which `name` is the name of. It's closed then even if the host
+    /// fails.
+    pub(crate) fn close(&mut self, name: &FlanStringAtom) -> Result<(), RuntimeError> {
+        if self.closed {
+            return Ok(());
         }
+        self.closed = true;
+        self.source
+            .close()
+            .map_err(|e| io_failed("close", e.code, Some(target_of(name, self.is_file))))
     }
 
     pub(crate) fn check_open(&self, path: &FlanStringAtom) -> Result<(), RuntimeError> {
@@ -590,12 +598,12 @@ impl InputStreamHandle {
             .is_terminal()
     }
 
-    /// Closes this stream (idempotent).
-    pub fn close(&self) {
+    /// Closes this stream (idempotent). It's closed then even if the host fails.
+    pub fn close(&self) -> Result<(), RuntimeError> {
         self.state
             .lock()
             .expect("input stream mutex not poisoned")
-            .close();
+            .close(&self.name)
     }
 
     /// Returns whether this stream has been closed.
@@ -821,14 +829,15 @@ impl RewindableState {
         self.revision = self.revision.wrapping_add(1);
     }
 
-    pub(crate) fn close(&mut self) {
-        if !self.closed {
-            self.clear_on_close(false);
-            self.wrapped
-                .lock()
-                .expect("input stream mutex not poisoned")
-                .close();
+    pub(crate) fn close(&mut self, name: &FlanStringAtom) -> Result<(), RuntimeError> {
+        if self.closed {
+            return Ok(());
         }
+        self.clear_on_close(false);
+        self.wrapped
+            .lock()
+            .expect("input stream mutex not poisoned")
+            .close(name)
     }
 
     pub(crate) fn abort_from_interrupt(&mut self) {
@@ -1365,12 +1374,13 @@ impl RewindableInputStreamHandle {
         Ok(st.origin())
     }
 
-    /// Closes this wrapper and its wrapped stream (idempotent).
-    pub fn close(&self) {
+    /// Closes this wrapper and its wrapped stream (idempotent). They're closed then even if
+    /// the host fails.
+    pub fn close(&self) -> Result<(), RuntimeError> {
         self.state
             .lock()
             .expect("rewindable mutex not poisoned")
-            .close();
+            .close(&self.name)
     }
 
     /// Marks this wrapper closed after an interrupted read without closing the
@@ -1646,12 +1656,25 @@ enum OpenedFile {
 }
 
 impl OpenedFile {
-    fn close(&self) {
+    fn close(&self) -> Result<(), RuntimeError> {
         match self {
             Self::Input(s) => s.close(),
             Self::Output(s) => s.close(),
         }
     }
+
+    /// Gets the number of the stream, each of which takes its vat's next one as it's opened.
+    fn id(&self) -> i64 {
+        match self {
+            Self::Input(s) => s.id(),
+            Self::Output(s) => s.id(),
+        }
+    }
+}
+
+/// Closes each of some files, and gives the failures, in order.
+fn close_in_order(files: Vec<OpenedFile>) -> Vec<RuntimeError> {
+    files.iter().filter_map(|f| f.close().err()).collect()
 }
 
 /// Handle to a Flan `FileSystem` grant (`fileSystem`), tracking opened streams
@@ -1863,22 +1886,31 @@ impl FileSystemHandle {
             .len()
     }
 
-    /// Closes and drops all files opened since `watermark`.
-    pub fn close_since(&self, watermark: usize) {
-        let to_close: Vec<OpenedFile> = {
-            let mut list = self.opened.lock().expect("opened files mutex not poisoned");
-            if watermark >= list.len() {
-                return;
-            }
-            list.drain(watermark..).collect()
-        };
-        for f in to_close {
-            f.close();
-        }
+    /// Closes and drops all files opened since `watermark`, and gives the failures, in
+    /// order. One which can't be closed doesn't keep the rest from being closed.
+    pub fn close_since(&self, watermark: usize) -> Vec<RuntimeError> {
+        close_in_order(self.take_since(watermark))
     }
 
-    /// Closes all tracked open files (called when a program ends).
-    pub fn close_all(&self) {
-        self.close_since(0);
+    /// Closes all tracked open files (called when a program ends), and gives the failures, in
+    /// order.
+    pub fn close_all(&self) -> Vec<RuntimeError> {
+        self.close_since(0)
+    }
+
+    /// Closes all the files opened through any of several file systems of one vat, in the
+    /// order they were opened, and gives the failures, in that order.
+    pub(crate) fn close_all_of<'a>(
+        file_systems: impl Iterator<Item = &'a Self>,
+    ) -> Vec<RuntimeError> {
+        let mut opened: Vec<OpenedFile> = file_systems.flat_map(|fs| fs.take_since(0)).collect();
+        opened.sort_by_key(OpenedFile::id);
+        close_in_order(opened)
+    }
+
+    fn take_since(&self, watermark: usize) -> Vec<OpenedFile> {
+        let mut list = self.opened.lock().expect("opened files mutex not poisoned");
+        let start = watermark.min(list.len());
+        list.drain(start..).collect()
     }
 }

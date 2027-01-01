@@ -114,7 +114,7 @@ export class ClassSkeletonChecker {
     // The parser gives a class with no `extends` a superclass with no span.
     const declared = ((superclass.kind === 'varRef')
         && (superclass.span !== null))
-      ? this.#guardTypes.typeElseNull(superclass.name)
+      ? this.#guardTypes.typeElseNull(superclass.id)
       : null;
 
     if (declared !== superclassName) {

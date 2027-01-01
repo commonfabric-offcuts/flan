@@ -21,11 +21,11 @@ out why it ended, and to reach the vats which it made.
 ## The controller's power over its tree
 
 Through [`.children`](#children), a controller reaches the whole tree of vats
-beneath it, much as a POSIX process manages its children, and it has full power
-over every one: it can end each one, not only watch it. That is no more than it
-could arrange without `.children`. It could grant the vat it makes a `vats` of
-its own making, one which hands it every vat made through it, and have exactly
-the same power. With `.children`, that power is easy to see, and to use.
+beneath it, and it has full power over every one: it can end each one, not only
+watch it. That is no more than it could arrange without `.children`. It could
+grant the vat it makes a `vats` of its own making, one which hands it every vat
+made through it, and have exactly the same power. With `.children`, that power
+is easy to see, and to use.
 
 ## Ending
 
@@ -43,9 +43,11 @@ ends; its controller can end it to release them. An ended vat keeps only what is
 needed to report on it (why it ended, and its children). A forwarder in another
 vat for one of its objects no longer keeps the object, since a call through it
 raises `VatEnded` anyway. An ended vat stays listed among its maker's children
-until its controller reaps it ([`.reap()`](#reap)), as a POSIX process reaps a
-child. Nothing reaps one by itself, so a long-lived controller making many
-short-lived vats keeps a growing list unless it reaps them.
+until its controller reaps it ([`.reap()`](#reap)), as a POSIX process does a
+child of its own by
+[`wait()`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/wait.html).
+Nothing reaps one by itself, so a long-lived controller making many short-lived
+vats keeps a growing list unless it reaps them.
 ---
 export final class Vat extends Object {
   ---
@@ -81,6 +83,13 @@ export final class Vat extends Object {
   call](../../../../../docs/flan/vats.md#errors), and it releases what it holds:
   the files which it opened are closed, and the vats which it made end too. On a
   vat which has ended, it does nothing, and `.endReason` stays what it was.
+
+  The files of a vat are closed in the order it opened them, and then those of
+  the vats which it made. If the host can't close one, the rest are still
+  closed, and all the vats ended. Then this raises the error of the first which
+  couldn't be, [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), and
+  the vat's supervisor is told of the rest, or if it has none, they are [reported
+  at the end](./OutputStream.flan#closes-which-fail).
 
   ```console
   $ flan

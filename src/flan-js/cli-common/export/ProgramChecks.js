@@ -34,7 +34,7 @@ export class ProgramChecks {
 
     return UnboundNames.allOf(program, (name) => names.has(name))
       .map((variable) => {
-        const { name } = variable;
+        const { id: name } = variable;
 
         return {
           message: 'Unbound variable: '

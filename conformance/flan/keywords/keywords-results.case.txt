@@ -114,7 +114,7 @@ $ flan --debug-ast --eval 'f(1, k: x, :y)'
       keywords: [
         @k,
         #core.flan.ast.VarRef@1 {
-          name: @x,
+          id: @x,
           span: {
             length: 1,
             start: 8
@@ -122,7 +122,7 @@ $ flan --debug-ast --eval 'f(1, k: x, :y)'
         },
         @y,
         #core.flan.ast.VarRef@1 {
-          name: @y,
+          id: @y,
           span: {
             length: 1,
             start: 12
@@ -136,7 +136,7 @@ $ flan --debug-ast --eval 'f(1, k: x, :y)'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @f,
+      id: @f,
       span: {
         length: 1,
         start: 0
@@ -201,7 +201,7 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
                               message: #core.flan.ast.Message@1 {
                                 args: [
                                   #core.flan.ast.VarRef@1 {
-                                    name: @"opt value",
+                                    id: @"opt value",
                                     span: {
                                       length: 2,
                                       start: 8
@@ -222,7 +222,7 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
                             },
                             test: #core.flan.ast.IsVoid@1 {
                               expr: #core.flan.ast.VarRef@1 {
-                                name: @"opt value",
+                                id: @"opt value",
                                 span: {
                                   length: 2,
                                   start: 8
@@ -249,13 +249,13 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
                           vars: [
                             #core.flan.ast.VarDef@1 {
                               expr: #core.flan.ast.VarRef@1 {
-                                name: @x,
+                                id: @x,
                                 span: {
                                   length: 1,
                                   start: 9
                                 }
                               },
-                              name: @"opt value",
+                              id: @"opt value",
                               opt: true,
                               span: {
                                 length: 2,
@@ -298,7 +298,7 @@ $ flan --debug-ast --eval 'f(1, k: ?x)'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @f,
+      id: @f,
       span: {
         length: 1,
         start: 0
@@ -320,17 +320,17 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
       #core.flan.ast.Function@1 {
         args: [
           #core.flan.ast.Arg@1 {
+            id: @a,
             kind: @required,
-            name: @a,
             span: {
               length: 1,
               start: 12
             }
           },
           #core.flan.ast.Arg@1 {
+            id: @b,
             key: @k,
             kind: @keyword,
-            name: @b,
             span: {
               length: 4,
               start: 22
@@ -338,9 +338,9 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
             unused: true
           },
           #core.flan.ast.Arg@1 {
+            id: @c,
             key: @c,
             kind: @optKeyword,
-            name: @c,
             span: {
               length: 3,
               start: 35
@@ -349,13 +349,13 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
           }
         ],
         expr: #core.flan.ast.VarRef@1 {
-          name: @a,
+          id: @a,
           span: {
             length: 1,
             start: 43
           }
         },
-        name: @f,
+        id: @f,
         span: {
           length: 37,
           start: 7

@@ -33,7 +33,7 @@ $ flan --debug-ast --eval 'f(1 /* c */, ...xs)'
                   message: #core.flan.ast.Message@1 {
                     args: [
                       #core.flan.ast.VarRef@1 {
-                        name: @xs,
+                        id: @xs,
                         span: {
                           length: 2,
                           start: 16
@@ -76,7 +76,7 @@ $ flan --debug-ast --eval 'f(1 /* c */, ...xs)'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @f,
+      id: @f,
       span: {
         length: 1,
         start: 0

@@ -14,7 +14,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
       message: #core.flan.ast.Message@1 {
         args: [
           #core.flan.ast.VarRef@1 {
-            name: @x,
+            id: @x,
             span: {
               length: 1,
               start: 16
@@ -50,7 +50,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
           },
           value: 1
         },
-        name: @x,
+        id: @x,
         span: {
           length: 11,
           start: 0
@@ -236,7 +236,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
       message: #core.flan.ast.Message@1 {
         args: [
           #core.flan.ast.VarRef@1 {
-            name: @x,
+            id: @x,
             span: {
               length: 1,
               start: 16
@@ -272,7 +272,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(std
           },
           value: 1
         },
-        name: @x,
+        id: @x,
         span: {
           length: 11,
           start: 0

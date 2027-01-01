@@ -128,12 +128,14 @@ Cannot write to `stdout`: EBADF.
 A write which finds that the reader of the standard output or the standard error
 has gone away (the host's `EPIPE`), as one of `flan`'s or `fvi`'s does when its
 output is piped to `head` and `head` has read all it needs, is not an error: the
-run ends at once with exit status `141`, as a Unix tool which `SIGPIPE` ends
-does. Nothing is written about it, to either stream, and no more of the program
-runs: no `catch` catches it, and no `finally` runs. What was written to the
-other stream before then is not lost. A write to the other stream may itself be
-what finds the reader gone, since what was held back is written out first. The
-text of that write is not lost either: with `stdout` gone,
+run ends at once with exit status `141`. That is the status which a shell [such
+as Bash](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html)
+gives for a tool which `SIGPIPE` ends, `128` and the signal's number. Nothing is
+written about it, to either stream, and no more of the program runs: no `catch`
+catches it, and no `finally` runs. What was written to the other stream before
+then is not lost. A write to the other stream may itself be what finds the
+reader gone, since what was held back is written out first. The text of that
+write is not lost either: with `stdout` gone,
 `stdout.printStr("x\n"); stderr.printStr("y\n")` still writes `y` to stderr. A
 stream which a file system opens has no such exception: if its reader goes away,
 that is a failure like any other.
@@ -168,6 +170,10 @@ vat which only happens to read or to print next:
   raises the `IoFailed` in place of giving its result, as above. If the call
   raises another error, the calling vat's next print or read raises the
   `IoFailed`, or else the end of the call which that vat is in, or of the program.
+* **A [supervisor's](../../../../../docs/flan/vats.md#supervisors) method.** What
+  is printed in it is written out as it ends, whether or not it raises an error.
+  No vat made the call, so if that fails, the `IoFailed` is an [unhandled
+  error](../../../../../docs/flan/vats.md#unhandled-errors).
 
 Here a vat has finished its call by the time that what it printed can't be
 written. So its own `catch` catches nothing, and the one around the call does:
@@ -188,6 +194,38 @@ caller had printed before may still be held back after it. Each call in which
 something is printed has a write of its own. So a program which prints a little
 in each of very many calls into vats takes longer than one which prints the same
 in one vat.
+
+## Closes which fail
+
+A host may be unable to close a file, and some tell of a failed write only then.
+If a call closes the file, the failure is an error of that call:
+[`.close()`](#close), the [`.end()`](./Vat.flan#end) of a vat which had the file
+open, or the [`vats.make()`](./Vats.flan#make) of a path which the file is at.
+
+Any other is told to the [supervisor](../../../../../docs/flan/vats.md#supervisors)
+of a vat, if one can be told, or else reported by `flan` or `fvi`. So are errors
+which a supervisor raises. Each has a line of its own on the standard error, in
+order, after the error which the run ended with, if it did. The exit status is
+then `1`, whatever the program gave. The failures which no call raises are:
+
+* Files which were still open when the program ended, and the file of `fvi`'s
+  `--write-to` or `--append-to`. No supervisor is told of these.
+* Files of a vat which ended by itself, or for an error, and so not by a call of
+  `.end()`, and those of the vats beneath it.
+* Files which `.end()` closed, after the first which it couldn't.
+
+Last, the tool closes the standard output, and then the standard error. If it
+can't close the standard output, it reports that in the same way. If it can't
+close the standard error, the exit status is `1`, and there is no message.
+(GNU's tools do the same, by the
+[`close_stdout()`](https://github.com/coreutils/gnulib/blob/master/lib/closeout.c)
+of Gnulib.) A stream which was never open, and to which nothing was written, is
+not a failure.
+
+In an [interactive
+session](../../../../../docs/tools/flan.md#interactive-session), what an entry
+leaves to be reported is reported after the entry, and the session goes on. What
+is found as the session ends gives it the status `1`.
 
 ## Closing a standard stream
 
@@ -241,6 +279,11 @@ export final class OutputStream extends Object {
   program as well: see [closing a standard stream](#closing-a-standard-stream).
   The evaluating context closes any which a file system opened and which is
   still open when the program ends.
+
+  If the host can't close it, that is the error
+  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), but the stream
+  counts as closed all the same. What was written to it before may then be lost,
+  since some hosts tell of a failed write only as the file is closed.
 
   ```console
   $ flan --eval 'stdout.close(); stdout.printStr("Hello!\n")'

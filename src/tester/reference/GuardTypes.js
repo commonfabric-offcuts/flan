@@ -36,11 +36,11 @@ export class GuardTypes {
    */
   constructor(text, program, definitions) {
     this.#text        = text;
-    this.#definitions = new Map(definitions.map((node) => [node.name, node]));
+    this.#definitions = new Map(definitions.map((node) => [node.id, node]));
 
     for (const { source, bindings } of program.imports) {
-      for (const { key, name } of bindings) {
-        this.#imports.set(name, { source, key });
+      for (const { key, id } of bindings) {
+        this.#imports.set(id, { source, key });
       }
     }
 
@@ -73,7 +73,7 @@ export class GuardTypes {
    */
   #isDescribed({ target, name, args }) {
     const callee = ((target?.kind === 'varRef') && (name === 'op ()'))
-      ? this.#imports.get(target.name)
+      ? this.#imports.get(target.id)
       : null;
 
     return (callee?.source === GuardTypes.#GUARDS_SOURCE)
@@ -92,7 +92,7 @@ export class GuardTypes {
    */
   #membersOfCall({ target, name, args }) {
     const callee = ((target?.kind === 'varRef') && (name === 'op ()'))
-      ? this.#imports.get(target.name)
+      ? this.#imports.get(target.id)
       : null;
 
     // A call with a spread in its arguments has no `args`.
@@ -139,7 +139,7 @@ export class GuardTypes {
   #membersOfExpr(node) {
     switch (node.kind) {
       case 'call':   return this.#membersOfCall(node);
-      case 'varRef': return this.#membersOfName(node.name);
+      case 'varRef': return this.#membersOfName(node.id);
       default:       return null;
     }
   }

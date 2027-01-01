@@ -51,7 +51,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'resultGuard'
- *   |'checkGuard'|'namedFunction'|'unnamedFunction'|'definition'|'import'
+ *   |'checkGuard'|'helper'|'method'|'unnamedFunction'|'definition'|'import'
  *   |'moduleExport'|'program'|'arg'|'classVar'}
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
@@ -59,9 +59,10 @@ import { VoidWrangler } from '#x/VoidWrangler';
  * `VarDef`; a `VarRef` (an argument's guard, or the one in an
  * `OptionalGuard`); a `VarRef`, an `OptionalGuard`, or a `VoidGuard` (a
  * function's result guard); a `VarRef` or an `OptionalGuard` (a
- * `GuardCheck`'s guard); a `Function` with a `name` (a
- * class's method or helper); a `Function` with no name (a class's
- * constructor); a named `Function` or a `Class` (a block's `funcs`); an
+ * `GuardCheck`'s guard); a `Function` with an `id` (a class's helper
+ * function); one with a `name` (a class's method); one with neither (a
+ * class's constructor); a `Function` or a `Class` with an `id` (a block's
+ * `funcs`); an
  * `Import` (a program's `imports`); a `ModuleExport` (a program's
  * `moduleExports`); a `Program` (the root of a program to run); an `Arg` (a
  * function's `args`, a `Try`'s `catchArg`); or a `ClassVar` (a class's
@@ -90,19 +91,19 @@ export class AstReader {
    */
   static #TYPES = new Map([
     ['Arg',          AstReader.#type('arg',
-      'name? kind key? guard? doc? unused?')],
+      'id? kind key? guard? doc? unused?')],
     ['Block',        AstReader.#type('block',
       'breakerName? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target message')],
     ['ClassVar',     AstReader.#type('classVar',
-      'name guard? opt? mutable? memberClass? unused? doc?')],
+      'id guard? opt? mutable? memberClass? unused? doc?')],
     ['Class',        AstReader.#type('class',
-      'name? doc? final? superclass instanceVars? instanceConstructor '
+      'id? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? finalMethodNames? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFinalMethodNames? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
-      'name? args resultGuard? expr doc? resultDoc? resultOpt? unused?')],
+      'id? name? args resultGuard? expr doc? resultDoc? resultOpt? unused?')],
     ['GuardCheck',   AstReader.#type('guardCheck', 'expr guard')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
@@ -123,9 +124,9 @@ export class AstReader {
     ['Try',          AstReader.#type('try',
       'body catchArg? handler? finally?')],
     ['VarDef',       AstReader.#type('varDef',
-      'name guard? expr mutable? opt? unused? doc?')],
-    ['VarRef',       AstReader.#type('varRef', 'name')],
-    ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
+      'id guard? expr mutable? opt? unused? doc?')],
+    ['VarRef',       AstReader.#type('varRef', 'id')],
+    ['VarSet',       AstReader.#type('varSet', 'id expr opt?')],
     ['VoidGuard',    AstReader.#type('voidGuard', '')],
     ['VoidWrangler', AstReader.#type('voidWrangler', 'operands')]
   ]);
@@ -227,8 +228,8 @@ export class AstReader {
     let   block  = body;
 
     if ((body instanceof Function)
-        && (body.args[0]?.name === Function.EMIT_NAME)) {
-      for (const { name } of body.args) {
+        && (body.args[0]?.id === Function.EMIT_NAME)) {
+      for (const { id: name } of body.args) {
         if (name !== null) {
           result.push(name);
         }
@@ -237,8 +238,8 @@ export class AstReader {
     }
 
     if (block instanceof Block) {
-      result.push(...block.vars.map((v) => v.name));
-      result.push(...block.funcs.map((f) => /** @type {string} */ (f.name)));
+      result.push(...block.vars.map((v) => v.id));
+      result.push(...block.funcs.map((f) => /** @type {string} */ (f.id)));
     }
 
     return result;
@@ -404,14 +405,14 @@ export class AstReader {
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
-   * @returns {Array<{ key: string, name: string }>} The bindings.
+   * @returns {Array<{ key: string, id: string }>} The bindings.
    */
   static #bindings(value, path) {
     const expected = 'a non-empty `array` of binding records';
     const elements = AstReader.#elements(value, path, expected);
-    /** @type {Array<{ key: string, name: string }>} */
+    /** @type {Array<{ key: string, id: string }>} */
     const result   = [];
-    const names    = new Set();
+    const ids      = new Set();
 
     if (elements.length === 0) {
       throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), expected,
@@ -424,31 +425,31 @@ export class AstReader {
 
       if (!(element instanceof FabricRecord)) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(here),
-          'a binding record `{ key, name }`', AstReader.#got(element));
+          'a binding record `{ key, id }`', AstReader.#got(element));
       }
 
       for (const field of element.keys()) {
-        if (!['key', 'name'].includes(field)) {
+        if (!['key', 'id'].includes(field)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(here, field)),
-            'no such field (a binding has `key` and `name`)',
+            'no such field (a binding has `key` and `id`)',
             AstReader.#got(/** @type {*} */ (element.getElseNull(field))));
         }
       }
 
-      const key  = AstReader.#symbol(
+      const key = AstReader.#symbol(
         AstReader.#required(element, 'key', here, 'binding'),
         AstReader.#step(here, 'key'));
-      const name = AstReader.#symbol(
-        AstReader.#required(element, 'name', here, 'binding'),
-        AstReader.#step(here, 'name'));
+      const id  = AstReader.#symbol(
+        AstReader.#required(element, 'id', here, 'binding'),
+        AstReader.#step(here, 'id'));
 
-      if (names.has(name)) {
-        throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here), name);
+      if (ids.has(id)) {
+        throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here), id);
       }
 
-      names.add(name);
-      result.push({ key, name });
+      ids.add(id);
+      result.push({ key, id });
     }
 
     return result;
@@ -517,7 +518,7 @@ export class AstReader {
 
   /**
    * Reads a `Function`'s `args`: `Arg`s, in the order of their kinds, no
-   * name or keyword twice (a placeholder, with no name, any number of
+   * id or keyword twice (a placeholder, with no id, any number of
    * times).
    *
    * @param {BaseFabricValue} value The field's value.
@@ -528,7 +529,7 @@ export class AstReader {
     /** @type {Array<Arg>} */
     const result   = AstReader.#nodes(value, path, 'arg',
       'an `array` of `Arg`s', false);
-    const names    = new Set();
+    const ids      = new Set();
     const keys     = new Set();
     /** @type {?ArgKind} */
     let   prevKind = null;
@@ -549,13 +550,13 @@ export class AstReader {
         }
       }
 
-      if (arg.name !== null) {
-        if (names.has(arg.name)) {
+      if (arg.id !== null) {
+        if (ids.has(arg.id)) {
           throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here),
-            arg.name);
+            arg.id);
         }
 
-        names.add(arg.name);
+        ids.add(arg.id);
       }
 
       if (arg.key !== null) {
@@ -653,6 +654,29 @@ export class AstReader {
   }
 
   /**
+   * Checks that a node which stands as an expression is not a class's method: a
+   * `Function` with a `name`.
+   *
+   * @param {string} kind The node's kind.
+   * @param {FabricPickle} value The node, as a value.
+   * @param {?Array<string|number>} path Where, or `null` while only reading
+   *   (see {@link #read}).
+   */
+  static #checkNotMethod(kind, value, path) {
+    const { payload } = value;
+    const name        = ((kind === 'function')
+      && (payload instanceof FabricRecord))
+      ? payload.getElseNull('name')
+      : null;
+
+    if (name !== null) {
+      throw FlanAstErrors.fieldForm(
+        FlanAstErrors.pathText(AstReader.#step(path, 'name')),
+        'no `name` (only a class\'s method has one)', AstReader.#got(name));
+    }
+  }
+
+  /**
    * Checks that a node's kind may stand where it is.
    *
    * @param {Want} want What may stand there.
@@ -671,6 +695,7 @@ export class AstReader {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'an expression', typeName);
         }
+        AstReader.#checkNotMethod(kind, value, path);
         break;
       }
 
@@ -679,6 +704,7 @@ export class AstReader {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'an expression or a `VarSet`', typeName);
         }
+        AstReader.#checkNotMethod(kind, value, path);
         break;
       }
 
@@ -760,11 +786,17 @@ export class AstReader {
         if (kind !== 'function') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'a `Function`', typeName);
-        } else if ((payload instanceof FabricRecord)
-            && (payload.getElseNull('name') !== null)) {
-          throw FlanAstErrors.fieldForm(`${FlanAstErrors.pathText(path)}.name`,
-            'no `name` (a constructor has none)',
-            AstReader.#got(/** @type {*} */ (payload.getElseNull('name'))));
+        } else if (payload instanceof FabricRecord) {
+          for (const field of ['id', 'name']) {
+            const got = payload.getElseNull(field);
+
+            if (got !== null) {
+              throw FlanAstErrors.fieldForm(
+                FlanAstErrors.pathText(AstReader.#step(path, field)),
+                `no \`${field}\` (a constructor has none)`,
+                AstReader.#got(got));
+            }
+          }
         }
         break;
       }
@@ -774,27 +806,31 @@ export class AstReader {
           const payload = value.payload;
 
           if ((payload instanceof FabricRecord)
-              && (payload.getElseNull('name') === null)) {
-            throw FlanAstErrors.unnamedClass(FlanAstErrors.pathText(path));
+              && (payload.getElseNull('id') === null)) {
+            throw FlanAstErrors.classWithoutId(FlanAstErrors.pathText(path));
           }
 
           break;
         }
 
-        // Otherwise, as a named function.
-        AstReader.#checkWant('namedFunction', kind, typeName, value, path);
+        // Otherwise, as a helper function, which has an id too.
+        AstReader.#checkWant('helper', kind, typeName, value, path);
         break;
       }
 
-      case 'namedFunction': {
+      case 'helper':
+      case 'method': {
         const payload = value.payload;
+        const field   = (want === 'helper') ? 'id' : 'name';
+        const shown   = (want === 'helper') ? 'an `id`' : 'a `name`';
 
         if (kind !== 'function') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
-            'a `Function` with a `name`', typeName);
+            `a \`Function\` with ${shown}`, typeName);
         } else if ((payload instanceof FabricRecord)
-            && (payload.getElseNull('name') === null)) {
-          throw FlanAstErrors.unnamedFunction(FlanAstErrors.pathText(path));
+            && (payload.getElseNull(field) === null)) {
+          throw FlanAstErrors.functionWithout(
+            FlanAstErrors.pathText(path), shown);
         }
         break;
       }
@@ -829,13 +865,13 @@ export class AstReader {
     const doc = () =>
       (get('doc') === null) ? null : AstReader.#string(req('doc'), at('doc'));
     // A mark that something is unused, `field` (`unused`), which only a node
-    // with a name to mark (`hasName`) may have.
-    const unusedFlag = (/** @type {string} */ field, hasName = true) => {
+    // with an id to mark (`hasId`) may have.
+    const unusedFlag = (/** @type {string} */ field, hasId = true) => {
       if (!flag(field)) {
         return false;
-      } else if (!hasName) {
+      } else if (!hasId) {
         throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at(field)),
-          'no such field (only a name is marked unused)',
+          'no such field (only an `id` is marked unused)',
           AstReader.#got(req(field)));
       }
 
@@ -851,20 +887,20 @@ export class AstReader {
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
           'definition',
-          'a non-empty `array` of named `Function`s and `Class`es '
-          + '(or no such field)', true);
-        const names      = new Set();
+          'a non-empty `array` of `Function`s and `Class`es, each with an '
+          + '`id` (or no such field)', true);
+        const ids        = new Set();
         const defs       = [
-          ...vars.map((n, i) => [n.name, AstReader.#step(at('vars'), i)]),
-          ...funcs.map((n, i) => [n.name, AstReader.#step(at('funcs'), i)])
+          ...vars.map((n, i) => [n.id, AstReader.#step(at('vars'), i)]),
+          ...funcs.map((n, i) => [n.id, AstReader.#step(at('funcs'), i)])
         ];
 
-        for (const [name, where] of defs) {
-          if (names.has(name)) {
+        for (const [id, where] of defs) {
+          if (ids.has(id)) {
             throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(where),
-              name);
+              id);
           }
-          names.add(name);
+          ids.add(id);
         }
 
         const statements = AstReader.#nodes(req('statements'),
@@ -887,7 +923,7 @@ export class AstReader {
       }
 
       case 'Class': {
-        const name      = (get('name') === null) ? null : symbol('name');
+        const id        = (get('id') === null) ? null : symbol('id');
         const vars      = (get('instanceVars') === null)
           ? []
           : AstReader.#classVars(req('instanceVars'), at('instanceVars'));
@@ -905,33 +941,33 @@ export class AstReader {
                 .payload.getElseNull('resultGuard'))));
         }
         const methods   = AstReader.#nodes(get('instanceMethods'),
-          at('instanceMethods'),
-          'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
+          at('instanceMethods'), 'method',
+          'a non-empty `array` of `Function`s, each with a `name` (or no such '
+          + 'field)', true);
         // A member class (not a static one) is a slot among `instanceVars`,
         // which the constructor assigns.
         const funcs     = AstReader.#nodes(get('instanceFuncs'),
-          at('instanceFuncs'),
-          'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
-        const names     = new Set();
+          at('instanceFuncs'), 'helper',
+          'a non-empty `array` of `Function`s, each with an `id` (or no such '
+          + 'field)', true);
+        const ids       = new Set();
 
         for (const [i, v] of vars.entries()) {
-          if (names.has(v.name)) {
+          if (ids.has(v.id)) {
             throw FlanAstErrors.declaredTwice(
               FlanAstErrors.pathText(AstReader.#step(at('instanceVars'), i)),
-              v.name);
+              v.id);
           }
-          names.add(v.name);
+          ids.add(v.id);
         }
 
         for (const [i, f] of funcs.entries()) {
-          if (names.has(f.name)) {
+          if (ids.has(f.id)) {
             throw FlanAstErrors.declaredTwice(
               FlanAstErrors.pathText(AstReader.#step(at('instanceFuncs'), i)),
-              f.name);
+              f.id);
           }
-          names.add(f.name);
+          ids.add(f.id);
         }
 
         const staticVars    = (get('staticVars') === null)
@@ -959,13 +995,15 @@ export class AstReader {
                 .payload.getElseNull('resultGuard'))));
         }
         const staticMethods = AstReader.#nodes(get('staticMethods'),
-          at('staticMethods'), 'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
+          at('staticMethods'), 'method',
+          'a non-empty `array` of `Function`s, each with a `name` (or no such '
+          + 'field)', true);
         // A static member class is a slot among `staticVars`, which the
         // static constructor assigns.
         const staticFuncs   = AstReader.#nodes(get('staticFuncs'),
-          at('staticFuncs'), 'namedFunction',
-          'a non-empty `array` of named `Function`s (or no such field)', true);
+          at('staticFuncs'), 'helper',
+          'a non-empty `array` of `Function`s, each with an `id` (or no such '
+          + 'field)', true);
         const finals        = AstReader.#finalNames(get('finalMethodNames'),
           at('finalMethodNames'), methods);
         const staticFinals  = AstReader.#finalNames(
@@ -978,16 +1016,16 @@ export class AstReader {
           /** @type {Array<[string, ReadonlyArray<*>]>} */ (
             [['staticVars', staticVars], ['staticFuncs', staticFuncs]])) {
           for (const [i, d] of list.entries()) {
-            if (names.has(d.name)) {
+            if (ids.has(d.id)) {
               throw FlanAstErrors.declaredTwice(
                 FlanAstErrors.pathText(AstReader.#step(at(field), i)),
-                d.name);
+                d.id);
             }
-            names.add(d.name);
+            ids.add(d.id);
           }
         }
 
-        return Class.of(name, vars, ctor, /** @type {*} */ (methods),
+        return Class.of(id, vars, ctor, /** @type {*} */ (methods),
           /** @type {*} */ (funcs), span, flag('final'), doc(),
           {
             staticVars,
@@ -997,11 +1035,19 @@ export class AstReader {
             finalMethodNames:       finals,
             staticFinalMethodNames: staticFinals
           },
-          expr('superclass'), unusedFlag('unused', name !== null));
+          expr('superclass'), unusedFlag('unused', id !== null));
       }
 
       case 'Function': {
+        const id          = (get('id') === null) ? null : symbol('id');
         const name        = (get('name') === null) ? null : symbol('name');
+
+        if ((id !== null) && (name !== null)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('name')),
+            'no `name` (one with an `id` has none)',
+            AstReader.#got(req('name')));
+        }
+
         const args        = AstReader.#args(req('args'), at('args'));
         const resultGuard = (get('resultGuard') === null)
           ? null
@@ -1027,9 +1073,13 @@ export class AstReader {
           ? null
           : AstReader.#string(req('resultDoc'), at('resultDoc'));
 
-        return Function.of(name, args, body, span, docText,
-          resultOpt, unusedFlag('unused', name !== null), resultGuard,
-          resultDoc);
+        const unused = unusedFlag('unused', id !== null);
+
+        return (name !== null)
+          ? Function.methodOf(name, args, body, span, docText, resultOpt,
+            resultGuard, resultDoc)
+          : Function.of(id, args, body, span, docText, resultOpt, unused,
+            resultGuard, resultDoc);
       }
 
       case 'Arg': {
@@ -1056,32 +1106,32 @@ export class AstReader {
             AstReader.#got(req('key')));
         }
 
-        // An `Arg` with no name is a placeholder, which takes an argument
+        // An `Arg` with no id is a placeholder, which takes an argument
         // and binds nothing: none documented or marked unused (it may still
         // carry a `guard`).
-        const name  = (get('name') === null) ? null : symbol('name');
+        const id    = (get('id') === null) ? null : symbol('id');
         const guard = (get('guard') === null)
           ? null
           : /** @type {VarRef} */ (AstReader.#node(req('guard'), at('guard'),
             'varRef'));
 
-        if ((name === null) && (get('doc') !== null)) {
+        if ((id === null) && (get('doc') !== null)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('doc')),
-            'no such field (only a named `Arg` has a doc comment)',
+            'no such field (only an `Arg` with an `id` has a doc comment)',
             AstReader.#got(req('doc')));
         }
 
-        return Arg.of(name, /** @type {ArgKind} */ (kind), {
+        return Arg.of(id, /** @type {ArgKind} */ (kind), {
           key:    isKeyword ? symbol('key') : null,
           guard,
           doc:    doc(),
-          unused: unusedFlag('unused', name !== null),
+          unused: unusedFlag('unused', id !== null),
           span
         });
       }
 
       case 'ClassVar': {
-        const name        = symbol('name');
+        const id          = symbol('id');
         const guard       = (get('guard') === null)
           ? null
           : /** @type {VarRef} */ (AstReader.#node(req('guard'), at('guard'),
@@ -1103,7 +1153,7 @@ export class AstReader {
             AstReader.#got(req('guard')));
         }
 
-        return ClassVar.of(name, {
+        return ClassVar.of(id, {
           guard, opt, mutable, memberClass,
           unused: flag('unused'), doc: doc(), span
         });
@@ -1210,11 +1260,11 @@ export class AstReader {
 
         if ((catchArg !== null)
             && ((catchArg.argKind !== 'required')
-              || (catchArg.name === null) || (catchArg.doc !== null))) {
+              || (catchArg.id === null) || (catchArg.doc !== null))) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('catchArg')),
-            'an `Arg` of kind `@required` with a `name` and no `doc`',
+            'an `Arg` of kind `@required` with an `id` and no `doc`',
             `one of kind \`@${catchArg.argKind}\``
-              + ((catchArg.name === null) ? ' with no `name`' : '')
+              + ((catchArg.id === null) ? ' with no `id`' : '')
               + ((catchArg.doc === null) ? '' : ' with a `doc`'));
         }
 
@@ -1360,7 +1410,7 @@ export class AstReader {
       }
 
       case 'VarDef': {
-        const name    = symbol('name');
+        const id      = symbol('id');
         const guard   = (get('guard') === null)
           ? null
           : /** @type {VarRef} */ (AstReader.#node(req('guard'), at('guard'),
@@ -1369,20 +1419,20 @@ export class AstReader {
         const mutable = flag('mutable');
         const opt     = flag('opt');
 
-        return VarDef.of(name, body, span, opt, mutable, doc(),
+        return VarDef.of(id, body, span, opt, mutable, doc(),
           unusedFlag('unused'), guard);
       }
 
       case 'VarRef': {
-        return VarRef.of(symbol('name'), span);
+        return VarRef.of(symbol('id'), span);
       }
 
       case 'VarSet': {
-        const name = symbol('name');
+        const id   = symbol('id');
         const body = expr('expr');
         const opt  = flag('opt');
 
-        return VarSet.of(name, body, span, opt);
+        return VarSet.of(id, body, span, opt);
       }
 
       case 'VoidWrangler': {
@@ -1713,13 +1763,13 @@ export class AstReader {
         }
 
         if ((n.kind === 'call') && (n.target.kind === 'varRef')
-            && (n.target.name === returnBreaker)) {
+            && (n.target.id === returnBreaker)) {
           const isBareReturn = (n.name === Block.BREAK_METHOD)
             && (n.args !== null) && (n.args.length === 0)
             && (n.keywords === null);
 
           return isBareReturn ? AstWalk.SKIP : { path: where };
-        } else if ((n.kind === 'varRef') && (n.name === returnBreaker)) {
+        } else if ((n.kind === 'varRef') && (n.id === returnBreaker)) {
           return { path: where };
         }
 
@@ -1743,11 +1793,11 @@ export class AstReader {
             'expr'));
       }
 
-      inner.add(body.vars[i].name);
+      inner.add(body.vars[i].id);
     }
 
     for (const f of body.funcs) {
-      inner.add(/** @type {string} */ (f.name));
+      inner.add(/** @type {string} */ (f.id));
     }
 
     for (let i = 0; (i < body.funcs.length) && (bad === null); i++) {

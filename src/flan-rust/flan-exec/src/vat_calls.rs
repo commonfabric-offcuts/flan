@@ -59,6 +59,11 @@ pub(crate) fn end_call() -> bool {
     RUNNING.with_borrow_mut(|running| running.calls.pop().is_some_and(|call| call.has_output))
 }
 
+/// Returns whether output has to be written out at the end of the innermost call.
+pub(crate) fn current_call_has_output() -> bool {
+    RUNNING.with_borrow(|running| running.calls.last().is_some_and(|call| call.has_output))
+}
+
 /// Returns the innermost call which is running.
 pub fn current_call() -> CallId {
     RUNNING.with_borrow(|running| running.calls.last().map_or(CallId::NONE, |call| call.id))

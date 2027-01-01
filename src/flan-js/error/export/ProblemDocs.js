@@ -676,7 +676,7 @@ export class ProblemDocs {
         doc:
           'An operation of the host\'s which failed, on a file or on one of the '
           + 'standard streams. _operation_ is what failed: `open`, `stat`, '
-          + '`read`, or `write`. It isn\'t always the method which was called: '
+          + '`read`, `write`, or `close`. It isn\'t always the method which was called: '
           + '[`.subDirectory()`](../../src/flan-system/skeletons/core/base/FileSystem.flan#subdirectory) '
           + 'fails at a `stat`, and a read, or the end of a call into a vat, '
           + 'may be what finds a failure to '
@@ -691,7 +691,7 @@ export class ProblemDocs {
           + 'end of a run has no location. A write which finds that the reader '
           + 'of a tool\'s `stdout` or `stderr` has gone away is not this error: '
           + 'it ends the run.',
-        forms: ['open', 'stat', 'read', 'write'].flatMap((operation) =>
+        forms: ['open', 'stat', 'read', 'write', 'close'].flatMap((operation) =>
           ['code', null].flatMap((code) => {
             const form = (code === null) ? { operation, code } : { operation };
 

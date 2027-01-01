@@ -14,6 +14,7 @@ import { VatSides } from '#p/VatSides';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/Environment').Environment} Environment */
@@ -205,23 +206,47 @@ export class ReplSession {
     let result;
 
     try {
-      result = run(() => translated.exec.evaluateElseNull(frame));
+      result = run(() => {
+        let value;
+
+        try {
+          value = translated.exec.evaluateElseNull(frame);
+        } catch (e) {
+          const goesOn = !this.#shouldRollback(e)
+            && (this.#vat.exitStatusOf(e) === null);
+
+          if (goesOn) {
+            this.#vat.deliverMessages();
+          }
+
+          throw e;
+        }
+
+        // What there is to tell the session's own supervisors has waited for
+        // the entry to be done.
+        this.#vat.deliverMessages();
+        return value;
+      });
     } catch (e) {
       VatSides.settle();
 
       if (this.#shouldRollback(e)) {
         VatSides.endInterrupted(vatCall);
+        state.messages?.abandonHandling();
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
 
+        const { unhandledErrors } =
+          VatSides.of(/** @type {IotaFactory} */ (this.#env.iotaFactory));
+
         if (fileSystem instanceof FabricFileSystem) {
-          fileSystem.closeSince(openFilesBefore);
+          unhandledErrors.push(...fileSystem.closeSince(openFilesBefore));
         }
 
         if ((vats instanceof FabricVats) && (vatsBefore !== null)) {
           for (const handle of vats.madeHandles) {
             if (!vatsBefore.has(handle)) {
-              handle.end();
+              unhandledErrors.push(...handle.end());
               vats.drop(handle);
             }
           }
@@ -300,7 +325,7 @@ export class ReplSession {
           resolved = new Map(importBindings);
         }
 
-        for (const { name } of imp.bindings) {
+        for (const { id: name } of imp.bindings) {
           const value = /** @type {BaseFabricValue} */ (resolved.get(name));
 
           this.#env = this.#env.with(name, value);

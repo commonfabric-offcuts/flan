@@ -3,7 +3,7 @@ Flan AST types: `ClassVarAst`
 
 ```ts
 type ClassVarAst = #core.flan.ast.ClassVar@1 {
-  name :: Symbol, guard :: ?VarRefAst, opt :: ?true, mutable :: ?true,
+  id :: Symbol, guard :: ?VarRefAst, opt :: ?true, mutable :: ?true,
   memberClass :: ?true, unused :: ?true, doc :: ?String
 }
 ```
@@ -14,7 +14,7 @@ member class's slot included. Its initializer, if it has one, is not part of it:
 it is a `VarSet` of it in the class's `instanceConstructor` or
 `staticConstructor` (see `Class`).
 
-* `name`: the variable's name.
+* `id`: the variable's name.
 * `guard`: the [guard](../classes.md#instance-variables) on a `const` or `let`
   variable, the name after its `::`, a [`VarRef`](./VarRefAst.md). Not allowed
   on a `memberClass` slot.

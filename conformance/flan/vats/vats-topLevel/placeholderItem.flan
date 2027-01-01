@@ -1,9 +1,9 @@
-const emit = #core.flan.ast.VarRef@1 { name: @"emit result" }
+const emit = #core.flan.ast.VarRef@1 { id: @"emit result" }
 
 const program = #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
     args: [
-      #core.flan.ast.Arg@1 { kind: @required, name: @"emit result" },
+      #core.flan.ast.Arg@1 { kind: @required, id: @"emit result" },
       #core.flan.ast.Arg@1 { kind: @required }
     ],
     resultOpt: true,

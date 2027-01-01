@@ -197,7 +197,7 @@ pub fn declares_main(program: &CoreProgram) -> bool {
     top_level_block_chain(body).into_iter().any(|block| {
         block.funcs.iter().any(|def| match def {
             CoreBlockDef::Function(f) => {
-                f.name.as_ref().and_then(FlanStringAtom::as_ascii) == Some(MAIN_NAME)
+                f.id.as_ref().and_then(FlanStringAtom::as_ascii) == Some(MAIN_NAME)
             }
             CoreBlockDef::Class(_) => false,
         })
@@ -212,7 +212,7 @@ fn is_top_level_expr(body: &CoreExpr) -> bool {
     };
     let args = &f.args;
     (1..=2).contains(&args.len())
-        && args[0].name.as_ref().and_then(FlanStringAtom::as_ascii) == Some(EMIT_NAME)
+        && args[0].id.as_ref().and_then(FlanStringAtom::as_ascii) == Some(EMIT_NAME)
         && f.result_guard.is_none()
         && args
             .iter()
@@ -362,7 +362,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
         let has_object = imports.iter().any(|imp| {
             imp.bindings
                 .iter()
-                .any(|b| b.name.as_ascii() == Some(OBJECT_NAME))
+                .any(|b| b.id.as_ascii() == Some(OBJECT_NAME))
         });
         if !has_object {
             imports.insert(
@@ -372,7 +372,7 @@ pub fn vat_program_of(program: CoreProgram) -> Result<VatProgram, AstError> {
                     namespace: None,
                     bindings: vec![CoreImportBinding {
                         key: FlanStringAtom::from(OBJECT_NAME),
-                        name: FlanStringAtom::from(OBJECT_NAME),
+                        id: FlanStringAtom::from(OBJECT_NAME),
                     }],
                     span: None,
                 },
@@ -440,6 +440,7 @@ fn anon_fn(args: Vec<CoreArg>, expr: CoreExpr) -> CoreFunction {
 
 fn anon_fn_with_span(args: Vec<CoreArg>, expr: CoreExpr, span: Option<Span>) -> CoreFunction {
     CoreFunction {
+        id: None,
         name: None,
         args,
         result_guard: None,
@@ -454,7 +455,7 @@ fn anon_fn_with_span(args: Vec<CoreArg>, expr: CoreExpr, span: Option<Span>) -> 
 
 fn simple_arg(name: FlanStringAtom, kind: CoreArgKind, key: Option<&str>) -> CoreArg {
     CoreArg {
-        name: Some(name),
+        id: Some(name),
         kind,
         key: key.map(FlanStringAtom::from),
         guard: None,
@@ -582,7 +583,7 @@ fn face_block_of(top_level: CoreFunction, names: &FaceNames, has_item: bool) -> 
     // Replace the placeholder `VarRef(names.mark)` in `vars[0].expr` with `top_level`.
     debug_assert!(matches!(
         block.vars[0].expr.as_ref(),
-        CoreExpr::VarRef(vr) if vr.name == names.mark
+        CoreExpr::VarRef(vr) if vr.id == names.mark
     ));
     *block.vars[0].expr = CoreExpr::Function(Box::new(top_level));
     block
@@ -797,7 +798,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
         }
         for b in &imp.bindings {
             names.insert(b.key.clone());
-            names.insert(b.name.clone());
+            names.insert(b.id.clone());
         }
     }
     for exp in &program.exports {
@@ -843,33 +844,33 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                 _ => {}
             },
             NameWork::Func(f) => {
-                if let Some(ref n) = f.name {
+                if let Some(ref n) = f.id {
                     names.insert(n.clone());
                 }
                 for a in &f.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         names.insert(n.clone());
                     }
                     if let Some(ref k) = a.key {
                         names.insert(k.clone());
                     }
                     if let Some(ref g) = a.guard {
-                        names.insert(g.name.clone());
+                        names.insert(g.id.clone());
                     }
                 }
                 if let Some(g) = f.result_guard_ref() {
-                    names.insert(g.name.clone());
+                    names.insert(g.id.clone());
                 }
                 stack.push(NameWork::Expr(&f.expr));
             }
             NameWork::Class(c) => {
-                if let Some(ref n) = c.name {
+                if let Some(ref n) = c.id {
                     names.insert(n.clone());
                 }
                 for v in c.instance_vars.iter().chain(c.static_vars.iter()) {
-                    names.insert(v.name.clone());
+                    names.insert(v.id.clone());
                     if let Some(ref g) = v.guard {
-                        names.insert(g.name.clone());
+                        names.insert(g.id.clone());
                     }
                 }
                 for n in c
@@ -895,7 +896,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
             NameWork::Expr(e) => match e {
                 CoreExpr::Literal(l) => stack.push(NameWork::Val(&l.value)),
                 CoreExpr::VarRef(v) => {
-                    names.insert(v.name.clone());
+                    names.insert(v.id.clone());
                 }
                 CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
                 CoreExpr::Call(c) => {
@@ -922,9 +923,9 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                         names.insert(bn.clone());
                     }
                     for v in &b.vars {
-                        names.insert(v.name.clone());
+                        names.insert(v.id.clone());
                         if let Some(ref g) = v.guard {
-                            names.insert(g.name.clone());
+                            names.insert(g.id.clone());
                         }
                         stack.push(NameWork::Expr(&v.expr));
                     }
@@ -938,7 +939,7 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                         match s {
                             CoreBlockStmt::Expr(e) => stack.push(NameWork::Expr(e)),
                             CoreBlockStmt::VarSet(vs) => {
-                                names.insert(vs.name.clone());
+                                names.insert(vs.id.clone());
                                 stack.push(NameWork::Expr(&vs.expr));
                             }
                         }
@@ -959,12 +960,12 @@ fn collect_used_names(program: &CoreProgram) -> HashSet<FlanStringAtom> {
                 CoreExpr::Class(c) => stack.push(NameWork::Class(c)),
                 CoreExpr::IsVoid(iv) => stack.push(NameWork::Expr(&iv.expr)),
                 CoreExpr::GuardCheck(gc) => {
-                    names.insert(gc.guard.var_ref().name.clone());
+                    names.insert(gc.guard.var_ref().id.clone());
                     stack.push(NameWork::Expr(&gc.expr));
                 }
                 CoreExpr::Try(t) => {
                     if let Some(ref ca) = t.catch_arg
-                        && let Some(ref cn) = ca.name
+                        && let Some(ref cn) = ca.id
                     {
                         names.insert(cn.clone());
                     }
@@ -1025,7 +1026,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
     root.insert(FlanStringAtom::from("intrinsics"));
     for imp in &program.imports {
         for b in &imp.bindings {
-            root.insert(b.name.clone());
+            root.insert(b.id.clone());
         }
     }
 
@@ -1068,13 +1069,13 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                 scopes.last_mut().expect("scope exists").insert(name);
             }
             FreeWork::VarRef(vr) => {
-                if !is_bound(&scopes, &vr.name) && seen.insert(vr.name.clone()) {
-                    out.push((vr.name.clone(), stamp(vr.span.as_ref())));
+                if !is_bound(&scopes, &vr.id) && seen.insert(vr.id.clone()) {
+                    out.push((vr.id.clone(), stamp(vr.span.as_ref())));
                 }
             }
             FreeWork::VarDef(vd) => {
                 // Evaluate guard and expr before declaring `vd.name`.
-                stack.push(FreeWork::Declare(vd.name.clone()));
+                stack.push(FreeWork::Declare(vd.id.clone()));
                 stack.push(FreeWork::Expr(&vd.expr));
                 if let Some(ref g) = vd.guard {
                     stack.push(FreeWork::VarRef(g));
@@ -1087,7 +1088,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
             }
             FreeWork::VarSet(vs) => {
                 // `FreeVariables.js`: visits `vs.expr` before recording `vs.name`.
-                stack.push(FreeWork::CheckFree(&vs.name, vs.span.as_ref()));
+                stack.push(FreeWork::CheckFree(&vs.id, vs.span.as_ref()));
                 stack.push(FreeWork::Expr(&vs.expr));
             }
             FreeWork::BlockDef(def) => match def {
@@ -1102,12 +1103,12 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                 stack.push(FreeWork::PopScope);
                 stack.push(FreeWork::Expr(&f.expr));
                 for a in &f.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(FreeWork::Declare(n.clone()));
                     }
                 }
                 if binds_own_name {
-                    stack.extend(f.name.clone().map(FreeWork::Declare));
+                    stack.extend(f.id.clone().map(FreeWork::Declare));
                 }
                 stack.push(FreeWork::PushScope);
                 if let Some(g) = f.result_guard_ref() {
@@ -1146,22 +1147,22 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     }
                 }
                 for f in &c.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(FreeWork::Declare(n.clone()));
                     }
                 }
                 for v in &c.static_vars {
-                    stack.push(FreeWork::Declare(v.name.clone()));
+                    stack.push(FreeWork::Declare(v.id.clone()));
                 }
                 for f in &c.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(FreeWork::Declare(n.clone()));
                     }
                 }
                 for v in &c.instance_vars {
-                    stack.push(FreeWork::Declare(v.name.clone()));
+                    stack.push(FreeWork::Declare(v.id.clone()));
                 }
-                stack.extend(c.name.clone().map(FreeWork::Declare));
+                stack.extend(c.id.clone().map(FreeWork::Declare));
                 stack.push(FreeWork::Declare(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(FreeWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(FreeWork::PushScope);
@@ -1201,12 +1202,12 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     for def in &b.funcs {
                         match def {
                             CoreBlockDef::Function(f) => {
-                                if let Some(ref n) = f.name {
+                                if let Some(ref n) = f.id {
                                     stack.push(FreeWork::Declare(n.clone()));
                                 }
                             }
                             CoreBlockDef::Class(c) => {
-                                if let Some(ref n) = c.name {
+                                if let Some(ref n) = c.id {
                                     stack.push(FreeWork::Declare(n.clone()));
                                 }
                             }
@@ -1241,7 +1242,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     }
                     if let Some(ref h) = t.handler {
                         if let Some(ref ca) = t.catch_arg
-                            && let Some(ref cn) = ca.name
+                            && let Some(ref cn) = ca.id
                         {
                             stack.push(FreeWork::PopScope);
                             stack.push(FreeWork::Expr(h));
@@ -1356,7 +1357,7 @@ mod tests {
         assert!(top_vp.program.imports.iter().any(|imp| {
             imp.bindings
                 .iter()
-                .any(|b| b.name.as_ascii() == Some("Object"))
+                .any(|b| b.id.as_ascii() == Some("Object"))
         }));
     }
 
@@ -1370,14 +1371,14 @@ mod tests {
         let vp = vat_program_of(colliding_main).expect("colliding main desugars");
         assert_eq!(
             vp.init_fn().args[0]
-                .name
+                .id
                 .as_ref()
                 .and_then(FlanStringAtom::as_ascii),
             Some("vat args 2")
         );
         assert_eq!(
             vp.init_fn().args[1]
-                .name
+                .id
                 .as_ref()
                 .and_then(FlanStringAtom::as_ascii),
             Some("vat keywords")
@@ -1387,14 +1388,14 @@ mod tests {
         let top_vp = vat_program_of(colliding_top).expect("colliding top-level desugars");
         let (_, _, face_cls) = top_vp.top_level_parts().expect("parts");
         assert_eq!(
-            face_cls.name.as_ref().and_then(FlanStringAtom::as_ascii),
+            face_cls.id.as_ref().and_then(FlanStringAtom::as_ascii),
             Some("VatFace2")
         );
         let CoreExpr::Block(face_block) = top_vp.init_fn().expr.as_ref() else {
             unreachable!();
         };
-        assert_eq!(face_block.vars[0].name.as_ascii(), Some("vatBody2"));
-        assert_eq!(face_block.vars[1].name.as_ascii(), Some("vatEmit2"));
+        assert_eq!(face_block.vars[0].id.as_ascii(), Some("vatBody2"));
+        assert_eq!(face_block.vars[1].id.as_ascii(), Some("vatEmit2"));
     }
 
     #[test]
@@ -1503,7 +1504,7 @@ mod tests {
         let main_call = main_vp.outermost_call().expect("main outermost call");
         assert!(matches!(
             main_call.target.as_ref(),
-            CoreExpr::VarRef(vr) if vr.name.as_ascii() == Some("main")
+            CoreExpr::VarRef(vr) if vr.id.as_ascii() == Some("main")
         ));
 
         let top = parse_core("1 + 2", ParseMode::TopLevel, None);
@@ -1511,7 +1512,7 @@ mod tests {
         let top_call = top_vp.outermost_call().expect("top-level outermost call");
         assert!(matches!(
             top_call.target.as_ref(),
-            CoreExpr::VarRef(vr) if vr.name.as_ascii() == Some("vatBody")
+            CoreExpr::VarRef(vr) if vr.id.as_ascii() == Some("vatBody")
         ));
 
         // A spanless plain program whose result is a call to a `const main`

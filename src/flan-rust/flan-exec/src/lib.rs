@@ -7,6 +7,8 @@ use flan_util::FlanStringAtom;
 
 mod builtins;
 mod compile;
+#[cfg(test)]
+mod file_close_tests;
 mod formats;
 mod guards;
 mod hash;
@@ -33,12 +35,13 @@ mod tests;
 mod vat_calls;
 mod vat_code;
 mod vat_crossing;
+mod vat_messages;
 mod vats;
 mod vm;
 
 pub use formats::reader::FormatReaderHandle;
 pub use heap::{BreakerHandle, FuncHandle};
-pub use io_failure::{IoTarget, errno_code_of, io_failed, io_failure_message};
+pub use io_failure::{CloseError, IoTarget, errno_code_of, io_failed, io_failure_message};
 pub use program_modules::{
     FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
 };

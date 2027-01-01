@@ -162,7 +162,7 @@ describe('`parseModule()` with a prelude', () => {
       'export const c = [b, n.d]', 'm', {}, prelude);
 
     expect(module.exports).toStrictEqual(['c']);
-    expect(module.imports.map((i) => i.bindings.map((b) => b.name)))
+    expect(module.imports.map((i) => i.bindings.map((b) => b.id)))
       .toStrictEqual([['b'], ['n.d']]);
   });
 });

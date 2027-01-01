@@ -374,7 +374,7 @@ describe('result guards', () => {
       const fn   = FunctionNode.of('f', [], expr, null, null, true, false,
         VarRef.of('Int'));
       const prog = Program.of(
-        [Import.of('core:base', [{ key: 'Int', name: 'Int' }])],
+        [Import.of('core:base', [{ key: 'Int', id: 'Int' }])],
         Block.of([],
           FlanParser.parseExpression('f()'),
           null, null, [], [fn]));
@@ -525,7 +525,7 @@ describe('result guards', () => {
     const fn        = /** @type {FunctionNode} */ (body.funcs[0]);
 
     expect(fn.resultGuard?.kind).toBe('varRef');
-    expect(/** @type {VarRef} */ (fn.resultGuard).name).toBe('Int');
+    expect(/** @type {VarRef} */ (fn.resultGuard).id).toBe('Int');
     expect(fn.unused).toBe(true);
 
     // `FreeVariables` includes outer `G` even when shadowed by an arg.
@@ -920,7 +920,7 @@ describe('`:: ?<guard>` result guards', () => {
     expect(guard).toBeInstanceOf(OptionalGuard);
     expect(guard.kind).toBe('optionalGuard');
     expect(guard.span).toMatchObject({ length: 4 });
-    expect(guard.guard.name).toBe('Int');
+    expect(guard.guard.id).toBe('Int');
     expect(guard.guard.span).toMatchObject({ length: 3 });
     expect(fn.resultGuardRef).toBe(guard.guard);
     expect(fn.unused).toBe(true);

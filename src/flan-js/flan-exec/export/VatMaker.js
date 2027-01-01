@@ -73,6 +73,16 @@ export class VatMaker {
   //
 
   /**
+   * Checks that an object can be the supervisor of a vat.
+   *
+   * @param {FabricObject} supervisor The object, as a value of the making vat.
+   * @throws {FlanRuntimeError} Thrown if it lacks the method which one needs.
+   */
+  checkSupervisor(supervisor) {
+    VatSides.checkSupervisor(supervisor);
+  }
+
+  /**
    * Makes a vat.
    *
    * @param {?BaseFabricValue} program The program, a `Program` AST, as a
@@ -167,7 +177,8 @@ export class VatMaker {
 
       return handle;
     } finally {
-      // One is still open only if the engine failed as it was read.
+      // One is still open only if it couldn't be read, and then that is the
+      // failure there is to report.
       files.closeAll();
     }
   }

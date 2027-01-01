@@ -40,7 +40,7 @@ runtime error in the block is not caught. A block with no breaker makes none.
   <code>break <i>name</i></code>; the node itself binds whatever name it
   holds.
 * `vars`: the declarations, in order. Not present if there are none.
-* `funcs`: the function and class statements, in order, each with a `name`.
+* `funcs`: the function and class statements, in order, each with an `id`.
   Not present if there are none. No name is bound twice among the `VarDef`s,
   `Function`s, and `Class`es. Making a class from a `Class` here is as making
   a function from a `Function`: each closes over the block's scope with all of

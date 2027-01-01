@@ -196,7 +196,9 @@ at a path (<code>fileSystem.stat(<i>path</i>)</code>), and it can make a file
 system which is [limited to a
 directory](../../src/flan-system/skeletons/core/base/FileSystem.flan#limited-file-systems),
 or which is read-only. A path is relative to the current directory. `flan`
-closes the files still open when the program ends, however it ends.
+closes the files still open when the program ends, however it ends. If it can't
+close one, it [reports
+that](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail).
 
 The program makes vats through `vats`, the [capability to make
 vats](../flan/vats.md), which `flan` binds always: each runs another
@@ -774,7 +776,12 @@ away, which ends the run at once, whatever status it was to end with (see
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
 and whatever the program or session gives
 <code>intrinsics.exit.break(<i>status</i>)</code>, which ends it early (0 to
-255, so a program may use `1` and `2` too, as it likes).
+255, so a program may use `1` and `2` too, as it likes). Other than where a
+reader has gone away, the status is `1` if a file, or stdout or stderr, can't be
+closed, and no call of the program's found that (see [closes which
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)),
+or if there is another [error which nothing
+handled](../flan/vats.md#unhandled-errors).
 
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a
@@ -816,10 +823,12 @@ message which has none (a usage error, or a file that cannot be opened,
 <code>flan: <i>path</i>: Cannot open file: <i>code</i>.</code>, or a directory
 which has [no one project file](#the-program)) begins with `flan:`. A program
 whose read fails partway, as with an I/O error, is reported as
-<code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`). In
-both, _code_ is the host's error code alone, such as `ENOENT` or `EIO`; a host
-that gives none leaves it out (`Cannot open file.`). Runtime errors are located
-at the extent of the part of the program where they arose:
+<code><i>path</i>: Cannot read: <i>code</i>.</code> (`(stdin)` for `-`), and one
+which can't be closed once it is read, as <code><i>path</i>: Cannot close:
+<i>code</i>.</code>, and is not run. In all of them, _code_ is the host's error
+code alone, such as `ENOENT` or `EIO`; a host that gives none leaves it out
+(`Cannot open file.`). Runtime errors are located at the extent of the part of
+the program where they arose:
 
 ```console
 $ flan --eval '[1, 2][@x]'
@@ -892,7 +901,7 @@ program's name as its path as the program runs, in a stack too:
 ```console
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 (stdin)@3+7: Index must be an `Int`; got a value of class `Symbol`.
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @x, span: { start: 3, length: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @x, span: { start: 3, length: 1 } } }'
 (program)@3+1: Unbound variable: `x`.
 ```
 
@@ -919,7 +928,7 @@ was given, whether or not its spans have a path.
 $ flan --debug-ast --eval 'x'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.VarRef@1 {
-    name: @x,
+    id: @x,
     span: {
       length: 1,
       start: 0
@@ -959,9 +968,9 @@ which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages, with
   [Standards for Command Line
   Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html):
   `--help` and `--version`.
-* ECMA-262 (ECMAScript), section 22.1.3.32,
-  [`String.prototype.trim()`](https://tc39.es/ecma262/#sec-string.prototype.trim),
-  with section 12.2, [White Space](https://tc39.es/ecma262/#sec-white-space),
-  and section 12.3, [Line
-  Terminators](https://tc39.es/ecma262/#sec-line-terminators): the characters
-  which the interactive session trims off an entry.
+* ECMA-262, 17th edition (ECMAScript 2026), section 22.1.3.32,
+  [`String.prototype.trim()`](https://tc39.es/ecma262/2026/#sec-string.prototype.trim),
+  with section 12.2, [White
+  Space](https://tc39.es/ecma262/2026/#sec-white-space), and section 12.3, [Line
+  Terminators](https://tc39.es/ecma262/2026/#sec-line-terminators): the
+  characters which the interactive session trims off an entry.

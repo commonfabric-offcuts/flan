@@ -18,7 +18,7 @@ it produces is not used. Breakers pass through.
 
 * `body`: the body.
 * `catchArg`: the catch name, an [argument declaration](./ArgAst.md) of kind
-  `@required` with a `name` (no placeholder), no `doc`, and no `guard`, which
+  `@required` with an `id` (no placeholder), no `doc`, and no `guard`, which
   the caught error is bound to in the handler, and which may be marked `unused`
   (`catch (unused e)`). Not present for a
   `catch` with no name, or with no `handler`.

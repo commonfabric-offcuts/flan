@@ -32,10 +32,12 @@ const arg   = (/** @type {string} */ name,
     /** @type {import('#x/Arg').ArgKind} */ kind = 'required') =>
   Arg.of(name, kind);
 // A class's variable, from the fields of its `ClassVar`.
-const cvar  = (/** @type {*} */ v) => ClassVar.of(v.name, v);
+const cvar  = (/** @type {*} */ v) => ClassVar.of(v.id, v);
 const ctor  = (/** @type {Array<*>} */ argDecls, /** @type {*} */ body) =>
   FunctionNode.of(null, argDecls, body);
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
+  FunctionNode.methodOf(name, [], body);
+const func  = (/** @type {string} */ name, /** @type {*} */ body) =>
   FunctionNode.of(name, [], body);
 // `super(<args>)`, its arguments an array: a literal one when they are
 // none, else as `intrinsics.array(...)` makes one.
@@ -59,9 +61,9 @@ const superOf = (/** @type {Array<*>} */ args) => SuperConstruct.of(
  *   constructor.
  */
 const desugared = (vars, construct) => {
-  const names = new Set(vars.map((v) => v.name));
+  const names = new Set(vars.map((v) => v.id));
   const sets  = vars.filter((v) => v.expr !== undefined)
-    .map((v) => set(v.name, v.expr));
+    .map((v) => set(v.id, v.expr));
   const bare  = vars.map(({ expr: expr_unused, ...v }) => cvar(v));
   const inits = (/** @type {Array<*>} */ argDecls,
       /** @type {Array<*>} */ first, /** @type {*} */ body) => {
@@ -81,15 +83,15 @@ const desugared = (vars, construct) => {
   /** @type {Array<*>} */
   const first    = [];
   const argDecls = construct.args.map((/** @type {*} */ a) => {
-    if (!names.has(a.name)) {
+    if (!names.has(a.id)) {
       return a;
     }
 
     const opt = (a.argKind === 'opt') || (a.argKind === 'optKeyword');
 
-    first.push(VarSet.of(a.name, ref(`arg ${a.name}`), null, opt));
+    first.push(VarSet.of(a.id, ref(`arg ${a.id}`), null, opt));
 
-    return Arg.of(`arg ${a.name}`, a.argKind, { key: a.key });
+    return Arg.of(`arg ${a.id}`, a.argKind, { key: a.key });
   });
 
   return [bare, inits(argDecls, first,
@@ -122,12 +124,12 @@ describe('ClassChecks.firstOf()', () => {
     const body = block([If.of(ref('a'),
       block([set('x', lit(1))]), block([set('x', lit(2))]))]);
 
-    expect(messageOf(cls([{ name: 'x' }], ctor([arg('a')], body))))
+    expect(messageOf(cls([{ id: 'x' }], ctor([arg('a')], body))))
       .toBeNull();
   });
 
   test('passes a constructor argument which is an instance variable', () => {
-    expect(messageOf(cls([{ name: 'x' }], ctor([arg('x')], block([])))))
+    expect(messageOf(cls([{ id: 'x' }], ctor([arg('x')], block([])))))
       .toBeNull();
   });
 
@@ -137,52 +139,52 @@ describe('ClassChecks.firstOf()', () => {
         block([set('x', lit(1))]))
     ]);
 
-    expect(messageOf(cls([{ name: 'x' }], ctor([arg('a')], body))))
+    expect(messageOf(cls([{ id: 'x' }], ctor([arg('a')], body))))
       .toBeNull();
   });
 
   test.each([
     ['a path not assigning',
-      cls([{ name: 'x' }], ctor([arg('a')],
+      cls([{ id: 'x' }], ctor([arg('a')],
         block([If.of(ref('a'), block([set('x', lit(1))]), null)]))),
       /not assigned on every path/],
-    ['no constructor', cls([{ name: 'x' }], null), /no constructor assigns/],
+    ['no constructor', cls([{ id: 'x' }], null), /no constructor assigns/],
     ['two assignments',
-      cls([{ name: 'x' }], ctor([], block([set('x', lit(1)),
+      cls([{ id: 'x' }], ctor([], block([set('x', lit(1)),
         set('x', lit(2))]))), /twice/],
     ['an assignment in a loop',
-      cls([{ name: 'x' }], ctor([], block([Loop.of(block([set('x', lit(1))]))]))),
+      cls([{ id: 'x' }], ctor([], block([Loop.of(block([set('x', lit(1))]))]))),
       /here: a constructor assigns/],
     ['a read too early',
-      cls([{ name: 'x' }, { name: 'y' }], ctor([],
+      cls([{ id: 'x' }, { id: 'y' }], ctor([],
         block([set('y', ref('x')), set('x', lit(1))]))), /`x` before/],
     ['an initializer using a later variable',
-      cls([{ name: 'y', expr: ref('x') }, { name: 'x', expr: lit(1) }], null),
+      cls([{ id: 'y', expr: ref('x') }, { id: 'x', expr: lit(1) }], null),
       /`x` before it is assigned/],
     ['an initializer and a constructor argument alike',
-      cls([{ name: 'x', expr: lit(1) }], ctor([arg('x')], block([]))),
+      cls([{ id: 'x', expr: lit(1) }], ctor([arg('x')], block([]))),
       /`x` twice/],
     ['a variable no constructor assigns, with initializers',
-      cls([{ name: 'x', expr: lit(1) }, { name: 'y' }], null),
+      cls([{ id: 'x', expr: lit(1) }, { id: 'y' }], null),
       /`y` has no initializer, and no constructor assigns/],
     ['a method assigning',
-      cls([{ name: 'x', expr: lit(1) }], null,
+      cls([{ id: 'x', expr: lit(1) }], null,
         [named('m', block([set('x', lit(2))]))]), /outside the constructor/],
     ['a method named like an instance variable',
-      cls([{ name: 'x', expr: lit(1) }], null, [named('x', lit(1))]),
+      cls([{ id: 'x', expr: lit(1) }], null, [named('x', lit(1))]),
       /like an instance variable/],
     ['a universal method\'s name',
       cls([], null, [named('iota', lit(1))]), /every object has/],
     ['an optional argument for a required variable (an assignment with `?`)',
-      cls([{ name: 'x' }], ctor([arg('x', 'opt')], block([]))),
+      cls([{ id: 'x' }], ctor([arg('x', 'opt')], block([]))),
       /Cannot assign with `\?` to `x`/],
     ['an argument named like an instance variable (as only an AST can have)',
-      Class.of('C', [cvar({ name: 'x' })], ctor([arg('x')], block([
+      Class.of('C', [cvar({ id: 'x' })], ctor([arg('x')], block([
         superOf([])])),
       [], [], null, false, null, null, ref('Object')),
       /Cannot declare `x` in the constructor/],
     ['a variable with an initializer assigned again',
-      cls([{ name: 'x', expr: lit(1) }], ctor([], block([set('x', lit(2))]))),
+      cls([{ id: 'x', expr: lit(1) }], ctor([], block([set('x', lit(2))]))),
       /`x` twice/]
   ])('finds %s', (label_unused, root, message) => {
     expect(messageOf(root)).toMatch(message);
@@ -191,7 +193,7 @@ describe('ClassChecks.firstOf()', () => {
   // A method with arguments, for the getter and operator rules.
   const method = (/** @type {string} */ name,
       /** @type {Array<*>} */ argDecls) =>
-    FunctionNode.of(name, argDecls, lit(1));
+    FunctionNode.methodOf(name, argDecls, lit(1));
 
   test.each([
     ['a getter', method('get size', [])],
@@ -255,7 +257,7 @@ describe('ClassChecks.firstOf()', () => {
 
   test('gives the path to the problem', () => {
     const root  = Block.of([], null, null, null, [], [
-      cls([{ name: 'x', expr: lit(1) }], null,
+      cls([{ id: 'x', expr: lit(1) }], null,
         [named('m', block([set('x', lit(2))]))])
     ]);
     const found = ClassChecks.firstOf(root);
@@ -282,7 +284,8 @@ describe('ClassChecks.firstOf(), of static members', () => {
       { ...statics, staticVars: (statics.staticVars ?? []).map(cvar) },
       ref('Object'));
   const sMethod = (/** @type {string} */ name, /** @type {Array<*>} */ argDecls,
-      /** @type {*} */ body = lit(1)) => FunctionNode.of(name, argDecls, body);
+      /** @type {*} */ body = lit(1)) =>
+    FunctionNode.methodOf(name, argDecls, body);
 
   /**
    * Makes the static members for static variables each with an initializer,
@@ -294,7 +297,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
    * @returns {*} The static members.
    */
   const withVars = (pairs, rest = {}, more = []) => ({
-    staticVars:        pairs.map(([name]) => ({ name })),
+    staticVars:        pairs.map(([id]) => ({ id })),
     staticConstructor: ctor([],
       block([...pairs.map(([name, expr]) => set(name, expr)), ...more])),
     ...rest
@@ -303,7 +306,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
   test('passes a class whose static code names its own side', () => {
     expect(messageOf(sCls(withVars([['a', lit(1)], ['b', ref('a')]], {
       staticMethods: [named('m', ref('b')), named('t', ref(Class.THIS_NAME))],
-      staticFuncs:   [named('h', ref('a'))]
+      staticFuncs:   [func('h', ref('a'))]
     })))).toBeNull();
   });
 
@@ -345,15 +348,15 @@ describe('ClassChecks.firstOf(), of static members', () => {
         { staticMethods: [named('m', block([set('a', lit(2))]))] }),
       'Cannot assign to static variable `a` outside a static block.'],
     ['a static variable no static block assigns',
-      { staticVars: [{ name: 'a' }] },
+      { staticVars: [{ id: 'a' }] },
       'Static variable `a` has no initializer, and no static block assigns '
         + 'it.'],
     ['a static variable the static constructor never assigns',
-      withVars([['a', lit(1)]], { staticVars: [{ name: 'a' }, { name: 'b' }] }),
+      withVars([['a', lit(1)]], { staticVars: [{ id: 'a' }, { id: 'b' }] }),
       'Static variable `b` has no initializer, and no static block assigns '
         + 'it.'],
     ['a static variable assigned on some paths',
-      withVars([], { staticVars: [{ name: 'a' }] },
+      withVars([], { staticVars: [{ id: 'a' }] },
         [If.of(ref('t'), block([set('a', lit(1))]), null)]),
       'Static variable `a` is not assigned on every path through the static '
         + 'block.'],
@@ -361,13 +364,13 @@ describe('ClassChecks.firstOf(), of static members', () => {
       withVars([['a', lit(1)]], {}, [block([set('a', lit(2))])]),
       'Cannot assign static variable `a` twice.'],
     ['a static variable assigned in a loop',
-      withVars([], { staticVars: [{ name: 'a' }] },
+      withVars([], { staticVars: [{ id: 'a' }] },
         [Loop.of(block([set('a', lit(1))]))]),
       'Cannot assign static variable `a` here: a static block assigns one '
         + 'only in a statement of its body, or of a block of an `if` there.'],
     ['a static variable assigned in a function',
-      withVars([], { staticVars: [{ name: 'a' }] },
-        [named('f', block([set('a', lit(1))])), set('a', lit(2))]),
+      withVars([], { staticVars: [{ id: 'a' }] },
+        [func('f', block([set('a', lit(1))])), set('a', lit(2))]),
       'Cannot assign static variable `a` here: a static block assigns one '
         + 'only in a statement of its body, or of a block of an `if` there.'],
     ['a static block declaring a static variable\'s name',
@@ -387,32 +390,32 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
   test('finds an object\'s code naming the class\'s side', () => {
     const statics = withVars([['k', lit(1)]],
-      { staticFuncs: [named('h', lit(1))] });
+      { staticFuncs: [func('h', lit(1))] });
 
     expect(messageOf(sCls(statics, [], [named('m', ref('k'))])))
       .toBe('Cannot use static variable `k` outside the class\'s static code.');
-    expect(messageOf(sCls(statics, [], [], [named('f', ref('h'))])))
+    expect(messageOf(sCls(statics, [], [], [func('f', ref('h'))])))
       .toBe('Cannot use static helper function `h` outside the class\'s '
         + 'static code.');
-    expect(messageOf(sCls(statics, [{ name: 'x', expr: ref('k') }])))
+    expect(messageOf(sCls(statics, [{ id: 'x', expr: ref('k') }])))
       .toBe('Cannot use static variable `k` outside the class\'s static code.');
   });
 
   test('finds the class\'s code naming an object\'s side', () => {
     expect(messageOf(sCls({ staticMethods: [named('m', ref('x'))] },
-      [{ name: 'x', expr: lit(1) }])))
+      [{ id: 'x', expr: lit(1) }])))
       .toBe('Cannot use instance variable `x` in the class\'s static code.');
     expect(messageOf(sCls(withVars([['k', ref('f')]]),
-      [], [], [named('f', lit(1))])))
+      [], [], [func('f', lit(1))])))
       .toBe('Cannot use helper function `f` in the class\'s static code.');
     expect(messageOf(sCls({ staticMethods: [named('m',
-      block([set('x', lit(2))]))] }, [{ name: 'x', expr: lit(1) }])))
+      block([set('x', lit(2))]))] }, [{ id: 'x', expr: lit(1) }])))
       .toBe('Cannot use instance variable `x` in the class\'s static code.');
   });
 
   describe('references to the class', () => {
     const statics = withVars([['k', lit(1)]], {
-      staticFuncs: [named('h', lit(1))],
+      staticFuncs: [func('h', lit(1))],
       staticMethods: [named('s', lit(1)), named('get g', lit(2))] });
     const get     = (/** @type {string} */ target,
         /** @type {string} */ name) => Call.of(ref(target), `get ${name}`, []);
@@ -425,12 +428,12 @@ describe('ClassChecks.firstOf(), of static members', () => {
         /** @type {string} */ name) => StaticRef.of(ref(target), name);
 
     test('passes an object\'s code reaching the class\'s side', () => {
-      expect(messageOf(sCls(statics, [{ name: 'x', expr: state(Class.CLASS_NAME, 'k') }],
+      expect(messageOf(sCls(statics, [{ id: 'x', expr: state(Class.CLASS_NAME, 'k') }],
         [named('m', state(Class.CLASS_NAME, 'h')), named('n', call(Class.CLASS_NAME, 's')),
           named('o', get(Class.CLASS_NAME, 'g')),
           named('p', Call.of(state(Class.CLASS_NAME, 'h'), Call.CALL_METHOD, [])),
           named('q', get(Class.CLASS_NAME, 'name'))],
-        [named('f', state('C', 'k'))])))
+        [func('f', state('C', 'k'))])))
         .toBeNull();
     });
 
@@ -481,7 +484,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
     });
 
     test('finds `class` as a variable\'s guard', () => {
-      expect(messageOf(cls([{ name: 'x', guard: ref(Class.CLASS_NAME), expr: lit(1) }],
+      expect(messageOf(cls([{ id: 'x', guard: ref(Class.CLASS_NAME), expr: lit(1) }],
         null)))
         .toBe('Cannot use `class` except to begin a class or '
           + '`class.<name>`.');
@@ -541,7 +544,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
     test('finds a static helper used before every static variable is '
       + 'assigned', () => {
       expect(messageOf(sCls(withVars([['a', lit(1)], ['c', ref('h')]], {
-        staticFuncs: [named('h', lit(1))] }))))
+        staticFuncs: [func('h', lit(1))] }))))
         .toBe('Cannot use static helper function `h` before every static '
           + 'variable is assigned.');
     });
@@ -549,12 +552,12 @@ describe('ClassChecks.firstOf(), of static members', () => {
     test('passes a static helper used once every static variable is '
       + 'assigned', () => {
       expect(messageOf(sCls(withVars([['a', lit(1)]], {
-        staticFuncs: [named('h', lit(1))] }, [ref('h')]))))
+        staticFuncs: [func('h', lit(1))] }, [ref('h')]))))
         .toBeNull();
     });
 
     test('finds a static method named like a static helper function', () => {
-      expect(messageOf(sCls({ staticFuncs: [named('h', lit(1))],
+      expect(messageOf(sCls({ staticFuncs: [func('h', lit(1))],
         staticMethods: [named('h', lit(2))] })))
         .toBe('Cannot name static method `h` like a static helper function.');
     });
@@ -563,7 +566,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       const inner = Class.of('D', ...desugared([], null),
         [named('g', state(Class.CLASS_NAME, 'j'))],
         [], null, false, null,
-        { ...withVars([['j', lit(1)]]), staticVars: [cvar({ name: 'j' })] },
+        { ...withVars([['j', lit(1)]]), staticVars: [cvar({ id: 'j' })] },
         ref('Object'));
       const body  = Block.of([], state(Class.CLASS_NAME, 'k'), null, null, [], [inner]);
 
@@ -584,7 +587,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
     const hides = sMethod('m', [arg('x')], ref('x'));
 
     expect(messageOf(sCls({ staticMethods: [hides] },
-      [{ name: 'x', expr: lit(1) }]))).toBeNull();
+      [{ id: 'x', expr: lit(1) }]))).toBeNull();
   });
 
   test('gives the path to the problem', () => {
@@ -605,18 +608,18 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
       null, null, ref('A'));
 
   test('passes a constructor which calls `super(...)` on every path', () => {
-    expect(messageOf(sub([{ name: 'x' }],
+    expect(messageOf(sub([{ id: 'x' }],
       ctor([arg('x')], block([superCall(), ref('x')]))))).toBeNull();
   });
 
   test('passes an assignment after `super(...)`', () => {
-    expect(messageOf(sub([{ name: 'x' }],
+    expect(messageOf(sub([{ id: 'x' }],
       ctor([arg('a')], block([superCall(), set('x', ref('a'))])))))
       .toBeNull();
   });
 
   test('passes a constructor of the implicit sort, and none at all', () => {
-    expect(messageOf(sub([{ name: 'x', expr: lit(1) }], null))).toBeNull();
+    expect(messageOf(sub([{ id: 'x', expr: lit(1) }], null))).toBeNull();
     expect(messageOf(sub([], null))).toBeNull();
   });
 
@@ -657,13 +660,13 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test.each([
     ['`this` in a constructor',
-      () => cls([{ name: 'x' }], ctor([], block([ref(Class.THIS_NAME),
+      () => cls([{ id: 'x' }], ctor([], block([ref(Class.THIS_NAME),
         set('x', lit(1))])))],
     ['`this` in a function made in a constructor',
-      () => cls([{ name: 'x' }], ctor([], block([
+      () => cls([{ id: 'x' }], ctor([], block([
         FunctionNode.of(null, [], ref(Class.THIS_NAME)), set('x', lit(1))])))],
     ['an initializer using `this`',
-      () => cls([{ name: 'x', expr: ref(Class.THIS_NAME) }], null)],
+      () => cls([{ id: 'x', expr: ref(Class.THIS_NAME) }], null)],
     ['`this` and `super.<name>` before and after the call',
       () => sub([], ctor([], block([ref(Class.THIS_NAME),
         Call.of(Super.of(), 'm', []), superCall(), ref(Class.THIS_NAME),

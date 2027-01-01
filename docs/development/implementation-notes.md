@@ -1056,7 +1056,9 @@ project, for its program not to be able to tell:
   others is a directory that isn't a module.
 
 For the path of a module, it would give its own, `!/`, and the path of the
-module within it, as Java does for a `.jar`.
+module within it, as a URL of Java's for [what is in a
+`.jar`](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/net/JarURLConnection.html)
+does.
 
 A module is **reached** by an import, by being on the way to one which is
 imported by its public name, or by an `export module` in one which is reached.
@@ -1207,6 +1209,35 @@ number of its errors.
 The checks each find problems with a walk that keeps nothing for an error's
 sake, and walk again to say where only once there is a problem. A valid program
 doesn't pay for the rest.
+
+### What supervisors are told
+
+The [messages for supervisors](../flan/vats.md#supervisors) wait in a queue:
+`VatMessages` of `flan-exec`, in the JS and in the Rust (`vat_messages.rs`).
+
+* **It costs nothing where it isn't used.** There is no queue until there is
+  something to tell (`Frames.state.messages`, and `VatTable::messages`). So
+  without one, a call between vats does one comparison more as it returns, and
+  a vat with no supervisor has an empty field. That a vat is in the middle of a
+  call isn't counted as calls come and go, but found from the calls in progress
+  (`vatCall`, and `Vm::vat_calls`), when there is a message which might be
+  delivered.
+* **Each call between vats delivers what can be** as it returns, once its result
+  or its error is settled, since only then is it known whether the called vat has
+  ended. A message goes to a vat below the one to which control returns, so what
+  is delivered runs on no more of the stack than that vat had in use itself.
+* **A host which runs a program itself,** as `flan` does, and not by a
+  `VatHandle`, has what waits delivered as the program is done
+  (`Vat#deliverMessages()`, and in the Rust, `Vm::run_root()`). A session does
+  that inside what an interrupt undoes, as part of the entry.
+* **The vat to which control returned is blocked** during a delivery, though it
+  made no call, since it is in the middle of its own code.
+* **An error goes up when it's found that it can't be told,** and not only as it
+  is sent: a vat which ends may have had some waiting. So each ending is
+  followed by a pass over the queue (`VatHandle#passOn()`, and in the Rust,
+  `VatTable::pass_on()`), and the ended vat keeps its supervisor until then. In
+  the Rust, this has to come before the collector may take the vat away, since
+  its maker isn't known after that.
 
 ### The Rust evaluator
 
@@ -1468,10 +1499,10 @@ reaches `fvi` as an `Error`; the line for one of reading the input, by its
 problem; where a span is in the program; and the `--no-read` hint for an unbound
 `it`. The system program `fviMain` (below) imports all of these. `moduleErrors`
 quotes a string for the text of a problem which a module throws, and words a
-failure of a read where the file is already named. The `core:` modules import
-it, and so do these. A module throws an error for its caller with a plain `throw`:
-the frames of system Flan are built in, so the error is located at the call into
-the module.
+failure to read or close a file where that is already named. The `core:` modules
+import it, and so do these. A module throws an error for its caller with a plain
+`throw`: the frames of system Flan are built in, so the error is located at the
+call into the module.
 
 Those modules are internal: each is the import source
 <code>sys:<i>name</i></code>, which only a vat of system Flan serves to its
@@ -1822,15 +1853,16 @@ A value printed with incremental writes off (`incrementalWrites: false`, or
 terminal) is made whole, with its trailing newline, and then written in a
 single write. An implementation must not split that write into several, not
 even to save memory: holding the whole text, and joining its pieces into one
-string, is the accepted price of the write being one unit. Whether the
-operating system then delivers it in one piece (POSIX promises that only for
-a pipe write of up to `PIPE_BUF` bytes) is outside the contract; the
-implementation's part is to make one write. (The one exception is forced
-by the engine: in JS, a text exactly as long as a string can be has no room
-for the newline, which then follows in a second write.) A value that cannot
-be written in the format writes nothing. With incremental writes on, the text is
-written in pieces as it is made, and a failure partway leaves what was
-written before it.
+string, is the accepted price of the write being one unit. What the operating
+system makes of it is outside the contract: POSIX keeps a [write to a
+pipe](https://pubs.opengroup.org/onlinepubs/9799919799/functions/write.html) of
+up to `PIPE_BUF` bytes from being mixed with what others write there, but a
+reader may still get it in several pieces. The implementation's part is to make
+one write. (The one exception is forced by the engine: in JS, a text exactly as
+long as a string can be has no room for the newline, which then follows in a
+second write.) A value that cannot be written in the format writes nothing. With
+incremental writes on, the text is written in pieces as it is made, and a
+failure partway leaves what was written before it.
 
 ## Names a desugaring makes
 

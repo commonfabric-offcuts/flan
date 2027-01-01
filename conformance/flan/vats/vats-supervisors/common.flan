@@ -1,0 +1,12 @@
+import { flanCode } from core:dataFormats
+import { messageOf } from core:errors
+
+fn vatOf(text, grant: grant :: ?Record, supervisor: by :: ?Object) {
+  return vats.make(flanCode.parse(text), grant: ?grant, supervisor: ?by)
+}
+
+fn say(text) { stdout.printStr(`${text}\n`) }
+
+fn told(f) => try { => `${f()}` } catch (e) { => messageOf(e) }
+
+const EXITS = "=> fn () => intrinsics.exit.break(3)"

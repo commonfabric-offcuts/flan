@@ -12,14 +12,14 @@ fval1:
           },
           resultOpt: true
         },
-        name: @C,
+        id: @C,
         staticConstructor: #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.VarSet@1 {
-                expr: #core.flan.ast.VarRef@1 { name: @Int },
-                name: @G
+                expr: #core.flan.ast.VarRef@1 { id: @Int },
+                id: @G
               }
             ]
           },
@@ -35,28 +35,28 @@ fval1:
             },
             name: @m,
             resultGuard: #core.flan.ast.VarRef@1 {
-              name: @G,
+              id: @G,
               span: { length: 1, start: 30 }
             },
             resultOpt: true,
             span: { length: 20, path: "(method)", start: 20 }
           }
         ],
-        staticVars: [#core.flan.ast.ClassVar@1 { name: @G }],
-        superclass: #core.flan.ast.VarRef@1 { name: @Object }
+        staticVars: [#core.flan.ast.ClassVar@1 { id: @G }],
+        superclass: #core.flan.ast.VarRef@1 { id: @Object }
       }
     ],
     result: #core.flan.ast.Call@1 {
       message: #core.flan.ast.Message@1 { args: [], name: @m },
-      target: #core.flan.ast.VarRef@1 { name: @C }
+      target: #core.flan.ast.VarRef@1 { id: @C }
     },
     statements: []
   },
   imports: [
     #core.flan.ast.Import@1 {
       bindings: [
-        { key: @Int, name: @Int },
-        { key: @Object, name: @Object }
+        { key: @Int, id: @Int },
+        { key: @Object, id: @Object }
       ],
       source: "core:base"
     }

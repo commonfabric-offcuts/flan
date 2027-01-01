@@ -724,10 +724,10 @@ describe('`::` guards on `let` class members', () => {
           VarSet.of('x', Literal.of(new FabricInt(7n)))
         ], null), null, null, true),
         [
-          FunctionNode.of('set', [Arg.of('v', 'required')],
+          FunctionNode.methodOf('set', [Arg.of('v', 'required')],
             Block.of([VarSet.of('x', VarRef.of('v'))], null),
             null, null, true),
-          FunctionNode.of('get', [], VarRef.of('x'))
+          FunctionNode.methodOf('get', [], VarRef.of('x'))
         ],
         [], null, false, null, { staticConstructor: emptyStatic },
         VarRef.of('Object'));
@@ -767,7 +767,7 @@ describe('`::` guards on `let` class members', () => {
               SuperConstruct.of(Literal.of(Fval1Parser.parseOne('[]')))
             ], null), null, null, [], [], true),
             null, null, true),
-            [FunctionNode.of('get', [], VarRef.of('a'))],
+            [FunctionNode.methodOf('get', [], VarRef.of('a'))],
             [], null, false, null, { staticConstructor: emptyStatic },
             VarRef.of('Object'))
         ]));
@@ -790,7 +790,7 @@ describe('`::` guards on `let` class members', () => {
               SuperConstruct.of(Literal.of(Fval1Parser.parseOne('[]')))
             ], null), null, null, [], [], true),
             null, null, true),
-            [FunctionNode.of('get', [], VarRef.of('x'))],
+            [FunctionNode.methodOf('get', [], VarRef.of('x'))],
             [], null, false, null, { staticConstructor: emptyStatic },
             VarRef.of('Object'))
         ])));

@@ -14,12 +14,13 @@ import { StandardStreams } from '#x/StandardStreams';
  *
  * @param {Array<string>} events The log.
  * @param {object} [options] Options: `failing`, the error code each write
- *   to a stream fails with, by the stream (`{ 1: 'EPIPE' }`); and `exits`,
- *   whether the host has an `exit()` (by default, it does).
+ *   to a stream fails with, by the stream (`{ 1: 'EPIPE' }`); `closing`, the
+ *   same for closes, without which the host has no `closeOutput()`; and
+ *   `exits`, whether the host has an `exit()` (by default, it does).
  * @returns {object} The I/O environment.
  */
 function hostOf(events, options = {}) {
-  const { failing = {}, exits = true } = options;
+  const { failing = {}, closing = null, exits = true } = options;
   const write = (/** @type {number} */ fd, /** @type {*} */ data) => {
     const code = failing[fd];
 
@@ -36,9 +37,20 @@ function hostOf(events, options = {}) {
     throw new Exit(status);
   };
 
-  return exits
-    ? { write, writeBytes: write, exit }
-    : { write, writeBytes: write };
+  const closeOutput = (/** @type {number} */ fd) => {
+    events.push(`close ${fd}`);
+
+    if (closing[fd] !== undefined) {
+      throw hostError(closing[fd]);
+    }
+  };
+
+  return {
+    write,
+    writeBytes: write,
+    ...(exits ? { exit } : {}),
+    ...((closing === null) ? {} : { closeOutput })
+  };
 }
 
 /**
@@ -351,6 +363,81 @@ describe('endingStatusOf()', () => {
   });
 });
 
+describe('end()', () => {
+  const failureOf = (/** @type {string} */ path) =>
+    FlanRuntimeError.ioFailed('close', 'EIO', { path }).message;
+
+  test('closes stdout, and then stderr, and gives the status', () => {
+    const events  = [];
+    const streams = new StandardStreams(hostOf(events, { closing: {} }));
+
+    expect(streams.end(3)).toBe(3);
+    expect(events).toStrictEqual(['close 1', 'close 2']);
+  });
+
+  test('does nothing for a host which can\'t close them', () => {
+    const events = [];
+
+    expect(new StandardStreams(hostOf(events)).end(3)).toBe(3);
+    expect(events).toStrictEqual([]);
+  });
+
+  test('reports each noted failure, in order, after the output held back, and gives 1', () => {
+    const events              = [];
+    const { streams, buffer } = holdingOver(hostOf(events, { closing: {} }));
+
+    buffer.write('a');
+    streams.endLineBy(() => buffer.write('\n'));
+    streams.noteUnhandled([failureOf('x'), failureOf('y')]);
+    streams.noteUnhandled([failureOf('z')]);
+    expect(streams.end(3)).toBe(1);
+    expect(events.join('|').replaceAll('\n', '~')).toBe(
+      '1: a|1: ~|2: Cannot close `x`: EIO.~|1: ~|2: Cannot close `y`: EIO.~'
+        + '|1: ~|2: Cannot close `z`: EIO.~|close 1|close 2');
+  });
+
+  test.each([
+    [{ 1: 'EIO' }, ['close 1', '2: Cannot close `stdout`: EIO.\n', 'close 2']],
+    [{ 2: 'EIO' }, ['close 1', 'close 2']]
+  ])('gives 1 where a stream can\'t be closed, as for %j', (closing, wanted) => {
+    const events = [];
+
+    expect(new StandardStreams(hostOf(events, { closing })).end(0)).toBe(1);
+    expect(events).toStrictEqual(wanted);
+  });
+
+  test('takes a stream which isn\'t open as closed, unless it was written to', () => {
+    const closing = { 1: 'EBADF', 2: 'EBADF' };
+    const streams = new StandardStreams(hostOf([], { closing }));
+
+    streams.write(1, '');
+    expect(streams.end(0)).toBe(0);
+
+    for (const fd of [1, 2]) {
+      const written = new StandardStreams(hostOf([], { closing }));
+
+      written.write(fd, 'x');
+      expect(written.end(0)).toBe(1);
+    }
+  });
+
+  test('writes no message once `stderr` is closed, or where it can\'t be written, and still gives 1', () => {
+    const events = [];
+    const closed = new StandardStreams(hostOf(events, { closing: {} }));
+    const broken = new StandardStreams(
+      hostOf(events, { closing: {}, failing: { 2: 'EBADF' } }));
+
+    closed.closeStderr();
+
+    for (const streams of [closed, broken]) {
+      streams.noteUnhandled([failureOf('x')]);
+      expect(streams.end(0)).toBe(1);
+    }
+
+    expect(events).toStrictEqual(['close 1', 'close 2', 'close 1', 'close 2']);
+  });
+});
+
 describe('run()', () => {
   test('ends the run however it ends, and gives its status', () => {
     const events  = [];
@@ -372,5 +459,25 @@ describe('run()', () => {
       return 0;
     }, () => buffer.flush())).toBe(1);
     expect(events).toStrictEqual(['2: Cannot write to `stdout`: EBADF.\n']);
+  });
+
+  test('ends the output last, after the report of a write which failed', () => {
+    const events              = [];
+    const { streams, buffer } =
+      holdingOver(hostOf(events, { failing: { 1: 'ENOSPC' }, closing: {} }));
+
+    expect(streams.run(() => {
+      buffer.write('a\n');
+      return 3;
+    }, () => {
+      streams.noteUnhandled([
+        FlanRuntimeError.ioFailed('close', 'EIO', { path: 'x' }).message
+      ]);
+      buffer.flush();
+    })).toBe(1);
+    expect(events).toStrictEqual([
+      '2: Cannot write to `stdout`: ENOSPC.\n',
+      '2: Cannot close `x`: EIO.\n', 'close 1', 'close 2'
+    ]);
   });
 });

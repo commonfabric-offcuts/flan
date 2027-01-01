@@ -2,7 +2,7 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     vars: [
       #core.flan.ast.VarDef@1 {
-        name: @G,
+        id: @G,
         expr: #core.flan.ast.Literal@1 { value: 1 },
         mutable: true
       }
@@ -11,7 +11,7 @@ fval1: #core.flan.ast.Program@1 {
     result: #core.flan.ast.Function@1 {
       args: [],
       resultGuard: #core.flan.ast.OptionalGuard@1 {
-        guard: #core.flan.ast.VarRef@1 { name: @G }
+        guard: #core.flan.ast.VarRef@1 { id: @G }
       },
       expr: #core.flan.ast.Literal@1 { value: 1 }
     }

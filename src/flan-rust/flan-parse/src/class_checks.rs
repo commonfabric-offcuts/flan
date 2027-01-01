@@ -110,7 +110,7 @@ fn cross_use_msg(is_static: bool, word: &str, name: &FlanStringAtom) -> String {
 
 fn static_ref_text(target: &CoreExpr, name: &FlanStringAtom) -> String {
     let shown = match target {
-        CoreExpr::VarRef(v) => reference_text_of(&v.name),
+        CoreExpr::VarRef(v) => reference_text_of(&v.id),
         _ => "...".to_string(),
     };
     format!("{shown}.{}", name_text_of_atom(name))
@@ -534,7 +534,7 @@ impl<'a> Checker<'a> {
     ) {
         let span = node.span.as_ref();
         let is_built_in = node
-            .name
+            .id
             .as_ref()
             .and_then(FlanStringAtom::as_ascii)
             .is_some_and(|n| self.built_in_classes.contains(&n));
@@ -597,7 +597,7 @@ impl<'a> Checker<'a> {
 
         // Phase 0.2: Helper function names vs instance variables / member classes.
         for f in &node.instance_funcs {
-            let name = f.name.as_ref().expect("helper has name");
+            let name = f.id.as_ref().expect("helper has an id");
             if let Some(&idx) = ivar_indices.get(name) {
                 let v = &node.instance_vars[idx];
                 self.record_err(
@@ -619,7 +619,7 @@ impl<'a> Checker<'a> {
             let static_funcs: HashSet<&FlanStringAtom> = node
                 .static_funcs
                 .iter()
-                .filter_map(|f| f.name.as_ref())
+                .filter_map(|f| f.id.as_ref())
                 .collect();
             let mut smethod_names: HashSet<&FlanStringAtom> =
                 HashSet::with_capacity(node.static_methods.len());
@@ -698,7 +698,7 @@ impl<'a> Checker<'a> {
         let ihelpers: HashSet<&FlanStringAtom> = node
             .instance_funcs
             .iter()
-            .filter_map(|f| f.name.as_ref())
+            .filter_map(|f| f.id.as_ref())
             .collect();
         for (list, owner) in [
             (&node.instance_methods, "a method's"),
@@ -745,7 +745,7 @@ impl<'a> Checker<'a> {
             let sfuncs: HashSet<&FlanStringAtom> = node
                 .static_funcs
                 .iter()
-                .filter_map(|f| f.name.as_ref())
+                .filter_map(|f| f.id.as_ref())
                 .collect();
             for (list, owner) in [
                 (&node.static_methods, "a static method's"),
@@ -755,7 +755,7 @@ impl<'a> Checker<'a> {
                     let fn_span = opt_span_or(fn_def.span.as_ref(), span);
                     for p in &fn_def.args {
                         if let Some(ref g) = p.guard
-                            && sfuncs.contains(&g.name)
+                            && sfuncs.contains(&g.id)
                         {
                             let gspan =
                                 opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), fn_span));
@@ -766,13 +766,13 @@ impl<'a> Checker<'a> {
                                 NodePtr::VarRef(g),
                                 format!(
                                     "Cannot use static helper function `{}` in {owner} guard.",
-                                    variable_text_of(&g.name)
+                                    variable_text_of(&g.id)
                                 ),
                             );
                         }
                     }
                     if let Some(g) = fn_def.result_guard_ref()
-                        && sfuncs.contains(&g.name)
+                        && sfuncs.contains(&g.id)
                     {
                         let rg_span = fn_def.result_guard.as_ref().and_then(|rg| rg.span());
                         let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, fn_span));
@@ -783,7 +783,7 @@ impl<'a> Checker<'a> {
                             NodePtr::VarRef(g),
                             format!(
                                 "Cannot use static helper function `{}` in {owner} guard.",
-                                variable_text_of(&g.name)
+                                variable_text_of(&g.id)
                             ),
                         );
                     }
@@ -812,7 +812,7 @@ impl<'a> Checker<'a> {
                 if let Some(ScopeBinding::ClassMember {
                     class_idx: owner_idx,
                     kind,
-                }) = self.scope.top(&g.name)
+                }) = self.scope.top(&g.id)
                     && owner_idx == class_idx
                 {
                     let wrong_side_word = match (is_static, kind) {
@@ -835,26 +835,22 @@ impl<'a> Checker<'a> {
                         _ => None,
                     };
                     if let Some(word) = wrong_side_word {
-                        found.push((
-                            gspan.cloned(),
-                            gptr,
-                            cross_use_msg(is_static, word, &g.name),
-                        ));
+                        found.push((gspan.cloned(), gptr, cross_use_msg(is_static, word, &g.id)));
                         continue;
                     }
                 }
-                if g.name == v.name {
+                if g.id == v.id {
                     found.push((
                         gspan.cloned(),
                         gptr,
                         format!(
                             "Cannot use {side} variable `{}` before it is assigned.",
-                            variable_text_of(&v.name)
+                            variable_text_of(&v.id)
                         ),
                     ));
                     continue;
                 }
-                if g.name == self.class_name && self.is_class_word_visible() {
+                if g.id == self.class_name && self.is_class_word_visible() {
                     found.push((
                         gspan.cloned(),
                         gptr,
@@ -879,7 +875,7 @@ impl<'a> Checker<'a> {
 
     /// Whether an expression is the `class` of the innermost active class.
     fn is_class_word(&self, expr: &CoreExpr) -> bool {
-        matches!(expr, CoreExpr::VarRef(v) if v.name == self.class_name)
+        matches!(expr, CoreExpr::VarRef(v) if v.id == self.class_name)
             && self.is_class_word_visible()
     }
 
@@ -891,10 +887,10 @@ impl<'a> Checker<'a> {
     ) {
         let target = NodePtr::VarRef(g);
         if let Some(class_idx) = only_ctor_for {
-            self.check_var_ctor_use(&g.name, gspan, target, class_idx);
+            self.check_var_ctor_use(&g.id, gspan, target, class_idx);
             return;
         }
-        self.on_var(&g.name, gspan, target);
+        self.on_var(&g.id, gspan, target);
     }
 
     fn on_var(&mut self, name: &FlanStringAtom, span: Option<&Span>, target: NodePtr) {
@@ -1037,7 +1033,7 @@ impl<'a> Checker<'a> {
     /// Whether a call is a `return` of a constructor, if so giving the class.
     fn returning_class_of(&self, call: &CoreCall) -> Option<usize> {
         match call.target.as_ref() {
-            CoreExpr::VarRef(v) if v.name == self.return_breaker => match self.scope.top(&v.name) {
+            CoreExpr::VarRef(v) if v.id == self.return_breaker => match self.scope.top(&v.id) {
                 Some(ScopeBinding::ReturnBreaker { class_idx }) => Some(class_idx),
                 _ => None,
             },
@@ -1183,11 +1179,11 @@ impl<'a> Checker<'a> {
         let is_helper = if is_static {
             node.static_funcs
                 .iter()
-                .any(|f| f.name.as_ref() == Some(name))
+                .any(|f| f.id.as_ref() == Some(name))
         } else {
             node.instance_funcs
                 .iter()
-                .any(|f| f.name.as_ref() == Some(name))
+                .any(|f| f.id.as_ref() == Some(name))
         };
         if is_helper {
             let kind = if is_static {
@@ -1326,7 +1322,7 @@ impl<'a> Checker<'a> {
         if self.active_classes.is_empty() {
             return;
         }
-        let Some(ScopeBinding::ClassMember { class_idx, kind }) = self.scope.top(&a.name) else {
+        let Some(ScopeBinding::ClassMember { class_idx, kind }) = self.scope.top(&a.id) else {
             return;
         };
         let cls = &self.active_classes[class_idx];
@@ -1353,11 +1349,11 @@ impl<'a> Checker<'a> {
                     aptr,
                     format!(
                         "Cannot assign to static variable `{}` outside a static block.",
-                        variable_text_of(&a.name)
+                        variable_text_of(&a.id)
                     ),
                 );
             } else if !part.is_static() {
-                let msg = cross_use_msg(false, "static variable", &a.name);
+                let msg = cross_use_msg(false, "static variable", &a.id);
                 self.record_err(class_id, PHASE_SIDES, aspan, aptr, msg);
             }
         }
@@ -1380,7 +1376,7 @@ impl<'a> Checker<'a> {
                     aptr,
                     format!(
                         "Cannot assign to {what} `{}` outside the constructor.",
-                        variable_text_of(&a.name)
+                        variable_text_of(&a.id)
                     ),
                 );
             } else if part.is_static() {
@@ -1396,7 +1392,7 @@ impl<'a> Checker<'a> {
                     aptr,
                     format!(
                         "Cannot use {what} `{}` in the class's static code.",
-                        variable_text_of(&a.name)
+                        variable_text_of(&a.id)
                     ),
                 );
             }
@@ -1434,7 +1430,7 @@ impl<'a> Checker<'a> {
                         aptr,
                         format!(
                             "Cannot assign {side} variable `{}` here: {where_allowed}",
-                            variable_text_of(&a.name)
+                            variable_text_of(&a.id)
                         ),
                     );
                 }
@@ -1489,10 +1485,10 @@ impl<'a> Checker<'a> {
         node_ptr: NodePtr,
     ) {
         let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
-            if v.name == self.class_name {
+            if v.id == self.class_name {
                 (self.is_class_word_visible() && !self.active_classes.is_empty())
                     .then(|| (self.active_classes.len() - 1, true))
-            } else if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(&v.name) {
+            } else if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(&v.id) {
                 Some((class_idx, false))
             } else {
                 None
@@ -1529,7 +1525,7 @@ impl<'a> Checker<'a> {
             buf.into_atom()
         };
         let has_getter = owner.static_getter_names.contains(&getter_name);
-        let shown_name = shown_name_of(owner.node.name.as_ref());
+        let shown_name = shown_name_of(owner.node.id.as_ref());
         let unassigned_svar = !self.active_classes[owner_idx].is_exempting
             && part == ClassPart::StaticCtor
             && !owner.assign_state.done
@@ -1599,7 +1595,7 @@ impl<'a> Checker<'a> {
         let CoreExpr::VarRef(v) = target else {
             return;
         };
-        if v.name != self.class_name {
+        if v.id != self.class_name {
             return;
         }
         let Some(cur) = self.active_classes.last() else {
@@ -1631,7 +1627,7 @@ impl<'a> Checker<'a> {
         here: Option<&'a Span>,
     ) {
         let check_guard_in_outer = |checker: &mut Self, g: &CoreVarRef, gspan: Option<&Span>| {
-            let Some(ScopeBinding::ClassMember { class_idx, kind }) = checker.scope.top(&g.name)
+            let Some(ScopeBinding::ClassMember { class_idx, kind }) = checker.scope.top(&g.id)
             else {
                 return;
             };
@@ -1641,7 +1637,7 @@ impl<'a> Checker<'a> {
             }
             let cls = &checker.active_classes[class_idx];
             if cls.part.is_ctor() && !cls.assign_state.done {
-                checker.check_member_ctor_use(class_idx, kind, &g.name, gspan, NodePtr::VarRef(g));
+                checker.check_member_ctor_use(class_idx, kind, &g.id, gspan, NodePtr::VarRef(g));
             }
         };
 
@@ -1669,7 +1665,7 @@ impl<'a> Checker<'a> {
 
         // 2a. Instance constructor/methods/helpers guards (with the class's own name shadowed).
         let inst_mark = self.scope.mark();
-        if let Some(ref name) = mcls.name {
+        if let Some(ref name) = mcls.id {
             self.scope.push(name.clone(), ScopeBinding::Local);
         }
         check_fn_guards(self, &mcls.instance_constructor);
@@ -1683,14 +1679,14 @@ impl<'a> Checker<'a> {
 
         // 2b. Static methods/helpers guards.
         let sguard_mark = self.scope.mark();
-        if let Some(ref name) = mcls.name {
+        if let Some(ref name) = mcls.id {
             self.scope.push(name.clone(), ScopeBinding::Local);
         }
         for v in &mcls.static_vars {
-            self.scope.push(v.name.clone(), ScopeBinding::Local);
+            self.scope.push(v.id.clone(), ScopeBinding::Local);
         }
         for f in &mcls.static_funcs {
-            if let Some(ref fn_name) = f.name {
+            if let Some(ref fn_name) = f.id {
                 self.scope.push(fn_name.clone(), ScopeBinding::Local);
             }
         }
@@ -1705,22 +1701,22 @@ impl<'a> Checker<'a> {
         // 3a. Static variable guards.
         let svar_mark = self.scope.mark();
         for v in mcls.instance_vars.iter().chain(&mcls.static_vars) {
-            self.scope.push(v.name.clone(), ScopeBinding::Local);
+            self.scope.push(v.id.clone(), ScopeBinding::Local);
         }
         for f in &mcls.instance_funcs {
-            if let Some(ref fn_name) = f.name {
+            if let Some(ref fn_name) = f.id {
                 self.scope.push(fn_name.clone(), ScopeBinding::Local);
             }
         }
         let own_sfuncs: HashSet<&FlanStringAtom> = mcls
             .static_funcs
             .iter()
-            .filter_map(|f| f.name.as_ref())
+            .filter_map(|f| f.id.as_ref())
             .collect();
         for v in &mcls.static_vars {
             if let Some(ref g) = v.guard {
                 let gspan = opt_span_or(g.span.as_ref(), opt_span_or(v.span.as_ref(), here));
-                if own_sfuncs.contains(&g.name) {
+                if own_sfuncs.contains(&g.id) {
                     let parent = &self.active_classes[parent_idx];
                     if parent.part.is_ctor()
                         && !parent.assign_state.done
@@ -1736,7 +1732,7 @@ impl<'a> Checker<'a> {
                             NodePtr::VarRef(g),
                             format!(
                                 "Cannot use static helper function `{}` before every {side} variable is assigned.",
-                                variable_text_of(&g.name)
+                                variable_text_of(&g.id)
                             ),
                         );
                         continue;
@@ -1779,19 +1775,19 @@ impl<'a> Checker<'a> {
                 let msg = match (is_static, v.member_class) {
                     (false, true) => format!(
                         "Member class `{}` is not made by the constructor.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                     (false, false) => format!(
                         "Instance variable `{}` has no initializer, and no constructor assigns it.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                     (true, true) => format!(
                         "Static member class `{}` is not made by the static constructor.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                     (true, false) => format!(
                         "Static variable `{}` has no initializer, and no static block assigns it.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                 };
                 self.record_err(class_id, phase, vspan, NodePtr::ClassVar(v), msg);
@@ -1801,19 +1797,19 @@ impl<'a> Checker<'a> {
                 let msg = match (is_static, v.member_class) {
                     (false, true) => format!(
                         "Member class `{}` is not made on every path through the constructor.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                     (false, false) => format!(
                         "Instance variable `{}` is not assigned on every path through the constructor.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                     (true, true) => format!(
                         "Static member class `{}` is not made on every path through the static constructor.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                     (true, false) => format!(
                         "Static variable `{}` is not assigned on every path through the static block.",
-                        variable_text_of(&v.name)
+                        variable_text_of(&v.id)
                     ),
                 };
                 self.record_err(
@@ -1856,19 +1852,19 @@ impl<'a> Checker<'a> {
                 let fspan = opt_span_or(f.span.as_ref(), here);
                 for p in &f.args {
                     if let Some(ref g) = p.guard
-                        && let Some(&idx) = cls.svar_indices.get(&g.name)
+                        && let Some(&idx) = cls.svar_indices.get(&g.id)
                         && !cls.assign_state.assigned.contains(idx)
                     {
                         let is_member = node.static_vars[idx].member_class;
                         let msg = if is_member {
                             format!(
                                 "Cannot use static member class `{}` before it is made.",
-                                variable_text_of(&g.name)
+                                variable_text_of(&g.id)
                             )
                         } else {
                             format!(
                                 "Cannot use static variable `{}` before it is assigned.",
-                                variable_text_of(&g.name)
+                                variable_text_of(&g.id)
                             )
                         };
                         err = Some((
@@ -1881,19 +1877,19 @@ impl<'a> Checker<'a> {
                     }
                 }
                 if let Some(g) = f.result_guard_ref()
-                    && let Some(&idx) = cls.svar_indices.get(&g.name)
+                    && let Some(&idx) = cls.svar_indices.get(&g.id)
                     && !cls.assign_state.assigned.contains(idx)
                 {
                     let is_member = node.static_vars[idx].member_class;
                     let msg = if is_member {
                         format!(
                             "Cannot use static member class `{}` before it is made.",
-                            variable_text_of(&g.name)
+                            variable_text_of(&g.id)
                         )
                     } else {
                         format!(
                             "Cannot use static variable `{}` before it is assigned.",
-                            variable_text_of(&g.name)
+                            variable_text_of(&g.id)
                         )
                     };
                     let rg_span = f.result_guard.as_ref().and_then(|rg| rg.span());
@@ -1919,7 +1915,7 @@ fn instance_member_in_guard_msg(
     ihelpers: &HashSet<&FlanStringAtom>,
     owner: &str,
 ) -> Option<String> {
-    if let Some(&idx) = ivar_indices.get(&g.name) {
+    if let Some(&idx) = ivar_indices.get(&g.id) {
         let what = if node.instance_vars[idx].member_class {
             "member class"
         } else {
@@ -1927,13 +1923,13 @@ fn instance_member_in_guard_msg(
         };
         return Some(format!(
             "Cannot use {what} `{}` in {owner} guard.",
-            variable_text_of(&g.name)
+            variable_text_of(&g.id)
         ));
     }
-    if ihelpers.contains(&g.name) {
+    if ihelpers.contains(&g.id) {
         return Some(format!(
             "Cannot use helper function `{}` in {owner} guard.",
-            variable_text_of(&g.name)
+            variable_text_of(&g.id)
         ));
     }
     None
@@ -2022,13 +2018,13 @@ fn has_static_member_fn_guards(
         for f in list {
             for p in &f.args {
                 if let Some(ref g) = p.guard
-                    && svar_indices.contains_key(&g.name)
+                    && svar_indices.contains_key(&g.id)
                 {
                     return true;
                 }
             }
             if let Some(g) = f.result_guard_ref()
-                && svar_indices.contains_key(&g.name)
+                && svar_indices.contains_key(&g.id)
             {
                 return true;
             }
@@ -2055,7 +2051,7 @@ pub(crate) fn has_init_phase(
     b.statements.iter().all(|st| {
         matches!(
             st,
-            CoreBlockStmt::VarSet(vs) if var_indices.contains_key(&vs.name)
+            CoreBlockStmt::VarSet(vs) if var_indices.contains_key(&vs.id)
         )
     })
 }
@@ -2111,7 +2107,7 @@ pub(crate) fn check_core_classes(
     check_core_classes_in_expr(
         &program.body,
         program.span.as_ref(),
-        imported.map(|b| &b.name).collect(),
+        imported.map(|b| &b.id).collect(),
         built_in_classes,
     )
 }
@@ -2262,7 +2258,7 @@ fn check_core_classes_in_expr(
 
         let cls = &checker.active_classes[class_idx];
 
-        let matched = match checker.scope.top(&a.name) {
+        let matched = match checker.scope.top(&a.id) {
             Some(ScopeBinding::ClassMember {
                 class_idx: owner_idx,
                 kind,
@@ -2299,7 +2295,7 @@ fn check_core_classes_in_expr(
                     NodePtr::VarSet(a),
                     format!(
                         "Cannot assign {word} `{}` anything but a class.",
-                        variable_text_of(&a.name)
+                        variable_text_of(&a.id)
                     ),
                 );
                 stack.push(Frame::Expr(&a.expr, here));
@@ -2313,7 +2309,7 @@ fn check_core_classes_in_expr(
                     NodePtr::VarSet(a),
                     format!(
                         "Cannot assign {word} `{}` anything but a class.",
-                        variable_text_of(&a.name)
+                        variable_text_of(&a.id)
                     ),
                 );
             } else if cls.assign_state.maybe.contains(var_idx) {
@@ -2322,7 +2318,7 @@ fn check_core_classes_in_expr(
                     phase,
                     here,
                     NodePtr::VarSet(a),
-                    format!("Cannot make {word} `{}` twice.", variable_text_of(&a.name)),
+                    format!("Cannot make {word} `{}` twice.", variable_text_of(&a.id)),
                 );
             }
             checker.active_classes[class_idx].making_var_idx = Some(var_idx);
@@ -2400,7 +2396,7 @@ fn check_core_classes_in_expr(
                         && let Some(ScopeBinding::ClassMember {
                             class_idx: owner_idx,
                             kind,
-                        }) = checker.scope.top(&sup_ref.name)
+                        }) = checker.scope.top(&sup_ref.id)
                         && owner_idx == parent_idx
                     {
                         let parent = &checker.active_classes[parent_idx];
@@ -2431,7 +2427,7 @@ fn check_core_classes_in_expr(
                                     NodePtr::VarRef(sup_ref.as_ref()),
                                     format!(
                                         "Cannot use {word} `{}` before it is made.",
-                                        variable_text_of(&sup_ref.name)
+                                        variable_text_of(&sup_ref.id)
                                     ),
                                 );
                             }
@@ -2463,18 +2459,18 @@ fn check_core_classes_in_expr(
                     .instance_vars
                     .iter()
                     .enumerate()
-                    .map(|(i, v)| (&v.name, i))
+                    .map(|(i, v)| (&v.id, i))
                     .collect();
                 let svar_indices: HashMap<&FlanStringAtom, usize> = cls
                     .static_vars
                     .iter()
                     .enumerate()
-                    .map(|(i, v)| (&v.name, i))
+                    .map(|(i, v)| (&v.id, i))
                     .collect();
                 let static_func_names: HashSet<&FlanStringAtom> = cls
                     .static_funcs
                     .iter()
-                    .filter_map(|f| f.name.as_ref())
+                    .filter_map(|f| f.id.as_ref())
                     .collect();
                 let mut static_getter_names: HashSet<FlanStringAtom> = HashSet::new();
                 for m in &cls.static_methods {
@@ -2495,7 +2491,7 @@ fn check_core_classes_in_expr(
                 let scope_mark = checker.scope.mark();
                 let class_idx = checker.active_classes.len();
 
-                if let Some(ref name) = cls.name {
+                if let Some(ref name) = cls.id {
                     checker
                         .scope
                         .push(name.clone(), ScopeBinding::ClassOwnName { class_idx });
@@ -2508,7 +2504,7 @@ fn check_core_classes_in_expr(
                     .push(FlanStringAtom::from(CLASS_NAME), ScopeBinding::ClassWord);
                 for (i, v) in cls.instance_vars.iter().enumerate() {
                     checker.scope.push(
-                        v.name.clone(),
+                        v.id.clone(),
                         ScopeBinding::ClassMember {
                             class_idx,
                             kind: MemberKind::InstanceVar { idx: i },
@@ -2516,7 +2512,7 @@ fn check_core_classes_in_expr(
                     );
                 }
                 for f in &cls.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         checker.scope.push(
                             n.clone(),
                             ScopeBinding::ClassMember {
@@ -2528,7 +2524,7 @@ fn check_core_classes_in_expr(
                 }
                 for (i, v) in cls.static_vars.iter().enumerate() {
                     checker.scope.push(
-                        v.name.clone(),
+                        v.id.clone(),
                         ScopeBinding::ClassMember {
                             class_idx,
                             kind: MemberKind::StaticVar { idx: i },
@@ -2536,7 +2532,7 @@ fn check_core_classes_in_expr(
                     );
                 }
                 for f in &cls.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         checker.scope.push(
                             n.clone(),
                             ScopeBinding::ClassMember {
@@ -2728,13 +2724,13 @@ fn check_core_classes_in_expr(
                     if let Some(ref g) = p.guard {
                         let gspan =
                             opt_span_or(g.span.as_ref(), opt_span_or(p.span.as_ref(), part_span));
-                        checker.on_var(&g.name, gspan, NodePtr::VarRef(g));
+                        checker.on_var(&g.id, gspan, NodePtr::VarRef(g));
                     }
                 }
                 if let Some(g) = fn_def.result_guard_ref() {
                     let rg_span = fn_def.result_guard.as_ref().and_then(|rg| rg.span());
                     let gspan = opt_span_or(g.span.as_ref(), opt_span_or(rg_span, part_span));
-                    checker.on_var(&g.name, gspan, NodePtr::VarRef(g));
+                    checker.on_var(&g.id, gspan, NodePtr::VarRef(g));
                 }
 
                 match part {
@@ -2753,7 +2749,7 @@ fn check_core_classes_in_expr(
                                 );
                                 checker.check_guard_ref(g, gspan, Some(class_idx));
                             }
-                            if let Some(ref n) = p.name
+                            if let Some(ref n) = p.id
                                 && let Some(&idx) =
                                     checker.active_classes[class_idx].ivar_indices.get(n)
                             {
@@ -2783,7 +2779,7 @@ fn check_core_classes_in_expr(
 
                         let mark = checker.scope.mark();
                         for p in &fn_def.args {
-                            if let Some(ref n) = p.name {
+                            if let Some(ref n) = p.id {
                                 checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
                         }
@@ -2825,7 +2821,7 @@ fn check_core_classes_in_expr(
                                 unreachable!("checked by has_init_phase");
                             };
                             let ctor_arg_names: HashSet<&FlanStringAtom> =
-                                fn_def.args.iter().filter_map(|p| p.name.as_ref()).collect();
+                                fn_def.args.iter().filter_map(|p| p.id.as_ref()).collect();
                             stack.push(Frame::CtorInitPhaseStep {
                                 class_idx,
                                 statements: &b.statements,
@@ -2908,7 +2904,7 @@ fn check_core_classes_in_expr(
                     | ClassPart::StaticFunc => {
                         let mark = checker.scope.mark();
                         for p in &fn_def.args {
-                            if let Some(ref n) = p.name {
+                            if let Some(ref n) = p.id {
                                 checker.scope.push(n.clone(), ScopeBinding::Local);
                             }
                         }
@@ -2951,7 +2947,7 @@ fn check_core_classes_in_expr(
                     if stmt_idx < statements.len()
                         && let CoreBlockStmt::VarSet(a) = &statements[stmt_idx]
                         && let CoreExpr::VarRef(rhs) = a.expr.as_ref()
-                        && ctor_arg_names.contains(&rhs.name)
+                        && ctor_arg_names.contains(&rhs.id)
                     {
                         stack.push(Frame::CtorInitPhaseStep {
                             class_idx,
@@ -2982,11 +2978,11 @@ fn check_core_classes_in_expr(
                         checker.check_guard_ref(g, gspan, Some(class_idx));
                         checker.active_classes[class_idx].guarded.insert(var_idx);
                     }
-                    let cur_v_name = &v.name;
+                    let cur_v_name = &v.id;
                     var_idx += 1;
                     if stmt_idx < statements.len()
                         && let CoreBlockStmt::VarSet(a) = &statements[stmt_idx]
-                        && &a.name == cur_v_name
+                        && &a.id == cur_v_name
                     {
                         matched_assign = Some(a);
                         break;
@@ -3065,7 +3061,7 @@ fn check_core_classes_in_expr(
                             NodePtr::VarSet(assign),
                             format!(
                                 "Cannot assign with `?` to `{}`: it is declared without `?`, so it may not hold `void`.",
-                                variable_text_of(&assign.name)
+                                variable_text_of(&assign.id)
                             ),
                         );
                     } else if twice_err {
@@ -3076,7 +3072,7 @@ fn check_core_classes_in_expr(
                             NodePtr::VarSet(assign),
                             format!(
                                 "Cannot assign {side} variable `{}` twice.",
-                                variable_text_of(&assign.name)
+                                variable_text_of(&assign.id)
                             ),
                         );
                     }
@@ -3250,11 +3246,11 @@ fn check_core_classes_in_expr(
                             let is_static = cls.part.is_static();
                             let collide = if is_static {
                                 cls.svar_indices
-                                    .get(&v.name)
+                                    .get(&v.id)
                                     .map(|&vi| &cls.node.static_vars[vi])
                             } else {
                                 cls.ivar_indices
-                                    .get(&v.name)
+                                    .get(&v.id)
                                     .map(|&vi| &cls.node.instance_vars[vi])
                             };
                             if let Some(cv) = collide {
@@ -3263,12 +3259,12 @@ fn check_core_classes_in_expr(
                                 let msg = if is_static {
                                     format!(
                                         "Cannot declare `{}` in a static block: it is a static variable's name.",
-                                        variable_text_of(&v.name)
+                                        variable_text_of(&v.id)
                                     )
                                 } else {
                                     format!(
                                         "Cannot declare `{}` in the constructor: it is {}'s name.",
-                                        variable_text_of(&v.name),
+                                        variable_text_of(&v.id),
                                         var_word_of(cv, true)
                                     )
                                 };
@@ -3283,7 +3279,7 @@ fn check_core_classes_in_expr(
                             }
                         }
                         for f in &b.funcs {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 let cls = &checker.active_classes[class_idx];
                                 let is_static = cls.part.is_static();
                                 let collide = if is_static {
@@ -3339,14 +3335,14 @@ fn check_core_classes_in_expr(
                             stack.push(Frame::BlockDef(f, here));
                         }
                         for f in &b.funcs {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 stack.push(Frame::ShadowLocal(n.clone()));
                             }
                         }
                         for v in b.vars.iter().rev() {
                             checker.note_exits(class_idx, &v.expr);
                             let vspan = opt_span_or(v.span.as_ref(), here);
-                            stack.push(Frame::ShadowLocal(v.name.clone()));
+                            stack.push(Frame::ShadowLocal(v.id.clone()));
                             stack.push(Frame::Expr(&v.expr, vspan));
                             if let Some(ref g) = v.guard {
                                 stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
@@ -3397,12 +3393,12 @@ fn check_core_classes_in_expr(
                 stack.push(Frame::RestoreScope(mark));
                 stack.push(Frame::Expr(&f.expr, fspan));
                 for p in &f.args {
-                    if let Some(ref n) = p.name {
+                    if let Some(ref n) = p.id {
                         stack.push(Frame::ShadowLocal(n.clone()));
                     }
                 }
                 if binds_own_name {
-                    stack.extend(f.name.clone().map(Frame::ShadowLocal));
+                    stack.extend(f.id.clone().map(Frame::ShadowLocal));
                 }
                 // Guards resolve in the enclosing scope (before ShadowLocal pushes).
                 if let Some(g) = f.result_guard_ref() {
@@ -3446,7 +3442,7 @@ fn check_core_classes_in_expr(
                     }
                     CoreExpr::VarRef(v) => {
                         checker.on_var(
-                            &v.name,
+                            &v.id,
                             opt_span_or(v.span.as_ref(), here),
                             NodePtr::VarRef(v.as_ref()),
                         );
@@ -3513,13 +3509,13 @@ fn check_core_classes_in_expr(
                             stack.push(Frame::BlockDef(f, here));
                         }
                         for f in &b.funcs {
-                            if let Some(n) = f.name() {
+                            if let Some(n) = f.id() {
                                 stack.push(Frame::ShadowLocal(n.clone()));
                             }
                         }
                         for v in b.vars.iter().rev() {
                             let vspan = opt_span_or(v.span.as_ref(), here);
-                            stack.push(Frame::ShadowLocal(v.name.clone()));
+                            stack.push(Frame::ShadowLocal(v.id.clone()));
                             stack.push(Frame::Expr(&v.expr, vspan));
                             if let Some(ref g) = v.guard {
                                 stack.push(Frame::Guard(g, opt_span_or(g.span.as_ref(), vspan)));
@@ -3538,7 +3534,7 @@ fn check_core_classes_in_expr(
                             stack.push(Frame::RestoreScope(mark));
                             stack.push(Frame::Expr(h, here));
                             if let Some(ref ca) = t.catch_arg
-                                && let Some(ref name) = ca.name
+                                && let Some(ref name) = ca.id
                             {
                                 stack.push(Frame::ShadowLocal(name.clone()));
                             }

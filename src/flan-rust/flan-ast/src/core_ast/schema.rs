@@ -81,11 +81,13 @@ pub enum Want {
     ResultGuard,
     /// A `VarRef` or an `OptionalGuard` (a `GuardCheck`'s `guard`).
     CheckGuard,
-    /// A `Function` with a `name` (a class's method or helper).
-    NamedFunction,
-    /// A `Function` with no `name` (a class's constructor or static constructor).
+    /// A `Function` with an `id` (a class's helper function).
+    Helper,
+    /// A `Function` with a `name` (a class's method).
+    Method,
+    /// A `Function` with neither (a class's constructor or static constructor).
     UnnamedFunction,
-    /// A named `Function` or a named `Class` (a block's `funcs`).
+    /// A `Function` or a `Class` with an `id` (a block's `funcs`).
     Definition,
     /// An `Import` (a `Program`'s `imports`).
     Import,
@@ -187,7 +189,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: false,
         null_payload: false,
         fields: &[
-            opt("name", FieldType::Symbol),
+            opt("id", FieldType::Symbol),
             req("kind", FieldType::Symbol),
             opt("key", FieldType::Symbol),
             opt("guard", FieldType::Child(Want::VarRef)),
@@ -231,7 +233,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: false,
         null_payload: false,
         fields: &[
-            req("name", FieldType::Symbol),
+            req("id", FieldType::Symbol),
             opt("guard", FieldType::Child(Want::VarRef)),
             opt("opt", FieldType::TrueFlag),
             opt("mutable", FieldType::TrueFlag),
@@ -248,7 +250,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: true,
         null_payload: false,
         fields: &[
-            opt("name", FieldType::Symbol),
+            opt("id", FieldType::Symbol),
             opt("doc", FieldType::String),
             opt("final", FieldType::TrueFlag),
             req("superclass", FieldType::Child(Want::Expression)),
@@ -257,17 +259,14 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
                 "instanceConstructor",
                 FieldType::Child(Want::UnnamedFunction),
             ),
-            opt(
-                "instanceMethods",
-                FieldType::ChildArray(Want::NamedFunction),
-            ),
+            opt("instanceMethods", FieldType::ChildArray(Want::Method)),
             opt("finalMethodNames", FieldType::SymbolArray),
-            opt("instanceFuncs", FieldType::ChildArray(Want::NamedFunction)),
+            opt("instanceFuncs", FieldType::ChildArray(Want::Helper)),
             opt("staticVars", FieldType::ChildArray(Want::ClassVar)),
             req("staticConstructor", FieldType::Child(Want::UnnamedFunction)),
-            opt("staticMethods", FieldType::ChildArray(Want::NamedFunction)),
+            opt("staticMethods", FieldType::ChildArray(Want::Method)),
             opt("staticFinalMethodNames", FieldType::SymbolArray),
-            opt("staticFuncs", FieldType::ChildArray(Want::NamedFunction)),
+            opt("staticFuncs", FieldType::ChildArray(Want::Helper)),
             opt("unused", FieldType::TrueFlag),
         ],
     },
@@ -279,6 +278,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: true,
         null_payload: false,
         fields: &[
+            opt("id", FieldType::Symbol),
             opt("name", FieldType::Symbol),
             req("args", FieldType::ChildArray(Want::Arg)),
             opt("resultGuard", FieldType::Child(Want::ResultGuard)),
@@ -477,7 +477,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: false,
         null_payload: false,
         fields: &[
-            req("name", FieldType::Symbol),
+            req("id", FieldType::Symbol),
             opt("guard", FieldType::Child(Want::VarRef)),
             req("expr", FieldType::Child(Want::Expression)),
             opt("mutable", FieldType::TrueFlag),
@@ -493,7 +493,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_expression: true,
         is_statement: true,
         null_payload: false,
-        fields: &[req("name", FieldType::Symbol)],
+        fields: &[req("id", FieldType::Symbol)],
     },
     NodeSpec {
         kind: NodeKind::VarSet,
@@ -503,7 +503,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: true,
         null_payload: false,
         fields: &[
-            req("name", FieldType::Symbol),
+            req("id", FieldType::Symbol),
             req("expr", FieldType::Child(Want::Expression)),
             opt("opt", FieldType::TrueFlag),
         ],
@@ -561,7 +561,9 @@ impl NodeSpec {
                 NodeKind::VarRef | NodeKind::OptionalGuard | NodeKind::VoidGuard
             ),
             Want::CheckGuard => matches!(self.kind, NodeKind::VarRef | NodeKind::OptionalGuard),
-            Want::NamedFunction | Want::UnnamedFunction => matches!(self.kind, NodeKind::Function),
+            Want::Helper | Want::Method | Want::UnnamedFunction => {
+                matches!(self.kind, NodeKind::Function)
+            }
             Want::Definition => matches!(self.kind, NodeKind::Function | NodeKind::Class),
             Want::Import => matches!(self.kind, NodeKind::Import),
             Want::ModuleExport => matches!(self.kind, NodeKind::ModuleExport),

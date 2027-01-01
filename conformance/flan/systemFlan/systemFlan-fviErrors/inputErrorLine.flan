@@ -25,14 +25,17 @@ show(#core.problem.IoFailed@1 {
   path: "in.txt"
 })
 
-// An input which cannot be read: after the source's name, which the message does
-// not have too.
+// An input which cannot be read: after the source's name, which the message
+// does not have too.
 show(#core.problem.IoFailed@1 {
   code: @EIO,
   objectName: @stdin,
   operation: @read
 })
 show(#core.problem.IoFailed@1 { operation: @read, path: "in.txt" })
+
+// One which cannot be closed: likewise.
+show(#core.problem.IoFailed@1 { code: @EIO, operation: @close, path: "in.txt" })
 
 // Output from before the read which cannot be written: with the output's name.
 show(#core.problem.IoFailed@1 {

@@ -1,6 +1,7 @@
 import { TtyOptions } from '@this/cli-common';
 import { Flan } from '@this/flan';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 import { FlanCmd } from '#x/FlanCmd';
 import { FlanRepl } from '#x/FlanRepl';
@@ -83,7 +84,13 @@ function makeRepl(opts = {}) {
       return {
         write:      () => { /* Nothing. */ },
         writeBytes: () => { /* Nothing. */ },
-        close:      () => { events.push(`close ${path}`); }
+        close:      () => {
+          events.push(`close ${path}`);
+
+          if (path.includes('bad')) {
+            throw hostError('EIO');
+          }
+        }
       };
     }
   };
@@ -104,6 +111,31 @@ function makeRepl(opts = {}) {
 }
 
 describe('FlanRepl', () => {
+  test('reports a file which can\'t be closed after the entry which it was of, and goes on', () => {
+    const { repl, take } = makeRepl();
+
+    expect(repl.evaluate(
+      'fileSystem.openWrite("bad"); (fn f(n) => f(n + 1))(0)').exitStatus)
+      .toBeNull();
+    expect(take().stderr).toBe('The engine failed: the stack overflowed.\n'
+      + 'Note: Checkpoint restored from before this entry.\n'
+      + 'Cannot close `bad`: EIO.\n');
+    expect(repl.evaluate('1 + 2').exitStatus).toBeNull();
+    expect(take()).toStrictEqual({ stdout: '3\n', stderr: '' });
+    expect(repl.end(0)).toBe(0);
+    expect(take()).toStrictEqual({ stdout: '', stderr: '' });
+  });
+
+  test.each([['1'], ['stdout.printStr("part")'], ['intrinsics.exit.break(3)']])('reports one which was left open as the session ends, with status 1, after `%s`', (entry) => {
+    const { repl, take } = makeRepl();
+
+    repl.evaluate('const f = fileSystem.openWrite("bad")');
+    repl.evaluate(entry);
+    take();
+    expect(repl.end(3)).toBe(1);
+    expect(take().stderr.trimStart()).toBe('Cannot close `bad`: EIO.\n');
+  });
+
   test('evaluates expressions, prints values in debug form with state, and prints nothing for `void`', () => {
     const { repl, take } = makeRepl();
 

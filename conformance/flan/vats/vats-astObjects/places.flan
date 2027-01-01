@@ -23,7 +23,7 @@ Does the same for the AST of a program with these fields.
 fn whyOfFields(fields) => whyOf(#core.flan.ast.Program@1(fields))
 
 const body    = #core.flan.ast.Block@1 { statements: [] }
-const symbolX = #core.flan.ast.VarRef@1 { name: @x }
+const symbolX = #core.flan.ast.VarRef@1 { id: @x }
 
 const roots = [f, intrinsics.iota(), [f], { body: f }, #other.Thing@1(f)]
 roots.forEach(fn (-, root) { fval1.write(stdout, whyOf(root)) })
@@ -31,7 +31,7 @@ roots.forEach(fn (-, root) { fval1.write(stdout, whyOf(root)) })
 const programs = [
   { body: f },
   { body: #core.flan.ast.VarRef@1(f) },
-  { body: #core.flan.ast.VarRef@1 { name: C } },
+  { body: #core.flan.ast.VarRef@1 { id: C } },
   { body: #core.flan.ast.Intrinsics@1(f) },
   { body: #core.flan.ast.Block@1 { statements: f } },
   { body: #core.flan.ast.Block@1 { statements: [symbolX, f] } },
@@ -48,7 +48,7 @@ const programs = [
     :body,
     imports: [
       #core.flan.ast.Import@1 {
-        source: "core:base", bindings: [{ key: @Int, name: f }]
+        source: "core:base", bindings: [{ key: @Int, id: f }]
       }
     ]
   },

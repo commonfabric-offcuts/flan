@@ -66,6 +66,10 @@ export class InputStream extends Object {
   entry closes `stdin`. The evaluating context closes any which a file system
   opened and which is still open when the program ends.
 
+  If the host can't close it, that is the error
+  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), but the stream
+  counts as closed all the same.
+
   ```console
   $ printf 'abc' | flan --eval 'stdin.close(); stdin.readByte()'
   (program):1:16-31: Cannot read from `stdin`: it is closed.

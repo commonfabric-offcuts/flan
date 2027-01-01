@@ -61,3 +61,22 @@ stderr:
 Cannot write to `stdout`: EBADF.
 --
 exit 1
+
+#
+# What a supervisor's method prints is written out as the method ends. No vat
+# made that call, so a failure is an unhandled error. Here, nothing handles the
+# two there are, so `flan` reports them.
+#
+$ flan supervisor.flan 1< /dev/null
+--
+stderr:
+exit raises: The vat has ended: The vat's program called `exit` with status 3.
+read, after that gives void
+count gives 1
+exit, after a print raises: The vat has ended: The vat's program called `exit` with status 3.
+read, after that raises: Cannot write to `stdout`: EBADF.
+count gives 2
+Cannot write to `stdout`: EBADF.
+Cannot write to `stdout`: EBADF.
+--
+exit 1

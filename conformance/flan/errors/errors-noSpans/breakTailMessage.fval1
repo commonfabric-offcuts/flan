@@ -5,7 +5,7 @@ fval1: #core.flan.ast.Program@1 {
     statements: [],
     resultOpt: true,
     result: #core.flan.ast.Call@1 {
-      target: #core.flan.ast.VarRef@1 { name: @"break b" },
+      target: #core.flan.ast.VarRef@1 { id: @"break b" },
       message: #core.flan.ast.Message@1 {
         span: { start: 7, length: 20 },
         name: @break,

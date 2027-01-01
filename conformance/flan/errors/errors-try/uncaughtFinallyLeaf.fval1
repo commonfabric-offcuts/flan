@@ -3,13 +3,13 @@ fval1: #core.flan.ast.Program@1 {
   imports: [
     #core.flan.ast.Import@1 {
       source: "core:base",
-      bindings: [{ key: @Object, name: @Object }]
+      bindings: [{ key: @Object, id: @Object }]
     }
   ],
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @C,
+        id: @C,
         unused: true,
         superclass: #core.flan.ast.Try@1 {
         body: #core.flan.ast.Block@1 {
@@ -19,7 +19,7 @@ fval1: #core.flan.ast.Program@1 {
             message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] }
           }
         },
-        finally: #core.flan.ast.VarRef@1 { span: { start: 30, length: 1 }, name: @D }
+        finally: #core.flan.ast.VarRef@1 { span: { start: 30, length: 1 }, id: @D }
       },
         staticConstructor: #core.flan.ast.Function@1 {
           args: [],
@@ -39,8 +39,8 @@ fval1: #core.flan.ast.Program@1 {
         }
       },
       #core.flan.ast.Class@1 {
-        name: @D,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        id: @D,
+        superclass: #core.flan.ast.VarRef@1 { id: @Object },
         staticConstructor: #core.flan.ast.Function@1 {
           args: [],
           resultOpt: true,

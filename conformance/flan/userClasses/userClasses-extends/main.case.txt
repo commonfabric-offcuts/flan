@@ -536,25 +536,26 @@ $ flan --debug-ast small.flan
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
+        id: @A,
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [
             #core.flan.ast.Arg@1 {
-              kind: @rest,
-              name: @"new args"
+              id: @"new args",
+              kind: @rest
             },
             #core.flan.ast.Arg@1 {
-              kind: @keywordRest,
-              name: @"new keywords"
+              id: @"new keywords",
+              kind: @keywordRest
             }
           ],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.SuperConstruct@1 {
                 args: #core.flan.ast.VarRef@1 {
-                  name: @"new args"
+                  id: @"new args"
                 },
                 keywords: #core.flan.ast.VarRef@1 {
-                  name: @"new keywords"
+                  id: @"new keywords"
                 }
               }
             ]
@@ -565,7 +566,6 @@ $ flan --debug-ast small.flan
             start: 0
           }
         },
-        name: @A,
         span: {
           length: 10,
           start: 0
@@ -578,15 +578,16 @@ $ flan --debug-ast small.flan
           resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
-          name: @Object
+          id: @Object
         }
       },
       #core.flan.ast.Class@1 {
+        id: @B,
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [
             #core.flan.ast.Arg@1 {
+              id: @x,
               kind: @required,
-              name: @x,
               span: {
                 length: 1,
                 start: 59
@@ -647,7 +648,6 @@ $ flan --debug-ast small.flan
             }
           }
         ],
-        name: @B,
         span: {
           length: 90,
           start: 18
@@ -660,7 +660,7 @@ $ flan --debug-ast small.flan
           resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
-          name: @A,
+          id: @A,
           span: {
             length: 1,
             start: 34
@@ -679,8 +679,8 @@ $ flan --debug-ast small.flan
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Object,
-          name: @Object
+          id: @Object,
+          key: @Object
         }
       ],
       source: "core:base"

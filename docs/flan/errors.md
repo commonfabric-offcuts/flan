@@ -855,10 +855,12 @@ keyword:
   of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
-* ``Expected a `Function` with a `name`; got one without.`` -- one of a
-  block's `funcs` with no `name`.
-* ``Expected a `Class` with a `name`; got one without.`` -- likewise, a
-  `Class` among a block's `funcs` (a class statement) with no `name`.
+* ``Expected a `Function` with an `id`; got one without.`` -- one of a block's
+  `funcs`, or of a class's helper functions, with no `id`.
+* ``Expected a `Function` with a `name`; got one without.`` -- one of a class's
+  methods with no `name`.
+* ``Expected a `Class` with an `id`; got one without.`` -- likewise, a `Class`
+  among a block's `funcs` (a class statement) with no `id`.
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent,
@@ -875,7 +877,7 @@ keyword:
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
   `source` (or, for a `string` which is not a source, ``an import source,
   `<scheme>:<path>`; got `<string>`.``), and a non-empty array of binding
-  records `{ key, name }` for its `bindings` (which a namespace import, one with
+  records `{ key, id }` for its `bindings` (which a namespace import, one with
   a `symbol` `namespace`, may leave out); a span record, a `string` for its
   `path`, and a non-negative `int` for its `start` and `length`.
 * `` `<field>` too large: more than 9007199254740991. `` -- a span's `start`
@@ -883,7 +885,7 @@ keyword:
   field.
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
-  name, two of an `Import`'s `bindings` with one `name`, or two of a
+  name, two of an `Import`'s `bindings` with one `id`, or two of a
   function's arguments; located at the second. Names which the nodes of an array
   declare are compared once all of those nodes are read, so what is wrong with
   any one of them comes first.
@@ -928,7 +930,7 @@ keyword:
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
 * ``Cannot use `<name>` in its own declaration.`` -- a `VarRef` or a
-  `VarSet` of a `VarDef`'s `name` in its `guard` or `expr`, which no binding
+  `VarSet` of a `VarDef`'s `id` in its `guard` or `expr`, which no binding
   inside the `expr` hides, as the syntax error for the same declaration's text
   (see [declarations](./declarations.md#errors)); located at the `VarRef` or
   `VarSet`.
@@ -1214,6 +1216,7 @@ Some objects' methods raise several of these, as follows:
   name), where _code_ is the host's error code alone, such as `ENOSPC`, and is
   left out, with the colon, if the host gives none (see [writes which
   fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
+  likewise, for a close which fails, `` Cannot close `<stream>`: <code>. ``;
   for their [keyword arguments](./functions.md#keyword-arguments), besides the
   runtime's `` Method `.write()` does not take the keyword argument
   `<key>`. `` for one
@@ -1263,7 +1266,8 @@ Some objects' methods raise several of these, as follows:
   which the stream's source of bytes fails, as a host's input does with an I/O
   error, `` Cannot read from `<stream>`: <code>. `` (or <code>Cannot read:
   <i>code</i>.</code> for a stream with no name), where _code_ is as for a
-  write. Each is located at the method call. Input which
+  write, as it is for a close which fails, `` Cannot close `<stream>`: <code>.
+  `` Each is located at the method call. Input which
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by its
   source, as `(stdin):2:5:` (see [mixing
@@ -1361,10 +1365,10 @@ Those found in a program a vat is made of are errors of the
 which the making program can catch.
 
 A problem's name for why something failed, and the direction for errors no
-`catch` in a vat can catch (below), follow E's broken references: in E, a
-reference which breaks (when its vat fails, say) carries a *problem* saying
-why (`Ref.optProblem()`), and `whenBroken` reactors elsewhere observe it (see
-the Flan chapter's [references](./README.md#references)).
+`catch` in a vat can catch (below), follow E's [broken
+references](http://www.erights.org/javadoc/org/erights/e/elib/ref/Ref.html): in
+E, a reference which breaks (when its vat fails, say) carries a *problem* saying
+why (`Ref.optProblem()`), and `whenBroken` reactors elsewhere observe it.
 
 **A system problem's payload** is a record of the facts its message is made
 from, each a Flan value by what it is: a name (of a type, a class, a method, a
@@ -1390,7 +1394,8 @@ thing with `Name` after it, as `className` is: `superclassName`,
 in order), and a data format's, `formatName` (`formatName: @fval1`). A
 field for something which exists only as a name is named for the thing
 itself: a pickle's or a hash's `tag`, a `quant`'s `unit`, a `key`, a hash
-`algorithm`. A host's error code is a `symbol`, `code`. The problems about one argument of a call share their first fields,
+`algorithm`. A host's error code is a `symbol`, `code`. The problems about
+one argument of a call share their first fields,
 `{ callee, name, index, ... }`: `callee` is `@method` for a method call and
 `@function` for a call of a built-in function (whose messages word the call
 as `` `<name>()` `` rather than `` `.<name>()` ``), `name` is the method's or
@@ -1456,16 +1461,17 @@ The errors of options (print options, `--tty`, and keyword arguments), of
 streams and files, and of reading share some fields. The field `subject` states
 which kind of options they are, as the message words it: `@print`
 (`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
-`The tty option`). Every failure of the host's with a file or a stream is the one problem
-[`IoFailed`](#iofailed), whose field `operation` states what failed.
+`The tty option`). Every failure of the host's with a file or a stream is the
+one problem [`IoFailed`](#iofailed), whose field `operation` states what failed.
 
 Its field `code` is the host's error code, a `symbol` (`@EIO`, `@ENOENT`). In
-`flan` and `fvi`, that is the error's usual Unix name, which is the same one on
-every system. An error which they have no name for is
-<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is no
-`code` for an error which has neither.
+`flan` and `fvi`, that is the error's usual Unix name, such as those of POSIX's
+[`<errno.h>`](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/errno.h.html),
+which is the same one on every system. An error which they have no name for is
+<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is
+no `code` for an error which has neither.
 
-Those problems are [`OptionWrongClass`](#optionwrongclass),
+The problems of this section are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
 [`OptionNotWellFormed`](#optionnotwellformed),
 [`OptionNegative`](#optionnegative), [`OptionNotForFormat`](#optionnotforformat),
@@ -1477,6 +1483,17 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`BorderWithoutWidth`](#borderwithoutwidth),
 [`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable), and
 [`IoFailed`](#iofailed).
+
+A failure of the host's with a file or a stream, as a program runs, is an error
+of the call which finds it, and a `catch` can catch it: none of these [ends the
+run](#errors-which-end-the-run). One which no call raises, such as a failure to
+close a file which the program left open, is reported by `flan` or `fvi` as it
+ends (see [writes which
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+and [closes which
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)).
+The one exception is a write to `stdout` or `stderr` which finds that the reader
+has gone away. That is not an error, and it ends the run at once.
 
 ### The first of several encoding errors
 
@@ -1652,12 +1669,13 @@ place of `(program)` when the program is loaded from a file (`--load-from`), and
 with no pointer to `--help`, which is for errors in the options. An input whose
 read fails partway, as with an I/O error, is reported at the input, as
 <code><i>source</i>: Cannot read: <i>code</i>.</code>, where _code_ is the
-host's error code alone, such as `EIO`; a file an option names (`--load-from`,
-<code>--tty=@<i>path</i></code>) is reported the same way, as that option's
-usage error (<code>fvi: --load-from: <i>path</i>: Cannot read:
-<i>code</i>.</code>). A message which has a location does not begin with `fvi:`.
-Only one which has none does, such as a usage error in the options or a file
-that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
+host's error code alone, such as `EIO`, and one which can't be closed once it is
+read, as <code><i>source</i>: Cannot close: <i>code</i>.</code>; a file an
+option names (`--load-from`, <code>--tty=@<i>path</i></code>) is reported the
+same way, as that option's usage error (<code>fvi: --load-from: <i>path</i>:
+Cannot read: <i>code</i>.</code>). A message which has a location does not begin
+with `fvi:`. Only one which has none does, such as a usage error in the options
+or a file that cannot be opened (<code>fvi: <i>path</i>: Cannot open file:
 <i>code</i>.</code>, with the host's error code alone, such as `ENOENT`, or
 `Cannot open file.` if the host gives none). See the [`fvi`
 manual](../tools/fvi.md).

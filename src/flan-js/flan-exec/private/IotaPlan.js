@@ -182,7 +182,7 @@ export class IotaPlan {
     const classes   = new Map();
 
     for (const node of exported) {
-      const uniqueName = `${source}.${node.name}`;
+      const uniqueName = `${source}.${node.id}`;
       const maker      = SystemIotas.makerOf(uniqueName);
 
       if (node.kind === 'class') {

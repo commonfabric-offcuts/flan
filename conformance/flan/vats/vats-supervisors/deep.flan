@@ -1,0 +1,36 @@
+// The supervisor itself needs some of the stack.
+const s = vatOf("""
+  fn down(n) => (n == 0) ? 0 : 1 + down(n - 1)
+  class Counts {
+    let count = 0
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) { down(60); count += 1 }
+    public "get count"() => count
+  }
+  => new Counts()
+  """)
+const counts = s.init()
+
+// This makes a vat of its own with the supervisor which it is given, and has
+// that end, deep in a recursion.
+const hostile = flanCode.parse("""
+  fn dig(n) {
+    if (n == 0) {
+      const f = vats.make(code, :supervisor).init()
+      return try { => f() } catch { => @ended }
+    }
+    return [dig(n - 1)][0]
+  }
+  => dig
+  """)
+const code = flanCode.parse(EXITS)
+let   n    = 0
+let   made = 0
+
+while (n < 1500) {
+  const grant = { :code, supervisor: counts, :vats }
+  const dig   = vats.make(hostile, :grant).init()
+  if (told(fn () => dig(n)) == "@ended") { made += 1 }
+  n += 25
+}
+say(`${made > 0}, ${counts.count == made}, ${s.ended}`)

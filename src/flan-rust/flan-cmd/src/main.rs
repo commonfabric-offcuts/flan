@@ -45,8 +45,8 @@ use flan::{
 use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
 use flan_host::run::run_cli;
 use flan_host::streams::{
-    PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams, StyleProvider,
-    WRITE_FAILED_STATUS,
+    CLOSE_FAILED_STATUS, PartialLineFlag, READER_GONE_STATUS, RunStatus, StandardStreams,
+    StyleProvider, WRITE_FAILED_STATUS, close_file,
 };
 use flan_host::terminal;
 
@@ -118,6 +118,13 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
         })?;
         let text =
             decode_source_utf8(bytes, path).map_err(|e| format!("--tty: {}", e.into_line(path)))?;
+        close_file(file).map_err(|e| {
+            format!(
+                "--tty: {}: {}",
+                flan::util::visible_of(path),
+                io_failure_message("close", e.code, None)
+            )
+        })?;
         let parsed = parse_value(&text, Some(&path.into())).map_err(|e| format!("--tty: {e}"))?;
         return TtyOptions::from_value(&parsed)
             .map_err(|why| format!("--tty: {}: {why}", flan::util::visible_of(path)));
@@ -344,6 +351,14 @@ fn read_bounded_utf8_limit<R: Read>(
     decode_source_utf8(bytes, path)
 }
 
+/// Reads the text of an open file, and closes it. If it can't be closed, that's the failure,
+/// unless something else was wrong before.
+fn read_whole_file(file: File, path: &str) -> Result<String, ReadError> {
+    let text = read_bounded_utf8_limit(&file, path, MAX_STRING_LENGTH)?;
+    close_file(file).map_err(|e| ReadError::Failed(io_failure_message("close", e.code, None)))?;
+    Ok(text)
+}
+
 fn read_program_file(path: &str) -> Result<(String, String), String> {
     if path == "-" {
         let text = read_bounded_utf8_limit(RawStdin, SOURCE_STDIN, MAX_STRING_LENGTH)
@@ -358,8 +373,7 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
                 io_failure_message("open", errno_code_of(&e), None)
             )
         })?;
-        let text = read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)
-            .map_err(|e| e.into_line(path))?;
+        let text = read_whole_file(file, path).map_err(|e| e.into_line(path))?;
         Ok((text, path.to_string()))
     }
 }
@@ -645,7 +659,10 @@ fn run_batch(
             write_batch_error(streams, &msg)
         }
     };
-    session.close_opened_files();
+    let unhandled = session.finish();
+    let messages = unhandled.iter();
+    let messages = messages.map(|e| session.format_error(e, err_source, Some(source_path)));
+    streams.note_unhandled(messages.collect());
     streams.finish_run(status)
 }
 
@@ -712,7 +729,11 @@ fn run_check(
             break;
         }
     }
-    session.close_opened_files();
+    let unhandled = session.finish();
+    let messages = unhandled
+        .iter()
+        .map(|e| session.format_error(e, None, None));
+    streams.note_unhandled(messages.collect());
     streams.finish_run(status)
 }
 
@@ -903,6 +924,15 @@ impl<'a> SessionDriver<'a> {
                 ) {
                     self.exit_code = Some(code);
                     return;
+                }
+                // These are what no call told the entry of.
+                let path = source_entry(self.entry_num);
+                for error in self.session.take_unhandled_errors() {
+                    let message = self.session.format_error(&error, Some(&text), Some(&path));
+                    if write_session_error(self.streams, self.partial, &message).is_err() {
+                        self.exit_code = Some(READER_GONE_STATUS);
+                        return;
+                    }
                 }
                 if self.end_if_stream_closed() {
                     return;
@@ -1247,9 +1277,16 @@ fn run_session<R: Read, F: FnMut() -> bool, P: FnMut() -> Vec<u8>>(
         }
     }
 
-    let exit_code = driver.exit_code.unwrap_or(0);
+    let mut exit_code = driver.exit_code.unwrap_or(0);
     driver.leave_prompt_mode();
-    driver.session.close_opened_files();
+    for error in driver.session.finish() {
+        exit_code = CLOSE_FAILED_STATUS;
+        if streams.is_reader_gone() {
+            break;
+        }
+        let message = driver.session.format_error(&error, None, None);
+        let _ = write_session_error(streams, partial, &message);
+    }
     if mode.use_termios && mode.can_edit {
         terminal::finalize_session_termios();
     }
@@ -1557,10 +1594,11 @@ fn run() -> u8 {
         CliAction::UsageError(msg) => {
             let streams = StandardStreams::process(false, None);
             let full = format!("flan: {msg}\nTry `flan --help`.");
-            match streams.write_stderr_line(&full) {
+            let status = match streams.write_stderr_line(&full) {
                 Ok(()) => 2,
                 Err(code) => code,
-            }
+            };
+            streams.end(status)
         }
         CliAction::DebugAst {
             input,
@@ -1569,7 +1607,7 @@ fn run() -> u8 {
             tty,
         } => {
             let streams = StandardStreams::process(true, None);
-            run_debug_ast(
+            let status = run_debug_ast(
                 &input,
                 evaluate,
                 docs,
@@ -1577,7 +1615,8 @@ fn run() -> u8 {
                 stdout_facts,
                 &env_map,
                 &streams,
-            )
+            );
+            streams.end(status)
         }
         CliAction::Eval { program, args, tty } => {
             let streams = StandardStreams::process(true, None).with_batch_partial(
@@ -1651,10 +1690,13 @@ fn run() -> u8 {
                         &streams,
                     )
                 }
-                Err(msg) => match streams.write_stderr_line(&msg) {
-                    Ok(()) => 1,
-                    Err(code) => code,
-                },
+                Err(msg) => {
+                    let status = match streams.write_stderr_line(&msg) {
+                        Ok(()) => 1,
+                        Err(code) => code,
+                    };
+                    streams.end(status)
+                }
             }
         }
         CliAction::Interactive { tty } => {
@@ -1688,7 +1730,7 @@ fn run() -> u8 {
                     .set_interrupt_source(Some(InterruptSource::Static(terminal::sigint_flag())));
             }
             let mut stdin = terminal::RawStdin;
-            run_session(
+            let status = run_session(
                 &mut stdin,
                 &streams,
                 &mut session,
@@ -1705,7 +1747,8 @@ fn run() -> u8 {
                 },
                 terminal::take_sigint,
                 terminal::take_terminal_input,
-            )
+            );
+            streams.end(status)
         }
     }
 }

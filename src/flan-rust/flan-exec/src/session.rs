@@ -48,8 +48,7 @@ use crate::system_iotas;
 use crate::system_modules;
 use crate::vat_calls::HeldOutput;
 use crate::vat_crossing::{
-    VatMakeStep, advance_vat_make, begin_vat_make, end_all_children_of, end_vat_tree,
-    finish_vat_make,
+    VatMakeStep, advance_vat_make, begin_vat_make, end_vat_tree, finish_vat_make, release_root,
 };
 use crate::vats::{VatEnding, VatId, VatTable, VatsHandle};
 use crate::vm::{LocalSlot, Vm};
@@ -568,9 +567,21 @@ impl Session {
         self.interrupt_source = source;
     }
 
-    /// Closes every stream opened through this session's `fileSystem` grant.
-    pub fn close_opened_files(&self) {
-        self.vats.close_all_opened_files();
+    /// Ends the session, or the run: closes the files which its program left open, and ends the
+    /// vats which it made. Gives each error which no call raised, as
+    /// [`Self::take_unhandled_errors`] does.
+    pub fn finish(&mut self) -> Vec<EvalError> {
+        release_root(&mut self.vats, &mut self.heap);
+        self.take_unhandled_errors()
+    }
+
+    /// Takes the errors which no call raised and no supervisor handled, for the host to report, in
+    /// order. They are failures to close files (those of a vat which ended by itself, those after
+    /// the first which a call of `.end()` found, those of what an entry opened, where the entry was
+    /// undone, and those of what was still open at the end of a run), and errors which a method of a
+    /// supervisor threw. They aren't given again.
+    pub fn take_unhandled_errors(&mut self) -> Vec<EvalError> {
+        self.vats.take_unhandled_errors()
     }
 
     /// Returns this session's granted `stdin` stream handle, if present.
@@ -952,12 +963,13 @@ impl Session {
         }
 
         let sys_ending = self.vats.get(sys_vat_id).and_then(|v| v.ending.clone());
-        end_vat_tree(
+        let failures = end_vat_tree(
             &mut self.vats,
             &mut self.heap,
             sys_vat_id,
             VatEnding::new(Problem::EndedByController {}, Vec::new()),
         );
+        self.vats.report(failures);
 
         if let Some(ending) = sys_ending {
             let pickle = ending.end_reason();
@@ -1367,7 +1379,7 @@ impl Session {
                         .insert(path_of(&module.name), record);
                 }
                 Err(error) => {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    release_root(&mut self.vats, &mut self.heap);
                     return Err(error);
                 }
             }
@@ -1395,13 +1407,13 @@ impl Session {
                     repl_import_start,
                     index,
                     import,
-                    &binding.name,
+                    &binding.id,
                 ) {
                     continue;
                 }
                 let value = self.resolve_core_binding_in_session(&import.source, &binding.key)?;
                 let value = value.expect("it was checked that it's there");
-                result.insert(binding.name.clone(), value);
+                result.insert(binding.id.clone(), value);
             }
         }
         Ok(result)
@@ -1532,20 +1544,20 @@ impl Session {
                                 .insert(ns.clone(), imp.source.clone());
                         } else {
                             for b in &imp.bindings {
-                                if b.name == underscore {
+                                if b.id == underscore {
                                     self.auto_last_value = false;
                                 }
                                 self.top_level_scope.insert(
-                                    b.name.clone(),
+                                    b.id.clone(),
                                     BindingInfo {
                                         kind: BindingKind::Import,
                                     },
                                 );
                                 self.top_level.insert(
-                                    b.name.clone(),
+                                    b.id.clone(),
                                     TopLevelEntry {
                                         slot: TopLevelSlot::Val(
-                                            resolved_imports.get(&b.name).cloned(),
+                                            resolved_imports.get(&b.id).cloned(),
                                         ),
                                         is_opt: true,
                                     },
@@ -1580,7 +1592,7 @@ impl Session {
                         self.last_value = Some(v.clone());
                     }
                 } else {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    release_root(&mut self.vats, &mut self.heap);
                 }
                 drop(code);
                 drop(checkpoint);
@@ -1603,14 +1615,15 @@ impl Session {
                     self.texts.entries.pin_for_error(sp_path);
                 }
                 if !is_repl || matches!(err, EvalError::Exit(_)) {
-                    end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
+                    release_root(&mut self.vats, &mut self.heap);
                 }
                 drop(code);
                 if is_repl && err.ends_run() {
                     if let Some(wm) = fs_watermark
                         && let Some(ref fs) = self.vats.root().file_system
                     {
-                        fs.close_since(wm);
+                        let failures = fs.close_since(wm);
+                        self.vats.report(failures);
                     }
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
@@ -1673,8 +1686,7 @@ fn is_hidden(
 
 impl Drop for Session {
     fn drop(&mut self) {
-        end_all_children_of(&mut self.vats, &mut self.heap, VatId::ROOT);
-        self.vats.close_all_opened_files();
+        release_root(&mut self.vats, &mut self.heap);
     }
 }
 

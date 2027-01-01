@@ -3,14 +3,15 @@ Templates
 
 A **template** is a string with **holes** in it, each holding an
 expression whose value is rendered as text there. A template is written in
-backticks, `` `n is ${n}` ``, and is an expression whose value is a
-`string`. To the syntax, its text is **raw**: the one special character is
-`$`, which begins a hole, or escapes a `$` or a backtick (see
-[escaping](#escaping)), and a `\` and a `"` stand for themselves. The
-standard interpolator, which makes a template's value (see
-[desugaring](./desugaring.md#templates)), then **cooks** the text between
-the holes by a string's backslash escapes, so that `\n` in a template is a
-newline, as in a string.
+backticks, `` `n is ${n}` ``, as [JavaScript's template
+literals](https://tc39.es/ecma262/2026/#sec-template-literals) are, and is an
+expression whose value is a `string`. To the syntax, its text is **raw**: the
+one special character is `$`, which begins a hole, or escapes a `$` or a
+backtick (see [escaping](#escaping)), and a `\` and a `"` stand for themselves.
+The standard interpolator, which makes a template's value (see
+[desugaring](./desugaring.md#templates)), then **cooks** the text between the
+holes by a string's backslash escapes, so that `\n` in a template is a newline,
+as in a string.
 
 A **single-line template** is between single backticks, on one line, and
 holds a backtick only as `` $` `` (a backtick alone would close it), and no

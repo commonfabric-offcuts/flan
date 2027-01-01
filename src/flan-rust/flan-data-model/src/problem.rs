@@ -1408,7 +1408,7 @@ define_problems! {
     /// An operation of the host's which failed, on a file or a stream.
     IoFailed {
         fields: {
-            /// `"open"`, `"stat"`, `"read"`, or `"write"`.
+            /// `"open"`, `"stat"`, `"read"`, `"write"`, or `"close"`.
             operation: Symbol = "operation",
             /// The host's error code (e.g. `ENOENT`), if it gave one.
             code: Opt(NonEmptySymbol) = "code",
@@ -1420,7 +1420,6 @@ define_problems! {
         render: |f, out| {
             let push_target = |out: &mut FlanStringAtomBuf, word: &str| {
                 if let Some(name) = f.path.or(f.object_name.map(|name| &**name)) {
-                    out.push_str(" ");
                     out.push_str(word);
                     out.push_str(" `");
                     out.push_str(&content_of_string(name));
@@ -1429,21 +1428,25 @@ define_problems! {
             };
             out.push_str("Cannot ");
             match f.operation.as_ascii() {
+                Some("close") => {
+                    out.push_str("close");
+                    push_target(out, "");
+                }
                 Some("open") => out.push_str("open file"),
                 Some("stat") => out.push_str("get file status"),
                 Some("read") => {
                     out.push_str("read");
-                    push_target(out, "from");
+                    push_target(out, " from");
                 }
                 Some("write") => {
                     out.push_str("write");
-                    push_target(out, "to");
+                    push_target(out, " to");
                 }
                 _ => {
                     out.push_str("do the operation `");
                     out.push_str(&content_of_string(f.operation));
                     out.push_str("`");
-                    push_target(out, "on");
+                    push_target(out, " on");
                 }
             }
             if let Some(code) = f.code {
@@ -3612,6 +3615,8 @@ mod tests {
             ("read", Some("EIO"), None, "Cannot read: EIO."),
             ("write", None, Some("a"), "Cannot write to `a`."),
             ("write", None, None, "Cannot write."),
+            ("close", Some("EIO"), Some("a"), "Cannot close `a`: EIO."),
+            ("close", Some("EIO"), None, "Cannot close: EIO."),
             (
                 "nope",
                 None,

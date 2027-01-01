@@ -3,7 +3,7 @@ fval1: #core.flan.ast.Program@1 {
     statements: [],
     vars: [
       #core.flan.ast.VarDef@1 {
-        name: @a,
+        id: @a,
         opt: true,
         expr: #core.flan.ast.Literal@1 { value: 1 }
       }

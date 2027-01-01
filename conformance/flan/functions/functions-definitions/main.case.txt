@@ -210,7 +210,7 @@ exit 1
 # So it is in an AST, and in a top-level program.
 #
 
-$ flan --eval 'fval1:#core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.VarRef@1 { name: @"(anonymous)" } } }'
+$ flan --eval 'fval1:#core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.VarRef@1 { id: @"(anonymous)" } } }'
 --
 stderr:
 flan: Unbound variable: `"(anonymous)"`.

@@ -1,0 +1,24 @@
+// The method which a supervisor has to have is looked for as the vat is made.
+// Having found that it lacks that, `make()` makes no vat.
+class Lacks { public vatEnded(-, -) {} }
+
+const LACKS = "class Lacks { public vatEnded(-, -) {} }\n=> new Lacks()"
+const HAS   = "class Has { public unhandledError(-, -) {} }\n=> new Has()"
+const has   = vatOf(HAS)
+const ended = has.init()
+has.end()
+
+fn check(about, supervisor) {
+  say(`${about}: ${told(fn () {
+    const v = vatOf(EXITS, :supervisor)
+    return v.ended
+  })}`)
+}
+
+check("an object of its own", new Lacks())
+check("one in another vat", vatOf(LACKS).init())
+check("a function", vatOf("=> fn () => 1").init())
+check("a class", Lacks)
+check("one of the system's", stdout)
+check("one whose vat has ended", ended)
+check("one which has it", vatOf(HAS).init())

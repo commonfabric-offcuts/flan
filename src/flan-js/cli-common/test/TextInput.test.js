@@ -1,6 +1,7 @@
 import { TextInput } from '@this/cli-common';
-import { FlanSyntaxError } from '@this/error';
+import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 /**
  * Makes an open input of some bytes, each read of which gives as many as the
@@ -160,5 +161,25 @@ describe('TextInput.readText()', () => {
     expect(() => TextInput.readText(input, 'in.flan'))
       .toThrow(FlanSyntaxError);
     expect(input.closed).toBe(true);
+  });
+
+  test('fails for an input which can\'t be closed, though it was read', () => {
+    const input = {
+      ...inputOf(new Uint8Array([0x61])), close: () => { throw hostError('EIO'); }
+    };
+
+    expect(() => TextInput.readText(input, 'in.flan'))
+      .toThrow(FlanRuntimeError.ioFailed('close', 'EIO'));
+  });
+
+  test('fails for what was wrong first, if the input can\'t be closed either', () => {
+    const close = () => { throw hostError('EIO'); };
+    const read  = () => { throw hostError('EISDIR'); };
+
+    expect(() => TextInput.readText({ read, close }, 'in.flan'))
+      .toThrow(FlanRuntimeError.ioFailed('read', 'EISDIR'));
+    expect(() => TextInput.readText(
+      { ...inputOf(new Uint8Array([0xff])), close }, 'in.flan'))
+      .toThrow(FlanSyntaxError);
   });
 });

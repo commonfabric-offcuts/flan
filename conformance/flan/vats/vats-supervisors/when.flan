@@ -1,0 +1,36 @@
+const log = loggerOf("log")
+const own = new Logger("own")
+
+fn exitsFor(supervisor) => vatOf(EXITS, :supervisor).init()
+
+say("in a vat of its own: before the caller goes on")
+told(exitsFor(log))
+say("the caller goes on")
+
+say("an object of the maker's own: once the maker is done")
+told(exitsFor(own))
+say("the caller goes on")
+
+say("the supervisor's vat made the call: once it is done")
+log.callIt(exitsFor(log))
+say("the caller goes on")
+
+say("a third vat made the call: once control returns from that")
+const third = vatOf("""
+  => fn (f) {
+    try { f() } catch {}
+    stdout.printStr("  the third vat goes on\\n")
+  }
+  """, grant: { :stdout }).init()
+third(exitsFor(log))
+say("the caller goes on")
+
+say("the same, where the third vat made the one which ends")
+const maker = vatOf("""
+  fn main(supervisor) {
+    try { vats.make(code, :supervisor).init()() } catch {}
+    stdout.printStr("  the maker goes on\\n")
+  }
+  """, grant: { :stdout, :vats, code: flanCode.parse(EXITS) })
+maker.init(log)
+say("the program is done")
