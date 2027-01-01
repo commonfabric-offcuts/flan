@@ -1,0 +1,23 @@
+// A supervisor which is in a vat of its own, and which is granted only
+// `stdout`.
+const LOGGER = """
+  class Logger {
+    const name
+    constructor(name) {}
+
+    public vatEnded(-, reason) {
+      stdout.printStr(`  ${name}: ${reason.tag.string}\\n`)
+    }
+
+    public callIt(f) {
+      stdout.printStr(`  ${name} calls it\\n`)
+      const result = try { => f() } catch { => @caught }
+      stdout.printStr(`  ${name} is done\\n`)
+      return result
+    }
+  }
+
+  fn main(name) => new Logger(name)
+  """
+
+fn loggerOf(name) => vatOf(LOGGER, grant: { :stdout }).init(name)

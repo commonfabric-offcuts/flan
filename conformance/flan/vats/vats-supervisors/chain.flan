@@ -1,0 +1,18 @@
+// Each time that this is told, it causes another ending which it is to be told
+// of.
+const again = vatOf("""
+  class Again {
+    let count = 0
+    public vatEnded(-, -) {
+      count += 1
+      try { vats.make(code, supervisor: this).init()() } catch {}
+    }
+    public "get count"() => count
+  }
+  => new Again()
+  """, grant: { :vats, code: flanCode.parse(EXITS) }).init()
+
+told(vatOf(EXITS, supervisor: again).init())
+say(`told ${again.count} times`)
+told(vatOf(EXITS, supervisor: again).init())
+say(`told ${again.count} times`)

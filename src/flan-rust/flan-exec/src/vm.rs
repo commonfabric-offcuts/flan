@@ -1182,8 +1182,10 @@ impl<'a> Vm<'a> {
     }
 
     fn end_interrupted_vats(&mut self) {
-        let calls = self.vat_calls.iter().rev();
-        let interrupted: Vec<VatId> = calls.map(|call| call.callee_vat).collect();
+        // The root is among them if a supervisor of its own was being told of something. The session
+        // goes on with that.
+        let calls = self.vat_calls.iter().rev().map(|call| call.callee_vat);
+        let interrupted: Vec<VatId> = calls.filter(|&vid| vid != VatId::ROOT).collect();
         // Pass 1: mark every interrupted call-chain vat `EndedByInterrupt`
         // before releasing any children so nested call-chain vats do not get
         // overwritten with `EndedByController`.

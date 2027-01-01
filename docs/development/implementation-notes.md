@@ -1194,6 +1194,29 @@ The checks each find problems with a walk that keeps nothing for an error's
 sake, and walk again to say where only once there is a problem. A valid program
 doesn't pay for the rest.
 
+### What supervisors are told
+
+The [messages for supervisors](../flan/vats.md#supervisors) wait in a queue:
+`VatMessages` of `flan-exec`, in the JS and in the Rust (`vat_messages.rs`).
+
+* **It costs nothing where it isn't used.** There is no queue until there is
+  something to tell (`Frames.state.messages`, and `VatTable::messages`). So
+  without one, a call between vats does one comparison more as it returns, and
+  a vat with no supervisor has an empty field. That a vat is in the middle of a
+  call isn't counted as calls come and go, but found from the calls in progress
+  (`vatCall`, and `Vm::vat_calls`), when there is a message which might be
+  delivered.
+* **Each call between vats delivers what can be** as it returns, once its result
+  or its error is settled, since only then is it known whether the called vat has
+  ended. A message goes to a vat below the one to which control returns, so what
+  is delivered runs on no more of the stack than that vat had in use itself.
+* **A host which runs a program itself,** as `flan` does, and not by a
+  `VatHandle`, has what waits delivered as the program is done
+  (`Vat#deliverMessages()`, and in the Rust, `Vm::run_root()`). A session does
+  that inside what an interrupt undoes, as part of the entry.
+* **The vat to which control returned is blocked** during a delivery, though it
+  made no call, since it is in the middle of its own code.
+
 ### The Rust evaluator
 
 The Rust evaluator (`vm.rs` in `flan-exec`) is plain recursion over the compiled

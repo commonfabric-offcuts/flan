@@ -1,0 +1,6 @@
+// A supervisor which is an object of this vat's own.
+class Logger {
+  const name
+  constructor(name) {}
+  public vatEnded(-, reason) { say(`  ${name}: ${reason.tag.string}`) }
+}

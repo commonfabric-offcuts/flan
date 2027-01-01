@@ -1,0 +1,21 @@
+// The `Vat` is the one which the maker has.
+say("which vat, and why")
+
+const code  = flanCode.parse(EXITS)
+const notes = vatOf("""
+  class Notes {
+    let ended = []
+    public vatEnded(vat, reason) { ended = [...ended, { :vat, :reason }] }
+    public "get ended"() :: Array => ended
+  }
+  => new Notes()
+  """).init()
+const a = vats.make(code, supervisor: notes)
+const b = vats.make(code, supervisor: notes)
+told(a.init())
+told(b.init())
+=> [
+  notes.ended.map(fn (-, x) => x[@vat] == b),
+  notes.ended[0][@vat] == a,
+  notes.ended[0][@reason]
+]
