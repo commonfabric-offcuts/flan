@@ -651,7 +651,7 @@ export class Translator {
         const standsIn = this.#staticRefs.get(node) ?? 'nested';
         const thisRef  = (standsIn === 'nested')
           ? null
-          : scope.resolve(LexicalScope.SELF);
+          : scope.resolve(VarId.THIS);
 
         return new ClassStateExec(
           this.#translateExpression(node.target, inner, scope), node.name,
@@ -661,7 +661,7 @@ export class Translator {
       case 'super': {
         // Only the target of a call (see `ClassChecks`), whose receiver is
         // `this` seen through the superclass.
-        return new SuperTargetExec(scope.resolve(LexicalScope.SELF),
+        return new SuperTargetExec(scope.resolve(VarId.THIS),
           scope.resolve(LexicalScope.SUPERCLASS), span);
       }
 
@@ -1311,8 +1311,8 @@ export class Translator {
       ({ part, isStatic }) =>
         ({ part, isStatic, ...FreeVariables.usesOf(part) }));
     // Whether its objects' code makes class-side references (`class.<name>`).
-    const usesClass = parts.some(({ isStatic, names: refs }) =>
-      !isStatic && refs.includes(Class.CLASS_NAME));
+    const usesClass = parts.some(({ isStatic, usesClass: partUses }) =>
+      !isStatic && partUses);
     // Whether its code refers to `super`.
     const usesSuper = parts.some(({ part, usesSuper: partUses }) =>
       ((simple !== null) && (part === ctor))
@@ -1332,9 +1332,9 @@ export class Translator {
 
     // Instance level scope shares the array of captures of `classScope`.
     const instanceScope     = new LexicalScope(classScope, null, true);
-    const instanceThisSlot  = instanceScope.declareSelf(Class.THIS_NAME);
+    const instanceThisSlot  = instanceScope.declareLocal(VarId.THIS);
     const instanceClassSlot = usesClass
-      ? instanceScope.declareLocal(Class.CLASS_NAME)
+      ? instanceScope.declareLocal(VarId.CLASS)
       : -1;
     const instanceSuperSlot = usesSuper
       ? instanceScope.declareLocal(LexicalScope.SUPERCLASS)
@@ -1428,7 +1428,7 @@ export class Translator {
 
     if (node.hasStatics) {
       const staticScope     = new LexicalScope(classScope, null, true);
-      const staticThisSlot  = staticScope.declareSelf(Class.THIS_NAME);
+      const staticThisSlot  = staticScope.declareLocal(VarId.THIS);
       const staticSuperSlot = usesSuper
         ? staticScope.declareLocal(LexicalScope.SUPERCLASS)
         : -1;
@@ -1948,7 +1948,7 @@ export class Translator {
   #translateSuperConstruct(node, span, path, scope) {
     const { args, keywords } = node;
     const callSpan           = span ?? this.#constructorSpan;
-    const thisRef            = scope.resolve(LexicalScope.SELF);
+    const thisRef            = scope.resolve(VarId.THIS);
     const superRef           = scope.resolve(LexicalScope.SUPERCLASS);
     /** @type {Array<ArgPiece>} */
     const pieces             = [];

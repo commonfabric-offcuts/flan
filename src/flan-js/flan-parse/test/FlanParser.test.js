@@ -647,7 +647,7 @@ describe('FlanParser', () => {
         FlanParser.parseProgram(`unused ${source}`).body).funcs;
       const applied = Fval1Stringifier.stringify(cls);
 
-      expect(applied).toContain('id: @"class class"');
+      expect(applied).toContain('role: @class');
       expect(applied).toContain('name: @m');
     });
   });

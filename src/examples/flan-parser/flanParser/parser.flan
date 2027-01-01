@@ -44,11 +44,10 @@ import {
 } from this:programs
 import { freeNamesOf } from this:scopes
 import { cover, spanOf, spanOfAll } from this:spans
+import { OPT_VALUE_NAME } from this:specialNames
 import {
-  CLASS_NAME, OPT_VALUE_NAME, THIS_NAME
-} from this:specialNames
-import {
-  breakerIdOf, LOOP_BREAK, LOOP_CONTINUE, nameOf, RETURN_BREAKER
+  breakerIdOf, CLASS_ID, LOOP_BREAK, LOOP_CONTINUE, nameOf, RETURN_BREAKER,
+  THIS_ID
 } from this:varIds
 import {
   FORM_WORDS, isMinimalWhole, isReserved, MAX_SYMBOL_LENGTH, tagShapeOf,
@@ -420,9 +419,10 @@ export class Parser {
   let namespaceUses = {}
 
   // The scope of the members of the class which this is in the body of, if it
-  // is in one: its `depth`; what is `around` it, likewise; and the
-  // `assignments` in the body which wait for its end, a `ListBuilder` of what
-  // `checkAssigned()` takes, each with the `name` which it assigns.
+  // is in one: its `depth`; what is `around` it, likewise; the class's
+  // `members`, as `membersAhead()` gives them; and the `assignments` in the
+  // body which wait for its end, a `ListBuilder` of what `checkAssigned()`
+  // takes, each with the `name` which it assigns.
   let ?classScope = void
 
   // The name of the value which a top-level program is run against, if it is.
@@ -3502,14 +3502,15 @@ export class Parser {
     }
 
     const ?targetName = nameOf(target)
-    const ?found      = targetName? ? lookUp(targetName, false) : void
+    const ?found      = (targetName?
+      ? lookUp(targetName, false)
+      : (target.payload[@id] :==: CLASS_ID) ? classScope : void)
 
     if (!found? || !found[@members]?) {
       return call
     }
 
     const members = found[@members]
-
     const message = call.payload[@message]
     const isPlain = message.tag == @core.flan.ast.Message@1
     const ?name   = isPlain ? message.payload[@name] : madeName(message)
@@ -3787,13 +3788,10 @@ export class Parser {
       declare(name, @class, :members)
     }
 
-    // An assignment can't be to the binding which `class` or `this` refers to.
-    declare(CLASS_NAME, @class, :members, since: tokens[at][@start])
-    enterScope()
-    declare(THIS_NAME, @class, since: tokens[at][@start])
     enterScope()
     classScope = {
-      around: ?outerClass, assignments: new ListBuilder(), depth: scope[@depth]
+      around: ?outerClass, assignments: new ListBuilder(), depth: scope[@depth],
+      :members
     }
     members[@names].forEach(fn (member, -) {
       declare(member, @function, since: tokens[at][@start])
@@ -4942,7 +4940,7 @@ export class Parser {
       }
 
       at += 1
-      go(then, varRefNode(THIS_NAME.string, spanFrom(start)))
+      go(then, #core.flan.ast.VarRef@1 { id: THIS_ID, span: spanFrom(start) })
     } else if (text == "class") {
       parseClassRef(place, then)
     } else if (text == "breaker") {
@@ -4975,7 +4973,9 @@ export class Parser {
 
     at += 1
 
-    const target = varRefNode(CLASS_NAME.string, spanFrom(start))
+    const target = #core.flan.ast.VarRef@1 {
+      id: CLASS_ID, span: spanFrom(start)
+    }
 
     if (peek(place)[@text] == ".") {
       parseSideRef(target, "class", place, then)

@@ -15,6 +15,7 @@ import { Project } from '#x/Project';
 import { Throw } from '#x/Throw';
 import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /**
@@ -56,12 +57,6 @@ describe('ReservedWords', () => {
     }
   });
 
-  test('has as its reference words those of the names a class\'s code binds', () => {
-    expect([...VarRef.REFERENCE_WORDS]).toStrictEqual([
-      [Class.THIS_NAME, Class.THIS_KEYWORD], [Class.CLASS_NAME, Class.KEYWORD]
-    ]);
-  });
-
   test.each(ReservedWords.WORDS)(
     'a reference to the variable `%s` is written as a program writes it',
     (word) => {
@@ -73,9 +68,9 @@ describe('ReservedWords', () => {
       expect(VarRef.variableTextOf(word)).toBe(`"${word}"`);
     });
 
-  test.each([...VarRef.REFERENCE_WORDS])(
-    'a reference to `%s` is written `%s`', (name, word) => {
-      expect(VarRef.referenceTextOf(name)).toBe(word);
-      expect(VarRef.variableTextOf(name)).toBe(word);
+  test.each([[VarId.THIS, Class.THIS_KEYWORD], [VarId.CLASS, Class.KEYWORD]])(
+    'a reference to the variable `%p` is written `%s`', (id, word) => {
+      expect(VarRef.referenceTextOf(id)).toBe(word);
+      expect(VarRef.variableTextOf(id)).toBe(word);
     });
 });

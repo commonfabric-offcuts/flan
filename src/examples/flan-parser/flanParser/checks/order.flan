@@ -5,8 +5,7 @@ is written, which is made as each class is parsed.
 
 import { shownVariable } from module:problems
 import { partsOf, startOf, walk } from module:scopes
-import { CLASS_NAME, THIS_NAME } from module:specialNames
-import { nameOf } from module:varIds
+import { CLASS_ID, nameOf } from module:varIds
 
 ---
 Gets the members of one side of a class which its code uses by name.
@@ -182,12 +181,14 @@ export fn orderProblemOf(sides :: Record, name :: ?Symbol) :: ?Record {
           noteName("use", used, item)
         }
       } else if (tag == @core.flan.ast.StaticRef@1) {
-        const target = node.payload[@target].payload[@id]
+        const target = node.payload[@target]
+        const ?used  = nameOf(target)
 
-        // A member hides what is bound around it, and so does what `this` is.
-        if (((target == CLASS_NAME) || (name? && (target == name)))
-            && (target != THIS_NAME) && !byName[target]?
-            && !item[@scope][target]?) {
+        // A member hides what is bound around it.
+        if (used?
+          ? (name? && (used == name) && !byName[used]? && !item[@scope][used]?)
+          : ((target.payload[@id] :==: CLASS_ID)
+            && !(item[@isNested] ?? false))) {
           note(
             "use", byName[node.payload[@name]], part,
             startOf(node, part[@start]))

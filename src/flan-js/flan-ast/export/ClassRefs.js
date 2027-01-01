@@ -5,6 +5,7 @@ import {
 import { AstWalk } from '#p/AstWalk';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
+import { VarId } from '#x/VarId';
 
 /** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
@@ -205,23 +206,22 @@ export class ClassRefs {
    *   ?{ viaKeyword: boolean }} The resolver.
    */
   static targetResolverOf(node) {
-    // A member hides what is bound around it, and so does what `this` is.
-    const members = new Set([Class.THIS_NAME, ...[
+    // A member hides what is bound around it.
+    const members = new Set([
       ...node.instanceVars, ...node.instanceFuncs,
       ...node.staticVars, ...node.staticFuncs
-    ].map((m) => m.id)]);
+    ].map((m) => m.id));
 
     return (target, shadow) => {
-      const name = target.id;
+      const { id } = target;
 
-      if ((target.kind !== 'varRef') || members.has(name)
-          || shadow.has(name)) {
+      if ((target.kind !== 'varRef') || members.has(id) || shadow.has(id)) {
         return null;
-      } else if (name === Class.CLASS_NAME) {
+      } else if (id === VarId.CLASS) {
         return { viaKeyword: true };
       }
 
-      return (name === node.id) ? { viaKeyword: false } : null;
+      return (id === node.id) ? { viaKeyword: false } : null;
     };
   }
 

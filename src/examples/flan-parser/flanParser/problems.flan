@@ -7,7 +7,6 @@ import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
 import { charsFrom, isAllOf } from this:characters
 import { joined, ListBuilder } from this:lists
-import { CLASS_NAME, THIS_NAME } from this:specialNames
 import { isIdentifier, isReserved, tagShapeOf } from this:words
 
 ---
@@ -23,12 +22,6 @@ const SHOWN_ESCAPES = {
   "\t": "\\t", "\n": "\\n", "\r": "\\r", "\"": "\\\"", "\\": "\\\\",
   "\e": "\\e"
 }
-
----
-The reserved words which are references themselves, by the names which they refer
-to.
----
-const REFERENCE_WORDS = { (CLASS_NAME): "class", (THIS_NAME): "this" }
 
 ---
 The message for a name or the like which is longer than a symbol may be.
@@ -144,7 +137,7 @@ message has of the text of a program.
 export fn shownName(name :: String) :: String => (
   (isIdentifier(name) && !isReserved(name))
     ? name
-    : REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`)
+    : `#ident("${contentOf(name)}")`)
 
 ---
 Shows a name as a program writes that of a method.
@@ -176,8 +169,7 @@ so, and otherwise as a string.
   * name: The name.
 * returns: The text to show.
 ---
-export fn shownVariable(name :: String) :: String => (
-  REFERENCE_WORDS[name] ?? shownLone(name))
+export fn shownVariable(name :: String) :: String => shownLone(name)
 
 ---
 Lists some things as a sentence does: `a` for one, `a and b` for two, and `a, b,

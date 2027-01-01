@@ -13,8 +13,8 @@ import { AstPayload } from '#p/AstPayload';
  * A `VarId`, per the manual's page on Flan AST types: the `id` of a variable
  * which the language makes, and which no program can declare. It says what the
  * variable is for, its `role`. A `block`'s breaker, whose role is `breaker`,
- * has the block's `name` too. Make one with {@link VarId.ofBreaker}, or use one
- * of {@link VarId.BREAK}, {@link VarId.CONTINUE}, and {@link VarId.RETURN}.
+ * has the block's `name` too. Make one with {@link VarId.ofBreaker}, or use the
+ * one of another role, such as {@link VarId.RETURN} or {@link VarId.THIS}.
  *
  * There is only ever one instance of each role and name, so two ids (see {@link
  * Id}) are the same one iff they are `===`, and a `Set` or a `Map` may have
@@ -68,6 +68,14 @@ export class VarId extends FabricPickle {
     return this.#name;
   }
 
+  /**
+   * @returns {boolean} Whether it is the id of a block's breaker, of whatever
+   * kind of block: one which a `Block` may have as its `breakerId`.
+   */
+  get isBreaker() {
+    return VarId.BREAKER_ROLES.includes(this.#role);
+  }
+
   /** @returns {string} The role, one of {@link VarId.ROLES}. */
   get role() {
     return this.#role;
@@ -104,13 +112,29 @@ export class VarId extends FabricPickle {
    */
   static RETURN = new VarId(VarId.#KEY, 'return', null);
 
-  /** @type {ReadonlyMap<string, VarId>} The ids with no name, by role. */
-  static #UNNAMED = new Map([VarId.BREAK, VarId.CONTINUE, VarId.RETURN]
-    .map((id) => [id.role, id]));
+  /**
+   * @type {VarId} The id of what `this` refers to: in the code of a class's
+   * object, the object, and in the class's static code, the class.
+   */
+  static THIS = new VarId(VarId.#KEY, 'this', null);
+
+  /**
+   * @type {VarId} The id of what `class` refers to in `class.<name>`: in the
+   * code of a class's object, the class.
+   */
+  static CLASS = new VarId(VarId.#KEY, 'class', null);
+
+  /** @type {ReadonlyArray<string>} The roles of blocks' breakers. */
+  static BREAKER_ROLES = Object.freeze([VarId.BREAKER_ROLE,
+    VarId.BREAK.role, VarId.CONTINUE.role, VarId.RETURN.role]);
 
   /** @type {ReadonlyArray<string>} All of the roles. */
-  static ROLES =
-    Object.freeze([VarId.BREAKER_ROLE, ...VarId.#UNNAMED.keys()]);
+  static ROLES = Object.freeze([...VarId.BREAKER_ROLES,
+    VarId.THIS.role, VarId.CLASS.role]);
+
+  /** @type {ReadonlyMap<string, VarId>} The ids with no name, by role. */
+  static #UNNAMED = new Map([VarId.BREAK, VarId.CONTINUE, VarId.RETURN,
+    VarId.THIS, VarId.CLASS].map((id) => [id.role, id]));
 
   /**
    * @type {Map<string, WeakRef<VarId>>} The ids of `block`s' breakers, by the

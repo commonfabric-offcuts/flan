@@ -280,21 +280,6 @@ export class LexicalScope {
   }
 
   /**
-   * Declares, as {@link #declareLocal} does, what the code of a class is
-   * running for, both by name and as {@link LexicalScope.SELF}.
-   *
-   * @param {string} name The name.
-   * @returns {number} The allocated local slot index.
-   */
-  declareSelf(name) {
-    const ref = this.declareLocalRef(name);
-
-    this.#currentBlock().set(LexicalScope.SELF, ref);
-
-    return ref.slot;
-  }
-
-  /**
    * Enters a nested lexical block within this closure boundary, returning the
    * saved slot watermark to pass to {@link #leaveBlock}.
    *
@@ -322,8 +307,7 @@ export class LexicalScope {
    * boundaries), or (at root) as an external binding from the host
    * environment.
    *
-   * @param {Id|symbol} id The id, or {@link LexicalScope.SELF} or
-   *   {@link LexicalScope.SUPERCLASS}.
+   * @param {Id|symbol} id The id, or {@link LexicalScope.SUPERCLASS}.
    * @returns {SlotRef} How to access the binding at run time.
    */
   resolve(id) {
@@ -553,18 +537,8 @@ export class LexicalScope {
   //
 
   /**
-   * @type {symbol} What binds, in a class's code, the object (or, in its static
-   * code, the class) which the code is running for: what `this` is, for a form
-   * of the language which needs it without naming it. It is not a name, so no
-   * declaration of one hides it, not even one of the name `this` refers to,
-   * `#ident("class this")`.
-   */
-  static SELF = Symbol('LexicalScope.SELF');
-
-  /**
    * @type {symbol} What binds, in a class's code which uses `super`, the
-   * class's superclass. It is not a name, and neither is {@link
-   * LexicalScope.SELF}, so no `#ident(...)` refers to it.
+   * class's superclass. It is not an id, so no `VarRef` refers to it.
    */
   static SUPERCLASS = Symbol('LexicalScope.SUPERCLASS');
 

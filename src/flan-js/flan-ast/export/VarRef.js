@@ -77,15 +77,6 @@ export class VarRef extends FabricPickle {
    */
   static FORM_WORD = 'ident';
 
-  /**
-   * @type {ReadonlyMap<string, string>} The reserved words which are references
-   * themselves, in a class's code, by the names which they refer to:
-   * `Class.THIS_NAME` and `Class.CLASS_NAME`. Neither is a word, so that no
-   * reserved word written plainly is a reference to a variable of its own name.
-   */
-  static REFERENCE_WORDS =
-    new Map([['class this', 'this'], ['class class', 'class']]);
-
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('VarRef');
 
@@ -103,15 +94,14 @@ export class VarRef extends FabricPickle {
   /**
    * Gets the text of a reference to the variable of the given id, as a program
    * writes it. For a name, that is the name itself where that is a reference to
-   * it (an identifier which is not a reserved word); for the name which `this`
-   * or `class` refers to, the word (see {@link #REFERENCE_WORDS}); and
-   * otherwise the `#ident("<name>")` form, its string literal's content as a
-   * message shows a string's (`MessageText.contentOf()`). For a `block`'s
-   * breaker, it is the form `breaker <name>`; and for any other `VarId`, which
-   * no program refers to but by the whole of an escape, the word which begins
-   * that. It is for a message's text of a program, and is how a doc comment's
-   * `* args:` names an argument. Where a message has the name alone, {@link
-   * #variableTextOf} gives its text.
+   * it (an identifier which is not a reserved word); and otherwise the
+   * `#ident("<name>")` form, its string literal's content as a message shows a
+   * string's (`MessageText.contentOf()`). For a `block`'s breaker, it is the
+   * form `breaker <name>`; for what `this` or `class` refers to, the word; and
+   * for any other `VarId`, which no program refers to but by the whole of an
+   * escape, the word which begins that. It is for a message's text of a
+   * program, and is how a doc comment's `* args:` names an argument. Where a
+   * message has the name alone, {@link #variableTextOf} gives its text.
    *
    * @param {Id} id The id.
    * @returns {string} The text.
@@ -126,19 +116,17 @@ export class VarRef extends FabricPickle {
       return theId;
     }
 
-    return VarRef.REFERENCE_WORDS.get(theId)
-      ?? `#${VarRef.FORM_WORD}("${MessageText.contentOf(theId)}")`;
+    return `#${VarRef.FORM_WORD}("${MessageText.contentOf(theId)}")`;
   }
 
   /**
    * Gets the text of a variable (of any kind, a namespace's name and a named
    * block's included) as a message shows it where the message says what kind of
    * thing it is, or where only a name can be meant. For a name, that is the
-   * name itself where that is a reference to the variable; for the name which
-   * `this` or `class` refers to, the word; and otherwise a string literal (`"a
-   * b"`), its content as a message shows a string's. A reserved word is in a
-   * string literal too, as by itself it would be read as the word. For a
-   * `VarId`, it is what {@link #referenceTextOf} gives.
+   * name itself where that is a reference to the variable, and otherwise a
+   * string literal (`"a b"`), its content as a message shows a string's. A
+   * reserved word is in a string literal too, as by itself it would be read as
+   * the word. For a `VarId`, it is what {@link #referenceTextOf} gives.
    *
    * @param {Id} id The id.
    * @returns {string} The text.
@@ -148,8 +136,7 @@ export class VarRef extends FabricPickle {
 
     return (theId instanceof VarId)
       ? VarRef.#textOfRole(theId)
-      : (VarRef.REFERENCE_WORDS.get(theId)
-        ?? IdentifierUtil.loneNameTextOf(theId));
+      : IdentifierUtil.loneNameTextOf(theId);
   }
 
   /**

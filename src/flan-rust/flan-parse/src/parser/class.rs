@@ -7,9 +7,9 @@ use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 
 use flan_ast::{
-    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CLASS_NAME, CallArg, ClassDef,
-    ClassVarDecl, Expr, FnDef, GuardRef, Id, KeywordArgValue, MessageName, ParamDecl, ParamKind,
-    PickleTag, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, THIS_NAME,
+    ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CallArg, ClassDef, ClassVarDecl, Expr,
+    FnDef, GuardRef, Id, KeywordArgValue, MessageName, ParamDecl, ParamKind, PickleTag,
+    RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, VarId,
 };
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -179,7 +179,7 @@ impl<'a> Parser<'a> {
 
         // With no `extends`, the superclass is an unspanned reference to `Object`.
         let obj_name = FlanStringAtom::from("Object");
-        self.record_var_ref(&obj_name, first_pos);
+        self.record_var_ref(obj_name.clone(), first_pos);
         let superclass = Box::new(Expr::Var {
             id: Id::Name(obj_name),
             span: Span::default(),
@@ -1670,7 +1670,7 @@ fn first_free_occurrence_in(
     walk_free(FreeRoot::Expr(root), &mut |found, scopes| {
         if let FreeUse::Name { name, span, .. } = found
             && targets.contains(name)
-            && !scopes.has(name)
+            && !scopes.has_name(name)
         {
             result = Some((name.clone(), span.clone()));
             return ControlFlow::Break(());
@@ -1701,13 +1701,18 @@ pub(super) enum FreeUse<'a> {
     Call(&'a Expr),
 }
 
-/// The names which are bound within what [`walk_free`] walks, where it is.
-pub(super) struct FreeScopes(Vec<HashSet<FlanStringAtom>>);
+/// The ids which are bound within what [`walk_free`] walks, where it is, but for those of breakers.
+pub(super) struct FreeScopes(Vec<HashSet<Id>>);
 
 impl FreeScopes {
+    /// Returns whether an id is bound.
+    pub(super) fn has(&self, id: &Id) -> bool {
+        self.0.iter().any(|s| s.contains(id))
+    }
+
     /// Returns whether a name is bound.
-    pub(super) fn has(&self, name: &FlanStringAtom) -> bool {
-        self.0.iter().any(|s| s.contains(name))
+    pub(super) fn has_name(&self, name: &FlanStringAtom) -> bool {
+        self.has(&Id::Name(name.clone()))
     }
 }
 
@@ -1726,6 +1731,8 @@ pub(super) fn walk_free<'a>(
         Name(&'a FlanStringAtom, &'a Span, bool),
         Shadow(FlanStringAtom),
         PushScope,
+        /// Pushes the scope of a class's code.
+        EnterClass,
         PopScope,
     }
 
@@ -1739,12 +1746,15 @@ pub(super) fn walk_free<'a>(
     while let Some(item) = stack.pop() {
         match item {
             Work::PushScope => scopes.0.push(HashSet::new()),
+            Work::EnterClass => scopes
+                .0
+                .push([VarId::This, VarId::Class].map(Id::Var).into()),
             Work::PopScope => {
                 scopes.0.pop();
             }
             Work::Shadow(n) => {
                 if let Some(top) = scopes.0.last_mut() {
-                    top.insert(n);
+                    top.insert(Id::Name(n));
                 }
             }
             Work::Guard(g) => stack.push(Work::Name(&g.name, &g.span, false)),
@@ -1950,9 +1960,7 @@ pub(super) fn walk_free<'a>(
             stack.push(Work::Shadow(v.name.clone()));
         }
         stack.extend(c.name.clone().map(Work::Shadow));
-        stack.push(Work::Shadow(FlanStringAtom::from(THIS_NAME)));
-        stack.push(Work::Shadow(FlanStringAtom::from(CLASS_NAME)));
-        stack.push(Work::PushScope);
+        stack.push(Work::EnterClass);
         stack.push(Work::Expr(&c.superclass));
     }
 }
@@ -2022,9 +2030,9 @@ fn build_static_constructor(
     }
 }
 
-/// Gets the name of the variable which a call is of, which may be a reference to
+/// Gets the id of the variable which a call is of, which may be a reference to
 /// a class, if it is a call of a method of one.
-pub(super) fn class_side_target(expr: &Expr) -> Option<&FlanStringAtom> {
+pub(super) fn class_side_target(expr: &Expr) -> Option<&Id> {
     let (Expr::Get { target, .. }
     | Expr::MethodCall { target, .. }
     | Expr::ApplyMessage { target, .. }) = expr
@@ -2032,7 +2040,7 @@ pub(super) fn class_side_target(expr: &Expr) -> Option<&FlanStringAtom> {
         return None;
     };
     match target.as_ref() {
-        Expr::Var { id, .. } => id.name(),
+        Expr::Var { id, .. } => Some(id),
         _ => None,
     }
 }
@@ -2115,8 +2123,8 @@ pub(super) fn rewrite_all_state_refs(
     result: &mut Option<BlockResult>,
 ) {
     struct TargetBindings {
-        stacks: HashMap<FlanStringAtom, Vec<Option<usize>>>,
-        undo: Vec<FlanStringAtom>,
+        stacks: HashMap<Id, Vec<Option<usize>>>,
+        undo: Vec<Id>,
     }
 
     impl TargetBindings {
@@ -2133,32 +2141,31 @@ pub(super) fn rewrite_all_state_refs(
         }
 
         #[inline]
-        fn push(&mut self, name: FlanStringAtom, val: Option<usize>) {
-            self.stacks.entry(name.clone()).or_default().push(val);
-            self.undo.push(name);
+        fn push(&mut self, id: impl Into<Id>, val: Option<usize>) {
+            let id = id.into();
+            self.stacks.entry(id.clone()).or_default().push(val);
+            self.undo.push(id);
         }
 
         fn restore(&mut self, mark: usize) {
             while self.undo.len() > mark {
-                let name = self.undo.pop().expect("undo length > mark");
-                if let Some(stack) = self.stacks.get_mut(&name) {
+                let id = self.undo.pop().expect("undo length > mark");
+                if let Some(stack) = self.stacks.get_mut(&id) {
                     stack.pop();
                     if stack.is_empty() {
-                        self.stacks.remove(&name);
+                        self.stacks.remove(&id);
                     }
                 }
             }
         }
 
         #[inline]
-        fn get(&self, name: &FlanStringAtom) -> Option<usize> {
+        fn get(&self, id: &Id) -> Option<usize> {
             self.stacks
-                .get(name)
+                .get(id)
                 .and_then(|s| s.last().copied().flatten())
         }
     }
-
-    let class_name = FlanStringAtom::from(CLASS_NAME);
 
     let mut infos: Vec<ClassStaticInfo> = Vec::new();
     let mut bindings = TargetBindings::new();
@@ -2171,7 +2178,7 @@ pub(super) fn rewrite_all_state_refs(
         CallArg(&'a mut CallArg),
         Restore(usize),
         Shadow(FlanStringAtom),
-        Bind(FlanStringAtom, Option<usize>),
+        Bind(Id, Option<usize>),
     }
 
     fn push_block_stmts<'a>(stmts: &'a mut [Statement], stack: &mut Vec<MutWork<'a>>) {
@@ -2294,14 +2301,13 @@ pub(super) fn rewrite_all_state_refs(
                 stack.push(MutWork::FnDef(c.instance_constructor.as_mut()));
                 // Push in reverse of execution order so that after `superclass`:
                 // 1. `own_name` and `class` -> `cid` (or `None` if no statics)
-                // 2. all members, and what `this` is -> `None` (which also hides
-                //    `own_name` if one shares it, matching `name_hidden`)
-                member_shadows.push(FlanStringAtom::from(THIS_NAME));
+                // 2. all members -> `None` (which also hides `own_name` if one
+                //    shares it, matching `name_hidden`)
                 for n in member_shadows {
-                    stack.push(MutWork::Bind(n, None));
+                    stack.push(MutWork::Bind(Id::Name(n), None));
                 }
-                stack.push(MutWork::Bind(class_name.clone(), cid));
-                stack.extend(own_name.map(|own| MutWork::Bind(own, cid)));
+                stack.push(MutWork::Bind(Id::Var(VarId::Class), cid));
+                stack.extend(own_name.map(|own| MutWork::Bind(Id::Name(own), cid)));
                 stack.push(MutWork::Expr(c.superclass.as_mut()));
             }
             MutWork::Stmt(stmt) => match stmt {

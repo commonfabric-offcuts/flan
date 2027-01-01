@@ -28,6 +28,11 @@ pub enum VarId {
     Continue,
     /// The breaker of the block around a function's body, which `return` ends.
     Return,
+    /// What `this` refers to: in the code of a class's object, the object, and in the class's
+    /// static code, the class.
+    This,
+    /// What `class` refers to in `class.<name>`: in the code of a class's object, the class.
+    Class,
 }
 
 impl Id {
@@ -93,7 +98,7 @@ impl VarId {
     pub fn name(&self) -> Option<&FlanStringAtom> {
         match self {
             Self::Breaker(name) => Some(name),
-            Self::Break | Self::Continue | Self::Return => None,
+            _ => None,
         }
     }
 
@@ -104,14 +109,30 @@ impl VarId {
             Self::Break => "break",
             Self::Continue => "continue",
             Self::Return => "return",
+            Self::This => "this",
+            Self::Class => "class",
         }
     }
 
     /// Returns the id of a role which goes with no name, or `None` if that is no such role.
     pub fn of_role(role: &str) -> Option<Self> {
-        [Self::Break, Self::Continue, Self::Return]
-            .into_iter()
-            .find(|id| id.role() == role)
+        let ids = [
+            Self::Break,
+            Self::Continue,
+            Self::Return,
+            Self::This,
+            Self::Class,
+        ];
+        ids.into_iter().find(|id| id.role() == role)
+    }
+
+    /// Returns whether it is the id of a block's breaker, of whatever kind of block: one which a
+    /// `Block` may have as its `breakerId`.
+    pub fn is_breaker(&self) -> bool {
+        match self {
+            Self::Breaker(_) | Self::Break | Self::Continue | Self::Return => true,
+            Self::This | Self::Class => false,
+        }
     }
 }
 

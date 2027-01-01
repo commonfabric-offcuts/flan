@@ -46,6 +46,7 @@ const bodies = [
   // Where there may be one.
   blockOf(@k),
   blockOf(@"break k"),
+  blockOf(idOf(@this)),
   #core.flan.ast.Block@1 {
     statements: [
       #core.flan.ast.VarSet@1 { id: named(@breaker, @k), expr: refTo(@x) }

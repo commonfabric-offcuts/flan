@@ -2,8 +2,8 @@
 //! primary-expression parsing for [`Parser`].
 
 use flan_ast::{
-    BinaryOp, CLASS_NAME, CallArg, CheckGuard, Expr, Id, KeywordArg, KeywordArgValue, RecordKey,
-    THIS_NAME, TemplateExpr, TemplateHole, UnaryOp,
+    BinaryOp, CallArg, CheckGuard, Expr, Id, KeywordArg, KeywordArgValue, RecordKey, TemplateExpr,
+    TemplateHole, UnaryOp, VarId,
 };
 use flan_data_model::{FabricInt, Value};
 use flan_fval1::SyntaxError;
@@ -1687,10 +1687,8 @@ impl<'a> Parser<'a> {
                             return Err(self
                                 .syn_msg(token.pos, "Cannot use `this` outside a class's code."));
                         }
-                        let this_name = FlanStringAtom::from(THIS_NAME);
-                        self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
-                            id: Id::Name(this_name),
+                            id: Id::Var(VarId::This),
                             span: self.span_of(token.pos, token.end),
                         }))));
                     }
@@ -2094,7 +2092,7 @@ impl<'a> Parser<'a> {
                 "Cannot use `class.<name>` outside a class's body.",
             ));
         }
-        self.record_var_ref(&FlanStringAtom::from(CLASS_NAME), keyword.pos);
+        self.record_var_ref(VarId::Class, keyword.pos);
 
         let next = self.lexer.next_token()?;
         if next.is_punct("(") {
@@ -2149,7 +2147,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(keyword.pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
             target: Box::new(Expr::Var {
-                id: Id::from(CLASS_NAME),
+                id: Id::Var(VarId::Class),
                 span: class_span,
             }),
             name,
@@ -2180,7 +2178,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::ApplyMessage {
                 target: Box::new(Expr::Var {
-                    id: Id::from(CLASS_NAME),
+                    id: Id::Var(VarId::Class),
                     span: class_span,
                 }),
                 message: Box::new(msg_pe.expr),
@@ -2207,7 +2205,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    id: Id::from(CLASS_NAME),
+                    id: Id::Var(VarId::Class),
                     span: class_span,
                 }),
                 name,

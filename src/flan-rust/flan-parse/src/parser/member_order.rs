@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::ops::ControlFlow;
 
-use flan_ast::{CLASS_NAME, ClassTextProblem, ClassVarDecl, FnDef, THIS_NAME, variable_text_of};
+use flan_ast::{ClassTextProblem, ClassVarDecl, FnDef, Id, VarId, variable_text_of};
 use flan_util::{FlanStringAtom, Span};
 
 use super::Parser;
@@ -187,17 +187,19 @@ impl Parser<'_> {
 
         // Where the names are which could be early uses, in order. Most classes have
         // none, which saves a walk.
-        let own_names = [FlanStringAtom::from(CLASS_NAME)];
+        let mut own_ids = vec![Id::Var(VarId::Class)];
+        own_ids.extend(state.name.clone().map(Id::Name));
         let has_statics = !(state.static_vars.is_empty() && state.static_funcs.is_empty());
         let mut places: Vec<usize> = Vec::new();
         for s in scoped.values() {
             if let Some(ender) = s.ender {
-                places.extend(self.var_refs_in_cp_range(s.member.name, class_start, ender.start));
+                let id = Id::Name(s.member.name.clone());
+                places.extend(self.var_refs_in_cp_range(&id, class_start, ender.start));
             }
         }
         if has_statics {
-            for name in own_names.iter().chain(&state.name) {
-                places.extend(self.var_refs_in_cp_range(name, class_start, last.start));
+            for id in &own_ids {
+                places.extend(self.var_refs_in_cp_range(id, class_start, last.start));
             }
         }
         places.sort_unstable();
@@ -207,7 +209,6 @@ impl Parser<'_> {
             &state.static_funcs,
             &state.static_methods,
         );
-        let this_name = FlanStringAtom::from(THIS_NAME);
         let mut found: Vec<ClassTextProblem> = Vec::new();
         let mut note = |scoped: &ScopedMember<'_>, part_start: usize, verb: &str, span: &Span| {
             if scoped.is_early(part_start) {
@@ -248,7 +249,7 @@ impl Parser<'_> {
                         // all, is found by the other checks.
                         if let Some(s) = scoped.get(name)
                             && s.member.is_static == part.is_static
-                            && !scopes.has(name)
+                            && !scopes.has_name(name)
                         {
                             let verb = if is_assigned { "assign" } else { "use" };
                             note(s, part.start, verb, span);
@@ -256,12 +257,10 @@ impl Parser<'_> {
                     }
                     FreeUse::Call(call) => {
                         let target = class_side_target(call).expect("a call of a variable");
-                        // A member hides what is bound around it, and so does what
-                        // `this` is.
+                        // A member hides what is bound around it.
                         if has_statics
-                            && (own_names.contains(target) || state.name.as_ref() == Some(target))
-                            && *target != this_name
-                            && !scoped.contains_key(target)
+                            && own_ids.contains(target)
+                            && !target.name().is_some_and(|name| scoped.contains_key(name))
                             && !scopes.has(target)
                             && let Some((member, _)) = info.state_reached_by(call)
                             && let Some(s) = scoped.get(&member)

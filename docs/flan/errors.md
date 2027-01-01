@@ -901,7 +901,7 @@ keyword:
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.
 * ``Cannot use `class.<name>` outside a class's body.`` -- a class-side
-  reference (a `VarRef` of `class class`) in a `Program`'s `body` but not in a
+  reference (a `VarRef` of `class`) in a `Program`'s `body` but not in a
   class's code; located at the body.
 * ``Cannot declare the keyword argument `<key>` twice.`` -- two keyword
   arguments of one keyword.

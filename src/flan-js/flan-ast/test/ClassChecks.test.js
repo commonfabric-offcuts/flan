@@ -17,11 +17,12 @@ import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
 import { Throw } from '#x/Throw';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
 
 // Small builders for hand-made trees.
-const ref   = (/** @type {string} */ name) => VarRef.of(name);
+const ref   = (/** @type {import('#x/VarId').Id} */ id) => VarRef.of(id);
 const lit   = (/** @type {number} */ v) =>
   Literal.of(new FabricInt(BigInt(v)));
 const set   = (/** @type {string} */ name, /** @type {*} */ expr) =>
@@ -305,7 +306,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
   test('passes a class whose static code names its own side', () => {
     expect(messageOf(sCls(withVars([['a', lit(1)], ['b', ref('a')]], {
-      staticMethods: [named('m', ref('b')), named('t', ref(Class.THIS_NAME))],
+      staticMethods: [named('m', ref('b')), named('t', ref(VarId.THIS))],
       staticFuncs:   [func('h', ref('a'))]
     })))).toBeNull();
   });
@@ -417,22 +418,22 @@ describe('ClassChecks.firstOf(), of static members', () => {
     const statics = withVars([['k', lit(1)]], {
       staticFuncs: [func('h', lit(1))],
       staticMethods: [named('s', lit(1)), named('get g', lit(2))] });
-    const get     = (/** @type {string} */ target,
+    const get     = (/** @type {import('#x/VarId').Id} */ target,
         /** @type {string} */ name) => Call.of(ref(target), `get ${name}`, []);
-    const call    = (/** @type {string} */ target,
+    const call    = (/** @type {import('#x/VarId').Id} */ target,
         /** @type {string} */ name, /** @type {Array<*>} */ args = []) =>
       Call.of(ref(target), name, args);
     // What the parser writes for a reference which reaches the class's
     // private state.
-    const state   = (/** @type {string} */ target,
+    const state   = (/** @type {import('#x/VarId').Id} */ target,
         /** @type {string} */ name) => StaticRef.of(ref(target), name);
 
     test('passes an object\'s code reaching the class\'s side', () => {
-      expect(messageOf(sCls(statics, [{ id: 'x', expr: state(Class.CLASS_NAME, 'k') }],
-        [named('m', state(Class.CLASS_NAME, 'h')), named('n', call(Class.CLASS_NAME, 's')),
-          named('o', get(Class.CLASS_NAME, 'g')),
-          named('p', Call.of(state(Class.CLASS_NAME, 'h'), Call.CALL_METHOD, [])),
-          named('q', get(Class.CLASS_NAME, 'name'))],
+      expect(messageOf(sCls(statics, [{ id: 'x', expr: state(VarId.CLASS, 'k') }],
+        [named('m', state(VarId.CLASS, 'h')), named('n', call(VarId.CLASS, 's')),
+          named('o', get(VarId.CLASS, 'g')),
+          named('p', Call.of(state(VarId.CLASS, 'h'), Call.CALL_METHOD, [])),
+          named('q', get(VarId.CLASS, 'name'))],
         [func('f', state('C', 'k'))])))
         .toBeNull();
     });
@@ -445,13 +446,13 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('passes one its body does not show, as a call of a method the '
         + 'class may inherit', () => {
-      expect(messageOf(sCls(statics, [], [named('m', get(Class.CLASS_NAME, 'z'))])))
+      expect(messageOf(sCls(statics, [], [named('m', get(VarId.CLASS, 'z'))])))
         .toBeNull();
       expect(messageOf(sCls(statics, [], [named('m', call('C', 'z'))])))
         .toBeNull();
-      expect(messageOf(sCls(statics, [], [named('m', call(Class.CLASS_NAME, 'k'))])))
+      expect(messageOf(sCls(statics, [], [named('m', call(VarId.CLASS, 'k'))])))
         .toBeNull();
-      expect(messageOf(cls([], null, [named('m', get(Class.CLASS_NAME, 'k'))])))
+      expect(messageOf(cls([], null, [named('m', get(VarId.CLASS, 'k'))])))
         .toBeNull();
     });
 
@@ -463,7 +464,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('finds `class` in the class\'s static code', () => {
       expect(messageOf(sCls({ ...statics,
-        staticMethods: [named('t', state(Class.CLASS_NAME, 'k'))] })))
+        staticMethods: [named('t', state(VarId.CLASS, 'k'))] })))
         .toBe('Cannot use `class.k` in the class\'s static code.');
     });
 
@@ -472,20 +473,13 @@ describe('ClassChecks.firstOf(), of static members', () => {
       for (const [name, text] of [['g', 'g'], ['name', 'name'],
         ['a b', '"a b"'], ['get g', '"get g"']]) {
         expect(messageOf(sCls({ ...statics,
-          staticMethods: [named('t', get(Class.CLASS_NAME, name))] })))
+          staticMethods: [named('t', get(VarId.CLASS, name))] })))
           .toBe(`Cannot use \`class.${text}\` in the class's static code.`);
       }
     });
 
     test('finds `class` other than as a call\'s target', () => {
-      expect(messageOf(sCls(statics, [], [named('m', ref(Class.CLASS_NAME))])))
-        .toBe('Cannot use `class` except to begin a class or '
-          + '`class.<name>`.');
-    });
-
-    test('finds `class` as a variable\'s guard', () => {
-      expect(messageOf(cls([{ id: 'x', guard: ref(Class.CLASS_NAME), expr: lit(1) }],
-        null)))
+      expect(messageOf(sCls(statics, [], [named('m', ref(VarId.CLASS))])))
         .toBe('Cannot use `class` except to begin a class or '
           + '`class.<name>`.');
     });
@@ -536,7 +530,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       // A static method called before the class is ready ends the run (a
       // check of the run, not this one's).
       expect(messageOf(sCls(withVars([['a', call('C', 's')],
-        ['b', ref(Class.THIS_NAME)]], {
+        ['b', ref(VarId.THIS)]], {
         staticMethods: [named('s', lit(1))] }))))
         .toBeNull();
     });
@@ -564,11 +558,11 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
     test('leaves `class` in a class inside the class to that class', () => {
       const inner = Class.of('D', ...desugared([], null),
-        [named('g', state(Class.CLASS_NAME, 'j'))],
+        [named('g', state(VarId.CLASS, 'j'))],
         [], null, false, null,
         { ...withVars([['j', lit(1)]]), staticVars: [cvar({ id: 'j' })] },
         ref('Object'));
-      const body  = Block.of([], state(Class.CLASS_NAME, 'k'), null, null, [], [inner]);
+      const body  = Block.of([], state(VarId.CLASS, 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
     });
@@ -577,7 +571,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       const inner = Class.of('D', ...desugared([], null),
         [named('g', get('C', 'z'))], [], null, false, null, null,
         ref('Object'));
-      const body  = Block.of([], state(Class.CLASS_NAME, 'k'), null, null, [], [inner]);
+      const body  = Block.of([], state(VarId.CLASS, 'k'), null, null, [], [inner]);
 
       expect(messageOf(sCls(statics, [], [named('m', body)]))).toBeNull();
     });
@@ -660,16 +654,16 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test.each([
     ['`this` in a constructor',
-      () => cls([{ id: 'x' }], ctor([], block([ref(Class.THIS_NAME),
+      () => cls([{ id: 'x' }], ctor([], block([ref(VarId.THIS),
         set('x', lit(1))])))],
     ['`this` in a function made in a constructor',
       () => cls([{ id: 'x' }], ctor([], block([
-        FunctionNode.of(null, [], ref(Class.THIS_NAME)), set('x', lit(1))])))],
+        FunctionNode.of(null, [], ref(VarId.THIS)), set('x', lit(1))])))],
     ['an initializer using `this`',
-      () => cls([{ id: 'x', expr: ref(Class.THIS_NAME) }], null)],
+      () => cls([{ id: 'x', expr: ref(VarId.THIS) }], null)],
     ['`this` and `super.<name>` before and after the call',
-      () => sub([], ctor([], block([ref(Class.THIS_NAME),
-        Call.of(Super.of(), 'm', []), superCall(), ref(Class.THIS_NAME),
+      () => sub([], ctor([], block([ref(VarId.THIS),
+        Call.of(Super.of(), 'm', []), superCall(), ref(VarId.THIS),
         Call.of(Super.of(), 'm', [])])))]
   ])('passes %s (an error at run time, if the object is used)',
     (label_unused, make) => {
@@ -687,7 +681,7 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test('`callsSuper()` finds a call anywhere in a constructor', () => {
     expect(ClassChecks.callsSuper(ctor([], block([superCall()])))).toBe(true);
-    expect(ClassChecks.callsSuper(ctor([], block([ref(Class.THIS_NAME)]))))
+    expect(ClassChecks.callsSuper(ctor([], block([ref(VarId.THIS)]))))
       .toBe(false);
   });
 });

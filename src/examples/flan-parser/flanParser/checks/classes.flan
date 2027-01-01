@@ -9,8 +9,7 @@ import {
   CHECK_ORDER, itemsOf, membersOf, partsOf, scopeOfClass, sharedOf, startOf,
   walk
 } from module:scopes
-import { CLASS_NAME } from module:specialNames
-import { nameOf } from module:varIds
+import { CLASS_ID, nameOf } from module:varIds
 import { AssignmentChecker } from this:assignments
 import { Completion } from this:completion
 
@@ -348,8 +347,6 @@ class ClassChecker {
             `${shownVariable(name.string)}` before it is assigned.
             -```,
           at)
-      } else if (isClassWord(name)) {
-        stop(CLASS_MISPLACED, at)
       }
     })
   }
@@ -377,8 +374,7 @@ class ClassChecker {
         const target = payload[@target]
 
         // In a class within this one, `class` is that one's.
-        if ((target.tag != @core.flan.ast.VarRef@1)
-            || !isClassWord(nameOf(target) ?? @"") || scope[CLASS_NAME]?) {
+        if (!isClassWord(target, item)) {
           return partsOf(item)
         } else if (isStatic) {
           stop(
@@ -403,12 +399,12 @@ class ClassChecker {
       const ?name = nameOf(node)
       const isSet = tag == @core.flan.ast.VarSet@1
 
-      if (!name? || scope[name]?) {
+      if (isClassWord(node, item)) {
+        stop(CLASS_MISPLACED, at)
+      } else if (!name? || scope[name]?) {
         return partsOf(item)
       } else if (!isSet && others[name]?) {
         failSide(name, isStatic, at)
-      } else if (!isSet && isClassWord(name)) {
-        stop(CLASS_MISPLACED, at)
       } else if (isSet && staticWords[name]?
           && !(isMaker && isStatic && !item[@state]?)) {
         if (!isMutable(name)) {
@@ -463,15 +459,16 @@ class ClassChecker {
   }
 
   ---
-  Tells whether a name is what `class` refers to in the class's code. A member
-  of that name hides it.
+  Tells whether a node is a reference to the class by `class`.
 
   * args:
-    * name: The name.
+    * node: The node.
+    * item: The item which the node is in, or is of.
   * returns: Whether it is.
   ---
-  fn isClassWord(name :: Symbol) :: Boolean => (
-    (name == CLASS_NAME) && !objectWords[name]? && !staticWords[name]?)
+  fn isClassWord(node :: Pickle, item :: Record) :: Boolean => (
+    (node.tag == @core.flan.ast.VarRef@1) && !(item[@isNested] ?? false)
+      && (node.payload[@id] :==: CLASS_ID))
 
   ---
   Tells whether a static variable is a `let`.

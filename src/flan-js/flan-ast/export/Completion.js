@@ -441,7 +441,7 @@ export class Completion {
    * @returns {boolean} Whether it is.
    */
   #isBreaker(ref) {
-    if (!(ref.id instanceof VarId)) {
+    if (!((ref.id instanceof VarId) && ref.id.isBreaker)) {
       return false;
     }
 

@@ -1,10 +1,10 @@
 import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
-import { Class } from '#x/Class';
 import { Function } from '#x/Function';
 import { TopLevelBlocks } from '#x/TopLevelBlocks';
 import { UniversalPrelude } from '#x/UniversalPrelude';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -576,10 +576,8 @@ export class UnusedBindings {
   #walkClassCode(node, path, span) {
     this.#scopes.push(new Map());
 
-    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.id]) {
-      if (name !== null) {
-        this.#declare(name, null, false, path, span);
-      }
+    if (node.id !== null) {
+      this.#declare(node.id, null, false, path, span);
     }
 
     /** @type {Map<string, Binding>} */
@@ -699,7 +697,7 @@ export class UnusedBindings {
     for (let i = this.#classes.length - 1; i >= 0; i--) {
       const cls = this.#classes[i];
 
-      if ((target.id === Class.CLASS_NAME) || (target.id === cls.ownName)) {
+      if ((target.id === VarId.CLASS) || (target.id === cls.ownName)) {
         this.#noteUse(cls.statics.get(node.name) ?? null);
         return;
       }

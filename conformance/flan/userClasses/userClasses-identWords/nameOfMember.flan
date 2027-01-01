@@ -7,7 +7,7 @@ class Outer {
 
   const #ident("class this") = 1
 
-  public all() => [this, Member.own]
+  public all() => [this.class.name, #ident("class this"), Member.own]
 }
 
 => new Outer().all()

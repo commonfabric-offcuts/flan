@@ -2,6 +2,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { Class } from '#x/Class';
 import { UniversalPrelude } from '#x/UniversalPrelude';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/Arg').Arg} Arg */
@@ -146,7 +147,7 @@ export class FreeVariables {
 
         const inner = new FreeVariables(this.#except);
         /** @type {Set<Id|symbol>} */
-        const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
+        const bound = new Set([VarId.THIS, VarId.CLASS,
           FreeVariables.#SUPER,
           ...((node.id === null) ? [] : [node.id]),
           ...node.instanceVars.map((v) => v.id),
@@ -440,9 +441,8 @@ export class FreeVariables {
   /**
    * Gets the names of the variables a parsed program or expression (or any
    * node of one) refers to, as the class header describes them, each once,
-   * in order of first appearance. A breaker which no block around a reference
-   * to it has is not among them, as it has no name (see {@link
-   * #occurrencesOf}).
+   * in order of first appearance. What a `VarId` is the id of is not among
+   * them, as it has no name (see {@link #occurrencesOf}).
    *
    * @param {FlanNode} node The node.
    * @returns {ReadonlyArray<string>} The names; frozen.
@@ -454,9 +454,9 @@ export class FreeVariables {
   /**
    * Gets the first occurrence of each variable a parsed program or expression
    * (or any node of one) refers to, as {@link #of} gets their names, and of
-   * each breaker which no block around the reference to it has: the
-   * variable node, as the parser made it, with the span of where it is
-   * written if it has one.
+   * each with a `VarId`, such as a breaker, which nothing around the reference
+   * to it has: the variable node, as the parser made it, with the span of where
+   * it is written if it has one.
    *
    * @param {FlanNode} node The node.
    * @param {?ReadonlySet<FlanNode>} [except] References to pass over, as if
@@ -475,24 +475,25 @@ export class FreeVariables {
   }
 
   /**
-   * Gets the names of the variables a node refers to, as {@link #of} does, and
-   * whether it refers to the superclass of a class whose code it is in, by a
-   * `Super` or a `SuperConstruct` which is not in the code of a class within
-   * the node.
+   * Gets the names of the variables a node refers to, as {@link #of} does;
+   * whether it refers to the class whose code it is in, by `class`; and whether
+   * it refers to that one's superclass, by a `Super` or a `SuperConstruct`.
+   * What is in the code of a class within the node refers to that one.
    *
    * @param {FlanNode} node The node.
-   * @returns {{ names: ReadonlyArray<string>, usesSuper: boolean }} The names,
-   *   frozen, and whether it does.
+   * @returns {{ names: ReadonlyArray<string>, usesClass: boolean,
+   *   usesSuper: boolean }} The names, frozen, and whether it does each.
    */
   static usesOf(node) {
     const variables = FreeVariables.#gather(node);
+    const usesClass = variables.has(VarId.CLASS);
     const usesSuper = variables.delete(FreeVariables.#SUPER);
     const names     = (variables.size === 0)
       ? FreeVariables.#NO_VARIABLES
       : Object.freeze(/** @type {Array<string>} */ (
         [...variables.keys()].filter((id) => typeof id === 'string')));
 
-    return { names, usesSuper };
+    return { names, usesClass, usesSuper };
   }
 
   /**

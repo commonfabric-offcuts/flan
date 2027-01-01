@@ -637,9 +637,6 @@ export class ClassChecks {
         } else if (guardName === v.id) {
           message = `Cannot use ${side} variable `
             + `\`${VarRef.variableTextOf(v.id)}\` before it is assigned.`;
-        } else if (targetOf(v.guard, new Set())?.viaKeyword) {
-          message = 'Cannot use `class` except to begin a class or '
-            + '`class.<name>`.';
         }
 
         const found =
@@ -1771,7 +1768,7 @@ export class ClassChecks {
           /** @type {[string, string]} */ ([v.id, 'static member class']))
     ]);
     // What `this` and `class` refer to in the member class's code is its own.
-    const shadow = [...context.shadow, Class.THIS_NAME, Class.CLASS_NAME];
+    const shadow = [...context.shadow, VarId.THIS, VarId.CLASS];
     // The member class's own constructor, method, and helper guards run as
     // the member class is made (after its own name is bound, before its
     // static initialization).

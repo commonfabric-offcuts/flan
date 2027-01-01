@@ -20,6 +20,9 @@ export class EscapeTargets {
   // Static members
   //
 
+  /** @type {ReadonlySet<import('#x/VarId').Id>} The ids which this is of. */
+  static #IDS = new Set([VarId.BREAK, VarId.CONTINUE, VarId.RETURN]);
+
   /**
    * Finds the first reference in a tree which breaks the rule, depth first in
    * each node's field order.
@@ -56,8 +59,8 @@ export class EscapeTargets {
         if ((node.kind === 'call') && (node.name === Block.BREAK_METHOD)) {
           targets.add(node.target);
           return null;
-        } else if ((node.kind !== 'varRef') || !(node.id instanceof VarId)
-            || (node.id.role === VarId.BREAKER_ROLE)) {
+        } else if ((node.kind !== 'varRef')
+            || !EscapeTargets.#IDS.has(node.id)) {
           return null;
         }
 

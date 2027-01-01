@@ -12,7 +12,7 @@ use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet, StaticMessage,
 };
-use flan_ast::{CLASS_NAME, Id, THIS_NAME, VarId, shown_name_of};
+use flan_ast::{Id, VarId, shown_name_of};
 use flan_util::{FlanStringAtom, Span, lone_name_text_of_atom, name_text_of_atom};
 
 use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
@@ -465,7 +465,6 @@ impl<'a> ActiveClass<'a> {
 struct Checker<'a> {
     built_in_classes: &'a [&'a str],
     completion: Completion<'a>,
-    class_name: FlanStringAtom,
     scope: ScopeMap,
     active_classes: Vec<ActiveClass<'a>>,
     /// The problems of each class, by its number, each with its phase.
@@ -480,7 +479,6 @@ impl<'a> Checker<'a> {
         Self {
             built_in_classes,
             completion,
-            class_name: FlanStringAtom::from(CLASS_NAME),
             scope: ScopeMap::new(),
             active_classes: Vec::new(),
             errors: Vec::new(),
@@ -858,13 +856,6 @@ impl<'a> Checker<'a> {
                     ));
                     continue;
                 }
-                if *g.guard_name() == self.class_name && self.is_class_word_visible() {
-                    found.push((
-                        gspan.cloned(),
-                        gptr,
-                        "Cannot use `class` except to begin a class or `class.<name>`.".to_string(),
-                    ));
-                }
             }
         }
         for (err_span, target, msg) in found {
@@ -872,18 +863,18 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Whether `class` is the innermost active class here, and not a variable
-    /// which a program has declared under its name.
+    /// Whether `class` is the innermost active class here, and not one which a
+    /// member class being made is.
     fn is_class_word_visible(&self) -> bool {
         matches!(
-            self.scope.top_of_name(&self.class_name),
+            self.scope.top(&Id::Var(VarId::Class)),
             Some(ScopeBinding::ClassWord)
         )
     }
 
     /// Whether an expression is the `class` of the innermost active class.
     fn is_class_word(&self, expr: &CoreExpr) -> bool {
-        matches!(expr, CoreExpr::VarRef(v) if v.id.name() == Some(&self.class_name))
+        matches!(expr, CoreExpr::VarRef(v) if v.id == Id::Var(VarId::Class))
             && self.is_class_word_visible()
     }
 
@@ -910,14 +901,9 @@ impl<'a> Checker<'a> {
             return;
         };
         let Id::Name(name) = id else {
-            // A breaker. That of a `return` is only ever the target of a call (see
+            // The breaker of a `return` is only ever the target of a call (see
             // `returning_class_of`).
-            return;
-        };
-
-        match top {
-            ScopeBinding::Local | ScopeBinding::ReturnBreaker { .. } => {}
-            ScopeBinding::ClassWord => {
+            if matches!(top, ScopeBinding::ClassWord) {
                 let class_id = self
                     .active_classes
                     .last()
@@ -931,6 +917,11 @@ impl<'a> Checker<'a> {
                     "Cannot use `class` except to begin a class or `class.<name>`.",
                 );
             }
+            return;
+        };
+
+        match top {
+            ScopeBinding::Local | ScopeBinding::ClassWord | ScopeBinding::ReturnBreaker { .. } => {}
             ScopeBinding::ClassOwnName { class_idx } => {
                 let cls = &self.active_classes[class_idx];
                 if cls.in_making_static_ctor
@@ -1496,7 +1487,7 @@ impl<'a> Checker<'a> {
         node_ptr: NodePtr,
     ) {
         let resolved: Option<(usize, bool)> = if let CoreExpr::VarRef(v) = target {
-            if v.id.name() == Some(&self.class_name) {
+            if v.id == Id::Var(VarId::Class) {
                 (self.is_class_word_visible() && !self.active_classes.is_empty())
                     .then(|| (self.active_classes.len() - 1, true))
             } else if let Some(ScopeBinding::ClassOwnName { class_idx }) = self.scope.top(&v.id) {
@@ -1606,7 +1597,7 @@ impl<'a> Checker<'a> {
         let CoreExpr::VarRef(v) = target else {
             return;
         };
-        if v.id.name() != Some(&self.class_name) {
+        if v.id != Id::Var(VarId::Class) {
             return;
         }
         let Some(cur) = self.active_classes.last() else {
@@ -1675,9 +1666,8 @@ impl<'a> Checker<'a> {
 
         // What `this` and `class` refer to in its code is its own.
         let words_mark = self.scope.mark();
-        for name in [THIS_NAME, CLASS_NAME] {
-            self.scope
-                .push(FlanStringAtom::from(name), ScopeBinding::Local);
+        for id in [VarId::This, VarId::Class] {
+            self.scope.push(id, ScopeBinding::Local);
         }
 
         // 2a. Instance constructor/methods/helpers guards (with the class's own name shadowed).
@@ -2506,12 +2496,8 @@ fn check_core_classes_in_expr(
                         .scope
                         .push(name.clone(), ScopeBinding::ClassOwnName { class_idx });
                 }
-                checker
-                    .scope
-                    .push(FlanStringAtom::from(THIS_NAME), ScopeBinding::Local);
-                checker
-                    .scope
-                    .push(FlanStringAtom::from(CLASS_NAME), ScopeBinding::ClassWord);
+                checker.scope.push(VarId::This, ScopeBinding::Local);
+                checker.scope.push(VarId::Class, ScopeBinding::ClassWord);
                 for (i, v) in cls.instance_vars.iter().enumerate() {
                     checker.scope.push(
                         v.id.clone(),

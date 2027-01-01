@@ -90,14 +90,14 @@ import { Function as FunctionNode } from '#x/Function';
  *   constructor with `this` the class.
  *
  * In the code of the constructor, the methods, and the helper functions,
- * `this` is the object (a reference to the name `class this`; see
- * {@link Class.THIS_NAME}), and an instance variable's or a helper function's
- * name refers to it. In the class's static code (its static constructor, its
- * static methods, and its static helper functions), `this` is the class, and a
- * static variable's or a static helper function's name refers to it. What the
- * parser and the AST reader check of a class (that every instance variable
- * is assigned exactly once by its constructor, and every static variable by
- * its static constructor, among other things) is `ClassChecks`'s.
+ * `this` is the object (a reference to `VarId.THIS`), and an instance
+ * variable's or a helper function's name refers to it. In the class's static
+ * code (its static constructor, its static methods, and its static helper
+ * functions), `this` is the class, and a static variable's or a static helper
+ * function's name refers to it. What the parser and the AST reader check of a
+ * class (that every instance variable is assigned exactly once by its
+ * constructor, and every static variable by its static constructor, among other
+ * things) is `ClassChecks`'s.
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { id?, doc?, final?,
  * superclass, instanceVars?, instanceConstructor, instanceMethods?,
@@ -499,19 +499,6 @@ export class Class extends FabricPickle {
    * in its static code, the class) which the code is running for.
    */
   static THIS_KEYWORD = 'this';
-
-  /**
-   * @type {string} The name which `this` refers to, bound in a class's code.
-   * It is neither an identifier nor a reserved word, so a program's own
-   * `#ident("this")` is another variable.
-   */
-  static THIS_NAME = `${Class.KEYWORD} ${Class.THIS_KEYWORD}`;
-
-  /**
-   * @type {string} The name which `class` refers to in `class.<name>`, bound in
-   * an object's code, of the kind that {@link #THIS_NAME} is.
-   */
-  static CLASS_NAME = `${Class.KEYWORD} ${Class.KEYWORD}`;
 
   /**
    * @type {string} The word which, in the code of a class with a superclass,

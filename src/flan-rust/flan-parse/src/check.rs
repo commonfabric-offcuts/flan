@@ -11,7 +11,7 @@ use flan_ast::core_ast::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar, CoreExpr,
     CoreFunction, CoreImport, CoreNode, CoreProgram, CoreVarDef, CoreVarRef, CoreVarSet,
 };
-use flan_ast::{CLASS_NAME, Id, THIS_NAME, VarId};
+use flan_ast::{Id, VarId};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{FlanStringAtom, LineLocator, Span};
@@ -661,7 +661,8 @@ fn check_core_breakers(
      -> Option<String> {
         let role = id.role();
         match (rule, id) {
-            (_, VarId::Breaker(_)) | (BreakerRule::Loops, VarId::Return) => None,
+            (_, VarId::Breaker(_) | VarId::This | VarId::Class)
+            | (BreakerRule::Loops, VarId::Return) => None,
             (BreakerRule::Loops, VarId::Break | VarId::Continue) => {
                 if !is_outside(id, scopes, boundary) {
                     return None;
@@ -850,7 +851,7 @@ fn naming_of_breaker(breaker: Option<&VarId>) -> IgnoredConstruct {
     match breaker {
         Some(VarId::Break) => IgnoredConstruct::While,
         Some(VarId::Breaker(name)) => IgnoredConstruct::NamedBlock(name.clone()),
-        Some(VarId::Continue | VarId::Return) | None => IgnoredConstruct::Block,
+        _ => IgnoredConstruct::Block,
     }
 }
 
@@ -1203,7 +1204,7 @@ fn line_ended_escape_of(statement: &CoreExpr, locator: &LineLocator<'_>) -> Opti
     let form = match target.id.var_id()? {
         VarId::Breaker(name) => format!("break {}", reference_text_of(name)),
         id @ (VarId::Return | VarId::Break) => id.role().to_string(),
-        VarId::Continue => return None,
+        VarId::Continue | VarId::This | VarId::Class => return None,
     };
     let end = span.start? + span.length?;
     is_at_line_end(locator.text_from(end).chars()).then_some(form)
@@ -1448,9 +1449,8 @@ impl<'a> PlainVoids<'a> {
         self.check(&call.target, void_receiver_use(name), "");
         if let CoreExpr::VarRef(v) = &*call.target
             && name == "break"
-            && let Id::Var(id) = &v.id
+            && let Some((use_desc, form)) = v.id.var_id().and_then(escape_of)
         {
-            let (use_desc, form) = escape_of(id);
             self.escape_start = call.span.as_ref().and_then(|span| span.start);
             for arg in message.arg_exprs() {
                 self.check(arg, use_desc, format!("; to give none, write `{form}`"));
@@ -1521,15 +1521,16 @@ fn made_call_name(message: &CoreExpr) -> Option<&str> {
 }
 
 /// Returns what the value of the escape which calls a breaker is, and how a program writes that
-/// escape with no value, such as `break k`.
-fn escape_of(id: &VarId) -> (&'static str, String) {
+/// escape with no value, such as `break k`; or `None` for the id of anything else.
+fn escape_of(id: &VarId) -> Option<(&'static str, String)> {
+    const VALUE_OF_BREAK: &str = "the value of a `break`";
     match id {
-        VarId::Return => ("the value of a `return`", "return".to_string()),
-        VarId::Breaker(name) => (
-            "the value of a `break`",
-            format!("break {}", reference_text_of(name)),
-        ),
-        VarId::Break | VarId::Continue => ("the value of a `break`", "break".to_string()),
+        VarId::Return => Some(("the value of a `return`", "return".to_string())),
+        VarId::Breaker(name) => {
+            Some((VALUE_OF_BREAK, format!("break {}", reference_text_of(name))))
+        }
+        VarId::Break | VarId::Continue => Some((VALUE_OF_BREAK, "break".to_string())),
+        VarId::This | VarId::Class => None,
     }
 }
 
@@ -1701,7 +1702,6 @@ fn check_core_own_declaration_uses_impl(
                     stack.push(OwnUseWork::AddShadow(v.id.clone()));
                 }
                 stack.extend(cls.id.clone().map(OwnUseWork::AddShadow));
-                stack.push(OwnUseWork::AddShadow(FlanStringAtom::from(THIS_NAME)));
                 stack.push(OwnUseWork::PushScope);
                 stack.push(OwnUseWork::Expr(&cls.superclass, here));
             }
@@ -2186,12 +2186,9 @@ fn core_unused_bindings_impl(
                         pre_used: false,
                     });
                 }
-                for name in cls.id.iter().cloned().chain([
-                    FlanStringAtom::from(CLASS_NAME),
-                    FlanStringAtom::from(THIS_NAME),
-                ]) {
+                if let Some(ref name) = cls.id {
                     stack.push(UnusedWork::Declare {
-                        name,
+                        name: name.clone(),
                         what: None,
                         span: here.cloned(),
                         target: None,
@@ -2352,7 +2349,7 @@ fn core_unused_bindings_impl(
                         if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
                             for (cls_own, statics) in class_stack.iter().rev() {
                                 let name = tv.id.name();
-                                if name.and_then(FlanStringAtom::as_ascii) == Some(CLASS_NAME)
+                                if tv.id == Id::Var(VarId::Class)
                                     || (name.is_some() && name == *cls_own)
                                 {
                                     if let Some(&idx) = statics.get(&sr.name)
@@ -2749,11 +2746,11 @@ fn bindings_in<'a>(
                     });
                 }
                 stack.push(UnboundWork::Declare {
-                    id: Id::from(CLASS_NAME),
+                    id: Id::Var(VarId::Class),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::Declare {
-                    id: Id::from(THIS_NAME),
+                    id: Id::Var(VarId::This),
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);

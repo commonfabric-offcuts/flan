@@ -924,7 +924,8 @@ export class AstReader {
       case 'Block': {
         const breakerId  = (get('breakerId') === null)
           ? null
-          : AstReader.#varId(req('breakerId'), at('breakerId'), 'a `VarId`');
+          : AstReader.#varId(req('breakerId'), at('breakerId'), 'a `VarId`',
+            VarId.BREAKER_ROLES);
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
@@ -1374,8 +1375,8 @@ export class AstReader {
         }
 
         // `class` (as in `class.<name>`) is written only in a class's code
-        // (inside which it is not a free name), as in a program's text.
-        if (free.includes(Class.CLASS_NAME)) {
+        // (inside which it is bound), as in a program's text.
+        if (uses.usesClass) {
           throw FlanAstErrors.sideRefOutsideClass(
             FlanAstErrors.pathText(at('body')));
         }
@@ -1814,9 +1815,11 @@ export class AstReader {
    * @param {BaseFabricValue} value The value.
    * @param {?Array<string|number>} path Where.
    * @param {string} expected What may stand there, as words.
+   * @param {ReadonlyArray<string>} [roles] The roles it may have; any, by
+   *   default.
    * @returns {VarId} The id.
    */
-  static #varId(value, path, expected) {
+  static #varId(value, path, expected, roles = VarId.ROLES) {
     if (!((value instanceof FabricPickle)
         && (value.tag.string === VarId.TAG.string))) {
       throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), expected,
@@ -1853,9 +1856,9 @@ export class AstReader {
     const isBreaker = (role === VarId.BREAKER_ROLE);
     const unnamed   = VarId.ofRoleElseNull(role);
 
-    if (!isBreaker && (unnamed === null)) {
+    if (!roles.includes(role)) {
       throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(roleAt),
-        `one of ${VarId.ROLES.map((r) => `\`@${r}\``).join(', ')}`,
+        `one of ${roles.map((r) => `\`@${r}\``).join(', ')}`,
         AstReader.#got(roleValue));
     } else if (isBreaker && (nameValue === null)) {
       throw FlanAstErrors.missingField(FlanAstErrors.pathText(path), 'VarId',

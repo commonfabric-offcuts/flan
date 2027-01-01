@@ -101,7 +101,7 @@ nowhere else). Each of the other types stands only where a shape names it, and a
 Each node which binds something, and each which refers to or assigns a variable,
 says which by an **id**. An id, an `IdAst`, is a `symbol` for a variable which
 the program names, which is its name, and a [`VarId`](./VarIdAst.md) for one
-which the language makes, such as the breaker of a `block`. A reference is to
+which the language makes, such as what `this` refers to. A reference is to
 the nearest binding around it which has the same id. Only a `VarRef` may have
 either; any other node which has an `id` has a name there. What is not a
 variable, as a class's method is not, has a `name` instead, where it has one.

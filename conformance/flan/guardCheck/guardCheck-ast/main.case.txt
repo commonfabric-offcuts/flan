@@ -259,13 +259,6 @@ voidFunctionExpr.fval1: At `body.expr.statements[0].expr`: Cannot return a value
 --
 exit 1
 
-$ flan classWord.fval1
---
-stderr:
-classWord.fval1: At `body`: Cannot use `class.<name>` outside a class's body.
---
-exit 1
-
 $ flan unboundOptional.fval1
 --
 stderr:

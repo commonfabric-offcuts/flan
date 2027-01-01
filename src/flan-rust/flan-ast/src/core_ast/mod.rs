@@ -13,11 +13,11 @@ use flan_util::{FlanStringAtom, Span};
 use crate::{Id, Project, VarId};
 
 pub use from_value::{
-    AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, err_wrong_kind,
-    format_ast_path, free_vars_of_core_expr, has_top_result, is_import_source, is_module_scheme,
-    is_universal_prelude_name, read_expr_structure, read_node_structure, read_program_structure,
-    read_program_structure_with_stand_ins, read_program_structure_without_paths,
-    universal_prelude_imports_of_used,
+    AstError, FreeUses, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE,
+    err_wrong_kind, format_ast_path, free_uses_of_core_expr, has_top_result, is_import_source,
+    is_module_scheme, is_universal_prelude_name, read_expr_structure, read_node_structure,
+    read_program_structure, read_program_structure_with_stand_ins,
+    read_program_structure_without_paths, universal_prelude_imports_of_used,
 };
 pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, VAR_ID_TAG, Want};
 pub use to_value::{core_expr_to_value, core_node_to_value, core_program_to_value};
