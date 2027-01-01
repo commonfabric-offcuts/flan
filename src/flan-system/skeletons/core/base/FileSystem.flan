@@ -124,10 +124,12 @@ one
   a file.
 * **A failure** is an error located at the call, with the code which the host
   gives for why, such as `EACCES` for a file which the process may not use. The
-  code for a path with an unpaired surrogate is always `EILSEQ`, and for any
-  other with a NUL in it, `EINVAL`. The error of a file which cannot be opened
-  is [`FileOpenFailed`](../../../../../docs/flan/errors.md#fileopenfailed), and
-  that of `.stat()` and `.subDirectory()` is
+  code for a path with an unpaired surrogate is always `EILSEQ`, for any other
+  with a NUL in it, `EINVAL`, and for an empty path, `ENOENT`, as POSIX has it.
+  (So [`.stat()`](#stat) of an empty path gives `void`.) The error of a file
+  which cannot be opened is
+  [`FileOpenFailed`](../../../../../docs/flan/errors.md#fileopenfailed), and that
+  of `.stat()` and `.subDirectory()` is
   [`FileStatFailed`](../../../../../docs/flan/errors.md#filestatfailed).
 * **The stream.** Each one opened is a new object, which takes the next `iota`
   sequence number of its

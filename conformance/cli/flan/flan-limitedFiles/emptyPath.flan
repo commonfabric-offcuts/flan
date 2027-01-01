@@ -1,0 +1,32 @@
+// Uses an empty path with each method of each kind of file system.
+
+import { fval1 } from core:dataFormats
+
+const systems = {
+  any:                   fileSystem,
+  readOnly:              fileSystem.readOnly(),
+  readOnlySubDirectory:  fileSystem.readOnly().subDirectory("."),
+  subDirectory:          fileSystem.subDirectory("."),
+  subDirectoryReadOnly:  fileSystem.subDirectory(".").readOnly(),
+  subDirectoryWithLinks: fileSystem.subDirectory(".", followLinks: true)
+}
+
+// The error code of a call, or what it gives: `@none` for `void`.
+fn resultOf(f) => try {
+  => f() ?? @none
+} catch (e) {
+  => e.problem.payload[@why]
+}
+
+systems.forEach(fn (name, files) {
+  const results = [
+    resultOf(fn () => files.openRead("")),
+    resultOf(fn () => files.openWrite("")),
+    resultOf(fn () => files.openWrite("", append: true)),
+    resultOf(fn () => ?(files.stat(""))),
+    resultOf(fn () => files.subDirectory("")),
+    resultOf(fn () => files.subDirectory("", followLinks: true))
+  ]
+
+  fval1.write(stdout, [name, results], layout: @compact)
+})

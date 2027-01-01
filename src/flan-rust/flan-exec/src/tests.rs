@@ -6383,6 +6383,13 @@ fn file_system_fails_for_a_path_no_file_can_have_without_asking_opener() {
             "Cannot open file: EINVAL.",
         ),
         (r#"openWrite("\u{0}\u{d83d}")"#, "Cannot open file: EILSEQ."),
+        (r#"openRead("")"#, "Cannot open file: ENOENT."),
+        (r#"openWrite("")"#, "Cannot open file: ENOENT."),
+        (
+            r#"openWrite("", append: true)"#,
+            "Cannot open file: ENOENT.",
+        ),
+        (r#"subDirectory("")"#, "Cannot get file status: ENOENT."),
         (r#"stat("a\u{0}b")"#, "Cannot get file status: EINVAL."),
         (
             r#"subDirectory("a\u{0}b")"#,
@@ -6398,6 +6405,15 @@ fn file_system_fails_for_a_path_no_file_can_have_without_asking_opener() {
                 "program: {prog}"
             );
         }
+    }
+
+    // There is nothing at an empty path, which isn't a failure of `stat()`.
+    for prog in [
+        r#"fileSystem.stat("")"#,
+        r#"fileSystem.readOnly().stat("")"#,
+    ] {
+        let result = sess.eval(prog, Some("test"), ParseMode::Eval).unwrap();
+        assert!(result.is_none(), "program: {prog}");
     }
 }
 
