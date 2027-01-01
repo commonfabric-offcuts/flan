@@ -132,11 +132,9 @@ fn session_with(files: &Files) -> Session {
 
 /// Gets the messages of the failures which no call raised.
 fn messages_left(session: &mut Session) -> Vec<String> {
-    let failures = session.take_close_failures();
-    let messages = failures.iter().map(|failure| failure.message());
-    messages
-        .map(|m| m.expect("it has one").to_string_lossy().into_owned())
-        .collect()
+    let errors = session.take_unhandled_errors();
+    let messages = errors.iter().map(|err| err.format_with_source(None, None));
+    messages.collect()
 }
 
 /// Runs a program with the given files, by path. Gives the string which the program
@@ -147,6 +145,22 @@ fn run(text: &str, texts: &[(&str, &str)]) -> (String, Vec<String>) {
     (result, closes)
 }
 
+const LOG: &str = r#"const LOG = """
+  class Log {
+    let last = null
+    let told = []
+    public unhandledError(error, vat) {
+      last = vat
+      told = [...told, error.problem.payload[@path]]
+    }
+    public vatEnded(-, reason) { told = [...told, reason.tag] }
+    public "get last"() => last
+    public "get told"() :: Array => told
+  }
+  => new Log()
+  """
+"#;
+
 /// Does what [`run`] does, and gives the messages of the failures which no call raised too.
 fn run_and_report(text: &str, texts: &[(&str, &str)]) -> (String, Vec<String>, Vec<String>) {
     // What a program has and doesn't use is an error.
@@ -156,6 +170,9 @@ fn run_and_report(text: &str, texts: &[(&str, &str)]) -> (String, Vec<String>, V
             "import { RewindableInputStream } from core:base\n",
         ),
         ("flanCode", "import { flanCode } from core:dataFormats\n"),
+        // What is told to a supervisor: the path of each file which couldn't be closed, and the
+        // tag of each reason.
+        ("LOG", LOG),
         (
             "problemOf",
             "fn problemOf(work) {
@@ -304,6 +321,102 @@ fn it_is_the_hosts_to_report_where_a_vat_ended_by_itself_at_any_depth() {
     );
 }
 
+/// Checks what a program gives, and the messages which are left for the host.
+fn check_told(text: &str, expected: &str, expected_left: &[&str]) {
+    let (result, _, left) = run_and_report(text, &[]);
+    assert_eq!(result, expected);
+    assert_eq!(left, expected_left);
+}
+
+#[test]
+fn a_supervisor_is_told_that_of_a_vat_which_ended_by_itself() {
+    check_told(
+        r#"
+          const log = vats.make(flanCode.parse(LOG)).init()
+          const v = vats.make(flanCode.parse("""
+            fileSystem.openWrite("bad 1")
+            fileSystem.openWrite("2")
+            fileSystem.openWrite("bad 3")
+            => fn () { intrinsics.exit.break(1) }
+            """), grant: { :fileSystem }, supervisor: log)
+          problemOf(v.init())
+          => `${[log.told, log.last == v]}`"#,
+        r#"[[@core.problem.Exited@1,"bad 1","bad 3"],true]"#,
+        &[],
+    );
+}
+
+#[test]
+fn a_supervisor_is_told_that_of_a_vat_whose_end_raised_another() {
+    check_told(
+        r#"
+          const log = vats.make(flanCode.parse(LOG)).init()
+          const v = vats.make(flanCode.parse("""
+            fileSystem.openWrite("bad 1")
+            fileSystem.openWrite("bad 2")
+            """), grant: { :fileSystem }, supervisor: log)
+          v.init()
+          const first = problemOf(fn () { v.end() })
+          => `${[first.payload[@path], log.told, log.last == v]}`"#,
+        r#"["bad 1",["bad 2"],true]"#,
+        &[],
+    );
+}
+
+#[test]
+fn a_supervisor_is_told_that_of_a_vat_whose_initialization_failed() {
+    check_told(
+        r#"
+          const log = vats.make(flanCode.parse(LOG)).init()
+          const v = vats.make(flanCode.parse("""
+            fileSystem.openWrite("bad")
+            throw #my.Mistake@1 {}
+            """), grant: { :fileSystem }, supervisor: log)
+          const problem = problemOf(fn () { v.init() })
+          => `${[problem.tag, log.told]}`"#,
+        r#"[@my.Mistake@1,[@core.problem.VatInitFailed@1,"bad"]]"#,
+        &[],
+    );
+}
+
+#[test]
+fn a_supervisor_is_told_that_of_a_vat_beneath_one_which_it_supervises() {
+    check_told(
+        r#"
+          const log = vats.make(flanCode.parse(LOG)).init()
+          const inner = flanCode.parse("""
+            fileSystem.openWrite("bad")
+            => fn () { intrinsics.exit.break(1) }
+            """)
+          const v = vats.make(flanCode.parse("""
+            const f = vats.make(inner, grant: { :fileSystem }).init()
+            => fn () { try { f() } catch {} }
+            """), grant: { :fileSystem, :inner, :vats }, supervisor: log)
+          v.init()()
+          => `${[log.told, log.last == v, v.ended]}`"#,
+        r#"[["bad"],true,false]"#,
+        &[],
+    );
+}
+
+#[test]
+fn a_supervisor_is_told_none_once_its_own_vat_has_ended() {
+    check_told(
+        r#"
+          const s = vats.make(flanCode.parse(LOG))
+          const v = vats.make(flanCode.parse("""
+            fileSystem.openWrite("bad")
+            => fn () { intrinsics.exit.break(1) }
+            """), grant: { :fileSystem }, supervisor: s.init())
+          const f = v.init()
+          s.end()
+          problemOf(f)
+          => `${[v.ended]}`"#,
+        r#"[true]"#,
+        &["Cannot close `bad`: EIO."],
+    );
+}
+
 #[test]
 fn it_is_the_hosts_to_report_at_the_end_of_a_run_a_programs_own_first() {
     let (_, closes, left) = run_and_report(
@@ -322,22 +435,6 @@ fn it_is_the_hosts_to_report_at_the_end_of_a_run_a_programs_own_first() {
         left,
         wanted.map(|path| format!("Cannot close `{path}`: EIO."))
     );
-}
-
-#[test]
-fn it_is_the_hosts_to_report_where_a_vats_initialization_fails() {
-    let (result, closes, left) = run_and_report(
-        r#"const v = vats.make(flanCode.parse("""
-             fileSystem.openWrite("bad")
-             => [][@x]
-             """), grant: { :fileSystem })
-           => `${[problemOf(fn () { v.init() }).tag, v.endReason.tag]}`"#,
-        &[],
-    );
-    let wanted = "[@core.problem.IndexNotInt@1,@core.problem.VatInitFailed@1]";
-    assert_eq!(result, wanted);
-    assert_eq!(closes, ["bad"]);
-    assert_eq!(left, ["Cannot close `bad`: EIO."]);
 }
 
 #[test]

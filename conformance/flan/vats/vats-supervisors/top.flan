@@ -1,0 +1,33 @@
+// What no supervisor handles, whether it is an object of the program's own which
+// throws or one in another vat, is for the tool.
+const code = flanCode.parse(EXITS)
+
+class Throws {
+  public unhandledError(error, -) {
+    say(`told: ${messageOf(error)}`)
+    throw #my.Other@1 {}
+  }
+  public vatEnded(-, -) { [1][@x] }
+}
+
+const other = vatOf("""
+  class Throws {
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) { throw #my.Mistake@1 {} }
+  }
+  => new Throws()
+  """).init()
+
+told(vatOf(EXITS, supervisor: new Throws()).init())
+told(vatOf(EXITS, supervisor: other).init())
+
+const inner = vatOf("""
+  class Throws {
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) { throw #my.Inner@1 {} }
+  }
+  => fn () { try { vats.make(code, supervisor: new Throws()).init()() } catch {} }
+  """, grant: { :code, :vats }, supervisor: new Throws())
+inner.init()()
+say("the program is done")
+=> 5

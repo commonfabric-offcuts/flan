@@ -777,7 +777,9 @@ and whatever the program or session gives
 255, so a program may use `1` and `2` too, as it likes). Other than where a
 reader has gone away, the status is `1` if a file, or stdout or stderr, can't be
 closed, and no call of the program's found that (see [closes which
-fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)).
+fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#closes-which-fail)),
+or if there is another [error which nothing
+handled](../flan/vats.md#unhandled-errors).
 
 A signal which `flan` was started with ignored stays ignored, as is the
 convention on Unix: so `nohup flan` runs on after a `SIGHUP`, and a run which a

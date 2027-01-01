@@ -1,0 +1,29 @@
+// All of these end before any is told of, as the supervisor is an object of the
+// program's own.
+class Counts {
+  let count = 0
+  public unhandledError(-, -) { say("never") }
+  public vatEnded(-, -) { count += 1; if (count >= 999) { say(`${count}`) } }
+}
+
+const counts = new Counts()
+let   n      = 0
+
+while (n < 1002) {
+  told(vatOf(EXITS, supervisor: counts).init())
+  n += 1
+}
+
+say(`${n} have ended`)
+
+// An error which is more than can wait for the supervisor goes up, which for
+// one of the program's own is to the tool.
+const inner = vatOf("""
+  class Throws {
+    public unhandledError(-, -) {}
+    public vatEnded(-, -) { throw #my.Mistake@1 {} }
+  }
+  => fn () { try { vats.make(code, supervisor: new Throws()).init()() } catch {} }
+  """, grant: { :vats, code: flanCode.parse(EXITS) }, supervisor: counts)
+inner.init()()
+say("and an error")

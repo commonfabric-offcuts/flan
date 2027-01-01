@@ -23,6 +23,11 @@ That is a first step. What is intended:
   to be made to work better across it, and a forwarder may come to pass on less
   of them than it does now.
 
+One kind of message is there already: what the system has to tell a
+[supervisor](../flan/vats.md#supervisors). It waits in a queue, is delivered when
+its vat is free, one at a time, and nobody waits for what comes of it. That is
+the first step: a send needs the same queue, and the rest of what is open below.
+
 Vats which don't share a stack close two of the gaps in [a threat model for
 vats](./vat-threat-model.md): a vat can't end another by calling it when little
 of the stack is left, and can't tell how much of it another is using. Likewise,

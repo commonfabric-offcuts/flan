@@ -76,6 +76,33 @@ export class MethodCaller {
   }
 
   /**
+   * Checks that an object has the method.
+   *
+   * @param {BaseFabricValue} receiver The object, as {@link #isMethodOf} takes
+   *   it.
+   * @throws {FlanRuntimeError} Thrown if it does not, as {@link #invoke} throws
+   *   it.
+   */
+  checkHasMethod(receiver) {
+    if (!this.isMethodOf(receiver)) {
+      throw this.#missingMethod(receiver);
+    }
+  }
+
+  /**
+   * Indicates whether an object has the method, so that {@link #invoke} finds
+   * it.
+   *
+   * @param {BaseFabricValue} receiver The object, which is not a forwarder: one
+   *   has every method, as far as can be told without a call.
+   * @returns {boolean} Whether it does.
+   */
+  isMethodOf(receiver) {
+    return (typeof (/** @type {*} */ (receiver)[this.#member]) === 'function')
+      || (this.#userMethodElseNull(receiver) !== null);
+  }
+
+  /**
    * Calls the method on the receiver. Only this finds the method for a call,
    * and passes the arguments as the method's kind takes them:
    *

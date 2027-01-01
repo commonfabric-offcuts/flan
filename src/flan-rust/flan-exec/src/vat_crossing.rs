@@ -734,6 +734,12 @@ pub(crate) fn end_vat_tree(
         let reason = custom_ending
             .unwrap_or_else(|| VatEnding::new(Problem::EndedByController {}, Vec::new()));
         let children = vats.end_vat_single(vid, reason, &mut failures);
+        if vid != root
+            && let Some(vat) = vats.get_mut(vid)
+        {
+            // What there is to tell is for the supervisor of the vat which all of these are beneath.
+            vat.supervision = None;
+        }
         for child in children.into_iter().rev() {
             stack.push((child, None));
         }
@@ -743,14 +749,15 @@ pub(crate) fn end_vat_tree(
 
 /// Does for the root vat what the ending of any other does, without ending it, when a batch
 /// host run finishes or an interactive session exits: closes the files which it opened, in
-/// order, and then ends each of its children which isn't reaped. Passes on the failures.
+/// order, and then ends each of its children which isn't reaped. The failures are for the host.
 pub(crate) fn release_root(vats: &mut VatTable, heap: &mut SessionHeap) {
+    vats.end_messages();
     let failures = vats.root().close_opened_files();
-    vats.pass_on(failures);
+    vats.report(failures);
     for child in vats.root().children_ids() {
         let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
         let failures = end_vat_tree(vats, heap, child, ending);
-        vats.pass_on(failures);
+        vats.report(failures);
     }
 }
 
@@ -933,6 +940,18 @@ pub(crate) fn check_grant(grant: Option<&RuntimeValue>) -> Result<(), EvalError>
 }
 
 /// Makes the error of a keyword argument which isn't of its class.
+/// Gets the supervisor which a vat is to be made with, if there is one.
+pub(crate) fn supervisor_of(
+    keywords: &BTreeMap<FlanStringAtom, RuntimeValue>,
+) -> Result<Option<&RuntimeValue>, EvalError> {
+    match keywords.get(&FlanStringAtom::from("supervisor")) {
+        Some(value) if !value.is_object() => {
+            Err(keyword_wrong_class("supervisor", "Object", value))
+        }
+        value => Ok(value),
+    }
+}
+
 fn keyword_wrong_class(key: &str, expected: &str, value: &RuntimeValue) -> EvalError {
     EvalError::Runtime(problem_err(Problem::OptionWrongClass {
         subject: FlanStringAtom::from("keyword"),
@@ -1048,6 +1067,7 @@ pub(crate) fn begin_vat_make(
     let exit_breaker = heap.alloc_exit_breaker(1, child_id);
     let created_id = vats.create_child(exit_breaker.id, is_system);
     debug_assert_eq!(created_id, child_id);
+    vats.get_mut(child_id).expect("just made").maker = Some(caller_vat);
 
     let mut prelude_vals: HashMap<FlanStringAtom, RuntimeValue> = HashMap::new();
     for &cls in BuiltinClass::PRELUDE {
@@ -1084,7 +1104,7 @@ pub(crate) fn begin_vat_make(
 pub(crate) fn abort_vat_make(child_id: VatId, vats: &mut VatTable, heap: &mut SessionHeap) {
     let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
     let failures = end_vat_tree(vats, heap, child_id, ending);
-    vats.pass_on(failures);
+    vats.pass_on(child_id, failures);
     vats.remove_vat(child_id);
 }
 
