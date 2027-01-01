@@ -774,6 +774,18 @@ describe('FlanCmd: writing output', () => {
         .toStrictEqual(['open out.txt', 'close out.txt']);
     }
   });
+
+  test('ends a chain of vats of any length at the end of the program', () => {
+    const { status, stdout, stderr } = run(['--eval',
+      `const link = dataFormats.flanCode.parse(
+        "=> fn () => vats.make(link, grant: { :link, :vats }).init()")
+      let makeChild = vats.make(link, grant: { :link, :vats }).init()
+      let i = 0
+      while (i < 5000) { makeChild = makeChild(); i += 1 }
+      => i`]);
+
+    expect([status, stdout, stderr]).toStrictEqual([0, '5000\n', '']);
+  });
 });
 
 describe('FlanCmd: writes which fail', () => {
