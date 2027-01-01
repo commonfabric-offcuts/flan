@@ -1,27 +1,31 @@
 #
-# A `Call` whose `message` is a `Literal`, in an AST given as data. The text of a
-# program makes none. The checks made before the program runs take it as they do
-# any expression whose value isn't known then (see "ASTs from data" in the
-# manual): they don't look at the method which the message names. What the
-# running program does goes by the message.
+# A `Call` whose `message` is a `Literal` with a `message` for its value, in an
+# AST given as data. The text of a program makes none. The checks made before the
+# program runs take it as the `Message` node which says the same (see "ASTs from
+# data" in the manual), so each of these is as it would be with that.
 #
 
 #
 # A `break` with a value, out of a block and out of a `while` whose values are not
-# used. With a `Message` node, each is an error.
+# used.
 #
 
 $ flan unusedValue.fval1
-done
 --
+stderr:
+unusedValue.fval1: At `body.statements[0].statements[0]`: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
 
 $ flan unusedInWhile.fval1
-done
 --
+stderr:
+unusedInWhile.fval1: At `body.statements[0].statements[0].expr.statements[0].then.statements[0]`: Cannot `break` with a value out of a `while` whose value is not used.
+--
+exit 1
 
 #
-# The value of such a `break`, as the program runs. What follows it in the block
-# is not unreachable, as far as the checks can tell.
+# The value of such a `break`, where it is used.
 #
 
 $ flan usedValue.fval1
@@ -29,41 +33,42 @@ $ flan usedValue.fval1
 --
 
 #
-# In a constructor, a `break` out of a block around the class. What follows may
-# be run after it, as far as the checks can tell, so that an assignment there may
-# be a second one; and the branch which it ends leaves the variable unassigned.
+# In a constructor, a `break` out of a block around the class. An assignment after
+# an `if` which ends so is not a second one, and the branch which it ends need not
+# assign the variable.
 #
 
-$ flan assignedTwice.fval1
+$ flan assignedAfterBreak.fval1
+2
 --
-stderr:
-assignedTwice.fval1: At `body.statements[0].funcs[0].instanceConstructor.expr.result.statements[1]`: Cannot assign instance variable `x` twice.
---
-exit 1
 
-$ flan notOnEveryPath.fval1
+$ flan unassignedAfterBreak.fval1
+2
 --
-stderr:
-notOnEveryPath.fval1: At `body.statements[0].funcs[0].instanceConstructor`: Instance variable `x` is not assigned on every path through the constructor.
---
-exit 1
 
 #
-# A call of a method of `class` in static code, which the message shows without
-# the method's name.
+# A call of a method of `class` in static code, which the message names.
 #
 
 $ flan classInStatic.fval1
 --
 stderr:
-classInStatic.fval1: At `body.funcs[0].staticConstructor.expr.statements[0].expr`: Cannot use `class(*...)` in the class's static code.
+classInStatic.fval1: At `body.funcs[0].staticConstructor.expr.statements[0].expr`: Cannot use `class.mm` in the class's static code.
 --
 exit 1
 
 #
-# The `return` of a function whose result guard is `void` may only be a `break`
-# with no arguments which is a `Message` node.
+# A `return`, in a function whose result guard is `void` and in a constructor: with
+# no value, and with one.
 #
+
+$ flan bareReturn.fval1
+on
+--
+
+$ flan constructorReturn.fval1
+on
+--
 
 $ flan voidReturn.fval1
 --

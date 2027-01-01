@@ -1250,15 +1250,56 @@ impl Drop for CoreExpr {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
+    use std::collections::{BTreeMap, HashSet};
 
-    use flan_data_model::Value;
-    use flan_util::Span;
+    use flan_data_model::{FabricArray, FabricMessage, FabricRecord, Value};
+    use flan_util::{FlanStringAtom, Span};
 
     use super::{
         AST_SCHEMA, CoreBlock, CoreCall, CoreCheckGuard, CoreExpr, CoreGuardCheck, CoreLiteral,
         CoreMessage, CoreProgram, CoreVarRef, NodeKind, core_program_to_value,
     };
+
+    #[test]
+    fn a_literal_message_is_as_the_node_which_says_the_same() {
+        let literal = |value: Value| CoreExpr::Literal(Box::new(CoreLiteral { value, span: None }));
+        let call = |message: CoreExpr| CoreCall {
+            target: Box::new(CoreExpr::Intrinsics),
+            message: Box::new(message),
+            span: None,
+        };
+        let name = FlanStringAtom::from("break");
+        for (args, is_bare) in [(vec![], true), (vec![Value::Boolean(true)], false)] {
+            let held = FabricMessage::new(
+                name.clone(),
+                FabricArray::from_values(args.clone()).expect("an array"),
+                FabricRecord::from_map(BTreeMap::new()).expect("a record"),
+            )
+            .expect("a message");
+            let node = CoreMessage {
+                name: name.clone(),
+                args: args.iter().cloned().map(literal).collect(),
+                keywords: vec![],
+                span: None,
+            };
+            for written in [
+                literal(Value::Message(held)),
+                CoreExpr::Message(Box::new(node)),
+            ] {
+                let call = call(written);
+                let message = call.static_message().expect("a known message");
+                assert_eq!(call.method_name(), Some(&name));
+                assert_eq!(message.arg_count(), args.len());
+                assert_eq!(message.arg_value(0).is_some(), !is_bare);
+                assert!(!message.has_keywords());
+                assert_eq!(message.is_bare_break(), is_bare);
+            }
+        }
+
+        let other = call(literal(Value::Boolean(true)));
+        assert!(other.static_message().is_none());
+        assert_eq!(other.method_name(), None);
+    }
 
     #[test]
     fn schema_covers_all_26_nodes_uniquely_and_accurately() {

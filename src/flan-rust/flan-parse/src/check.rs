@@ -1012,7 +1012,8 @@ fn format_ignored_break(breaker_name: &FlanStringAtom) -> String {
 /// `IgnoredResults.#breakIn`). A message made at run time may have an argument, whatever its
 /// arguments are made from.
 fn is_break_call_with_value(call: &CoreCall) -> bool {
-    call.method_name().is_some_and(|n| n.as_ascii() == Some("break"))
+    call.method_name()
+        .is_some_and(|n| n.as_ascii() == Some("break"))
         && call
             .static_message()
             .is_none_or(|message| message.arg_count() != 0)

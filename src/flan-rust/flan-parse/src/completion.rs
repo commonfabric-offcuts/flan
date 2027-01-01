@@ -195,7 +195,8 @@ impl<'a> Completion<'a> {
         match call.target.as_ref() {
             CoreExpr::VarRef(v)
                 if self.is_breaker(v)
-                    && call.method_name()
+                    && call
+                        .method_name()
                         .is_some_and(|n| n.as_ascii() == Some("break")) =>
             {
                 Some(&v.name)
@@ -534,8 +535,7 @@ fn emitted_of(call: &CoreCall) -> Option<&CoreExpr> {
     let CoreExpr::VarRef(target) = call.target.as_ref() else {
         return None;
     };
-    if target.name.as_ascii() != Some(EMIT_NAME)
-        || call.method_name()?.as_ascii() != Some("op ()")
+    if target.name.as_ascii() != Some(EMIT_NAME) || call.method_name()?.as_ascii() != Some("op ()")
     {
         return None;
     }

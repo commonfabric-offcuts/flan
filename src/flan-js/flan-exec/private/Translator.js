@@ -2751,12 +2751,17 @@ export class Translator {
    */
   static #isArrayConversion(node) {
     if ((node.kind !== 'call') || (node.target.kind !== 'intrinsics')
-        || (node.name !== Intrinsics.AS_METHOD) || (node.keywords !== null)
-        || (Translator.#writtenArgsOf(node)?.length !== 2)) {
+        || (node.name !== Intrinsics.AS_METHOD) || (node.keywords !== null)) {
       return false;
     }
 
-    const type = node.args[1];
+    const args = Translator.#writtenArgsOf(node);
+
+    if (args?.length !== 2) {
+      return false;
+    }
+
+    const type = args[1];
 
     return (type.kind === 'call') && (type.target.kind === 'intrinsics')
       && (type.name === `${Call.GETTER_PREFIX}Array`)
@@ -2902,8 +2907,8 @@ export class Translator {
   }
 
   /**
-   * Gets the arguments of a call whose message is a `Message` node, which is how
-   * a parse gives every call of a shape which has a translation of its own.
+   * Gets the arguments of a call whose message is a `Message` node, which is
+   * how a parse gives every call of a shape which has a translation of its own.
    *
    * @param {Call} node The call.
    * @returns {?ReadonlyArray<FlanExpression>} The arguments, or `null` if the
