@@ -1795,6 +1795,43 @@ impl<'a> Parser<'a> {
         )
     }
 
+    /// The error for a form which stands bare, not in parentheses, with a token after it which
+    /// doesn't end the expression. After an `if`, a `while`, or a `try`, a word which goes on with
+    /// an `if` or a `try` is meant to do so, where this one can't be gone on with. Anything else
+    /// would make the form an operand.
+    #[cold]
+    fn error_after_bare_form(&self, form: &str, next: &FlanToken) -> ParseError {
+        if matches!(form, "if" | "while" | "try")
+            && let FlanTokenKind::Word { .. } = next.kind
+        {
+            match next.text(self.src()) {
+                "else" => return self.misplaced_else(next.pos),
+                word @ ("catch" | "finally") => return self.misplaced_catch(word, next.pos),
+                _ => {}
+            }
+        }
+        self.form_not_operand(form, next.pos)
+    }
+
+    #[cold]
+    fn misplaced_else(&self, pos: usize) -> ParseError {
+        self.syn_msg(
+            pos,
+            "Cannot use `else` except after the `}` of an `if`, on the same line.",
+        )
+    }
+
+    /// The error for a misplaced `catch` or `finally`.
+    #[cold]
+    fn misplaced_catch(&self, word: &str, pos: usize) -> ParseError {
+        self.syn_msg(
+            pos,
+            format!(
+                "Cannot use `{word}` except after the `}}` of a `try`'s block, on the same line."
+            ),
+        )
+    }
+
     #[cold]
     fn unused_not_definition(&self, pos: usize) -> ParseError {
         self.syn_msg(

@@ -4499,6 +4499,24 @@ export class Box {
     }
 
     #[test]
+    fn reports_a_word_which_cannot_go_on_with_a_form() {
+        for (src, at, word) in [
+            ("if (a) {} else {} else {}", 19, "else"),
+            ("(if (a) {} else {} else {})", 20, "else"),
+            ("if (a) {} catch {}", 11, "catch"),
+            ("while (a) {} else {}", 14, "else"),
+            ("try {} catch {} catch {}", 17, "catch"),
+            ("try {} finally {} catch {}", 19, "catch"),
+            ("try {} finally {} finally {}", 19, "finally"),
+            ("try {} catch {} else {}", 17, "else"),
+        ] {
+            let message = check_eval(src).unwrap_err().to_string();
+            let expected = format!("t:1:{at}: Cannot use `{word}` except after the `}}` of ");
+            assert!(message.starts_with(&expected), "{src}: {message}");
+        }
+    }
+
+    #[test]
     fn matches_js_error_order_for_top_level_unused_arrow_static_compound_and_hex_doc() {
         let prelude = std_prelude();
         let empty = HashMap::new();
