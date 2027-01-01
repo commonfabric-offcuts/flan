@@ -82,6 +82,11 @@ export final class Vat extends Object {
   the files which it opened are closed, and the vats which it made end too. On a
   vat which has ended, it does nothing, and `.endReason` stays what it was.
 
+  The files of a vat are closed in the order it opened them, and then those of
+  the vats which it made. If the host can't close one, the rest are still
+  closed, and all the vats ended. Then this raises the error of the first which
+  couldn't be, [`IoFailed`](../../../../../docs/flan/errors.md#iofailed).
+
   ```console
   $ flan
   > const program = dataFormats.flanCode.parse("=> fn (x) => x")

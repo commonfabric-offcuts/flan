@@ -34,6 +34,9 @@ show(#core.problem.IoFailed@1 {
 })
 show(#core.problem.IoFailed@1 { operation: @read, path: "in.txt" })
 
+// One which cannot be closed: likewise.
+show(#core.problem.IoFailed@1 { code: @EIO, operation: @close, path: "in.txt" })
+
 // Output from before the read which cannot be written: with the output's name.
 show(#core.problem.IoFailed@1 {
   code: @EBADF,

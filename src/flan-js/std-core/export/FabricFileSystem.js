@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricClass, FabricObject, FabricRecord, FabricString,
   FabricSymbol
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanError, FlanRuntimeError } from '@this/error';
 import { TextPrintSink } from '@this/std-print';
 import { FlanText } from '@this/text-syntax';
 
@@ -36,8 +36,10 @@ import { FabricOutputStream } from '#x/FabricOutputStream';
  * with symbolic links followed, or `null` for nothing. `subDirectory()` makes
  * an opener which takes the same paths, and reaches only what is at or under
  * the directory at the path, as the manual specifies for the method of a
- * `FileSystem`. A failure of any of them is a thrown error: a `FlanError` as it
- * is, or an error whose `code` is the host's error code (such as `EACCES`).
+ * `FileSystem`. A failure of any of them, or of closing what they open, is a
+ * thrown error: a `FlanError` as it is, or an error whose `code` is the host's
+ * error code (such as `EACCES`). A file is closed once, whether or not that
+ * fails.
  */
 
 /**
@@ -115,27 +117,28 @@ export class FabricFileSystem extends FabricObject {
   /**
    * Closes every stream opened here which is still open, as the host does
    * when a program ends.
+   *
+   * @returns {Array<FlanError>} The failures (see {@link #closeSince}).
    */
   closeAll() {
-    this.closeSince(0);
+    return this.closeSince(0);
   }
 
   /**
    * Closes and drops every stream opened at or after `count` (from
-   * {@link #openedCount}), leaving streams opened earlier intact.
+   * {@link #openedCount}), leaving streams opened earlier intact. One which
+   * can't be closed doesn't keep the rest from being closed.
    *
    * @param {number} count The prior {@link #openedCount} watermark.
+   * @returns {Array<FlanError>} The failures, in the order the streams were
+   *   closed, which is the order they were opened.
    */
   closeSince(count) {
-    if (count >= this.#opened.length) {
-      return;
-    }
+    const failures = FabricFileSystem.#close(this.#opened.slice(count));
 
-    const recent = this.#opened.splice(count);
+    this.#opened.splice(count);
 
-    for (const stream of recent) {
-      stream.close();
-    }
+    return failures;
   }
 
   /**
@@ -156,7 +159,8 @@ export class FabricFileSystem extends FabricObject {
     const source = Object.freeze({
       path:  name,
       read:  (/** @type {Uint8Array} */ buffer) => opened.read(buffer),
-      close: () => opened.close?.()
+      close: () => FabricFileSystem.#doing(
+        'close', name, () => opened.close?.())
     });
     const stream =
       new FabricInputStream(this.#iotaFactory.makeIota(name), source);
@@ -200,7 +204,8 @@ export class FabricFileSystem extends FabricObject {
         ? (/** @type {Uint8Array} */ bytes) => FabricFileSystem.#doing(
           'write', name, () => output.writeBytes?.(bytes))
         : undefined,
-      close:      () => output.close()
+      close:      () => FabricFileSystem.#doing(
+        'close', name, () => output.close())
     });
     const stream =
       new FabricOutputStream(this.#iotaFactory.makeIota(name), sink);
@@ -329,6 +334,29 @@ export class FabricFileSystem extends FabricObject {
     Object.freeze(['kindOf', 'openOutput', 'openSource', 'subDirectory']);
 
   /**
+   * Closes every stream opened through any of several file systems of one vat
+   * which is still open, in the order they were opened, as the host does when
+   * the vat ends.
+   *
+   * @param {ReadonlyArray<FabricFileSystem>} fileSystems The file systems.
+   * @returns {Array<FlanError>} The failures, in that order.
+   */
+  static closeAllOf(fileSystems) {
+    const opened = fileSystems.flatMap((files) => files.#opened);
+
+    // Each took the vat's next number as it was opened.
+    opened.sort((a, b) => Number(a.iota.sequence - b.iota.sequence));
+
+    const failures = FabricFileSystem.#close(opened);
+
+    for (const files of fileSystems) {
+      files.#opened.length = 0;
+    }
+
+    return failures;
+  }
+
+  /**
    * Tells whether a value is a `FileOpener`.
    *
    * @param {*} value The value.
@@ -338,6 +366,33 @@ export class FabricFileSystem extends FabricObject {
     return (typeof value === 'object') && (value !== null)
       && FabricFileSystem.#OPENER_METHODS.every(
         (name) => typeof value[name] === 'function');
+  }
+
+  /**
+   * Closes each of some streams which is still open. A failure of the engine's
+   * (running out of stack, say) is thrown, and this can then be done over, as
+   * closing a stream which was closed does nothing.
+   *
+   * @param {ReadonlyArray<FabricInputStream|FabricOutputStream>} streams The
+   *   streams.
+   * @returns {Array<FlanError>} The failures, in order.
+   */
+  static #close(streams) {
+    const failures = [];
+
+    for (const stream of streams) {
+      try {
+        stream.close();
+      } catch (e) {
+        if (!(e instanceof FlanError)) {
+          throw e;
+        }
+
+        failures.push(e);
+      }
+    }
+
+    return failures;
   }
 
   /**

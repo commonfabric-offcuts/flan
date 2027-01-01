@@ -1163,7 +1163,9 @@ option's usage error (<code>fvi: --write-to: <i>path</i>: Cannot open file:
 is reported at the input, as <code><i>source</i>: Cannot read:
 <i>code</i>.</code> (a value error), where _code_ is the host's error code
 alone, such as `EIO`; a file an option names, as that option's usage error
-(<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>).
+(<code>fvi: --load-from: <i>path</i>: Cannot read: <i>code</i>.</code>). One
+which can't be closed once it is read is reported likewise, as <code>Cannot
+close: <i>code</i>.</code>
 
 A value error is reported even if results from before it can't be written, to
 stdout or to the file of `--write-to`. The failure of that

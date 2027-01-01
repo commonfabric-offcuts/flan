@@ -869,8 +869,9 @@ impl<'a> Vm<'a> {
         Stop::Host(Box::new(EvalError::Runtime(re)))
     }
 
-    fn end_vat(&mut self, vat_id: VatId, ending: VatEnding) {
-        end_vat_tree(self.vats, self.heap, vat_id, ending);
+    /// Ends a vat, and gives the failures to close files, in order.
+    fn end_vat(&mut self, vat_id: VatId, ending: VatEnding) -> Vec<RuntimeError> {
+        end_vat_tree(self.vats, self.heap, vat_id, ending)
     }
 
     /// Makes `err` the error of a call at `call_site`, for an error which didn't come from the
@@ -3485,11 +3486,17 @@ impl<'a> Vm<'a> {
         match name.as_ascii() {
             Some("end") => {
                 let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
-                self.end_vat(vat.target_vat(), ending);
+                let failures = self.end_vat(vat.target_vat(), ending);
                 if self.vats.is_ended(self.current_vat) {
                     return Err(Stop::EndedVat(Box::new(None)));
                 }
-                Ok(None)
+                match failures.into_iter().next() {
+                    None => Ok(None),
+                    Some(failure) => {
+                        let error = EvalError::Runtime(failure);
+                        Err(self.error_of_method(error, call_site, name, built_ins))
+                    }
+                }
             }
             Some("reap") => {
                 self.reap_vat(vat, &pos_args[0])
@@ -6243,7 +6250,9 @@ impl<'a> Vm<'a> {
             if let Some(orig) = self.vats.lookup_origin(fwd.origin_vat(), key) {
                 match orig {
                     RuntimeValue::RewindableInputStream(s) => s.abort_from_interrupt(),
-                    RuntimeValue::InputStream(s) => s.close(),
+                    RuntimeValue::InputStream(s) => {
+                        let _ = s.close();
+                    }
                     _ => {}
                 }
             }

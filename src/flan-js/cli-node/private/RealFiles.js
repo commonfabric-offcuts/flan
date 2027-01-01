@@ -196,7 +196,7 @@ export class RealFiles {
 
         return fd;
       } catch (e) {
-        fs.closeSync(fd);
+        RealFiles.#closeUnused(fd);
         throw e;
       }
     };
@@ -213,7 +213,7 @@ export class RealFiles {
       realPath = RealFiles.realPathOf(path);
       identity = RealFiles.#identityOf(fs.fstatSync(fd, { bigint: true }));
     } catch (e) {
-      fs.closeSync(fd);
+      RealFiles.#closeUnused(fd);
       throw e;
     }
 
@@ -254,7 +254,21 @@ export class RealFiles {
 
       return finish(fd, path, isStillThere);
     } finally {
-      fs.closeSync(dirFd);
+      RealFiles.#closeUnused(dirFd);
+    }
+  }
+
+  /**
+   * Closes a descriptor which no file of a program's is to be read or written
+   * by. Nothing is lost if that fails, so a failure isn't reported.
+   *
+   * @param {number} fd The descriptor.
+   */
+  static #closeUnused(fd) {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // It was only for finding out about the file.
     }
   }
 

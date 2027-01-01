@@ -1500,7 +1500,7 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::OutputStream(stream), Some("close")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            stream.close();
+            stream.close()?;
             Ok(None)
         }
 
@@ -1538,7 +1538,7 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::InputStream(stream), Some("close")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            stream.close();
+            stream.close()?;
             Ok(None)
         }
 
@@ -1604,7 +1604,7 @@ pub(crate) fn builtin_method(
         }
         (RuntimeValue::RewindableInputStream(stream), Some("close")) => {
             check_arg_count(name, 0, Some(0), args.len())?;
-            stream.close();
+            stream.close()?;
             Ok(None)
         }
 
