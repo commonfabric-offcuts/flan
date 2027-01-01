@@ -24,6 +24,7 @@ import {
   inputErrorLine, programLocationOf, runErrorLine, shownName, unboundHintOf
 } from sys:fviErrors
 import { checkTogether, optionsOf, usage } from sys:fviOptions
+import { messageOfNamed } from sys:moduleErrors
 import {
   NOT_TERMINAL, checkBorder, optionsOf: ttyOptionsOf, paletteOf,
   streamDefaultsOf
@@ -92,19 +93,14 @@ The tag of the problem of a vat's ending by its program's `exit`.
 const EXITED = @"core.problem.Exited@1"
 
 ---
-The tag of the problem of a stream which cannot be read.
----
-const STREAM_READ_FAILED = @"core.problem.StreamReadFailed@1"
-
----
 The tag of the problem of a use of a stream which is closed.
 ---
 const STREAM_CLOSED = @"core.problem.StreamClosed@1"
 
 ---
-The tag of the problem of a write which fails.
+The tag of the problem of a failure of the host's with a file or a stream.
 ---
-const STREAM_WRITE_FAILED = @"core.problem.StreamWriteFailed@1"
+const IO_FAILED = @"core.problem.IoFailed@1"
 
 ---
 The tag of the problem of a variable which the program does not bind.
@@ -148,7 +144,7 @@ fn main(grant :: Record) :: Object {
     } catch (e) {
       const tag = e.problem.tag
 
-      if (tag == STREAM_WRITE_FAILED) {
+      if (tag == IO_FAILED) {
         // What was held back is dropped once it fails, so nothing is written
         // before the message now. If it's `stderr` which fails, so does this.
         write()
@@ -216,18 +212,11 @@ fn main(grant :: Record) :: Object {
       grant[@noteContext]("", 2)
       return text
     } catch (e) {
-      const problem = e.problem
-
-      if (problem.tag == NOT_WELL_FORMED) {
+      if (e.problem.tag == NOT_WELL_FORMED) {
         throw e
       }
 
-      // A read's message names the stream, which the line does already.
-      const shown = ((problem.tag == STREAM_READ_FAILED)
-        ? #core.problem.ReadFailed@1 { why: problem.payload[@why] }
-        : problem)
-
-      usageError(`${where}: ${messageOf(shown)}`)
+      usageError(`${where}: ${messageOfNamed(e.problem)}`)
     }
   }
 

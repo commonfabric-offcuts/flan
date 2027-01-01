@@ -7,7 +7,7 @@ fn codeOf(path, followLinks) {
     files.subDirectory(path, :followLinks)
     return "ok"
   } catch (e) {
-    return e.problem.payload[@why]
+    return e.problem.payload[@code].string
   }
 }
 

@@ -1210,9 +1210,9 @@ Some objects' methods raise several of these, as follows:
   format](../../src/flan-system/skeletons/core/dataFormats.flan)'s `write`:
   `Cannot print a string with an unpaired surrogate.` (`printStr`); for a print
   or write which fails where the output goes, `` Cannot write to `<stream>`:
-  <problem>. `` (or <code>Cannot write to an output stream:
-  <i>problem</i>.</code> for a stream with no name), where _problem_ is the
-  host's error code alone, such as `ENOSPC` (see [writes which
+  <code>. `` (or <code>Cannot write: <i>code</i>.</code> for a stream with no
+  name), where _code_ is the host's error code alone, such as `ENOSPC`, and is
+  left out, with the colon, if the host gives none (see [writes which
   fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail));
   for their [keyword arguments](./functions.md#keyword-arguments), besides the
   runtime's `` Method `.write()` does not take the keyword argument
@@ -1261,11 +1261,9 @@ Some objects' methods raise several of these, as follows:
   `string`), `` Keyword argument `<key>` must be <expected>; got a value of
   class `<class>`. `` and `` Unknown read split: `<name>`. ``; and for a read
   which the stream's source of bytes fails, as a host's input does with an I/O
-  error, `` Cannot read from `<stream>`: <problem>. `` (or <code>Cannot read
-  from an input stream: <i>problem</i>.</code> for a stream with no name), where
-  _problem_ is what the source said: for a host's input, the error's code alone,
-  such as `EIO` (the POSIX name of the error), so that the message is the same
-  wherever the tool runs. Each is located at the method call. Input which
+  error, `` Cannot read from `<stream>`: <code>. `` (or <code>Cannot read:
+  <i>code</i>.</code> for a stream with no name), where _code_ is as for a
+  write. Each is located at the method call. Input which
   `.readToEnd()` or a reader's `.read()` cannot read in its format is the
   format's syntax error, located in the input as a whole and named by its
   source, as `(stdin):2:5:` (see [mixing
@@ -1392,8 +1390,7 @@ thing with `Name` after it, as `className` is: `superclassName`,
 in order), and a data format's, `formatName` (`formatName: @fval1`). A
 field for something which exists only as a name is named for the thing
 itself: a pickle's or a hash's `tag`, a `quant`'s `unit`, a `key`, a hash
-`algorithm`. A host's error code is a `string` (`why`), its wording the
-host's. The problems about one argument of a call share their first fields,
+`algorithm`. A host's error code is a `symbol`, `code`. The problems about one argument of a call share their first fields,
 `{ callee, name, index, ... }`: `callee` is `@method` for a method call and
 `@function` for a call of a built-in function (whose messages word the call
 as `` `<name>()` `` rather than `` `.<name>()` ``), `name` is the method's or
@@ -1459,11 +1456,14 @@ The errors of options (print options, `--tty`, and keyword arguments), of
 streams and files, and of reading share some fields. The field `subject` states
 which kind of options they are, as the message words it: `@print`
 (`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
-`The tty option`). The field `why` holds what a host said went wrong, its error
-code alone (`EIO`, `ENOENT`): its wording is the host's, not the catalog's. In
+`The tty option`). Every failure of the host's with a file or a stream is the one problem
+[`IoFailed`](#iofailed), whose field `operation` states what failed.
+
+Its field `code` is the host's error code, a `symbol` (`@EIO`, `@ENOENT`). In
 `flan` and `fvi`, that is the error's usual Unix name, which is the same one on
 every system. An error which they have no name for is
-<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it.
+<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is no
+`code` for an error which has neither.
 
 Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
@@ -1475,10 +1475,8 @@ Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`PrintLayoutUnknown`](#printlayoutunknown),
 [`ReadSplitUnknown`](#readsplitunknown),
 [`BorderWithoutWidth`](#borderwithoutwidth),
-[`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable),
-[`StreamReadFailed`](#streamreadfailed),
-[`StreamWriteFailed`](#streamwritefailed), [`FileOpenFailed`](#fileopenfailed),
-[`FileStatFailed`](#filestatfailed), and [`ReadFailed`](#readfailed).
+[`UnpairedSurrogateNotPrintable`](#unpairedsurrogatenotprintable), and
+[`IoFailed`](#iofailed).
 
 ### The first of several encoding errors
 

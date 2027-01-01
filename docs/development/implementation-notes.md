@@ -1453,8 +1453,9 @@ what is wrong as one problem, `BadUsage`, with the message. `fviErrors` is
 reaches `fvi` as an `Error`; the line for one of reading the input, by its
 problem; where a span is in the program; and the `--no-read` hint for an unbound
 `it`. The system program `fviMain` (below) imports all of these. `moduleErrors`
-quotes a string for the text of a problem which a module throws; the `core:`
-modules import it. A module throws an error for its caller with a plain `throw`:
+quotes a string for the text of a problem which a module throws, and words a
+failure of a read where the file is already named. The `core:` modules import
+it, and so do these. A module throws an error for its caller with a plain `throw`:
 the frames of system Flan are built in, so the error is located at the call into
 the module.
 

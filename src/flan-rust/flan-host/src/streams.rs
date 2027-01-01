@@ -9,7 +9,7 @@
 //!   (`EPIPE`) delivers any write waiting on the other healthy stream first,
 //!   then ends the run quietly with exit status `141` (`READER_GONE_STATUS`).
 //! * Any other write or flush failure surfaces as `StreamWriteError::Failed`,
-//!   which becomes catchable `core.problem.StreamWriteFailed@1` at a call, or
+//!   which becomes catchable `core.problem.IoFailed@1` at a call, or
 //!   an unlocated error message on `stderr` with exit status `1` if found at
 //!   end-of-run flush.
 
@@ -19,13 +19,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use flan::exec::{
-    ByteSource, FileKind, FileOpenError, FileOpener, StreamReadError, StreamWriteError,
-    StreamWriter, io_error_to_stream_error,
+    ByteSource, FileKind, FileOpenError, FileOpener, IoTarget, StreamReadError, StreamWriteError,
+    StreamWriter, io_error_to_stream_error, io_failure_message,
 };
 use flan::tty::{Palette, RenderWidth, Rgb, StreamFacts, StreamStyles};
 use flan::util::FlanString;
 
-use crate::errno::{errno_code_of, path_to_os};
+use crate::errno::path_to_os;
 use crate::limited_files::{LimitedFiles, kind_at};
 
 /// Shared per-stream default style provider backed by a [`StreamStyles`] mutex.
@@ -247,7 +247,7 @@ impl RawFileIo for OsRawFile {
             self.0
                 .write_all(bytes)
                 .and_then(|()| self.0.flush())
-                .map_err(|e| StreamWriteError::failed(errno_code_of(&e)))
+                .map_err(|e| StreamWriteError::from_io(&e))
         }
     }
 }
@@ -339,19 +339,19 @@ struct StreamsInner {
     stderr_closed: bool,
 }
 
-fn stream_name_for_fd(fd: i32) -> &'static str {
-    if fd == 1 { "stdout" } else { "stderr" }
+/// Gets what a write to one of the standard streams is on.
+fn target_of_fd(fd: i32) -> IoTarget {
+    IoTarget::Stream(if fd == 1 { "stdout" } else { "stderr" }.into())
 }
 
-fn tag_stream_error(fd: i32, err: StreamWriteError) -> StreamWriteError {
+/// Gets the error of a write to the result file at `path`, for which a reader's going away
+/// is a failure like any other.
+fn result_file_error(path: &str, err: StreamWriteError) -> StreamWriteError {
     match err {
-        StreamWriteError::ReaderGone => StreamWriteError::ReaderGone,
-        StreamWriteError::Interrupted => StreamWriteError::Interrupted,
-        StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
-            stream: stream.or_else(|| Some(stream_name_for_fd(fd).to_string())),
-            why,
-        },
+        StreamWriteError::ReaderGone => StreamWriteError::failed("EPIPE"),
+        other => other,
     }
+    .on(IoTarget::File(path.into()))
 }
 
 impl StreamsInner {
@@ -361,7 +361,7 @@ impl StreamsInner {
         }
         self.io
             .write_fd(fd, bytes)
-            .map_err(|e| tag_stream_error(fd, e))
+            .map_err(|e| e.on(target_of_fd(fd)))
     }
 
     fn flush_held_before(
@@ -392,22 +392,10 @@ impl StreamsInner {
             },
             HeldTarget::File { path, file } => {
                 let Some(f) = file.as_mut() else {
-                    return Err(StreamWriteError::Failed {
-                        stream: Some(path.clone()),
-                        why: "EBADF".to_string(),
-                    });
+                    return Err(result_file_error(path, StreamWriteError::failed("EBADF")));
                 };
-                f.write_all_bytes(&held).map_err(|e| match e {
-                    StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
-                        stream: stream.or_else(|| Some(path.clone())),
-                        why,
-                    },
-                    StreamWriteError::ReaderGone => StreamWriteError::Failed {
-                        stream: Some(path.clone()),
-                        why: "EPIPE".to_string(),
-                    },
-                    StreamWriteError::Interrupted => StreamWriteError::Interrupted,
-                })
+                f.write_all_bytes(&held)
+                    .map_err(|e| result_file_error(path, e))
             }
         }
     }
@@ -437,22 +425,10 @@ impl StreamsInner {
         self.flush_held_before(0, &[])?;
         if let HeldTarget::File { path, file } = &mut self.held_target {
             let Some(f) = file.as_mut() else {
-                return Err(StreamWriteError::Failed {
-                    stream: Some(path.clone()),
-                    why: "EBADF".to_string(),
-                });
+                return Err(result_file_error(path, StreamWriteError::failed("EBADF")));
             };
-            f.write_all_bytes(bytes).map_err(|e| match e {
-                StreamWriteError::Failed { stream, why } => StreamWriteError::Failed {
-                    stream: stream.or_else(|| Some(path.clone())),
-                    why,
-                },
-                StreamWriteError::ReaderGone => StreamWriteError::Failed {
-                    stream: Some(path.clone()),
-                    why: "EPIPE".to_string(),
-                },
-                StreamWriteError::Interrupted => StreamWriteError::Interrupted,
-            })?;
+            f.write_all_bytes(bytes)
+                .map_err(|e| result_file_error(path, e))?;
         }
         if let Some(ref mut bp) = self.batch_partial {
             bp.note_target(PartialTarget::ResultFile, bytes);
@@ -493,7 +469,7 @@ impl StreamsInner {
                 if let Some(ref flag) = self.partial {
                     flag.note_bytes(&bytes[..written]);
                 }
-                Err(tag_stream_error(fd, err))
+                Err(err.on(target_of_fd(fd)))
             }
         }
     }
@@ -516,7 +492,7 @@ impl StreamsInner {
                 if let Some(ref flag) = self.partial {
                     flag.note_bytes(&bytes[..written]);
                 }
-                Err(tag_stream_error(fd, err))
+                Err(err.on(target_of_fd(fd)))
             }
         }
     }
@@ -563,8 +539,9 @@ impl StreamsInner {
     /// Reports a write which failed, and which no call of the program's found, on
     /// `stderr`, and returns the status for the run. What can't be written of that is
     /// left unwritten.
-    fn report_write_failure(&mut self, name: &str, why: &str) -> u8 {
-        let msg = format!("Cannot write to `{name}`: {why}.\n");
+    fn report_write_failure(&mut self, target: Option<IoTarget>, code: Option<String>) -> u8 {
+        let target = target.unwrap_or_else(|| target_of_fd(1));
+        let msg = format!("{}\n", io_failure_message("write", code, Some(target)));
         match self.write_fd_tagged(2, msg.as_bytes()) {
             Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
             _ => WRITE_FAILED_STATUS,
@@ -836,8 +813,8 @@ impl StandardStreams {
             Err(StreamWriteError::Failed { .. }) => return Err(WRITE_FAILED_STATUS),
         }
         match failure {
-            Err(StreamWriteError::Failed { stream, why }) => {
-                Err(guard.report_write_failure(stream.as_deref().unwrap_or("stdout"), &why))
+            Err(StreamWriteError::Failed { target, code }) => {
+                Err(guard.report_write_failure(target, code))
             }
             _ => Ok(()),
         }
@@ -854,7 +831,7 @@ impl StandardStreams {
     }
 
     /// Flushes any held-back `stdout` text before an input read, propagating
-    /// any write failure so the read raises `StreamWriteFailed` (or ends with
+    /// any write failure so the read raises `IoFailed` (or ends with
     /// status `141` on `EPIPE`) instead of silently dropping buffered text.
     pub fn flush_stdout_before_read(&self) -> Result<(), StreamWriteError> {
         self.inner
@@ -881,8 +858,8 @@ impl StandardStreams {
             Ok(()) => current_status,
             Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
             Err(StreamWriteError::Interrupted) => current_status,
-            Err(StreamWriteError::Failed { stream, why }) => {
-                guard.report_write_failure(stream.as_deref().unwrap_or("stdout"), &why)
+            Err(StreamWriteError::Failed { target, code }) => {
+                guard.report_write_failure(target, code)
             }
         };
         guard.close_held_file();
@@ -1031,7 +1008,7 @@ impl<P: FnMut() -> Vec<u8> + Send> ByteSource for ProcessStdinSource<P> {
                 match io::stdin().read(buf) {
                     Ok(n) => return Ok(n),
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(e) => return Err(StreamReadError::failed(errno_code_of(&e))),
+                    Err(e) => return Err(StreamReadError::from_io(&e)),
                 }
             }
         }
@@ -1061,7 +1038,7 @@ fn read_some_unix_fd(fd: i32, buf: &mut [u8]) -> Result<usize, StreamReadError> 
             std::thread::sleep(std::time::Duration::from_millis(1));
             continue;
         }
-        return Err(StreamReadError::failed(errno_code_of(&err)));
+        return Err(StreamReadError::from_io(&err));
     }
 }
 
@@ -1091,7 +1068,7 @@ fn write_all_file_fd(fd: i32, mut bytes: &[u8]) -> Result<(), StreamWriteError> 
             std::thread::sleep(std::time::Duration::from_millis(1));
             continue;
         }
-        return Err(StreamWriteError::failed(errno_code_of(&err)));
+        return Err(StreamWriteError::from_io(&err));
     }
     Ok(())
 }
@@ -1118,7 +1095,7 @@ pub fn open_output_file(
         .truncate(!append)
         .append(append)
         .open(os_path)
-        .map_err(|e| FileOpenError::new(Some(errno_code_of(&e))))?;
+        .map_err(|e| FileOpenError::from_io(&e))?;
     let facts = crate::terminal::file_terminal_facts(&file);
     Ok(OpenedOutputFile { file, facts })
 }
@@ -1148,7 +1125,7 @@ fn failure(code: String) -> FileOpenError {
 
 /// Makes the error of a failure of the host's.
 fn os_failure(error: io::Error) -> FileOpenError {
-    failure(errno_code_of(&error))
+    FileOpenError::from_io(&error)
 }
 
 /// Gets the text of a path, for the limits to check. A handle never gives an opener a
@@ -1255,7 +1232,7 @@ impl ByteSource for OsFileReader {
                 match file.read(buf) {
                     Ok(n) => return Ok(n),
                     Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                    Err(e) => return Err(StreamReadError::failed(errno_code_of(&e))),
+                    Err(e) => return Err(StreamReadError::from_io(&e)),
                 }
             }
         }
@@ -1288,7 +1265,7 @@ impl StreamWriter for OsFileWriter {
         {
             use std::io::Write;
             file.write_all(bytes)
-                .map_err(|e| StreamWriteError::failed(errno_code_of(&e)))
+                .map_err(|e| StreamWriteError::from_io(&e))
         }
     }
 
@@ -1310,6 +1287,7 @@ mod tests {
 
     use super::{
         OsFileOpener, READER_GONE_STATUS, RawFdIo, RunStatus, StandardStreams, WRITE_FAILED_STATUS,
+        target_of_fd,
     };
 
     #[derive(Clone, Default)]
@@ -1409,7 +1387,7 @@ mod tests {
         // A stderr grant write flushing held stdout returns a failure attributed to `stdout`.
         assert_eq!(
             streams.stderr_grant().write_text(b"y\n"),
-            Err(StreamWriteError::failed_on("stdout", "EBADF"))
+            Err(StreamWriteError::failed_on(target_of_fd(1), "EBADF"))
         );
 
         // A message of the tool's own is still written, and then the unlocated stdout failure.
@@ -1438,7 +1416,7 @@ mod tests {
         streams.write_stdout_text(b"x\n").unwrap();
         assert_eq!(
             streams.end_partial_line_raw(),
-            Err(StreamWriteError::failed_on("stdout", "ENOSPC"))
+            Err(StreamWriteError::failed_on(target_of_fd(1), "ENOSPC"))
         );
 
         streams.write_stdout_text(b"y\n").unwrap();
@@ -1462,7 +1440,7 @@ mod tests {
         streams.write_stdout_text(b"x\n").unwrap();
         assert_eq!(
             streams.write_stderr_text(b"y\n"),
-            Err(StreamWriteError::failed_on("stderr", "EBADF"))
+            Err(StreamWriteError::failed_on(target_of_fd(2), "EBADF"))
         );
         assert_eq!(state.lock().unwrap().stdout, b"x\n");
         // Diagnostic line on broken stderr returns status 1 (not 141 or 2).
@@ -1479,7 +1457,7 @@ mod tests {
         let mut grant = streams.stdout_grant();
         assert_eq!(
             grant.write_bytes(b"A\n"),
-            Err(StreamWriteError::failed_on("stdout", "EBADF"))
+            Err(StreamWriteError::failed_on(target_of_fd(1), "EBADF"))
         );
     }
 
@@ -1586,7 +1564,7 @@ mod tests {
         streams_ebadf.write_stdout_text(b"a").unwrap();
         assert_eq!(
             streams_ebadf.flush_stdout_before_read(),
-            Err(StreamWriteError::failed_on("stdout", "EBADF"))
+            Err(StreamWriteError::failed_on(target_of_fd(1), "EBADF"))
         );
         // Held text was dropped on failure, so a second flush is a no-op.
         assert_eq!(streams_ebadf.flush_stdout_before_read(), Ok(()));

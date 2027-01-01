@@ -12,7 +12,7 @@ session.
 * `streams` (in `flan-host`): unified host `StandardStreams` policy matching
   `src/flan-js/cli-common/export/StandardStreams.js` (held-back `stdout` in
   batch mode, quiet exit `141` on `EPIPE` after delivering any waiting write to
-  the other healthy stream, and catchable `StreamWriteFailed` or unlocated exit
+  the other healthy stream, and catchable `IoFailed` or unlocated exit
   `1` on other write/flush failures).
 * `editor`: raw-mode multi-line terminal editor (`EntryEditor`, `KeyReader`)
   and canonical line-mode reader (`LineEntry`, `LineReader`) ported from

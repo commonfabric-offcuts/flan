@@ -1405,6 +1405,55 @@ define_problems! {
         },
     },
 
+    /// An operation of the host's which failed, on a file or a stream.
+    IoFailed {
+        fields: {
+            /// `"open"`, `"stat"`, `"read"`, or `"write"`.
+            operation: Symbol = "operation",
+            /// The host's error code (e.g. `ENOENT`), if it gave one.
+            code: Opt(NonEmptySymbol) = "code",
+            /// The file's path, as the program gave it.
+            path: Opt(String) = "path",
+            /// The name of a stream which isn't a file's (`stdout`, say).
+            object_name: Opt(Symbol) = "objectName",
+        },
+        render: |f, out| {
+            let push_target = |out: &mut FlanStringAtomBuf, word: &str| {
+                if let Some(name) = f.path.or(f.object_name.map(|name| &**name)) {
+                    out.push_str(" ");
+                    out.push_str(word);
+                    out.push_str(" `");
+                    out.push_str(&content_of_string(name));
+                    out.push_str("`");
+                }
+            };
+            out.push_str("Cannot ");
+            match f.operation.as_ascii() {
+                Some("open") => out.push_str("open file"),
+                Some("stat") => out.push_str("get file status"),
+                Some("read") => {
+                    out.push_str("read");
+                    push_target(out, "from");
+                }
+                Some("write") => {
+                    out.push_str("write");
+                    push_target(out, "to");
+                }
+                _ => {
+                    out.push_str("do the operation `");
+                    out.push_str(&content_of_string(f.operation));
+                    out.push_str("`");
+                    push_target(out, "on");
+                }
+            }
+            if let Some(code) = f.code {
+                out.push_str(": ");
+                out.push_str(&visible_of_string(code));
+            }
+            out.push_str(".");
+        },
+    },
+
     /// A non-finite float (`NaN`, `+inf`, `-inf`) cannot be written as JSON.
     JsonFloatNotWritable {
         fields: {
@@ -2086,30 +2135,6 @@ define_problems! {
         },
     },
 
-    /// Writing to an output stream failed (`StreamWriteFailed`).
-    StreamWriteFailed {
-        fields: {
-            /// Output stream name (e.g. `stdout`, `stderr`, or a file path), if
-            /// known.
-            object_name: Opt(Symbol) = "objectName",
-            /// Non-empty host error code or reason (e.g. `EBADF`, `ENOSPC`).
-            why: NonEmptyString = "why",
-        },
-        render: |f, out| {
-            out.push_str("Cannot write to ");
-            if let Some(name) = f.object_name {
-                out.push_str("`");
-                out.push_str(&content_of_string(name));
-                out.push_str("`");
-            } else {
-                out.push_str("an output stream");
-            }
-            out.push_str(": ");
-            out.push_str(&visible_of_string(f.why));
-            out.push_str(".");
-        },
-    },
-
     /// A `symbol` or record key exceeded [`MAX_SYMBOL_LENGTH`] code points.
     SymbolTooLong {
         fields: {
@@ -2550,42 +2575,6 @@ define_problems! {
         },
     },
 
-    /// Failed to open a file.
-    FileOpenFailed {
-        fields: {
-            /// Optional reason.
-            why: Opt(NonEmptyString) = "why",
-        },
-        render: |f, out| {
-            match f.why {
-                None => out.push_str("Cannot open file."),
-                Some(w) => {
-                    out.push_str("Cannot open file: ");
-                    out.push_str(&visible_of_string(w));
-                    out.push_char('.');
-                }
-            }
-        },
-    },
-
-    /// Failed to tell what is at a path.
-    FileStatFailed {
-        fields: {
-            /// Optional reason.
-            why: Opt(NonEmptyString) = "why",
-        },
-        render: |f, out| {
-            match f.why {
-                None => out.push_str("Cannot get file status."),
-                Some(w) => {
-                    out.push_str("Cannot get file status: ");
-                    out.push_str(&visible_of_string(w));
-                    out.push_char('.');
-                }
-            }
-        },
-    },
-
     /// Standard FVJ1 pickle tag given an invalid payload.
     Fvj1PayloadInvalid {
         fields: {
@@ -2811,19 +2800,6 @@ define_problems! {
         },
     },
 
-    /// Generic read failure.
-    ReadFailed {
-        fields: {
-            /// Non-empty failure reason.
-            why: NonEmptyString = "why",
-        },
-        render: |f, out| {
-            out.push_str("Cannot read: ");
-            out.push_str(&visible_of_string(f.why));
-            out.push_char('.');
-        },
-    },
-
     /// Unknown read split name.
     ReadSplitUnknown {
         fields: {
@@ -2919,30 +2895,6 @@ define_problems! {
             out.push_str(
                 "Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.",
             );
-        },
-    },
-
-    /// Input stream read failure.
-    StreamReadFailed {
-        fields: {
-            /// Optional named stream (`stdin`).
-            object_name: Opt(Symbol) = "objectName",
-            /// Failure reason.
-            why: NonEmptyString = "why",
-        },
-        render: |f, out| {
-            out.push_str("Cannot read from ");
-            match f.object_name {
-                None => out.push_str("an input stream"),
-                Some(name) => {
-                    out.push_char('`');
-                    out.push_str(&content_of_string(name));
-                    out.push_char('`');
-                }
-            }
-            out.push_str(": ");
-            out.push_str(&visible_of_string(f.why));
-            out.push_char('.');
         },
     },
 
@@ -3625,32 +3577,50 @@ mod tests {
             Some("Cannot write the value: nesting too deep: more than 512 levels.")
         );
 
-        // `StreamWriteFailed` renders with and without `objectName`.
-        let write_named = RuntimeError::try_new(Problem::StreamWriteFailed {
-            object_name: Some(FlanStringAtom::from("stdout")),
-            why: FlanStringAtom::from("EBADF"),
-        })
-        .unwrap();
-        assert!(!write_named.ends_run());
-        assert_eq!(
-            write_named
+        // `IoFailed` renders with what it was on, if it has that, and with its code.
+        let io_message = |operation: &str, code: Option<&str>, path: Option<&str>| {
+            let failed = RuntimeError::try_new(Problem::IoFailed {
+                operation: operation.into(),
+                code: code.map(FlanStringAtom::from),
+                path: path.map(FlanStringAtom::from),
+                object_name: None,
+            })
+            .unwrap();
+            assert!(!failed.ends_run());
+            failed
                 .message()
                 .as_ref()
-                .and_then(FlanStringAtom::as_ascii),
-            Some("Cannot write to `stdout`: EBADF.")
-        );
-        let write_anon = RuntimeError::try_new(Problem::StreamWriteFailed {
-            object_name: None,
-            why: FlanStringAtom::from("ENOSPC"),
-        })
-        .unwrap();
-        assert_eq!(
-            write_anon
-                .message()
-                .as_ref()
-                .and_then(FlanStringAtom::as_ascii),
-            Some("Cannot write to an output stream: ENOSPC.")
-        );
+                .and_then(FlanStringAtom::as_ascii)
+                .map(str::to_string)
+                .unwrap()
+        };
+        for (operation, code, path, message) in [
+            (
+                "open",
+                Some("ENOENT"),
+                Some("a"),
+                "Cannot open file: ENOENT.",
+            ),
+            ("open", None, None, "Cannot open file."),
+            (
+                "stat",
+                Some("EIO"),
+                Some("a"),
+                "Cannot get file status: EIO.",
+            ),
+            ("read", Some("EIO"), Some("a"), "Cannot read from `a`: EIO."),
+            ("read", Some("EIO"), None, "Cannot read: EIO."),
+            ("write", None, Some("a"), "Cannot write to `a`."),
+            ("write", None, None, "Cannot write."),
+            (
+                "nope",
+                None,
+                Some("a"),
+                "Cannot do the operation `nope` on `a`.",
+            ),
+        ] {
+            assert_eq!(io_message(operation, code, path), message);
+        }
 
         // `Throw*` catalog problems all end the run and render verbatim.
         let throw_unbraced = RuntimeError::try_new(Problem::ThrowWrongValue {
@@ -3760,12 +3730,14 @@ mod tests {
             ProblemError::IntTooLarge
         );
         assert_eq!(
-            RuntimeError::try_new(Problem::StreamWriteFailed {
+            RuntimeError::try_new(Problem::IoFailed {
+                operation: FlanStringAtom::from("write"),
+                code: Some(FlanStringAtom::empty()),
+                path: None,
                 object_name: None,
-                why: FlanStringAtom::empty(),
             })
             .unwrap_err(),
-            ProblemError::EmptyField("why")
+            ProblemError::EmptyField("code")
         );
         assert_eq!(
             RuntimeError::try_new(Problem::NotWellFormed {

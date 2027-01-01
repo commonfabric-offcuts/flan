@@ -11,9 +11,9 @@ use flan::ast::{ModuleForm, PROJECT_FILE_NAMES, Project, Suffixes, is_project_fi
 use flan::data_model::MAX_STRING_LENGTH;
 use flan::exec::{
     FindError, ModuleFound, ModuleReader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
+    errno_code_of, io_failure_message,
 };
 use flan::util::{FlanString, visible_of, visible_of_string};
-use flan_host::errno::errno_code_of;
 
 use crate::{ReadError, read_bounded_utf8_limit};
 
@@ -39,11 +39,8 @@ pub(crate) fn program_path_of(path: &str) -> Result<String, String> {
             Ok(None) => {}
             Ok(Some(_)) => found.push(file),
             Err(e) => {
-                let code = errno_code_of(&e);
-                return Err(format!(
-                    "flan: {}: Cannot open file: {code}.",
-                    visible_of(&file)
-                ));
+                let message = io_failure_message("open", errno_code_of(&e), None);
+                return Err(format!("flan: {}: {message}", visible_of(&file)));
             }
         }
     }
@@ -224,7 +221,7 @@ fn reader_of((file_path, form): (FlanString, ModuleForm)) -> ModuleReader {
     Box::new(move || {
         let path = utf8_of(&file_path).map_err(ModuleTextError::Unavailable)?;
         let file = File::open(&path).map_err(|e| {
-            let message = format!("Cannot open file: {}.", errno_code_of(&e));
+            let message = io_failure_message("open", errno_code_of(&e), None);
             ModuleTextError::Unavailable(failure_at(&file_path, &message))
         })?;
         read_bounded_utf8_limit(file, &path, MAX_STRING_LENGTH)
@@ -243,7 +240,7 @@ fn reader_of((file_path, form): (FlanString, ModuleForm)) -> ModuleReader {
 fn usable_kind_of(path: &FlanString) -> Result<Option<Kind>, FindError> {
     let kind = utf8_of(path).and_then(|utf8| {
         kind_of(&utf8).map_err(|e| {
-            let message = format!("Cannot open file: {}.", errno_code_of(&e));
+            let message = io_failure_message("open", errno_code_of(&e), None);
             failure_at(path, &message)
         })
     });

@@ -23,7 +23,10 @@ use std::time::Instant;
 use flan::ast::core_ast::core_program_to_value;
 use flan::ast::{NotInProject, is_project_file};
 use flan::data_model::MAX_STRING_LENGTH;
-use flan::exec::{InterruptSource, SourceTexts, StreamWriteError, is_fval1_ast_source};
+use flan::exec::{
+    InterruptSource, SourceTexts, StreamWriteError, errno_code_of, io_failure_message,
+    is_fval1_ast_source,
+};
 use flan::fval1::{
     FormatMode, OutputSink, SpanKind, format_runtime_error, stringify_fval1, write_value,
 };
@@ -39,7 +42,6 @@ use flan::util::{
 use flan::{
     EvalError, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation, parse_value,
 };
-use flan_host::errno::errno_code_of;
 use flan_host::grants::{ProcessFacts, make_session, make_stream_styles};
 use flan_host::run::run_cli;
 use flan_host::streams::{
@@ -101,17 +103,17 @@ fn parse_tty_option(value: &str) -> Result<TtyOptions, String> {
         }
         let mut file = File::open(path).map_err(|e| {
             format!(
-                "--tty: {}: Cannot open file: {}.",
+                "--tty: {}: {}",
                 flan::util::visible_of(path),
-                errno_code_of(&e)
+                io_failure_message("open", errno_code_of(&e), None)
             )
         })?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).map_err(|e| {
             format!(
-                "--tty: {}: Cannot read: {}.",
+                "--tty: {}: {}",
                 flan::util::visible_of(path),
-                errno_code_of(&e)
+                io_failure_message("read", errno_code_of(&e), None)
             )
         })?;
         let text =
@@ -322,7 +324,7 @@ fn read_bounded_utf8_limit<R: Read>(
     loop {
         let n = reader
             .read(&mut chunk)
-            .map_err(|e| ReadError::Failed(format!("Cannot read: {}.", errno_code_of(&e))))?;
+            .map_err(|e| ReadError::Failed(io_failure_message("read", errno_code_of(&e), None)))?;
         if n == 0 {
             break;
         }
@@ -351,9 +353,9 @@ fn read_program_file(path: &str) -> Result<(String, String), String> {
         let path = &program_path_of(path)?;
         let file = File::open(path).map_err(|e| {
             format!(
-                "flan: {}: Cannot open file: {}.",
+                "flan: {}: {}",
                 flan::util::visible_of(path),
-                errno_code_of(&e)
+                io_failure_message("open", errno_code_of(&e), None)
             )
         })?;
         let text = read_bounded_utf8_limit(file, path, MAX_STRING_LENGTH)
@@ -568,8 +570,8 @@ fn run_debug_ast(
             match streams.write_stdout_text(&line) {
                 Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                 Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
-                Err(StreamWriteError::Failed { why, .. }) => {
-                    let msg = format!("Cannot write to `stdout`: {why}.");
+                Err(StreamWriteError::Failed { target, code }) => {
+                    let msg = io_failure_message("write", code, target);
                     match streams.write_stderr_line(&msg) {
                         Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
                         Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
@@ -617,8 +619,8 @@ fn run_batch(
                         match streams.write_stdout_text(&line) {
                             Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                             Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
-                            Err(StreamWriteError::Failed { why, .. }) => {
-                                let msg = format!("Cannot write to `stdout`: {why}.");
+                            Err(StreamWriteError::Failed { target, code }) => {
+                                let msg = io_failure_message("write", code, target);
                                 match streams.write_stderr_line(&msg) {
                                     Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
                                     Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
@@ -1464,11 +1466,11 @@ fn eval_session_entry(
                 PrintResultOutcome::Write(StreamWriteError::Interrupted) => {
                     write_session_error(streams, partial, "Interrupted while printing.")
                 }
-                PrintResultOutcome::Write(StreamWriteError::Failed { why, .. }) => {
+                PrintResultOutcome::Write(StreamWriteError::Failed { target, code }) => {
                     write_session_error(
                         streams,
                         partial,
-                        &format!("Cannot write to `stdout`: {why}."),
+                        &io_failure_message("write", code, target),
                     )
                 }
                 PrintResultOutcome::Runtime(e) => {
@@ -1526,8 +1528,8 @@ fn run() -> u8 {
             let code = match streams.write_stdout_text(msg.as_bytes()) {
                 Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                 Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
-                Err(StreamWriteError::Failed { why, .. }) => {
-                    match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
+                Err(StreamWriteError::Failed { target, code }) => {
+                    match streams.write_stderr_line(&io_failure_message("write", code, target)) {
                         Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
                         Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
                         Err(code) => RunStatus::Exit(code),
@@ -1542,8 +1544,8 @@ fn run() -> u8 {
             let code = match streams.write_stdout_text(msg.as_bytes()) {
                 Ok(()) | Err(StreamWriteError::Interrupted) => RunStatus::Exit(0),
                 Err(StreamWriteError::ReaderGone) => RunStatus::ReaderGone,
-                Err(StreamWriteError::Failed { why, .. }) => {
-                    match streams.write_stderr_line(&format!("Cannot write to `stdout`: {why}.")) {
+                Err(StreamWriteError::Failed { target, code }) => {
+                    match streams.write_stderr_line(&io_failure_message("write", code, target)) {
                         Ok(()) => RunStatus::Exit(WRITE_FAILED_STATUS),
                         Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
                         Err(code) => RunStatus::Exit(code),

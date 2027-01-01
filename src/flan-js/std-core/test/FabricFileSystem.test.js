@@ -8,6 +8,7 @@ import {
   FabricFileSystem, FabricInputStream, FabricOutputStream
 } from '@this/std-core';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 /**
  * Makes a file opener over an in-memory set of files, by path, each a
@@ -317,7 +318,7 @@ describe('FabricFileSystem', () => {
       .toThrow(thrown);
   });
 
-  test('an opener\'s failure without a code is reported without one; its `FlanError` goes as it is', () => {
+  test('an opener\'s failure without a code is reported without one; its `FlanError` goes as it is, or gets the path', () => {
     const iota    = new FabricIota(-14n, 'fileSystem');
     const plain   = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: () => { throw new Error('nope'); },
@@ -325,7 +326,7 @@ describe('FabricFileSystem', () => {
       kindOf:     () => { throw new Error('nope'); },
       subDirectory: () => { throw new Error('nope'); }
     });
-    const thrown  = FlanRuntimeError.cannotOpenFile('EACCES');
+    const thrown  = FlanRuntimeError.ioFailed('open', 'EACCES');
     const passing = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: () => { throw thrown; },
       openOutput: () => { throw thrown; },
@@ -339,14 +340,26 @@ describe('FabricFileSystem', () => {
       .toThrow(new FlanRuntimeError('Cannot get file status.'));
     expect(() => plain._model_subDirectory(new FabricString('x')))
       .toThrow(new FlanRuntimeError('Cannot get file status.'));
-    expect(() => passing._model_openWrite(new FabricString('x')))
-      .toThrow(thrown);
     expect(() => passing._model_stat(new FabricString('x'))).toThrow(thrown);
+
+    for (const method of ['openRead', 'openWrite']) {
+      let error = null;
+
+      try {
+        passing[`_model_${method}`](new FabricString('x'));
+      } catch (e) {
+        error = /** @type {*} */ (e);
+      }
+
+      expect(error.problem.facts).toStrictEqual({
+        operation: 'open', code: 'EACCES', path: 'x', objectName: null
+      });
+    }
   });
 
   test('a write which fails is a runtime error naming the file, with the host\'s code', () => {
     const iota   = new FabricIota(-14n, 'fileSystem');
-    const failed = () => { throw new Error('ENOSPC'); };
+    const failed = () => { throw hostError('ENOSPC'); };
     const fs     = new FabricFileSystem(iota, new IotaFactory(), {
       openSource: failed,
       openOutput: () => ({

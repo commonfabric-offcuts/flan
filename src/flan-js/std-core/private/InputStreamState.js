@@ -1,22 +1,23 @@
 import { FabricBlob } from '@this/data-model';
-import { FlanArgError, FlanError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 /**
  * @typedef {{ read: (buffer: Uint8Array) => number, close?: () => void,
- * isTerminal?: boolean, closed?: boolean }}
- * ByteSource Where an input stream's bytes come from, which whatever makes
- * the stream supplies: `read()` reads some bytes into the buffer, waiting
- * until there are some, and gives how many, `0` meaning the input has
- * ended; and, optionally, `close()` closes it, when the program closes the
- * stream. (A host's open input, such as a tool's `openSource()` gives, is
- * one.) A `read()` which throws, as a host's does for an I/O error, fails the
- * stream's read with a runtime error which gives the message of what it threw:
- * for a tool's input, the host's error code, such as `EIO`. And optionally,
- * `isTerminal`, the host's fact of whether the bytes come from a terminal
- * (absent meaning not); and `closed`, whether whatever made the source has
- * closed it, as a tool closes stdin once it has read it itself, which may
- * become `true` (and then stays so) as the program runs: from then on, the
- * stream is closed, and a read of it is an error (absent meaning never).
+ * isTerminal?: boolean, closed?: boolean, path?: string }} ByteSource Where an
+ * input stream's bytes come from, which whatever makes the stream supplies:
+ * `read()` reads some bytes into the buffer, waiting until there are some, and
+ * gives how many, `0` meaning the input has ended; and, optionally, `close()`
+ * closes it, when the program closes the stream. (A host's open input, such as
+ * a tool's `openSource()` gives, is one.) A `read()` which throws, as a host's
+ * does for an I/O error, fails the stream's read with a runtime error which
+ * gives the `code` of what it threw, if it has one: the host's error code, such
+ * as `EIO`. And optionally, `isTerminal`, the host's fact of whether the bytes
+ * come from a terminal (absent meaning not); `path`, the path of the file which
+ * they come from, if they come from one which a program opened; and `closed`,
+ * whether whatever made the source has closed it, as a tool closes stdin once
+ * it has read it itself, which may become `true` (and then stays so) as the
+ * program runs: from then on, the stream is closed, and a read of it is an
+ * error (absent meaning never).
  */
 
 /**
@@ -355,8 +356,8 @@ export class InputStreamState {
   }
 
   /**
-   * Performs one read from `#source`, wrapping host errors as
-   * `FlanRuntimeError.inputReadFailed`.
+   * Performs one read from `#source`, making a failure of the host's the error
+   * of a stream's read.
    *
    * @param {Uint8Array} into Destination buffer.
    * @param {?string} path Stream name for errors, or `null`.
@@ -367,14 +368,14 @@ export class InputStreamState {
     try {
       return this.#source.read(into);
     } catch (e) {
-      if ((e instanceof FlanError)
-          || FlanRuntimeError.isEngineError(e)
-          || ((/** @type {*} */ (e))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED')) {
+      if ((/** @type {*} */ (e))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED') {
         throw e;
       }
 
-      throw FlanRuntimeError.inputReadFailed(
-        path, (e instanceof Error) ? e.message : String(e));
+      const file = this.#source.path ?? null;
+
+      throw FlanRuntimeError.ioFailureOf('read', e,
+        (file === null) ? { objectName: path } : { path: file });
     }
   }
 

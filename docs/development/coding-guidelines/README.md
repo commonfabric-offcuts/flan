@@ -527,7 +527,7 @@ iterative, parsing first. Catching and translating the overflow is not one.
   is promised of it. Nothing below the host turns such a failure into an error
   which a program can catch. Code which catches every error to put its own state
   in order (to release a stream's mark, say) throws it again as it is, and code
-  which reports a failure of the host's as a problem, such as `FileOpenFailed`,
+  which reports a failure of the host's as a problem, such as `IoFailed`,
   first lets an engine's failure through (`FlanRuntimeError.isEngineError()`).
   An engine's failure in loading or calling the implementation's own Flan
   modules becomes an internal error, which no program can catch either.

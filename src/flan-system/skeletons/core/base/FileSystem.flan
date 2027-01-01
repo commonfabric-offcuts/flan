@@ -126,11 +126,10 @@ one
   gives for why, such as `EACCES` for a file which the process may not use. The
   code for a path with an unpaired surrogate is always `EILSEQ`, for any other
   with a NUL in it, `EINVAL`, and for an empty path, `ENOENT`, as POSIX has it.
-  (So [`.stat()`](#stat) of an empty path gives `void`.) The error of a file
-  which cannot be opened is
-  [`FileOpenFailed`](../../../../../docs/flan/errors.md#fileopenfailed), and that
-  of `.stat()` and `.subDirectory()` is
-  [`FileStatFailed`](../../../../../docs/flan/errors.md#filestatfailed).
+  (So [`.stat()`](#stat) of an empty path gives `void`.) The error is
+  [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), with the path as the
+  method was given it. Its `operation` is `@open` for a file which cannot be
+  opened, and `@stat` for `.stat()` and `.subDirectory()`.
 * **The stream.** Each one opened is a new object, which takes the next `iota`
   sequence number of its
   [vat](../../../../../docs/flan/vats.md), and whose `iota` has
@@ -153,6 +152,12 @@ $ flan
 one
 [1,2]
 """
+> try { => fileSystem.openRead("no/such.txt") } catch (e) { => e.problem }
+#core.problem.IoFailed@1 {
+  code: @ENOENT,
+  operation: @open,
+  path: "no/such.txt"
+}
 ```
 ---
 export final class FileSystem extends Object {

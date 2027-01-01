@@ -3,6 +3,7 @@ import { FlanArgError } from '@this/error';
 import { Flan } from '@this/flan';
 import { Utf8 } from '@this/util';
 import { PlainPath } from 'flan-tester/conformance/PlainPath.js';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 import { FlanCmd } from '#x/FlanCmd';
 
@@ -153,7 +154,7 @@ describe('run()', () => {
   });
 
   test('reports a failed read of `stdin` as a runtime error, located at the read', () => {
-    const stdinError = new Error('EIO');
+    const stdinError = hostError('EIO');
 
     expect(run(['--eval', '1; stdin.readAll()'], { stdin: 'x', stdinError }))
       .toEqual({
@@ -164,7 +165,7 @@ describe('run()', () => {
   });
 
   test('reports a failed read of the program at the program, by its code', () => {
-    expect(run(['-'], { stdin: '1', stdinError: new Error('EIO') }))
+    expect(run(['-'], { stdin: '1', stdinError: hostError('EIO') }))
       .toEqual({ status: 1, stdout: '', stderr: '(stdin): Cannot read: EIO.\n' });
   });
 
@@ -815,7 +816,7 @@ describe('FlanCmd: writes which fail', () => {
       if (exited !== null) {
         return;
       } else if (failing[fd] !== undefined) {
-        throw new Error(failing[fd]);
+        throw hostError(failing[fd]);
       }
 
       events.push(`${fd}: ${(typeof data === 'string')

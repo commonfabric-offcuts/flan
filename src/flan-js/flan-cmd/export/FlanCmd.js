@@ -88,7 +88,7 @@ export class FlanCmd {
    *   the second asking it for its background color as `{ r, g, b }` or
    *   `null`; without it, `terminal` answers as "no terminal");
    *   `write(fd, text)` (writes to stdout, `1`, or stderr, `2`, or throws
-   *   an `Error` whose message is the host's error code if it cannot:
+   *   an `Error` whose `code` is the host's error code if it cannot:
    *   `EPIPE` for a reader gone); `writeBytes(fd, bytes)` (optional: writes
    *   a `Uint8Array` as it is, failing as `write` does; without it, bytes a
    *   program writes to `stdout` or `stderr` go as text, and must be UTF-8);

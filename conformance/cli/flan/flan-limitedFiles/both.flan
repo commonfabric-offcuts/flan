@@ -5,7 +5,7 @@ fn codeOf(act) {
     act()
     return "ok"
   } catch (e) {
-    return e.problem.payload[@why]
+    return e.problem.payload[@code].string
   }
 }
 

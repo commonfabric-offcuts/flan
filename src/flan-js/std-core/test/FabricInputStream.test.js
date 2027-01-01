@@ -7,6 +7,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
 import { FabricInputStream, FabricRewindableInputStream } from '@this/std-core';
 import { Utf8 } from '@this/util';
+import { hostError } from 'flan-tester/unit/hostError.js';
 
 /**
  * Makes a byte source over the given bytes, which gives at most `chunk`
@@ -809,7 +810,7 @@ describe('reading values through a data format', () => {
           return chunk.length;
         }
 
-        throw new Error('EIO');
+        throw hostError('EIO');
       }
     });
 
@@ -891,7 +892,7 @@ describe('FabricInputStream reading from a failing source', () => {
   };
 
   test('makes a host error a runtime error, for every read', () => {
-    const error = new Error('EIO');
+    const error = hostError('EIO');
 
     for (const read of [
       (s) => s._model_readAll(),
@@ -907,14 +908,14 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(() => failingStream(error)._model_readAll())
       .toThrow('Cannot read from `in`: EIO.');
     expect(() => failingStream('broken', null)._model_readAll())
-      .toThrow('Cannot read from an input stream: broken.');
+      .toThrow('Cannot read.');
   });
 
   test('keeps what it read before the failure', () => {
     const stream = failingStream(new Error('nope'));
 
     expect(readByte(stream)).toBe(0x31);
-    expect(() => readByte(stream)).toThrow('Cannot read from `in`: nope');
+    expect(() => readByte(stream)).toThrow('Cannot read from `in`.');
   });
 
   test('passes a library error through as it is', () => {

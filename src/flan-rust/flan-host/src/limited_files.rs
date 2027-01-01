@@ -22,9 +22,7 @@ use std::collections::VecDeque;
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
 
-use flan::exec::FileKind;
-
-use crate::errno::errno_code_of;
+use flan::exec::{FileKind, errno_code_of};
 
 /// The error code for a path which is past a limit.
 const OUTSIDE: &str = "EACCES";
@@ -34,8 +32,14 @@ const OUTSIDE: &str = "EACCES";
 /// the host, the host's own failure is the one reported.
 const MAX_LINKS: usize = 100;
 
-/// A failure to reach what is at a path: the host's error code.
+/// A failure to reach what is at a path: the host's error code, which is empty if it
+/// gave none.
 type Failure = String;
+
+/// Gets the failure of an error of the host's.
+fn code_of(error: &io::Error) -> Failure {
+    errno_code_of(error).unwrap_or_default()
+}
 
 /// The identity of a file, which is the same for two paths just if they are of one
 /// file, or `None` where the host has none.
@@ -102,7 +106,7 @@ impl LimitedFiles {
             let about = std::fs::symlink_metadata(&real_path)?;
             Ok((real_path, about))
         };
-        let (real_path, about) = real().map_err(|e| errno_code_of(&e))?;
+        let (real_path, about) = real().map_err(|e| code_of(&e))?;
         if !about.is_dir() {
             return Err("ENOTDIR".to_string());
         }
@@ -192,7 +196,7 @@ impl LimitedFiles {
             Ok(file)
         };
         open()
-            .map_err(|e| errno_code_of(&e))?
+            .map_err(|e| code_of(&e))?
             .ok_or_else(|| OUTSIDE.to_string())
     }
 
@@ -221,7 +225,7 @@ impl LimitedFiles {
         // limit.
         let of_host = std::fs::metadata(path)
             .map(|about| identity_of(&about))
-            .map_err(|e| errno_code_of(&e));
+            .map_err(|e| code_of(&e));
         if is_agreed(walk.code.as_deref(), walk.identity, &of_host) {
             Ok((of_host.err(), walk))
         } else {
@@ -388,7 +392,7 @@ impl<'a> PathWalk<'a> {
             return Err(OUTSIDE.to_string());
         }
         match entry_at(&self.at, name) {
-            Err(e) => self.stop(errno_code_of(&e), name),
+            Err(e) => self.stop(code_of(&e), name),
             Ok(Entry::Link(target)) => self.go_by_link(&target),
             Ok(Entry::Other(kind, path, identity))
                 if self.limits.iter().all(|limit| limit.allows(&path)) =>

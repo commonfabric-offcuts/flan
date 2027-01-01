@@ -2,7 +2,8 @@ import { messageOf } from core:errors
 
 messageOf(#core.problem.IndexNotInt@1 { className: "Symbol" })
 messageOf(#core.problem.IndexNotInt@1 { className: @Symbol, extra: 1 })
-messageOf(#core.problem.ReadFailed@1 { why: "" })
+messageOf(#core.problem.IoFailed@1 { code: @"", operation: @read })
+messageOf(#core.problem.IoFailed@1 { code: @EIO, operation: @nope })
 messageOf(#core.problem.PartWrongClass@1 {
   part: "",
   expected: [@Boolean],

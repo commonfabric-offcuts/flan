@@ -65,11 +65,11 @@ Cannot make a vat of `lone/imports.flan`: lone/imports.flan:1:1-30: Cannot impor
 Cannot make a vat of `lone/exports.flan`: lone/exports.flan:1:1: Cannot export a module in a file with this name: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.
   #core.problem.NotWellFormed@1{column:1,formatName:@flanCode,line:1,message:"Cannot export a module in a file with this name: only the program in a `project.flan` or a `project.fval1`, or a module, can export one.",path:"lone/exports.flan"}
 Cannot make a vat of `no/such`: no/such: Cannot open file: ENOENT.
-  #core.problem.FileOpenFailed@1{why:"ENOENT"}
+  #core.problem.IoFailed@1{code:@ENOENT,operation:@open,path:"no/such"}
 Cannot make a vat of `gen`: gen: Cannot open file: EACCES.
-  #core.problem.FileOpenFailed@1{why:"EACCES"}
+  #core.problem.IoFailed@1{code:@EACCES,operation:@open,path:"gen"}
 Cannot make a vat of `wrong/missing/../../gen`: wrong/missing/../../gen: Cannot open file: EACCES.
-  #core.problem.FileOpenFailed@1{why:"EACCES"}
+  #core.problem.IoFailed@1{code:@EACCES,operation:@open,path:"wrong/missing/../../gen"}
 Cannot make a vat of `wrong/missing`: wrong/missing/inner.flan:1:1-30: Cannot import from `this:gone` (`project:gone`): there is no `wrong/missing/gone.flan` or directory `wrong/missing/gone/`.
   #core.problem.ImportNoModule@1{module:"gone",source:"this:gone",span:{length:30,path:"wrong/missing/inner.flan",start:0},why:"there is no `wrong/missing/gone.flan` or directory `wrong/missing/gone/`."}
 1 ["core:base","../wrong.flan@1094+49"]
@@ -83,13 +83,13 @@ Cannot make a vat of `wrong/missing`: wrong/missing/inner.flan:1:1-30: Cannot im
 
 $ flan surrogates.flan
 Cannot make a vat of `\u{d800}`: \u{d800}: Cannot open file: EILSEQ.
-  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+  true #core.problem.IoFailed@1{code:@EILSEQ,operation:@open,path:"\u{d800}"}
 Cannot make a vat of `\u{d83d,de00}`: \u{d83d,de00}: Cannot open file: EILSEQ.
-  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+  true #core.problem.IoFailed@1{code:@EILSEQ,operation:@open,path:"\u{d83d,de00}"}
 Cannot make a vat of `gen\u{d83d,de00}/project.flan`: gen\u{d83d,de00}/project.flan: Cannot open file: EILSEQ.
-  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+  true #core.problem.IoFailed@1{code:@EILSEQ,operation:@open,path:"gen\u{d83d,de00}/project.flan"}
 Cannot make a vat of `\u{d83d,ffff,de00}`: \u{d83d,ffff,de00}: Cannot open file: EILSEQ.
-  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+  true #core.problem.IoFailed@1{code:@EILSEQ,operation:@open,path:"\u{d83d}￿\u{de00}"}
 --
 
 #

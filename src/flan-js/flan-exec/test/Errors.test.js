@@ -682,11 +682,13 @@ describe('evaluation', () => {
 describe('Vat.problemOf()', () => {
   test('gives a runtime error\'s problem as a pickle', () => {
     const problem = /** @type {*} */ (Vat.problemOf(
-      FlanRuntimeError.cannotOpenFile('ENOENT')));
+      FlanRuntimeError.ioFailed('open', 'ENOENT', { path: 'x' })));
 
     expect(problem).toBeInstanceOf(FabricPickle);
-    expect(problem.tag.string).toBe('core.problem.FileOpenFailed@1');
-    expect(problem.payload.getElseNull('why')?.value).toBe('ENOENT');
+    expect(problem.tag.string).toBe('core.problem.IoFailed@1');
+    expect(problem.payload.getElseNull('code')?.string).toBe('ENOENT');
+    expect(problem.payload.getElseNull('path')?.value).toBe('x');
+    expect(problem.payload.getElseNull('objectName')).toBeNull();
   });
 
   test('gives a syntax error\'s as `NotWellFormed`, of its facts', () => {

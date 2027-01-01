@@ -19,15 +19,32 @@ show(#core.problem.NotWellFormed@1({
 }))
 
 // A file which cannot be opened: after `fvi:` and its path.
-show(#core.problem.FileOpenFailed@1({ why: "ENOENT" }))
+show(#core.problem.IoFailed@1 {
+  code: @ENOENT,
+  operation: @open,
+  path: "in.txt"
+})
 
-// A stream which cannot be read: the message of reading which failed.
-show(#core.problem.StreamReadFailed@1({ objectName: @stdin, why: "EIO" }))
+// An input which cannot be read: after the source's name, which the message does
+// not have too.
+show(#core.problem.IoFailed@1 {
+  code: @EIO,
+  objectName: @stdin,
+  operation: @read
+})
+show(#core.problem.IoFailed@1 { operation: @read, path: "in.txt" })
+
+// Output from before the read which cannot be written: with the output's name.
+show(#core.problem.IoFailed@1 {
+  code: @EBADF,
+  objectName: @stdout,
+  operation: @write
+})
 
 // Anything else: after the source's name.
 show(#core.problem.TextTooLong@1({ max: 10 }))
 
 // A source's name with characters which are not graphic: each run of them
 // in an escape, as a location shows its path.
-show(#core.problem.FileOpenFailed@1({ why: "ENOENT" }), "in\t\e.txt")
+show(#core.problem.IoFailed@1 { code: @ENOENT, operation: @open }, "in\t\e.txt")
 show(#core.problem.TextTooLong@1({ max: 10 }), "in\t\e.txt")

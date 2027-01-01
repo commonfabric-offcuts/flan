@@ -250,3 +250,29 @@ $ flan --eval 'const o = fileSystem.openWrite("out.txt"); => [o.isTerminal, o.co
   @none
 ]
 --
+
+#
+# A failure of the host's is one problem, whatever failed. It states the
+# operation, which is what the host was doing, and not always what was called;
+# the host's error code; and the path of the file, as it was given, or the name of
+# the standard stream.
+#
+
+$ flan problems.flan 1< /dev/null < /dev/null
+--
+stderr:
+#core.problem.IoFailed@1{code:@ENOENT,operation:@open,path:"no/such.txt"}
+  Cannot open file: ENOENT.
+#core.problem.IoFailed@1{code:@ENOENT,operation:@open,path:"no/such.txt"}
+  Cannot open file: ENOENT.
+#core.problem.IoFailed@1{code:@EINVAL,operation:@stat,path:"a\u{0}b"}
+  Cannot get file status: EINVAL.
+#core.problem.IoFailed@1{code:@ENOENT,operation:@stat,path:"no"}
+  Cannot get file status: ENOENT.
+#core.problem.IoFailed@1{code:@EISDIR,operation:@read,path:"./"}
+  Cannot read from `./`: EISDIR.
+#core.problem.IoFailed@1{code:@EBADF,objectName:@stdout,operation:@write}
+  Cannot write to `stdout`: EBADF.
+#core.problem.IoFailed@1{code:@EBADF,objectName:@stdout,operation:@write}
+  Cannot write to `stdout`: EBADF.
+--

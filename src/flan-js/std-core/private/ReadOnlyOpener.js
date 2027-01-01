@@ -47,7 +47,7 @@ export class ReadOnlyOpener {
    * @throws {FlanRuntimeError} Always.
    */
   openOutput(path_unused, append_unused) {
-    throw FlanRuntimeError.cannotOpenFile(ReadOnlyOpener.#READ_ONLY);
+    throw FlanRuntimeError.ioFailed('open', ReadOnlyOpener.#READ_ONLY);
   }
 
   /**

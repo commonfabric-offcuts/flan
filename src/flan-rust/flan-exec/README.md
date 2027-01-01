@@ -43,7 +43,7 @@ same form (by `ast_from_value`, in `flan-parse`).
   identity-bearing runtime objects (among them `Iota`, all 42 built-in `Class`
   and metaclass objects, `Function`, `BuiltinFn`, `Breaker`, `Error`,
   `DataFormat`, `Intrinsics`, `OutputStream`), runtime messages, `StreamWriter`
-  error propagation (`ReaderGone` / `StreamWriteFailed`), iterative drop and
+  error propagation (`ReaderGone` / `IoFailed`), iterative drop and
   `debug`/FVAL1 rendering, and comparison semantics.
 * `runtime_array`: `RuntimeArrayObject`, an array with an object among its
   elements, as a tree of pieces; and `ArrayView`, by which code looks at, and

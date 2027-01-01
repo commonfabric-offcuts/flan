@@ -15,7 +15,7 @@ import { TerminalQuery } from '#x/TerminalQuery';
  *   gives one.
  * @property {(buffer: Uint8Array) => number} read Reads some bytes into the
  *   buffer, giving how many; `0` at the end. A read which fails throws an
- *   `Error` whose message is the host's error code (such as `EIO`), so the
+ *   `Error` whose `code` is the host's error code (such as `EIO`), so the
  *   tools report it in the same words wherever they run.
  * @property {() => void} close Closes the input.
  */
@@ -24,7 +24,7 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * @typedef {object} OpenOutput A file a tool writes, as its `openOutput`
  *   gives one.
  * @property {(text: string) => void} write Writes text. A write which fails
- *   throws an `Error` whose message is the host's error code (such as
+ *   throws an `Error` whose `code` is the host's error code (such as
  *   `ENOSPC`), as a failed read does.
  * @property {(bytes: Uint8Array) => void} writeBytes Writes bytes as they
  *   are, failing as `write` does.
@@ -44,7 +44,7 @@ import { TerminalQuery } from '#x/TerminalQuery';
  *
  * Output goes out synchronously and whole, pausing while a non-blocking pipe
  * is full, and input is read the same way. A read or a write which fails
- * throws an `Error` whose message is the host's error code, such as `EIO`, or
+ * throws an `Error` whose `code` is the host's error code, such as `EIO`, or
  * `EPIPE` for a write to a pipe whose reader has gone away: what a failure
  * means is the tool's to say. The user's typing which the terminal
  * background query reads is for whatever reads the controlling terminal
@@ -170,7 +170,7 @@ export class NodeIo {
         return null;
       }
 
-      throw NodeIo.#reachFailureOf(e, FlanRuntimeError.cannotGetFileStatus);
+      throw NodeIo.#failureOf('stat', e);
     }
   }
 
@@ -188,7 +188,7 @@ export class NodeIo {
     try {
       fd = (path === '-') ? 0 : fs.openSync(path, 'r');
     } catch (e) {
-      throw NodeIo.#openFailureOf(e);
+      throw NodeIo.#failureOf('open', e);
     }
 
     return this.#inputOver(fd);
@@ -209,7 +209,7 @@ export class NodeIo {
     try {
       fd = fs.openSync(path, append ? 'a' : 'w');
     } catch (e) {
-      throw NodeIo.#openFailureOf(e);
+      throw NodeIo.#failureOf('open', e);
     }
 
     return this.#outputOver(fd);
@@ -303,8 +303,7 @@ export class NodeIo {
    * @param {number} fd The descriptor.
    * @param {string} text The text.
    * @throws {Error} Thrown if the write fails, with the host's error code as
-   *   its message (see {@link #failureOf}): `EPIPE` if the reader has gone
-   *   away.
+   *   its `code` (see `HostErrorCode`): `EPIPE` if the reader has gone away.
    */
   write(fd, text) {
     const writeOnce = (bytes, offset, length) =>
@@ -323,7 +322,7 @@ export class NodeIo {
         rest = rest.slice(read);
       }
     } catch (e) {
-      throw NodeIo.#failureOf(e);
+      throw HostErrorCode.named(e);
     }
   }
 
@@ -343,7 +342,7 @@ export class NodeIo {
     try {
       SyncIoUtil.writeAll(bytes, writeOnce, pause);
     } catch (e) {
-      throw NodeIo.#failureOf(e);
+      throw HostErrorCode.named(e);
     }
   }
 
@@ -364,7 +363,7 @@ export class NodeIo {
             ? this.#readTerminal(fd, buffer)
             : this.#readSome(fd, buffer);
         } catch (e) {
-          throw NodeIo.#failureOf(e);
+          throw HostErrorCode.named(e);
         }
       },
       close: () => {
@@ -449,51 +448,21 @@ export class NodeIo {
   static #INVALID_ARG_CODE = 'ERR_INVALID_ARG_VALUE';
 
   /**
-   * Gets the error a failed read or write is reported as: for a host error with
-   * a code (see `HostErrorCode`), an `Error` whose message is that code alone,
-   * rather than Node's wording; anything else, which is not a failure of the
-   * input or the output itself, as it is.
-   *
-   * @param {*} error What the read or write threw.
-   * @returns {*} What to throw instead.
-   */
-  static #failureOf(error) {
-    const code = HostErrorCode.ofElseNull(error);
-
-    return (code === null) ? error : new Error(code);
-  }
-
-  /**
-   * Gives the error to report for a file which could not be opened, as {@link
-   * #reachFailureOf} does.
-   *
-   * @param {*} error The error opening threw.
-   * @returns {*} The error to throw.
-   */
-  static #openFailureOf(error) {
-    return NodeIo.#reachFailureOf(error, FlanRuntimeError.cannotOpenFile);
-  }
-
-  /**
    * Gives the error to report for a path which could not be used: the tools'
    * message with the host's error code (such as `ENOENT`), if it gave one, and
-   * without it otherwise. A failure of the engine is given as it is. A path
-   * with a NUL in it is one which Node gives no host, so its own code for that
-   * becomes the one which a host gives for an argument it cannot use.
+   * without it otherwise. What uses the path names it. A failure of the engine
+   * is given as it is. A path with a NUL in it is one which Node gives no host,
+   * so its own code for that becomes the one which a host gives for an argument
+   * it cannot use.
    *
+   * @param {string} operation What failed: `open` or `stat`.
    * @param {*} error The error which Node threw.
-   * @param {(code: ?string) => FlanRuntimeError} failureOf Function which makes
-   *   the error, given the code, or `null` for none.
    * @returns {*} The error to throw.
    */
-  static #reachFailureOf(error, failureOf) {
-    if (FlanRuntimeError.isEngineError(error)) {
-      return error;
-    }
-
-    return failureOf((error?.code === NodeIo.#INVALID_ARG_CODE)
-      ? 'EINVAL'
-      : HostErrorCode.ofElseNull(error));
+  static #failureOf(operation, error) {
+    return (error?.code === NodeIo.#INVALID_ARG_CODE)
+      ? FlanRuntimeError.ioFailed(operation, 'EINVAL')
+      : FlanRuntimeError.ioFailureOf(operation, HostErrorCode.named(error));
   }
 
   static {

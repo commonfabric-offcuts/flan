@@ -127,7 +127,7 @@ $ fvi --no-read --write-format=compact --load-from=io.flan
 
 #
 # The errors of streams and files, and of reading: a closed stream, a file
-# which cannot be opened (its `why` the host's error code), and the read
+# which cannot be opened (with the host's error code), and the read
 # keyword arguments.
 #
 
@@ -138,7 +138,7 @@ empty.txt: values
 $ flan read.flan < empty.txt
 [#core.problem.ReadSplitUnknown@1{name:@nope},"Unknown read split: `nope`."]
 [#core.problem.OptionExcluded@1{key:@indent,other:"layout: @compact",subject:@keyword},"Cannot use the keyword argument `indent` with `layout: @compact`."]
-[#core.problem.FileOpenFailed@1{why:"ENOENT"},"Cannot open file: ENOENT."]
+[#core.problem.IoFailed@1{code:@ENOENT,operation:@open,path:"no/such/file.txt"},"Cannot open file: ENOENT."]
 [#core.problem.StreamClosed@1{kind:@input,objectName:@stdin},"Cannot read from `stdin`: it is closed."]
 --
 
