@@ -1365,10 +1365,10 @@ Those found in a program a vat is made of are errors of the
 which the making program can catch.
 
 A problem's name for why something failed, and the direction for errors no
-`catch` in a vat can catch (below), follow E's broken references: in E, a
-reference which breaks (when its vat fails, say) carries a *problem* saying
-why (`Ref.optProblem()`), and `whenBroken` reactors elsewhere observe it (see
-the Flan chapter's [references](./README.md#references)).
+`catch` in a vat can catch (below), follow E's [broken
+references](http://www.erights.org/javadoc/org/erights/e/elib/ref/Ref.html): in
+E, a reference which breaks (when its vat fails, say) carries a *problem* saying
+why (`Ref.optProblem()`), and `whenBroken` reactors elsewhere observe it.
 
 **A system problem's payload** is a record of the facts its message is made
 from, each a Flan value by what it is: a name (of a type, a class, a method, a
@@ -1465,8 +1465,9 @@ which kind of options they are, as the message words it: `@print`
 one problem [`IoFailed`](#iofailed), whose field `operation` states what failed.
 
 Its field `code` is the host's error code, a `symbol` (`@EIO`, `@ENOENT`). In
-`flan` and `fvi`, that is the error's usual Unix name, which is the same one on
-every system. An error which they have no name for is
+`flan` and `fvi`, that is the error's usual Unix name, such as those of POSIX's
+[`<errno.h>`](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/errno.h.html),
+which is the same one on every system. An error which they have no name for is
 <code>ERRNO&#95;<i>n</i></code>, with the system's own number for it. There is
 no `code` for an error which has neither.
 

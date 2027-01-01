@@ -927,10 +927,11 @@ of a large result is written before its end has been made. Text which is styled
 or laid out (as it is at a terminal, by default) is made a line at a time, since
 a line is [wrapped](../formats/styled-output.md#wrapping) as a whole: each line
 goes out when it is complete. With `off`, a result's text goes out in one write,
-never split into several, so that a reader of the output sees each result as a
-unit as far as the operating system allows (POSIX makes a pipe write indivisible
-only up to `PIPE_BUF` bytes). It is each result that is made whole, not the run:
-the results before one that cannot be written stay written under either setting.
+never split into several, so that each result is a unit as far as the operating
+system allows. (POSIX keeps a write to a pipe from being mixed with what others
+write there only up to `PIPE_BUF` bytes, and a reader may still get it in
+several pieces.) It is each result that is made whole, not the run: the results
+before one that cannot be written stay written under either setting.
 
 The two settings differ when a result cannot be written: when it nests too deep,
 has a tag the format cannot carry, has no form in JSON, or has text too long for

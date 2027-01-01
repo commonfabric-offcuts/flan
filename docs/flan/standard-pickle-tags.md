@@ -155,8 +155,9 @@ $ fvi --read-format=fvj1 'it.payload[@reason]' <<<'fvj1:{"/Unavailable@1":{"reas
   and
   [4.18](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#418-fabricunavailable):
   `KeyPair@1` and `Unavailable@1` hashed as pickles.
-* The W3C [Web Cryptography API Level 2](https://www.w3.org/TR/webcrypto-2/)
-  (First Public Working Draft, 22 April 2025), section
-  [Algorithm normalization](https://www.w3.org/TR/webcrypto-2/#algorithm-normalization):
+* The W3C [Web Cryptography API Level
+  2](https://www.w3.org/TR/2026/WD-webcrypto-2-20261221/) (Working Draft, 21
+  December 2026), section 18.4, [Algorithm
+  Normalization](https://www.w3.org/TR/2026/WD-webcrypto-2-20261221/#algorithm-normalization):
   the normalized algorithm names that a `KeyPair@1`'s `algorithm`
   conventionally uses, `Ed25519` and `RSA-PSS` among them.

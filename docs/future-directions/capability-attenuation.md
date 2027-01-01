@@ -14,8 +14,10 @@ change that:
 * **Attenuation**: methods which make a narrower capability from a wider one, for
   the others too, such as one of `vats` which limits what its vats can be granted.
 * **Revocation**: a revocable forwarder, which stands for an object until
-  it is revoked, after which a call through it is an error: the caretaker
-  of the object-capability tradition, as in E.
+  it is revoked, after which a call through it is an error. This is Redell's
+  caretaker, which [_Robust
+  Composition_](https://papers.agoric.com/papers/robust-composition/abstract)
+  writes in E (section 9.3).
 
 Decided so far: the two methods of `fileSystem`, whose limits only add up, and
 cross into another vat with it. Beyond those, nothing but the direction. Both

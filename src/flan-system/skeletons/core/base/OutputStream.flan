@@ -126,12 +126,14 @@ Cannot write to `stdout`: EBADF.
 A write which finds that the reader of the standard output or the standard error
 has gone away (the host's `EPIPE`), as one of `flan`'s or `fvi`'s does when its
 output is piped to `head` and `head` has read all it needs, is not an error: the
-run ends at once with exit status `141`, as a Unix tool which `SIGPIPE` ends
-does. Nothing is written about it, to either stream, and no more of the program
-runs: no `catch` catches it, and no `finally` runs. What was written to the
-other stream before then is not lost. A write to the other stream may itself be
-what finds the reader gone, since what was held back is written out first. The
-text of that write is not lost either: with `stdout` gone,
+run ends at once with exit status `141`. That is the status which a shell [such
+as Bash](https://www.gnu.org/software/bash/manual/html_node/Exit-Status.html)
+gives for a tool which `SIGPIPE` ends, `128` and the signal's number. Nothing is
+written about it, to either stream, and no more of the program runs: no `catch`
+catches it, and no `finally` runs. What was written to the other stream before
+then is not lost. A write to the other stream may itself be what finds the
+reader gone, since what was held back is written out first. The text of that
+write is not lost either: with `stdout` gone,
 `stdout.printStr("x\n"); stderr.printStr("y\n")` still writes `y` to stderr. A
 stream which a file system opens has no such exception: if its reader goes away,
 that is a failure like any other.
@@ -163,8 +165,11 @@ then `1`, whatever the program gave. The failures which no call raises are:
 
 Last, the tool closes the standard output, and then the standard error. If it
 can't close the standard output, it reports that in the same way. If it can't
-close the standard error, the exit status is `1`, and there is no message. A
-stream which was never open, and to which nothing was written, is not a failure.
+close the standard error, the exit status is `1`, and there is no message.
+(GNU's tools do the same, by the
+[`close_stdout()`](https://github.com/coreutils/gnulib/blob/master/lib/closeout.c)
+of Gnulib.) A stream which was never open, and to which nothing was written, is
+not a failure.
 
 In an [interactive
 session](../../../../../docs/tools/flan.md#interactive-session), what an entry

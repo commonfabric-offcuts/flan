@@ -275,7 +275,7 @@ function `fn (x) => x ? (return) : 1` produces `void` where `x` is `true`.
 
 A `return`'s value follows it as a `break`'s does (see
 [`while`](./blocks.md#while)), so a `return` followed by a line break returns
-`void`, as in JS. (A value on the next line is then an [unreachable
+`void`. (A value on the next line is then an [unreachable
 statement](./blocks.md#unreachable-statements), which is a syntax error.) A
 `return` refers to the innermost function written around it,
 never to one which only calls the function it is in; with no function around it,
