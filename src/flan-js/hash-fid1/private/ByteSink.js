@@ -36,7 +36,7 @@ import { Utf8 } from '@this/util';
  * walk threw) gives none back, and the pool makes another when it runs out.
  *
  * Based on `labs` `base/content-hash/src/BaseSmallChunkUpdatingHasher.ts`
- * (the Common Fabric `labs` project): the buffer size, the pool and its
+ * (the Common Fabric `labs` project, 0BSD): the buffer size, the pool and its
  * size, and the rule for a piece, which is copied into the buffer if it
  * fits in the space left and otherwise sends what is buffered on and goes to
  * `update()` itself. Where `labs` takes each piece as an array, this writes
@@ -302,8 +302,8 @@ export class ByteSink {
   /**
    * @type {DataView} Scratch space in which {@link #appendFloat64} forms a
    * float's bytes, over {@link ByteSink.#FLOAT_BYTES}. Based on `labs`
-   * `base/data-model/src/value-hash/float64BytesOf.ts`, which forms them in
-   * one reused buffer the same way.
+   * `base/data-model/src/value-hash/float64BytesOf.ts` (0BSD), which forms
+   * them in one reused buffer the same way.
    */
   static #FLOAT_VIEW = new DataView(new ArrayBuffer(8));
 

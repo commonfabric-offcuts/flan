@@ -24,8 +24,8 @@ import { ByteSink } from '#p/ByteSink';
  * value, and any other `quant` in the form of a unit-and-number value. A
  * `char`, which the format has no form for, is fed under a tag byte of this
  * project's own. Feeding one hash context as the walk goes is based on `labs`
- * `base/data-model/src/value-hash/ValueHasher.ts`. An instance is the state of
- * one walk.
+ * `base/data-model/src/value-hash/ValueHasher.ts` (0BSD). An instance is the
+ * state of one walk.
  *
  * The `fid1` stream encodes data, and so an identity-bearing object (an
  * `iota` or an `object`), anywhere in the value, is a runtime error. So is a

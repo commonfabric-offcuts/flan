@@ -128,7 +128,7 @@ export class HashCompareCase {
   /**
    * Makes the cases of `labs`' hashing bench's values. Based on `labs`
    * `base/data-model/bench/hashing.bench.ts` (the Common Fabric `labs`
-   * project), whose values these reproduce.
+   * project, 0BSD), whose values these reproduce.
    *
    * @returns {Array<HashCompareCase>} The cases.
    */

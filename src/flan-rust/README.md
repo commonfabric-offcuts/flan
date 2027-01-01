@@ -67,6 +67,14 @@ Unit tests live beside the code in `#[cfg(test)]` modules. See
 
 ## References
 
+Each crate which has a `README.md` lists its own references there. These are of
+the other crates, or of several:
+
+* [`num-bigint`](https://crates.io/crates/num-bigint) (MIT OR Apache-2.0): the
+  `int`s, of any size, in each crate which handles them.
+* [`libc`](https://crates.io/crates/libc) (MIT OR Apache-2.0): the POSIX calls
+  by which, on a Unix host, `flan-host` and `flan-cmd` handle the terminal,
+  signals, and files, and the error codes which `flan-exec` names.
 * The WebAssembly Component Model and its
   [WIT](https://component-model.bytecodealliance.org/design/wit.html)
   interface language (the Bytecode Alliance's Component Model documentation):

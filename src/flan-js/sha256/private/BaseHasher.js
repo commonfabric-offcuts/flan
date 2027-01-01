@@ -7,7 +7,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
  * number of pieces, and then yields the digest once, through
  * {@link #digest}. Its shape (a done flag guarding `update()` and `digest()`
  * over two raw hooks) is based on `labs`
- * `base/content-hash/src/BaseIncrementalHasher.ts`.
+ * `base/content-hash/src/BaseIncrementalHasher.ts` (0BSD).
  */
 export class BaseHasher {
   /** @type {boolean} Whether the digest has been taken. */

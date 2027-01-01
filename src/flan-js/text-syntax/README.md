@@ -39,3 +39,9 @@ The error classes (`@this/error`) show what their messages quote with
 and the errors catalog (`ProblemCatalog`) writes a method's or a getter's
 name with `nameTextOf()` or `loneNameTextOf()`: a problem's payload holds the bare name, and its
 message the name as a message shows it.
+
+## References
+
+* Unicode [UAX #44](https://www.unicode.org/reports/tr44/), Unicode Character
+  Database: `General_Category`, by which `MessageText` tells which characters are
+  graphic (through `@this/unicode`).
