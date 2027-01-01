@@ -8,7 +8,9 @@ expression may [produce none](./evaluation.md#producing-void). `a` is evaluated
 first. If it
 produces a value, that value is the result, and `b` is not evaluated.
 Otherwise the result is what `b` produces, which may itself be `void`. The
-expression after the `??` is the **alternative**.
+expression after the `??` is the **alternative**. The spelling is JavaScript's,
+whose `??` is about `null` and `undefined` (see the
+[references](./README.md#references)).
 
 * Only an expression which produces `void` yields to its alternative.
   `null` and `undefined` are values, as `false`, `0`, and an empty string
@@ -142,7 +144,8 @@ call each is):
   any two values.
 * The **intra-type** operators, `==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the
   quaternary compare), compare two values of one type. Two of different types
-  are an error.
+  are an error. `<=>` is spelled as Perl's is (see the
+  [references](./README.md#references)).
 
 So `1 :==: 1.0` is `false`, and `1 == 1.0` is a runtime error. The page on
 [comparing values](./comparing.md) specifies the result of each operator. The

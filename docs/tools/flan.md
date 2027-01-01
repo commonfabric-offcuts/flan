@@ -964,9 +964,9 @@ which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages, with
   [Standards for Command Line
   Interfaces](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html):
   `--help` and `--version`.
-* ECMA-262 (ECMAScript), section 22.1.3.32,
-  [`String.prototype.trim()`](https://tc39.es/ecma262/#sec-string.prototype.trim),
-  with section 12.2, [White Space](https://tc39.es/ecma262/#sec-white-space),
-  and section 12.3, [Line
-  Terminators](https://tc39.es/ecma262/#sec-line-terminators): the characters
-  which the interactive session trims off an entry.
+* ECMA-262, 17th edition (ECMAScript 2026), section 22.1.3.32,
+  [`String.prototype.trim()`](https://tc39.es/ecma262/2026/#sec-string.prototype.trim),
+  with section 12.2, [White
+  Space](https://tc39.es/ecma262/2026/#sec-white-space), and section 12.3, [Line
+  Terminators](https://tc39.es/ecma262/2026/#sec-line-terminators): the
+  characters which the interactive session trims off an entry.

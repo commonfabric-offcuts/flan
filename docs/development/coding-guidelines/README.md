@@ -40,11 +40,11 @@ settled that way, the `lactoserv` form stands.
   evolving the agreement on a
   [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) payload
   over time.
-* **Timeouts, sleeps, retries, and polling.** `labs` forbids them, for reasons
-  specific to its own setting. They are used here where the task calls for
-  them: the deadline and the pauses with which `TerminalQuery` waits for the
-  terminal's reply, and the pauses before `SyncIoUtil` retries a read or write
-  for which a non-blocking descriptor reported `EAGAIN`.
+* **Timeouts, sleeps, retries, and polling.** `labs` has its code avoid all of
+  them, other than certain waits in its tests. They are used here where the task
+  calls for them: the deadline and the pauses with which `TerminalQuery` waits
+  for the terminal's reply, and the pauses before `SyncIoUtil` retries a read or
+  write for which a non-blocking descriptor reported `EAGAIN`.
 * **Import maps and source layout.** A package here keeps the classes it
   exports in `export/` and its private classes in `private/`, one class per
   file, and a file imports a sibling through the package's import maps, as

@@ -124,8 +124,9 @@ one
   a file.
 * **A failure** is an error located at the call, with the code which the host
   gives for why, such as `EACCES` for a file which the process may not use. The
-  code for a path with an unpaired surrogate is always `EILSEQ`, for any other
-  with a NUL in it, `EINVAL`, and for an empty path, `ENOENT`, as POSIX has it.
+  code for a path with an unpaired surrogate is always `EILSEQ`, and for any
+  other with a NUL in it, `EINVAL`. For an empty path, it is `ENOENT`, as [POSIX
+  has it](https://pubs.opengroup.org/onlinepubs/9799919799/functions/stat.html).
   (So [`.stat()`](#stat) of an empty path gives `void`.) The error is
   [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), with the path as
   the method was given it. Its `operation` is `@open` for a file which cannot be

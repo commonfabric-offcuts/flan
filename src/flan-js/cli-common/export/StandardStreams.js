@@ -523,8 +523,8 @@ export class StandardStreams {
 
   /**
    * @type {number} The exit status of a run which a write ended by finding
-   * the reader of stdout or stderr gone: `141`, as a Unix tool killed by
-   * `SIGPIPE` exits (`128` and the signal's number, `13`).
+   * the reader of stdout or stderr gone: `141`, which a shell such as Bash
+   * gives for a tool killed by `SIGPIPE` (`128` and the signal's number, `13`).
    */
   static READER_GONE_STATUS = 141;
 
