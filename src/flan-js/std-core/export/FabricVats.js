@@ -154,7 +154,7 @@ export class FabricVats extends FabricObject {
     const fileSystem = FabricVats.#fileSystemFor(program, keywords);
     const handle     = (fileSystem === null)
       ? this.#maker.make(program, iotas, false, grant)
-      : this.#maker.makeOfPath(/** @type {FabricString} */ (program).value,
+      : this.#maker.makeOfPath(/** @type {FabricString} */ (program).text,
         fileSystem, iotas, grant);
 
     this.#made.push(handle);

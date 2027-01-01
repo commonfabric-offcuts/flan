@@ -253,7 +253,7 @@ export class VatMaker {
       : new FabricError(iotas.makeIota(), problem, null, stack);
 
     return new FabricError(iotas.makeIota(),
-      ErrorValues.problemValueOf('VatNotMade', { path, why: why.value }),
+      ErrorValues.problemValueOf('VatNotMade', { path, why: why.text }),
       cause, stack).carrier;
   }
 

@@ -78,6 +78,21 @@ Cannot make a vat of `wrong/missing`: wrong/missing/inner.flan:1:1-30: Cannot im
 --
 
 #
+# No file has a name with an unpaired surrogate, or with a split surrogate pair.
+#
+
+$ flan surrogates.flan
+Cannot make a vat of `\u{d800}`: \u{d800}: Cannot open file: EILSEQ.
+  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+Cannot make a vat of `\u{d83d,de00}`: \u{d83d,de00}: Cannot open file: EILSEQ.
+  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+Cannot make a vat of `gen\u{d83d,de00}/project.flan`: gen\u{d83d,de00}/project.flan: Cannot open file: EILSEQ.
+  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+Cannot make a vat of `\u{d83d,ffff,de00}`: \u{d83d,ffff,de00}: Cannot open file: EILSEQ.
+  true #core.problem.FileOpenFailed@1{why:"EILSEQ"}
+--
+
+#
 # A path and a file system go together.
 #
 

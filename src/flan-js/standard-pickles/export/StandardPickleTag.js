@@ -4,6 +4,7 @@ import { StandardPickleField } from '#x/StandardPickleField';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
+/** @typedef {import('@this/data-model').FabricString} FabricString */
 /**
  * @typedef {(tag: string, values: ReadonlyArray<?BaseFabricValue>) =>
  *   ?StandardPayloadProblem} RuleCheck A check of the rules on a record
@@ -125,7 +126,7 @@ export class StandardPickleTag {
       }
 
       if (field.nonEmpty && (emptyKey === null)
-          && (/** @type {*} */ (value).value === '')) {
+          && (/** @type {FabricString} */ (value).text === '')) {
         emptyKey = key;
       }
     }
