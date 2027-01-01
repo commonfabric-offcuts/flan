@@ -30,6 +30,16 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
 /**
+ * @typedef {{ ending: *, hasFirst: boolean, isFirst: boolean,
+ *   thrown: ?FlanRuntimeError }} FailedDelivery
+ * What went wrong in the delivery of a message: the carrier of the `Error`
+ * which the method threw, or `null` if the vat of the supervisor ended; whether
+ * that is the very `Error` which the method was given; whether it has that, as
+ * itself or among its causes; and what ends the run of the program which a host
+ * evaluates, or `null` if nothing does.
+ */
+
+/**
  * One vat, as the code for crossing between vats holds it: its maker of `iota`s
  * (which identifies it), the vat itself and its host side where there are such,
  * what of other vats it holds in their place (its forwarders, the objects made
@@ -60,11 +70,12 @@ export class VatSide {
   isHost = false;
 
   /**
-   * @type {Array<FlanError>} Failures to close files which no call raised, in
-   * order, which vats beneath this one passed on (see `VatHandle.passOn()`).
-   * Only a vat which a host made itself has any, for the host to take.
+   * @type {Array<FlanError>} Errors which no call raised and no supervisor
+   * handled, in order, of vats beneath this one (see
+   * `VatMessages.sendError()`). Only a vat which a host made itself has any,
+   * for the host to take.
    */
-  closeFailures = [];
+  unhandledErrors = [];
 
   /**
    * @type {boolean} Whether the vat is blocked: a call which it made into
@@ -305,6 +316,12 @@ export class VatSides {
    */
   static #SIDES = new WeakMap();
 
+  /** @type {MethodCaller} The method which a supervisor has to have. */
+  static #UNHANDLED_ERROR = new MethodCaller('unhandledError');
+
+  /** @type {MethodCaller} The method which a supervisor may have. */
+  static #VAT_ENDED = new MethodCaller('vatEnded');
+
   /**
    * @type {WeakMap<FabricIota, { origin: FabricIota, side: VatSide }>} Each
    * stand-in `iota`'s original, and the vat that is of.
@@ -455,29 +472,55 @@ export class VatSides {
   }
 
   /**
+   * Checks that an object can be a supervisor: that it has the method
+   * `unhandledError()`. For a forwarder, that's the object which it stands for,
+   * which we look at without a call. One of a vat which has ended passes.
+   *
+   * @param {FabricObject} supervisor The object.
+   * @throws {FlanRuntimeError} Thrown if it lacks the method, as by a call of
+   *   that.
+   */
+  static checkSupervisor(supervisor) {
+    const object = (supervisor instanceof FabricForwarder)
+      ? /** @type {VatSide} */ (supervisor.originSide)
+        .originElseNull(supervisor)
+      : supervisor;
+
+    if (object !== null) {
+      VatSides.#UNHANDLED_ERROR.checkHasMethod(object);
+    }
+  }
+
+  /**
    * Delivers a message: calls the method of the supervisor which it's for, in
-   * that object's vat, the arguments crossing into it. If the supervisor has no
-   * such method, this does nothing. Nobody waits for what comes of the call, so
-   * an error which it raises goes no further, though one which ends the
-   * supervisor's vat ends that.
+   * that object's vat, the arguments crossing into it. Nobody waits for what
+   * comes of the call. One which ends the supervisor's vat ends that.
    *
    * @param {VatMessage} message The message, whose vats have not ended.
    * @param {?VatSide} caller The vat which control has returned to, whose code
    *   goes on once this is done, and so which takes no call meanwhile; or
    *   `null` for none.
-   * @throws {*} What the method threw, if it ends the run of the supervisor's
-   *   vat and a host evaluates that vat's program itself.
+   * @returns {?FailedDelivery} What went wrong, or `null` if nothing did.
    */
   static deliver(message, caller) {
-    const { name, args, supervisor, from, to } = message;
-    const object = (from === to)
+    const { from, reason, supervision, to, unhandled } = message;
+    const { supervisor, vat } = supervision;
+    const isOwn  = (from === to);
+    const object = isOwn
       ? supervisor
       : /** @type {BaseFabricValue} */ (to.originElseNull(supervisor));
-    const method = new MethodCaller(name);
+    const method = (unhandled === null)
+      ? VatSides.#VAT_ENDED
+      : VatSides.#UNHANDLED_ERROR;
 
     if (!method.isMethodOf(object)) {
-      return;
+      // It need not have `vatEnded()`. It was made sure to have the other.
+      return null;
     }
+
+    const args = (unhandled === null)
+      ? [vat, /** @type {FabricPickle} */ (reason)]
+      : [unhandled.valueIn(from, isOwn), vat];
 
     // The call starts at the top of its vat's program, as one which another vat
     // makes does (see {@link #call}).
@@ -497,18 +540,19 @@ export class VatSides {
     state.unsettled     = null;
     caller?.block();
 
+    /** @type {Array<BaseFabricValue>} */
+    let inArgs = [];
+
     try {
-      method.invoke(object, VatSides.crossArgs(args, null, from, to)[0]);
+      inArgs = VatSides.crossArgs(args, null, from, to)[0];
+      method.invoke(object, inArgs);
+      return null;
     } catch (e) {
       state.unsettled = { thrown: e, side: to, outer: state.unsettled };
       VatSides.settle();
 
-      // The program of a vat which has no handle is run by a host, which ends
-      // the vat.
-      if ((to.handle === null) && (ErrorValues.endsVat(e)
-          || ((to.vat?.exitStatusOf(e) ?? null) !== null))) {
-        throw e;
-      }
+      return VatSides.#failedDeliveryOf(
+        e, to, (unhandled === null) ? null : inArgs[0]);
     } finally {
       caller?.unblock();
       state.top           = top;
@@ -770,6 +814,41 @@ export class VatSides {
     originSide.setOrigin(forwarder, origin);
 
     return /** @type {FabricForwarder} */ (to.setLocal(origin, forwarder));
+  }
+
+  /**
+   * Gets what went wrong in the delivery of a message.
+   *
+   * @param {*} thrown What the method threw, which has been settled.
+   * @param {VatSide} to The supervisor's vat.
+   * @param {?BaseFabricValue} first The `Error` which the method was given, or
+   *   `null` if the message was not of one.
+   * @returns {FailedDelivery} It.
+   */
+  static #failedDeliveryOf(thrown, to, first) {
+    // The program of a vat which has no handle is run by a host, which ends the
+    // vat.
+    const endsRun = (to.handle === null) && (ErrorValues.endsVat(thrown)
+      || ((to.vat?.exitStatusOf(thrown) ?? null) !== null));
+
+    if (to.ended || endsRun) {
+      return {
+        ending: endsRun ? thrown : null, hasFirst: false, isFirst: false,
+        thrown: null
+      };
+    }
+
+    const carrier  = ErrorValues.carrierOf(thrown, to.iotaFactory);
+    let   hasFirst = false;
+
+    for (let error = carrier.value; error !== null; error = error.cause) {
+      hasFirst ||= (error === first);
+    }
+
+    return {
+      ending: null, hasFirst, isFirst: (carrier.value === first),
+      thrown: carrier
+    };
   }
 
   /**

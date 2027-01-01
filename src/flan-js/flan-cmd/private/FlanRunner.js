@@ -709,13 +709,17 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
     } finally {
       vat.finish();
 
-      streams.noteCloseFailures([
-        ...vat.takeCloseFailures(),
+      const unhandled = [
+        ...vat.takeUnhandledErrors(),
         ...((fileSystem instanceof FabricFileSystem)
           ? fileSystem.closeAll()
           : []),
         ...((vats instanceof FabricVats) ? vats.endAll() : [])
-      ]);
+      ];
+
+      streams.noteUnhandled(unhandled.map((e) => (vat.hasStackOf(e)
+        ? FlanRunner.#messageOf(e, locator, sourcePath, moduleLocators)
+        : FlanRunner.#messageOf(e, null, null, new Map()))));
     }
 
     return 0;

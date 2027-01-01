@@ -365,7 +365,7 @@ describe('endingStatusOf()', () => {
 
 describe('end()', () => {
   const failureOf = (/** @type {string} */ path) =>
-    FlanRuntimeError.ioFailed('close', 'EIO', { path });
+    FlanRuntimeError.ioFailed('close', 'EIO', { path }).message;
 
   test('closes stdout, and then stderr, and gives the status', () => {
     const events  = [];
@@ -388,8 +388,8 @@ describe('end()', () => {
 
     buffer.write('a');
     streams.endLineBy(() => buffer.write('\n'));
-    streams.noteCloseFailures([failureOf('x'), failureOf('y')]);
-    streams.noteCloseFailures([failureOf('z')]);
+    streams.noteUnhandled([failureOf('x'), failureOf('y')]);
+    streams.noteUnhandled([failureOf('z')]);
     expect(streams.end(3)).toBe(1);
     expect(events.join('|').replaceAll('\n', '~')).toBe(
       '1: a|1: ~|2: Cannot close `x`: EIO.~|1: ~|2: Cannot close `y`: EIO.~'
@@ -430,7 +430,7 @@ describe('end()', () => {
     closed.closeStderr();
 
     for (const streams of [closed, broken]) {
-      streams.noteCloseFailures([failureOf('x')]);
+      streams.noteUnhandled([failureOf('x')]);
       expect(streams.end(0)).toBe(1);
     }
 
@@ -470,8 +470,8 @@ describe('run()', () => {
       buffer.write('a\n');
       return 3;
     }, () => {
-      streams.noteCloseFailures([
-        FlanRuntimeError.ioFailed('close', 'EIO', { path: 'x' })
+      streams.noteUnhandled([
+        FlanRuntimeError.ioFailed('close', 'EIO', { path: 'x' }).message
       ]);
       buffer.flush();
     })).toBe(1);

@@ -224,8 +224,8 @@ export class FlanRepl {
 
     // If the session has ended, what is left is reported as it does.
     if (this.#vat !== null) {
-      for (const failure of vat.takeCloseFailures()) {
-        this.#writeError(/** @type {*} */ (failure).catalogMessage);
+      for (const error of vat.takeUnhandledErrors()) {
+        this.#writeError(this.#formatError(error));
       }
     }
 
@@ -298,13 +298,15 @@ export class FlanRepl {
     this.#session = null;
     vat.finish();
 
-    this.#streams.noteCloseFailures([
-      ...vat.takeCloseFailures(),
+    const unhandled = [
+      ...vat.takeUnhandledErrors(),
       ...((fileSystem instanceof FabricFileSystem)
         ? fileSystem.closeAll()
         : []),
       ...((vats instanceof FabricVats) ? vats.endAll() : [])
-    ]);
+    ];
+
+    this.#streams.noteUnhandled(unhandled.map((e) => this.#formatError(e)));
   }
 
   /**
