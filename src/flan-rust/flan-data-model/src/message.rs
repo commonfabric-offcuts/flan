@@ -42,7 +42,7 @@ impl FabricMessage {
     ///
     /// Every message with no keyword arguments shares a single empty
     /// [`FabricRecord`] instance, matching `FabricMessage.#NO_KEYWORDS` in the
-    /// reference implementation.
+    /// JS implementation.
     pub fn new(
         name: FlanStringAtom,
         args: FabricArray,

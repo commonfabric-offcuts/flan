@@ -1,5 +1,5 @@
 //! Pure iterative JSON and JSONC tokenizer, reader, plain decoder, and writer
-//! (WTF-8 preserving), ported from the JS reference's `BaseJsonTokenizer`,
+//! (WTF-8 preserving), ported from the JS implementation's `BaseJsonTokenizer`,
 //! `JsonStringTokenizer`, `JsoncTokenizer`, `JsonReader`, `BaseJsonParser`,
 //! and `JsonWriter`.
 

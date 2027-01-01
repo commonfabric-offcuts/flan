@@ -285,8 +285,8 @@ The conformance suite checks the hash of every type (each type's area), of each
 standard pickle tag (in the `pickle` type's area), of each standard quant unit
 and of other `quant`s (in the `quant` type's area), of messages (in the
 `message` type's area), and of every entry of the format's own fixture
-(`conformance/labs/hashFixture/`), and the reference implementation's unit tests
-check the byte streams of the format's [section
+(`conformance/labs/hashFixture/`), and the JavaScript implementation's unit
+tests check the byte streams of the format's [section
 7](../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#7-illustrative-examples)
 examples.
 

@@ -1,12 +1,15 @@
 Implementation Notes
 ====================
 
-Implementation notes for this project.
+Implementation notes for this project, which has two implementations: the
+JavaScript one, in `src/flan-js/` ("the JS"), and the Rust one, in
+`src/flan-rust/` ("the Rust"). Where a section, or a part of one, is about just
+one of them, it names it.
 
 ## Value model
 
-A reference implementation models every one of the data model's types as
-its own class, inheriting from a common base; it does not "pun" types onto the host
+The JavaScript implementation models every one of the data model's types as its
+own class, inheriting from a common base; it does not "pun" types onto the host
 language's native types even where they line up (JS `bigint` for integers, and
 so on). Each method from the manual is a member of the value class: the
 type's table of methods is its class's members, one per method, whatever form
@@ -323,7 +326,9 @@ internal objects, one for each node, each of a class which carries the behavior
 of its node's type, and evaluates those; the translation is the one place in
 evaluation that tells nodes apart. The internal objects are particular to an
 implementation, and differ between this project's implementations as they may
-between any others; the AST is what they share.
+between any others; the AST is what they share. The rest of this section is
+about those of the JavaScript implementation, and [the Rust
+evaluator](#the-rust-evaluator) is about what the Rust has.
 
 The forms which are not calls of a value's own methods (the comparison,
 arithmetic, bitwise, and coercion operators, and the pickle, array, and record
@@ -378,6 +383,7 @@ not override); a host that has the source turns the span into a line and column.
 
 ### Lexical addressing and flat closures
 
+This section, and the ones within it, are about the JavaScript implementation.
 Flan's scoping is strictly lexical, with no dynamic scope or runtime `eval`, so
 `Translator` resolves every variable reference and assignment once, at
 translation time, to an integer slot rather than looking names up in a map at
@@ -734,22 +740,22 @@ The array may be one which is used for more than one call, as it is where every
 argument is a literal, so no code may change it.
 
 What is on the engine's stack during a call bounds how deep a program can
-recurse (see [recursion on this engine](../limits.md#recursion-on-this-engine)).
-So `invoke()`, and the method `op ()` of a function, do their work without a
-helper which would be in progress during the call. The opposite holds for work
-which is done before the call, such as binding the arguments to variables, or
-which is done only in rare cases. That's best done in a helper, since the
-variables of a JS function take room in its stack frame for as long as it runs.
-That has a cost for a function which nearly always throws. V8 finds which
-functions to optimize by their loops and their returns, and without the
-binding's loops, such a function's body has neither. So an error which goes
-through many calls takes a little longer. Written out in the body, though, the
-binding makes a recursion go 3% to 12% less deep.
+recurse (see [recursion on V8](../limits.md#recursion-on-v8)). So `invoke()`,
+and the method `op ()` of a function, do their work without a helper which would
+be in progress during the call. The opposite holds for work which is done before
+the call, such as binding the arguments to variables, or which is done only in
+rare cases. That's best done in a helper, since the variables of a JS function
+take room in its stack frame for as long as it runs. That has a cost for a
+function which nearly always throws. V8 finds which functions to optimize by
+their loops and their returns, and without the binding's loops, such a
+function's body has neither. So an error which goes through many calls takes a
+little longer. Written out in the body, though, the binding makes a recursion go
+3% to 12% less deep.
 
 ### The options of evaluation
 
-What a program means depends on two things besides its AST. The code which
-prepares the program for evaluation gives both, as the **options of
+What a program means depends on two things besides its AST. In the JS, the code
+which prepares the program for evaluation gives both, as the **options of
 evaluation**, in one **import resolution** (an `ImportSources`). A `Vat` holds
 its own, and preparing goes through it (`Vat#prepareExpression()` and the like),
 which is how `fvi`, `flan`, and the implementation's own system Flan
@@ -793,8 +799,8 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
 
 ### What a host hands a vat
 
-A `Vat` is handed one thing, its host's import resolution, which depends on no
-vat: the `core:` sources, the intrinsics, the host's facilities
+In the JS, a `Vat` is handed one thing, its host's import resolution, which
+depends on no vat: the `core:` sources, the intrinsics, the host's facilities
 (`ImportSources#facilities`, made by `StandardImports.of()` from print sinks, a
 byte source, a file opener, a terminal facility, a vat maker, and whether
 `debugger` is granted, which `fvi` and `flan` both use), and any data (`args`,
@@ -1324,18 +1330,18 @@ are to interrupt, and which blocks them while the terminal's settings change:
 
 ## User-defined classes and their metaclasses
 
-A class a program defines is a `FabricUserClass`, and so is its metaclass:
-the metaclass's instance variables are the class's static variables, its
-methods the static methods, and what makes its part of an object is what
-makes the class's static part. The class is the metaclass's one object, made
-by the code which makes any object of a class a program defines
-(`ClassExec`'s parts and flattened methods, `FabricUserObject`'s method
-tables and readiness). A JS object cannot be both a `FabricClass` and a
-`FabricUserObject`, so the class holds that object's state as a
-`FabricUserObject` of the metaclass, which it alone sees and which no
-program can reach: `this` in static code is the class, and the class finds
-its static methods, `super.<name>`'s, and its private static state there.
-The metaclasses of the built-in classes stay plain `FabricClass`es.
+In the JS, a class a program defines is a `FabricUserClass`, and so is its
+metaclass: the metaclass's instance variables are the class's static variables,
+its methods the static methods, and what makes its part of an object is what
+makes the class's static part. The class is the metaclass's one object, made by
+the code which makes any object of a class a program defines (`ClassExec`'s
+parts and flattened methods, `FabricUserObject`'s method tables and readiness).
+A JS object cannot be both a `FabricClass` and a `FabricUserObject`, so the
+class holds that object's state as a `FabricUserObject` of the metaclass, which
+it alone sees and which no program can reach: `this` in static code is the
+class, and the class finds its static methods, `super.<name>`'s, and its private
+static state there. The metaclasses of the built-in classes stay plain
+`FabricClass`es.
 
 ## Sequence numbers
 
@@ -1555,23 +1561,21 @@ every implementation's evaluation of the same source. A `core:` module's cases
 
 ## Hashing
 
-Every value hashes (`.hash()`), but the base class cannot import
-the hasher any more than it can import `FabricString`: the hasher walks every
-concrete type. So `BaseFabricValue` keeps a registry of hash algorithm
-classes by name, and `hash()` looks the implementation up there.
-Registration is explicit, as the
-[JavaScript guidelines](./coding-guidelines/javascript.md#packages) require:
-`Flan.init()`, in the umbrella package, registers Flan's `Fid1`
-(from `@this/hash-fid1`), `FlanHash` (from `@this/hash-flan`), and `HashSha256`
-(from `@this/hash-sha256`), and is
-also where a program hooks up an algorithm of its own, by listing it in the
-`hashAlgorithms` option. `HASH_ALGORITHMS`
-on the base reports what is registered. There is no default algorithm:
-`.hash()` always names one. `Fid1` digests the byte stream with one
-SHA-256 context, as the format calls for, feeding the bytes to the hasher as
-its walk of the value goes (through `ByteSink`, which batches small pieces);
-only `Fid1.streamOf()` builds the stream whole, so that tests can compare
-bytes, not just digests.
+Every value hashes (`.hash()`), but in the JS, the base class cannot import the
+hasher any more than it can import `FabricString`: the hasher walks every
+concrete type. So `BaseFabricValue` keeps a registry of hash algorithm classes
+by name, and `hash()` looks the implementation up there. Registration is
+explicit, as the [JavaScript
+guidelines](./coding-guidelines/javascript.md#packages) require: `Flan.init()`,
+in the umbrella package, registers Flan's `Fid1` (from `@this/hash-fid1`),
+`FlanHash` (from `@this/hash-flan`), and `HashSha256` (from
+`@this/hash-sha256`), and is also where a program hooks up an algorithm of its
+own, by listing it in the `hashAlgorithms` option. `HASH_ALGORITHMS` on the base
+reports what is registered. There is no default algorithm: `.hash()` always
+names one. `Fid1` digests the byte stream with one SHA-256 context, as the
+format calls for, feeding the bytes to the hasher as its walk of the value goes
+(through `ByteSink`, which batches small pieces); only `Fid1.streamOf()` builds
+the stream whole, so that tests can compare bytes, not just digests.
 
 The digest itself is `@this/sha256`'s, which loads only the implementation it
 chooses and has no top-level `await` anywhere (see "Runtime neutrality" in
@@ -1804,7 +1808,7 @@ written before it.
 A name that a desugaring makes up to sit beside the program's own names (a
 renamed argument, a synthesized argument, a temporary) is chosen so that it is
 not one the text uses. It is not enough for it not to be an identifier, since
-<code>#ident("<i>text</i>")</code> can denote any name. The parser collects the
+<code>#ident("<i>text</i>")</code> can denote any name. Each parser collects the
 names the relevant text uses (references, declarations, and arguments,
 nested functions included) and takes a base name plus the first suffix not
 among them, as the renaming of a constructor's arguments does (`arg x`,
@@ -1842,6 +1846,8 @@ intrinsics govern every coercion its program's syntax implies, and a
 method means the same however it is reached.
 
 ## Parsers
+
+This section is about the JavaScript implementation.
 
 Parsers are hand-written recursive descent over tokens, with no parser
 generator (so no codegen step in the build and no runtime dependency). Input
@@ -1993,6 +1999,8 @@ Lexical points worth knowing when writing another implementation:
 
 ## Writers
 
+This section is about the JavaScript implementation.
+
 Every writer (FVAL1 in both forms, FVJ1, JSON, and `debug`) has three entry
 points over one layout: `stringify()`, which returns plain text; `spans()`,
 which returns the same text as a sequence of `Span`s (a `SpanKind` plus text)
@@ -2117,6 +2125,8 @@ A few measurements (with `scripts/dev-bench`) settled the details:
 
 ## Readers
 
+This section is about the JavaScript implementation.
+
 Every reader (FVAL1, FVJ1, JSON, and JSONC) reads well-formed text the same
 way, with the same code, whatever error detail a caller requests; the
 `errors` read option (`located`, the default, or `minimal`) changes only
@@ -2216,10 +2226,10 @@ JSON nodes before decoding it.
 
 ## Tag validation
 
-The bounded regexes of `TagSyntax` (in `@this/util`) are the definition of the
-tag syntaxes, and the record key check runs on every key read and written, so
-two fast paths sit in front of them. Each may only give the result the regexes
-would, and leaves to them anything it cannot decide.
+In the JS, the bounded regexes of `TagSyntax` (in `@this/util`) are the
+definition of the tag syntaxes, and the record key check runs on every key read
+and written, so two fast paths sit in front of them. Each may only give the
+result the regexes would, and leaves to them anything it cannot decide.
 
 * **The tokenizer flags identifiers.** `ValueTokenizer` scans a word's
   first run without `_`, so it determines, at no extra cost, whether the word
@@ -2254,8 +2264,8 @@ the engine's version.
 
 ## Interactive session
 
-`FlanRepl` (in `@this/flan-cmd`) recognizes a session command when the whole
-entry, with surrounding whitespace trimmed, is a single line matching
+The JS's `FlanRepl` (in `@this/flan-cmd`) recognizes a session command when the
+whole entry, with surrounding whitespace trimmed, is a single line matching
 `/^\/([A-Za-z][A-Za-z0-9-]*)$/` (`/` followed by a name of ASCII letters,
 digits, and `-`, starting with a letter). Anything else is passed to Flan.
 

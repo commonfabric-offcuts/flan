@@ -1,6 +1,6 @@
 //! Runtime values combining pure data ([`Value`]) and identity-bearing objects
 //! (`Iota`, `Class`/metaclass, `Intrinsics`, `OutputStream`), based on the JS
-//! reference's `FabricClass`, `FabricObject`, `FabricIota`, and `Fval1Writer`.
+//! implementation's `FabricClass`, `FabricObject`, `FabricIota`, and `Fval1Writer`.
 
 use std::borrow::Cow;
 use std::cmp::Ordering;

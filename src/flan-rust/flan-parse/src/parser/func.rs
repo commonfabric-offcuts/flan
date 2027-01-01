@@ -752,7 +752,7 @@ pub(super) fn return_block_of(body: Expr) -> Expr {
 }
 
 /// Returns whether `root` plainly throws without completing normally, matching
-/// the JS reference's `LanguageParser.#alwaysExits` (iterative, zero recursion).
+/// the JS implementation's `LanguageParser.#alwaysExits` (iterative, zero recursion).
 fn always_exits(root: &Expr) -> bool {
     enum Frame<'a> {
         /// Remaining children (in reverse order) for an unnamed block; short-circuits on `true`.

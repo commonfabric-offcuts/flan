@@ -1065,11 +1065,13 @@ made from, each a script in `src/tester/lint/`:
   which has none. The modules, and the built-in members, are those the built JS
   tree holds, so after changing a module, rebuild first, with
   `scripts/dev-build --js`; the skeletons are read from `src/`.
-* `check-docs.js`: wherever the manual quotes code, the quotation is exact. The
-  default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
-  source, and the fenced records in `src/flan-system/core/tty.flan` must match
-  them byte for byte; and the reserved words of
-  `src/flan-js/flan-ast/export/ReservedWords.js` must be those of the table in
+* `check-docs.js`: wherever the manual states something which each
+  implementation has in its source too, the two are the same. The default
+  palettes in `src/flan-js/std-tty/export/DefaultPalette.js`, and in
+  `src/flan-rust/flan-tty/src/palette.rs`, must match the fenced records in
+  `src/flan-system/core/tty.flan` byte for byte; and the reserved words of
+  `src/flan-js/flan-ast/export/ReservedWords.js`, and of
+  `src/flan-rust/flan-ast/src/lib.rs`, must be those of the table in
   `docs/flan/grammar.md`, in the same order; and the version of Unicode which
   [the
   manual](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)
@@ -1670,8 +1672,8 @@ It is idempotent at a given ref. `--recorded`, in place of `--ref`, reads the
 commit that `provenance.json` already records, and records the ref it names
 again, so that it changes nothing unless the importers' output has changed:
 the check that `scripts/dev-check --full` and CI make of the importers. The
-converters list what they skip and fail on a finding (an error or re-encoding
-of the reference implementation's that this project does not share and that is
+converters list what they skip and fail on a finding (an error or a re-encoding
+which the fixture states and the JavaScript `fvi` does not give, and which is
 not among the known differences); see `conformance/README.md`.
 
 ### Rendering colored output as an image

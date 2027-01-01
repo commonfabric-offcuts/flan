@@ -1,5 +1,5 @@
 //! Iterative post-parse static checks over canonical [`flan_ast::core_ast`]
-//! trees, based on the JS reference's `LoopBreaks`, `IgnoredResults`,
+//! trees, based on the JS implementation's `LoopBreaks`, `IgnoredResults`,
 //! `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`, and `Translator`'s
 //! unbound-variable and immutable-guard (`MutableGuard`) checks.
 
@@ -113,8 +113,8 @@ pub struct CoreCheckProblem {
 /// one which ends a check at the first problem.
 type OnProblem<'p, P> = dyn FnMut(P) -> Result<(), P> + 'p;
 
-/// Runs Flan's post-parse static checks on `program` in the JS reference's
-/// order:
+/// Runs Flan's post-parse static checks on `program`, in the same order as
+/// the JS implementation:
 /// 1. `LoopBreaks`: every unnamed `break` / `continue` refers to a loop inside
 ///    its own function.
 /// 2. `IgnoredResults`: no `=>` result or `break` with a value in a block,

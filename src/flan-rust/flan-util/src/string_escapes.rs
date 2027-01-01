@@ -1,5 +1,5 @@
 //! Backslash escape cooking for Flan strings and template pieces, matching the
-//! JS reference's `StringEscapes.cook`.
+//! JS implementation's `StringEscapes.cook`.
 
 use std::iter::Peekable;
 

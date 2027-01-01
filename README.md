@@ -32,16 +32,17 @@ deliberately diverges where it isn't (see [differences from JavaScript and
 TypeScript](./docs/flan/differences-from-javascript.md)). The syntax, the
 canonical output forms, and the language, Flan, are all specified in the manual.
 
-The reference implementation is pure JavaScript (ECMAScript 2026). It provides
-the library, which runs on Node and in a browser, and the `fvi` and `flan` CLI
-tools, which can also be built as a standalone binary. The project also has an
-implementation in Rust. It provides the library as a Rust crate, `flan` and
-`fvi` as native binaries, and `fvi` as a WASI build too. Both implementations
-pass the same conformance suite, which is run against the JavaScript and the
-native Rust binaries for each change. The aim is for the Rust to provide the
-library as a WASM component too, and, through JavaScript bindings over that
-component, the library and `fvi` again for Node and the browser. (See the
-`README.md` files in the `src` subdirectories for more detail.)
+There are two implementations. The manual is the authority for both, and each is
+checked against it alike. The JavaScript implementation (ECMAScript 2026)
+provides the library, which runs on Node and in a browser, and the `fvi` and
+`flan` CLI tools, which can also be built as standalone binaries. The Rust
+implementation provides the library as a Rust crate, `flan` and `fvi` as native
+binaries, and `fvi` as a WASI build too. Both pass the same conformance suite,
+which is run against the JavaScript and the native Rust binaries for each
+change. The aim is for the Rust to provide the library as a WASM component too,
+and, through JavaScript bindings over that component, the library and `fvi`
+again for Node and the browser. (See the `README.md` files in the `src`
+subdirectories for more detail.)
 
 ## A taste
 
@@ -101,7 +102,7 @@ To build it and try it yourself, see the
   [formats](./docs/formats/README.md) (FVAL1, FVJ1, JSON, and the `debug` form),
   the [tools](./docs/tools/README.md) (the `flan` and `fvi` commands, and the
   `flan` library), and the [limits](./docs/limits.md) of the formats, of the
-  language, and of this implementation. It begins with a list of all of its
+  language, and of each implementation. It begins with a list of all of its
   pages.
 * [`src/flan-system`](./src/flan-system): Flan source which is part of the
   implementation. Its doc comments are the manual's

@@ -2,7 +2,7 @@ flan-parse
 ==========
 
 Streaming lexer, iterative parser, and iterative static lexical-scope checker
-for the Flan programming language, based on the JS reference's
+for the Flan programming language, based on the JS implementation's
 `StatementTokenizer`, `LineEndTokenizer`, `TemplateTokenizer`,
 `DocCommentTokenizer`, `BaseValueParser`, `LanguageValueParser`,
 `LanguageParser`, `FlanParser`, `ReservedWords`, `IgnoredResults`,

@@ -1,4 +1,4 @@
-//! Lexer and specialized tokenizers for FVAL1, ported from the JS reference
+//! Lexer and specialized tokenizers for FVAL1, ported from the JS implementation
 //! (`WhitespaceTokenizer`, `StringTokenizer`, `ValueTokenizer`, `HexTokenizer`,
 //! and `Base64UrlTokenizer`).
 //!

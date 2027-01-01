@@ -1,5 +1,5 @@
 //! Schema-driven, iterative `Value -> CoreAst` reader (`AstReader`), matching
-//! the JS reference (`AstReader.js`, `FlanAstErrors.js`, `FreeVariables.js`,
+//! the JS implementation (`AstReader.js`, `FlanAstErrors.js`, `FreeVariables.js`,
 //! `Import.js`, `Program.js`, `UniversalPrelude.js`).
 //!
 //! Uses an explicit heap-allocated frame stack with zero native recursion,

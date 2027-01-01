@@ -2,7 +2,7 @@
 //!
 //! * Reads the Flan release version from `src/flan-js/flan-cmd/package.json` so
 //!   `core:implementation.build[@version]` stays in sync with `flan --version`
-//!   and the JS reference implementation.
+//!   and the JS implementation.
 //! * Discovers every `.flan` module in `src/flan-system/` (`sys:`) and
 //!   `src/flan-system/core/` (`core:`) and generates
 //!   `$OUT_DIR/embedded_system_modules.rs` so adding or removing a system

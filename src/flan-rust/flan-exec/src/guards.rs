@@ -1,5 +1,5 @@
 //! Built-in `core:guards` constructors (`exact`, `union`, `oneOf`, `arrayOf`,
-//! `from`) and helper utilities, based on the JS reference's `FabricGuards` and
+//! `from`) and helper utilities, based on the JS implementation's `FabricGuards` and
 //! `FabricGuard`.
 
 use std::collections::BTreeMap;

@@ -22,8 +22,7 @@ Each costs 3 levels of nesting, and a value is written, read, and compared to at
 most [512](../limits.md#nesting-depth). So with about 160 of them in one block,
 a program's AST can't be written in any format, or be given to a tool as data.
 The program itself runs, unless it has several times as many and the
-implementation runs out of stack (see [depth on this
-engine](../limits.md#depth-on-this-engine)).
+implementation runs out of stack (see [depth on V8](../limits.md#depth-on-v8)).
 
 What would show that it is worth doing is a real program which reaches the
 limit. When this was looked into, the most in any of this project's Flan files

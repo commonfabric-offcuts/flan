@@ -313,9 +313,8 @@ tag that departs from a convention like any other.
   application's tags. Some `core.` tags are specified alike for every
   implementation, and some are an implementation's own, for which an
   unversioned tag is the expected form. A `core.` tag with a version is still
-  a type tag, and may reach an interchange format.
-  This implementation's use of the prefix is
-  [the `core.`
+  a type tag, and may reach an interchange format. This project's use of the
+  prefix is [the `core.`
   namespace](../../src/flan-system/skeletons/core/base/Pickle.flan#the-core-namespace).
 * Two of the data model's type tags, the [standard pickle
   tags](./standard-pickle-tags.md) (`KeyPair@1` and `Unavailable@1`),

@@ -1,5 +1,5 @@
 //! Streaming lexer, parser, and iterative static scope checker for the Flan
-//! language, based on the JS reference (`StatementTokenizer`,
+//! language, based on the JS implementation (`StatementTokenizer`,
 //! `LanguageValueParser`, `LanguageParser`, `FlanParser`, `IgnoredResults`,
 //! `OwnDeclarationUses`, and `UnusedBindings`).
 

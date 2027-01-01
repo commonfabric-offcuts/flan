@@ -1,5 +1,5 @@
 //! Host input streams, rewindable input streams, stream marks, and the
-//! `FileSystem` grant, based on the JS reference's `InputStreamState`,
+//! `FileSystem` grant, based on the JS implementation's `InputStreamState`,
 //! `FabricInputStream`, `ByteTally`, `RewindableState`,
 //! `FabricRewindableInputStream`, `FabricStreamMark`, and `FabricFileSystem`.
 

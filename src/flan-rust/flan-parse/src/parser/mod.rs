@@ -1,4 +1,4 @@
-//! Streaming iterative Flan parser, based on the JS reference's
+//! Streaming iterative Flan parser, based on the JS implementation's
 //! `BaseValueParser`, `LanguageValueParser`, `LanguageParser`, `FlanParser`,
 //! and `ReservedWords`.
 //!

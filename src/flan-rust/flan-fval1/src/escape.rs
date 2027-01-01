@@ -1,5 +1,5 @@
 //! FVAL1 string escaping for single-line and multi-line strings, ported from
-//! the JavaScript reference's `StringEscapes`
+//! the JavaScript implementation's `StringEscapes`
 //! (`src/flan-js/text-syntax/export/StringEscapes.js`).
 //!
 //! Matches the manual's rules: `\"` (single-line only), `\\`, `\n`, `\r`,

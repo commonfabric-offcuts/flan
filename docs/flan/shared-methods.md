@@ -156,7 +156,8 @@ rules:
   holes are taken as its elements are, each staying a hole.
 * A result longer than a value of its type may be is an error (see
   [limits](../limits.md#arrays-blobs-and-integers) for arrays and `blob`s, and
-  [this implementation's](../limits.md#sizes) for strings).
+  the bound on strings of the [JavaScript](../limits.md#sizes) and of the
+  [Rust](../limits.md#the-length-of-a-string) implementation).
 
 So what `.append()` takes is always an element, and what `.concat()` takes is
 always made of elements, whichever the type. That is what lets one function work

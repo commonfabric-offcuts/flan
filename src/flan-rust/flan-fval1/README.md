@@ -12,8 +12,8 @@ abstraction for Flan's 15 interchange data types:
   enforcing array-length and `int`-bit limits, and computing line/column
   locations only on error. Note that `parse_series` and `parse_series_bytes`
   parse the full input and return all values or an error, whereas the JS
-  reference's `Fval1Parser.parseStream` yields earlier values before a later
-  failure.
+  implementation's `Fval1Parser.parseStream` yields earlier values before a
+  later failure.
 * `writer`: `Layout`, `FormatMode`, `write_value`, `stringify_fval1`,
   `stringify_debug`, `spans_fval1`, `spans_debug`, and `message_of`, streaming
   containers iteratively via one resumable iterator per open container.
@@ -25,7 +25,7 @@ abstraction for Flan's 15 interchange data types:
 * `docs/formats/styled-output.md`: `SpanKind` categories.
 * `docs/flan/errors.md` and `docs/limits.md`: syntax error
   wording, token model, error locations, and reader/writer limits.
-* JavaScript reference implementation in `src/flan-js/`: `WhitespaceTokenizer`,
+* JavaScript implementation in `src/flan-js/`: `WhitespaceTokenizer`,
   `StringTokenizer`, `ValueTokenizer`, `HexTokenizer`, `Base64UrlTokenizer`,
   `BaseParser`, and `BaseValueParser` (`fval-syntax/`); `Fval1Parser`,
   `Fval1Stringifier`, and `Fval1Writer` (`codec-fval1/`); `DebugStringifier`

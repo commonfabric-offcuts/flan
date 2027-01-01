@@ -10,9 +10,9 @@ could differ, from one implementation or host to another. The entry states why,
 and what it would take to close the shortfall. It is removed when the shortfall
 is closed, and an entry is added when a new shortfall is found.
 
-The entries are of the JS implementation, `src/flan-js`, unless they say
-otherwise. A statement about another implementation is about any which takes
-the same approach.
+Each entry names the implementations which it is about: the JS, `src/flan-js`,
+and the Rust, `src/flan-rust`. One which names neither is about what the manual
+leaves open, for any implementation.
 
 ## A child's stack overflow
 
@@ -115,17 +115,20 @@ batches: before each read, before anything else is written to either standard
 stream, and at the end of the run, as [writes which
 fail](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
 states; and otherwise, as the manual leaves to the implementation, once it
-reaches 65,536 UTF-16 code units, the limit of the `OutputBuffer` which each
-tool makes with its `OUTPUT_BUFFER_SIZE` (`FlanCmd`'s and `Fvi`'s). A write
-which fails, other than by finding the reader gone, is `StreamWriteFailed`,
-which a `catch` catches, at the call which wrote out what was held, so code
-observes when that is: with `stdout` open only to read, a loop of one-character
-prints catches the failure at the 65,536th print, after 65,535 have returned (or
-at the 32,768th, of a character outside the Basic Multilingual Plane, which is
-two code units), where an implementation which wrote out each print at once
-would catch it at the first. And where the prints come to less than that, and no
-read or write to `stderr` follows them, the program catches nothing: the failure
-is found as the run ends, and reported with no location, with status 1.
+reaches 65,536 units. The JS counts UTF-16 code units (the limit of the
+`OutputBuffer` which each tool makes with its `OUTPUT_BUFFER_SIZE`, `FlanCmd`'s
+and `Fvi`'s), and the Rust counts bytes of UTF-8 (`STDOUT_BATCH_LIMIT`, in
+`flan-host`). A write which fails, other than by finding the reader gone, is
+`StreamWriteFailed`, which a `catch` catches, at the call which wrote out what
+was held, so code observes when that is. With `stdout` open only to read, a loop
+of one-character prints catches the failure at the 65,536th print in both, after
+65,535 have returned, if the character is ASCII. If it is `é`, that is still so
+in the JS, and in the Rust it is the 32,768th. If it is outside the Basic
+Multilingual Plane, it is the 32,768th in the JS, and the 16,384th in the Rust.
+An implementation which wrote out each print at once would catch the failure at
+the first. And where the prints come to less than that, and no read or write to
+`stderr` follows them, the program catches nothing: the failure is found as the
+run ends, and reported with no location, with status 1.
 
 A write which finds the reader gone (the host's `EPIPE`) is not a shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call
@@ -139,56 +142,60 @@ could end the run, for example, as it does when the reader is gone.
 ## The same value
 
 The manual leaves it open whether some values are the [same
-value](../flan/comparing.md#the-same-value), and the JS makes each the same:
+value](../flan/comparing.md#the-same-value):
 
 * What one literal gives each time it is evaluated, and one message whose
-  arguments are all literals: the parser reads a literal with no expression in
-  it into its value once, `MessageExec` makes such a message once, and each
-  evaluation gives that value.
-* The keyword arguments of messages which have none, where a program writes
-  none or `intrinsics.message()` is given none: `FabricMessage` gives each such
-  message one empty record. The FVAL1 reader (`fval1`'s `parse`, `readToEnd`,
-  and reader, and `fvi`'s input) gives each message which it reads with none one
-  empty record of its own, `BaseValueParser`'s, so that the keyword arguments of
+  arguments are all literals, are the same in both the JS and the Rust. In the
+  JS, the parser reads a literal with no expression in it into its value once,
+  `MessageExec` makes such a message once, and each evaluation gives that value.
+* The keyword arguments of messages which have none, where a program writes none
+  or `intrinsics.message()` is given none, are the same in both, since
+  `FabricMessage` gives each such message one empty record. In the JS, the FVAL1
+  reader (`fval1`'s `parse`, `readToEnd`, and reader, and `fvi`'s input) gives
+  each message which it reads with none one empty record of its own,
+  `BaseValueParser`'s, so that the keyword arguments of
   `intrinsics.message(@m, [])` and of `fval1.parse("#.m()")` are not the same
-  value; and the FVJ1 reader, and a message whose keyword arguments are only a
-  spread (`#.m(...: {})`), make a new empty record for each message.
-* The records which `intrinsics.record()` makes of no arguments:
-  `FabricIntrinsics` gives one empty record each time.
-* A value which crosses into another vat, with no identity-bearing object in
-  it: it crosses as itself.
+  value. In the Rust, they are. A message whose keyword arguments are only a
+  spread (`#.m(...: {})`) has a new empty record in both, and so does each
+  message which the FVJ1 reader of the JS makes.
+* The records which `intrinsics.record()` makes of no arguments are the same in
+  the JS, where `FabricIntrinsics` gives one empty record each time, and not in
+  the Rust, which makes a new one each time.
+* A value which crosses into another vat, with no identity-bearing object in it,
+  crosses as itself in both.
 
 Code observes this by a [comparison past the
-limit](../flan/comparing.md#comparisons-past-the-limit) on depth, which is
-equal for the same value without looking into it: with `f` a function which
-returns a literal of 512 levels, `[f()] :==: [f()]` is `true` in the JS,
-where an implementation which made the value again for each evaluation would
-end the run with `ComparedTooDeep`; and the same goes for
-`[nest(511, intrinsics.record())] :==: [nest(511, intrinsics.record())]`, with
-`nest(n, v)` putting `v` in `n` arrays, one inside another, and for
-`[x] :==: [echo(x)]`, with `x` 512 levels deep and `echo` a child vat's
-function which returns its argument. To close it, the manual has to state, for
-each of these, whether the values are the same.
+limit](../flan/comparing.md#comparisons-past-the-limit) on depth, which is equal
+for the same value without looking into it. With `nest(n, v)` putting `v` in `n`
+arrays, one inside another, the comparison
+`[nest(511, intrinsics.record())] :==: [nest(511, intrinsics.record())]` is
+`true` in the JS, and ends the run with `ComparedTooDeep` in the Rust. With `f`
+a function which returns a literal of 512 levels, `[f()] :==: [f()]` is `true`
+in both, where an implementation which made the value again for each evaluation
+would end the run; and so is `[x] :==: [echo(x)]`, with `x` 512 levels deep and
+`echo` a child vat's function which returns its argument. To close it, the
+manual has to state, for each of these, whether the values are the same.
 
-## Past the implementation's limits
+## Past an implementation's limits
 
-Past each of its own limits, which
-[limits](../limits.md#limits-of-this-implementation) lists, the JS ends
-the run, or the vat, with no code in it able to catch that, as the manual
-requires: the stack, with `EngineFailure`; the heap, by the end of the process
-(status `134`); its bound on strings, with `TextTooLong`, `WrittenTooLong`,
-`Token too long`, and `Payload too long`; and the most properties a record
-holds, 2^24, the most a V8 `Map` holds, with `EngineFailure` of the kind
-`@other`, whose message is the engine's (`RangeError: Map maximum size
-exceeded`). None is a shortfall in itself. But past an FVJ1 guarantee the JS
-handles the value, while the manual promises nothing of what an implementation
+Past each of its own limits, which the page on [limits](../limits.md) lists for
+each implementation, the JS and the Rust end the run, or the vat, with no code
+in it able to catch that, as the manual requires. In the JS, those are the
+stack, with `EngineFailure`; the heap, by the end of the process (status `134`);
+its bound on strings, with `TextTooLong`, `WrittenTooLong`, `Token too long`,
+and `Payload too long`; and the most properties a record holds, 2^24, the most a
+V8 `Map` holds, with `EngineFailure` of the kind `@other`, whose message is the
+engine's (`RangeError: Map maximum size exceeded`). The Rust has the same errors
+for its stack and for its own bound on strings, and has no bound on a record's
+properties. None is a shortfall in itself. But past an FVJ1 guarantee both
+handle the value, while the manual promises nothing of what an implementation
 does there (see [implementation
-guarantees](../formats/fvj1.md#implementation-guarantees)), so one
-which refused it with an error which a `catch` could catch would diverge.
+guarantees](../formats/fvj1.md#implementation-guarantees)), so one which refused
+it with an error which a `catch` could catch would diverge.
 
-The Rust implementation (`src/flan-rust`) parses with a stack in memory, and
-evaluates on one of 256 MiB, so it evaluates inputs such as 10,000 nested
-parentheses and 100,000-term operator chains where the JS's engine fails.
+The Rust parses with a stack in memory, and evaluates on one of 256 MiB, so it
+evaluates inputs such as 10,000 nested parentheses and 100,000-term operator
+chains, where the JS's engine fails.
 
 To close it, the FVJ1 page has to state that past a guarantee, either the value
 is handled or the run ends.
@@ -200,10 +207,11 @@ After an entry which a failure of the engine, an error which ends the run, or
 which keeps the count of `iota`s, the positions of streams, and the state of
 child vats as the entry left them. The exception is a child which was in the
 middle of a call: it ends (see [checkpoints](../tools/flan.md#checkpoints)). So
-a later entry can see how far the failed one got: after an entry whose
-recursion, making an `iota` a call, ran out of stack at about 680 calls, the
-next `iota` is `#Iota(690)`. The session departs from the manual's determinism
-here by design, and this is not to be closed. Starting a new session avoids it.
+a later entry can see how far the failed one got. In the JS, after an entry
+whose recursion, making an `iota` a call, ran out of stack at about 680 calls,
+the next `iota` is `#Iota(690)`. In the Rust, which always stops at 512 calls,
+it is `#Iota(522)`. The session departs from the manual's determinism here by
+design, and this is not to be closed. Starting a new session avoids it.
 
 The JS and the Rust also differ in one thing there: a `let` which the failed
 entry itself declared, and which lives on in a function that a child vat kept.
@@ -215,14 +223,14 @@ change: the JS, for example, could leave them as they are.
 
 ## Checked, and not a shortfall
 
-* **Arithmetic on `float`s.** `**` is correctly rounded (`FloatPow`), and the
-  engine's functions on its path are exact ones (`Math.sqrt`, which IEEE 754
-  rounds correctly, `Math.abs`, `Math.round`, and the like). An implementation
-  which takes a power from its host's `pow` (C's `pow()`, Rust's `f64::powf`)
-  can differ from it in the last place. `Math.log2` estimates the size of an
-  `int` power, only to bound it. The Rust implementation (`flan-util`'s
-  `float_pow`) computes `**` with the same correct rounding and uses no other
-  host math.
+* **Arithmetic on `float`s.** `**` is correctly rounded in both the JS
+  (`FloatPow`) and the Rust (`float_pow`, in `flan-util`). An implementation
+  which took a power from its host's `pow` (C's `pow()`, Rust's `f64::powf`)
+  could differ from that in the last place. The functions of the engine which
+  the JS uses on the way are exact ones (`Math.sqrt`, which IEEE 754 rounds
+  correctly, `Math.abs`, `Math.round`, and the like), but for `Math.log2`, which
+  estimates the size of an `int` power, only to bound it. The Rust uses no other
+  math of the host's.
 * **Time.** Nothing a program calls reads a clock. The one deadline is the
   terminal query's, whose answer, or the lack of one, is input.
 * **Case and locale.** Only ASCII letters ever have their case changed, in a

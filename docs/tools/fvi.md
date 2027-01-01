@@ -1220,18 +1220,19 @@ parsing the program, an argument, or the input, in evaluating the program, or in
 writing a result, has no line and column, and is reported with the message of
 the problem [`EngineFailure`](../flan/errors.md#enginefailure), whose entry
 states what is promised of it: for running out of stack, as a program whose
-recursion is too deep does, this implementation reports <code><i>source</i>: The
-engine failed: the stack overflowed.</code>. In parsing an argument,
-<code>(argument #<i>N</i>)</code> is in place of _source_; in parsing the
-program, there is nothing in its place; and for both, the exit status is a usage
-error's. A program that does not parse is reported with a usage error's exit
-status, but located rather than begun with `fvi:`, and with no second line:
+recursion is too deep does, both the JavaScript and the Rust implementation
+report <code><i>source</i>: The engine failed: the stack overflowed.</code>. In
+parsing an argument, <code>(argument #<i>N</i>)</code> is in place of _source_;
+in parsing the program, there is nothing in its place; and for both, the exit
+status is a usage error's. A program that does not parse is reported with a
+usage error's exit status, but located rather than begun with `fvi:`, and with
+no second line:
 <code>(program):<i>line</i>:<i>column</i>: <i>message</i></code>, the same
 _message_ the errors page specifies; for a program loaded with `--load-from`,
 the location is <code><i>path</i>:<i>line</i>:<i>column</i></code>. An
 argument's value that does not parse (`--arg-format`) is reported the same way,
-located in the argument (<code>(argument #<i>N</i>):<i>line</i>:<i>column</i>:
-<i>message</i></code>).
+located in the argument
+(<code>(argument #<i>N</i>):<i>line</i>:<i>column</i>: <i>message</i></code>).
 
 ## Typical shell usage
 

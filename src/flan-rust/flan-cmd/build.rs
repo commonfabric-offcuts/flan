@@ -1,6 +1,6 @@
 //! Reads the `flan` CLI version from `src/flan-js/flan-cmd/package.json` so
 //! `flan --version` and the interactive session banner stay in sync with the
-//! JS reference implementation, and sets the size of the main thread's stack.
+//! JS implementation, and sets the size of the main thread's stack.
 
 use std::env;
 use std::fs;

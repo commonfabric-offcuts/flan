@@ -2,7 +2,7 @@
 //! `throw`'s. The parser tells an [`ArgRules`] of each argument as soon as it is
 //! known what kind the argument is, before the rest of it is read, so that an
 //! argument which may not be there is the error reported, whatever is wrong
-//! with what follows (`ArgRules` and its subclasses in the JS reference).
+//! with what follows (`ArgRules` and its subclasses in the JS implementation).
 
 use std::collections::{BTreeSet, HashSet};
 

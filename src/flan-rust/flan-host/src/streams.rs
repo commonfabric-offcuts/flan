@@ -1,5 +1,5 @@
 //! Unified host standard-stream policy (`stdout` and `stderr`), based on the
-//! JS reference's `StandardStreams` (`src/flan-js/cli-common/export/StandardStreams.js`)
+//! JS implementation's `StandardStreams` (`src/flan-js/cli-common/export/StandardStreams.js`)
 //! and `OutputBuffer`.
 //!
 //! * In batch mode, `stdout` text writes are held back in a batch buffer and

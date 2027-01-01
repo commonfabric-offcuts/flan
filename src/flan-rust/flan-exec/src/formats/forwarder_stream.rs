@@ -1,6 +1,6 @@
 //! Public-protocol streaming readers over `Forwarder` streams for `fval1`,
 //! `fvj1`, `json`, `jsonc`, `string`, and `flanCode`, based on the JS
-//! reference's `StreamProtocol`, `ValueStreamReader.readNextPublic`,
+//! implementation's `StreamProtocol`, `ValueStreamReader.readNextPublic`,
 //! `SeparatedStringReader.#readPublic`, and `TerminatedStringReader.readPublic`.
 //!
 //! All reads invoke public methods (`get location`, `mark`, `readSome`,

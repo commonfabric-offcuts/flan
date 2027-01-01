@@ -560,17 +560,17 @@ An implementation which complies departs from the specification in one way
 alone: by failing. An **engine failure** is a failure of what runs the
 program, not of the program: the engine running out of stack, or failing
 otherwise, which is the problem
-[`EngineFailure`](./errors.md#enginefailure), or running out of memory,
-which ends the process. An error past one of the implementation's [own
-limits](../limits.md#limits-of-this-implementation) (its bound on strings,
-say) is a failure of the same kind. Each is outside the specification by
-definition: where one implementation fails, another need not. But the vat in
-which a failure happens never observes that divergence, since no code in a vat
-can catch such a failure. It ends the run at once (or, in a vat which a program
-made, that vat), and no `catch` or `finally` in the vat runs on its way out (see
-[errors which end the run](./errors.md#errors-which-end-the-run)). Without that
-rule, a program could catch the failure and go on, and its behavior could depend
-on one implementation's limits.
+[`EngineFailure`](./errors.md#enginefailure), or running out of memory, which
+ends the process. An error past one of the implementation's own limits (its
+bound on strings, say; see [limits](../limits.md)) is a failure of the same
+kind. Each is outside the specification by definition: where one implementation
+fails, another need not. But the vat in which a failure happens never observes
+that divergence, since no code in a vat can catch such a failure. It ends the
+run at once (or, in a vat which a program made, that vat), and no `catch` or
+`finally` in the vat runs on its way out (see [errors which end the
+run](./errors.md#errors-which-end-the-run)). Without that rule, a program could
+catch the failure and go on, and its behavior could depend on one
+implementation's limits.
 
 A child which a vat makes may be run entirely inside its maker, or run by the
 system for it. What a vat observes of another vat's failure is one of three

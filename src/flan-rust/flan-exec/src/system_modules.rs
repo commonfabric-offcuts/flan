@@ -1,5 +1,5 @@
 //! Embedded system Flan module loader (`src/flan-system/`), based on the JS
-//! reference's `FlanModules` and `IotaPlan`.
+//! implementation's `FlanModules` and `IotaPlan`.
 //!
 //! Embeds every `core:` (`src/flan-system/core/*.flan`) and `sys:`
 //! (`src/flan-system/*.flan`) Flan module discovered by `build.rs` directly

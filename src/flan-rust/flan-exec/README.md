@@ -4,7 +4,7 @@ flan-exec
 Core Flan runtime values, universal prelude, host grants, built-in methods,
 lexical compiler, cycle-collecting session heap, and recursive evaluator. Its
 value classes, method dispatch, lexical addressing, and evaluation rules follow
-the JS reference's `BaseFabricValue`, `FabricClass`, `FabricObject`,
+the JS implementation's `BaseFabricValue`, `FabricClass`, `FabricObject`,
 `FabricIota`, `FabricFunction`, `FabricIntrinsics`, `FabricOutputStream`,
 `MethodCaller`, `Evaluation`, `FlanRuntime`, `LexicalScope`, `Translator`, the
 `*Exec` classes (`FuncsExec`, etc.), `ReplSession`, and `CommandLinePrelude`.
@@ -92,7 +92,7 @@ same form (by `ast_from_value`, in `flan-parse`).
 * `src/flan-system/core/tty.flan`: `core:tty`.
 * `docs/formats/`: `debug.md`, `json.md`, and `fvj1.md` (and
   `docs/flan/standard-pickle-tags.md`).
-* JS reference sources: `src/flan-js/codec-json/`, `src/flan-js/codec-fvj1/`,
+* The JS implementation: `src/flan-js/codec-json/`, `src/flan-js/codec-fvj1/`,
   `src/flan-js/standard-pickles/`, `src/flan-js/error/export/ProblemCatalog.js`,
   `src/flan-js/std-builtins/`, `src/flan-js/std-print/`,
   `src/flan-js/std-core/private/TemplateRenderer.js` (`TemplateRenderer`), and
