@@ -1,0 +1,336 @@
+#
+# How a message shows the name of a variable, of any kind, which is not an
+# identifier or is a reserved word, as the manual states ("Quoting in
+# messages" in its errors page): as a string literal where the name is alone,
+# and in the `#ident(...)` form in the text of a program. A name which is any
+# other identifier is shown as it is in both.
+#
+
+#
+# The string literal, for each kind of variable and of problem.
+#
+
+$ flan --eval '#ident("import")'
+--
+stderr:
+(program):1:1-16: Unbound variable: `"import"`.
+--
+exit 1
+
+$ flan --eval '#ident("\u{d800}")'
+--
+stderr:
+(program):1:1-18: Unbound variable: `"\u{d800}"`.
+--
+exit 1
+
+$ flan --eval 'const #ident("a b") = 1; const #ident("a b") = 2'
+--
+stderr:
+(program):1:32: Cannot declare `"a b"` twice.
+--
+exit 1
+
+$ flan --eval 'fn #ident("a b")() => 1; #ident("a b") = 2'
+--
+stderr:
+(program):1:26: Cannot assign to function `"a b"`.
+--
+exit 1
+
+$ flan --eval 'fn f(#ident("import")) { #ident("import") = 1 }; f(1)'
+--
+stderr:
+(program):1:26: Cannot assign to argument `"import"`.
+--
+exit 1
+
+$ flan --eval 'let #ident("a b") = 1; #ident("a b") = ?2; => #ident("a b")'
+--
+stderr:
+(program):1:40: Cannot assign with `?` to `"a b"`: it is declared without `?`, so it may not hold `void`.
+--
+exit 1
+
+$ flan --eval 'import { String: #ident("import") } from core:base; => 1'
+--
+stderr:
+(program):1:18: Unused import `"import"`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'unused const #ident("a b") = 1; => #ident("a b")'
+--
+stderr:
+(program):1:8: Cannot mark `"a b"` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("import") }; => A'
+--
+stderr:
+(program):1:11: Instance variable `"import"` has no initializer, and no constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { static const #ident("a b") }; => A'
+--
+stderr:
+(program):1:11: Static variable `"a b"` has no initializer, and no static block assigns it.
+--
+exit 1
+
+$ flan --eval 'class A { fn #ident("a b")() => 1; static public m() => #ident("a b")() }; => A'
+--
+stderr:
+(program):1:57: Cannot use helper function `"a b"` in the class's static code.
+--
+exit 1
+
+$ flan --eval 'class A { class J extends #ident("a b") {}; class #ident("a b") {}; public m() => [J, #ident("a b")] }; => A'
+--
+stderr:
+(program):1:27: Cannot use member class `"a b"` before it is made.
+--
+exit 1
+
+$ flan --eval 'const #ident("a b") = 1; block #ident("a b") { [#ident("a b")] }'
+--
+stderr:
+(program):1:32: Cannot use `"a b"` as both a block's name and a variable's name where both are in scope.
+--
+exit 1
+
+$ flan --eval 'let #ident("a b") = 1; fn f(x :: #ident("a b")) => x; => f(1)'
+--
+stderr:
+(program):1:34-46: Cannot use `"a b"` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
+# A method's name, and that of a source's binding: a reserved word is a string
+# literal by itself, and is as it is after a `.`.
+#
+
+$ flan --eval 'class A { public import() => 1; public import() => 2 }; => A'
+--
+stderr:
+(program):1:33: Cannot define method `"import"` twice.
+--
+exit 1
+
+$ flan --eval 'class A { static public "a b"() => 1; static public "a b"() => 2 }; => A'
+--
+stderr:
+(program):1:46: Cannot define static method `"a b"` twice.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("import") = 1; public import() => #ident("import") }; => A'
+--
+stderr:
+(program):1:39: Cannot name method `"import"` like an instance variable.
+--
+exit 1
+
+$ flan --eval 'class A { final public import() => 1 }; unused class B extends A { public import() => 2 }'
+--
+stderr:
+(program):1:48-89: Cannot override final method `"import"` of class `A` in class `B`.
+--
+exit 1
+
+$ flan --eval 'import { import: x } from core:base; => x'
+--
+stderr:
+(program):1:1-35: Cannot import `"import"` from `core:base`: it has no `"import"`.
+--
+exit 1
+
+$ flan --eval 'import b from core:base; => b.import'
+--
+stderr:
+(program):1:29-36: Cannot import `b.import`: `core:base` has no `"import"`.
+--
+exit 1
+
+$ flan --eval '1.import()'
+--
+stderr:
+(program):1:1-10: Cannot call `.import()` on a value of class `Int`.
+--
+exit 1
+
+$ flan --eval '1.import'
+--
+stderr:
+(program):1:1-8: Cannot get `.import` of a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'class A { public m() => super.import() }; => new A().m()'
+--
+stderr:
+(program):1:25-38: Cannot call `super.import()`: class `Object` has no such method.
+--
+exit 1
+
+$ flan --eval 'class A { static public m() => class.import }; => A.m()'
+--
+stderr:
+(program):1:32: Cannot use `class.import` in the class's static code.
+--
+exit 1
+
+#
+# Both forms in one message: the variable, and what to write.
+#
+
+$ flan --eval 'let #ident("a b"); => 1'
+--
+stderr:
+(program):1:5: Cannot declare `"a b"` without a value: only `let ?#ident("a b")` may omit it.
+--
+exit 1
+
+$ flan --eval 'let #ident("import") :: Int; => 1'
+--
+stderr:
+(program):1:5: Cannot declare `"import"` without a value: only `let #ident("import") :: ?Int` may omit it.
+--
+exit 1
+
+$ flan --eval 'let x :: #ident("a b"); => 1'
+--
+stderr:
+(program):1:5: Cannot declare `x` without a value: only `let x :: ?#ident("a b")` may omit it.
+--
+exit 1
+
+$ flan --eval 'class A { const #ident("a b"); constructor(?#ident("a b")) {} }; => A'
+--
+stderr:
+(program):1:44: Cannot bind instance variable `"a b"` to an optional argument: declare it `const ?#ident("a b")`.
+--
+exit 1
+
+$ flan --eval 'import #ident("a b") from core:base; [#ident("a b")]'
+--
+stderr:
+(program):1:39: Cannot use namespace `"a b"` as a value; name one of its bindings, `#ident("a b").<name>`.
+--
+exit 1
+
+#
+# A piece of the program, which has more in it than the name.
+#
+
+$ flan --eval 'const #ident("a b") = 1; #ident("a b") = 2'
+--
+stderr:
+(program):1:26: Cannot assign to `const #ident("a b")`.
+--
+exit 1
+
+$ flan --eval 'block #ident("a b") { => 1 }; => 2'
+--
+stderr:
+(program):1:26: Cannot use a `=>` statement in `block #ident("a b")`, whose value is not used.
+--
+exit 1
+
+$ flan --eval 'block #ident("a b") { break #ident("a b") => 1 }'
+--
+stderr:
+(program):1:43: Cannot use a `=>` after `break #ident("a b")`: write `break #ident("a b") <value>`.
+--
+exit 1
+
+#
+# A `break` with the name of a block in parentheses: the message has what to
+# write, which is a program, whatever the name.
+#
+
+$ flan --eval 'block k { break (k) }'
+--
+stderr:
+(program):1:11: Cannot use `break` outside a loop; to break the block `k`, write `break k <value>` or `break k`.
+--
+exit 1
+
+$ flan --eval 'block #ident("a b") { break (#ident("a b")) }'
+--
+stderr:
+(program):1:23: Cannot use `break` outside a loop; to break the block `"a b"`, write `break #ident("a b") <value>` or `break #ident("a b")`.
+--
+exit 1
+
+$ flan --eval 'block #ident("import") { break (#ident("import")) }'
+--
+stderr:
+(program):1:26: Cannot use `break` outside a loop; to break the block `"import"`, write `break #ident("import") <value>` or `break #ident("import")`.
+--
+exit 1
+
+$ flan --eval 'block #ident("import") { break #ident("import") }; => 1'
+1
+--
+
+#
+# What the breaker of a block is bound by, where no such block is around it; and
+# the breaker of a loop, which no `breaker` form refers to.
+#
+
+$ flan --eval 'breaker k'
+--
+stderr:
+(program):1:1-9: Unbound variable: `breaker k`.
+--
+exit 1
+
+$ flan --eval 'breaker #ident("a b")'
+--
+stderr:
+(program):1:1-21: Unbound variable: `breaker #ident("a b")`.
+--
+exit 1
+
+$ flan --eval 'breaker #ident("import")'
+--
+stderr:
+(program):1:1-24: Unbound variable: `breaker #ident("import")`.
+--
+exit 1
+
+$ flan --eval '#ident("break break")'
+--
+stderr:
+(program):1:1: Cannot use `break` outside a loop.
+--
+exit 1
+
+#
+# A symbol as a value, which has quotes as its literal does.
+#
+
+$ flan --eval 'dataFormats.flanCode.parse("1", form: @"a b")'
+--
+stderr:
+(program):1:1-45: Keyword argument `form` must be `@program`, `@topLevel`, `@expression`, or `@module`; got `@"a b"`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspectTo(1, stdout, maxItems: @"a b")'
+--
+stderr:
+(program):1:1-47: Keyword argument `maxItems` must be a positive integer or `@none`; got `@"a b"`.
+--
+exit 1
+
+$ flan --eval 'vats.make().loader.addName("a", @"a b")'
+--
+stderr:
+(program):1:1-39: Argument 2 of `.addName()` must be `@file`, `@directory`, or `@plainDirectory`; got `@"a b"`.
+--
+exit 1

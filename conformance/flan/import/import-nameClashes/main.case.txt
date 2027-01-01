@@ -64,7 +64,7 @@ exit 1
 $ flan --eval 'import a from core:base; [a.Int, #ident("a.Int")]'
 --
 stderr:
-(program):1:34-48: Unbound variable: `#ident("a.Int")`.
+(program):1:34-48: Unbound variable: `"a.Int"`.
 --
 exit 1
 

@@ -13,12 +13,12 @@ use flan_ast::core_ast::{
 use flan_ast::{CLASS_NAME, THIS_NAME};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_fval1::{SyntaxError, SyntaxLocation};
-use flan_util::{FlanStringAtom, FlanStringAtomBuf, LineLocator, Span, is_identifier};
+use flan_util::{FlanStringAtom, FlanStringAtomBuf, LineLocator, Span};
 
 use crate::class_checks::check_core_classes;
 use crate::completion::{Completion, Unreachable};
 use crate::lexer::{FlanTokenKind, StatementLexer};
-use crate::parser::{ParseError, reference_text_of};
+use crate::parser::{ParseError, reference_text_of, variable_text_of};
 
 /// Kind of binding in a lexical scope.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -690,11 +690,11 @@ fn check_core_loop_breaks_impl(
         }
         let block_hint = if word == "break"
             && let Some(vn) = single_var_arg
-            && let Some(vs) = vn.as_ascii()
-            && is_identifier(vs)
             && scopes.get(&breaker_name_atom(vn)) == Some(true)
         {
-            format!("; to break the block `{vs}`, write `break {vs} <value>` or `break {vs}`")
+            let shown = variable_text_of(vn);
+            let form = format!("break {}", reference_text_of(vn));
+            format!("; to break the block `{shown}`, write `{form} <value>` or `{form}`")
         } else {
             String::new()
         };
@@ -1875,7 +1875,7 @@ fn check_core_own_declaration_uses_impl(
                     on_problem(make_problem(
                         format!(
                             "Cannot use `{}` in its own declaration.",
-                            reference_text_of(&g.name)
+                            variable_text_of(&g.name)
                         ),
                         opt_span_or(g.span.as_ref(), outer),
                         Some(NodePtr::VarRef(g)),
@@ -1973,7 +1973,7 @@ fn check_core_own_declaration_uses_impl(
                         on_problem(make_problem(
                             format!(
                                 "Cannot use `{}` in its own declaration.",
-                                reference_text_of(&vs.name)
+                                variable_text_of(&vs.name)
                             ),
                             here,
                             Some(NodePtr::VarSet(vs.as_ref())),
@@ -1992,7 +1992,7 @@ fn check_core_own_declaration_uses_impl(
                             on_problem(make_problem(
                                 format!(
                                     "Cannot use `{}` in its own declaration.",
-                                    reference_text_of(&v.name)
+                                    variable_text_of(&v.name)
                                 ),
                                 here,
                                 Some(NodePtr::VarRef(v.as_ref())),
@@ -2617,7 +2617,7 @@ fn core_unused_bindings_impl(
     let mut result = Vec::new();
     for (i, b) in tracked.iter().enumerate() {
         if !b.marked_unused && !b.used {
-            let shown = reference_text_of(&b.name);
+            let shown = variable_text_of(&b.name);
             if b.what == "import" {
                 // The names of one import are tracked in their order.
                 let earlier = tracked[..i].iter().filter(|o| o.target == b.target);
@@ -2642,7 +2642,7 @@ fn core_unused_bindings_impl(
             result.push(make_problem(
                 format!(
                     "Cannot mark `{}` unused: it is used.",
-                    reference_text_of(&b.name)
+                    variable_text_of(&b.name)
                 ),
                 b.span.as_ref(),
                 Some(b.target),
@@ -3164,14 +3164,14 @@ impl From<BindingError> for ParseError {
         let (problem, span) = match error {
             BindingError::UnboundVariable { name, span } => (
                 Problem::UnboundVariable {
-                    reference: FlanStringAtom::from(reference_text_of(&name)),
+                    reference: FlanStringAtom::from(variable_text_of(&name)),
                     span: span.clone(),
                 },
                 span,
             ),
             BindingError::MutableGuard { name, span } => (
                 Problem::MutableGuard {
-                    reference: FlanStringAtom::from(reference_text_of(&name)),
+                    reference: FlanStringAtom::from(variable_text_of(&name)),
                     span: span.clone(),
                 },
                 span,
@@ -3451,7 +3451,7 @@ mod tests {
             ),
             (
                 "import { a, \"c, d\": #ident(\"e f\") } from core:x; => a",
-                "t:1:21: Unused import `#ident(\"e f\")`: use it, or remove it.",
+                "t:1:21: Unused import `\"e f\"`: use it, or remove it.",
             ),
             (
                 "import ns from core:x; => 1",
@@ -3536,7 +3536,7 @@ mod tests {
         ] {
             let message = check_eval(src).unwrap_err().to_string();
             assert!(
-                message.contains("Unbound variable: `#ident(\"(anonymous)\")`"),
+                message.contains("Unbound variable: `\"(anonymous)\"`"),
                 "{src}: {message}"
             );
         }
@@ -4382,7 +4382,7 @@ export class Box {
             ),
             (
                 "const #ident(\"(anonymous)\") = fn () => #ident(\"(anonymous)\")\n#ident(\"(anonymous)\")",
-                vec!["1:40: Cannot use `#ident(\"(anonymous)\")` in its own declaration."],
+                vec!["1:40: Cannot use `\"(anonymous)\"` in its own declaration."],
             ),
             (
                 "const a = a\nfn g(x) { return; 1 }\n[b, a, b]",
@@ -4523,7 +4523,7 @@ export class Box {
             (
                 format!("class A {{ let x = (break); constructor({brk}) {{ {brk} }} }}"),
                 Some(
-                    "1:20: Cannot use `#ident(\"break break\")` in an instance variable's \
+                    "1:20: Cannot use `\"break break\"` in an instance variable's \
                      initializer: the constructor declares an argument of that name."
                         .to_string(),
                 ),

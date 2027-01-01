@@ -10,7 +10,7 @@ use flan_fval1::{SyntaxError, SyntaxLocation};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, visible_of_wtf8_bytes};
 
 use crate::lexer::DocCommentData;
-use crate::parser::{ParseError, reference_text_of};
+use crate::parser::{ParseError, reference_text_of, variable_text_of};
 
 /// Why the parse can tell that a function always produces `void`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -260,7 +260,8 @@ impl DocSection {
         for (at, entry) in entries.iter().enumerate() {
             let Some(name) = names.get(at) else {
                 let got = entry_name(&entry.rest);
-                let last = names.last().expect("non-empty named params");
+                let last = named.last().expect("non-empty named params");
+                let last = variable_text_of(last.name.as_ref().expect("named param"));
                 return Err(ParseError::Syntax(Box::new(SyntaxError::new(
                     format!(
                         "Unexpected entry `{}` in `* args:`; the function's last argument is `{last}`.",
@@ -358,9 +359,10 @@ impl DocSection {
         if let Some(after) = written.strip_prefix(name.as_bytes())
             && matches!(after.first(), None | Some(b' ' | b'\t' | b':'))
         {
+            let shown = variable_text_of(param.name.as_ref().expect("named param"));
             return ParseError::Syntax(Box::new(SyntaxError::new(
                 format!(
-                    "The entry of `{name}` in `* args:` must be written `* {name}: <text>`, with the name right after the `* ` and the `:` right after the name."
+                    "The entry of `{shown}` in `* args:` must be written `* {name}: <text>`, with the name right after the `* ` and the `:` right after the name."
                 ),
                 self.locate(line, 2, loc_at),
             )));

@@ -341,7 +341,7 @@ export class VatLoader {
       // Located in the given program's text by a fact, which the calling vat
       // may not have, rather than by the error's own span.
       throw FlanRuntimeError.unboundVariable(
-        VarRef.referenceTextOf(unbound.name),
+        VarRef.variableTextOf(unbound.name),
         FlanAst.nearestSpanOf(program, unbound));
     }
   }

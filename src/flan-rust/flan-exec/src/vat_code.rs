@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::{AstError, CoreProgram};
-use flan_ast::{NotInProject, PROJECT_FILE_MODULE_NAME, is_project_file, reference_text_of};
+use flan_ast::{NotInProject, PROJECT_FILE_MODULE_NAME, is_project_file, variable_text_of};
 use flan_data_model::{FabricRecord, FabricSymbol, Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ParseError, ScopeBindings, VatProgram,
@@ -14,7 +14,7 @@ use flan_parse::{
     module_from_value, path_of_program_value, program_from_value, program_from_value_at,
     vat_program_of,
 };
-use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf};
+use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, name_text_of_atom};
 use num_bigint::BigInt;
 
 use crate::compile::{CodeUnit, CompileEnv, IotaPlan, compile_core_program};
@@ -382,7 +382,7 @@ impl VatCode {
         if let Err(BindingError::UnboundVariable { name, span }) =
             check_core_bindings(&program, &empty, &self.granted, &empty)
         {
-            let reference = FlanStringAtom::from(reference_text_of(&name));
+            let reference = FlanStringAtom::from(variable_text_of(&name));
             let span = attach_path(span.as_ref(), path.as_ref());
             let problem = Problem::UnboundVariable { reference, span };
             return Err(EvalError::Runtime(problem_err(problem)));
@@ -683,10 +683,7 @@ fn scope_option(
 
 /// Shows a symbol as a message quotes it.
 fn quoted_symbol(symbol: &FlanStringAtom) -> FlanStringAtom {
-    let mut result = FlanStringAtomBuf::from("`@");
-    result.push_string(symbol);
-    result.push_str("`");
-    result.into_atom()
+    FlanStringAtom::from(format!("`@{}`", name_text_of_atom(symbol)))
 }
 
 /// Gets the string which a keyword argument is, if there is one. It must not be empty.

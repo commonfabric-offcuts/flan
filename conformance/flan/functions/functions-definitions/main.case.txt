@@ -161,7 +161,7 @@ $ flan --eval '=> [3, 4, 5].map(fn fact(-, n) => (n <= 1) ? 1 : n * fact(0, n - 
 $ flan --eval 'const f = fn (n) => #ident("(anonymous)")(n); => f(1)'
 --
 stderr:
-(program):1:21-41: Unbound variable: `#ident("(anonymous)")`.
+(program):1:21-41: Unbound variable: `"(anonymous)"`.
 --
 exit 1
 
@@ -175,7 +175,7 @@ $ flan --eval 'const #ident("(anonymous)") = 5; const f = fn () => (fn () => #id
 $ flan --eval 'const #ident("(anonymous)") = fn () => #ident("(anonymous)"); => 1'
 --
 stderr:
-(program):1:40: Cannot use `#ident("(anonymous)")` in its own declaration.
+(program):1:40: Cannot use `"(anonymous)"` in its own declaration.
 --
 exit 1
 
@@ -202,7 +202,7 @@ $ flan --eval 'class K { const #ident("(anonymous)") = 1; public make() => (fn (
 $ flan --eval 'class K { const #ident("(anonymous)") = 1; public get() => #ident("(anonymous)"); static public make() => (fn () => #ident("(anonymous)")) }; => K'
 --
 stderr:
-(program):1:117: Cannot use instance variable `#ident("(anonymous)")` in the class's static code.
+(program):1:117: Cannot use instance variable `"(anonymous)"` in the class's static code.
 --
 exit 1
 
@@ -213,13 +213,13 @@ exit 1
 $ flan --eval 'fval1:#core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.VarRef@1 { name: @"(anonymous)" } } }'
 --
 stderr:
-flan: Unbound variable: `#ident("(anonymous)")`.
+flan: Unbound variable: `"(anonymous)"`.
 --
 exit 1
 
 $ fvi --no-read '#ident("(anonymous)")'
 --
 stderr:
-(program):1:1-21: Unbound variable: `#ident("(anonymous)")`.
+(program):1:1-21: Unbound variable: `"(anonymous)"`.
 --
 exit 2

@@ -1,4 +1,5 @@
 import { MessageText } from '#x/MessageText';
+import { ReservedWords } from '#x/ReservedWords';
 
 /**
  * Utilities for "identifiers," as the manual's `flan/values.md` defines them: a
@@ -71,6 +72,21 @@ export class IdentifierUtil {
     return IdentifierUtil.isIdentifier(name)
       ? name
       : `"${MessageText.contentOf(name)}"`;
+  }
+
+  /**
+   * Gets the text of a name (a method's, or one imported from a source) as an
+   * error message shows it where it stands by itself, and not after a `.`: as
+   * {@link #nameTextOf} gives it, but with a reserved word as a string literal
+   * too, as by itself it would be read as the word.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static loneNameTextOf(name) {
+    return ReservedWords.has(name)
+      ? `"${name}"`
+      : IdentifierUtil.nameTextOf(name);
   }
 
   static {

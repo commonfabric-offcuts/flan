@@ -1070,8 +1070,8 @@ made from, each a script in `src/tester/lint/`:
   palettes in `src/flan-js/std-tty/export/DefaultPalette.js`, and in
   `src/flan-rust/flan-tty/src/palette.rs`, must match the fenced records in
   `src/flan-system/core/tty.flan` byte for byte; and the reserved words of
-  `src/flan-js/flan-ast/export/ReservedWords.js`, and of
-  `src/flan-rust/flan-ast/src/lib.rs`, must be those of the table in
+  `src/flan-js/text-syntax/export/ReservedWords.js`, and of
+  `src/flan-rust/flan-util/src/identifier.rs`, must be those of the table in
   `docs/flan/grammar.md`, in the same order; and the version of Unicode which
   [the
   manual](../../src/flan-system/skeletons/core/implementation.flan#the-unicode-version)

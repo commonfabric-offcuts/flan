@@ -3,6 +3,7 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError, SourceName } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -159,7 +160,7 @@ export class FabricFlanCodeFormat extends FabricDataFormat {
     } else if (!FabricFlanCodeFormat.#FORMS.includes(value.string)) {
       throw FlanRuntimeError.optionWrongValue('form',
         '`@program`, `@topLevel`, `@expression`, or `@module`',
-        `\`@${value.string}\``, 'keyword');
+        `\`@${IdentifierUtil.nameTextOf(value.string)}\``, 'keyword');
     }
 
     return value.string;

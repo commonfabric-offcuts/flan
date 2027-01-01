@@ -55,3 +55,18 @@ describe('nameTextOf()', () => {
     expect(IdentifierUtil.nameTextOf(name)).toBe(expected);
   });
 });
+
+describe('loneNameTextOf()', () => {
+  test.each`
+    name            | expected
+    ${'length'}     | ${'length'}
+    ${'from'}       | ${'from'}
+    ${'get length'} | ${'"get length"'}
+    ${''}           | ${'""'}
+    ${'\ud800'}     | ${'"\\u{d800}"'}
+    ${'import'}     | ${'"import"'}
+    ${'this'}       | ${'"this"'}
+  `('$name', ({ name, expected }) => {
+    expect(IdentifierUtil.loneNameTextOf(name)).toBe(expected);
+  });
+});

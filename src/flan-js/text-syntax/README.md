@@ -17,7 +17,11 @@ categories of characters:
   ASCII letters, digits, and `_`, at most 100 characters), which tags are
   built from (`@this/util`'s `TagSyntax`), and `nameTextOf()`, which writes
   a method's or a getter's name as Flan does after a `.`: as is for an
-  identifier, otherwise as the string literal that denotes it.
+  identifier, otherwise as the string literal that denotes it; and
+  `loneNameTextOf()`, for a name which stands by itself in a message, which
+  writes a reserved word as a string literal too.
+* `ReservedWords`: the one list of Flan's reserved words, which the parser
+  checks names against, and by which messages show a name.
 * `MessageText`: how a message shows the text it quotes, so that no
   character which is not graphic appears in it as itself: `contentOf()`, for
   a string quoted as itself (its content as a string literal writes it,
@@ -33,5 +37,5 @@ categories of characters:
 The error classes (`@this/error`) show what their messages quote with
 `MessageText`, as the manual's errors page states ("Quoting in messages"),
 and the errors catalog (`ProblemCatalog`) writes a method's or a getter's
-name with `nameTextOf()`: a problem's payload holds the bare name, and its
+name with `nameTextOf()` or `loneNameTextOf()`: a problem's payload holds the bare name, and its
 message the name as a message shows it.

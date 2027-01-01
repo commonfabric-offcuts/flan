@@ -782,7 +782,7 @@ export class UnusedBindings {
    */
   static messageOf(found) {
     const { kind, name, what } = found;
-    const text = VarRef.referenceTextOf(name);
+    const text = VarRef.variableTextOf(name);
 
     if (kind === 'markedUsed') {
       return `Cannot mark \`${text}\` unused: it is used.`;

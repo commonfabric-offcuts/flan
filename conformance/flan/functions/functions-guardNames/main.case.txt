@@ -118,7 +118,7 @@ exit 1
 $ flan --eval 'let #ident("my G") = Int; const x :: #ident("my G") = 1; => x'
 --
 stderr:
-(program):1:38-51: Cannot use `#ident("my G")` as a guard: it is a `let` variable.
+(program):1:38-51: Cannot use `"my G"` as a guard: it is a `let` variable.
 --
 exit 1
 

@@ -237,10 +237,10 @@ export class VarSetExec {
 
           if (bound === Environment.UNBOUND) {
             throw FlanRuntimeError.unboundVariable(
-              VarRef.referenceTextOf(this.#name));
+              VarRef.variableTextOf(this.#name));
           } else if (!(bound instanceof Cell)) {
             throw FlanRuntimeError.notAVariable(
-              VarRef.referenceTextOf(this.#name));
+              VarRef.variableTextOf(this.#name));
           }
 
           this.#assignCell(bound, frame);
@@ -249,7 +249,7 @@ export class VarSetExec {
 
         default: {
           throw FlanRuntimeError.notAVariable(
-            VarRef.referenceTextOf(this.#name));
+            VarRef.variableTextOf(this.#name));
         }
       }
     } catch (e) {

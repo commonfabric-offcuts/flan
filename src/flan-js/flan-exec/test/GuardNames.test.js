@@ -80,13 +80,13 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
       'class C { static let G = Int; static { const x :: G = 1; x } }\n=> C', 'G'],
     ['`#ident(...)` `let` variable',
       'let #ident("my G") = Int\nconst x :: #ident("my G") = 1\n=> x',
-      '#ident("my G")']
-  ])('throws for %s at translation time', (label_unused, src, refText) => {
+      '"my G"']
+  ])('throws for %s at translation time', (label_unused, src, shown) => {
     const err = prepareErrorOf(src);
 
     expect(err.problem?.name).toBe('MutableGuard');
     expect(err.catalogMessage)
-      .toBe(`Cannot use \`${refText}\` as a guard: it is a \`let\` variable.`);
+      .toBe(`Cannot use \`${shown}\` as a guard: it is a \`let\` variable.`);
     expect(err.span).not.toBeNull();
   });
 

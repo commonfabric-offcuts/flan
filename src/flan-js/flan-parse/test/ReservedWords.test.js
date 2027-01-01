@@ -1,5 +1,5 @@
-import { ReservedWords } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
+import { ReservedWords } from '@this/text-syntax';
 
 describe('the parser\'s reserved words', () => {
   test.each(ReservedWords.WORDS)('the parser throws for `%s` as a name', (word) => {

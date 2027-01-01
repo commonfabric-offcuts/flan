@@ -50,7 +50,7 @@ export class Unassigned {
    */
   errorOf(name, span, isSet = false) {
     return FlanRuntimeError.withSpan(
-      FlanRuntimeError.variableNotAssigned(VarRef.referenceTextOf(name),
+      FlanRuntimeError.variableNotAssigned(VarRef.variableTextOf(name),
         this.#isStatic, this.#isMemberClass, isSet),
       span);
   }

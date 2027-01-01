@@ -5,7 +5,7 @@ arguments and its result.
 
 import { BLANKS, END_CHAR, isAllOf } from this:characters
 import { Strings } from this:lists
-import { shownName, stop, visible } from this:problems
+import { shownName, shownVariable, stop, visible } from this:problems
 
 ---
 The characters which end the name in an argument's entry.
@@ -148,7 +148,8 @@ export class DocParts {
         stop(
           ```
             Unexpected entry `${visible(entryName(text))}` in `* args:`; the \
-            function's last argument is `${names[names.length - 1]}`.
+            function's last argument is `${shownVariable(
+              named[names.length - 1].payload[@name].string)}`.
             -```,
           at + 4)
       } else if (!text.startsWithSeq(`${name}:`)) {
@@ -193,9 +194,9 @@ export class DocParts {
     if (written.startsWithSeq(name) && (!after? || NAME_ENDS.locate(after)?)) {
       stop(
         ```
-          The entry of `${name}` in `* args:` must be written \
-          `* ${name}: <text>`, with the name right after the `* ` and the `:` \
-          right after the name.
+          The entry of `${shownVariable(arg.payload[@name].string)}` in \
+          `* args:` must be written `* ${name}: <text>`, with the name right \
+          after the `* ` and the `:` right after the name.
           -```,
         at + 2)
     }

@@ -1,10 +1,9 @@
 import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { IdentifierUtil, MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText, ReservedWords } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';
-import { ReservedWords } from '#x/ReservedWords';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -78,6 +77,22 @@ export class VarRef extends FabricPickle {
    */
   static FORM_WORD = 'ident';
 
+  /**
+   * @type {ReadonlyMap<string, string>} The reserved words which are references
+   * themselves, in a class's code, by the names which they refer to:
+   * `Class.THIS_NAME` and `Class.CLASS_NAME`. Neither is a word, so that no
+   * reserved word written plainly is a reference to a variable of its own name.
+   */
+  static REFERENCE_WORDS =
+    new Map([['class this', 'this'], ['class class', 'class']]);
+
+  /**
+   * @type {Set<string>} The names which loops and functions bind their breakers
+   * under, which no `breaker` form refers to.
+   */
+  static #FORM_BREAKERS = Object.freeze(new Set(
+    ['break', 'continue', 'return'].map((word) => Block.breakerNameOf(word))));
+
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('VarRef');
 
@@ -93,32 +108,17 @@ export class VarRef extends FabricPickle {
   }
 
   /**
-   * Gets the text of a namespace's name as a message shows it where only a name
-   * can be meant: as it is, if a program can write it so, and otherwise as a
-   * string literal (`"a b"`), its content as a message shows a string's. Where
-   * the text is what a program would write, {@link #referenceTextOf} gives it.
-   *
-   * @param {string} name The name.
-   * @returns {string} The text.
-   */
-  static namespaceTextOf(name) {
-    return ReservedWords.has(name)
-      ? `"${name}"`
-      : IdentifierUtil.nameTextOf(name);
-  }
-
-  /**
    * Gets the text of a reference to the variable of the given name, as a
    * program writes it: the name itself where that is a reference to it (an
    * identifier which is not a reserved word); for the name which `this` or
-   * `class` refers to, the word (see `ReservedWords.REFERENCE_WORDS`); for the
-   * name a `block` binds its breaker under, `break <name>`, the form
-   * `breaker <name>`; and
-   * otherwise the `#ident("<name>")` form (as for the names loops and
+   * `class` refers to, the word (see {@link #REFERENCE_WORDS}); for the name a
+   * `block` binds its breaker under, `break <name>`, the form `breaker <name>`;
+   * and otherwise the `#ident("<name>")` form (as for the names loops and
    * functions bind theirs under, `break break` and the like), its string
    * literal's content as a message shows a string's
-   * (`MessageText.contentOf()`). As messages write a variable's name, and as
-   * a doc comment's `* args:` names an argument.
+   * (`MessageText.contentOf()`). It is for a message's text of a program, and
+   * is how a doc comment's `* args:` names an argument. Where a message has the
+   * name alone, {@link #variableTextOf} gives its text.
    *
    * @param {string} name The name.
    * @returns {string} The text.
@@ -132,7 +132,7 @@ export class VarRef extends FabricPickle {
       return name;
     }
 
-    const word = ReservedWords.REFERENCE_WORDS.get(name);
+    const word = VarRef.REFERENCE_WORDS.get(name);
 
     if (word !== undefined) {
       return word;
@@ -152,6 +152,42 @@ export class VarRef extends FabricPickle {
     }
 
     return `#${VarRef.FORM_WORD}("${MessageText.contentOf(name)}")`;
+  }
+
+  /**
+   * Gets the text of a name of a variable (of any kind, a namespace's and a
+   * named block's included) as a message shows it where the message says what
+   * kind of thing it names, or where only a name can be meant: the name itself
+   * where that is a reference to the variable; for the name which `this` or
+   * `class` refers to, the word; for the name a `block` binds its breaker
+   * under, the form `breaker <name>`, as a program writes it; and otherwise a
+   * string literal (`"a b"`), its content as a message shows a string's. A
+   * reserved word is in a string literal too, as by itself it would be read as
+   * the word.
+   *
+   * @param {string} name The name.
+   * @returns {string} The text.
+   */
+  static variableTextOf(name) {
+    if (typeof name !== 'string') {
+      throw FlanArgError.mustBe('name', 'string');
+    }
+
+    const word = VarRef.REFERENCE_WORDS.get(name);
+
+    if (word !== undefined) {
+      return word;
+    }
+
+    const prefix = Block.breakerNameOf('');
+
+    if (name.startsWith(prefix) && !VarRef.#FORM_BREAKERS.has(name)) {
+      const rest = name.slice(prefix.length);
+
+      return `${Block.BREAKER_KEYWORD} ${VarRef.referenceTextOf(rest)}`;
+    }
+
+    return IdentifierUtil.loneNameTextOf(name);
   }
 
   static {

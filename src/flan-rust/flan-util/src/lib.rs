@@ -40,14 +40,14 @@ pub use flan_string::{
 };
 pub use float_pow::float_pow;
 pub use identifier::{
-    MAX_IDENTIFIER_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS, is_identifier,
-    is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
-    is_unquoted_tag,
+    MAX_IDENTIFIER_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS, RESERVED_WORDS, is_identifier,
+    is_minimal_whole_number, is_reserved_word, is_tag, is_type_tag, is_unquoted_key,
+    is_unquoted_pickle_tag, is_unquoted_tag,
 };
 pub use location::{LineCol, LineLocator, LineTally, Span, format_span_location};
 pub use message_text::{
-    content_of, content_of_string, is_non_graphic, list_of, name_text_of_atom, visible_of,
-    visible_of_string, visible_of_wtf8_bytes,
+    content_of, content_of_string, is_non_graphic, list_of, lone_name_text_of_atom,
+    name_text_of_atom, visible_of, visible_of_string, visible_of_wtf8_bytes,
 };
 pub use sharing::shares_storage;
 pub use source_name::{SOURCE_PRELUDE, SOURCE_PROGRAM, SOURCE_STDIN, SOURCE_TEXT, source_entry};

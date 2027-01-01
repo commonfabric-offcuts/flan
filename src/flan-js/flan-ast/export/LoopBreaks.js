@@ -1,14 +1,13 @@
 import { FlanArgError } from '@this/error';
-import { IdentifierUtil } from '@this/text-syntax';
 
 import { AstWalk } from '#p/AstWalk';
 import { NameScope } from '#p/NameScope';
 import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
+import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
-/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
  * @typedef {{
@@ -117,12 +116,15 @@ export class LoopBreaks {
         + 'function.';
     }
 
-    const hint = (blockName === null)
-      ? ''
-      : `; to break the block \`${blockName}\`, write `
-        + `\`break ${blockName} <value>\` or \`break ${blockName}\``;
+    if (blockName === null) {
+      return `Cannot use \`${word}\` outside a loop.`;
+    }
 
-    return `Cannot use \`${word}\` outside a loop${hint}.`;
+    const form = `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(blockName)}`;
+
+    return `Cannot use \`${word}\` outside a loop; to break the block `
+      + `\`${VarRef.variableTextOf(blockName)}\`, write \`${form} <value>\` or `
+      + `\`${form}\`.`;
   }
 
   /**
@@ -230,7 +232,6 @@ export class LoopBreaks {
     const value     = (args.length === 1) ? args[0] : null;
     const blockName = (!inFunction && (word === Loop.BREAK_KEYWORD)
         && (value?.kind === 'varRef')
-        && IdentifierUtil.isIdentifier(value.name)
         && LoopBreaks.#isBlockName(value.name, names))
       ? value.name
       : null;

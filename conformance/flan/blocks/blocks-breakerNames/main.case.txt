@@ -86,7 +86,7 @@ exit 1
 $ flan initializer.flan
 --
 stderr:
-initializer.flan:5:14: Cannot use `#ident("break break")` in an instance variable's initializer: the constructor declares an argument of that name.
+initializer.flan:5:14: Cannot use `"break break"` in an instance variable's initializer: the constructor declares an argument of that name.
 --
 exit 1
 
