@@ -4,6 +4,7 @@ import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Intrinsics } from '#x/Intrinsics';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -266,15 +267,13 @@ export class PlainVoids {
   /**
    * Gets how a program writes the escape which calls a breaker.
    *
-   * @param {string} breakerName The name of the breaker.
+   * @param {VarId} id The breaker's id.
    * @returns {{ form: string, word: string }} The `form` with no value, such as
    *   `break k`, and the `word` which begins it.
    */
-  static #escapeOf(breakerName) {
-    const name = breakerName.slice(Block.breakerNameOf('').length);
-
-    return ((name === 'return') || (name === 'break'))
-      ? { form: name, word: name }
+  static #escapeOf({ name, role }) {
+    return (name === null)
+      ? { form: role, word: role }
       : { form: `break ${VarRef.referenceTextOf(name)}`, word: 'break' };
   }
 
@@ -286,7 +285,7 @@ export class PlainVoids {
    */
   static #isEscape(node) {
     return (node.target.kind === 'varRef') && (node.name === Block.BREAK_METHOD)
-      && node.target.id.startsWith(Block.breakerNameOf(''));
+      && (node.target.id instanceof VarId);
   }
 
   /**
@@ -299,7 +298,7 @@ export class PlainVoids {
   static #isVoid(node) {
     return (node.kind === 'block') && (node.statements.length === 0)
       && (node.vars.length === 0) && (node.funcs.length === 0)
-      && (node.result === null) && (node.breakerName === null);
+      && (node.result === null) && (node.breakerId === null);
   }
 
   /**

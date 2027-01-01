@@ -105,7 +105,7 @@ exit 1
 $ flan breaker.fval1
 --
 stderr:
-Cannot assign to `k`: it is not a `let` variable.
+flan: Unbound variable: `k`.
 --
 exit 1
 

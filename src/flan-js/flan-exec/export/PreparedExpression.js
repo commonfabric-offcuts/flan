@@ -13,6 +13,7 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('@this/flan-ast').Call} Call */
 /** @typedef {import('@this/flan-ast').Class} Class */
 /** @typedef {import('@this/flan-ast').GuardCheck} GuardCheck */
+/** @typedef {import('@this/flan-ast').Id} Id */
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
 /** @typedef {import('@this/flan-ast').Literal} Literal */
@@ -44,10 +45,10 @@ export class PreparedExpression {
   #frameSize;
 
   /**
-   * @type {ReadonlyArray<string>} Names of external variables read from the
-   * host `Environment`, in capture slot order.
+   * @type {ReadonlyArray<Id>} Ids of external variables read from the host
+   * `Environment`, in capture slot order.
    */
-  #externalNames;
+  #externalIds;
 
   /**
    * @type {?WeakMap<Environment, ExecFrame>} Cached root frames by immutable
@@ -88,8 +89,8 @@ export class PreparedExpression {
 
     this.#exec          = translated.exec;
     this.#frameSize     = translated.frameSize;
-    this.#externalNames = translated.externalNames;
-    const hasExternal   = (this.#externalNames.length > 0);
+    this.#externalIds = translated.externalIds;
+    const hasExternal   = (this.#externalIds.length > 0);
     this.#frameCache    = (hasExternal && (this.#frameSize === 0))
       ? new WeakMap()
       : null;
@@ -142,7 +143,7 @@ export class PreparedExpression {
       let cached = this.#frameCache.get(checked);
 
       if (cached === undefined) {
-        cached = ExecFrame.fromEnvironment(checked, this.#externalNames, 0);
+        cached = ExecFrame.fromEnvironment(checked, this.#externalIds, 0);
         this.#frameCache.set(checked, cached);
       }
 
@@ -151,7 +152,7 @@ export class PreparedExpression {
       let captures = this.#capturesCache.get(checked);
 
       if (captures === undefined) {
-        captures = ExecFrame.extractExternal(checked, this.#externalNames);
+        captures = ExecFrame.extractExternal(checked, this.#externalIds);
         this.#capturesCache.set(checked, captures);
       }
 
@@ -159,7 +160,7 @@ export class PreparedExpression {
         new Array(this.#frameSize), captures, checked.iotaFactory);
     } else {
       frame = ExecFrame.fromEnvironment(
-        checked, this.#externalNames, this.#frameSize);
+        checked, this.#externalIds, this.#frameSize);
     }
 
     // The evaluation starts at the top of the program, as far as stack

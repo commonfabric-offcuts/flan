@@ -19,7 +19,7 @@ use flan_ast::core_ast::{
     CoreExpr, CoreFunction, CoreIf, CoreMessage, CoreProgram, CoreResultGuard, CoreVarDef,
     CoreVarRef, CoreVarSet,
 };
-use flan_ast::{BinaryOp, CLASS_NAME, THIS_NAME, UnaryOp};
+use flan_ast::{BinaryOp, CLASS_NAME, Id, THIS_NAME, UnaryOp, VarId};
 use flan_data_model::Value;
 use flan_parse::{BindingKind, VatProgram};
 use flan_util::{FlanStringAtom, Span};
@@ -268,9 +268,6 @@ pub(crate) struct FuncCode {
     pub(crate) capture_specs: Vec<CaptureSpec>,
     pub(crate) self_capture_slot: Option<u32>,
     pub(crate) return_breaker_slot: Option<u32>,
-    /// Whether the program can reach the return breaker (see
-    /// `CompiledExpr::Block::is_breaker_reachable`).
-    pub(crate) is_return_breaker_reachable: bool,
     pub(crate) arg_guards: Vec<CompiledGuardRef>,
     pub(crate) arg_guard_checks: Vec<ArgGuardCheckSpec>,
     pub(crate) result_guard: Option<CompiledResultGuard>,
@@ -284,7 +281,7 @@ pub(crate) struct FuncCode {
     /// nearest enclosing AST node up to the program, with inherited path).
     pub(crate) enclosing_span: Span,
     /// Locating span for errors arising inside `body` (the unwrapped
-    /// `"break return"` block's span if non-empty, else `enclosing_span`).
+    /// block's span which a `return` ends, if non-empty, else `enclosing_span`).
     pub(crate) body_enclosing_span: Span,
     /// Optional fixed `iota` ID from a system Flan module's `IotaPlan`.
     pub(crate) iota_override: Option<i64>,
@@ -305,7 +302,6 @@ impl FuncCode {
             capture_specs: Vec::new(),
             self_capture_slot: None,
             return_breaker_slot: None,
-            is_return_breaker_reachable: false,
             arg_guards: Vec::new(),
             arg_guard_checks: Vec::new(),
             result_guard: None,
@@ -696,10 +692,10 @@ pub(crate) struct CompiledIf {
 pub(crate) struct CompiledBlock {
     pub(crate) stmts: Vec<StmtId>,
     pub(crate) result: Option<CompiledBlockResult>,
-    /// Optional heap breaker binding `(local_slot, binding_name)`, set
+    /// Optional heap breaker binding `(local_slot, block_name)`, set
     /// only when the block's breaker is observed as a value or captured
     /// across a closure boundary.
-    pub(crate) breaker: Option<(u32, FlanStringAtom)>,
+    pub(crate) breaker: Option<(u32, Option<FlanStringAtom>)>,
     /// Whether the program refers to the breaker other than to call its
     /// `break`, and so can reach it. If not, it takes no number.
     pub(crate) is_breaker_reachable: bool,
@@ -748,8 +744,8 @@ pub(crate) struct CompiledCall {
     pub(crate) name: Option<FlanStringAtom>,
     pub(crate) pos_args: Vec<(ExprId, Span)>,
     pub(crate) kw_args: Vec<(FlanStringAtom, ExprId, Span)>,
-    /// True when calling `.break(...)` on a `Var("break ...")` breaker
-    /// reference, so `void` reports `"the value of a \`break\` or \`return\`"`.
+    /// True when calling `.break(...)` on a reference to a block's breaker,
+    /// so `void` reports `"the value of a \`break\` or \`return\`"`.
     pub(crate) is_escape_call: bool,
     pub(crate) span: Span,
 }
@@ -943,7 +939,7 @@ fn locating_span_against(sp: Option<&Span>, around: &Span) -> Span {
 
 fn resolve_exec_span_against(expr: &CoreExpr, around: &Span) -> Span {
     match expr {
-        CoreExpr::Block(b) if !b.result_opt && b.result.is_some() && b.breaker_name.is_none() => {
+        CoreExpr::Block(b) if !b.result_opt && b.result.is_some() && b.breaker_id.is_none() => {
             let b_loc = locating_span_against(b.span.as_ref(), around);
             let res = resolve_span_against(stated_result_of(b).and_then(CoreExpr::span), &b_loc);
             if span_non_empty(&res) {
@@ -1123,7 +1119,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     let CoreExpr::Block(b) = expr else {
         return None;
     };
-    if b.breaker_name.is_some()
+    if b.breaker_id.is_some()
         || !b.funcs.is_empty()
         || !b.statements.is_empty()
         || b.vars.len() != 1
@@ -1143,7 +1139,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     let CoreExpr::VarRef(test_ref) = &*iv.expr else {
         return None;
     };
-    if test_ref.id != var.id {
+    if test_ref.id.name() != Some(&var.id) {
         return None;
     }
     let CoreExpr::Literal(then_lit) = &*if_node.then_branch else {
@@ -1167,7 +1163,7 @@ fn match_opt_array_operand(expr: &CoreExpr) -> Option<(&CoreExpr, Option<&Span>,
     let CoreExpr::VarRef(arg_ref) = &msg.args[0] else {
         return None;
     };
-    if arg_ref.id != var.id {
+    if arg_ref.id.name() != Some(&var.id) {
         return None;
     }
     Some((&var.expr, b.span.as_ref(), var.span.as_ref()))
@@ -1225,7 +1221,7 @@ struct LocalBinding {
 
 struct BlockBreakerInfo {
     expr_id: ExprId,
-    name: FlanStringAtom,
+    id: VarId,
     slot: u32,
     materialized: bool,
 }
@@ -1283,6 +1279,8 @@ struct Boundary {
     block_stack: Vec<BlockScope>,
     captures: Vec<CaptureSpec>,
     capture_map: HashMap<FlanStringAtom, (u32, bool)>, // name -> (cap_idx, is_cell)
+    /// The captures of blocks' breakers.
+    breaker_captures: HashMap<VarId, u32>,
     /// The captures of `THIS_LEVEL_SLOT` and `CLASS_LEVEL_SLOT` made by
     /// `resolve_level_slot`.
     level_captures: [Option<u32>; 2],
@@ -1301,7 +1299,6 @@ struct Boundary {
     /// On `BoundaryKind::ClassOuter`, `(own_name, name_hidden)`, if the class has a name, for resolving
     /// `CoreExpr::StaticRef` context (`Static` / `Instance` / `Nested`).
     class_own_name: Option<(FlanStringAtom, bool)>,
-    is_return_breaker_reachable: bool,
 }
 
 impl Boundary {
@@ -1321,6 +1318,7 @@ impl Boundary {
             }],
             captures: Vec::new(),
             capture_map: HashMap::new(),
+            breaker_captures: HashMap::new(),
             level_captures: [None; 2],
             self_name,
             self_capture_slot: None,
@@ -1331,7 +1329,6 @@ impl Boundary {
             ctor_member_kind: MemberVarKind::Local,
             ctor_body_guard_slots: HashMap::new(),
             class_own_name: None,
-            is_return_breaker_reachable: false,
         }
     }
 
@@ -1367,13 +1364,13 @@ impl Boundary {
         slot
     }
 
-    fn push_block(&mut self, breaker_spec: Option<(ExprId, FlanStringAtom)>) {
+    fn push_block(&mut self, breaker_spec: Option<(ExprId, VarId)>) {
         let saved_next_slot = self.next_slot;
-        let breaker = breaker_spec.map(|(expr_id, name)| {
+        let breaker = breaker_spec.map(|(expr_id, id)| {
             let slot = self.alloc_slot();
             BlockBreakerInfo {
                 expr_id,
-                name,
+                id,
                 slot,
                 materialized: false,
             }
@@ -1401,36 +1398,15 @@ impl Boundary {
     }
 
     fn lookup_local_mut(&mut self, name: &FlanStringAtom) -> Option<&mut LocalBinding> {
-        for scope in self.block_stack.iter_mut().rev() {
-            if let Some(binding) = scope.bindings.get_mut(name) {
-                return Some(binding);
-            }
-            // If this scope binds a breaker of `name`, stop searching outer
-            // scopes so the breaker shadows any outer variable of the same name.
-            if scope.breaker.as_ref().is_some_and(|b| &b.name == name) {
-                return None;
-            }
-        }
-        None
+        let mut scopes = self.block_stack.iter_mut().rev();
+        scopes.find_map(|scope| scope.bindings.get_mut(name))
     }
 
-    /// Searches this boundary's block stack innermost-out for either a regular
-    /// local binding or a block breaker matching `name`.
-    fn lookup_local_or_breaker(
-        &mut self,
-        name: &FlanStringAtom,
-    ) -> Option<Result<&mut LocalBinding, &mut BlockBreakerInfo>> {
-        for scope in self.block_stack.iter_mut().rev() {
-            if let Some(binding) = scope.bindings.get_mut(name) {
-                return Some(Ok(binding));
-            }
-            if let Some(ref mut brk) = scope.breaker
-                && &brk.name == name
-            {
-                return Some(Err(brk));
-            }
-        }
-        None
+    /// Searches this boundary's block stack innermost-out for the breaker with the given id.
+    fn lookup_breaker(&mut self, id: &VarId) -> Option<&mut BlockBreakerInfo> {
+        let scopes = self.block_stack.iter_mut().rev();
+        let mut breakers = scopes.filter_map(|scope| scope.breaker.as_mut());
+        breakers.find(|brk| &brk.id == id)
     }
 }
 
@@ -1521,7 +1497,7 @@ enum CompileWork<'a> {
         class_code_id: ClassCodeId,
         has_statics: bool,
     },
-    PushBlockScope(Option<(ExprId, FlanStringAtom)>),
+    PushBlockScope(Option<(ExprId, VarId)>),
     PopBlockScope,
     PushSpan(Span),
     PopSpan,
@@ -1554,7 +1530,7 @@ struct Compiler<'a> {
     funcs: Vec<FuncCode>,
     classes: Vec<ClassCode>,
     boundaries: Vec<Boundary>,
-    /// Reference count of active local/breaker/`self_name` bindings across all
+    /// Reference count of active local/`self_name` bindings across all
     /// open boundaries, letting `resolve_in_boundary` skip boundary scans in
     /// O(1) for prelude and external names.
     bound_names: HashMap<FlanStringAtom, usize>,
@@ -1797,17 +1773,11 @@ impl<'a> Compiler<'a> {
             for k in scope.bindings.keys() {
                 self.unnote_bound(k);
             }
-            if let Some(ref brk) = scope.breaker {
-                self.unnote_bound(&brk.name);
-            }
         }
         b
     }
 
-    fn push_block(&mut self, breaker_spec: Option<(ExprId, FlanStringAtom)>) {
-        if let Some((_, ref bname)) = breaker_spec {
-            self.note_bound(bname);
-        }
+    fn push_block(&mut self, breaker_spec: Option<(ExprId, VarId)>) {
         self.boundaries
             .last_mut()
             .expect("active boundary")
@@ -1824,9 +1794,6 @@ impl<'a> Compiler<'a> {
             for k in scope.bindings.keys() {
                 self.unnote_bound(k);
             }
-            if let Some(ref brk) = scope.breaker {
-                self.unnote_bound(&brk.name);
-            }
         }
     }
 
@@ -1838,21 +1805,6 @@ impl<'a> Compiler<'a> {
             .insert_binding(name.clone(), binding);
         if is_new {
             self.note_bound(&name);
-        }
-    }
-
-    /// Unbinds a name of the function being compiled, whether it's one of its arguments' or the
-    /// function's own, since the block which is its body binds the name for something else.
-    fn hide_from_body(&mut self, name: &str) {
-        let name = FlanStringAtom::from(name);
-        let b = self.boundaries.last_mut().expect("active boundary");
-        let is_arg = b
-            .block_stack
-            .last_mut()
-            .is_some_and(|scope| scope.bindings.remove(&name).is_some());
-        let is_own = b.self_name.take_if(|own| *own == name).is_some();
-        for _ in 0..(usize::from(is_arg) + usize::from(is_own)) {
-            self.unnote_bound(&name);
         }
     }
 
@@ -1959,42 +1911,13 @@ impl<'a> Compiler<'a> {
         ResolvedOuter::Unbound
     }
 
-    fn materialize_block_breaker(&mut self, expr_id: ExprId, slot: u32, name: FlanStringAtom) {
-        if let CompiledExpr::Block(CompiledBlock { breaker, .. }) =
-            &mut self.exprs[expr_id.0 as usize]
+    /// Notes that the program refers to a breaker other than to call its `break`.
+    fn note_reachable_breaker(&mut self, id: &VarId) {
+        let mut boundaries = self.boundaries.iter_mut().rev();
+        if let Some(brk) = boundaries.find_map(|b| b.lookup_breaker(id))
+            && let CompiledExpr::Block(block) = &mut self.exprs[brk.expr_id.0 as usize]
         {
-            *breaker = Some((slot, name));
-        }
-    }
-
-    /// Notes that the program refers to `name` other than to call its `break`,
-    /// if `name` is that of a breaker in scope: of a block, or of a function's
-    /// `return`.
-    fn note_reachable_breaker(&mut self, name: &FlanStringAtom) {
-        for b in (0..self.boundaries.len()).rev() {
-            let boundary = &mut self.boundaries[b];
-            match boundary.lookup_local_or_breaker(name) {
-                Some(Ok(_)) => return,
-                Some(Err(brk)) => {
-                    let expr_id = brk.expr_id;
-                    if let CompiledExpr::Block(CompiledBlock {
-                        is_breaker_reachable,
-                        ..
-                    }) = &mut self.exprs[expr_id.0 as usize]
-                    {
-                        *is_breaker_reachable = true;
-                    }
-                    return;
-                }
-                None => {}
-            }
-            if boundary.self_name.as_ref().is_some_and(|sn| sn == name) {
-                return;
-            }
-            if name.as_ascii() == Some("break return") && boundary.has_return_breaker {
-                boundary.is_return_breaker_reachable = true;
-                return;
-            }
+            block.is_breaker_reachable = true;
         }
     }
 
@@ -2029,51 +1952,34 @@ impl<'a> Compiler<'a> {
         name: &FlanStringAtom,
         site_for_current: Option<PromotableSite>,
     ) -> VarLoc {
-        if name.as_ascii() != Some("break return") && !self.bound_names.contains_key(name) {
+        if !self.bound_names.contains_key(name) {
             return match self.resolve_external(name) {
                 ResolvedOuter::Const(c) => VarLoc::ConstVal(c),
                 ResolvedOuter::TopLevelCell(cid) => VarLoc::TopLevelCell(cid),
                 ResolvedOuter::Unbound => VarLoc::Unbound,
             };
         }
-        // 1. Check local scopes and block breakers in `start_idx`.
+        // 1. Check local scopes in `start_idx`.
         let start_kind = self.boundaries[start_idx].kind;
-        if let Some(found) = self.boundaries[start_idx].lookup_local_or_breaker(name) {
-            match found {
-                Ok(binding) => {
-                    let slot = binding.slot;
-                    if binding.is_cell {
-                        return match start_kind {
-                            BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel => {
-                                VarLoc::LevelCell(slot)
-                            }
-                            _ => VarLoc::LocalCell(slot),
-                        };
+        if let Some(binding) = self.boundaries[start_idx].lookup_local_mut(name) {
+            let slot = binding.slot;
+            if binding.is_cell {
+                return match start_kind {
+                    BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel => {
+                        VarLoc::LevelCell(slot)
                     }
-                    if binding.is_mutable
-                        && let Some(site) = site_for_current
-                    {
-                        binding.promotables.push(site);
-                    }
-                    return match start_kind {
-                        BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel => {
-                            VarLoc::LevelVal(slot)
-                        }
-                        _ => VarLoc::LocalVal(slot),
-                    };
-                }
-                Err(brk) => {
-                    let slot = brk.slot;
-                    let expr_id = brk.expr_id;
-                    let bname = brk.name.clone();
-                    let need_patch = !brk.materialized;
-                    brk.materialized = true;
-                    if need_patch {
-                        self.materialize_block_breaker(expr_id, slot, bname);
-                    }
-                    return VarLoc::LocalVal(slot);
-                }
+                    _ => VarLoc::LocalCell(slot),
+                };
             }
+            if binding.is_mutable
+                && let Some(site) = site_for_current
+            {
+                binding.promotables.push(site);
+            }
+            return match start_kind {
+                BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel => VarLoc::LevelVal(slot),
+                _ => VarLoc::LocalVal(slot),
+            };
         }
 
         // 2. Check existing captures or lazy standalone self-name in `start_idx`.
@@ -2097,11 +2003,6 @@ impl<'a> Compiler<'a> {
                 VarLoc::CaptureVal(cap_idx)
             };
         }
-        if name.as_ascii() == Some("break return") && self.boundaries[start_idx].has_return_breaker
-        {
-            let slot = self.ensure_return_breaker_slot(start_idx);
-            return VarLoc::LocalVal(slot);
-        }
 
         // 3. Search outward iteratively across enclosing boundaries.
         let mut found_at: Option<(usize, CaptureOrigin, bool)> = None;
@@ -2109,37 +2010,22 @@ impl<'a> Compiler<'a> {
         while b > 0 {
             b -= 1;
             let b_kind = self.boundaries[b].kind;
-            if let Some(found) = self.boundaries[b].lookup_local_or_breaker(name) {
-                match found {
-                    Ok(binding) => {
-                        let slot = binding.slot;
-                        let is_mutable = binding.is_mutable;
-                        let is_cell = binding.is_cell;
-                        if is_mutable && !is_cell {
-                            self.promote_binding_at(b, name);
-                        }
-                        let origin = if matches!(
-                            b_kind,
-                            BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel
-                        ) {
-                            CaptureOrigin::LevelSlot(slot)
-                        } else {
-                            CaptureOrigin::Local(slot)
-                        };
-                        found_at = Some((b, origin, is_mutable || is_cell));
-                    }
-                    Err(brk) => {
-                        let slot = brk.slot;
-                        let expr_id = brk.expr_id;
-                        let bname = brk.name.clone();
-                        let need_patch = !brk.materialized;
-                        brk.materialized = true;
-                        if need_patch {
-                            self.materialize_block_breaker(expr_id, slot, bname);
-                        }
-                        found_at = Some((b, CaptureOrigin::Local(slot), false));
-                    }
+            if let Some(binding) = self.boundaries[b].lookup_local_mut(name) {
+                let slot = binding.slot;
+                let is_mutable = binding.is_mutable;
+                let is_cell = binding.is_cell;
+                if is_mutable && !is_cell {
+                    self.promote_binding_at(b, name);
                 }
+                let origin = if matches!(
+                    b_kind,
+                    BoundaryKind::InstanceLevel | BoundaryKind::StaticLevel
+                ) {
+                    CaptureOrigin::LevelSlot(slot)
+                } else {
+                    CaptureOrigin::Local(slot)
+                };
+                found_at = Some((b, origin, is_mutable || is_cell));
                 break;
             }
             if let Some(&(cap_idx, is_cell)) = self.boundaries[b].capture_map.get(name) {
@@ -2165,14 +2051,9 @@ impl<'a> Compiler<'a> {
                 found_at = Some((b, origin, false));
                 break;
             }
-            if name.as_ascii() == Some("break return") && self.boundaries[b].has_return_breaker {
-                let slot = self.ensure_return_breaker_slot(b);
-                found_at = Some((b, CaptureOrigin::Local(slot), false));
-                break;
-            }
         }
 
-        let Some((origin_b, mut cur_origin, is_cell)) = found_at else {
+        let Some((origin_b, origin, is_cell)) = found_at else {
             return match self.resolve_external(name) {
                 ResolvedOuter::Const(c) => VarLoc::ConstVal(c),
                 ResolvedOuter::TopLevelCell(cid) => VarLoc::TopLevelCell(cid),
@@ -2180,26 +2061,75 @@ impl<'a> Compiler<'a> {
             };
         };
 
-        // Thread flat capture specs forward from `origin_b + 1` to `start_idx`.
-        // `InstanceLevel`, `StaticLevel`, and `ClassMemberFn` pass class/level
-        // captures straight through without allocating per-object or per-call
-        // capture arrays.
-        for boundary in &mut self.boundaries[(origin_b + 1)..=start_idx] {
+        let origin = self.carry_in(origin, origin_b, start_idx, |boundary, cap_idx| {
+            boundary
+                .capture_map
+                .insert(name.clone(), (cap_idx, is_cell));
+        });
+        origin.loc(is_cell)
+    }
+
+    /// Threads flat captures of what is at `origin` in boundary `from` inward to boundary `to`,
+    /// calling `note` with each boundary which captures it and the capture's index, and gives where
+    /// it is in `to`. `InstanceLevel`, `StaticLevel`, and `ClassMemberFn` pass class/level captures
+    /// straight through without allocating per-object or per-call capture arrays.
+    fn carry_in(
+        &mut self,
+        mut origin: CaptureOrigin,
+        from: usize,
+        to: usize,
+        mut note: impl FnMut(&mut Boundary, u32),
+    ) -> CaptureOrigin {
+        for boundary in &mut self.boundaries[(from + 1)..=to] {
             match boundary.kind {
                 BoundaryKind::InstanceLevel
                 | BoundaryKind::StaticLevel
                 | BoundaryKind::ClassMemberFn => {}
                 BoundaryKind::Normal | BoundaryKind::ClassOuter => {
-                    let (cap_idx, origin) = boundary.capture(cur_origin);
-                    boundary
-                        .capture_map
-                        .insert(name.clone(), (cap_idx, is_cell));
-                    cur_origin = origin;
+                    let (cap_idx, inner) = boundary.capture(origin);
+                    note(boundary, cap_idx);
+                    origin = inner;
                 }
             }
         }
+        origin
+    }
 
-        cur_origin.loc(is_cell)
+    /// Resolves a reference to a block's breaker, making the block bind it if it doesn't yet.
+    fn resolve_breaker(&mut self, id: &VarId) -> VarLoc {
+        let top = self.boundaries.len() - 1;
+        let found = (0..=top)
+            .rev()
+            .find_map(|b| Some((b, self.breaker_origin_at(b, id)?)));
+        let Some((from, origin)) = found else {
+            return VarLoc::Unbound;
+        };
+        let origin = self.carry_in(origin, from, top, |boundary, cap_idx| {
+            boundary.breaker_captures.insert(id.clone(), cap_idx);
+        });
+        origin.loc(false)
+    }
+
+    /// Gives where a breaker is in a boundary, if it's made or already captured there.
+    fn breaker_origin_at(&mut self, boundary_idx: usize, id: &VarId) -> Option<CaptureOrigin> {
+        let boundary = &mut self.boundaries[boundary_idx];
+        if let Some(brk) = boundary.lookup_breaker(id) {
+            let slot = brk.slot;
+            if !std::mem::replace(&mut brk.materialized, true)
+                && let CompiledExpr::Block(block) = &mut self.exprs[brk.expr_id.0 as usize]
+            {
+                block.breaker = Some((slot, id.name().cloned()));
+            }
+            return Some(CaptureOrigin::Local(slot));
+        }
+        if let Some(&cap_idx) = boundary.breaker_captures.get(id) {
+            return Some(boundary.capture_origin(cap_idx));
+        }
+        if *id == VarId::Return && boundary.has_return_breaker {
+            boundary.return_breaker_used = true;
+            return boundary.return_breaker_pre_slot.map(CaptureOrigin::Local);
+        }
+        None
     }
 
     /// Resolves `THIS_LEVEL_SLOT` or `CLASS_LEVEL_SLOT` of the class whose code
@@ -2254,14 +2184,6 @@ impl<'a> Compiler<'a> {
         cap_idx
     }
 
-    fn ensure_return_breaker_slot(&mut self, boundary_idx: usize) -> u32 {
-        let boundary = &mut self.boundaries[boundary_idx];
-        boundary.return_breaker_used = true;
-        boundary
-            .return_breaker_pre_slot
-            .expect("function boundary pre-allocated return breaker slot")
-    }
-
     fn resolve_var(&mut self, name: &FlanStringAtom, expr_id: ExprId) -> VarLoc {
         let top = self.boundaries.len() - 1;
         self.resolve_in_boundary(top, name, Some(PromotableSite::VarExpr(expr_id)))
@@ -2300,10 +2222,10 @@ impl<'a> Compiler<'a> {
         g: &CoreVarRef,
         span: Span,
     ) -> CompiledGuardRef {
-        let loc = self.resolve_in_boundary(boundary_idx, &g.id, None);
+        let loc = self.resolve_in_boundary(boundary_idx, g.guard_name(), None);
         CompiledGuardRef {
             loc,
-            name: g.id.clone(),
+            name: g.guard_name().clone(),
             span,
             is_static_member: false,
         }
@@ -2328,10 +2250,10 @@ impl<'a> Compiler<'a> {
         } else {
             resolved_wrapper
         };
-        if static_member_names.is_some_and(|names| names.contains(&g.id)) {
+        if static_member_names.is_some_and(|names| names.contains(g.guard_name())) {
             return CompiledGuardRef {
                 loc: VarLoc::Unbound,
-                name: g.id.clone(),
+                name: g.guard_name().clone(),
                 span,
                 is_static_member: true,
             };
@@ -2343,7 +2265,9 @@ impl<'a> Compiler<'a> {
         let CoreExpr::VarRef(vr) = target else {
             return StaticRefContext::Nested;
         };
-        let tname = &vr.id;
+        let Some(tname) = vr.id.name() else {
+            return StaticRefContext::Nested;
+        };
         let Some(lvl_idx) = self.boundaries.iter().rposition(|b| {
             matches!(
                 b.kind,
@@ -2365,9 +2289,7 @@ impl<'a> Compiler<'a> {
                 return StaticRefContext::Nested;
             }
             for scope in &b.block_stack {
-                if scope.bindings.contains_key(tname)
-                    || scope.breaker.as_ref().is_some_and(|brk| &brk.name == tname)
-                {
+                if scope.bindings.contains_key(tname) {
                     return StaticRefContext::Nested;
                 }
             }
@@ -2401,14 +2323,8 @@ impl<'a> Compiler<'a> {
                             AssignMeta::NotAVariable
                         };
                     }
-                    if scope.breaker.as_ref().is_some_and(|brk| &brk.name == name) {
-                        break 'find AssignMeta::NotAVariable;
-                    }
                 }
                 if b.self_name.as_ref().is_some_and(|sn| sn == name) {
-                    break 'find AssignMeta::NotAVariable;
-                }
-                if name.as_ascii() == Some("break return") && b.has_return_breaker {
                     break 'find AssignMeta::NotAVariable;
                 }
             }
@@ -2995,19 +2911,16 @@ impl<'a> Compiler<'a> {
                         }
                     }
 
-                    // Unwrap synthetic `"break return"` block wrapper so
-                    // `return` leaves the function directly, with
-                    // no wasted breaker iota unless `#ident("break return")`
-                    // is observed as a value. Preserve any span on that wrapper
-                    // block so spanless errors inside it locate there.
+                    // Unwrap the block which is there for `return` to end, so
+                    // `return` leaves the function directly. Preserve any span
+                    // on that block so spanless errors inside it locate there.
                     let (body_ast, has_return_breaker, unwrapped_block_span): (
                         &'a CoreExpr,
                         bool,
                         Span,
                     ) = match fn_def.expr.as_ref() {
                         CoreExpr::Block(b)
-                            if b.breaker_name.as_ref().and_then(FlanStringAtom::as_ascii)
-                                == Some("break return")
+                            if b.breaker_id == Some(VarId::Return)
                                 && b.vars.is_empty()
                                 && b.funcs.is_empty()
                                 && b.statements.is_empty()
@@ -3029,7 +2942,6 @@ impl<'a> Compiler<'a> {
                     };
                     self.push_resolved_span(unwrapped_block_span.clone(), stack);
                     if has_return_breaker {
-                        self.hide_from_body("break return");
                         let b = self.boundaries.last_mut().expect("fn boundary");
                         b.has_return_breaker = true;
                         b.return_breaker_pre_slot = Some(b.alloc_slot());
@@ -3051,7 +2963,6 @@ impl<'a> Compiler<'a> {
                         capture_specs: Vec::new(),
                         self_capture_slot: None,
                         return_breaker_slot: None,
-                        is_return_breaker_reachable: false,
                         arg_guards,
                         arg_guard_checks,
                         result_guard,
@@ -3142,7 +3053,6 @@ impl<'a> Compiler<'a> {
                     } else {
                         None
                     };
-                    fc.is_return_breaker_reachable = boundary.is_return_breaker_reachable;
                 }
                 CompileWork::CompileClass {
                     class_def,
@@ -3463,7 +3373,7 @@ impl<'a> Compiler<'a> {
                         let mut g_idx = 0u32;
                         for p in &m.args {
                             if let Some(ref g) = p.guard {
-                                if static_member_names.contains(&g.id) {
+                                if static_member_names.contains(g.guard_name()) {
                                     static_member_guards.push(StaticMemberGuardSpec {
                                         guard: g,
                                         wrapper_span: p.span.as_ref(),
@@ -3477,7 +3387,7 @@ impl<'a> Compiler<'a> {
                         }
                         match &m.result_guard {
                             Some(CoreResultGuard::VarRef(g))
-                                if static_member_names.contains(&g.id) =>
+                                if static_member_names.contains(g.guard_name()) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: g,
@@ -3488,7 +3398,7 @@ impl<'a> Compiler<'a> {
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
-                                if static_member_names.contains(&og.guard.id) =>
+                                if static_member_names.contains(og.guard.guard_name()) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: &og.guard,
@@ -3505,7 +3415,7 @@ impl<'a> Compiler<'a> {
                         let mut g_idx = 0u32;
                         for p in &f.args {
                             if let Some(ref g) = p.guard {
-                                if static_member_names.contains(&g.id) {
+                                if static_member_names.contains(g.guard_name()) {
                                     static_member_guards.push(StaticMemberGuardSpec {
                                         guard: g,
                                         wrapper_span: p.span.as_ref(),
@@ -3519,7 +3429,7 @@ impl<'a> Compiler<'a> {
                         }
                         match &f.result_guard {
                             Some(CoreResultGuard::VarRef(g))
-                                if static_member_names.contains(&g.id) =>
+                                if static_member_names.contains(g.guard_name()) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: g,
@@ -3530,7 +3440,7 @@ impl<'a> Compiler<'a> {
                                 });
                             }
                             Some(CoreResultGuard::OptionalGuard(og))
-                                if static_member_names.contains(&og.guard.id) =>
+                                if static_member_names.contains(og.guard.guard_name()) =>
                             {
                                 static_member_guards.push(StaticMemberGuardSpec {
                                     guard: &og.guard,
@@ -3710,13 +3620,22 @@ impl<'a> Compiler<'a> {
                 self.exprs[target_id.0 as usize] = CompiledExpr::Literal(cidx);
             }
             CoreExpr::VarRef(vr) => {
-                if vr.id.starts_with("break ") && !self.break_targets.remove(&target_id) {
-                    self.note_reachable_breaker(&vr.id);
-                }
-                let loc = self.resolve_var(&vr.id, target_id);
+                let is_break_target = self.break_targets.remove(&target_id);
+                let (loc, name) = match vr.id {
+                    Id::Name(ref name) => (self.resolve_var(name, target_id), name.clone()),
+                    Id::Var(ref id) => {
+                        if !is_break_target {
+                            self.note_reachable_breaker(id);
+                        }
+                        (
+                            self.resolve_breaker(id),
+                            FlanStringAtom::from(id.to_string()),
+                        )
+                    }
+                };
                 self.exprs[target_id.0 as usize] = CompiledExpr::Var {
                     loc,
-                    name: vr.id.clone(),
+                    name,
                     span: self.resolve_span(vr.span.as_ref()),
                 };
             }
@@ -3758,9 +3677,6 @@ impl<'a> Compiler<'a> {
                 self.push_resolved_span(sp.clone(), stack);
                 let eid = self.reserve_expr();
                 let guard_ref = gc.guard.var_ref();
-                if guard_ref.id.starts_with("break ") {
-                    self.note_reachable_breaker(&guard_ref.id);
-                }
                 self.exprs[target_id.0 as usize] = CompiledExpr::GuardCheck(CompiledGuardCheck {
                     expr: eid,
                     expr_span: self.resolve_exec_span(&gc.expr),
@@ -3829,7 +3745,7 @@ impl<'a> Compiler<'a> {
                 });
             }
             CoreExpr::Block(b) => {
-                let is_top_block = top_depth > 0 && b.breaker_name.is_none();
+                let is_top_block = top_depth > 0 && b.breaker_id.is_none();
                 if !is_top_block && b.is_empty_void() {
                     self.exprs[target_id.0 as usize] = CompiledExpr::Void;
                     return;
@@ -3916,7 +3832,7 @@ impl<'a> Compiler<'a> {
                     });
                 }
                 if !is_top_block {
-                    let breaker_spec = b.breaker_name.as_ref().map(|bn| (target_id, bn.clone()));
+                    let breaker_spec = b.breaker_id.clone().map(|id| (target_id, id));
                     stack.push(CompileWork::PushBlockScope(breaker_spec));
                 }
             }
@@ -4161,17 +4077,12 @@ impl<'a> Compiler<'a> {
         let CoreExpr::VarRef(vr) = target else {
             return None;
         };
-        if !vr.id.starts_with("break ") {
-            return None;
-        }
+        let id = vr.id.var_id()?;
         let top = self.boundaries.last_mut().expect("active boundary");
         let has_ret = top.has_return_breaker;
-        match top.lookup_local_or_breaker(&vr.id) {
-            Some(Ok(_)) => None, // shadowed by a regular variable
-            Some(Err(brk)) => Some(LocalEscapeKind::Block(brk.expr_id)),
-            None if vr.id.as_ascii() == Some("break return") && has_ret => {
-                Some(LocalEscapeKind::Return)
-            }
+        match top.lookup_breaker(id) {
+            Some(brk) => Some(LocalEscapeKind::Block(brk.expr_id)),
+            None if *id == VarId::Return && has_ret => Some(LocalEscapeKind::Return),
             None => None,
         }
     }
@@ -4336,7 +4247,7 @@ impl<'a> Compiler<'a> {
             let is_escape_call = msg.name.as_ascii() == Some("break")
                 && matches!(
                     &*call.target,
-                    CoreExpr::VarRef(v) if v.id.starts_with("break ")
+                    CoreExpr::VarRef(v) if v.id.var_id().is_some()
                 );
             if is_escape_call
                 && msg.keywords.is_empty()
@@ -4773,7 +4684,7 @@ impl<'a> Compiler<'a> {
 
         let has_init_phase = match body_ast {
             CoreExpr::Block(b)
-                if b.breaker_name.is_none() && b.vars.is_empty() && b.funcs.is_empty() =>
+                if b.breaker_id.is_none() && b.vars.is_empty() && b.funcs.is_empty() =>
             {
                 let res_ok = if is_static {
                     !b.statements.is_empty()
@@ -4889,7 +4800,7 @@ impl<'a> Compiler<'a> {
         if !is_static {
             while let Some(CoreBlockStmt::VarSet(a)) = statements.get(idx)
                 && let CoreExpr::VarRef(ref rhs_vr) = *a.expr
-                && let Some(arg_span) = ctor_arg_spans.get(&rhs_vr.id)
+                && let Some(arg_span) = rhs_vr.id.name().and_then(|n| ctor_arg_spans.get(n))
             {
                 if let Some(of_guarded) = arg_sets.get_mut(&a.id) {
                     of_guarded.push((a, arg_span.clone()));
@@ -5054,7 +4965,7 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         let CoreExpr::Block(b) = e else {
             return (false, false);
         };
-        if b.breaker_name.is_some() || !b.vars.is_empty() || !b.funcs.is_empty() {
+        if b.breaker_id.is_some() || !b.vars.is_empty() || !b.funcs.is_empty() {
             return (false, false);
         }
         for st in &b.statements {
@@ -5067,10 +4978,10 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
                 CoreBlockStmt::Expr(expr) => {
                     let is_ok_super = if let CoreExpr::SuperConstruct(sc) = expr.as_ref() {
                         if pass {
-                            matches!(&*sc.args, CoreExpr::VarRef(v) if Some(&v.id) == args_name)
+                            matches!(&*sc.args, CoreExpr::VarRef(v) if v.id.name() == args_name)
                                 && matches!(
                                     sc.keywords.as_deref(),
-                                    Some(CoreExpr::VarRef(v)) if Some(&v.id) == kw_name
+                                    Some(CoreExpr::VarRef(v)) if v.id.name() == kw_name
                                 )
                         } else {
                             sc.keywords.is_none()
@@ -5109,7 +5020,7 @@ fn classify_simple_ctor(class_def: &CoreClass) -> (bool, bool) {
         let CoreExpr::Block(b) = ctor.expr.as_ref() else {
             return (false, false);
         };
-        if b.breaker_name.is_some()
+        if b.breaker_id.is_some()
             || !b.vars.is_empty()
             || !b.funcs.is_empty()
             || !b.result_opt

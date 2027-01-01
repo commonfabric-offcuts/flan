@@ -236,7 +236,7 @@ pub(crate) fn with_exports_record(program: &mut CoreProgram) {
     let taken = std::mem::replace(
         block.as_mut(),
         CoreBlock {
-            breaker_name: None,
+            breaker_id: None,
             vars: Vec::new(),
             funcs: Vec::new(),
             statements: Vec::new(),

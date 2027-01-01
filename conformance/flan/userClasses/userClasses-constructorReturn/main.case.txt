@@ -89,27 +89,6 @@ valueArrow.flan:5:5: Cannot return a value from a constructor.
 --
 exit 1
 
-$ flan valueByName.flan
---
-stderr:
-valueByName.flan:9:5: Cannot return a value from a constructor.
---
-exit 1
-
-$ flan valueOfArgument.flan
---
-stderr:
-valueOfArgument.flan:8:5: Cannot return a value from a constructor.
---
-exit 1
-
-$ flan breaker.flan
---
-stderr:
-breaker.flan:9:17: Cannot return a value from a constructor.
---
-exit 1
-
 $ flan staticResult.flan
 --
 stderr:
@@ -191,13 +170,6 @@ missingInAssignment.flan:6:3: Instance variable `x` is not assigned on every pat
 --
 exit 1
 
-$ flan missingInFunction.flan
---
-stderr:
-missingInFunction.flan:7:3: Instance variable `x` is not assigned on every path through the constructor.
---
-exit 1
-
 $ flan missingInBlock.flan
 --
 stderr:
@@ -209,20 +181,6 @@ $ flan missingInBreak.flan
 --
 stderr:
 missingInBreak.flan:8:3: Instance variable `x` is not assigned on every path through the constructor.
---
-exit 1
-
-$ flan declaredReturn.flan
---
-stderr:
-declaredReturn.flan:9:3: Instance variable `x` is not assigned on every path through the constructor.
---
-exit 1
-
-$ flan declaredInside.flan
---
-stderr:
-declaredInside.flan:6:3: Instance variable `x` is not assigned on every path through the constructor.
 --
 exit 1
 
@@ -275,13 +233,6 @@ twiceAfterCatch.flan:14:5: Cannot assign instance variable `x` twice.
 --
 exit 1
 
-$ flan declaredBreak.flan
---
-stderr:
-declaredBreak.flan:14:5: Cannot assign instance variable `x` twice.
---
-exit 1
-
 $ flan twiceNamed.flan
 --
 stderr:
@@ -314,13 +265,6 @@ $ flan twiceInFunction.flan
 --
 stderr:
 twiceInFunction.flan:21:5: Cannot assign instance variable `x` twice.
---
-exit 1
-
-$ flan twiceDeclared.flan
---
-stderr:
-twiceDeclared.flan:18:5: Cannot assign instance variable `x` twice.
 --
 exit 1
 
@@ -395,24 +339,10 @@ returnsValue.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1]`: C
 --
 exit 1
 
-$ flan returnsHeld.fval1
---
-stderr:
-returnsHeld.fval1: At `body.funcs[0].instanceConstructor.expr.statements[1]`: Cannot return a value from a constructor.
---
-exit 1
-
 $ flan returnsEarly.fval1
 --
 stderr:
 returnsEarly.fval1: At `body.funcs[0].instanceConstructor`: The constructor does not call `super(...)`.
---
-exit 1
-
-$ flan returnsInMember.fval1
---
-stderr:
-returnsInMember.fval1: At `body.funcs[0].instanceConstructor`: Member class `M` is not made on every path through the constructor.
 --
 exit 1
 
@@ -447,7 +377,9 @@ $ flan --debug-ast ast.flan
           expr: #core.flan.ast.Block@1 {
             result: #core.flan.ast.Block@1 {
               result: #core.flan.ast.Block@1 {
-                breakerName: @"break return",
+                breakerId: #core.flan.ast.VarId@1 {
+                  role: @return
+                },
                 result: #core.flan.ast.Block@1 {
                   span: {
                     length: 10,
@@ -464,7 +396,9 @@ $ flan --debug-ast ast.flan
                         start: 42
                       },
                       target: #core.flan.ast.VarRef@1 {
-                        id: @"break return",
+                        id: #core.flan.ast.VarId@1 {
+                          role: @return
+                        },
                         span: {
                           length: 6,
                           start: 42
@@ -555,7 +489,9 @@ $ flan --debug-ast ast.flan
           args: [],
           expr: #core.flan.ast.Block@1 {
             result: #core.flan.ast.Block@1 {
-              breakerName: @"break return",
+              breakerId: #core.flan.ast.VarId@1 {
+                role: @return
+              },
               result: #core.flan.ast.Block@1 {
                 span: {
                   length: 10,
@@ -572,7 +508,9 @@ $ flan --debug-ast ast.flan
                       start: 62
                     },
                     target: #core.flan.ast.VarRef@1 {
-                      id: @"break return",
+                      id: #core.flan.ast.VarId@1 {
+                        role: @return
+                      },
                       span: {
                         length: 6,
                         start: 62

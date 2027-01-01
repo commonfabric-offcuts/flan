@@ -989,27 +989,19 @@ define_problems! {
     /// Breaker invoked after its block/loop/function/program finished.
     BreakerFinished {
         fields: {
-            /// Optional breaker name (`break return`, `break break`, `break continue`, `exit`, ...).
-            breaker_name: Opt(Symbol) = "breakerName",
+            /// What the breaker is for: `breaker` for a `block`'s, or `exit` for a vat's.
+            role: Symbol = "role",
+            /// The name of the `block` whose breaker it is, if that is its role.
+            name: Opt(Symbol) = "name",
         },
         render: |f, out| {
-            match f.breaker_name.and_then(|s| s.as_ascii()) {
-                Some("break return") => {
-                    out.push_str("Cannot return: its function call has finished.");
-                }
-                Some("break break") => {
-                    out.push_str("Cannot `break`: its loop has finished.");
-                }
-                Some("break continue") => {
-                    out.push_str("Cannot `continue`: its loop has finished.");
-                }
-                Some("exit") => {
-                    out.push_str("Cannot exit: the program has finished.");
-                }
-                _ => {
-                    out.push_str("Cannot `break`: its block has finished.");
-                }
-            }
+            // The wording has no place for the name.
+            let _ = f.name;
+            out.push_str(if f.role.as_ascii() == Some("exit") {
+                "Cannot exit: the program has finished."
+            } else {
+                "Cannot `break`: its block has finished."
+            });
         },
     },
 

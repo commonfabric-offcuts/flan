@@ -20,6 +20,7 @@ each is here after those which it imports:
   * `spans`: The making of spans.
   * `characters`: Sets of characters.
   * `specialNames`: The names which an AST has and its text does not.
+  * `varIds`: The ids of the variables which the language makes.
   * `words`: Identifiers, reserved words, and tags.
   * `problems`: How the parse stops, and what its messages show.
 * What the text is read as:

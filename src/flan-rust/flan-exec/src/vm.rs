@@ -12,7 +12,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::CoreProgram;
-use flan_ast::{BinaryOp, UnaryOp, shown_name_of};
+use flan_ast::{BinaryOp, UnaryOp, VarId, shown_name_of};
 use flan_data_model::{FabricBlob, FabricChar, Problem, RuntimeError, Value};
 use flan_util::{FlanString, FlanStringAtom, FlanStringAtomBuf, FlanStringBuf, Span};
 use num_bigint::BigInt;
@@ -1617,9 +1617,13 @@ impl<'a> Vm<'a> {
         e: &CompiledBlock,
     ) -> Evaluated {
         let base = self.held.len();
-        let breaker_id = e.breaker.as_ref().map(|(slot, name)| {
-            let iota_id = self.breaker_iota_id(e.is_breaker_reachable);
-            self.bind_breaker(*slot, iota_id, name.clone())
+        let breaker_id = e.breaker.as_ref().map(|(slot, block_name)| {
+            let iota_id = if e.is_breaker_reachable {
+                self.alloc_iota_id()
+            } else {
+                system_iotas::INTERNAL_ID
+            };
+            self.bind_breaker(*slot, iota_id, block_name.clone())
         });
         let outcome = self.run_block(code, e);
         if let Some(breaker_id) = breaker_id {
@@ -2726,7 +2730,6 @@ impl<'a> Vm<'a> {
         let locals = bind_args(fc, pos_args, keywords)
             .map_err(|e| Stop::from(self.error_at(e, call_site)))?;
         let return_breaker_slot = fc.return_breaker_slot;
-        let is_breaker_reachable = fc.is_return_breaker_reachable;
         let mut frame = CallFrame {
             vat_id: self.current_vat,
             code: Rc::clone(&code),
@@ -2743,9 +2746,8 @@ impl<'a> Vm<'a> {
             frame = self.check_arg_guards(fc, &guards, frame, &built_ins)?;
         }
         let return_breaker = return_breaker_slot.map(|slot| {
-            let id = self.breaker_iota_id(is_breaker_reachable);
-            let name = Some(FlanStringAtom::from("break return"));
-            let breaker = self.heap.alloc_breaker(id, self.current_vat, name);
+            let id = system_iotas::INTERNAL_ID;
+            let breaker = self.heap.alloc_breaker(id, self.current_vat, None);
             let breaker_id = breaker.id;
             frame.locals[slot as usize] = LocalSlot::Val(Some(RuntimeValue::Breaker(breaker)));
             breaker_id
@@ -3520,7 +3522,12 @@ impl<'a> Vm<'a> {
         let entry = self.heap.breaker(breaker.id);
         if !entry.active {
             return fail(Problem::BreakerFinished {
-                breaker_name: entry.binding_name.clone(),
+                role: FlanStringAtom::from(if entry.is_exit {
+                    "exit"
+                } else {
+                    VarId::BREAKER_ROLE
+                }),
+                name: entry.block_name.clone(),
             });
         }
         if !entry.is_exit {
@@ -4985,10 +4992,15 @@ impl<'a> Vm<'a> {
     }
 
     /// Makes a breaker, and binds it to a variable.
-    fn bind_breaker(&mut self, slot: u32, iota_id: i64, name: FlanStringAtom) -> BreakerId {
+    fn bind_breaker(
+        &mut self,
+        slot: u32,
+        iota_id: i64,
+        block_name: Option<FlanStringAtom>,
+    ) -> BreakerId {
         let breaker = self
             .heap
-            .alloc_breaker(iota_id, self.current_vat, Some(name));
+            .alloc_breaker(iota_id, self.current_vat, block_name);
         let id = breaker.id;
         self.frame_mut().locals[slot as usize] =
             LocalSlot::Val(Some(RuntimeValue::Breaker(breaker)));
@@ -5057,15 +5069,6 @@ impl<'a> Vm<'a> {
                 CaptureSlot::Value(Some(RuntimeValue::Function(handle.clone())));
         }
         Ok(Some(RuntimeValue::Function(handle)))
-    }
-
-    /// Returns the number of a new breaker: the vat's next one, if the program
-    /// can reach it.
-    fn breaker_iota_id(&mut self, is_reachable: bool) -> i64 {
-        if !is_reachable {
-            return system_iotas::INTERNAL_ID;
-        }
-        self.alloc_iota_id()
     }
 
     #[inline(never)]

@@ -215,10 +215,10 @@ exit 1
 # `break` takes at most one value.
 #
 
-$ fvi --no-read 'block k { #ident("break k").break(1, 2) }'
+$ fvi --no-read 'block k { (breaker k).break(1, 2) }'
 --
 stderr:
-(program):1:11-39: Method `.break()` takes 0 or 1 arguments; got 2.
+(program):1:11-33: Method `.break()` takes 0 or 1 arguments; got 2.
 --
 exit 1
 

@@ -6,6 +6,7 @@ import { Environment } from '#p/Environment';
 import { PendingCells } from '#p/PendingCells';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan-ast').Id} Id */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/LexicalScope').SlotKind} SlotKind */
@@ -19,8 +20,8 @@ import { PendingCells } from '#p/PendingCells';
  * internal objects that `Translator` makes from a parsed expression.
  */
 export class VarRefExec {
-  /** @type {string} The name (used for unbound errors and breaker arg use). */
-  #name;
+  /** @type {Id} The id (used for unbound errors and breaker arg use). */
+  #id;
 
   /** @type {SlotKind} Where and how the binding is stored. */
   #kind;
@@ -46,7 +47,7 @@ export class VarRefExec {
    *   with any path it inherits filled in, or `null` if it has none.
    */
   constructor(variable, slotRef, span) {
-    this.#name         = variable.id;
+    this.#id           = variable.id;
     this.#kind         = slotRef.kind;
     this.#slot         = slotRef.slot;
     this.#mayBePending = slotRef.mayBePending;
@@ -54,9 +55,9 @@ export class VarRefExec {
     Object.freeze(this);
   }
 
-  /** @returns {string} The name referred to. */
-  get name() {
-    return this.#name;
+  /** @returns {Id} The id of the variable referred to. */
+  get id() {
+    return this.#id;
   }
 
   /**
@@ -141,7 +142,7 @@ export class VarRefExec {
     const unassigned = cell.unassigned;
 
     if (unassigned !== null) {
-      throw unassigned.errorOf(this.#name, this.#span);
+      throw unassigned.errorOf(/** @type {string} */ (this.#id), this.#span);
     }
 
     const pending = this.#mayBePending
@@ -162,7 +163,7 @@ export class VarRefExec {
   #readExternal(bound) {
     if (bound === Environment.UNBOUND) {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.unboundVariable(VarRef.variableTextOf(this.#name)),
+        FlanRuntimeError.unboundVariable(VarRef.variableTextOf(this.#id)),
         this.#span);
     }
 

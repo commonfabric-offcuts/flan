@@ -10,7 +10,7 @@ use std::mem;
 use flan_data_model::{FabricMessage, Value};
 use flan_util::{FlanStringAtom, Span};
 
-use crate::Project;
+use crate::{Id, Project, VarId};
 
 pub use from_value::{
     AstError, PathStep, UNIVERSAL_PRELUDE_CLASS_NAMES, UNIVERSAL_PRELUDE_SOURCE, err_wrong_kind,
@@ -19,7 +19,7 @@ pub use from_value::{
     read_program_structure_with_stand_ins, read_program_structure_without_paths,
     universal_prelude_imports_of_used,
 };
-pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, Want};
+pub use schema::{AST_SCHEMA, FieldSpec, FieldType, NodeKind, NodeSpec, VAR_ID_TAG, Want};
 pub use to_value::{core_expr_to_value, core_node_to_value, core_program_to_value};
 
 /// Normalizes an optional [`Span`]: returns `None` if all three fields are
@@ -112,7 +112,7 @@ pub struct CoreModuleExport {
 #[derive(Clone, Debug)]
 pub struct CoreVarRef {
     /// The id of the variable.
-    pub id: FlanStringAtom,
+    pub id: Id,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -248,8 +248,8 @@ pub enum CoreBlockStmt {
 /// `core.flan.ast.Block@1`.
 #[derive(Clone, Debug)]
 pub struct CoreBlock {
-    /// Optional breaker binding name (`"break ..."`).
-    pub breaker_name: Option<FlanStringAtom>,
+    /// The id of its breaker, if it has one.
+    pub breaker_id: Option<VarId>,
     /// Leading variable definitions (`const` / `let`).
     pub vars: Vec<CoreVarDef>,
     /// Mutually-recursive function/class statements.
@@ -721,7 +721,7 @@ impl CoreExpr {
     /// Creates an empty `Block` (the canonical representation of `void`).
     pub fn empty_block(span: Option<Span>) -> Self {
         Self::Block(Box::new(CoreBlock {
-            breaker_name: None,
+            breaker_id: None,
             vars: Vec::new(),
             funcs: Vec::new(),
             statements: Vec::new(),
@@ -799,7 +799,7 @@ impl CoreExpr {
             Self::VarRef(v) => Some(mem::replace(
                 v.as_mut(),
                 CoreVarRef {
-                    id: FlanStringAtom::empty(),
+                    id: Id::Name(FlanStringAtom::empty()),
                     span: None,
                 },
             )),
@@ -889,7 +889,7 @@ impl CoreExpr {
     }
 
     /// Creates a `VarRef` node.
-    pub fn var_ref(id: impl Into<FlanStringAtom>, span: Option<Span>) -> Self {
+    pub fn var_ref(id: impl Into<Id>, span: Option<Span>) -> Self {
         Self::VarRef(Box::new(CoreVarRef {
             id: id.into(),
             span: normalize_span(span),
@@ -915,6 +915,18 @@ impl CoreResultGuard {
             Self::OptionalGuard(og) => og.span.as_ref(),
             Self::VoidGuard(vg) => vg.span.as_ref(),
         }
+    }
+}
+
+impl CoreVarRef {
+    /// Returns the name of the variable, for a guard, which always refers to one which a program
+    /// names.
+    ///
+    /// # Panics
+    ///
+    /// Panics for a reference to a variable which the language makes.
+    pub fn guard_name(&self) -> &FlanStringAtom {
+        self.id.name().expect("a guard has a name")
     }
 }
 
@@ -1016,7 +1028,7 @@ impl CoreBlock {
     /// Returns `true` if this block is the canonical empty `void` block
     /// (no breaker, no vars, no funcs, no statements, no result).
     pub fn is_empty_void(&self) -> bool {
-        self.breaker_name.is_none()
+        self.breaker_id.is_none()
             && self.vars.is_empty()
             && self.funcs.is_empty()
             && self.statements.is_empty()
@@ -1036,7 +1048,7 @@ impl CoreBlock {
             },
         };
         if let CoreExpr::Block(b) = last
-            && b.breaker_name.is_none()
+            && b.breaker_id.is_none()
             && (!b.vars.is_empty() || !b.funcs.is_empty())
         {
             Some(b.as_ref())
@@ -1056,7 +1068,7 @@ impl CoreBlock {
             std::mem::replace(
                 inner.as_mut(),
                 CoreBlock {
-                    breaker_name: None,
+                    breaker_id: None,
                     vars: Vec::new(),
                     funcs: Vec::new(),
                     statements: Vec::new(),
@@ -1073,7 +1085,7 @@ impl CoreBlock {
             let is_nested_in_result = matches!(
                 cur.result.as_deref(),
                 Some(CoreExpr::Block(b))
-                    if b.breaker_name.is_none() && (!b.vars.is_empty() || !b.funcs.is_empty())
+                    if b.breaker_id.is_none() && (!b.vars.is_empty() || !b.funcs.is_empty())
             );
             if is_nested_in_result {
                 let mut res = cur.result.take().expect("checked");
@@ -1089,7 +1101,7 @@ impl CoreBlock {
                         if matches!(
                             e.as_ref(),
                             CoreExpr::Block(b)
-                                if b.breaker_name.is_none()
+                                if b.breaker_id.is_none()
                                     && (!b.vars.is_empty() || !b.funcs.is_empty())
                         )
                 );
@@ -1372,7 +1384,7 @@ mod tests {
                     imports: Vec::new(),
                     module_exports: Vec::new(),
                     body: Box::new(CoreExpr::Block(Box::new(CoreBlock {
-                        breaker_name: None,
+                        breaker_id: None,
                         vars: Vec::new(),
                         funcs: Vec::new(),
                         statements: Vec::new(),

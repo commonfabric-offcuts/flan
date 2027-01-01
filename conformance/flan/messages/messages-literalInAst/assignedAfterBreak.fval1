@@ -2,7 +2,7 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     statements: [
       #core.flan.ast.Block@1 {
-        breakerName: @"break k",
+        breakerId: #core.flan.ast.VarId@1 { role: @breaker, name: @k },
         funcs: [
           #core.flan.ast.Class@1 {
             instanceConstructor: #core.flan.ast.Function@1 {
@@ -32,7 +32,7 @@ fval1: #core.flan.ast.Program@1 {
                               value: #.break()
                             },
                             target: #core.flan.ast.VarRef@1 {
-                              id: @"break k"
+                              id: #core.flan.ast.VarId@1 { role: @breaker, name: @k }
                             }
                           }
                         ]

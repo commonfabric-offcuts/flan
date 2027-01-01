@@ -88,7 +88,7 @@ const resultsOf = (prepared, environment, item = null) => {
  */
 const evaluateDeclaration = (declaration, env) => {
   const translated = TRANSLATOR.translateExpression(declaration.expr);
-  const frame      = ExecFrame.fromEnvironment(env, translated.externalNames,
+  const frame      = ExecFrame.fromEnvironment(env, translated.externalIds,
     translated.frameSize);
 
   return new VarDefExec(0, translated.exec, declaration.span).evaluate(frame);

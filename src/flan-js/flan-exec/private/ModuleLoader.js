@@ -1649,7 +1649,8 @@ export class ModuleLoader {
       const reference = VarRef.variableTextOf(unbound.id);
 
       this.#note(FlanRuntimeError.withSpan(
-        (this.#grant.getElseNull(unbound.id) === null)
+        ((typeof unbound.id !== 'string')
+            || (this.#grant.getElseNull(unbound.id) === null))
           ? FlanRuntimeError.unboundVariable(reference)
           : FlanRuntimeError.notGrantedToModule(reference),
         spanOf(unbound)));

@@ -242,7 +242,7 @@ exit 1
 $ flan deep.fval1
 --
 stderr:
-deep.fval1: At `body.statements[1].message.args[0].id`: Expected a `symbol`; got a value of class `String`.
+deep.fval1: At `body.statements[1].message.args[0].id`: Expected a `symbol` or a `VarId`; got a value of class `String`.
 --
 exit 1
 

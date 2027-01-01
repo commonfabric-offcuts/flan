@@ -217,9 +217,8 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.unboundVariable('stdout'), 'UnboundVariable'],
   [() => FlanRuntimeError.mutableGuard('G'), 'MutableGuard'],
   [() => FlanRuntimeError.notAVariable('x'), 'NotAVariable'],
-  [() => FlanRuntimeError.breakerFinished(), 'BreakerFinished'],
-  [() => FlanRuntimeError.breakerFinished('break return'),
-    'BreakerFinished']
+  [() => FlanRuntimeError.breakerFinished('breaker', 'k'), 'BreakerFinished'],
+  [() => FlanRuntimeError.breakerFinished('exit'), 'BreakerFinished']
 ];
 
 // The factories of the errors of arithmetic, comparison, conversion and

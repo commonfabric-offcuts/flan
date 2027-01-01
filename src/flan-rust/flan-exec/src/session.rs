@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use flan_ast::core_ast::{AstError, CoreImport, CoreProgram, core_program_to_value};
-use flan_ast::{ImportDecl, NotInProject};
+use flan_ast::{Id, ImportDecl, NotInProject};
 use flan_data_model::{FabricArray, FabricRecord, Problem, RuntimeError, Value};
 use flan_fval1::{FormatMode, Layout, OutputSink, TextSink, parse_value};
 use flan_parse::{
@@ -312,9 +312,9 @@ pub struct Session {
 /// the texts too, by which to format the problem.
 pub type OnProblem = Box<dyn FnMut(&SourceTexts, &EvalError)>;
 
-/// A name which a program uses and nothing binds.
+/// A variable which a program uses and nothing binds.
 pub(crate) struct UnboundName {
-    pub(crate) name: FlanStringAtom,
+    pub(crate) id: Id,
     pub(crate) span: Option<Span>,
     pub(crate) error: ParseError,
 }
@@ -323,7 +323,7 @@ pub(crate) struct UnboundName {
 /// what it imports.
 #[derive(Default)]
 pub(crate) struct UnboundCheck {
-    /// The names which nothing binds.
+    /// The variables which nothing binds.
     pub(crate) unbound: Vec<UnboundName>,
     /// The errors of the guards which are `let` variables. They come after any
     /// error of an import.
@@ -342,8 +342,8 @@ impl UnboundCheck {
         for problem in core_binding_problems(program, prelude, grants, top_level) {
             let error = ParseError::from(problem.clone());
             match problem {
-                BindingError::UnboundVariable { name, span } => {
-                    result.unbound.push(UnboundName { name, span, error });
+                BindingError::UnboundVariable { id, span } => {
+                    result.unbound.push(UnboundName { id, span, error });
                 }
                 BindingError::MutableGuard { .. } => result.mutable_guards.push(error),
             }

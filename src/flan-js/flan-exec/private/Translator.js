@@ -2,7 +2,8 @@ import { SystemIotas } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   Block, BreakPaths, Call, Class, ClassRefs, FlanAst, FreeVariables,
-  Function as FunctionNode, Intrinsics, TailBreaks, UniversalPrelude, VarRef
+  Function as FunctionNode, Intrinsics, TailBreaks, UniversalPrelude, VarId,
+  VarRef
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -86,7 +87,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * @typedef {{
  *   exec: ExpressionExec,
  *   frameSize: number,
- *   externalNames: ReadonlyArray<string>
+ *   externalIds: ReadonlyArray<import('@this/flan-ast').Id>
  * }} TranslatedRoot
  * A translated root expression or program, with the local slot count and
  * external variable names needed to construct its root `ExecFrame`.
@@ -104,7 +105,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * @typedef {{
  *   exec: ExpressionExec,
  *   frameSize: number,
- *   externalNames: ReadonlyArray<string>,
+ *   externalIds: ReadonlyArray<import('@this/flan-ast').Id>,
  *   exportedDefs: ReadonlyArray<ExportedReplDef>,
  *   importBindings: ReadonlyArray<[string, BaseFabricValue]>
  * }} TranslatedReplRoot
@@ -117,7 +118,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  *   emitSlot: number,
  *   itemSlot: number,
  *   frameSize: number,
- *   externalNames: ReadonlyArray<string>
+ *   externalIds: ReadonlyArray<import('@this/flan-ast').Id>
  * }} TranslatedTopLevel
  * A translated top-level program, with its root frame layout and the local
  * slots for its emit function and optional item argument.
@@ -284,7 +285,7 @@ export class Translator {
         exec:          new LiteralExec(
           /** @type {Literal} */ (node).value, Translator.#spanOf(node, path)),
         frameSize:     0,
-        externalNames: ExecFrame.EMPTY
+        externalIds: ExecFrame.EMPTY
       };
     }
 
@@ -294,7 +295,7 @@ export class Translator {
     return {
       exec,
       frameSize:     scope.frameSize,
-      externalNames: scope.externalNames
+      externalIds: scope.externalIds
     };
   }
 
@@ -326,7 +327,7 @@ export class Translator {
     return {
       exec,
       frameSize:     scope.frameSize,
-      externalNames: scope.externalNames
+      externalIds: scope.externalIds
     };
   }
 
@@ -373,7 +374,7 @@ export class Translator {
     return {
       exec:           Translator.#located(body, span),
       frameSize:      scope.frameSize,
-      externalNames:  scope.externalNames,
+      externalIds:  scope.externalIds,
       exportedDefs:   Object.freeze(exportedDefs),
       importBindings: Object.freeze(bindings)
     };
@@ -417,7 +418,7 @@ export class Translator {
       emitSlot,
       itemSlot,
       frameSize:     scope.frameSize,
-      externalNames: scope.externalNames
+      externalIds: scope.externalIds
     };
   }
 
@@ -491,7 +492,7 @@ export class Translator {
 
     switch (node.kind) {
       case 'block': {
-        if (node.breakerName !== null) {
+        if (node.breakerId !== null) {
           return this.#translateBreaker(node, span, inner, scope);
         }
 
@@ -744,7 +745,8 @@ export class Translator {
       const guardPath = around?.path ?? inner;
 
       if ((guardEnv !== null) && (guardEnv.staticMemberNames !== null)
-          && guardEnv.staticMemberNames.has(varRef.id)) {
+          && guardEnv.staticMemberNames.has(
+            /** @type {string} */ (varRef.id))) {
         return {
           guard:       this.#translateGuardRef(varRef, guardPath,
             /** @type {LexicalScope} */ (guardEnv.staticScope), false, around),
@@ -1476,13 +1478,15 @@ export class Translator {
           const fnPath = Translator.#spanOf(fn, path)?.path ?? path;
 
           for (const a of fn.args) {
-            if ((a.guard !== null) && staticMemberNames.has(a.guard.id)) {
+            if ((a.guard !== null)
+                && staticMemberNames.has(/** @type {string} */ (a.guard.id))) {
               staticMemberGuardRefs.push({ ref: a.guard, path: fnPath });
             }
           }
 
           if ((fn.resultGuardRef !== null)
-              && staticMemberNames.has(fn.resultGuardRef.id)) {
+              && staticMemberNames.has(
+                /** @type {string} */ (fn.resultGuardRef.id))) {
             staticMemberGuardRefs.push({
               ref:  fn.resultGuardRef,
               path: Translator.#resultGuardPathOf(fn, fnPath)
@@ -1683,7 +1687,8 @@ export class Translator {
       while ((idx < stmts.length) && (stmts[idx].kind === 'varSet')) {
         const st = /** @type {VarSet} */ (stmts[idx]);
 
-        if ((st.expr.kind !== 'varRef') || !ctorArgSpans.has(st.expr.id)) {
+        if ((st.expr.kind !== 'varRef')
+            || !ctorArgSpans.has(/** @type {string} */ (st.expr.id))) {
           break;
         }
 
@@ -1709,7 +1714,8 @@ export class Translator {
           translated.push(translateInitSet(st, null));
         } else {
           const guardExec = guardExecOf(v);
-          const argName   = /** @type {VarRef} */ (st.expr).id;
+          const argName   = /** @type {string} */ (
+            /** @type {VarRef} */ (st.expr).id);
 
           translated.push(translateInitSet(st, guardExec,
             ctorArgSpans?.get(argName)));
@@ -2199,7 +2205,7 @@ export class Translator {
    * @returns {ExpressionExec} Its translation.
    */
   #translateBreaker(node, span, inner, scope, isFunctionResult = false) {
-    const breakerName = /** @type {string} */ (node.breakerName);
+    const breakerId   = /** @type {VarId} */ (node.breakerId);
     const mayBeVoid   = !isFunctionResult
       && ((node.result === null) || node.resultOpt);
     const tail        = TailBreaks.of(node, mayBeVoid);
@@ -2208,7 +2214,7 @@ export class Translator {
     let   target      = null;
 
     if (paths.calls.size !== 0) {
-      target = BreakSignal.newTarget(breakerName);
+      target = BreakSignal.newTarget(breakerId);
 
       for (const call of paths.calls) {
         this.#breakTargets.set(call, target);
@@ -2221,7 +2227,7 @@ export class Translator {
 
     const saved       = scope.enterBlock();
     const breakerSlot =
-      paths.needsBreaker ? scope.declareLocal(breakerName) : -1;
+      paths.needsBreaker ? scope.declareLocal(breakerId) : -1;
     let   body;
 
     if (tail !== null) {
@@ -2251,7 +2257,7 @@ export class Translator {
         : BlockResultExec.BLOCK_USE);
     }
 
-    return new BreakerExec(breakerName, body, span, breakerSlot, target,
+    return new BreakerExec(breakerId, body, span, breakerSlot, target,
       !paths.isReachable);
   }
 
@@ -2397,7 +2403,7 @@ export class Translator {
       }
 
       case 'block': {
-        if (node.breakerName === null) {
+        if (node.breakerId === null) {
           const span  = Translator.#spanOf(node, path);
           const inner = span?.path ?? path;
           const saved = scope.enterBlock();
@@ -2683,7 +2689,7 @@ export class Translator {
     let   path  = ctor.span?.path ?? null;
 
     for (let b = /** @type {*} */ (ctor.expr); b !== null; b = b.result) {
-      if ((b.kind !== 'block') || (b.breakerName !== null)
+      if ((b.kind !== 'block') || (b.breakerId !== null)
           || (b.vars.length !== 0) || (b.funcs.length !== 0)) {
         return null;
       }
@@ -2848,7 +2854,7 @@ export class Translator {
   static #optVarDefOf(block) {
     const { result, vars } = block;
 
-    if ((block.breakerName !== null) || (block.funcs.length !== 0)
+    if ((block.breakerId !== null) || (block.funcs.length !== 0)
         || (block.statements.length !== 0) || (vars.length !== 1)
         || (result === null) || (result.kind !== 'if')) {
       return null;
@@ -2935,7 +2941,7 @@ export class Translator {
 
   /**
    * Indicates whether an expression is the block which a function's body is in
-   * where it uses `return`: one which binds `break return`, with nothing but
+   * where it uses `return`: one which a `return` ends, with nothing but
    * the body, as its result.
    *
    * @param {FlanExpression} node The expression.
@@ -2943,8 +2949,7 @@ export class Translator {
    */
   static #isReturnBlock(node) {
     return (node.kind === 'block')
-      && (node.breakerName
-        === Block.breakerNameOf(FunctionNode.RETURN_KEYWORD))
+      && (node.breakerId === VarId.RETURN)
       && (node.vars.length === 0) && (node.funcs.length === 0)
       && (node.statements.length === 0)
       && (node.result !== null) && node.resultOpt;

@@ -1,4 +1,7 @@
+import { VarId } from '@this/flan-ast';
+
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan-ast').Id} Id */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /**
  * @typedef {'localValue'|'localCell'|'captureValue'|'captureCell'|'external'
@@ -71,7 +74,7 @@ export class LexicalScope {
   #sharesParentCaptures;
 
   /**
-   * @type {Array<Map<string|symbol, SlotRef>>} Stack of block scopes inside
+   * @type {Array<Map<Id|symbol, SlotRef>>} Stack of block scopes inside
    * this closure boundary, from outermost to innermost.
    */
   #blocks = [new Map()];
@@ -86,19 +89,19 @@ export class LexicalScope {
   #captures = [];
 
   /**
-   * @type {Map<string|symbol, SlotRef>} Already-captured names in this
+   * @type {Map<Id|symbol, SlotRef>} Already-captured names in this
    * boundary.
    */
   #captureMap = new Map();
 
   /**
-   * @type {Array<string>} External (free-in-root) variable names, in slot
+   * @type {Array<Id>} External (free-in-root) variables' ids, in slot
    * order. Used only when {@link #parent} is `null`.
    */
-  #externalNames = [];
+  #externalIds = [];
 
   /**
-   * @type {Map<string, number>} External variable names to their capture slot
+   * @type {Map<Id, number>} External variables' ids to their capture slot
    * indices. Used only when {@link #parent} is `null`.
    */
   #externalMap = new Map();
@@ -144,13 +147,14 @@ export class LexicalScope {
   }
 
   /**
-   * @returns {ReadonlyArray<string>} The external variable names (root scope
-   * only), in slot order.
+   * @returns {ReadonlyArray<Id>} The external variables' ids (root scope only),
+   * in slot order. That of a breaker is there if no block around a reference to
+   * it has it, and no environment binds it.
    */
-  get externalNames() {
-    return (this.#externalNames.length === 0)
+  get externalIds() {
+    return (this.#externalIds.length === 0)
       ? LexicalScope.#NO_NAMES
-      : Object.freeze([...this.#externalNames]);
+      : Object.freeze([...this.#externalIds]);
   }
 
   /** @returns {number} The number of local slots this boundary needs. */
@@ -223,14 +227,14 @@ export class LexicalScope {
    * Declares a local binding in the current block, allocating the next local
    * slot index and updating the high-water mark.
    *
-   * @param {string|symbol} name The name, or {@link LexicalScope.SUPERCLASS}.
+   * @param {Id|symbol} id The id, or {@link LexicalScope.SUPERCLASS}.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
    *   opt?: boolean, guarded?: boolean, mayBePending?: boolean }} [options]
    *   Storage and mutability properties.
    * @returns {number} The allocated local slot index.
    */
-  declareLocal(name, options = {}) {
-    return this.declareLocalRef(name, options).slot;
+  declareLocal(id, options = {}) {
+    return this.declareLocalRef(id, options).slot;
   }
 
   /**
@@ -241,13 +245,13 @@ export class LexicalScope {
    * so they are promoted to `Cell`s if a nested closure later
    * captures the binding.
    *
-   * @param {string|symbol} name The name, or {@link LexicalScope.SUPERCLASS}.
+   * @param {Id|symbol} id The id, or {@link LexicalScope.SUPERCLASS}.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
    *   opt?: boolean, guarded?: boolean, mayBePending?: boolean }} [options]
    *   Storage and mutability properties.
    * @returns {SlotRef} The declared local binding's slot descriptor.
    */
-  declareLocalRef(name, options = {}) {
+  declareLocalRef(id, options = {}) {
     const {
       cell = false, mutable = false, isLet = false, opt = false,
       guarded = false, mayBePending = false
@@ -270,7 +274,7 @@ export class LexicalScope {
       promotables:  (mutable && !cell) ? [] : null
     });
 
-    this.#currentBlock().set(name, ref);
+    this.#currentBlock().set(id, ref);
 
     return ref;
   }
@@ -313,62 +317,68 @@ export class LexicalScope {
   }
 
   /**
-   * Resolves `name` lexically from this scope: in this boundary's block stack,
+   * Resolves `id` lexically from this scope: in this boundary's block stack,
    * its lazy self-name, its captures (recursively capturing from enclosing
    * boundaries), or (at root) as an external binding from the host
    * environment.
    *
-   * @param {string|symbol} name The name, or {@link LexicalScope.SELF} or
+   * @param {Id|symbol} id The id, or {@link LexicalScope.SELF} or
    *   {@link LexicalScope.SUPERCLASS}.
    * @returns {SlotRef} How to access the binding at run time.
    */
-  resolve(name) {
-    return this.#resolve(name, false);
+  resolve(id) {
+    if (typeof id !== 'symbol') {
+      VarId.check(id);
+    }
+
+    return this.#resolve(id, false);
   }
 
   /**
-   * Resolves `name` in the scope enclosing this closure boundary (bypassing
+   * Resolves `id` in the scope enclosing this closure boundary (bypassing
    * this boundary's own locals and lazy self-name), recording a flat capture
    * in this boundary if needed. Used for argument guards, which resolve in the
    * scope around the function rather than among its declared arguments.
    *
-   * @param {string} name The name.
+   * @param {Id} id The id.
    * @returns {SlotRef} How to access the binding at run time from this
    *   boundary's frame.
    */
-  resolveOuter(name) {
+  resolveOuter(id) {
+    VarId.check(id);
+
     if (this.#sharesParentCaptures) {
-      return /** @type {LexicalScope} */ (this.#parent).resolveOuter(name);
+      return /** @type {LexicalScope} */ (this.#parent).resolveOuter(id);
     }
 
-    const captured = this.#captureMap.get(name);
+    const captured = this.#captureMap.get(id);
 
     if (captured !== undefined) {
       return captured;
     }
 
     if (this.#parent === null) {
-      return this.#resolveExternal(name);
+      return this.#resolveExternal(id);
     }
 
-    return this.#captureFromParent(name);
+    return this.#captureFromParent(id);
   }
 
   /**
-   * Resolves `name` lexically, promoting any unboxed mutable local `let` to a
+   * Resolves `id` lexically, promoting any unboxed mutable local `let` to a
    * `Cell` when resolved across a closure boundary
    * (`fromChildBoundary` is `true`).
    *
-   * @param {string|symbol} name The name, as for {@link #resolve}.
+   * @param {Id|symbol} id The id, as for {@link #resolve}.
    * @param {boolean} fromChildBoundary Whether a nested closure boundary is
    *   capturing this binding.
    * @returns {SlotRef} How to access the binding at run time.
    */
-  #resolve(name, fromChildBoundary) {
+  #resolve(id, fromChildBoundary) {
     const blocks = this.#blocks;
 
     for (let i = blocks.length - 1; i >= 0; i--) {
-      const local = blocks[i].get(name);
+      const local = blocks[i].get(id);
 
       if (local !== undefined) {
         if (fromChildBoundary && (local.kind === 'localValue')
@@ -385,7 +395,7 @@ export class LexicalScope {
             promotables:  null
           });
 
-          blocks[i].set(name, promoted);
+          blocks[i].set(id, promoted);
 
           if (local.promotables !== null) {
             for (const exec of local.promotables) {
@@ -400,7 +410,7 @@ export class LexicalScope {
       }
     }
 
-    if (this.#selfName === name) {
+    if (this.#selfName === id) {
       if (this.#selfCaptureSlot === -1) {
         this.#selfCaptureSlot = this.#captures.length;
         this.#captures.push(LexicalScope.#SELF_CAPTURE);
@@ -421,32 +431,32 @@ export class LexicalScope {
 
     if (this.#sharesParentCaptures) {
       return /** @type {LexicalScope} */ (this.#parent).#resolve(
-        name, fromChildBoundary);
+        id, fromChildBoundary);
     }
 
-    const captured = this.#captureMap.get(name);
+    const captured = this.#captureMap.get(id);
 
     if (captured !== undefined) {
       return captured;
     }
 
     if (this.#parent === null) {
-      return this.#resolveExternal(/** @type {string} */ (name));
+      return this.#resolveExternal(/** @type {Id} */ (id));
     }
 
-    return this.#captureFromParent(name);
+    return this.#captureFromParent(id);
   }
 
   /**
-   * Captures `name` from {@link #parent} into this boundary's flat capture
+   * Captures `id` from {@link #parent} into this boundary's flat capture
    * list, or returns a compile-time constant directly.
    *
-   * @param {string|symbol} name The name, as for {@link #resolve}.
+   * @param {Id|symbol} id The id, as for {@link #resolve}.
    * @returns {SlotRef} The captured or constant binding descriptor.
    */
-  #captureFromParent(name) {
+  #captureFromParent(id) {
     const outer = /** @type {LexicalScope} */ (this.#parent).#resolve(
-      name, true);
+      id, true);
 
     if (outer.kind === 'constant') {
       return outer;
@@ -481,29 +491,30 @@ export class LexicalScope {
       promotables:  null
     });
 
-    this.#captureMap.set(name, entry);
+    this.#captureMap.set(id, entry);
     return entry;
   }
 
   /**
-   * Resolves `name` as an external (free-in-root) binding from the host
+   * Resolves `id` as an external (free-in-root) binding from the host
    * environment.
    *
-   * @param {string} name The name.
+   * @param {Id} id The id.
    * @returns {SlotRef} The external binding descriptor.
    */
-  #resolveExternal(name) {
-    let slot = this.#externalMap.get(name);
+  #resolveExternal(id) {
+    let slot = this.#externalMap.get(id);
 
     if (slot === undefined) {
-      slot = this.#externalNames.length;
-      this.#externalNames.push(name);
-      this.#externalMap.set(name, slot);
+      slot = this.#externalIds.length;
+      this.#externalIds.push(id);
+      this.#externalMap.set(id, slot);
     }
 
-    const externalLet = (this.#externalLets === null)
+    const externalLet = ((this.#externalLets === null)
+        || (typeof id !== 'string'))
       ? undefined
-      : this.#externalLets.get(name);
+      : this.#externalLets.get(id);
 
     if (externalLet !== undefined) {
       return Object.freeze({
@@ -532,7 +543,7 @@ export class LexicalScope {
     });
   }
 
-  /** @returns {Map<string|symbol, SlotRef>} The innermost block map. */
+  /** @returns {Map<Id|symbol, SlotRef>} The innermost block map. */
   #currentBlock() {
     return this.#blocks[this.#blocks.length - 1];
   }
@@ -560,7 +571,7 @@ export class LexicalScope {
   /** @type {ReadonlyArray<never>} Shared empty capture list. */
   static #NO_CAPTURES = Object.freeze([]);
 
-  /** @type {ReadonlyArray<never>} Shared empty external-names list. */
+  /** @type {ReadonlyArray<never>} Shared empty list of external ids. */
   static #NO_NAMES = Object.freeze([]);
 
   /** @type {CaptureSpec} Placeholder capture spec for a closure's own name. */

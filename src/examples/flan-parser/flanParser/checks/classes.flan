@@ -10,6 +10,7 @@ import {
   walk
 } from module:scopes
 import { CLASS_NAME } from module:specialNames
+import { nameOf } from module:varIds
 import { AssignmentChecker } from this:assignments
 import { Completion } from this:completion
 
@@ -377,7 +378,7 @@ class ClassChecker {
 
         // In a class within this one, `class` is that one's.
         if ((target.tag != @core.flan.ast.VarRef@1)
-            || !isClassWord(target.payload[@id]) || scope[CLASS_NAME]?) {
+            || !isClassWord(nameOf(target) ?? @"") || scope[CLASS_NAME]?) {
           return partsOf(item)
         } else if (isStatic) {
           stop(
@@ -395,14 +396,16 @@ class ClassChecker {
         stop("Cannot call `super(...)` outside the constructor.", at)
       } else if (!{
           core.flan.ast.VarRef@1: true, core.flan.ast.VarSet@1: true
-        }[tag]? || scope[payload[@id]]?) {
+        }[tag]?) {
         return partsOf(item)
       }
 
-      const name  = payload[@id]
+      const ?name = nameOf(node)
       const isSet = tag == @core.flan.ast.VarSet@1
 
-      if (!isSet && others[name]?) {
+      if (!name? || scope[name]?) {
+        return partsOf(item)
+      } else if (!isSet && others[name]?) {
         failSide(name, isStatic, at)
       } else if (!isSet && isClassWord(name)) {
         stop(CLASS_MISPLACED, at)

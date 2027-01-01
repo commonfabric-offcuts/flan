@@ -6,6 +6,7 @@ import { Literal } from '#x/Literal';
 import { Program } from '#x/Program';
 import { TopLevelBlocks } from '#x/TopLevelBlocks';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
@@ -43,7 +44,7 @@ describe('TopLevelBlocks', () => {
   });
 
   test('`chainOf()` does not follow a block with a breaker, or with no definition first', () => {
-    const named = Block.of([ref('x')], null, null, 'break k', [def('v')]);
+    const named = Block.of([ref('x')], null, null, VarId.ofBreaker('k'), [def('v')]);
     const bare  = block([ref('x')]);
 
     expect(TopLevelBlocks.chainOf(block([ref('a'), named]))).toHaveLength(1);

@@ -4,7 +4,7 @@ fn f() {
   let i = 0
 
   while (i < 3) {
-    saved = #ident("break continue")
+    block k { saved = breaker k }
     i += 1
   }
 

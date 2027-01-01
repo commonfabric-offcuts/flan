@@ -144,17 +144,19 @@ export class Environment {
   }
 
   /**
-   * Gets the raw entry bound to the given name: a `BaseFabricValue`, a
-   * `Cell`, `null` for a name bound to `void`, or
-   * {@link Environment.UNBOUND} if the name is not bound. Used when building
-   * a root `ExecFrame` from a host environment.
+   * Gets the raw entry bound to the given variable: a `BaseFabricValue`, a
+   * `Cell`, `null` for one bound to `void`, or {@link Environment.UNBOUND} if
+   * it is not bound, as no breaker is in an environment. Used when building a
+   * root `ExecFrame` from a host environment.
    *
-   * @param {string} name The name.
+   * @param {import('@this/flan-ast').Id} id The variable's id.
    * @returns {?(BaseFabricValue|Cell|GuardedCell|symbol)} The raw binding, or
-   *   {@link Environment.UNBOUND} if the name is not bound.
+   *   {@link Environment.UNBOUND} if it is not bound.
    */
-  rawBindingOf(name) {
-    const bound = this.#bindings.get(name);
+  rawBindingOf(id) {
+    const bound = (typeof id === 'string')
+      ? this.#bindings.get(id)
+      : undefined;
 
     return (bound === undefined) ? Environment.UNBOUND : bound;
   }

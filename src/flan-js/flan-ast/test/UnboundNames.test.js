@@ -3,6 +3,7 @@ import { Call } from '#x/Call';
 import { Function } from '#x/Function';
 import { UnboundNames } from '#x/UnboundNames';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 // Small builders for hand-made trees.
@@ -29,7 +30,7 @@ describe('UnboundNames.allOf()', () => {
 
   test('leaves out what other checks find', () => {
     const tree = block([def('a', ref('a'))],
-      [Call.of(ref('break break'), 'break', [])]);
+      [Call.of(VarRef.of(VarId.BREAK), 'break', [])]);
 
     expect(UnboundNames.allOf(tree, () => false)).toStrictEqual([]);
   });

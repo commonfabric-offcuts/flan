@@ -636,12 +636,11 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                 }
-                Expr::Var { name, span } => {
-                    f.write_str("Var { name: ")?;
+                Expr::Var { id, span } => {
+                    write!(f, "Var {{ id: {id:?}")?;
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                     stack.push(AstDebugTask::Str(", span: "));
-                    stack.push(AstDebugTask::Atom(name));
                 }
                 Expr::Array { items, span } => {
                     f.write_str("Array { items: [")?;
@@ -825,7 +824,7 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     result,
                     span,
                 } => {
-                    f.write_str("Block { breaker: ")?;
+                    write!(f, "Block {{ breaker: {breaker:?}")?;
                     stack.push(AstDebugTask::Str(" }"));
                     stack.push(AstDebugTask::Span(span));
                     stack.push(AstDebugTask::Str(", span: "));
@@ -833,7 +832,6 @@ fn run_ast_debug(f: &mut fmt::Formatter<'_>, initial: AstDebugTask<'_>) -> fmt::
                     stack.push(AstDebugTask::Str("], result: "));
                     stack.push(AstDebugTask::StmtSlice(statements.iter(), true));
                     stack.push(AstDebugTask::Str(", statements: ["));
-                    stack.push(AstDebugTask::OptAtom(breaker.as_ref()));
                 }
                 Expr::If {
                     test,

@@ -336,7 +336,7 @@ export class Function extends FabricPickle {
   /**
    * @type {string} The word which escapes the innermost function around it:
    * `return`, an invocation of the breaker a function whose body uses it
-   * binds under `break return`.
+   * binds under `VarId.RETURN`.
    */
   static RETURN_KEYWORD = 'return';
 

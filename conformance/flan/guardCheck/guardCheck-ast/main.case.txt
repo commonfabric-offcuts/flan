@@ -241,7 +241,7 @@ exit 1
 $ flan loopBreak.fval1
 --
 stderr:
-loopBreak.fval1: At `body.guard`: Cannot use `break` outside a loop.
+loopBreak.fval1: At `body.expr.target`: Cannot use `break` outside a loop.
 --
 exit 1
 
@@ -249,13 +249,6 @@ $ flan unbound.fval1
 --
 stderr:
 nowhere@7+20: Unbound variable: `Nope`.
---
-exit 1
-
-$ flan voidFunction.fval1
---
-stderr:
-voidFunction.fval1: At `body.expr.statements[0].guard.guard`: Cannot return a value from this function.
 --
 exit 1
 

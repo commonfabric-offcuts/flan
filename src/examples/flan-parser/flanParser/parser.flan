@@ -48,6 +48,9 @@ import {
   CLASS_NAME, OPT_VALUE_NAME, THIS_NAME
 } from this:specialNames
 import {
+  breakerIdOf, LOOP_BREAK, LOOP_CONTINUE, nameOf, RETURN_BREAKER
+} from this:varIds
+import {
   FORM_WORDS, isMinimalWhole, isReserved, MAX_SYMBOL_LENGTH, tagShapeOf,
   VALUE_WORDS
 } from this:words
@@ -1229,9 +1232,8 @@ export class Parser {
 
   ---
   Adds to `takenNames` each name which the text writes as `#ident(...)`, wherever
-  it does, and what is made of such a name: that of a named block's breaker, and
-  that of a renamed constructor argument. No other name could be one of a
-  namespace's, as an identifier has no `.` in it.
+  it does, and that which a constructor's argument of such a name is renamed to.
+  No other name could be one of a namespace's, as an identifier has no `.` in it.
   ---
   fn addTakenNames() :: void {
     hasTakenNames = true
@@ -1245,7 +1247,6 @@ export class Parser {
         takenNames = {
           ...takenNames,
           (name): true,
-          (`break ${name}`): true,
           (`${CONSTRUCTOR_NAMES[@arg]}${name}`): true
         }
       }
@@ -2345,9 +2346,10 @@ export class Parser {
     if (tokens[at][@text] == "breaker") {
       at += 1
 
-      const shown = shownVariable(`break ${readName(line, true)}`)
+      const shown = shownName(readName(line, true))
 
-      stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
+      stop(
+        `Cannot assign to undeclared variable $`breaker ${shown}$`.`, start)
     }
 
     const target   = readReference(line)
@@ -2661,23 +2663,23 @@ export class Parser {
     * place: Where it stands, if a line break may not come before it.
     * then: What to do with its node.
     * start: Where the block starts, if it is not at its `{`.
-    * breakerName: The name its breaker is bound to, if it has one.
+    * breakerId: The id of its breaker, if it has one.
     * guard: What the result of the function whose body it is is held to, as
       for `parseStatements()`. By default, it is `@none`.
   ---
   fn parseBlock(
-    place        :: Record,
-    then         :: Function,
-    :start       :: ?Int,
-    :breakerName :: ?Symbol,
-    :guard       :: ?Symbol
+    place      :: Record,
+    then       :: Function,
+    :start     :: ?Int,
+    :breakerId :: ?Pickle,
+    :guard     :: ?Symbol
   ) :: void {
     const from = start ?? tokens[at][@start]
 
     expect("{", :place)
     parseStatements("}", false, fn (parsed) {
       at += 1
-      go(then, blockNode(parsed, spanFrom(from), ?breakerName))
+      go(then, blockNode(parsed, spanFrom(from), ?breakerId))
     }, ?guard)
   }
 
@@ -2751,13 +2753,12 @@ export class Parser {
       parseBlock(place, fn (body) {
         const span = spanFrom(start)
         const done = callNode(
-          #core.flan.ast.VarRef@1 { id: @"break break" }, @break, [])
+          #core.flan.ast.VarRef@1 { id: LOOP_BREAK }, @break, [])
         const turn = plainBlockNode(
-          [ifNode(test, body, done, span)], span,
-          breakerName: @"break continue")
+          [ifNode(test, body, done, span)], span, breakerId: LOOP_CONTINUE)
         const loop = #core.flan.ast.Loop@1 { expr: turn, :span }
 
-        go(then, plainBlockNode([loop], span, breakerName: @"break break"))
+        go(then, plainBlockNode([loop], span, breakerId: LOOP_BREAK))
       })
     })
   }
@@ -2790,7 +2791,7 @@ export class Parser {
         blockNames = outer
         go(then, node)
       },
-      breakerName: `break ${name}` as Symbol,
+      breakerId: breakerIdOf(name),
       :start
     )
   }
@@ -2806,13 +2807,17 @@ export class Parser {
   fn parseEscape(place :: Record, then :: Function) :: void {
     const start = tokens[at][@start]
     const word  = tokens[at][@text]
-    let name    = word
     let shown   = word
+    let id      = {
+      break: LOOP_BREAK, continue: LOOP_CONTINUE, return: RETURN_BREAKER
+    }[word]
 
     at += 1
 
     if ((word == "break") && isBlockNameAhead(place)) {
-      name  = readName(place, true)
+      const name = readName(place, true)
+
+      id    = breakerIdOf(name)
       shown = `break ${shownName(name)}`
     } else if (word == "return") {
       if (!returning?) {
@@ -2829,7 +2834,8 @@ export class Parser {
 
     // The reference to the breaker has the span of the words which say which
     // one it is, and not of the value.
-    fn target() :: Pickle => varRefNode(`break ${name}`, wordSpan)
+    fn target() :: Pickle => (
+      #core.flan.ast.VarRef@1 { :id, span: wordSpan })
 
     fn finish(args :: Array) :: void {
       go(then, callNode(target(), @break, args, spanFrom(start)))
@@ -3147,7 +3153,7 @@ export class Parser {
       } else if (parts? && hasNone && (kind != @optional)) {
         parts.checkReturns("a function whose body has no result")
       } else if (parts? && isEmpty && !isBlock && (kind != @optional)
-          && !body.payload[@breakerName]?) {
+          && !body.payload[@breakerId]?) {
         parts.checkReturns("a function whose body is `void`")
       }
 
@@ -3495,7 +3501,8 @@ export class Parser {
       return call
     }
 
-    const ?found = lookUp(target.payload[@id], false)
+    const ?targetName = nameOf(target)
+    const ?found      = targetName? ? lookUp(targetName, false) : void
 
     if (!found? || !found[@members]?) {
       return call
@@ -4943,7 +4950,9 @@ export class Parser {
 
       const name = readName(place, true)
 
-      go(then, varRefNode(`break ${name}`, spanFrom(start)))
+      go(then, #core.flan.ast.VarRef@1 {
+        id: breakerIdOf(name), span: spanFrom(start)
+      })
     } else {
       go(then, readReference(place))
     }

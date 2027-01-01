@@ -111,9 +111,9 @@ export class FlanAstErrors {
 
   /**
    * A `Function` whose `resultGuard` is `VoidGuard` and whose body returns a
-   * value (or uses its `break return` breaker other than for a bare `return`).
+   * value.
    *
-   * @param {string} path Where: the `return` call or breaker reference.
+   * @param {string} path Where: the `return`, a call.
    * @returns {FlanAstError} The error.
    */
   static voidFunctionReturnValue(path) {
@@ -184,6 +184,18 @@ export class FlanAstErrors {
    * @returns {FlanAstError} The error.
    */
   static loopBreak(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
+   * A reference to the breaker of a `return`, a `break`, or a `continue` which
+   * the text of none has (see `EscapeTargets`).
+   *
+   * @param {string} path Where: the reference.
+   * @param {string} message What, as `EscapeTargets` words it.
+   * @returns {FlanAstError} The error.
+   */
+  static escapeTarget(path, message) {
     return FlanAstErrors.#error(path, message);
   }
 

@@ -1,19 +1,25 @@
+import { VarId } from '#x/VarId';
+
+/** @typedef {import('#x/VarId').Id} Id */
+
 /**
- * @typedef {{ has: (name: string) => boolean }} NamesInScope
- * What tells which names are declared around a node: a `NameScope`, or a `Set`.
+ * @typedef {{ has: (id: Id) => boolean }} NamesInScope
+ * What tells which variables are bound around a node: a `NameScope`, or a
+ * `Set`.
  */
 
 /**
  * @typedef {'declaration'|'breaker'|'outerBreaker'} NameBinding
- * What binds a name which is in scope: a declaration, of whatever kind; the
+ * What binds an id which is in scope: a declaration, of whatever kind; the
  * breaker of a block in the innermost function around; or that of a block
  * outside of that function.
  */
 
 /**
- * The names declared by one construct of a tree of AST nodes, and by what is
- * around it. It refers to the names around it, and does not copy them, so that
- * a scope in one with very many names costs no more than one in any other.
+ * The variables bound by one construct of a tree of AST nodes, and by what is
+ * around it: the names which are declared, and the breakers of blocks. It
+ * refers to those around it, and does not copy them, so that a scope in one
+ * with very many costs no more than one in any other.
  */
 export class NameScope {
   /** @type {?NamesInScope} The names declared around it, or `null` for none. */
@@ -22,8 +28,8 @@ export class NameScope {
   /** @type {Set<string>} The names declared here. */
   #names;
 
-  /** @type {?string} The name of the block's breaker, if it is one with one. */
-  #breakerName;
+  /** @type {?VarId} The id of the block's breaker, if it is one with one. */
+  #breakerId;
 
   /** @type {boolean} Whether it is the scope of a function's expression. */
   #isOfFunction;
@@ -34,16 +40,15 @@ export class NameScope {
    * @param {?NamesInScope} around The names declared around it, or `null` for
    *   none.
    * @param {Iterable<string>} [names] The names declared here; none by default.
-   * @param {?string} [breakerName] The name of the breaker of the block which
-   *   this is the scope of, or `null` (the default) for none. A declaration of
-   *   the name here hides the breaker.
+   * @param {?VarId} [breakerId] The id of the breaker of the block which this
+   *   is the scope of, or `null` (the default) for none.
    * @param {boolean} [isOfFunction] Whether this is the scope of a function's
    *   expression. It is not by default.
    */
-  constructor(around, names = [], breakerName = null, isOfFunction = false) {
+  constructor(around, names = [], breakerId = null, isOfFunction = false) {
     this.#around       = around;
     this.#names        = new Set(names);
-    this.#breakerName  = breakerName;
+    this.#breakerId    = breakerId;
     this.#isOfFunction = isOfFunction;
   }
 
@@ -57,20 +62,21 @@ export class NameScope {
   }
 
   /**
-   * Finds what binds a name here: that is, its nearest binding.
+   * Finds what binds an id here: that is, its nearest binding.
    *
-   * @param {string} name The name.
+   * @param {Id} id The id.
    * @returns {?NameBinding} What does, or `null` if it is not in scope.
    */
-  bindingOf(name) {
+  bindingOf(id) {
+    const isName  = !(VarId.check(id) instanceof VarId);
     let isOutside = false;
     /** @type {?NamesInScope} */
     let at        = this;
 
     while (at instanceof NameScope) {
-      if (at.#names.has(name)) {
+      if (isName && at.#names.has(/** @type {string} */ (id))) {
         return 'declaration';
-      } else if (at.#breakerName === name) {
+      } else if (at.#breakerId === id) {
         return isOutside ? 'outerBreaker' : 'breaker';
       }
 
@@ -78,17 +84,17 @@ export class NameScope {
       at          = at.#around;
     }
 
-    return at?.has(name) ? 'declaration' : null;
+    return at?.has(id) ? 'declaration' : null;
   }
 
   /**
-   * Indicates whether a name is in scope here.
+   * Indicates whether an id is in scope here.
    *
-   * @param {string} name The name.
+   * @param {Id} id The id.
    * @returns {boolean} `true` if so.
    */
-  has(name) {
-    return this.bindingOf(name) !== null;
+  has(id) {
+    return this.bindingOf(id) !== null;
   }
 
   static {

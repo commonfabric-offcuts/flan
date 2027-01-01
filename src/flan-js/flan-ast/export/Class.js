@@ -502,9 +502,8 @@ export class Class extends FabricPickle {
 
   /**
    * @type {string} The name which `this` refers to, bound in a class's code.
-   * It is neither an identifier nor a reserved word, as with the names of
-   * breakers (see `Block.breakerNameOf()`), so a program's own `#ident("this")`
-   * is another variable.
+   * It is neither an identifier nor a reserved word, so a program's own
+   * `#ident("this")` is another variable.
    */
   static THIS_NAME = `${Class.KEYWORD} ${Class.THIS_KEYWORD}`;
 
@@ -546,7 +545,7 @@ export class Class extends FabricPickle {
     const body = /** @type {*} */ (func.expr);
 
     return (body.kind === 'block') && (body.statements.length === 0)
-      && (body.result === null) && (body.breakerName === null)
+      && (body.result === null) && (body.breakerId === null)
       && (body.vars.length === 0) && (body.funcs.length === 0);
   }
 

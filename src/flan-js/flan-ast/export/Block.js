@@ -2,6 +2,7 @@ import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { VarId } from '#x/VarId';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -33,31 +34,31 @@ import { AstPayload } from '#p/AstPayload';
  *
  * A block may also have a breaker: then evaluating it makes a new breaker
  * (an object whose method `break` ends the block's evaluation early), bound
- * under the block's `breakerName` for its definitions, statements, and
+ * under the block's `breakerId` for its definitions, statements, and
  * result, and the block produces at once whatever a call of the breaker's
  * `break` gives it, if one is made while the block is being evaluated. The
- * syntax `block <name> { ... }` makes such a block, binding the breaker under
- * the name `break <name>` (which the forms `break <name> => ...` and `breaker
- * <name>` refer to); the node itself binds whatever name it holds.
+ * id, a `VarId`, says what the breaker is for: that of a `block <name> { ... }`
+ * has the name (and is what the forms `break <name> ...` and `breaker <name>`
+ * refer to), and those of a loop and a function are what `break`, `continue`,
+ * and `return` refer to.
  *
  * A result written `=> ?<operand>` may produce `void` (`resultOpt`); any other
  * must produce a value, and is a runtime error where it produces `void`. What
  * the block's breaker is given is not its result, and need not be a value.
  *
  * As a value, it is the pickle
- * `core.flan.ast.Block@1 { breakerName, vars, funcs, statements, result,
- * resultOpt }`, `breakerName` and `result` only if there are such,
+ * `core.flan.ast.Block@1 { breakerId, vars, funcs, statements, result,
+ * resultOpt }`, `breakerId` and `result` only if there are such,
  * `resultOpt` (`true`) only if so, and `vars` and `funcs` only if not empty
- * (see the manual's page on Flan AST types); `breakerName` is a `symbol`,
- * which the getter {@link #breakerName} gives as a string. (A program's
- * imports are its `Program` node's, around its body.)
+ * (see the manual's page on Flan AST types). (A program's imports are its
+ * `Program` node's, around its body.)
  */
 export class Block extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {?string} The name the breaker is bound to, or `null` for none. */
-  #breakerName;
+  /** @type {?VarId} The id the breaker is bound to, or `null` for none. */
+  #breakerId;
 
   /** @type {ReadonlyArray<VarDef>} The variable definitions, in order. */
   #vars;
@@ -85,7 +86,7 @@ export class Block extends FabricPickle {
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {?string} [breakerName] The name the block's breaker is bound
+   * @param {?VarId} [breakerId] The id the block's breaker is bound
    *   to, or `null` (the default) for a block with no breaker.
    * @param {Array<VarDef>} [vars] The variable definitions, in order,
    *   possibly none (the default).
@@ -97,7 +98,7 @@ export class Block extends FabricPickle {
    *   result which must produce a value. Only a block with a result may
    *   have it.
    */
-  constructor(statements, result = null, span = null, breakerName = null,
+  constructor(statements, result = null, span = null, breakerId = null,
       vars = [], funcs = [], resultOpt = false) {
     if (!Array.isArray(statements)
         || !statements.every((s) => AstPayload.isStatement(s))) {
@@ -111,8 +112,8 @@ export class Block extends FabricPickle {
       throw FlanArgError.mustBe('funcs', 'Array<Function|Class>, each with an id');
     } else if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FlanArgError.mustBe('result', Block.#RESULT);
-    } else if ((breakerName !== null) && (typeof breakerName !== 'string')) {
-      throw FlanArgError.mustBe('breakerName', 'string|null');
+    } else if ((breakerId !== null) && !(breakerId instanceof VarId)) {
+      throw FlanArgError.mustBe('breakerId', 'VarId|null');
     } else if ((typeof resultOpt !== 'boolean')
         || (resultOpt && (result === null))) {
       throw FlanArgError.mustBe('resultOpt', 'boolean, `false` with no result');
@@ -140,8 +141,8 @@ export class Block extends FabricPickle {
     /** @type {Array<[string, *]>} */
     const fields = [];
 
-    if (breakerName !== null) {
-      fields.push(['breakerName', AstPayload.symbol(breakerName)]);
+    if (breakerId !== null) {
+      fields.push(['breakerId', breakerId]);
     }
 
     if (theVars.length !== 0) {
@@ -164,13 +165,13 @@ export class Block extends FabricPickle {
 
     super(Block.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#vars        = theVars;
-    this.#funcs       = theFuncs;
-    this.#statements  = theStatements;
-    this.#result      = result;
-    this.#resultOpt   = resultOpt;
-    this.#span        = theSpan;
-    this.#breakerName = breakerName;
+    this.#vars       = theVars;
+    this.#funcs      = theFuncs;
+    this.#statements = theStatements;
+    this.#result     = result;
+    this.#resultOpt  = resultOpt;
+    this.#span       = theSpan;
+    this.#breakerId  = breakerId;
   }
 
   //
@@ -178,11 +179,11 @@ export class Block extends FabricPickle {
   //
 
   /**
-   * @returns {?string} The name the breaker is bound to, or `null` for a
-   * block with no breaker.
+   * @returns {?VarId} The id the breaker is bound to, or `null` for a block
+   * with no breaker.
    */
-  get breakerName() {
-    return this.#breakerName;
+  get breakerId() {
+    return this.#breakerId;
   }
 
   /**
@@ -240,12 +241,6 @@ export class Block extends FabricPickle {
    */
   static KEYWORD = 'block';
 
-  /**
-   * @type {string} The word which begins the names the syntax binds breakers
-   * to (see {@link #breakerNameOf}), as it begins the forms which use them.
-   */
-  static BREAK_KEYWORD = 'break';
-
   /** @type {string} The name of a breaker's one method. */
   static BREAK_METHOD = 'break';
 
@@ -262,20 +257,6 @@ export class Block extends FabricPickle {
   static #STATEMENTS = `Array<${AstPayload.STATEMENT_TYPES}>`;
 
   /**
-   * Gets the name the syntax binds a breaker to, for the name written after
-   * `block` (or `break`, or `breaker`): `break <name>`, which is not an
-   * identifier, so the plain name is not bound. The loop and function forms
-   * bind theirs the same way: `break break`, `break continue`, and
-   * `break return`.
-   *
-   * @param {string} name The name as written.
-   * @returns {string} The bound name.
-   */
-  static breakerNameOf(name) {
-    return `${Block.BREAK_KEYWORD} ${name}`;
-  }
-
-  /**
    * Makes a pickle.
    *
    * @param {Array<FlanStatement>} statements The statements, in order,
@@ -283,7 +264,7 @@ export class Block extends FabricPickle {
    * @param {?FlanExpression} [result] The result, or `null` (the default)
    *   for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @param {?string} [breakerName] The name the block's breaker is bound
+   * @param {?VarId} [breakerId] The id the block's breaker is bound
    *   to, or `null` (the default) for a block with no breaker.
    * @param {Array<VarDef>} [vars] The variable definitions, in order,
    *   possibly none (the default).
@@ -293,9 +274,9 @@ export class Block extends FabricPickle {
    *   (default `false`).
    * @returns {Block} The instance.
    */
-  static of(statements, result = null, span = null, breakerName = null,
+  static of(statements, result = null, span = null, breakerId = null,
       vars = [], funcs = [], resultOpt = false) {
-    return new Block(statements, result, span, breakerName, vars, funcs,
+    return new Block(statements, result, span, breakerId, vars, funcs,
       resultOpt);
   }
 

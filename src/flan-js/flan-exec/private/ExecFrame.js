@@ -1,4 +1,5 @@
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/flan-ast').Id} Id */
 /** @typedef {import('#p/Environment').Environment} Environment */
 /**
  * @typedef {{ fromLocal: boolean, index: number }} CaptureSpec
@@ -141,13 +142,13 @@ export class ExecFrame {
    * allocates `localCount` local slots.
    *
    * @param {Environment} env The host environment.
-   * @param {ReadonlyArray<string>} externalNames The external free variables'
-   *   names, in slot order.
+   * @param {ReadonlyArray<Id>} externalIds The external free variables' ids, in
+   *   slot order.
    * @param {number} localCount How many local slots the root activation needs.
    * @returns {ExecFrame} The root frame.
    */
-  static fromEnvironment(env, externalNames, localCount) {
-    if ((externalNames.length === 0) && (localCount === 0)) {
+  static fromEnvironment(env, externalIds, localCount) {
+    if ((externalIds.length === 0) && (localCount === 0)) {
       let empty = ExecFrame.#emptyFrames.get(env);
 
       if (empty === undefined) {
@@ -160,7 +161,7 @@ export class ExecFrame {
       return empty;
     }
 
-    const captures = ExecFrame.extractExternal(env, externalNames);
+    const captures = ExecFrame.extractExternal(env, externalIds);
     const locals   = (localCount === 0)
       ? /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY))
       : new Array(localCount);
@@ -173,19 +174,19 @@ export class ExecFrame {
    * order.
    *
    * @param {Environment} env The host environment.
-   * @param {ReadonlyArray<string>} externalNames The external variable names.
+   * @param {ReadonlyArray<Id>} externalIds The external variables' ids.
    * @returns {ReadonlyArray<*>} The extracted bindings, or
-   *   {@link ExecFrame.EMPTY} when `externalNames` is empty.
+   *   {@link ExecFrame.EMPTY} when `externalIds` is empty.
    */
-  static extractExternal(env, externalNames) {
-    if (externalNames.length === 0) {
+  static extractExternal(env, externalIds) {
+    if (externalIds.length === 0) {
       return ExecFrame.EMPTY;
     }
 
-    const captures = new Array(externalNames.length);
+    const captures = new Array(externalIds.length);
 
-    for (let i = 0; i < externalNames.length; i++) {
-      captures[i] = env.rawBindingOf(externalNames[i]);
+    for (let i = 0; i < externalIds.length; i++) {
+      captures[i] = env.rawBindingOf(externalIds[i]);
     }
 
     return captures;

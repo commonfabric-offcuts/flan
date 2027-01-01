@@ -7,9 +7,7 @@ import { fval1 } from core:dataFormats
 import { messageOf } from core:errors
 import { charsFrom, isAllOf } from this:characters
 import { joined, ListBuilder } from this:lists
-import {
-  CLASS_NAME, LOOP_BREAK, LOOP_CONTINUE, RETURN_BREAKER, THIS_NAME
-} from this:specialNames
+import { CLASS_NAME, THIS_NAME } from this:specialNames
 import { isIdentifier, isReserved, tagShapeOf } from this:words
 
 ---
@@ -31,14 +29,6 @@ The reserved words which are references themselves, by the names which they refe
 to.
 ---
 const REFERENCE_WORDS = { (CLASS_NAME): "class", (THIS_NAME): "this" }
-
----
-The names which loops and functions bind their breakers by, which no `breaker`
-form refers to.
----
-const FORM_BREAKERS = [
-  LOOP_BREAK.string, LOOP_CONTINUE.string, RETURN_BREAKER.string
-]
 
 ---
 The message for a name or the like which is longer than a symbol may be.
@@ -151,19 +141,10 @@ message has of the text of a program.
   * name: The name.
 * returns: The text to show.
 ---
-export fn shownName(name :: String) :: String {
-  fn isPlain(text :: String) :: Boolean => (
-    isIdentifier(text) && !isReserved(text))
-
-  if (isPlain(name)) {
-    return name
-  } else if (name.startsWithSeq("break ") && isPlain(name["break ".length..])) {
-    // It's what the breaker of a named block is bound by.
-    return `breaker ${name["break ".length..]}`
-  }
-
-  return REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`
-}
+export fn shownName(name :: String) :: String => (
+  (isIdentifier(name) && !isReserved(name))
+    ? name
+    : REFERENCE_WORDS[name] ?? `#ident("${contentOf(name)}")`)
 
 ---
 Shows a name as a program writes that of a method.
@@ -195,18 +176,8 @@ so, and otherwise as a string.
   * name: The name.
 * returns: The text to show.
 ---
-export fn shownVariable(name :: String) :: String {
-  const ?word = REFERENCE_WORDS[name]
-
-  if (word?) {
-    return word
-  } else if (name.startsWithSeq("break ") && !FORM_BREAKERS.locate(name)?) {
-    // It's what the breaker of a named block is bound by.
-    return `breaker ${shownName(name["break ".length..])}`
-  }
-
-  return shownLone(name)
-}
+export fn shownVariable(name :: String) :: String => (
+  REFERENCE_WORDS[name] ?? shownLone(name))
 
 ---
 Lists some things as a sentence does: `a` for one, `a and b` for two, and `a, b,

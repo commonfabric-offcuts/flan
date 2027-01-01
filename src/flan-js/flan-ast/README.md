@@ -25,7 +25,7 @@ or one of:
   (`VarDef`s, each seeing those before it), then its `funcs` (`Function`s
   with an `id`, bound together, `letrec`), then its statements (expressions
   and `VarSet`s), an optional `result` (the expression of a final `=>`
-  statement), and an optional `breakerName`, a name bound to a new breaker
+  statement), and an optional `breakerId`, a `VarId` bound to a new breaker
   for the block, whose `break` ends the block early.
 * `VarRef`: an `id` the environment must bind, written as an identifier or as
   <code>#ident("<i>name</i>")</code>; its static `referenceTextOf()` gives that

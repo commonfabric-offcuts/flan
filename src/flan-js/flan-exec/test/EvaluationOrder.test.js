@@ -52,9 +52,11 @@ const callOrderOf = (text, bindings) => {
  * @returns {Array<string>} The variable names read, in order.
  */
 const varReadsOf = (text, bindings) => {
-  const { exec, frameSize, externalNames } = translator.translateExpression(
+  const { exec, frameSize, externalIds } = translator.translateExpression(
     FlanParser.parseExpression(text, 'test'));
-  const rawCaptures = externalNames.map((name) =>
+  // Each is the name of a variable, as the text has no breaker but its own.
+  const names       = /** @type {ReadonlyArray<string>} */ (externalIds);
+  const rawCaptures = names.map((name) =>
     Fval1Parser.parseOne(/** @type {*} */ (bindings)[name]));
   /** @type {Array<string>} */
   const reads = [];
@@ -64,8 +66,8 @@ const varReadsOf = (text, bindings) => {
         const index = Number(prop);
 
         if (Number.isInteger(index) && (index >= 0)
-            && (index < externalNames.length)) {
-          reads.push(externalNames[index]);
+            && (index < names.length)) {
+          reads.push(names[index]);
         }
       }
 

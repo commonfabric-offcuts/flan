@@ -707,20 +707,12 @@ fn enforces_tag_place_and_reserved_reference_words() {
             format!("#ident(\"{word}\")")
         );
     }
-    assert_eq!(
-        flan_parse::reference_text_of(&"break this".into()),
-        "#ident(\"break this\")"
-    );
-
     for (name, expected) in [
         ("a", "a"),
         ("a b", "\"a b\""),
         ("import", "\"import\""),
         ("class this", "this"),
-        ("break k", "breaker k"),
-        ("break a b", "breaker #ident(\"a b\")"),
-        ("break if", "breaker #ident(\"if\")"),
-        ("break break", "\"break break\""),
+        ("break k", "\"break k\""),
     ] {
         assert_eq!(flan_parse::variable_text_of(&name.into()), expected);
     }
@@ -1470,19 +1462,7 @@ fn named_blocks_breakers_while_try_throw_and_exit() {
         )
         .0
         .as_deref(),
-        Some("#core.problem.BreakerFinished@1{breakerName:@\"break k\"}")
-    );
-    assert_eq!(
-        eval_debug(
-            "let saved = null\n\
-             fn f() { saved = #ident(\"break return\"); return 1 }\n\
-             f()\n\
-             => try { saved.break(2) } catch (e) { => e.problem }",
-            ParseMode::Eval,
-        )
-        .0
-        .as_deref(),
-        Some("#core.problem.BreakerFinished@1{breakerName:@\"break return\"}")
+        Some("#core.problem.BreakerFinished@1{name:@k,role:@breaker}")
     );
 
     // `while`, `break`, `continue`, and `try`/`catch`/`finally` ordering + overrides.
@@ -1653,44 +1633,8 @@ fn runs_deep_try_finally_and_while_loop_with_bounded_gc() {
 }
 
 #[test]
-fn return_breaker_is_a_breaker_and_stack_overflow_is_unlocated() {
+fn stack_overflow_is_unlocated() {
     let (mut s, _) = new_session();
-
-    // Active `#ident("break return")` is a `Breaker` whose `.break(val)` returns
-    // from its enclosing function even through a nested closure.
-    let v = s
-        .eval(
-            "fn f() { const b = #ident(\"break return\"); const g = fn () { b.break(5) }; g(); return 1 }; => f()",
-            Some("program"),
-            ParseMode::Eval,
-        )
-        .unwrap()
-        .unwrap();
-    assert_eq!(stringify_runtime_debug(&v, Layout::Compact).unwrap(), "5");
-
-    // Its class is `Breaker`, and calling `.break()` after the call finishes fails
-    // with `BreakerFinished`.
-    let cls = s
-        .eval(
-            "fn f() { const b = #ident(\"break return\"); return b }; => f().class.name",
-            Some("program"),
-            ParseMode::Eval,
-        )
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        stringify_runtime_debug(&cls, Layout::Compact).unwrap(),
-        "@Breaker"
-    );
-
-    let late_src = "fn f() { if (false) { return }; => #ident(\"break return\") }; => f().break(1)";
-    let err = s
-        .eval(late_src, Some("program"), ParseMode::Eval)
-        .unwrap_err();
-    assert_eq!(
-        s.format_error(&err, Some(late_src), Some("program")),
-        "program:1:65-76: Cannot return: its function call has finished."
-    );
 
     // Stack overflow carries no source location in eval or session mode.
     let ovf_src = "(fn f(n) => f(n + 1))(0)";
@@ -3609,39 +3553,6 @@ fn fval1_ast_runtime_edges_and_span_formatting() {
     assert_eq!(
         s.format_error(&err, None, Some("stdin")),
         "from-root.flan@5+4: Unbound variable: `nope`."
-    );
-}
-
-#[test]
-fn return_breaker_slot_is_not_reused_and_arrow_fn_does_not_hijack_outer_binding() {
-    // 1. Referring to `#ident("break return")` inside an inner block must not
-    //    let a subsequent sibling binding (`const x = 3`) reuse its slot.
-    let src1 = r#"
-fn f() {
-  if (false) { return #ident("break return") }
-  const x = 3
-  => [x, #ident("break return").class.name]
-}
-=> f()
-"#;
-    assert_eq!(
-        eval_debug(src1, ParseMode::Program).0.as_deref(),
-        Some("[3,@Breaker]")
-    );
-
-    // 2. An arrow-body function has no `break return` block, so calling
-    //    `.break(3)` on a captured `const #ident("break return") = 1` must
-    //    fail with a missing-method error instead of returning `3`.
-    let src2 = r#"
-const #ident("break return") = 1
-fn f() => #ident("break return").break(3)
-=> f()
-"#;
-    assert!(
-        eval_err_msg(src2, ParseMode::Program)
-            .ends_with("Cannot call `.break()` on a value of class `Int`."),
-        "got: {}",
-        eval_err_msg(src2, ParseMode::Program)
     );
 }
 
@@ -7206,9 +7117,12 @@ fn result_guard_and_frame_exit_errors_unwind_cleanly_across_catch_and_finally() 
             fn retByReturn(x) :: FnG { return x }
             fn retByBreaker(x) :: FnG {
               if (false) { return x }
-              const b = #ident("break return")
-              b.break(x)
-              => x
+              const out = block b {
+                const b1 = breaker b
+                b1.break(x)
+                => 0
+              }
+              => out
             }
             fn retWithFinally(x) :: FnG {
               try { return x } finally { log = [...log, @calleeFin] }
@@ -7423,10 +7337,10 @@ fn spanless_ast_error_locations_and_pathless_stacks() {
         "p@20+9: The value must be accepted by `Int`; got a value of class `String`."
     );
 
-    // C6: Span on unwrapped `"break return"` Block locates the spanless test inside it.
+    // C6: Span on the unwrapped `Block` of a `return` locates the spanless test inside it.
     assert_eq!(
         run_err(
-            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerName: @"break return", span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, id: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [ #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { breakerId: #core.flan.ast.VarId@1 { role: @return }, span: { path: "p", start: 7, length: 20 }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.If@1 { test: #core.flan.ast.Message@1 { args: [], name: @array }, then: #core.flan.ast.Block@1 { statements: [] } }, #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: #core.flan.ast.VarId@1 { role: @return } }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } } ] } }, id: @f } ], statements: [ #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } ] } }"#
         ),
         "p@7+20: A test must be a `Boolean`; got a value of class `Message`."
     );
@@ -7593,12 +7507,12 @@ fn fused_wrapper_spans_preserved_on_spanless_asts() {
         ),
         // 7. Break of a block.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }] } }], result: #core.flan.ast.Literal@1 { value: 1 } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerId: #core.flan.ast.VarId@1 { role: @breaker, name: @b }, statements: [#core.flan.ast.If@1 { test: #core.flan.ast.Literal@1 { value: true }, then: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: #core.flan.ast.VarId@1 { role: @breaker, name: @b } }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } }] } }], result: #core.flan.ast.Literal@1 { value: 1 } } }"#,
             idx_err,
         ),
         // 8. Break in tail position.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerName: @"break b", statements: [], resultOpt: true, result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break b" }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, body: #core.flan.ast.Block@1 { breakerId: #core.flan.ast.VarId@1 { role: @breaker, name: @b }, statements: [], resultOpt: true, result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: #core.flan.ast.VarId@1 { role: @breaker, name: @b } }, message: #core.flan.ast.Message@1 { span: { start: 7, length: 20 }, name: @break, args: [#core.flan.ast.Call@1 { target: #core.flan.ast.Literal@1 { value: [1] }, message: #core.flan.ast.Message@1 { name: @"op []", args: [#core.flan.ast.Literal@1 { value: @x }] } }] } } } }"#,
             idx_err,
         ),
         // 9. Optional result guard.
@@ -7611,10 +7525,10 @@ fn fused_wrapper_spans_preserved_on_spanless_asts() {
             r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @Object, id: @Object }] }], body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { id: @f, args: [#core.flan.ast.Arg@1 { span: { start: 7, length: 20 }, kind: @required, id: @a, guard: #core.flan.ast.VarRef@1 { id: @D } }], expr: #core.flan.ast.VarRef@1 { id: @a } }, #core.flan.ast.Class@1 { id: @C, unused: true, superclass: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 1 }] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }, #core.flan.ast.Class@1 { id: @D, superclass: #core.flan.ast.VarRef@1 { id: @Object }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [] } }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultOpt: true, expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } } }], statements: [] } }"#,
             "p@7+20: Cannot use `D` before its definition is evaluated.",
         ),
-        // 11. Unwrapped `"break return"` Block with no span must not leak inner
+        // 11. Unwrapped `Block` of a `return` with no span must not leak inner
         //     Block's span onto a spanless result guard failure.
         (
-            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, id: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { id: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { id: @String }, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { span: { path: "p", start: 0, length: 90 }, imports: [#core.flan.ast.Import@1 { source: "core:base", bindings: [{ key: @String, id: @String }] }], body: #core.flan.ast.Block@1 { span: { start: 7, length: 20 }, funcs: [#core.flan.ast.Function@1 { id: @f, args: [], resultOpt: true, resultGuard: #core.flan.ast.VarRef@1 { id: @String }, expr: #core.flan.ast.Block@1 { breakerId: #core.flan.ast.VarId@1 { role: @return }, resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { span: { start: 40, length: 10 }, statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: #core.flan.ast.VarId@1 { role: @return } }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 5 }] } }] } } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { id: @f }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }"#,
             "p@7+20: The value must be accepted by `String`; got a value of class `Int`.",
         ),
         // 12. Guard check with a span, and with only the parts around it having one.

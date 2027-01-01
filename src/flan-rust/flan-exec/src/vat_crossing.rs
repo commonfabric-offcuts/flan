@@ -906,9 +906,9 @@ impl GivenProgram {
 
         let mutable_guard = match binding_check {
             Ok(()) => None,
-            Err(BindingError::UnboundVariable { name, span }) => {
+            Err(BindingError::UnboundVariable { id, span }) => {
                 return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
-                    reference: FlanStringAtom::from(variable_text_of(&name)),
+                    reference: FlanStringAtom::from(id.variable_text()),
                     span,
                 })));
             }

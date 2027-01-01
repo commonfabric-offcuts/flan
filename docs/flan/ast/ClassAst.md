@@ -162,17 +162,17 @@ The `expr` of `instanceConstructor` and of `staticConstructor` gives no value:
   well, which holds more of the constructor's body, and the same is so of that
   one's `result`, and so on. So none of them has a `result` which gives a value,
   and each which has a `result` needs `resultOpt`.
-* Those `Block`s have no `breakerName`, except that one of them may have `break
-  return`. It is the `Block` which the constructor's `return`s end, as in any
+* Those `Block`s have no `breakerId`, except that one of them may have that of a
+  `return`. It is the `Block` which the constructor's `return`s end, as in any
   `Function` (see [from text](./from-text.md)).
 * The `resultOpt` of the `Function` itself makes no difference.
-* Each use of `break return` which refers to that `Block` is a call of `break`
+* Each reference to that `Block`'s breaker is the target of a call of `break`
   with no arguments, as a `return` with no value is.
 
 When any `ClassVar` in `instanceVars` (or `staticVars`) has a `guard`, the time
 at which each `guard` is evaluated and checked depends on whether the `expr` of
 `instanceConstructor` (or `staticConstructor`) has the **initializer-phase
-shape**. That is an unnamed `Block` (no `breakerName`) with no `vars` and no
+shape**. That is a `Block` with no `breakerId`, no `vars`, and no
 `funcs`, whose `statements` are all `VarSet`s of that side's variables, and (for
 `instanceConstructor`) whose `result` is present (holding the constructor's
 body):

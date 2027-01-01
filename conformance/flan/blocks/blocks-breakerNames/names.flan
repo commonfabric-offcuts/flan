@@ -1,0 +1,20 @@
+// A program may declare any name, and none is that of a breaker. So none of these
+// changes what a `break`, a `continue`, or a `return` ends.
+
+fn #ident("return")(#ident("break return"), ...#ident("break break")) {
+  const #ident("break k") = 1
+  let   n                 = 0
+
+  while (true) {
+    const #ident("break continue") = 2
+
+    n += #ident("break continue")
+    if (n < 5) { continue }
+    block k { break k }
+    break
+  }
+
+  return [#ident("break return"), #ident("break break"), #ident("break k"), n]
+}
+
+=> #ident("return")(3, 4, 5)

@@ -327,7 +327,7 @@ export class LiteralChecker {
     // `void` is the empty block, with no breaker.
     if ((node?.kind === 'block') && (node.statements.length === 0)
         && (node.vars.length === 0) && (node.funcs.length === 0)
-        && (node.result === null) && (node.breakerName === null)) {
+        && (node.result === null) && (node.breakerId === null)) {
       throw FlanSyntaxError.impossibleLiteral(
         FlanRuntimeError.voidFor(use), this.#locationOf(node.span));
     }

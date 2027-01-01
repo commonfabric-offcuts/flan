@@ -6,12 +6,12 @@ import { Call } from '#x/Call';
 import { If } from '#x/If';
 import { Literal } from '#x/Literal';
 import { TailBreaks } from '#x/TailBreaks';
-import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /**
- * The body of the function a text writes, which binds its breaker under
- * `break return` if the body uses `return`.
+ * The body of the function a text writes, which is a block with the breaker of
+ * a `return` if the body uses `return`.
  *
  * @param {string} text A function expression's text.
  * @returns {*} Its body.
@@ -22,9 +22,9 @@ const bodyOf = (text) =>
 // A literal `int`.
 const lit = (/** @type {number} */ n) => Literal.of(new FabricInt(BigInt(n)));
 
-// A call of the breaker `break return`, as `return` is written.
+// A call of the breaker of a `return`, as `return` is written.
 const ret = (/** @type {?*} */ value = null) =>
-  Call.of(VarRef.of('break return'), 'break', (value === null) ? [] : [value]);
+  Call.of(VarRef.of(VarId.RETURN), 'break', (value === null) ? [] : [value]);
 
 // What `TailBreaks.of()` finds in a block, whose result may be `void` or not.
 const tailOf = (/** @type {Block} */ block, mayBeVoid = true) =>
@@ -93,28 +93,21 @@ describe('TailBreaks.of()', () => {
   });
 
   test('keeps the breaker if anything else refers to it', () => {
-    expect(tailOf(bodyOf(
-      'fn f() { const b = #ident("break return"); return b }'))
-      ?.needsBreaker).toBe(true);
-    expect(tailOf(bodyOf(
-      'fn f() { const g = fn () => #ident("break return"); return g }'))
-      ?.needsBreaker).toBe(true);
-  });
+    const parse = (/** @type {string} */ text) => /** @type {Block} */ (
+      FlanParser.parseExpression(text));
 
-  test('finds nothing if a declaration hides the name at the call', () => {
-    const inner = Block.of([ret(lit(1))], null, null, null,
-      [VarDef.of('break return', lit(2))]);
-    const body  = Block.of([], inner, null, 'break return');
-
-    expect(tailOf(body)).toBeNull();
+    expect(tailOf(parse('block k { const b = breaker k; => break k b }'))
+      ?.needsBreaker).toBe(true);
+    expect(tailOf(parse('block k { const g = fn () => breaker k; => break k g }'))
+      ?.needsBreaker).toBe(true);
   });
 
   test('takes only calls of the form the parser makes', () => {
-    const twoArgs = Call.of(VarRef.of('break return'), 'break',
+    const twoArgs = Call.of(VarRef.of(VarId.RETURN), 'break',
       [lit(1), lit(2)]);
 
     expect(tailOf(
-      Block.of([twoArgs], null, null, 'break return'))).toBeNull();
+      Block.of([twoArgs], null, null, VarId.RETURN))).toBeNull();
   });
 
   test('moves a last statement only if its value would not leak', () => {
@@ -123,19 +116,19 @@ describe('TailBreaks.of()', () => {
     const leaky = If.of(VarRef.of('x'), ret(lit(1)), lit(5));
 
     expect(tailOf(
-      Block.of([leaky], null, null, 'break return'))).toBeNull();
+      Block.of([leaky], null, null, VarId.RETURN))).toBeNull();
 
     // As the result, its value is the result already.
     expect(tailOf(
-      Block.of([], leaky, null, 'break return'))?.calls.size).toBe(1);
+      Block.of([], leaky, null, VarId.RETURN))?.calls.size).toBe(1);
   });
 
   test('leaves out a `return` with no value where a value must be', () => {
-    const bare = Block.of([], ret(), null, 'break return', [], [], true);
+    const bare = Block.of([], ret(), null, VarId.RETURN, [], [], true);
 
     expect(tailOf(bare)?.calls.size).toBe(1);
     expect(tailOf(bare, false)).toBeNull();
-    expect(tailOf(Block.of([ret()], null, null, 'break return'))
+    expect(tailOf(Block.of([ret()], null, null, VarId.RETURN))
       ?.calls.size).toBe(1);
   });
 

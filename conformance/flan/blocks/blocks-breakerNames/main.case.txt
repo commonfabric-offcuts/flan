@@ -1,92 +1,75 @@
 #
-# What a program declares by the name of a breaker, as `#ident()` lets it, and
-# what its `break`s and its references by that name are then to: as for any
-# other name, the nearest thing around which is declared by then. The checks of
-# a program go by that, too.
+# The breakers of a `block`, a loop, and a function, and the names which a program
+# has beside them: no name which it declares, whether of a variable or of a block,
+# is that of what a `break`, a `continue`, or a `return` ends.
 #
 
-#
-# A declaration, not a loop's breaker, though in a function, or in a loop.
-#
-
-$ flan --eval "$(cat declared.flan)"
+$ flan --eval "$(cat names.flan)"
 [
-  @Teller,
+  3,
   [
-    [
-      @break,
-      @none
-    ],
-    [
-      @break,
-      1
-    ],
-    [
-      @continue,
-      @none
-    ]
+    4,
+    5
   ],
-  2,
-  42
+  1,
+  6
 ]
 --
 
-#
-# A function's guards are in the scope around it.
-#
-
-$ flan --eval "$(cat guards.flan)"
+$ flan --eval "$(cat blocksOfWords.flan)"
 [
-  @Function,
-  5
+  3,
+  5,
+  [
+    5
+  ],
+  11
 ]
 --
 
-#
-# A variable hides a breaker only after its own declaration.
-#
-
-$ flan before.flan
+$ flan --eval 'block #ident("break") { break }'
 --
 stderr:
-before.flan:6:31: Cannot `break k` with a value out of `block k`, whose value is not used.
+(program):1:25: Cannot use `break` outside a loop.
 --
 exit 1
 
-$ flan --eval "$(cat after.flan)"
-[
-  [
-    @variable,
-    [
-      1
-    ]
-  ],
-  [
-    @function,
-    1
-  ]
-]
---
-
-#
-# A method's name hides nothing in the method.
-#
-
-$ flan method.flan
+$ flan --eval 'fn f() :: void { #ident("break return").break(5) }; => f()'
 --
 stderr:
-method.flan:7:9: Cannot `break k` with a value out of `block k`, whose value is not used.
+(program):1:18-39: Unbound variable: `"break return"`.
+--
+exit 1
+
+$ flan --eval 'block k { #ident("break k").break() }'
+--
+stderr:
+(program):1:11-27: Unbound variable: `"break k"`.
+--
+exit 1
+
+$ flan --eval '#ident("break break")'
+--
+stderr:
+(program):1:1-21: Unbound variable: `"break break"`.
 --
 exit 1
 
 #
-# The argument of a constructor.
+# What `breaker` refers to is not a variable, and can't be assigned.
 #
 
-$ flan initializer.flan
+$ flan --eval 'breaker k = 1'
 --
 stderr:
-initializer.flan:5:14: Cannot use `"break break"` in an instance variable's initializer: the constructor declares an argument of that name.
+(program):1:1: Cannot assign to undeclared variable `breaker k`.
+--
+exit 1
+
+$ flan --eval 'block k { breaker k = 1 }'
+--
+stderr:
+(program):1:11: Cannot assign to undeclared variable `breaker k`.
 --
 exit 1
 
@@ -101,29 +84,49 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'const #ident("break k") = 1; break (k)'
+$ flan --eval 'const k = 1; break (k)'
 --
 stderr:
-(program):1:30: Cannot use `break` outside a loop.
+(program):1:14: Cannot use `break` outside a loop.
 --
 exit 1
 
 #
-# In an AST: a `:: void` function whose block declares something by the name of
-# what a `return` calls, after something uses that, and before; and a loop's
-# breaker, where another of a loop's breakers is outside of the function, and
-# where that one is.
+# In an AST, where the id of a breaker is a `VarId`: what one may be, and where
+# there may be one. What `return` ends is of the one function.
 #
 
-$ flan voidBefore.fval1
+$ flan refused.flan
+"At `body.id`: Expected a `symbol` or a `VarId`; got a value of class `Int`."
+"At `body.id`: Expected a `symbol` or a `VarId`; got a value of class `Pickle`."
+"At `body.id`: Expected the payload of a `VarId` to be a `record`; got a value of class `Symbol`."
+"At `body.id`: Missing field `role` of a `VarId`."
+"At `body.id.role`: Expected one of `@breaker`, `@break`, `@continue`, `@return`; got a value of class `String`."
+"At `body.id.role`: Expected one of `@breaker`, `@break`, `@continue`, `@return`; got a value of class `Symbol`."
+"At `body.id`: Missing field `name` of a `VarId`."
+"At `body.id.name`: Expected a `symbol`; got a value of class `String`."
+"At `body.id.name`: Expected no `name` (only a `@breaker` has one); got a value of class `Symbol`."
+"At `body.id`: Unexpected field `span` in a `VarId`."
+"At `body`: Expected a Flan AST node; got a `VarId`."
+"At `body.breakerId`: Expected a `VarId`; got a value of class `Symbol`."
+"At `body.breakerId`: Expected a `VarId`; got a value of class `Symbol`."
+"At `body.statements[0].id`: Expected a `symbol`; got a value of class `Pickle`."
+"At `body.guard.id`: Expected a `symbol` (a guard is a variable which a program names); got a value of class `Pickle`."
+"At `body.statements[0]`: Cannot use the breaker of a `break` except to call its `break`."
+"At `body.statements[0]`: Cannot use the breaker of a `return` except to call its `break`."
+"At `body.statements[0].target`: Cannot use the breaker of a `return` except to call its `break`."
+"At `body.statements[0].expr.target`: Cannot use `return` here: no block which it ends encloses it in this function."
+"At `body.target`: Cannot use `return` here: no block which it ends encloses it in this function."
+"It was made."
+"It was made."
+"It was made."
+"Unbound variable: `breaker j`."
 --
-stderr:
-voidBefore.fval1: At `body.expr.vars[0].expr`: Cannot return a value from this function.
---
-exit 1
 
-$ flan --eval "$(cat voidAfter.fval1)"
---
+#
+# And a loop's breaker, where another of a loop's breakers is outside of the
+# function, and where that one is.
+#
 
 $ flan otherBreaker.fval1
 --

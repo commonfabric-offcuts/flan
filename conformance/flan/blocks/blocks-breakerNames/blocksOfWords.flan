@@ -1,0 +1,43 @@
+// A block may be named by the word of an escape. What the word itself ends is still
+// what it is anywhere else, as is what a function in the block ends.
+
+fn inLoop() {
+  let n = 0
+
+  while (n < 9) {
+    block #ident("break") {
+      n += 1
+      (fn () { break #ident("break") })()
+      n += 100
+    }
+    if (n > 2) { break }
+  }
+
+  return n
+}
+
+fn ofReturn() {
+  const v = block #ident("return") { return 5 }
+
+  return [v]
+}
+
+fn toReturn() {
+  const v = block #ident("return") { break #ident("return") 5 }
+
+  return [v]
+}
+
+fn toContinue() {
+  let n = 0
+
+  while (n < 3) {
+    n += 1
+    block #ident("continue") { break #ident("continue") }
+    n += 10
+  }
+
+  return n
+}
+
+=> [inLoop(), ofReturn(), toReturn(), toContinue()]

@@ -8,7 +8,7 @@ import {
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
   IsVoid, Literal, Loop, MemberOrder, Message, ModuleExport, OptionalGuard,
   Program, Project, StaticRef, Super, SuperConstruct, Throw, Try,
-  UniversalPrelude, UnusedBindings, VarDef, VarRef, VarSet, VoidGuard,
+  UniversalPrelude, UnusedBindings, VarDef, VarId, VarRef, VarSet, VoidGuard,
   VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil, ReservedWords } from '@this/text-syntax';
@@ -676,8 +676,8 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?FlanExpression} result The result, or `null` for none.
    * @param {?TextSpan} span The whole block's span, or `null` for none.
-   * @param {?string} [breakerName] The name the whole block's breaker is
-   *   bound to, or `null` (the default) for none.
+   * @param {?VarId} [breakerId] The id the whole block's breaker is bound to,
+   *   or `null` (the default) for none.
    * @param {boolean} [resultOpt] Whether the result may produce `void`
    *   (default `false`), as written; a block made around a nested one
    *   which has the result has it too.
@@ -685,7 +685,7 @@ export class LanguageParser extends LanguageValueParser {
    *   created by this call (and its nested blocks) is added to this set.
    * @returns {Block} The block.
    */
-  blockOf(statements, result, span, breakerName = null, resultOpt = false,
+  blockOf(statements, result, span, breakerId = null, resultOpt = false,
       outBlocks = null) {
     /** @type {Array<VarDef>} */
     const vars  = [];
@@ -706,8 +706,8 @@ export class LanguageParser extends LanguageValueParser {
         const inner    = this.blockOf(
           rest, result, restSpan, null, resultOpt, outBlocks);
         const block    = (result === null)
-          ? Block.of([...body, inner], null, span, breakerName, vars, funcs)
-          : Block.of(body, inner, span, breakerName, vars, funcs, resultOpt);
+          ? Block.of([...body, inner], null, span, breakerId, vars, funcs)
+          : Block.of(body, inner, span, breakerId, vars, funcs, resultOpt);
 
         outBlocks?.add(block);
         return block;
@@ -720,7 +720,7 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    const block = Block.of(body, result, span, breakerName, vars, funcs,
+    const block = Block.of(body, result, span, breakerId, vars, funcs,
       resultOpt && (result !== null));
 
     outBlocks?.add(block);
@@ -847,9 +847,8 @@ export class LanguageParser extends LanguageValueParser {
    * error, is to be parsed again, with these to avoid (see {@link
    * #openImports}). Besides those which were known before the parse, they are
    * the names which the text writes as `#ident(...)`, wherever it does, and
-   * those which are made of such a name: that of a named block's breaker, and
-   * of a renamed constructor argument. No other name could be the same, as an
-   * identifier has no `.` in it.
+   * those which a constructor's argument of such a name is renamed to. No other
+   * name could be the same, as an identifier has no `.` in it.
    *
    * @returns {?ReadonlySet<string>} The names, or `null` if no binding has one.
    */
@@ -858,9 +857,8 @@ export class LanguageParser extends LanguageValueParser {
       return null;
     }
 
-    const written = [...this.#identNames].flatMap((name) => [
-      name, Block.breakerNameOf(name), `${LanguageParser.#ARG_PREFIX}${name}`
-    ]);
+    const written = [...this.#identNames].flatMap((name) =>
+      [name, `${LanguageParser.#ARG_PREFIX}${name}`]);
 
     return written.some((name) => this.#namespaceRefNames.has(name))
       ? new Set([...this.#takenNames, ...written])
@@ -1042,27 +1040,15 @@ export class LanguageParser extends LanguageValueParser {
       return null;
     }
 
-    const { id: name } = /** @type {*} */ (before).target;
+    const { id } = /** @type {*} */ (before).target;
 
-    switch (name) {
-      case Block.breakerNameOf(FunctionNode.RETURN_KEYWORD): {
-        return FunctionNode.RETURN_KEYWORD;
-      }
-
-      case Block.breakerNameOf(Loop.BREAK_KEYWORD): {
-        return Loop.BREAK_KEYWORD;
-      }
-
-      case Block.breakerNameOf(Loop.CONTINUE_KEYWORD): {
-        return null;
-      }
-
-      default: {
-        const plainName = name.slice(Block.breakerNameOf('').length);
-
-        return `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(plainName)}`;
-      }
+    if (id === VarId.CONTINUE) {
+      return null;
     }
+
+    return (id.name === null)
+      ? id.role
+      : `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(id.name)}`;
   }
 
   /**
@@ -2621,6 +2607,11 @@ export class LanguageParser extends LanguageValueParser {
         `${VarRef.variableTextOf(namespace)}.${IdentifierUtil.nameTextOf(key)}`;
 
       throw FlanSyntaxError.notAssignable(shown, 'import', first.location);
+    } else if (target.id instanceof VarId) {
+      // A breaker, which no `let` can declare.
+      throw FlanSyntaxError.notAssignable(VarRef.variableTextOf(target.id),
+        /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(null)),
+        first.location);
     }
 
     const name    = target.id;
@@ -3656,10 +3647,9 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a `block`, after the word `block`, per the manual's page
    * on blocks: the name, then a block on the same line (where a line break ends
-   * a statement), making a block with a breaker, bound under the name
-   * `break <name>`. As for `if`, a `{` there begins a block, never a record.
-   * The block is marked as standing bare, which parentheses around it undo (see
-   * {@link #bareForms}).
+   * a statement), making a block with a breaker, whose id has that name. As for
+   * `if`, a `{` there begins a block, never a record. The block is marked as
+   * standing bare, which parentheses around it undo (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `block`, just read.
    * @param {boolean} inList Whether the form is in a list.
@@ -3667,12 +3657,11 @@ export class LanguageParser extends LanguageValueParser {
    */
   #parseNamedBlockRest(keyword, inList) {
     const nameToken = this._prot_next();
-    const plainName = this.#nameFrom(nameToken);
-    const name      = Block.breakerNameOf(plainName);
+    const name      = this.#nameFrom(nameToken);
 
-    if (this.#isVariableInScope(plainName)) {
+    if (this.#isVariableInScope(name)) {
       throw FlanSyntaxError.blockNameClash(
-        VarRef.variableTextOf(plainName), nameToken.location);
+        VarRef.variableTextOf(name), nameToken.location);
     }
 
     if (inList) {
@@ -3681,7 +3670,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const open = this._prot_expectPunctuation('{');
 
-    this.#blockNames.push(plainName);
+    this.#blockNames.push(name);
 
     let body;
 
@@ -3692,8 +3681,8 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const node = Block.of([...body.statements], body.result,
-      this.#spanOf(keyword.position), name, [...body.vars], [...body.funcs],
-      body.resultOpt);
+      this.#spanOf(keyword.position), VarId.ofBreaker(name), [...body.vars],
+      [...body.funcs], body.resultOpt);
 
     this.#bareForms.set(node, keyword);
 
@@ -3707,7 +3696,7 @@ export class LanguageParser extends LanguageValueParser {
    * any, as for an unnamed `break` (see {@link #breakValueAfter}): none if what
    * follows ends the form, and otherwise an expression, which must produce a
    * value, or one operand marked with `?`. The invocation is a call of the
-   * method `break` of the breaker bound under `break <name>`, and is marked as
+   * method `break` of that block's breaker, and is marked as
    * standing bare, which parentheses around it undo (see {@link #bareForms}).
    *
    * @param {Token} keyword The word `break`, just read.
@@ -3718,15 +3707,15 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call} The invocation.
    */
   #parseNamedBreakRest(keyword, inList, closer, commaEnds) {
-    const plainName  = this.#nameFrom(this._prot_next(), false);
-    const name       = Block.breakerNameOf(plainName);
+    const name       = this.#nameFrom(this._prot_next(), false);
     const targetSpan = this.#spanOf(keyword.position);
 
     const value = this.#breakValueAfter(
-      `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(plainName)}`,
+      `${Loop.BREAK_KEYWORD} ${VarRef.referenceTextOf(name)}`,
       inList, closer, commaEnds);
 
-    const node = this.#breakerInvocation(VarRef.of(name, targetSpan), value,
+    const node = this.#breakerInvocation(
+      VarRef.of(VarId.ofBreaker(name), targetSpan), value,
       this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
@@ -3915,16 +3904,15 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of `breaker <name>`, after the word `breaker`: a
-   * reference to the breaker bound under the name `break <name>`.
+   * reference to the breaker of the `block` of that name.
    *
    * @param {Token} keyword The word `breaker`, just read.
    * @returns {VarRef} The reference.
    */
   #parseBreakerRest(keyword) {
-    const name =
-      Block.breakerNameOf(this.#nameFrom(this._prot_next(), false));
+    const name = this.#nameFrom(this._prot_next(), false);
 
-    return VarRef.of(name, this.#spanOf(keyword.position));
+    return VarRef.of(VarId.ofBreaker(name), this.#spanOf(keyword.position));
   }
 
   /**
@@ -5213,7 +5201,7 @@ export class LanguageParser extends LanguageValueParser {
       };
 
       for (const ref of FreeVariables.occurrencesOf(expr)) {
-        const name = ref.id;
+        const name = /** @type {string} */ (ref.id);
 
         if (!argDecls.has(name)) {
           continue;
@@ -5261,7 +5249,10 @@ export class LanguageParser extends LanguageValueParser {
 
         for (const part of [expr.superclass, expr.staticConstructor,
           ...staticGuardRefs]) {
-          for (const ref of FreeVariables.occurrencesOf(part)) {
+          const refs = /** @type {ReadonlyArray<*>} */ (
+            FreeVariables.occurrencesOf(part));
+
+          for (const ref of refs) {
             if (argDecls.has(ref.id) && ivarNames.has(ref.id)
                 && !own.has(ref.id) && (ref.id !== expr.id)) {
               fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.id)}\``
@@ -5933,8 +5924,8 @@ export class LanguageParser extends LanguageValueParser {
    * there begins a block, never a record. The `while` is made of other nodes:
    *
    * ```
-   * block break { Loop { block continue {
-   *   if (<cond>) <block> else { break break } } } }
+   * Block @break { Loop { Block @continue {
+   *   if (<cond>) <block> else <break> } } }
    * ```
    *
    * so that `break` and `continue` in it are invocations of the breakers it
@@ -5947,9 +5938,6 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Block} The `while`, as the outer block with a breaker.
    */
   #parseWhileRest(keyword, inList) {
-    const breakName    = Block.breakerNameOf(Loop.BREAK_KEYWORD);
-    const continueName = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
-
     this._prot_expectPunctuation('(');
 
     const cond = this._impl_parseExpression();
@@ -5968,10 +5956,11 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const span    = this.#spanOf(keyword.position);
-    const exitEsc = Call.of(VarRef.of(breakName), Block.BREAK_METHOD, []);
+    const exitEsc = Call.of(VarRef.of(VarId.BREAK), Block.BREAK_METHOD, []);
     const test    = If.of(cond, body, exitEsc, span);
-    const loop    = Loop.of(Block.of([test], null, span, continueName), span);
-    const node    = Block.of([loop], null, span, breakName);
+    const loop    = Loop.of(
+      Block.of([test], null, span, VarId.CONTINUE), span);
+    const node    = Block.of([loop], null, span, VarId.BREAK);
 
     this.#bareForms.set(node, keyword);
 
@@ -5983,7 +5972,7 @@ export class LanguageParser extends LanguageValueParser {
    * manual's page on blocks: a named `break` (see {@link #parseNamedBreakRest})
    * if the name of a `block` around it follows a `break`, and otherwise an
    * invocation of the breaker the innermost enclosing `while` binds under
-   * `break break` or `break continue`. Such a `break` may be followed by the
+   * `VarId.BREAK` or `VarId.CONTINUE`. Such a `break` may be followed by the
    * expression whose value it gives; a `continue` takes none. Either is marked
    * as standing bare (see {@link #bareForms}). Whether a `while` around it in
    * its function binds the breaker is checked of the whole tree, once it is
@@ -6022,8 +6011,9 @@ export class LanguageParser extends LanguageValueParser {
       value = this.#breakValueAfter(word, inList, closer, commaEnds);
     }
 
-    const node = this.#breakerInvocation(
-      VarRef.of(Block.breakerNameOf(word), targetSpan), value,
+    const id   =
+      (word === Loop.CONTINUE_KEYWORD) ? VarId.CONTINUE : VarId.BREAK;
+    const node = this.#breakerInvocation(VarRef.of(id, targetSpan), value,
       this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
@@ -6034,7 +6024,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses the rest of a `return`, after the word, per the manual's page on
    * functions: an invocation of the breaker the innermost function around it
-   * binds under `break return`, with the value which follows it, if any (as for
+   * binds under `VarId.RETURN`, with the value which follows it, if any (as for
    * `break`). It is a syntax error with no function around it, and is marked as
    * standing bare (see {@link #bareForms}).
    *
@@ -6071,7 +6061,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const node = this.#breakerInvocation(
-      VarRef.of(Block.breakerNameOf(word), targetSpan), value,
+      VarRef.of(VarId.RETURN, targetSpan), value,
       this.#spanOf(keyword.position));
 
     this.#bareForms.set(node, keyword);
@@ -7825,7 +7815,7 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #returnBlockOf(body) {
     return Block.of([], body, body.span,
-      Block.breakerNameOf(FunctionNode.RETURN_KEYWORD), [], [], true);
+      VarId.RETURN, [], [], true);
   }
 
   /**
@@ -7886,7 +7876,7 @@ export class LanguageParser extends LanguageValueParser {
         : null;
     }
 
-    return ((block.result === null) && (block.breakerName === null))
+    return ((block.result === null) && (block.breakerId === null))
       ? 'voidBody'
       : null;
   }
@@ -8185,7 +8175,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {boolean} Whether it is.
    */
   static #isVoid(node) {
-    return (node.kind === 'block') && (node.breakerName === null)
+    return (node.kind === 'block') && (node.breakerId === null)
       && (node.vars.length === 0) && (node.funcs.length === 0)
       && (node.statements.length === 0) && (node.result === null);
   }
@@ -8580,7 +8570,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Whether an expression plainly throws without completing normally: a
-   * `throw`, an unnamed block (one with no `breakerName`) that plainly
+   * `throw`, an unnamed block (one with no `breakerId`) that plainly
    * throws in one of its `vars`, `statements`, or `result`, an `if`/`else`
    * both of whose branches plainly throw, or a `try` whose `finally` plainly
    * throws or whose `body` (and `handler`, if present) plainly throws. A
@@ -8597,7 +8587,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'block': {
-        if (node.breakerName !== null) {
+        if (node.breakerId !== null) {
           return false;
         }
 

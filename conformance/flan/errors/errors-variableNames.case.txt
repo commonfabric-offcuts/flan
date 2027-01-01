@@ -425,8 +425,7 @@ $ flan --eval 'block #ident("import") { break #ident("import") }; => 1'
 --
 
 #
-# What the breaker of a block is bound by, where no such block is around it; and
-# the breaker of a loop, which no `breaker` form refers to.
+# The breaker of a block, where no such block is around it.
 #
 
 $ flan --eval 'breaker k'
@@ -447,13 +446,6 @@ $ flan --eval 'breaker #ident("import")'
 --
 stderr:
 (program):1:1-24: Unbound variable: `breaker #ident("import")`.
---
-exit 1
-
-$ flan --eval '#ident("break break")'
---
-stderr:
-(program):1:1: Cannot use `break` outside a loop.
 --
 exit 1
 

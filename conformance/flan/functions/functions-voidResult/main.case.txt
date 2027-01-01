@@ -186,7 +186,9 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
   body: #core.flan.ast.Function@1 {
     args: [],
     expr: #core.flan.ast.Block@1 {
-      breakerName: @"break return",
+      breakerId: #core.flan.ast.VarId@1 {
+        role: @return
+      },
       result: #core.flan.ast.Block@1 {
         span: {
           length: 10,
@@ -203,7 +205,9 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
               start: 17
             },
             target: #core.flan.ast.VarRef@1 {
-              id: @"break return",
+              id: #core.flan.ast.VarId@1 {
+                role: @return
+              },
               span: {
                 length: 6,
                 start: 17

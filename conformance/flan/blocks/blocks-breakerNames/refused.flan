@@ -1,0 +1,70 @@
+// What is wrong with each of these, as the AST of a program's body.
+
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+fn idOf(role) => #core.flan.ast.VarId@1 { :role }
+fn named(role, name) => #core.flan.ast.VarId@1 { :role, :name }
+fn refTo(id) => #core.flan.ast.VarRef@1 { :id }
+fn callOf(target, name, ...args) => #core.flan.ast.Call@1 {
+  :target,
+  message: #core.flan.ast.Message@1 {
+    :name,
+    args: args.map(fn (-, value) => #core.flan.ast.Literal@1 { :value })
+  }
+}
+fn blockOf(breakerId, ...statements) => (
+  #core.flan.ast.Block@1 { :breakerId, :statements })
+fn functionOf(expr) => #core.flan.ast.Function@1 { args: [], :expr }
+
+fn whyOf(body) {
+  return try {
+    vats.make(#core.flan.ast.Program@1 { :body })
+    => "It was made."
+  } catch (e) {
+    => e.problem.payload[@why] ?? messageOf(e)
+  }
+}
+
+const breakId  = idOf(@break)
+const returnId = idOf(@return)
+
+const bodies = [
+  // A well-formed id.
+  refTo(1),
+  refTo(#other.Id@1 { role: @break }),
+  refTo(#core.flan.ast.VarId@1(@break)),
+  refTo(#core.flan.ast.VarId@1 {}),
+  refTo(idOf("break")),
+  refTo(idOf(@other)),
+  refTo(idOf(@breaker)),
+  refTo(named(@breaker, "k")),
+  refTo(named(@break, @k)),
+  refTo(#core.flan.ast.VarId@1 { role: @break, span: {} }),
+  breakId,
+
+  // Where there may be one.
+  blockOf(@k),
+  blockOf(@"break k"),
+  #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.VarSet@1 { id: named(@breaker, @k), expr: refTo(@x) }
+    ]
+  },
+  #core.flan.ast.GuardCheck@1 { expr: refTo(@x), guard: refTo(breakId) },
+
+  // What may refer to what `break`, `continue`, and `return` end.
+  blockOf(breakId, refTo(breakId)),
+  blockOf(returnId, refTo(returnId)),
+  blockOf(returnId, callOf(refTo(returnId), @"get class")),
+  blockOf(returnId, functionOf(callOf(refTo(returnId), @break))),
+  callOf(refTo(returnId), @break),
+  blockOf(breakId, callOf(refTo(breakId), @break)),
+  blockOf(returnId, callOf(refTo(returnId), @break)),
+
+  // And to what a `break` which names a block does.
+  blockOf(named(@breaker, @k), refTo(named(@breaker, @k))),
+  blockOf(named(@breaker, @k), callOf(refTo(named(@breaker, @j)), @break))
+]
+
+bodies.forEach(fn (-, body) { fval1.write(stdout, whyOf(body)) })

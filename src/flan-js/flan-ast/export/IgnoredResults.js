@@ -2,7 +2,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
-import { Loop } from '#x/Loop';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -41,16 +41,11 @@ import { VarRef } from '#x/VarRef';
  */
 
 /**
- * @typedef {{
- *   name:   string,
- *   entry:  ?{ discarded: boolean },
- *   parent: ?Scope
- * }} Scope
- * A link of the chain of names in scope, as far as breakers go: a breaker
- * bound by a block (`entry`, whether that block's value is discarded; how to
- * name the block is worked out from the breaker's name, only when a finding
- * is explained), or any other binding of the name (`entry` `null`), which
- * hides a breaker of the name around it.
+ * @typedef {{ id: VarId, discarded: boolean, parent: ?Scope }} Scope
+ * A link of the chain of breakers in scope, the innermost first: the `id` which
+ * a block binds its breaker under, and whether that block's value is
+ * `discarded`. (How to name the block is worked out from the `id`, only when a
+ * finding is explained.)
  */
 
 /**
@@ -78,13 +73,9 @@ import { VarRef } from '#x/VarRef';
  * are used; a `while`'s block, the `then` of the `if` inside its `Loop`, is
  * discarded always.
  *
- * Breakers are found by Flan's scoping: a call `#ident("break <name>")
- * .break(...)` refers to the innermost block which binds the breaker
- * `break <name>` around it, in the text, through any functions between them,
- * unless a declaration, a declared argument, or an import of that name is
- * nearer.
- * A call with no argument (`break`, `continue`, `break <name>`)
- * states no result.
+ * A call of a breaker refers to the innermost block around it, in the text,
+ * which binds a breaker of its id, through any functions between them. A call
+ * with no argument (`break`, `continue`, `break <name>`) states no result.
  */
 export class IgnoredResults {
   // @defaultConstructor
@@ -92,12 +83,6 @@ export class IgnoredResults {
   //
   // Static members
   //
-
-  /** @type {string} The breaker name a `while`'s outer block binds. */
-  static #BREAK_BREAK = Block.breakerNameOf(Loop.BREAK_KEYWORD);
-
-  /** @type {string} The breaker name a `while`'s inner block binds. */
-  static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
 
   /**
    * @type {Discard} The discarding used when only finding: discarded, without
@@ -114,18 +99,6 @@ export class IgnoredResults {
     kind: 'result', construct: 'block', name: null, lastInFunction: false,
     path: Object.freeze([]), span: null
   });
-
-  /**
-   * @type {{ discarded: boolean }} A breaker's entry, for a block whose value
-   * is discarded.
-   */
-  static #DISCARDED_ENTRY = Object.freeze({ discarded: true });
-
-  /**
-   * @type {{ discarded: boolean }} A breaker's entry, for a block whose value
-   * is used.
-   */
-  static #USED_ENTRY = Object.freeze({ discarded: false });
 
   /**
    * Finds the stated results in a tree (a program's, an expression's, or any
@@ -244,15 +217,15 @@ export class IgnoredResults {
   }
 
   /**
-   * Looks up the innermost binding of a name, as far as breakers go.
+   * Looks up the innermost breaker of an id.
    *
    * @param {?Scope} scope The scope.
-   * @param {string} name The name.
-   * @returns {?Scope} Its link, or `null` if it is not bound.
+   * @param {import('#x/VarId').Id} id The id.
+   * @returns {?Scope} Its link, or `null` if that is no breaker's around.
    */
-  static #lookup(scope, name) {
+  static #lookup(scope, id) {
     for (let at = scope; at !== null; at = at.parent) {
-      if (at.name === name) {
+      if (at.id === id) {
         return at;
       }
     }
@@ -264,21 +237,14 @@ export class IgnoredResults {
    * Gets how a stated result in a block names the construct it would give
    * the value of, from the block's breaker, when the block is a statement.
    *
-   * @param {?string} breakerName The block's breaker name, or `null`.
+   * @param {?VarId} breakerId The id of the block's breaker, or `null`.
    * @returns {{ construct: IgnoredConstruct, name: ?string }} The naming.
    */
-  static #namingOf(breakerName) {
-    if (breakerName === IgnoredResults.#BREAK_BREAK) {
+  static #namingOf(breakerId) {
+    if (breakerId === VarId.BREAK) {
       return { construct: 'while', name: null };
-    } else if ((breakerName !== null)
-        && (breakerName !== IgnoredResults.#BREAK_CONTINUE)
-        && breakerName.startsWith(Block.breakerNameOf(''))) {
-      const name = breakerName.slice(Block.breakerNameOf('').length);
-
-      // `break return` is a function's, and no `block` can be named it.
-      if (name !== 'return') {
-        return { construct: 'namedBlock', name };
-      }
+    } else if (breakerId?.role === VarId.BREAKER_ROLE) {
+      return { construct: 'namedBlock', name: breakerId.name };
     }
 
     return { construct: 'block', name: null };
@@ -325,7 +291,7 @@ export class IgnoredResults {
    *   explaining; `null` when only finding.
    * @param {?Array<IgnoredResult>} results What to add each one found to, when
    *   explaining; `null` when only finding.
-   * @param {?Scope} scope The names in scope around it.
+   * @param {?Scope} scope The breakers in scope around it.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @returns {?IgnoredResult} When only finding, the first found; or else
    *   `null`.
@@ -391,43 +357,20 @@ export class IgnoredResults {
           return superFound;
         }
 
-        // In a class's code, its own name, `this`, the instance variables,
-        // and the helper functions hide breakers of those names.
-        let inner = scope;
-
-        if (node.id !== null) {
-          inner = { name: node.id, entry: null, parent: inner };
-        }
-
-        inner = { name: 'this', entry: null, parent: inner };
-
-        for (const v of node.instanceVars) {
-          inner = { name: v.id, entry: null, parent: inner };
-        }
-
-        for (const f of [...node.instanceFuncs, ...node.staticFuncs]) {
-          inner = { name: /** @type {string} */ (f.id), entry: null,
-            parent: inner };
-        }
-
-        for (const v of node.staticVars) {
-          inner = { name: v.id, entry: null, parent: inner };
-        }
-
         return IgnoredResults.#visitFunction(node.instanceConstructor,
-          AstWalk.step(path, 'instanceConstructor'), results, inner, span,
+          AstWalk.step(path, 'instanceConstructor'), results, scope, span,
           false)
           ?? IgnoredResults.#visitAll(node.instanceMethods, null,
-            AstWalk.step(path, 'instanceMethods'), results, inner, span)
+            AstWalk.step(path, 'instanceMethods'), results, scope, span)
           ?? IgnoredResults.#visitAll(node.instanceFuncs, null,
-            AstWalk.step(path, 'instanceFuncs'), results, inner, span)
+            AstWalk.step(path, 'instanceFuncs'), results, scope, span)
           ?? IgnoredResults.#visitFunction(node.staticConstructor,
-            AstWalk.step(path, 'staticConstructor'), results, inner, span,
+            AstWalk.step(path, 'staticConstructor'), results, scope, span,
             false)
           ?? IgnoredResults.#visitAll(node.staticMethods, null,
-            AstWalk.step(path, 'staticMethods'), results, inner, span)
+            AstWalk.step(path, 'staticMethods'), results, scope, span)
           ?? IgnoredResults.#visitAll(node.staticFuncs, null,
-            AstWalk.step(path, 'staticFuncs'), results, inner, span);
+            AstWalk.step(path, 'staticFuncs'), results, scope, span);
       }
 
       case 'function': {
@@ -480,21 +423,18 @@ export class IgnoredResults {
       case 'try': {
         // A `try` whose value is discarded discards its body's and handler's
         // values, as an `if` does its blocks'; its `finally`'s value is always
-        // discarded. The catch name hides a breaker of its name in the handler.
+        // discarded.
         const branch = ((discard === null) || (path === null))
           ? discard
           : {
             construct:      discard.construct ?? 'try',
             lastInFunction: discard.lastInFunction
           };
-        const inner = (node.catchName === null)
-          ? scope
-          : { name: node.catchName, entry: null, parent: scope };
 
         return visit(node.body, branch, scope, 'body')
           ?? ((node.handler === null)
             ? null
-            : visit(node.handler, branch, inner, 'handler'))
+            : visit(node.handler, branch, scope, 'handler'))
           ?? ((node.finally === null)
             ? null
             : visit(node.finally,
@@ -510,13 +450,7 @@ export class IgnoredResults {
       }
 
       case 'program': {
-        let inner = scope;
-
-        for (const name of node.importedNames) {
-          inner = { name, entry: null, parent: inner };
-        }
-
-        return visit(node.body, null, inner, 'body');
+        return visit(node.body, null, scope, 'body');
       }
 
       case 'voidWrangler': {
@@ -550,7 +484,7 @@ export class IgnoredResults {
    *   explaining; `null` when only finding.
    * @param {?Array<IgnoredResult>} results What to add each one found to, when
    *   explaining; `null` when only finding.
-   * @param {?Scope} scope The names in scope around it.
+   * @param {?Scope} scope The breakers in scope around it.
    * @param {?FlanSpan} span Its span, or the nearest around it.
    * @returns {?IgnoredResult} When only finding, the finding, if it is one; or
    *   else `null`.
@@ -563,15 +497,15 @@ export class IgnoredResults {
       return null;
     }
 
-    const entry = IgnoredResults.#lookup(scope, target.id)?.entry ?? null;
+    const found = IgnoredResults.#lookup(scope, target.id);
 
-    if ((entry === null) || !entry.discarded) {
+    if ((found === null) || !found.discarded) {
       return null;
     } else if (path === null) {
       return IgnoredResults.#FOUND;
     }
 
-    const naming = IgnoredResults.#namingOf(target.id);
+    const naming = IgnoredResults.#namingOf(found.id);
 
     results?.push(Object.freeze({
       kind:           'break',
@@ -596,7 +530,7 @@ export class IgnoredResults {
    *   explaining; `null` when only finding.
    * @param {?Array<IgnoredResult>} results What to add each one found to, when
    *   explaining; `null` when only finding.
-   * @param {?Scope} scope The names in scope around it.
+   * @param {?Scope} scope The breakers in scope around it.
    * @param {?FlanSpan} span Its span, or the nearest around it.
    * @param {boolean} [isFunctionBody] Whether it is a function's body.
    * @returns {?IgnoredResult} When only finding, the first found; or else
@@ -604,7 +538,7 @@ export class IgnoredResults {
    */
   static #visitBlock(node, discard, path, results, scope, span,
       isFunctionBody = false) {
-    const { breakerName, funcs, result, statements, vars } = node;
+    const { breakerId, funcs, result, statements, vars } = node;
 
     if ((discard !== null) && (result !== null)) {
       if (path === null) {
@@ -612,7 +546,7 @@ export class IgnoredResults {
       }
 
       const named = (discard.construct === null)
-        ? IgnoredResults.#namingOf(breakerName)
+        ? IgnoredResults.#namingOf(breakerId)
         : { construct: discard.construct, name: null };
 
       // Located at the innermost result: a result which is a block with a
@@ -636,19 +570,10 @@ export class IgnoredResults {
       }));
     }
 
-    let inner = scope;
+    const inner = (breakerId === null)
+      ? scope
+      : { id: breakerId, discarded: discard !== null, parent: scope };
 
-    if (breakerName !== null) {
-      inner = {
-        name:   breakerName,
-        entry:  (discard !== null)
-          ? IgnoredResults.#DISCARDED_ENTRY
-          : IgnoredResults.#USED_ENTRY,
-        parent: inner
-      };
-    }
-
-    // Each variable is in scope only after its own declaration.
     for (const [i, v] of vars.entries()) {
       const varFound = IgnoredResults.#visit(v, null,
         AstWalk.step(path, 'vars', i), results, inner, span);
@@ -656,13 +581,6 @@ export class IgnoredResults {
       if (varFound !== null) {
         return varFound;
       }
-
-      inner = { name: v.id, entry: null, parent: inner };
-    }
-
-    for (const f of funcs) {
-      inner = { name: /** @type {string} */ (f.id), entry: null,
-        parent: inner };
     }
 
     const found = IgnoredResults.#visitAll(funcs, null,
@@ -675,7 +593,7 @@ export class IgnoredResults {
     // A `while`'s inner block's statement is the `if` whose `then` is the
     // `while`'s block, which a stated result in it would give as the
     // `while`'s.
-    const isContinue = (breakerName === IgnoredResults.#BREAK_CONTINUE);
+    const isContinue = (breakerId === VarId.CONTINUE);
     const lastIndex  = statements.length - 1;
 
     for (let i = 0; i <= lastIndex; i++) {
@@ -692,7 +610,7 @@ export class IgnoredResults {
       // A function's body's last statement, when it is a bare block (as a
       // declaration after a statement nests one), ends the body in turn.
       const stFound = (stDiscard?.lastInFunction
-          && (statement.kind === 'block') && (statement.breakerName === null))
+          && (statement.kind === 'block') && (statement.breakerId === null))
         ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (statement),
           stDiscard, stPath, results, inner, statement.span ?? span, true)
         : IgnoredResults.#visit(statement, stDiscard, stPath, results, inner,
@@ -717,7 +635,7 @@ export class IgnoredResults {
    *   explaining; `null` when only finding.
    * @param {?Array<IgnoredResult>} results What to add each one found to, when
    *   explaining; `null` when only finding.
-   * @param {?Scope} scope The names in scope around it.
+   * @param {?Scope} scope The breakers in scope around it.
    * @param {?FlanSpan} outerSpan The nearest span around it.
    * @param {boolean} givesValue Whether it may give a value, as a class's
    *   constructor and static constructor may not.
@@ -727,26 +645,12 @@ export class IgnoredResults {
   static #visitFunction(node, path, results, scope, outerSpan, givesValue) {
     const exprPath = AstWalk.step(path, 'expr');
     const span     = node.span ?? outerSpan;
-    // The declared arguments and the function's own name, if it binds that,
-    // hide breakers of those names.
-    let   inner    = scope;
-
-    if (node.ownId !== null) {
-      inner = { name: node.ownId, entry: null, parent: inner };
-    }
-
-    for (const a of node.args) {
-      if (a.id !== null) {
-        inner = { name: a.id, entry: null, parent: inner };
-      }
-    }
-
     const { expr } = node;
 
     return (expr.kind === 'block')
       ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (expr), null,
-        exprPath, results, inner, expr.span ?? span, givesValue)
-      : IgnoredResults.#visit(expr, null, exprPath, results, inner, span);
+        exprPath, results, scope, expr.span ?? span, givesValue)
+      : IgnoredResults.#visit(expr, null, exprPath, results, scope, span);
   }
 
   /**

@@ -9,6 +9,7 @@ import { shownName, shownVariable } from module:problems
 import {
   ownNameOf, partsOf, startOf, USE_ORDER, walk, withNames
 } from module:scopes
+import { nameOf } from module:varIds
 import { markedMessage } from this:bindings
 
 ---
@@ -103,8 +104,8 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
             ...parts, { ...item, node: varRefNode(name, ?payload[@span]) }
           ]
         } else if (part.tag == @core.flan.ast.VarRef@1) {
-          const name     = payload[@id]
-          const ?message = ((argNames[name]? && !item[@scope][name]?)
+          const ?name    = nameOf(part)
+          const ?message = ((name? && argNames[name]? && !item[@scope][name]?)
             ? messageOf(name, shownVariable(name.string))
             : void)
 

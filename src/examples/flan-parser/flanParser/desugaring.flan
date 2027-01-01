@@ -103,14 +103,14 @@ Makes a block with one statement, or none, and no result.
 * args:
   * statements: The statements' nodes.
   * span: The block's span.
-  * breakerName: The name its breaker is bound to, if it has one.
+  * breakerId: The id of its breaker, if it has one.
 * returns: The node.
 ---
 export fn plainBlockNode(
-  statements   :: Array,
-  span         :: ?Record,
-  :breakerName :: ?Symbol
-) :: Pickle => #core.flan.ast.Block@1 { :?breakerName, :?span, :statements }
+  statements :: Array,
+  span       :: ?Record,
+  :breakerId :: ?Pickle
+) :: Pickle => #core.flan.ast.Block@1 { :?breakerId, :?span, :statements }
 
 ---
 Gets the nodes of the statements of one kind.
@@ -132,13 +132,13 @@ in the one before.
 * args:
   * parsed: The statements, as `Parser`'s `parseStatements()` gives them.
   * span: The block's span, which a body with no statements has none of.
-  * breakerName: The name its breaker is bound to, if it has one.
+  * breakerId: The id of its breaker, if it has one.
 * returns: The node.
 ---
 export fn blockNode(
-  parsed      :: Record,
-  span        :: ?Record,
-  breakerName :: ?Symbol
+  parsed    :: Record,
+  span      :: ?Record,
+  breakerId :: ?Pickle
 ) :: Pickle {
   const statements = parsed[@statements]
   const starts     = new ListBuilder()
@@ -182,13 +182,13 @@ export fn blockNode(
       : cover(own[0][@node].payload[@span], span))
 
     inner = #core.flan.ast.Block@1 {
-      breakerName: ?(isWhole ? breakerName : void),
-      funcs:       ?orVoid(funcs),
-      result:      ?result,
-      resultOpt:   ?((result? && parsed[@isOpt]) ? true : void),
-      span:        ?ownSpan,
-      statements:  isLast ? [...others, inner] : others,
-      vars:        ?orVoid(vars)
+      breakerId:  ?(isWhole ? breakerId : void),
+      funcs:      ?orVoid(funcs),
+      result:     ?result,
+      resultOpt:  ?((result? && parsed[@isOpt]) ? true : void),
+      span:       ?ownSpan,
+      statements: isLast ? [...others, inner] : others,
+      vars:       ?orVoid(vars)
     }
     i -= 1
   }
