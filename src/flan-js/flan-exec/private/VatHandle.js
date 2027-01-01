@@ -112,6 +112,10 @@ export class VatHandle {
     Object.seal(this);
   }
 
+  //
+  // Instance members
+  //
+
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
     return this.#ending !== null;
@@ -152,11 +156,7 @@ export class VatHandle {
    * ended does nothing.
    */
   end() {
-    if (this.#ending === null) {
-      this.#end({ name: 'EndedByController', facts: {} });
-    } else {
-      this.#release();
-    }
+    this.#end(VatHandle.#BY_CONTROLLER);
   }
 
   /**
@@ -179,7 +179,7 @@ export class VatHandle {
    */
   endFor(thrown) {
     if (this.#ending !== null) {
-      this.#release();
+      this.end();
       return;
     }
 
@@ -475,22 +475,45 @@ export class VatHandle {
   }
 
   /**
-   * Ends the vat: no more of its program runs, and it releases what it holds.
+   * Ends the vat: no more of its program runs, and it releases what it holds,
+   * which ends the vats it made, and so on at any depth. We keep the vats which
+   * we are in the middle of ending in a list, innermost last, rather than on
+   * the engine's stack, since a program may make a tree of any depth.
    *
-   * @param {Ending} ending Why.
+   * The engine can still run out of stack part way through, where the vat ended
+   * deep in calls, and so a later call of this does over what was not finished;
+   * once it is done, a call does nothing.
+   *
+   * @param {Ending} ending Why, if the vat has not ended already.
    */
   #end(ending) {
-    this.#ending = ending;
-    this.#release();
+    this.#ending ??= ending;
+
+    const releases = [this.#release()];
+
+    while (releases.length !== 0) {
+      const { done, value: child } = releases[releases.length - 1].next();
+
+      if (done) {
+        releases.pop();
+      } else if (child instanceof VatHandle) {
+        child.#ending ??= VatHandle.#BY_CONTROLLER;
+        releases.push(child.#release());
+      } else {
+        // One which a host's own facility made.
+        /** @type {HostVat} */ (child).end();
+      }
+    }
   }
 
   /**
    * Releases what the vat holds, once it has ended: the files it opened are
-   * closed, and the vats it made end too. The engine can run out of stack part
-   * way through, where the vat ended deep in calls, and so a later call of this
-   * does it over; once it is done, a call does nothing.
+   * closed, and the vats it made end too. This gives each of those vats when it
+   * is to end, for {@link #end} to end it before this goes on.
+   *
+   * @yields {HostVat} A vat to end.
    */
-  #release() {
+  *#release() {
     const vat = this.#vat;
 
     if (vat === null) {
@@ -507,7 +530,9 @@ export class VatHandle {
 
     // The vats this one made (its controlled vats) end with it, and stay
     // listed as its children.
-    this.#vats?.endAll();
+    if (this.#vats !== null) {
+      yield* this.#vats.madeHandles;
+    }
 
     // So do the files and vats of the `fileSystem` and `vats` objects which
     // crossed into it; and it lets go of all it held of other vats.
@@ -515,7 +540,7 @@ export class VatHandle {
       if (extra instanceof FabricFileSystem) {
         extra.closeAll();
       } else {
-        extra.endAll();
+        yield* extra.madeHandles;
       }
     }
 
@@ -562,6 +587,13 @@ export class VatHandle {
       .carrier;
   }
 
+  //
+  // Static members
+  //
+
+  /** @type {Ending} Why a vat has ended which its controller ended. */
+  static #BY_CONTROLLER =
+    Object.freeze({ name: 'EndedByController', facts: Object.freeze({}) });
 
   static {
     Object.freeze(this);

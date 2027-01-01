@@ -1,0 +1,12 @@
+// Makes a chain of vats, each the child of the one before, by calls which
+// aren't inside one another.
+const link = dataFormats.flanCode.parse("""
+  => fn () => vats.make(link, grant: { :link, :vats }).init()
+  """)
+const first = vats.make(link, grant: { :link, :vats })
+let makeChild = first.init()
+let count = 0
+while (count < 2000) {
+  makeChild = makeChild()
+  count += 1
+}

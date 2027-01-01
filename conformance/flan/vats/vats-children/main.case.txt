@@ -57,6 +57,20 @@ $ flan --eval "$(cat treeOnly.flan endParent.flan)"
 ]
 --
 
+# A tree of vats ends however deep it is: at the end of the program, or as its
+# first vat is ended.
+
+$ flan --eval "$(cat deepTree.flan leaveDeepTree.flan)"
+2000
+--
+
+$ flan --eval "$(cat deepTree.flan endDeepTree.flan)"
+[
+  2000,
+  #core.problem.EndedByController@1 {}
+]
+--
+
 # A vat granted no `vats` has no children.
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1")).children'
