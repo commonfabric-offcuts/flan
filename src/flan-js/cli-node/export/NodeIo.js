@@ -58,8 +58,9 @@ export class NodeIo {
   #encoder = new TextEncoder();
 
   /**
-   * @type {Uint8Array} Where {@link #write} encodes text: three bytes per
-   * UTF-16 code unit of a whole batch, at most, and reused.
+   * @type {Uint8Array} Where {@link #write} encodes text, reused. It is longer
+   * than a batch, since the text which brings a batch to its size may go well
+   * past it, and is written with the rest.
    */
   #writeBuffer;
 
@@ -72,8 +73,8 @@ export class NodeIo {
   /**
    * Constructs an instance.
    *
-   * @param {number} batchSize The largest batch of text the tool writes at
-   *   once, in UTF-16 code units (the tool's `OUTPUT_BUFFER_SIZE`).
+   * @param {number} batchSize How much text the tool holds, in bytes of UTF-8,
+   *   before it writes it as a batch (the tool's `OUTPUT_BUFFER_SIZE`).
    */
   constructor(batchSize) {
     this.#writeBuffer = new Uint8Array(batchSize * 3);

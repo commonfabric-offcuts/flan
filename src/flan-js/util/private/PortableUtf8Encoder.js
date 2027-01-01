@@ -93,6 +93,30 @@ export class PortableUtf8Encoder {
   }
 
   /**
+   * Counts the bytes which text takes as UTF-8, as `Utf8.lengthOf()` does.
+   *
+   * @param {string} text The text, which is to have no unpaired surrogate.
+   * @returns {number} How many bytes.
+   */
+  static lengthOf(text) {
+    const length = text.length;
+    let   result = length;
+
+    for (let i = 0; i < length; i++) {
+      const unit = text.charCodeAt(i);
+
+      if (unit >= 0x800) {
+        // Each half of a surrogate pair is two of the pair's four bytes.
+        result += ((unit >= 0xd800) && (unit <= 0xdfff)) ? 1 : 2;
+      } else if (unit >= 0x80) {
+        result++;
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Indicates whether text is well-formed UTF-16, that is, has no unpaired
    * surrogate, as `String.prototype.isWellFormed()` does.
    *

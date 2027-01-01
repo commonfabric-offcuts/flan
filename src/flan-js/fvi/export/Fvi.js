@@ -22,8 +22,10 @@ export class Fvi {
   //
 
   /**
-   * @type {number} How much output text, in UTF-16 code units, to hold
-   * before writing it, when nothing else calls for a write sooner.
+   * @type {number} How much output text, in bytes of UTF-8, to hold before
+   * writing it, when nothing else calls for a write sooner. It is the same in
+   * every implementation, since a program can find out at which print a write
+   * fails.
    */
   static OUTPUT_BUFFER_SIZE = 65536;
 

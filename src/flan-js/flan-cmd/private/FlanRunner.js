@@ -104,7 +104,7 @@ export class FlanRunner {
    *
    * @param {Array<string>} args The command-line arguments.
    * @param {object} io The I/O environment (see `FlanCmd.run()`).
-   * @param {number} bufferSize How much stdout text to hold.
+   * @param {number} bufferSize How much stdout text to hold, in bytes of UTF-8.
    * @returns {number} The exit status.
    */
   static run(args, io, bufferSize) {

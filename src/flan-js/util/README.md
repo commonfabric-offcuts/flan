@@ -17,11 +17,12 @@ unpaired surrogate through it (private `HostUtf8Encoder`, which checks with
 through a loop over code units in plain ECMAScript (`PortableUtf8Encoder`), with
 exactly the same results; that loop is also `Utf8.encodeInto()`, which encodes
 short text into a byte array the caller has, as the `fid1` hash does its short
-strings. Likewise, where the host has the `Uint8Array` base64 and hex methods
-(`Uint8Array.fromBase64()` and the rest), `Base64Url`, `Hex`, and
-`TwosComplement` convert all but small values through them (private
-`HostByteCodec`), and otherwise through table-driven loops in plain ECMAScript
-(`PortableByteCodec`), with exactly the same results.
+strings. `Utf8.lengthOf()` counts the bytes of text with Node's
+`Buffer.byteLength()` under Node, and elsewhere with a loop. Likewise, where the
+host has the `Uint8Array` base64 and hex methods (`Uint8Array.fromBase64()` and
+the rest), `Base64Url`, `Hex`, and `TwosComplement` convert all but small values
+through them (private `HostByteCodec`), and otherwise through table-driven loops
+in plain ECMAScript (`PortableByteCodec`), with exactly the same results.
 
 `FloatPow` is a port of CORE-MATH's correctly rounded `pow`, in three phases:
 in pairs of `number`s (private `PowFastPath`), and, where those cannot decide

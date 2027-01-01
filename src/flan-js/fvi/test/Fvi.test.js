@@ -509,6 +509,23 @@ describe('writing output', () => {
     expect(sizes).toStrictEqual(
       [Fvi.OUTPUT_BUFFER_SIZE, (count * 8) - Fvi.OUTPUT_BUFFER_SIZE]);
   });
+
+  test('counts a batch in bytes of UTF-8', () => {
+    // Each result is seven bytes, and six characters: `"aéb"` and a newline. So
+    // the characters of all of them would fit in one batch.
+    const count  = 10_000;
+    const values = Array.from({ length: count }, () => '--read-value="aéb"');
+    const result = runLogged([...compact, ...values]);
+    const sizes  = result.events.map(
+      (e) => Utf8.encode(e.slice('1: '.length)).length);
+
+    expect(result.status).toBe(0);
+    expect(count * 6).toBeLessThan(Fvi.OUTPUT_BUFFER_SIZE);
+
+    const first = Math.ceil(Fvi.OUTPUT_BUFFER_SIZE / 7) * 7;
+
+    expect(sizes).toStrictEqual([first, (count * 7) - first]);
+  });
 });
 
 describe('--read-format=string', () => {

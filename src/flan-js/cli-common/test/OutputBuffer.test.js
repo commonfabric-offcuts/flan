@@ -36,7 +36,7 @@ describe('constructor', () => {
     const { buffer } = recording(10);
 
     expect(Object.isFrozen(buffer)).toBe(true);
-    expect(buffer.length).toBe(0);
+    expect(buffer.byteLength).toBe(0);
   });
 });
 
@@ -47,7 +47,7 @@ describe('write()', () => {
     buffer.write('abc');
     buffer.write('def');
     expect(flushed).toStrictEqual([]);
-    expect(buffer.length).toBe(6);
+    expect(buffer.byteLength).toBe(6);
   });
 
   test('flushes all the held text, as one string, once it reaches the limit', () => {
@@ -56,7 +56,7 @@ describe('write()', () => {
     buffer.write('abcd');
     buffer.write('efghij');
     expect(flushed).toStrictEqual(['abcdefghij']);
-    expect(buffer.length).toBe(0);
+    expect(buffer.byteLength).toBe(0);
 
     buffer.write('a');
     buffer.write('0123456789xyz');
@@ -81,18 +81,44 @@ describe('write()', () => {
       expect(flushed).toStrictEqual([]);
       buffer.write('k');
       expect(flushed).toStrictEqual(['abcdefghij']);
-      expect(buffer.length).toBe(1);
+      expect(buffer.byteLength).toBe(1);
     });
   });
 
-  test('counts length in UTF-16 code units', () => {
+  test.each`
+    label           | char           | bytes
+    ${'one-byte'}   | ${'a'}         | ${1}
+    ${'two-byte'}   | ${'é'}         | ${2}
+    ${'three-byte'} | ${'\u{6f22}'}  | ${3}
+    ${'four-byte'}  | ${'\u{1f600}'} | ${4}
+  `('counts a $label character as its bytes of UTF-8', ({ char, bytes }) => {
+    const { buffer, flushed } = recording(bytes * 3);
+
+    buffer.write(char);
+    buffer.write(char);
+    expect(buffer.byteLength).toBe(bytes * 2);
+    expect(flushed).toStrictEqual([]);
+    buffer.write(char);
+    expect(buffer.byteLength).toBe(0);
+    expect(flushed).toStrictEqual([char.repeat(3)]);
+
+    // Two bytes short of the limit, and then up to it, by a single code unit.
+    const { buffer: next, flushed: nextFlushed } = recording((bytes * 2) + 3);
+
+    next.write(`${char}${char}a`);
+    expect(nextFlushed).toStrictEqual([]);
+    next.write('é');
+    expect(nextFlushed).toStrictEqual([`${char}${char}aé`]);
+  });
+
+  test('flushes at once a text which reaches the limit by itself', () => {
     const { buffer, flushed } = recording(4);
 
-    buffer.write('\u{1f600}');
-    expect(buffer.length).toBe(2);
-    expect(flushed).toStrictEqual([]);
-    buffer.write('\u{1f600}');
-    expect(flushed).toStrictEqual(['\u{1f600}\u{1f600}']);
+    for (const text of ['abcd', 'abcdef', 'éé', '\u{1f600}', '\u{6f22}a']) {
+      buffer.write(text);
+      expect(flushed.pop()).toBe(text);
+      expect(buffer.byteLength).toBe(0);
+    }
   });
 });
 
@@ -119,7 +145,7 @@ describe('flush()', () => {
 
     buffer.write('a');
     expect(() => buffer.flush()).toThrow('gone');
-    expect(buffer.length).toBe(0);
+    expect(buffer.byteLength).toBe(0);
     buffer.flush();
     expect(calls).toBe(1);
   });

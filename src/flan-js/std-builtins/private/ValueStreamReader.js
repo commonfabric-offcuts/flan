@@ -1,5 +1,5 @@
 import { FlanSyntaxError } from '@this/error';
-import { LineTally, Utf8Decoder } from '@this/util';
+import { LineTally, Utf8, Utf8Decoder } from '@this/util';
 
 import { StreamProtocol } from '#p/StreamProtocol';
 
@@ -364,8 +364,8 @@ export class ValueStreamReader {
 
         bytes += ((c.byteEnd - c.byteStart) === c.text.length)
           ? (stop - from)
-          : ValueStreamReader.#utf8LengthOf(
-            c.text, from - c.charStart, stop - c.charStart);
+          : Utf8.lengthOf(
+            c.text.slice(from - c.charStart, stop - c.charStart));
         from = stop;
       }
 
@@ -412,34 +412,6 @@ export class ValueStreamReader {
 
     series.chars = chunks[last].charEnd;
     ValueStreamReader.dropConsumedSeries(series);
-  }
-
-  /**
-   * Computes the UTF-8 byte length of `text[from .. to)`.
-   *
-   * @param {string} text Valid UTF-16 text.
-   * @param {number} from Start index (not splitting a surrogate pair).
-   * @param {number} to End index (not splitting a surrogate pair).
-   * @returns {number} UTF-8 byte length.
-   */
-  static #utf8LengthOf(text, from, to) {
-    let bytes = 0;
-
-    for (let i = from; i < to; i++) {
-      const c = text.charCodeAt(i);
-
-      if (c < 0x80) {
-        bytes++;
-      } else if (c < 0x800) {
-        bytes += 2;
-      } else if ((c >= 0xd800) && (c <= 0xdfff)) {
-        bytes += 2;
-      } else {
-        bytes += 3;
-      }
-    }
-
-    return bytes;
   }
 
   static {
