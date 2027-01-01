@@ -69,6 +69,13 @@ pub const THIS_NAME: &str = "class this";
 /// of the kind that [`THIS_NAME`] is.
 pub const CLASS_NAME: &str = "class class";
 
+/// Gets what the `.name` of a function or a class is, and what a message calls it, given the name it
+/// has, if it has one. No variable has the name `(anonymous)` for that.
+pub fn shown_name_of(name: Option<&FlanStringAtom>) -> FlanStringAtom {
+    name.cloned()
+        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
+}
+
 /// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
 pub fn is_reserved_word(word: &str) -> bool {
     RESERVED_WORDS.contains(&word)
@@ -292,8 +299,8 @@ pub struct FnDef {
     pub result_doc: Option<FlanStringAtom>,
     /// Whether marked `unused` (valid only on function statements).
     pub unused: bool,
-    /// Whether this function binds its own name (`name` or `(anonymous)`) in
-    /// its body scope (`true` for ordinary functions, `false` for class
+    /// Whether this function binds its own name, if it has one, in its body
+    /// scope (`true` for ordinary functions, `false` for class
     /// constructors, methods, and helper functions).
     pub binds_own_name: bool,
     /// Body expression (a block, or an expression for `=>`).
@@ -367,14 +374,6 @@ pub struct ClassDef {
 }
 
 impl ClassDef {
-    /// Returns the class's own name (`name`, or `"(anonymous)"` for an
-    /// anonymous class expression).
-    pub fn own_name(&self) -> FlanStringAtom {
-        self.name
-            .clone()
-            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"))
-    }
-
     /// Returns `true` if `func`'s body is an empty unnamed block with no
     /// statements or result, matching JS `Class.isEmptyFunction`.
     pub fn is_empty_fn(func: &FnDef) -> bool {

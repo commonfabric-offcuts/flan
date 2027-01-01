@@ -1059,11 +1059,12 @@ describe('class expressions', () => {
       .toThrow(FlanRuntimeError);
   });
 
-  test('bind an anonymous one\'s name, `(anonymous)`, in its code', () => {
+  test('bind no name in an anonymous one\'s code', () => {
     expect(runJs(
-      'const C = class { static const k = 3; '
-      + 'static public get() => #ident("(anonymous)").k }; => C.get()'))
-      .toStrictEqual(3n);
+      'const #ident("(anonymous)") = 3; '
+      + 'const C = class { static public get() => #ident("(anonymous)") }; '
+      + '=> C.get()'))
+      .toBe(3n);
   });
 
   test('evaluate `extends` where they stand, as for a mixin', () => {
@@ -1086,7 +1087,6 @@ describe('class expressions', () => {
 
     expect(node.kind).toBe('class');
     expect(node.name).toBeNull();
-    expect(node.ownName).toBe('(anonymous)');
   });
 
   test('beginning a statement are parsed as expressions', () => {
@@ -1126,25 +1126,17 @@ describe('functions\' names', () => {
       .toStrictEqual([true, true]);
   });
 
-  test('bind `(anonymous)` in an anonymous function\'s body', () => {
+  test('are bound in a function expression\'s body', () => {
     expect(runJs(
-      'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); '
-      + '=> fact(5)'))
+      'const fact = (fn f(n) => (n <= 1) ? 1 : n * f(n - 1)); => fact(5)'))
       .toBe(120n);
   });
 
-  test('let an inner anonymous function\'s `(anonymous)` hide an outer\'s', () => {
+  test('leave `(anonymous)` a variable like any other', () => {
     expect(runJs(
-      'const g = fn () => (fn () => #ident("(anonymous)"))(); => g() == g'))
-      .toBe(false);
-  });
-
-  test('are bound by no constructor, a function of no name', () => {
-    expect(runJs(
-      'const g = fn () { class K { const v; '
-      + 'constructor() { v = #ident("(anonymous)") }; public get() => v }; '
-      + 'return new K().get() }; => g() == g'))
-      .toBe(true);
+      'const #ident("(anonymous)") = 5; '
+      + 'const g = fn () => (fn () => #ident("(anonymous)"))(); => g()'))
+      .toBe(5n);
   });
 
   test('an argument of the same name hides', () => {

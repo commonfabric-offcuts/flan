@@ -308,12 +308,11 @@ impl<'a> Parser<'a> {
         // A helper function's name is the class's binding, declared once the
         // function is parsed, but it is in scope in the function's code too.
         let is_helper = self.member_start == Some(kw_pos);
-        if binds_own_name || is_helper {
-            let own_name = name
-                .clone()
-                .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+        if (binds_own_name || is_helper)
+            && let Some(ref own_name) = name
+        {
             self.decl_scopes
-                .insert_if_absent_in_current(own_name, DeclKind::Function);
+                .insert_if_absent_in_current(own_name.clone(), DeclKind::Function);
         }
         self.nesting += 1;
 

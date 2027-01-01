@@ -266,11 +266,10 @@ impl<'a> Parser<'a> {
 
         // Push the class's own name scope, then an empty member scope, matching
         // `LanguageParser.#parseClassRest`.
-        let own_name = name
-            .clone()
-            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
         self.decl_scopes.push_scope();
-        self.decl_scopes.insert(own_name, DeclKind::Class);
+        if let Some(ref own_name) = name {
+            self.decl_scopes.insert(own_name.clone(), DeclKind::Class);
+        }
         self.decl_scopes.push_scope();
         self.class_scopes.push(ClassScope {
             start: open_brace.pos,
@@ -1308,7 +1307,7 @@ impl<'a> Parser<'a> {
                 && maybe_has_arg_ref
                 && let Expr::Class(ref mcls) = init.value
             {
-                let own_name = mcls.own_name();
+                let own_name = mcls.name.as_ref();
                 let own_static: HashSet<&FlanStringAtom> = mcls
                     .static_vars
                     .iter()
@@ -1333,7 +1332,7 @@ impl<'a> Parser<'a> {
                     .chain(&mcls.instance_methods)
                     .chain(&mcls.instance_funcs);
                 for g in of_instances.flat_map(guards_of) {
-                    if ivar_arg_decls.contains(&g.name) && g.name != own_name {
+                    if ivar_arg_decls.contains(&g.name) && Some(&g.name) != own_name {
                         note(&g.name, &g.span);
                     }
                 }
@@ -1342,7 +1341,7 @@ impl<'a> Parser<'a> {
                 let make_targets: HashSet<&FlanStringAtom> = ivar_arg_decls
                     .iter()
                     .copied()
-                    .filter(|&n| *n != own_name && !own_static.contains(n))
+                    .filter(|&n| Some(n) != own_name && !own_static.contains(n))
                     .collect();
                 if !make_targets.is_empty() {
                     for part in [&*mcls.superclass, &*mcls.static_constructor.body] {
@@ -1710,11 +1709,7 @@ fn first_free_occurrence_in(
                     }
                 }
                 if f.binds_own_name {
-                    let own = f
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                    stack.push(Work::Shadow(own));
+                    stack.extend(f.name.clone().map(Work::Shadow));
                 }
                 stack.push(Work::PushScope);
                 if let Some(ref rg) = f.result_guard {
@@ -1891,7 +1886,7 @@ fn first_free_occurrence_in(
         for v in &c.instance_vars {
             stack.push(Work::Shadow(v.name.clone()));
         }
-        stack.push(Work::Shadow(c.own_name()));
+        stack.extend(c.name.clone().map(Work::Shadow));
         stack.push(Work::Shadow(FlanStringAtom::from(THIS_NAME)));
         stack.push(Work::Shadow(FlanStringAtom::from(CLASS_NAME)));
         stack.push(Work::PushScope);
@@ -2102,12 +2097,10 @@ pub(super) fn rewrite_all_state_refs(
                         bindings.push(n.clone(), None);
                     }
                 }
-                if f.binds_own_name {
-                    let own = f
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
-                    bindings.push(own, None);
+                if f.binds_own_name
+                    && let Some(ref own) = f.name
+                {
+                    bindings.push(own.clone(), None);
                 }
                 stack.push(MutWork::Expr(f.body.as_mut()));
             }
@@ -2151,7 +2144,7 @@ pub(super) fn rewrite_all_state_refs(
                 for v in &c.instance_vars {
                     member_shadows.push(v.name.clone());
                 }
-                let own_name = c.own_name();
+                let own_name = c.name.clone();
 
                 let mark = bindings.mark();
                 stack.push(MutWork::Restore(mark));
@@ -2178,7 +2171,7 @@ pub(super) fn rewrite_all_state_refs(
                     stack.push(MutWork::Bind(n, None));
                 }
                 stack.push(MutWork::Bind(class_name.clone(), cid));
-                stack.push(MutWork::Bind(own_name, cid));
+                stack.extend(own_name.map(|own| MutWork::Bind(own, cid)));
                 stack.push(MutWork::Expr(c.superclass.as_mut()));
             }
             MutWork::Stmt(stmt) => match stmt {

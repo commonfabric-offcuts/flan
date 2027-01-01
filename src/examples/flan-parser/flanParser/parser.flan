@@ -42,7 +42,7 @@ import {
 import { freeNamesOf } from this:scopes
 import { cover, spanOf, spanOfAll } from this:spans
 import {
-  ANONYMOUS_NAME, CLASS_NAME, OPT_VALUE_NAME, THIS_NAME
+  CLASS_NAME, OPT_VALUE_NAME, THIS_NAME
 } from this:specialNames
 import {
   FORM_WORDS, isMinimalWhole, isReserved, MAX_SYMBOL_LENGTH, tagShapeOf,
@@ -3090,8 +3090,8 @@ export class Parser {
     // The names are bound in the body, and not in the guards.
     enterScope()
 
-    if (!(isMember ?? false)) {
-      declare(name ?? ANONYMOUS_NAME, @function)
+    if (name? && !(isMember ?? false)) {
+      declare(name, @function)
     }
 
     args.forEach(fn (-, arg) {
@@ -3607,7 +3607,7 @@ export class Parser {
         }
 
         go(then, classNode(identity, sides, freshName))
-      }, name ?? ANONYMOUS_NAME)
+      }, ?name)
     }
 
     if (peek(place)[@text] == "extends") {
@@ -3650,9 +3650,9 @@ export class Parser {
   * args:
     * then: What to do with a record of the class's two sides, `instance` and
       `static`, each as `newSide()` makes one.
-    * name: The name which the class has in its code.
+    * name: The class's name, if it has one.
   ---
-  fn parseMembers(then :: Function, name :: Symbol) :: void {
+  fn parseMembers(then :: Function, name :: ?Symbol) :: void {
     const outerLine    = line
     const outerScope   = scope
     const ?outerClass  = classScope
@@ -3689,7 +3689,11 @@ export class Parser {
 
     // The class's own name is bound in its code, unless a member has it.
     enterScope()
-    declare(name, @class, :members)
+
+    if (name?) {
+      declare(name, @class, :members)
+    }
+
     // An assignment can't be to the binding which `class` or `this` refers to.
     declare(CLASS_NAME, @class, :members, since: tokens[at][@start])
     enterScope()

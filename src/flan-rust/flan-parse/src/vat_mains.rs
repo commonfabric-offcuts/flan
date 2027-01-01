@@ -1107,7 +1107,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                     }
                 }
                 if binds_own_name {
-                    stack.push(FreeWork::Declare(f.own_name()));
+                    stack.extend(f.name.clone().map(FreeWork::Declare));
                 }
                 stack.push(FreeWork::PushScope);
                 if let Some(g) = f.result_guard_ref() {
@@ -1161,7 +1161,7 @@ pub fn free_variable_occurrences(program: &CoreProgram) -> Vec<(FlanStringAtom, 
                 for v in &c.instance_vars {
                     stack.push(FreeWork::Declare(v.name.clone()));
                 }
-                stack.push(FreeWork::Declare(c.own_name()));
+                stack.extend(c.name.clone().map(FreeWork::Declare));
                 stack.push(FreeWork::Declare(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(FreeWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(FreeWork::PushScope);

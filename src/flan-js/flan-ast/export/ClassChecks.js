@@ -1,3 +1,4 @@
+import { FabricObject } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
@@ -709,7 +710,8 @@ export class ClassChecks {
             } else if (!cvars.has(n.name) && !staticFuncs.has(n.name)) {
               return problem('Cannot use'
                 + ` \`${ClassChecks.#staticRefTextOf(n)}\`: class`
-                + ` \`${MessageText.contentOf(node.ownName)}\` has no`
+                + ` \`${MessageText.contentOf(
+                  node.name ?? FabricObject.ANONYMOUS_NAME)}\` has no`
                 + ' static variable, static member class, or static helper'
                 + ` function \`${VarRef.referenceTextOf(n.name)}\`.`,
               n.span ?? where, nAt);
@@ -1784,13 +1786,13 @@ export class ClassChecks {
     const clsGuardCtx = {
       ...context,
       making: name,
-      shadow: new Set([...shadow, cls.ownName])
+      shadow: new Set([...shadow, cls.name])
     };
     const clsStaticGuardCtx = {
       ...context,
       making:  name,
       helpers: new Map([...context.helpers, ...own]),
-      shadow:  new Set([...shadow, cls.ownName,
+      shadow:  new Set([...shadow, cls.name,
         ...cls.staticVars.map((/** @type {*} */ v) => v.name),
         ...cls.staticFuncs.map((/** @type {*} */ f) => f.name)])
     };

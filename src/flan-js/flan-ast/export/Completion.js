@@ -691,9 +691,7 @@ export class Completion {
       }
 
       case 'function': {
-        return node.bindsOwnName
-          ? [node.name, ...node.args.map(nameOf)]
-          : node.args.map(nameOf);
+        return [node.ownName, ...node.args.map(nameOf)];
       }
 
       case 'program': {

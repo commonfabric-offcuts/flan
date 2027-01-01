@@ -135,9 +135,9 @@ export class FreeVariables {
         // `class.<name>`; see `ClassChecks` for which of the class's code may
         // make those, and what they may reach), the instance variables, the
         // helper functions, the static variables, and the static helper
-        // functions are bound; and so is the class's own name (`(anonymous)`
-        // for an anonymous class), as a function's is in its expression,
-        // besides where a class statement binds it (among a block's `funcs`).
+        // functions are bound; and so is the class's own name, if it has
+        // one, as a function's is in its expression, besides where a class
+        // statement binds it (among a block's `funcs`).
         // Its superclass expression is outside its code, in the scope around
         // the class statement; in its code, `super` reaches its superclass (see
         // `ClassChecks` for which of the class's code may use it, and how).
@@ -145,7 +145,8 @@ export class FreeVariables {
 
         const inner = new FreeVariables(this.#except);
         const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
-          FreeVariables.#SUPER, node.ownName,
+          FreeVariables.#SUPER,
+          ...((node.name === null) ? [] : [node.name]),
           ...node.instanceVars.map((v) => v.name),
           ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
           ...node.staticVars.map((v) => v.name),
@@ -191,15 +192,14 @@ export class FreeVariables {
 
         // The declared arguments (but for a placeholder, which binds no
         // name), and
-        // the function's own name (`(anonymous)` for an anonymous one), are
-        // bound in its expression only; a class's member, and a top-level
-        // program's function, bind no name of their own there.
+        // the function's own name, if it binds one, are bound in its
+        // expression only.
         const inner = new FreeVariables(this.#except);
         /** @type {Set<string|symbol>} */
         const bound = new Set(node.args.flatMap((a) =>
           (a.name === null) ? [] : [a.name]));
 
-        if (node.bindsOwnName) {
+        if (node.ownName !== null) {
           bound.add(node.ownName);
         }
 

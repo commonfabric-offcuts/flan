@@ -145,55 +145,61 @@ stderr:
 exit 1
 
 #
-# An anonymous function's body binds `(anonymous)` to the function, as a
-# named function's binds its name; an inner anonymous function's hides an
-# outer one's.
+# A function expression's body binds the function's name, if it has one, and one
+# with no name binds none. So `(anonymous)`, its `.name`, is a variable there only
+# if the program declares it.
 #
 
-$ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); => fact(5)'
-120
+$ flan --eval '=> [3, 4, 5].map(fn fact(-, n) => (n <= 1) ? 1 : n * fact(0, n - 1))'
+[
+  6,
+  24,
+  120
+]
 --
 
-$ flan --eval 'const g = fn () => [#ident("(anonymous)"), (fn () => #ident("(anonymous)"))()]; const r = g(); => [r[0] == g, r[1] == g]'
+$ flan --eval 'const f = fn (n) => #ident("(anonymous)")(n); => f(1)'
+--
+stderr:
+(program):1:21-41: Unbound variable: `#ident("(anonymous)")`.
+--
+exit 1
+
+$ flan --eval 'const #ident("(anonymous)") = 5; const f = fn () => (fn () => #ident("(anonymous)"))(); => [f(), f.name]'
+[
+  5,
+  @"(anonymous)"
+]
+--
+
+$ flan --eval 'const #ident("(anonymous)") = fn () => #ident("(anonymous)"); => 1'
+--
+stderr:
+(program):1:40: Cannot use `#ident("(anonymous)")` in its own declaration.
+--
+exit 1
+
+$ flan --eval 'let #ident("(anonymous)") = 1; (fn () { #ident("(anonymous)") = 2 })(); => #ident("(anonymous)")'
+2
+--
+
+$ flan --eval 'const f = (fn #ident("(anonymous)")() => #ident("(anonymous)")); => [f() == f, `$debug{f}`]'
 [
   true,
-  false
+  "#Function(\"(anonymous)\")"
 ]
 --
 
 #
-# So it hides any other variable of that name, that of the declaration it is in,
-# and a class's member included, wherever the member may not be used.
+# A class's member of that name is reached from a function in the class's code,
+# where the member may be used.
 #
 
-$ flan --eval 'const #ident("(anonymous)") = fn () => #ident("(anonymous)"); => #ident("(anonymous)")() == #ident("(anonymous)")'
-true
+$ flan --eval 'class K { const #ident("(anonymous)") = 1; public make() => (fn () => #ident("(anonymous)")) }; => new K().make()()'
+1
 --
 
-$ flan --eval 'class K { const #ident("(anonymous)") = 1; public get() => #ident("(anonymous)"); static public make() => (fn () => #ident("(anonymous)")) }; const f = K.make(); => [f() == f, new K().get()]'
-[
-  true,
-  1
-]
---
-
-$ flan --eval 'class K { static const #ident("(anonymous)") = 1; public make() => (fn () => #ident("(anonymous)")); static public get() => #ident("(anonymous)") }; const f = new K().make(); => [f() == f, K.get()]'
-[
-  true,
-  1
-]
---
-
-$ flan --eval 'class K { const #ident("(anonymous)"); constructor() { const f = fn () => #ident("(anonymous)"); #ident("(anonymous)") = f }; public get() => #ident("(anonymous)") }; const f = new K().get(); => f() == f'
-true
---
-
-#
-# An argument's guard is outside of the function, where the name is the other
-# variable's.
-#
-
-$ flan --eval 'class K { const #ident("(anonymous)") = 1; public get() => #ident("(anonymous)"); static public make() => (fn (x :: #ident("(anonymous)")) => x) }; => K'
+$ flan --eval 'class K { const #ident("(anonymous)") = 1; public get() => #ident("(anonymous)"); static public make() => (fn () => #ident("(anonymous)")) }; => K'
 --
 stderr:
 (program):1:117: Cannot use instance variable `#ident("(anonymous)")` in the class's static code.
@@ -201,10 +207,19 @@ stderr:
 exit 1
 
 #
-# A class's constructor is a function of no name, but binds no
-# `(anonymous)`: there, the name is the one around the class.
+# So it is in an AST, and in a top-level program.
 #
 
-$ flan --eval 'const g = fn () { class K { const v; constructor() { v = #ident("(anonymous)") }; public get() => v }; return new K().get() }; => g() == g'
-true
+$ flan --eval 'fval1:#core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.VarRef@1 { name: @"(anonymous)" } } }'
 --
+stderr:
+flan: Unbound variable: `#ident("(anonymous)")`.
+--
+exit 1
+
+$ fvi --no-read '#ident("(anonymous)")'
+--
+stderr:
+(program):1:1-21: Unbound variable: `#ident("(anonymous)")`.
+--
+exit 2

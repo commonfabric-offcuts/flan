@@ -5,7 +5,7 @@ where the node is. It knows nothing of the text which the AST is of.
 
 import { ListBuilder } from this:lists
 import { isLiteral } from this:nodes
-import { ANONYMOUS_NAME, CLASS_NAME, THIS_NAME } from this:specialNames
+import { CLASS_NAME, THIS_NAME } from this:specialNames
 
 ---
 The fields of each kind of node which have nodes in them, each a node or a list
@@ -80,6 +80,18 @@ export fn withNames(scope :: Record, nodes :: Array) :: Record {
   })
   return result
 }
+
+---
+Gets what a function or a class binds itself to in its own code: its name, if it
+has one.
+
+* args:
+  * payload: Its node's payload.
+* returns: A scope with just that.
+---
+export fn ownNameOf(payload :: Record) :: Record => (payload[@name]?
+  ? { (payload[@name]): true }
+  : {})
 
 ---
 Makes the items which `walk()` visits for some nodes. A literal has none, as
@@ -186,9 +198,9 @@ export fn scopeOfClass(
 ) :: Record => withNames(
   {
     ...scope,
-    (CLASS_NAME):                        true,
-    (THIS_NAME):                         true,
-    (payload[@name] ?? ANONYMOUS_NAME): true
+    (CLASS_NAME): true,
+    (THIS_NAME):  true,
+    ...ownNameOf(payload)
   },
   [
     ...(payload[@instanceVars] ?? []), ...(payload[@instanceFuncs] ?? []),
@@ -237,7 +249,7 @@ export fn partsOf(item :: Record, :classFields :: ?Array) :: Array {
     const inner = withNames(scope, args)
     const code  = ((item[@isMember] ?? false)
       ? inner
-      : { ...inner, (payload[@name] ?? ANONYMOUS_NAME): true })
+      : { ...inner, ...ownNameOf(payload) })
 
     return [
       ...itemsOf([...args, ?payload[@resultGuard]], scope, shared),

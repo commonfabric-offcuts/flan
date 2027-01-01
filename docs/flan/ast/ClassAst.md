@@ -18,7 +18,7 @@ type ClassAst = #core.flan.ast.Class@1 {
 [`Block`](./BlockAst.md)) it is a class statement, and must have a `name`.
 Anywhere an expression stands, it is a [class
 expression](../classes.md#class-expressions), whose `name` is absent for an
-anonymous class (which is named `(anonymous)`).
+anonymous class (whose `.name` is `(anonymous)`).
 
 **The class.** Evaluation of a class statement makes a new class, under the
 class which `superclass` gives, and binds it under `name` in the block. The
@@ -30,15 +30,15 @@ takes the number after it, named `metaclass ` and then `name`.
 
 A class expression is evaluated where it stands, as a `Function` is, and
 evaluates to the class. Its `superclass` is evaluated in the environment of the
-expression. Its code is in that environment, with its name (`(anonymous)` for an
-anonymous class) bound to the class. Its static side is made, and its
+expression. Its code is in that environment, with its `name`, if it has one,
+bound to the class. Its static side is made, and its
 `staticConstructor` called, then too. An anonymous class's `iota`, its
 metaclass's, and its objects' have no name.
 
 Unlike a function expression, a class's member `Function`s (its constructors,
 methods, and helper functions) bind no name of their own in their `expr`. A
 method's name is not a variable. A helper function's is bound around the class's
-code, with the other members' names. A constructor binds no `(anonymous)`.
+code, with the other members' names.
 
 **The static side.** Once every definition of the block's `funcs` is bound, the
 class's parts are made. There is one of each class from the topmost one made by

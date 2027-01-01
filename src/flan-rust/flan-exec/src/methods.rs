@@ -8,7 +8,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::Hash;
 
-use flan_ast::{BinaryOp, UnaryOp};
+use flan_ast::{BinaryOp, UnaryOp, shown_name_of};
 use flan_data_model::array::MAX_PIECE;
 use flan_data_model::{
     FabricArray, FabricArrayBuilder, FabricBlob, FabricChar, FormPart, IntraCompare,
@@ -1000,10 +1000,7 @@ pub(crate) fn builtin_getter(
             .map(|c| RuntimeValue::Error(std::sync::Arc::clone(c)))),
         (RuntimeValue::Error(e), Some("stack")) => Ok(Some(RuntimeValue::Data(e.stack_value()))),
         (RuntimeValue::Function(f), Some("name")) => {
-            let fname = f
-                .name
-                .clone()
-                .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+            let fname = shown_name_of(f.name.as_ref());
             Ok(Some(RuntimeValue::Data(Value::symbol(fname)?)))
         }
         (RuntimeValue::OutputStream(s), Some("isTerminal")) => {

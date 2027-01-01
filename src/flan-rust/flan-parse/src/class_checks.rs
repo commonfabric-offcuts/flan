@@ -12,7 +12,7 @@ use flan_ast::core_ast::{
     CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreClass, CoreClassVar,
     CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet,
 };
-use flan_ast::{CLASS_NAME, THIS_NAME};
+use flan_ast::{CLASS_NAME, THIS_NAME, shown_name_of};
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, content_of_string, name_text_of_atom};
 
@@ -1557,7 +1557,7 @@ impl<'a> Checker<'a> {
             buf.into_atom()
         };
         let has_getter = owner.static_getter_names.contains(&getter_name);
-        let own_name = owner.node.own_name();
+        let shown_name = shown_name_of(owner.node.name.as_ref());
         let unassigned_svar = !self.active_classes[owner_idx].is_exempting
             && part == ClassPart::StaticCtor
             && !owner.assign_state.done
@@ -1586,7 +1586,7 @@ impl<'a> Checker<'a> {
                 format!(
                     "Cannot use `{}`: class `{}` has no static variable, static member class, or static helper function `{}`.",
                     static_ref_text(target, name),
-                    content_of_string(&own_name),
+                    content_of_string(&shown_name),
                     reference_text_of(name)
                 ),
             );
@@ -1695,9 +1695,11 @@ impl<'a> Checker<'a> {
                 .push(FlanStringAtom::from(name), ScopeBinding::Local);
         }
 
-        // 2a. Instance constructor/methods/helpers guards (with `mcls.own_name` shadowed).
+        // 2a. Instance constructor/methods/helpers guards (with the class's own name shadowed).
         let inst_mark = self.scope.mark();
-        self.scope.push(mcls.own_name(), ScopeBinding::Local);
+        if let Some(ref name) = mcls.name {
+            self.scope.push(name.clone(), ScopeBinding::Local);
+        }
         check_fn_guards(self, &mcls.instance_constructor);
         for m in &mcls.instance_methods {
             check_fn_guards(self, m);
@@ -1709,7 +1711,9 @@ impl<'a> Checker<'a> {
 
         // 2b. Static methods/helpers guards.
         let sguard_mark = self.scope.mark();
-        self.scope.push(mcls.own_name(), ScopeBinding::Local);
+        if let Some(ref name) = mcls.name {
+            self.scope.push(name.clone(), ScopeBinding::Local);
+        }
         for v in &mcls.static_vars {
             self.scope.push(v.name.clone(), ScopeBinding::Local);
         }
@@ -2529,9 +2533,11 @@ fn check_core_classes_in_expr(
                 let scope_mark = checker.scope.mark();
                 let class_idx = checker.active_classes.len();
 
-                checker
-                    .scope
-                    .push(cls.own_name(), ScopeBinding::ClassOwnName { class_idx });
+                if let Some(ref name) = cls.name {
+                    checker
+                        .scope
+                        .push(name.clone(), ScopeBinding::ClassOwnName { class_idx });
+                }
                 checker
                     .scope
                     .push(FlanStringAtom::from(THIS_NAME), ScopeBinding::Local);
@@ -3434,7 +3440,7 @@ fn check_core_classes_in_expr(
                     }
                 }
                 if binds_own_name {
-                    stack.push(Frame::ShadowLocal(f.own_name()));
+                    stack.extend(f.name.clone().map(Frame::ShadowLocal));
                 }
                 // Guards resolve in the enclosing scope (before ShadowLocal pushes).
                 if let Some(g) = f.result_guard_ref() {

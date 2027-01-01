@@ -2066,15 +2066,15 @@ mod tests {
             Some(system_iotas::id_of("vat face"))
         );
 
-        // Verify ownless init function does NOT bind `(anonymous)` inside its body:
-        // compile and run a plain program referencing `(anonymous)` and verify
-        // invoking its init function throws `UnboundVariable`, whereas without
-        // `IotaPlan` (non-ownless) it would resolve to the function itself.
-        let make_anon_ref_prog = || CoreProgram {
+        // Verify that an ownless function doesn't bind its name inside its body:
+        // that calling one named `f` whose body refers to `f` throws
+        // `UnboundVariable`, whereas without an `IotaPlan` which has it as
+        // ownless, `f` is the function itself.
+        let make_own_ref_prog = || CoreProgram {
             project: None,
             imports: Vec::new(),
             module_exports: Vec::new(),
-            body: Box::new(CoreExpr::var_ref(FlanStringAtom::from("(anonymous)"), None)),
+            body: Box::new(CoreExpr::var_ref(FlanStringAtom::from("f"), None)),
             exports: Vec::new(),
             doc: None,
             span: None,
@@ -2082,20 +2082,19 @@ mod tests {
             deferred_unused_problems: Vec::new(),
         };
         let run_init_body = |use_plan: bool| -> Result<Option<RuntimeValue>, crate::EvalError> {
-            let plain_vat = vat_program_of(make_anon_ref_prog()).expect("plain vat_program_of");
-            let plain_plan = IotaPlan::for_desugaring(&plain_vat);
-            assert!(
-                plain_plan
-                    .ownless_fns
-                    .contains(&(plain_vat.init_fn() as *const _))
-            );
+            let plain_vat = vat_program_of(make_own_ref_prog()).expect("plain vat_program_of");
+            let mut body = *plain_vat.program.body;
+            let CoreExpr::Function(ref mut f) = body else {
+                unreachable!();
+            };
+            f.name = Some(FlanStringAtom::from("f"));
             // Wrap `(init_fn)()` so `Vm::run_root` actually invokes the init fn.
             let call_init = CoreProgram {
                 project: None,
                 imports: Vec::new(),
                 module_exports: Vec::new(),
                 body: Box::new(flan_ast::core_ast::CoreExpr::call_of(
-                    *plain_vat.program.body,
+                    body,
                     "op ()",
                     Vec::new(),
                     Vec::new(),
@@ -2153,8 +2152,9 @@ mod tests {
             )
             .map(|r| r.value)
         };
-        // With ownless plan: `(anonymous)` is unbound.
-        let ownless_err = run_init_body(true).expect_err("ownless init must not bind (anonymous)");
+        // With ownless plan: `f` is unbound.
+        let ownless_err =
+            run_init_body(true).expect_err("an ownless function must not bind its name");
         let crate::EvalError::Runtime(re) = ownless_err else {
             panic!("expected Runtime UnboundVariable, got {ownless_err:?}");
         };
@@ -2162,9 +2162,9 @@ mod tests {
             re.problem().tag().as_ascii(),
             Some("core.problem.UnboundVariable@1")
         );
-        // Without ownless plan: an ordinary anonymous function binds `(anonymous)` to itself.
+        // Without ownless plan: an ordinary function binds its name to itself.
         let normal_val = run_init_body(false)
-            .expect("normal anon fn binds (anonymous)")
+            .expect("an ordinary function binds its name")
             .expect("non-void");
         assert!(matches!(normal_val, RuntimeValue::Function(_)));
     }
