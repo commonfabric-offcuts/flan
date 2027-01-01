@@ -1123,7 +1123,7 @@ impl<'a> Parser<'a> {
         }
 
         let class_span = self.span_from(state.first_pos);
-        let class_start = class_span.start.unwrap_or(0);
+        let class_start = class_span.start_index().unwrap_or(0);
 
         self.check_member_order(&state, class_start);
 
@@ -1252,7 +1252,7 @@ impl<'a> Parser<'a> {
                         "Cannot use `{shown}` in a guard: the constructor declares an argument of that name."
                     )
                 };
-                let cp = g.span.start.or(v.span.start).unwrap_or(0);
+                let cp = g.span.start_index().or(v.span.start_index()).unwrap_or(0);
                 self.note_class_problem(class_start, cp, msg);
             }
         }
@@ -1267,8 +1267,8 @@ impl<'a> Parser<'a> {
 
         for init in inits {
             let is_member = matches!(init.value, Expr::Class(_));
-            let maybe_has_arg_ref = match (init.span.start, init.span.length) {
-                (Some(s), Some(l)) => self.any_var_ref_in_cp_range(&arg_decls, s, s + l),
+            let maybe_has_arg_ref = match (init.span.start_index(), init.span.end_index()) {
+                (Some(s), Some(e)) => self.any_var_ref_in_cp_range(&arg_decls, s, e),
                 _ => true,
             };
             // A member class's code may use the instance variables, except for the code which runs
@@ -1299,7 +1299,10 @@ impl<'a> Parser<'a> {
                         "Cannot use `{shown}` in {where_text}: the constructor declares an argument of that name."
                     )
                 };
-                let cp = ref_span.start.or(init.span.start).unwrap_or(0);
+                let cp = ref_span
+                    .start_index()
+                    .or(init.span.start_index())
+                    .unwrap_or(0);
                 self.note_class_problem(class_start, cp, msg);
             }
 
@@ -1315,7 +1318,7 @@ impl<'a> Parser<'a> {
                     .chain(mcls.static_funcs.iter().filter_map(|f| f.name.as_ref()))
                     .collect();
                 let mut note = |name: &FlanStringAtom, span: &Span| {
-                    let cp = span.start.or(init.span.start).unwrap_or(0);
+                    let cp = span.start_index().or(init.span.start_index()).unwrap_or(0);
                     self.note_class_problem(
                         class_start,
                         cp,
@@ -1509,7 +1512,11 @@ impl<'a> Parser<'a> {
                 param.kind,
                 ParamKind::Optional | ParamKind::OptionalKeyword { .. }
             );
-            let err_cp = param.span.start.or(ctor_span.start).unwrap_or(0);
+            let err_cp = param
+                .span
+                .start_index()
+                .or(ctor_span.start_index())
+                .unwrap_or(0);
 
             if opt && !var.optional {
                 let kw = if var.mutable { "let" } else { "const" };
@@ -1537,7 +1544,10 @@ impl<'a> Parser<'a> {
             } else if var.mutable
                 && let Some(&init_sp) = init_spans.get(pname)
             {
-                let cp = init_sp.start.or(ctor_span.start).unwrap_or(0);
+                let cp = init_sp
+                    .start_index()
+                    .or(ctor_span.start_index())
+                    .unwrap_or(0);
                 self.note_class_problem(
                     class_start,
                     cp,

@@ -34,14 +34,44 @@ impl fmt::Display for LineCol {
 
 /// A source span in code-point offsets, matching `docs/flan/ast/spans.md`
 /// (`type Span = { path :: ?String, start :: ?Int, length :: ?Int }`).
+///
+/// A program may make one whose numbers are up to 2^53 - 1, which isn't of any text, and a
+/// `usize` may hold no more than 2^32 - 1, as on WASM.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Span {
     /// Optional source path (e.g., `"(program)"`, `"(stdin)"`, `"(entry #1)"`).
     pub path: Option<FlanStringAtom>,
     /// Optional 0-based start offset in Unicode code points.
-    pub start: Option<usize>,
+    pub start: Option<u64>,
     /// Optional length of the span in Unicode code points.
-    pub length: Option<usize>,
+    pub length: Option<u64>,
+}
+
+impl Span {
+    /// Makes the span of a part of a text, with no path.
+    pub fn of_text(start: usize, length: usize) -> Self {
+        Self {
+            path: None,
+            start: Some(start as u64),
+            length: Some(length as u64),
+        }
+    }
+
+    /// Gets where the span starts, as an index into a text. One past the end of any text
+    /// is as good as another, where a `usize` can't hold it.
+    pub fn start_index(&self) -> Option<usize> {
+        self.start.map(index_of)
+    }
+
+    /// Gets where the span ends, as an index into a text, if it has a start and a length.
+    pub fn end_index(&self) -> Option<usize> {
+        Some(index_of(self.start? + self.length?))
+    }
+}
+
+/// Gets a count of code points as an index into a text.
+fn index_of(count: u64) -> usize {
+    usize::try_from(count).unwrap_or(usize::MAX)
 }
 
 /// Incremental 1-based line and column counter across arbitrary text chunks.
@@ -245,7 +275,7 @@ pub fn format_span_location(
         });
     };
 
-    let start = locator.position_of(start_index);
+    let start = locator.position_of(index_of(start_index));
     let head = match where_path {
         Some(p) => format!("{p}:{}:{}", start.line, start.column),
         None => format!("{}:{}", start.line, start.column),
@@ -255,7 +285,7 @@ pub fn format_span_location(
         return Some(head);
     }
 
-    let end = locator.position_of(start_index + length - 1);
+    let end = locator.position_of(index_of(start_index + length - 1));
     if end.line == start.line {
         Some(format!("{head}-{}", end.column))
     } else {
@@ -287,6 +317,28 @@ mod tests {
         tally.add_str("\ndef");
         assert_eq!(tally.position(), LineCol::new(2, 4));
         assert!(!tally.after_cr);
+    }
+
+    #[test]
+    fn a_span_of_more_than_any_text_is_past_its_end() {
+        let most = (1 << 53) - 1;
+        let span = Span {
+            path: Some("p".into()),
+            start: Some(most),
+            length: Some(most),
+        };
+        assert_eq!(
+            format_span_location(None, None, &span).as_deref(),
+            Some("p@9007199254740991+9007199254740991")
+        );
+        assert_eq!(
+            format_span_location(Some(&LineLocator::new("ab")), None, &span).as_deref(),
+            Some("p:1:3-3")
+        );
+        assert!(span.start_index() >= Some(u32::MAX as usize));
+        assert!(span.end_index() >= span.start_index());
+        assert_eq!(Span::of_text(2, 3).end_index(), Some(5));
+        assert_eq!(Span::default().end_index(), None);
     }
 
     #[test]

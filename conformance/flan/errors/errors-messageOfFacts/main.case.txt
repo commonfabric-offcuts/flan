@@ -51,4 +51,5 @@ $ fvi --no-read --write-format=compact --load-from=spans.flan
 "The value must be accepted by the guard made at `@3`; got a value of class `Int`."
 "The value must be accepted by the guard; got a value of class `Int`."
 "#core.problem.NotAccepted@1{className:@Int,span:1}"
+"The value must be accepted by the guard made at `p@9007199254740991+9007199254740991`; got a value of class `Int`."
 --

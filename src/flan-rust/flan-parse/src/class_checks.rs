@@ -2089,7 +2089,7 @@ pub(crate) struct ClassProblem {
 impl ClassProblem {
     /// Whether the rule is one of a class whose text has the given place, as a
     /// code-point offset, in it.
-    pub(crate) fn is_of_class_around(&self, place: usize) -> bool {
+    pub(crate) fn is_of_class_around(&self, place: u64) -> bool {
         let span = self.class_span.as_ref();
         span.and_then(|s| Some((s.start?, s.length?)))
             .is_some_and(|(start, length)| (start..start + length).contains(&place))

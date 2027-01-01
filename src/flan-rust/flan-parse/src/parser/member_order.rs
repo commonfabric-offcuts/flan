@@ -69,14 +69,14 @@ impl<'a> Part<'a> {
         Self {
             root,
             start,
-            end: start + span.length.unwrap_or(0),
+            end: span.end_index().unwrap_or(start),
             is_static,
         }
     }
 }
 
 fn start_of(span: &Span) -> usize {
-    span.start.unwrap_or(0)
+    span.start_index().unwrap_or(0)
 }
 
 /// Gets the members of one side of a class which its code uses by name.

@@ -379,8 +379,8 @@ fn push_opt_word(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom) {
 fn format_extracted_span(s: &ExtractedSpan<'_>) -> Option<String> {
     let span = Span {
         path: s.path.map(FlanString::to_atom),
-        start: s.start.and_then(|v| usize::try_from(v).ok()),
-        length: s.length.and_then(|v| usize::try_from(v).ok()),
+        start: s.start,
+        length: s.length,
     };
     format_span_location(None, None, &span).filter(|loc| !loc.is_empty())
 }

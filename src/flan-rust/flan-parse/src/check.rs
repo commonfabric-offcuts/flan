@@ -243,7 +243,7 @@ fn check_core_syntax_each(
         .and_then(|()| {
             for found in check_core_classes(program, built_in_classes) {
                 // A class whose tree isn't what its text was meant to be isn't checked further.
-                let class_start = found.class_span.as_ref().and_then(|span| span.start);
+                let class_start = found.class_span.as_ref().and_then(Span::start_index);
                 if class_start.is_none_or(|start| !misread.contains(&start)) {
                     note(found.problem)?;
                 }
@@ -272,7 +272,7 @@ fn deferred_problem(start: usize, message: &str) -> CoreCheckProblem {
         message: message.to_string(),
         span: Some(Span {
             path: None,
-            start: Some(start),
+            start: Some(start as u64),
             length: None,
         }),
         is_of_name: false,
@@ -321,7 +321,11 @@ pub fn check_core_syntax_with_origin(
 /// Gets where in the text a problem is, as a code-point offset.
 #[cold]
 fn problem_offset(locator: &LineLocator<'_>, problem: &CoreCheckProblem) -> usize {
-    let offset = problem.span.as_ref().and_then(|s| s.start).unwrap_or(0);
+    let offset = problem
+        .span
+        .as_ref()
+        .and_then(Span::start_index)
+        .unwrap_or(0);
     if problem.is_of_name {
         declared_name_offset(locator, offset, problem.name_index)
     } else {
@@ -1041,7 +1045,7 @@ enum IgnoredWork<'a> {
 /// `breaks` where each `break` starts whose value isn't used.
 fn check_core_ignored_results(
     program: &CoreProgram,
-    breaks: &mut HashSet<Option<usize>>,
+    breaks: &mut HashSet<Option<u64>>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     check_core_ignored_results_impl(Some(program), None, breaks, on_problem)
@@ -1058,7 +1062,7 @@ pub(crate) fn check_core_ignored_results_node(root: &CoreNode) -> Result<(), Cor
 fn check_core_ignored_results_impl(
     program: Option<&CoreProgram>,
     node: Option<&CoreNode>,
-    breaks: &mut HashSet<Option<usize>>,
+    breaks: &mut HashSet<Option<u64>>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut breaker_scopes: UndoScopeMap<Option<bool>> = UndoScopeMap::new();
@@ -1394,8 +1398,7 @@ fn line_ended_escape_of(statement: &CoreExpr, locator: &LineLocator<'_>) -> Opti
         Some("continue") => return None,
         _ => format!("break {}", reference_text_of(&name)),
     };
-    let end = span.start? + span.length?;
-    is_at_line_end(locator.text_from(end).chars()).then_some(form)
+    is_at_line_end(locator.text_from(span.end_index()?).chars()).then_some(form)
 }
 
 /// Whether nothing but spaces and comments come before the next line break in a text. A line break
@@ -1434,19 +1437,19 @@ struct PlainVoid<'a> {
     hint: Cow<'static, str>,
     span: &'a Span,
     /// If it's the value of a `break` or a `return`, where that starts.
-    escape_start: Option<usize>,
+    escape_start: Option<u64>,
 }
 
 /// What [`check_core_plain_voids`] has found, and what it has noted about what it has yet to visit.
 #[derive(Default)]
 struct PlainVoids<'a> {
     /// What's been found, by where each starts.
-    found: BTreeMap<Option<usize>, PlainVoid<'a>>,
+    found: BTreeMap<Option<u64>, PlainVoid<'a>>,
     /// The calls which make the records of templates' holes. The interpolator checks the values of
     /// those, and this doesn't.
     holes: HashSet<*const CoreCall>,
     /// Where the `break` or `return` starts whose value is being checked, if it's one's.
-    escape_start: Option<usize>,
+    escape_start: Option<u64>,
 }
 
 enum PlainVoidWork<'a> {
@@ -1470,7 +1473,7 @@ const VOID_RESULT_HINT: &str = "; to give none, write `=> ?void`";
 /// `break` whose value is `void` isn't reported again.
 fn check_core_plain_voids(
     program: &CoreProgram,
-    breaks: &HashSet<Option<usize>>,
+    breaks: &HashSet<Option<u64>>,
     on_problem: &mut OnProblem<'_, CoreCheckProblem>,
 ) -> Result<(), CoreCheckProblem> {
     let mut found = PlainVoids::default();

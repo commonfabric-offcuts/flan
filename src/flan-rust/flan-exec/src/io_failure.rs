@@ -66,11 +66,14 @@ pub fn io_failure_message(
 /// with the system's own number, for one with no name here. It is `None` for an error
 /// which has no number and is of no kind with a name.
 ///
+/// A WASI host gives an error as one of a list of its own, for which the C library of WASI
+/// has the usual names, all but a few which no host of it gives.
+///
 /// The names are those which the JS implementation gives too (`HostErrorCode` of
 /// `@this/cli-node`). `ENOTSUP` and `EAGAIN` are also what `EOPNOTSUPP` and
 /// `EWOULDBLOCK` are given as, since on some systems each pair has one number.
 pub fn errno_code_of(err: &io::Error) -> Option<String> {
-    #[cfg(unix)]
+    #[cfg(any(unix, target_os = "wasi"))]
     if let Some(code) = err.raw_os_error() {
         #[allow(unreachable_patterns, clippy::match_overlapping_arm)]
         let name = match code {
@@ -96,6 +99,7 @@ pub fn errno_code_of(err: &io::Error) -> Option<String> {
             libc::EEXIST => Some("EEXIST"),
             libc::EFAULT => Some("EFAULT"),
             libc::EFBIG => Some("EFBIG"),
+            #[cfg(unix)]
             libc::EHOSTDOWN => Some("EHOSTDOWN"),
             libc::EHOSTUNREACH => Some("EHOSTUNREACH"),
             libc::EIDRM => Some("EIDRM"),
@@ -117,6 +121,7 @@ pub fn errno_code_of(err: &io::Error) -> Option<String> {
             libc::ENETUNREACH => Some("ENETUNREACH"),
             libc::ENFILE => Some("ENFILE"),
             libc::ENOBUFS => Some("ENOBUFS"),
+            #[cfg(unix)]
             libc::ENODATA => Some("ENODATA"),
             libc::ENODEV => Some("ENODEV"),
             libc::ENOENT => Some("ENOENT"),
@@ -127,7 +132,9 @@ pub fn errno_code_of(err: &io::Error) -> Option<String> {
             libc::ENOMSG => Some("ENOMSG"),
             libc::ENOPROTOOPT => Some("ENOPROTOOPT"),
             libc::ENOSPC => Some("ENOSPC"),
+            #[cfg(unix)]
             libc::ENOSR => Some("ENOSR"),
+            #[cfg(unix)]
             libc::ENOSTR => Some("ENOSTR"),
             libc::ENOSYS => Some("ENOSYS"),
             libc::ENOTCONN => Some("ENOTCONN"),
@@ -146,11 +153,14 @@ pub fn errno_code_of(err: &io::Error) -> Option<String> {
             libc::EPROTOTYPE => Some("EPROTOTYPE"),
             libc::ERANGE => Some("ERANGE"),
             libc::EROFS => Some("EROFS"),
+            #[cfg(unix)]
             libc::ESHUTDOWN => Some("ESHUTDOWN"),
+            #[cfg(unix)]
             libc::ESOCKTNOSUPPORT => Some("ESOCKTNOSUPPORT"),
             libc::ESPIPE => Some("ESPIPE"),
             libc::ESRCH => Some("ESRCH"),
             libc::ESTALE => Some("ESTALE"),
+            #[cfg(unix)]
             libc::ETIME => Some("ETIME"),
             libc::ETIMEDOUT => Some("ETIMEDOUT"),
             libc::ETXTBSY => Some("ETXTBSY"),
