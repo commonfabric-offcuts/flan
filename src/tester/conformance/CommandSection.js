@@ -47,6 +47,13 @@ export class CommandSection {
   #span;
 
   /**
+   * @type {ReadonlyArray<string>} What the command needs of its host, by name
+   * (see `HostNeeds`), from the `requires` line before it; none if it has no
+   * such line.
+   */
+  #needs;
+
+  /**
    * Constructs an instance.
    *
    * @param {number} line The line of the `$` line.
@@ -60,9 +67,11 @@ export class CommandSection {
    *   was taken from, or `null` if it was written out or not given.
    * @param {{ start: number, end: number }} span The expectation's place in
    *   the file, as 0-based line indices, end exclusive.
+   * @param {ReadonlyArray<string>} [needs] What it needs of its host, if it has
+   *   a `requires` line.
    */
   constructor(line, text, stdout, stderr, status,
-      stdoutReference, stderrReference, span) {
+      stdoutReference, stderrReference, span, needs = []) {
     this.#line            = line;
     this.#text            = text;
     this.#stdout          = stdout;
@@ -71,12 +80,21 @@ export class CommandSection {
     this.#stdoutReference = stdoutReference;
     this.#stderrReference = stderrReference;
     this.#span            = Object.freeze({ ...span });
+    this.#needs           = Object.freeze([...needs]);
     Object.freeze(this);
   }
 
   /** @returns {number} The line of the `$` line. */
   get line() {
     return this.#line;
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} What the command needs of its host, by
+   * name (see `HostNeeds`).
+   */
+  get needs() {
+    return this.#needs;
   }
 
   /**

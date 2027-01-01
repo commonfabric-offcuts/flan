@@ -185,8 +185,15 @@ exit-if-missing-deps
 exit-if-not-built
 
 # Runs the runner against one implementation, given a label, the path of its
-# `flan` (empty for none), and its `fvi` command.
+# `flan` (empty for none), and its `fvi` command. Before those may come the
+# runner's `--host-lacks` option, for what the implementation runs on.
 function run-against {
+    local hostArgs=()
+    if [[ $1 == --host-lacks=* ]]; then
+        hostArgs=("$1")
+        shift
+    fi
+
     local label="$1"
     local flan="$2"
     shift 2
@@ -197,7 +204,7 @@ function run-against {
     fi
 
     echo "=== ${label}"
-    node "${runner}" "${runnerArgs[@]}" "${flanArgs[@]}" \
+    node "${runner}" "${runnerArgs[@]}" "${flanArgs[@]}" "${hostArgs[@]}" \
         --flan-system="${srcDir}/flan-system" "${projectDir}/conformance" "$@"
 }
 
@@ -243,7 +250,8 @@ if (( doWasm )); then
     wasmtime compile -W "${wasmStack}" -o "${wasmFvi}.$$" \
         "${outDir}/flan-rust/fvi.wasm" \
     && mv "${wasmFvi}.$$" "${wasmFvi}" \
-    && run-against 'Rust (WASM)' '' \
+    && run-against --host-lacks=nonUtf8Args,readOnlyStdoutErrors \
+        'Rust (WASM)' '' \
         wasmtime run -W "${wasmStack},async-stack-size=18874368" \
         --allow-precompiled --dir=. -S inherit-env \
         --env FLAN_WASM_STACK=16777216 "${wasmFvi}" \

@@ -3,7 +3,8 @@
  *
  * Follows the format that `conformance/README.md` specifies: comment lines,
  * file sections, and commands, each command with its expected output, and
- * optionally its expected stderr and exit status. A command line is read as the
+ * optionally what it requires of its host, and its expected stderr and exit
+ * status. A command line is read as the
  * shell command it is, closely enough to find the commands it runs and, for
  * `fvi` and `flan`, their options and the program each is given, so that the
  * queries can inject Flan into the program and FVAL1 into the options whose
@@ -69,11 +70,22 @@ module.exports = grammar({
     file_name: _ => /[^\s:#$][^\s:]*/,
 
     command: $ => seq(
+      optional(field('requires', $.requirements)),
       field('line', $.command_line),
       field('stdout', $.output),
       optional(field('stderr', $.stderr_output)),
       optional(field('exit', $.exit_status)),
     ),
+
+    // With the space in its token, the word is longer than it is as the name of a
+    // file section, and so is taken for this.
+    requirements: $ => seq(
+      alias(token(/requires[ \t]+/), 'requires'),
+      repeat1(field('need', $.need)),
+      $._newline,
+    ),
+
+    need: _ => /[A-Za-z0-9]+/,
 
     command_line: $ => seq(
       '$',

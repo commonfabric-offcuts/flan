@@ -7,7 +7,8 @@
  *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
  *         [--only-file=<path>] [--flan-only] [--shell-only] \
  *         [--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] \
- *         [--update] <conformance-dir> [<command> [<arg>...]]
+ *         [--host-lacks=<need>[,<need>...]] [--update] <conformance-dir> \
+ *         [<command> [<arg>...]]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -39,6 +40,14 @@
  * as `flan-system/` (default: `src/flan-system`, beside the conformance
  * directory's parent's `src/`).
  *
+ * `--host-lacks` names the needs (see `HostNeeds`) which what the
+ * implementation runs on doesn't meet; by default, it meets them all. A command
+ * which has one of them, by a `requires` line, is skipped, which is to say that
+ * it is counted as skipped, and neither as a pass nor as a failure. It is run
+ * all the same, and if it passes, that is an error: either the host meets the
+ * need, or the command doesn't have it. With `--update`, it isn't run, and its
+ * expectation stays as it is.
+ *
  * With `--update`, instead of judging, the runner rewrites each case file's
  * expectations to what the commands produced, as `conformance/README.md`
  * ("Updating expectations") specifies, through `CaseUpdater`, and reports
@@ -60,6 +69,7 @@ import { CaseFile } from './CaseFile.js';
 import { CaseSelector } from './CaseSelector.js';
 import { CaseUpdater } from './CaseUpdater.js';
 import { CommandLine } from './CommandLine.js';
+import { HostNeeds } from './HostNeeds.js';
 import { QuotedOutput } from './QuotedOutput.js';
 import { RunProgress } from './RunProgress.js';
 import { ShellHarness } from './ShellHarness.js';
@@ -286,6 +296,8 @@ async function main() {
   let   update     = false;
   let   flan       = null;
   let   flanSystem = null;
+  /** @type {Array<string>} */
+  let   hostLacks  = [];
   const rest       = [];
 
   for (const arg of argv.slice(2)) {
@@ -309,6 +321,15 @@ async function main() {
       flan = arg.slice('--flan='.length);
     } else if (arg.startsWith('--flan-system=')) {
       flanSystem = arg.slice('--flan-system='.length);
+    } else if (arg.startsWith('--host-lacks=')) {
+      hostLacks = arg.slice('--host-lacks='.length).split(',');
+
+      const problem = HostNeeds.problemOf(hostLacks);
+
+      if (problem !== null) {
+        console.error(`\`--host-lacks\`: ${problem}`);
+        return 2;
+      }
     } else if (arg === '--update') {
       update = true;
     } else {
@@ -331,7 +352,7 @@ async function main() {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
       + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
-      + '[--update] <conformance-dir> '
+      + '[--host-lacks=<need>[,<need>...]] [--update] <conformance-dir> '
       + '[<command> [<arg>...]]');
     return 2;
   }
@@ -411,6 +432,8 @@ async function main() {
   let   kept        = 0;
   let   total       = 0;
   let   skippedFlan = 0;
+  /** @type {Map<string, number>} */
+  const skippedFor  = new Map();
 
   try {
     const harness  = await ShellHarness.make(runDir, command,
@@ -437,7 +460,18 @@ async function main() {
           continue;
         }
 
-        total++;
+        const unmet = cmd.needs.filter((need) => hostLacks.includes(need));
+
+        for (const need of unmet) {
+          skippedFor.set(need, (skippedFor.get(need) ?? 0) + 1);
+        }
+
+        if (unmet.length === 0) {
+          total++;
+        } else if (update) {
+          continue;
+        }
+
         left++;
         tasks.push(async () => {
           const result  = await harness.run(cmd.text, workDir, timeoutMs);
@@ -447,9 +481,15 @@ async function main() {
           // typically empty). A timed-out command keeps its expectation and is
           // reported by `CaseUpdater`, like any command that did not exit
           // normally.
-          const problem = update
+          let problem = update
             ? null
             : problemOf(cmd, result, quoted, timeoutMs / 1000);
+
+          if (unmet.length !== 0) {
+            problem = (problem === null)
+              ? `passes, and yet it requires what the host is said to lack: ${unmet.join(', ')}`
+              : null;
+          }
 
           left--;
           if (left === 0) {
@@ -472,6 +512,8 @@ async function main() {
     } else {
       for (const { file, cmd, problem, result } of results) {
         if (problem !== null) {
+          // One which was to be skipped, and passes, counts after all.
+          total += cmd.needs.some((need) => hostLacks.includes(need)) ? 1 : 0;
           failed++;
           report(file.path, cmd, problem, result, quoted);
         }
@@ -496,6 +538,10 @@ async function main() {
 
   if (skippedFlan !== 0) {
     console.log(`Skipped ${skippedFlan} \`flan\` command(s): no \`--flan\` given.`);
+  }
+
+  for (const [need, count] of [...skippedFor].sort()) {
+    console.log(`Skipped ${count} command(s) which require \`${need}\`: the host lacks it.`);
   }
 
   return (failed === 0) ? 0 : 1;

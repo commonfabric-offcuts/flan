@@ -2,7 +2,7 @@
 (comment) @comment
 
 ; Section headers: a file section's name and kind, the `stderr:` marker, and
-; the `exit` line. A terminator's reference names one of the case's files, a
+; the `requires` and `exit` lines. A terminator's reference names one of the case's files, a
 ; file section or a file in the case's directory, and is colored as a section's
 ; name is.
 (file_section name: (file_name) @title)
@@ -11,6 +11,8 @@
 
 "stderr" @keyword
 "exit" @keyword
+"requires" @keyword
+(requirements need: (need) @constant)
 (exit_status status: (number) @number)
 
 (terminator

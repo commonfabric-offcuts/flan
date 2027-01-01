@@ -236,6 +236,11 @@ describe('parse()', () => {
     ${'\u00e9.txt:\nx\n--\n$ fvi\n--\n'}           | ${'a/a-1.case.txt:1: The name of a file must be of ASCII letters, digits, `.`, `_`, and `-`, and begin with a letter or digit; got `\u00e9.txt`.'}
     ${'$ fvi\n--\n\nexit 1\n'}                     | ${'a/a-1.case.txt:4: Expected a file section, a command, a comment, or a blank line: exit 1'}
     ${'$ fvi\n--\nexit 1\nstderr:\nx\n--\n'}       | ${'a/a-1.case.txt:4: A file section may not be named `stderr`.'}
+    ${'requires\n$ fvi\n--\n'}                     | ${'a/a-1.case.txt:1: Expected the name of a need: `nonUtf8Args` and `readOnlyStdoutErrors` are the ones there are.'}
+    ${'requires nope\n$ fvi\n--\n'}                | ${'a/a-1.case.txt:1: Unknown need: `nope`. There are `nonUtf8Args` and `readOnlyStdoutErrors`.'}
+    ${'requires nonUtf8Args nonUtf8Args\n$ fvi\n--\n'} | ${'a/a-1.case.txt:1: Duplicate need: `nonUtf8Args`.'}
+    ${'requires nonUtf8Args\n\n$ fvi\n--\n'}        | ${'a/a-1.case.txt:1: A `requires` line must be directly before the `$` line of a command.'}
+    ${'$ fvi\n--\nrequires nonUtf8Args\n'}         | ${'a/a-1.case.txt:3: A `requires` line must be directly before the `$` line of a command.'}
     ${'b: values\n1\n--\n$ fvi\n--\n'}             | ${'a/a-1.case.txt:1: In the values of `b`: Not a blob or a string.'}
   `('throws for a malformed file: $message', ({ body, message }) => {
     const decode = (t) => {
@@ -245,6 +250,19 @@ describe('parse()', () => {
       return values(t);
     };
     expect(() => CaseFile.parse('a/a-1.case.txt', body, decode)).toThrow(message);
+  });
+
+  test('has what a command requires of its host, from the line before it', () => {
+    const { commands, files } = CaseFile.parse('a/a-1.case.txt', [
+      'requires:', 'x', '--', '', '$ one', '--', '',
+      'requires readOnlyStdoutErrors nonUtf8Args', '$ two', '--', 'exit 1', ''
+    ].join('\n'), values);
+
+    expect(files.map((f) => f.name)).toStrictEqual(['requires']);
+    expect(commands.map((c) => [c.text, c.line, [...c.needs]])).toStrictEqual([
+      ['one', 5, []],
+      ['two', 9, ['readOnlyStdoutErrors', 'nonUtf8Args']]
+    ]);
   });
 
   test('gathers continuation lines of a command', () => {

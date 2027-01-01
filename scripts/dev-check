@@ -26,7 +26,7 @@
 # everything (the Rust WASM builds included), runs the whole conformance suite
 # against the standalone binary and against the JS build, each as an update,
 # which must change nothing (so every case passes, and the updater has nothing
-# to update), and regenerates the cases made from the `labs` fixtures at the
+# to update), and by the WASM build of `fvi`, and regenerates the cases made from the `labs` fixtures at the
 # `labs` commit that `conformance/labs/provenance.json` records
 # (`dev-sync-labs-fixtures --recorded`), which must change nothing either. That
 # step reads the sibling `labs` checkout (`../labs` beside this project's
@@ -42,7 +42,7 @@
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea`, `browser`, `rust`, and
 # `editors` scopes; the full set adds the `wasm32-wasip2` target and
-# `wasm-tools`, for the Rust build).
+# `wasm-tools`, for the Rust build, and `wasmtime`, which runs it).
 # If anything is missing, lists it with the command that installs it, and
 # exits nonzero. Then stops at the first step that fails, with that step's
 # exit status. Each step is one of the other `dev-*` scripts.
@@ -144,7 +144,7 @@ function run-update-step {
 # and the linter's and typechecker's trees), the `browser` scope (the unit
 # tests in the browser), the `rust` scope (the Rust lint and tests), the
 # `editors` scope (the grammar checks, and the site's build), and for the full
-# set, what the Rust build adds.
+# set, what the Rust build adds, and what runs the WASM build of `fvi`.
 require-scope sea
 require-scope browser
 require-scope rust
@@ -152,6 +152,7 @@ require-scope editors
 if (( doFull )); then
     require-tool wasm-target
     require-tool wasm-tools
+    require-tool wasmtime
 fi
 exit-if-missing-deps
 
@@ -188,6 +189,7 @@ run-step dev-conformance --rust --flan-only --gc-stress
 run-step dev-lint --rust-examples
 
 if (( doFull )); then
+    run-step dev-conformance --wasm
     run-update-step dev-conformance --update --js
 
     # The fixture sync at the commit the last one recorded, as CI runs it, so

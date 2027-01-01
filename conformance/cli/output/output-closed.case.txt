@@ -68,6 +68,7 @@ $ fvi --no-read 'stderr.close(); (fn f(n) => f(n + 1) + 1)(0)'
 --
 exit 1
 
+requires readOnlyStdoutErrors
 $ fvi --no-read 'stderr.close(); 1' 1< /dev/null
 --
 exit 1

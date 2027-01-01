@@ -12,6 +12,7 @@
 #
 # At the end of the run.
 #
+requires readOnlyStdoutErrors
 $ fvi --read-value=1 it 1< /dev/null
 --
 stderr:
@@ -22,6 +23,7 @@ exit 1
 #
 # At a call of the program's.
 #
+requires readOnlyStdoutErrors
 $ fvi --no-read 'stdout.writeBytes(#0x[41])' 1< /dev/null
 --
 stderr:
@@ -32,6 +34,7 @@ exit 1
 #
 # Before a read of stdin.
 #
+requires readOnlyStdoutErrors
 $ printf '1 2' | fvi it 1< /dev/null
 --
 stderr:
@@ -42,6 +45,7 @@ exit 1
 #
 # Caught by the program, which goes on.
 #
+requires readOnlyStdoutErrors
 $ fvi --no-read \
     'try { stdout.writeBytes(#0x[41]) } catch { stderr.printStr("caught\n") }' \
     1< /dev/null
@@ -54,6 +58,7 @@ caught
 # Stderr opened only to read, at a usage error, whose message then cannot be
 # written.
 #
+requires readOnlyStdoutErrors
 $ fvi --no-such-option 2< /dev/null
 --
 exit 1
@@ -63,6 +68,7 @@ exit 1
 # which is the program's or one in the input: the failure is reported after that,
 # with no location, and the status is `1`.
 #
+requires readOnlyStdoutErrors
 $ fvi --no-read '1; [1][@x]' 1< /dev/null
 --
 stderr:
@@ -71,6 +77,7 @@ Cannot write to `stdout`: EBADF.
 --
 exit 1
 
+requires readOnlyStdoutErrors
 $ printf '1 "a"' | fvi 'it + 1' 1< /dev/null
 --
 stderr:
@@ -79,6 +86,7 @@ Cannot write to `stdout`: EBADF.
 --
 exit 1
 
+requires readOnlyStdoutErrors
 $ printf '1 ]' | fvi 1< /dev/null
 --
 stderr:
@@ -87,6 +95,7 @@ Cannot write to `stdout`: EBADF.
 --
 exit 1
 
+requires readOnlyStdoutErrors
 $ fvi --read-value=1 '1; 2 ** 600000' 1< /dev/null
 --
 stderr:
@@ -98,6 +107,7 @@ exit 1
 #
 # The same, where the error is one which `fvi` itself can't go on from.
 #
+requires readOnlyStdoutErrors
 $ fvi --read-value=1 "--read-value=$(printf '%0600d' 0 | tr 0 '[')" 1< /dev/null
 --
 stderr:

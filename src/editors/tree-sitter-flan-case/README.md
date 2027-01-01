@@ -8,11 +8,12 @@ case files of the conformance suite (`.case.txt`), in the format that
 ## Layout
 
 * `grammar.js`: grammar definition: comment lines, file sections, and commands,
-  each with its expected output and, optionally, its `stderr:` section and
-  `exit` line. A command line is read as shell: commands, options, words and
-  their quoted parts, redirects, pipes and lists, subshells and brace groups
-  (each with any redirects after it), substitutions, and `for` loops. For `fvi` and `flan`, it finds the program: the first argument
-  after the options (`fvi` without `--load-from=`, and `flan` with `--eval`).
+  each with its expected output and, optionally, its `requires` line, `stderr:`
+  section, and `exit` line. A command line is read as shell: commands, options,
+  words and their quoted parts, redirects, pipes and lists, subshells and brace
+  groups (each with any redirects after it), substitutions, and `for` loops. For
+  `fvi` and `flan`, it finds the program: the first argument after the options
+  (`fvi` without `--load-from=`, and `flan` with `--eval`).
 * `src/scanner.c`: external scanner for the lines of a block (every line up to
   its terminator), for the contents of quoted strings, and for the empty token
   that joins the parts of one shell word (`--tty='{ width: 50 }'`).

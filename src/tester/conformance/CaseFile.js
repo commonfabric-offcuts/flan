@@ -1,4 +1,5 @@
 import { CommandSection } from './CommandSection.js';
+import { HostNeeds } from './HostNeeds.js';
 import { LabsFixtures } from './LabsFixtures.js';
 import { NamedFile } from './NamedFile.js';
 
@@ -166,6 +167,12 @@ export class CaseFile {
 
   /** @type {RegExp} Matcher for the `stderr:` marker. */
   static #STDERR_REGEX = /^stderr:$/;
+
+  /**
+   * @type {RegExp} Matcher for a `requires` line, with whatever follows the
+   * word, so that one which is not well-formed is reported as that.
+   */
+  static #REQUIRES_REGEX = /^requires(?:\s(.*))?$/;
 
   /** @type {RegExp} Matcher for an `exit` line. */
   static #EXIT_REGEX = /^exit (0|[1-9][0-9]*)$/;
@@ -615,6 +622,12 @@ export class CaseFile {
           this.#parseFileSection(CaseFile.#FILE_HEADER_REGEX.exec(line) ?? []);
         } else if (CaseFile.#COMMAND_REGEX.exec(line)) {
           this.#parseCommand(CaseFile.#COMMAND_REGEX.exec(line) ?? []);
+        } else if (CaseFile.#REQUIRES_REGEX.exec(line)) {
+          const needs = this.#parseRequires(
+            CaseFile.#REQUIRES_REGEX.exec(line) ?? []);
+
+          this.#parseCommand(
+            CaseFile.#COMMAND_REGEX.exec(this.#lines[this.#at]) ?? [], needs);
         } else {
           throw this.#error(this.#at, `Expected a file section, a command, a comment, or a blank line: ${line}`);
         }
@@ -680,14 +693,39 @@ export class CaseFile {
     }
 
     /**
+     * Parses a `requires` line, which a command's `$` line has to follow.
+     *
+     * @param {Array<string>} match The line's match.
+     * @returns {Array<string>} The needs which it names.
+     */
+    #parseRequires(match) {
+      const names   = (match[1] ?? '').split(' ').filter((n) => n !== '');
+      const problem = HostNeeds.problemOf(names);
+
+      if (problem !== null) {
+        throw this.#error(this.#at, problem);
+      }
+
+      this.#at++;
+
+      if (!CaseFile.#COMMAND_REGEX.test(this.#lines[this.#at] ?? '')) {
+        throw this.#error(this.#at - 1, 'A `requires` line must be directly before the `$` line of a command.');
+      }
+
+      return names;
+    }
+
+    /**
      * Parses a command and its expectations, starting at the `$` line. A
      * line ending in a backslash continues on the next line, as in the
      * shell; the command's text keeps the continuations as written, since
      * the shell is what joins them.
      *
      * @param {Array<string>} match The `$` line's match.
+     * @param {ReadonlyArray<string>} [needs] What the command needs of its
+     *   host.
      */
-    #parseCommand(match) {
+    #parseCommand(match, needs = []) {
       const commandAt = this.#at;
       let   text      = match[1];
 
@@ -731,7 +769,8 @@ export class CaseFile {
 
       this.#commands.push(new CommandSection(
         commandAt + 1, text, stdout, stderr, status, stdoutBlock.reference,
-        stderrBlock?.reference ?? null, { start: spanStart, end: this.#at }));
+        stderrBlock?.reference ?? null, { start: spanStart, end: this.#at },
+        needs));
     }
 
     /**

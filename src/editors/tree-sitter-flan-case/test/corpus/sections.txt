@@ -114,6 +114,35 @@ exit 1
       (number))))
 
 ==================
+A command which requires something of its host
+==================
+
+requires:
+x
+--
+
+requires oneThing another2
+$ fvi
+--
+
+---
+
+(source_file
+  (file_section
+    (file_name)
+    (content)
+    (terminator))
+  (command
+    (requirements
+      (need)
+      (need))
+    (command_line
+      (fvi_command
+        (command_name)))
+    (output
+      (terminator))))
+
+==================
 Commands with empty expectations
 ==================
 
