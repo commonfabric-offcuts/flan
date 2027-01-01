@@ -111,14 +111,14 @@ class <i>name</i>? extends <i>superclass</i>? { ... }
 final class <i>name</i>? ... { ... }
 </pre>
 
-* Its name is optional. A class with none is named `(anonymous)`: that is
-  its `.name`, and its metaclass is `metaclass (anonymous)`.
+* Its name is optional. The `.name` of a class with none is `(anonymous)`, and
+  that of its metaclass is `metaclass (anonymous)`.
 * Each evaluation of it makes a new class, and evaluates its `extends`
   expression too. It is not part of a run, and it binds no name outside itself.
 * Its own code (its constructor, methods, helper functions, and static
-  members) binds its name, `(anonymous)` for an anonymous class, as a function
-  expression's body binds the function's name. So a class's code reaches the
-  class as `#ident("(anonymous)")`, for its static state too (see [class-side
+  members) binds its name, if it has one, as a function expression's body binds
+  the function's name. A class with no name binds none. Its objects' code still
+  reaches its static state by way of the word `class` (see [class-side
   references](#class-side-references)).
 * As a `fn` does, a bare class expression ends the expression it begins:
   `(class {}).name`, not `class {}.name`.

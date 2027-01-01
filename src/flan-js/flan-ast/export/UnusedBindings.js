@@ -73,10 +73,10 @@ export class UnusedBindings {
   #scopes = [];
 
   /**
-   * @type {Array<{ ownName: string, statics: Map<string, Binding> }>} The
+   * @type {Array<{ ownName: ?string, statics: Map<string, Binding> }>} The
    * classes whose code the walk is in, outermost first: each class's own
-   * name, and its static variables' and static helper functions' bindings,
-   * which a class-side reference (`StaticRef`) reads.
+   * name, if it has one, and its static variables' and static helper
+   * functions' bindings, which a class-side reference (`StaticRef`) reads.
    */
   #classes = [];
 
@@ -535,7 +535,7 @@ export class UnusedBindings {
   #walkFunctionCode(node, path, span, argsCount) {
     this.#scopes.push(new Map());
 
-    if (node.bindsOwnName) {
+    if (node.ownName !== null) {
       this.#declare(node.ownName, null, false, path, span);
     }
 
@@ -577,8 +577,10 @@ export class UnusedBindings {
   #walkClassCode(node, path, span) {
     this.#scopes.push(new Map());
 
-    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.ownName]) {
-      this.#declare(name, null, false, path, span);
+    for (const name of [Class.THIS_NAME, Class.CLASS_NAME, node.name]) {
+      if (name !== null) {
+        this.#declare(name, null, false, path, span);
+      }
     }
 
     /** @type {Map<string, Binding>} */
@@ -615,7 +617,7 @@ export class UnusedBindings {
       member(f, 'static helper function', 'staticFuncs', i, true);
     }
 
-    this.#classes.push({ ownName: node.ownName, statics });
+    this.#classes.push({ ownName: node.name, statics });
 
     for (const [i, v] of node.instanceVars.entries()) {
       if (v.guard !== null) {

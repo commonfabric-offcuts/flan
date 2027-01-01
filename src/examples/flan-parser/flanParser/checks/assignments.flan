@@ -7,7 +7,7 @@ import { guardsOf } from module:nodes
 import { RETURN_REFUSALS, shownName, stop } from module:problems
 import { partsOf, startOf, walk, withNames } from module:scopes
 import {
-  ANONYMOUS_NAME, CLASS_NAME, RETURN_BREAKER, THIS_NAME
+  CLASS_NAME, RETURN_BREAKER, THIS_NAME
 } from module:specialNames
 import { Steps } from module:steps
 import { Completion } from this:completion
@@ -733,7 +733,7 @@ export class AssignmentChecker {
       ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
     ]
 
-    return (((name == CLASS_NAME) || (name == (own[@name] ?? ANONYMOUS_NAME)))
+    return (((name == CLASS_NAME) || (own[@name]? && (name == own[@name])))
       && !scope[name]? && !withNames({ (THIS_NAME): true }, members)[name]?)
   }
 

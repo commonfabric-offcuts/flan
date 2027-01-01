@@ -655,20 +655,23 @@ x)` is a function, bound to no name outside its own body. So `flan --eval
 (see [`flan`](../tools/flan.md)), and `flan --eval '(fn f(x) => x)'`
 prints the function.
 
-A function with no name is named `(anonymous)`: that is its `.name` (see
-[functions](../../src/flan-system/skeletons/core/base/Function.flan)). Its body
-binds `(anonymous)` to the function, as a named function's body binds its name,
-so an anonymous function can call itself as `#ident("(anonymous)")`, as an
-anonymous [class expression](./classes.md#class-expressions)'s code reaches the
-class. Its `iota` has no name, so its written form shows its sequence number
-(`#Function(10)`).
+A function expression's body binds the function's name, if it has one. So one
+which calls itself needs a name:
 
 ```console
 $ flan
-> const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1)
-> fact(5)
-120
+> [3, 4, 5].map(fn fact(-, n) => (n <= 1) ? 1 : n * fact(0, n - 1))
+[
+  6,
+  24,
+  120
+]
 ```
+
+The `.name` of a function with no name is `(anonymous)` (see
+[functions](../../src/flan-system/skeletons/core/base/Function.flan)), which no
+variable has for that. Its `iota` has no name, so its written form shows its
+sequence number (`#Function(10)`).
 
 How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).

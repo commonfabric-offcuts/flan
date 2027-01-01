@@ -786,7 +786,7 @@ fn check_core_loop_breaks_impl(
                 for v in &cls.instance_vars {
                     stack.push(LoopBreakWork::Declare(v.name.clone()));
                 }
-                stack.push(LoopBreakWork::Declare(cls.own_name()));
+                stack.extend(cls.name.clone().map(LoopBreakWork::Declare));
                 stack.push(LoopBreakWork::Declare(FlanStringAtom::from(THIS_NAME)));
                 stack.push(LoopBreakWork::Declare(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(LoopBreakWork::PushScope);
@@ -803,7 +803,7 @@ fn check_core_loop_breaks_impl(
                     }
                 }
                 if binds_own_name {
-                    stack.push(LoopBreakWork::Declare(fn_def.own_name()));
+                    stack.extend(fn_def.name.clone().map(LoopBreakWork::Declare));
                 }
                 stack.push(LoopBreakWork::EnterFn);
                 if let Some(g) = fn_def.result_guard_ref() {
@@ -1194,7 +1194,9 @@ fn check_core_ignored_results_impl(
                     FlanStringAtom::from(CLASS_NAME),
                     None,
                 ));
-                stack.push(IgnoredWork::BindBreaker(cls.own_name(), None));
+                if let Some(ref n) = cls.name {
+                    stack.push(IgnoredWork::BindBreaker(n.clone(), None));
+                }
                 stack.push(IgnoredWork::PushScope);
                 stack.push(IgnoredWork::Expr(&cls.superclass, None, false, here));
             }
@@ -1927,7 +1929,7 @@ fn check_core_own_declaration_uses_impl(
                 for v in &cls.instance_vars {
                     stack.push(OwnUseWork::AddShadow(v.name.clone()));
                 }
-                stack.push(OwnUseWork::AddShadow(cls.own_name()));
+                stack.extend(cls.name.clone().map(OwnUseWork::AddShadow));
                 stack.push(OwnUseWork::AddShadow(FlanStringAtom::from(THIS_NAME)));
                 stack.push(OwnUseWork::PushScope);
                 stack.push(OwnUseWork::Expr(&cls.superclass, here));
@@ -1942,7 +1944,7 @@ fn check_core_own_declaration_uses_impl(
                     }
                 }
                 if binds_own_name {
-                    stack.push(OwnUseWork::AddShadow(fn_def.own_name()));
+                    stack.extend(fn_def.name.clone().map(OwnUseWork::AddShadow));
                 }
                 stack.push(OwnUseWork::PushScope);
                 if let Some(g) = fn_def.result_guard_ref() {
@@ -2098,7 +2100,7 @@ enum UnusedWork<'a> {
     /// Enters (`true`) or leaves the code of a static helper function or member
     /// class of the innermost class.
     OwnCode(&'a FlanStringAtom, bool),
-    PushClass(FlanStringAtom),
+    PushClass(Option<&'a FlanStringAtom>),
     PopClass,
     PushScope,
     PopScope,
@@ -2162,7 +2164,8 @@ fn core_unused_bindings_impl(
     let mut tracked: Vec<TrackedBinding> = Vec::new();
     let mut scopes: UndoScopeMap<Option<usize>> = UndoScopeMap::new();
     scopes.push_scope();
-    let mut class_stack: Vec<(FlanStringAtom, HashMap<FlanStringAtom, usize>)> = Vec::new();
+    let mut class_stack: Vec<(Option<&FlanStringAtom>, HashMap<FlanStringAtom, usize>)> =
+        Vec::new();
     let mut stack: Vec<UnusedWork<'_>> = Vec::new();
 
     if let Some(program) = program {
@@ -2413,11 +2416,10 @@ fn core_unused_bindings_impl(
                         pre_used: false,
                     });
                 }
-                for name in [
-                    cls.own_name(),
+                for name in cls.name.iter().cloned().chain([
                     FlanStringAtom::from(CLASS_NAME),
                     FlanStringAtom::from(THIS_NAME),
-                ] {
+                ]) {
                     stack.push(UnusedWork::Declare {
                         name,
                         what: None,
@@ -2427,7 +2429,7 @@ fn core_unused_bindings_impl(
                         pre_used: false,
                     });
                 }
-                stack.push(UnusedWork::PushClass(cls.own_name()));
+                stack.push(UnusedWork::PushClass(cls.name.as_ref()));
                 stack.push(UnusedWork::PushScope);
                 if let Some(name) = slot {
                     stack.push(UnusedWork::OwnCode(name, true));
@@ -2450,9 +2452,9 @@ fn core_unused_bindings_impl(
                         });
                     }
                 }
-                if binds_own_name {
+                if binds_own_name && let Some(ref name) = fn_def.name {
                     stack.push(UnusedWork::Declare {
-                        name: fn_def.own_name(),
+                        name: name.clone(),
                         what: None,
                         span: here.cloned(),
                         target: None,
@@ -2587,7 +2589,9 @@ fn core_unused_bindings_impl(
                     CoreExpr::StaticRef(sr) => {
                         if let CoreExpr::VarRef(tv) = sr.target.as_ref() {
                             for (cls_own, statics) in class_stack.iter().rev() {
-                                if tv.name.as_ascii() == Some(CLASS_NAME) || &tv.name == cls_own {
+                                if tv.name.as_ascii() == Some(CLASS_NAME)
+                                    || Some(&tv.name) == *cls_own
+                                {
                                     if let Some(&idx) = statics.get(&sr.name)
                                         && !tracked[idx].in_own_code
                                     {
@@ -2993,10 +2997,12 @@ fn bindings_in<'a>(
                     is_mutable: false,
                 });
                 stack.push(UnboundWork::PushScope);
-                stack.push(UnboundWork::Declare {
-                    name: cls.own_name(),
-                    is_mutable: false,
-                });
+                if let Some(ref name) = cls.name {
+                    stack.push(UnboundWork::Declare {
+                        name: name.clone(),
+                        is_mutable: false,
+                    });
+                }
                 stack.push(UnboundWork::PushScope);
                 stack.push(UnboundWork::Expr(&cls.superclass));
             }
@@ -3012,9 +3018,9 @@ fn bindings_in<'a>(
                         });
                     }
                 }
-                if binds_own_name {
+                if binds_own_name && let Some(ref name) = fn_def.name {
                     stack.push(UnboundWork::Declare {
-                        name: fn_def.own_name(),
+                        name: name.clone(),
                         is_mutable: false,
                     });
                 }
@@ -3521,19 +3527,19 @@ mod tests {
         .unwrap_err();
         assert!(err.to_string().contains("Unbound variable: `b`"));
 
-        // Anonymous function expression binds `(anonymous)` inside its own body,
-        // while a function that is directly `Program.body` binds no own name
-        // (matching JS `OwnlessFunctions`).
-        assert!(
-            check_eval("(fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1))(5)").is_ok()
-        );
-        let top_anon_err =
-            check_eval("fn (n) => (n <= 1) ? 1 : n * #ident(\"(anonymous)\")(n - 1)").unwrap_err();
-        assert!(
-            top_anon_err
-                .to_string()
-                .contains("Unbound variable: `#ident(\"(anonymous)\")`")
-        );
+        // A function or class expression binds its name, if it has one, inside its own code.
+        assert!(check_eval("(fn f(n) => (n <= 1) ? 1 : n * f(n - 1))(5)").is_ok());
+        assert!(check_eval("(class C { public m() => C })").is_ok());
+        for src in [
+            "(fn () => #ident(\"(anonymous)\"))()",
+            "(class { public m() => #ident(\"(anonymous)\") })",
+        ] {
+            let message = check_eval(src).unwrap_err().to_string();
+            assert!(
+                message.contains("Unbound variable: `#ident(\"(anonymous)\")`"),
+                "{src}: {message}"
+            );
+        }
 
         // Top-level `fn main` is used by definition, and `unused fn main` fails.
         assert!(check_eval("fn main() :: void {}").is_ok());
@@ -4376,7 +4382,7 @@ export class Box {
             ),
             (
                 "const #ident(\"(anonymous)\") = fn () => #ident(\"(anonymous)\")\n#ident(\"(anonymous)\")",
-                vec![],
+                vec!["1:40: Cannot use `#ident(\"(anonymous)\")` in its own declaration."],
             ),
             (
                 "const a = a\nfn g(x) { return; 1 }\n[b, a, b]",

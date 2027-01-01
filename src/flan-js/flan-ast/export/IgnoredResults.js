@@ -393,7 +393,11 @@ export class IgnoredResults {
 
         // In a class's code, its own name, `this`, the instance variables,
         // and the helper functions hide breakers of those names.
-        let inner = { name: node.ownName, entry: null, parent: scope };
+        let inner = scope;
+
+        if (node.name !== null) {
+          inner = { name: node.name, entry: null, parent: inner };
+        }
 
         inner = { name: 'this', entry: null, parent: inner };
 
@@ -727,8 +731,8 @@ export class IgnoredResults {
     // hide breakers of those names.
     let   inner    = scope;
 
-    if (node.bindsOwnName && (node.name !== null)) {
-      inner = { name: node.name, entry: null, parent: inner };
+    if (node.ownName !== null) {
+      inner = { name: node.ownName, entry: null, parent: inner };
     }
 
     for (const a of node.args) {

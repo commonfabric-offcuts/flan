@@ -2,8 +2,8 @@
 # Class expressions: `class <name>? <extends>? { ... }` where an operand is
 # wanted, parallel to `fn` expressions. A class expression is evaluated
 # where it stands, to the class; its name, if any, is bound in its own code
-# only, and an anonymous class is named `(anonymous)`, which its own code
-# binds too. A bare named class at the start of a statement is a class
+# only, and an anonymous class binds none, though its `.name` is
+# `(anonymous)`. A bare named class at the start of a statement is a class
 # statement, as for functions.
 #
 
@@ -20,11 +20,16 @@ $ flan mixin.flan
 --
 
 #
-# The name a class expression binds is bound in its code only; the
-# anonymous name, `(anonymous)`, is reached as `#ident("(anonymous)")`.
+# The name a class expression binds is bound in its code only. One with no name
+# binds none, and its code still reaches its static state by `class`.
 #
 
-$ flan names.flan
+$ flan --eval "$(cat names.flan)"
+[
+  true,
+  3,
+  true
+]
 --
 
 $ flan --eval 'unused const D = (class Inner {}); => Inner'
@@ -39,12 +44,52 @@ exit 1
 # inner class's code.
 #
 
-$ flan --eval 'const O = class { static public inner() => class { static public me() => #ident("(anonymous)") } }; const I = O.inner(); => [I.me() == I, I.me() == O]'
+$ flan --eval 'const O = (class C { static public inner() => (class C { static public me() => C }) }); const I = O.inner(); => [I.me() == I, I.me() == O]'
 [
   true,
   false
 ]
 --
+
+#
+# `(anonymous)` in an anonymous class's code is a variable like any other, for a
+# reference to its static state too.
+#
+
+$ flan --eval 'const C = class { static public me() => #ident("(anonymous)") }; => C.me()'
+--
+stderr:
+(program):1:41-61: Unbound variable: `#ident("(anonymous)")`.
+--
+exit 1
+
+$ flan --eval 'const #ident("(anonymous)") = 5; const C = class { static public me() => #ident("(anonymous)") }; => [C.me(), C.name]'
+[
+  5,
+  @"(anonymous)"
+]
+--
+
+$ flan --eval 'const C = class { static const K = 3; static public k() => K; public m() => #ident("(anonymous)").K }; => [C.k(), new C().m()]'
+--
+stderr:
+(program):1:77-97: Unbound variable: `#ident("(anonymous)")`.
+--
+exit 1
+
+$ flan --eval 'const C = (class #ident("(anonymous)") { static const K = 3; public m() => #ident("(anonymous)").K }); => [new C().m(), `$debug{C}`]'
+[
+  3,
+  "#Class(\"(anonymous)\")"
+]
+--
+
+$ flan --eval 'const C = class { public m() => class.k }; => new C().m()'
+--
+stderr:
+(program):1:33-39: Cannot get `.k` of an object which has no such getter.
+--
+exit 1
 
 #
 # Written forms: an anonymous class's (and its objects' and metaclass's)

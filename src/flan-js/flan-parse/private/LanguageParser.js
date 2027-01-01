@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricObject,
-  FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricBoolean, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanInternalError, FlanSyntaxError } from '@this/error';
 import {
@@ -4118,18 +4118,15 @@ export class LanguageParser extends LanguageValueParser {
     this.#returnUses.push({ used: false, resultKind });
 
     // The declared arguments (but for a placeholder, which binds nothing),
-    // and the function's own name (`(anonymous)` for an anonymous one), are
-    // in scope in the body (and none of them is a variable an assignment may
-    // change).
+    // and the function's own name, if it has one and binds it, are in scope in
+    // the body (and none of them is a variable an assignment may change).
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map(argDecls.flatMap((a) => ((a.name === null)
       ? []
       : [[a.name, LanguageParser.#ARG_DECLARATION]])));
 
-    const ownName = name ?? FabricObject.ANONYMOUS_NAME;
-
-    if (bindsName && !this.#declared.has(ownName)) {
-      this.#declared.set(ownName, LanguageParser.#FUNCTION_DECLARATION);
+    if (bindsName && (name !== null) && !this.#declared.has(name)) {
+      this.#declared.set(name, LanguageParser.#FUNCTION_DECLARATION);
     }
 
     this.#nesting++;
@@ -4412,13 +4409,14 @@ export class LanguageParser extends LanguageValueParser {
       staticSpan = this.#spanOf(staticFrom);
     };
 
-    // The class's own name (`(anonymous)` for one with none) is declared
-    // around its code, in a scope of its own, so that a member may still
-    // have its name. (A class statement's is declared in its list too, once
-    // the statement is known to be one; see `#statementOf`.)
+    // The class's own name, if it has one, is declared around its code, in a
+    // scope of its own, so that a member may still have its name. (A class
+    // statement's is declared in its list too, once the statement is known to
+    // be one; see `#statementOf`.)
     this.#outerScopes.push(this.#declared);
-    this.#declared = new Map([[name ?? FabricObject.ANONYMOUS_NAME,
-      LanguageParser.#CLASS_DECLARATION]]);
+    this.#declared = new Map((name === null)
+      ? []
+      : [[name, LanguageParser.#CLASS_DECLARATION]]);
 
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map();
@@ -5129,7 +5127,7 @@ export class LanguageParser extends LanguageValueParser {
         for (const ref of fnGuardRefsOf([expr.instanceConstructor,
           ...expr.instanceMethods, ...expr.instanceFuncs])) {
           if (argDecls.has(ref.name) && ivarNames.has(ref.name)
-              && (ref.name !== expr.ownName)) {
+              && (ref.name !== expr.name)) {
             fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(ref.name)}\` as `
               + `member class \`${VarRef.referenceTextOf(init.name)}\` is made: only the `
               + 'constructor assigns it.');
@@ -5146,7 +5144,7 @@ export class LanguageParser extends LanguageValueParser {
           ...staticGuardRefs]) {
           for (const ref of FreeVariables.occurrencesOf(part)) {
             if (argDecls.has(ref.name) && ivarNames.has(ref.name)
-                && !own.has(ref.name) && (ref.name !== expr.ownName)) {
+                && !own.has(ref.name) && (ref.name !== expr.name)) {
               fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(ref.name)}\``
                 + ` as member class \`${VarRef.referenceTextOf(init.name)}\` is made: only the `
                 + 'constructor assigns it.');

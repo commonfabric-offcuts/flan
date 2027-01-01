@@ -59,8 +59,8 @@ pub(crate) struct IotaPlan {
     /// Fixed `(class_iota, metaclass_iota, optional_object_iota)` for specific
     /// [`CoreClass`] AST nodes (by node pointer).
     pub(crate) class_iotas: HashMap<*const CoreClass, (i64, i64, Option<i64>)>,
-    /// [`CoreFunction`] AST nodes that do not bind their own name (`(anonymous)`)
-    /// inside their own body (`OwnlessFunctions` in JS).
+    /// [`CoreFunction`] AST nodes that do not bind their own name, if they have
+    /// one, inside their own body (`OwnlessFunctions` in JS).
     pub(crate) ownless_fns: HashSet<*const CoreFunction>,
     /// Optional desugaring outermost call (`main(...)` or `vatBody(...)`) whose
     /// activation frame ends stack traces (`CallSite.isOutermost`).
@@ -77,7 +77,6 @@ impl IotaPlan {
         let mut plan = Self::default();
         let init_ptr = vat_prog.init_fn() as *const CoreFunction;
         plan.func_iotas.insert(init_ptr, system_iotas::INTERNAL_ID);
-        plan.ownless_fns.insert(init_ptr);
         plan.outermost_call = vat_prog.outermost_call().map(|c| c as *const CoreCall);
 
         if let Some((body_fn, emit_fn, face_cls)) = vat_prog.top_level_parts() {
@@ -1299,7 +1298,7 @@ struct Boundary {
     /// When compiling a constructor's body with guarded `const` members, maps
     /// each such member name to `(hidden_local_guard_slot, guard_span)`.
     ctor_body_guard_slots: HashMap<FlanStringAtom, (u32, Span)>,
-    /// On `BoundaryKind::ClassOuter`, `(own_name, name_hidden)` for resolving
+    /// On `BoundaryKind::ClassOuter`, `(own_name, name_hidden)`, if the class has a name, for resolving
     /// `CoreExpr::StaticRef` context (`Static` / `Instance` / `Nested`).
     class_own_name: Option<(FlanStringAtom, bool)>,
     is_return_breaker_reachable: bool,
@@ -2734,7 +2733,7 @@ impl<'a> Compiler<'a> {
                                     let name = fn_def
                                         .name
                                         .clone()
-                                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+                                        .expect("a function statement has a name");
                                     if let Some(ref fn_name) = fn_def.name {
                                         self.note_module_func_iota(
                                             fn_name,
@@ -2773,7 +2772,10 @@ impl<'a> Compiler<'a> {
                                 }
                                 CoreBlockDef::Class(class_def) => {
                                     let class_code_id = self.reserve_class();
-                                    let name = class_def.own_name();
+                                    let name = class_def
+                                        .name
+                                        .clone()
+                                        .expect("a class statement has a name");
                                     if let Some(ref cls_name) = class_def.name {
                                         self.note_module_class_iota(
                                             cls_name,
@@ -2912,12 +2914,7 @@ impl<'a> Compiler<'a> {
                     let (boundary_kind, self_name) = match &kind {
                         CompileFnKind::Normal { is_standalone } => {
                             let sn = if *is_standalone && !is_ownless {
-                                Some(
-                                    fn_def
-                                        .name
-                                        .clone()
-                                        .unwrap_or_else(|| FlanStringAtom::from("(anonymous)")),
-                                )
+                                fn_def.name.clone()
                             } else {
                                 None
                             };
@@ -3190,24 +3187,23 @@ impl<'a> Compiler<'a> {
                     is_standalone,
                     super_id,
                 } => {
-                    let own_name = class_def.own_name();
-                    let name_hidden = class_def.instance_vars.iter().any(|v| v.name == own_name)
-                        || class_def
+                    let class_own_name = class_def.name.as_ref().map(|own_name| {
+                        let vars = class_def.instance_vars.iter().chain(&class_def.static_vars);
+                        let funcs = class_def
                             .instance_funcs
                             .iter()
-                            .any(|f| f.name.as_ref() == Some(&own_name))
-                        || class_def.static_vars.iter().any(|v| v.name == own_name)
-                        || class_def
-                            .static_funcs
-                            .iter()
-                            .any(|f| f.name.as_ref() == Some(&own_name));
+                            .chain(&class_def.static_funcs);
+                        let name_hidden = vars.map(|v| &v.name).any(|n| n == own_name)
+                            || funcs.filter_map(|f| f.name.as_ref()).any(|n| n == own_name);
+                        (own_name.clone(), name_hidden)
+                    });
                     let self_name = if is_standalone {
-                        Some(own_name.clone())
+                        class_def.name.clone()
                     } else {
                         None
                     };
                     let mut outer_b = Boundary::with_kind(BoundaryKind::ClassOuter, self_name);
-                    outer_b.class_own_name = Some((own_name, name_hidden));
+                    outer_b.class_own_name = class_own_name;
                     self.push_boundary(outer_b);
                     self.push_boundary(Boundary::with_kind(BoundaryKind::InstanceLevel, None));
 
@@ -3275,10 +3271,7 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("instance level boundary")
                             .alloc_slot();
-                        let fname = f
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+                        let fname = f.name.clone().expect("a helper function has a name");
                         self.insert_binding(
                             fname.clone(),
                             LocalBinding {
@@ -3296,10 +3289,7 @@ impl<'a> Compiler<'a> {
                     let ctor_id = self.reserve_func();
                     let mut methods = Vec::with_capacity(class_def.instance_methods.len());
                     for m in &class_def.instance_methods {
-                        let mname = m
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+                        let mname = m.name.clone().expect("a method has a name");
                         let mid = self.reserve_func();
                         methods.push((mname, mid));
                     }
@@ -3453,10 +3443,7 @@ impl<'a> Compiler<'a> {
                             .last_mut()
                             .expect("static level boundary")
                             .alloc_slot();
-                        let fname = f
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+                        let fname = f.name.clone().expect("a static helper function has a name");
                         self.insert_binding(
                             fname.clone(),
                             LocalBinding {
@@ -3473,10 +3460,7 @@ impl<'a> Compiler<'a> {
 
                     let mut static_methods = Vec::with_capacity(class_def.static_methods.len());
                     for m in &class_def.static_methods {
-                        let mname = m
-                            .name
-                            .clone()
-                            .unwrap_or_else(|| FlanStringAtom::from("(anonymous)"));
+                        let mname = m.name.clone().expect("a static method has a name");
                         let mid = self.reserve_func();
                         static_methods.push((mname, mid));
                     }

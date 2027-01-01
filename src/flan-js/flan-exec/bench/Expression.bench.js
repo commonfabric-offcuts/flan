@@ -347,10 +347,7 @@ const CLASS_EXPRESSIONS = Object.freeze([
 const FN_EXPRESSIONS = Object.freeze([
   { name: 'anonymous-fn', input: '(fn (x) => x)' },
   { name: 'named-fn', input: '(fn f(x) => x)' },
-  {
-    name:  'self-referring-fn',
-    input: '(fn (-) => #ident("(anonymous)"))'
-  },
+  { name: 'self-referring-fn', input: '(fn f(-) => f)' },
   { name: 'map-anonymous-fn', input: 'xs.map(fn (x, -) => x)' }
 ].map((i) => Object.freeze(i)));
 

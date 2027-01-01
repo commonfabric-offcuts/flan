@@ -6,11 +6,9 @@ marked `unused`, and not in its own declaration.
 import { ListBuilder } from module:lists
 import { shownName, stop } from module:problems
 import {
-  itemsOf, partsOf, sharedOf, startOf, walk, withNames
+  itemsOf, ownNameOf, partsOf, sharedOf, startOf, walk, withNames
 } from module:scopes
-import {
-  ANONYMOUS_NAME, CLASS_NAME, EMIT_NAME, THIS_NAME
-} from module:specialNames
+import { CLASS_NAME, EMIT_NAME, THIS_NAME } from module:specialNames
 
 ---
 What kind of thing the name of a static member class is of, as a message says it.
@@ -264,7 +262,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     // A helper function's name in its own code does not count as a use of it.
     const scope   = (((item[@isMember] ?? false) && !item[@isHelper]?)
       ? outer
-      : { ...outer, (payload[@name] ?? ANONYMOUS_NAME): true })
+      : { ...outer, ...ownNameOf(payload) })
     const bound   = (isTop
       ? { items: [], scope: withNames(scope, args) }
       : bindAll(
@@ -282,17 +280,19 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
   // the bindings of its static members, which may be used by way of the class,
   // and in the own code of one of them, its binding, as what it is `within`.
   fn partsOfClass(item :: Record) :: Array {
-    const payload = item[@node].payload
-    const shared  = sharedOf(item)
-    const scope   = item[@scope]
-    const ownName = payload[@name] ?? ANONYMOUS_NAME
+    const payload  = item[@node].payload
+    const shared   = sharedOf(item)
+    const scope    = item[@scope]
+    const ?ownName = payload[@name]
 
     fn varWord(node :: Pickle) :: String => (
       node.payload[@memberClass]? ? "member class" : "instance variable")
 
     const vars    = bindAll(
       payload[@instanceVars] ?? [],
-      { ...scope, (CLASS_NAME): true, (THIS_NAME): true, (ownName): true },
+      {
+        ...scope, (CLASS_NAME): true, (THIS_NAME): true, ...ownNameOf(payload)
+      },
       varWord,
       ?shared[@start])
     const funcs   = bindAll(
@@ -315,7 +315,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
       : item[@state])
     const code    = {
       ...shared,
-      state: { :?around, :ownName, :statics }
+      state: { :?around, :?ownName, :statics }
     }
 
     fn membersIn(nodes :: Array) :: Array => (
@@ -355,7 +355,8 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const target = node.payload[@target].payload[@name]
     let ?here    = classes
 
-    while (here? && (target != CLASS_NAME) && (target != here[@ownName])) {
+    while (here? && (target != CLASS_NAME)
+        && !(here[@ownName]? && (target == here[@ownName]))) {
       here = ?here[@around]
     }
 

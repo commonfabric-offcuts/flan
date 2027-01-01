@@ -703,7 +703,8 @@ export class Translator {
    * @param {?string} path The path its span inherits, or `null` for none.
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} bindSelf Whether this is a standalone function expression
-   *   that lazily binds its own name (`node.ownName`) if referenced.
+   *   that lazily binds its own name (`node.ownName`), if it has one and it is
+   *   referenced.
    * @param {?{ vars: ReadonlyArray<ClassVar>,
    *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
    *   path: ?string,
@@ -733,7 +734,7 @@ export class Translator {
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
       outerScope,
-      (bindSelf && node.bindsOwnName) ? node.ownName : null);
+      bindSelf ? node.ownName : null);
 
     const resolveFnGuard = (/** @type {VarRef} */ varRef,
         /** @type {{ span: ?FlanSpan }} */ holder) => {
@@ -1322,7 +1323,7 @@ export class Translator {
     // Outer capture boundary for the class; a class expression lazily binds
     // its own name here if referenced.
     const classScope = new LexicalScope(outerScope,
-      isExpression ? node.ownName : null);
+      isExpression ? node.name : null);
 
     // Instance level scope shares the array of captures of `classScope`.
     const instanceScope     = new LexicalScope(classScope, null, true);
