@@ -337,9 +337,7 @@ fn eval_read_to_end(
         RuntimeValue::InputStream(s) => AnyInputStream::Plain(s),
         RuntimeValue::RewindableInputStream(s) => AnyInputStream::Rewindable(s),
         RuntimeValue::Forwarder(_) => {
-            return Err(EvalError::Unsupported(
-                "Reading from a `Forwarder` stream is not supported yet.".to_string(),
-            ));
+            unreachable!("the evaluator reads from a `Forwarder` itself")
         }
         other => {
             return Err(EvalError::Runtime(method_arg_class(
