@@ -325,20 +325,21 @@ describe('VatMaker', () => {
   });
 
   test('makes an `Error` again with any number of errors inside it', () => {
-    const from    = VatSides.of(new IotaFactory());
-    const to      = VatSides.of(new IotaFactory());
-    const tag     = new FabricSymbol('my.Oops@1');
-    const depth   = 100_000;
-    const errorOf = (/** @type {*} */ payload, /** @type {*} */ cause) =>
+    const from  = VatSides.of(new IotaFactory());
+    const to    = VatSides.of(new IotaFactory());
+    const tag   = new FabricSymbol('my.Oops@1');
+    const depth = 100_000;
+
+    const errorAround = (/** @type {*} */ payload, /** @type {*} */ cause) =>
       new FabricError(from.iotaFactory.makeIota(),
         new FabricPickle(tag, payload), cause, []);
 
     for (const nextOf of [
-      (/** @type {*} */ e) => errorOf(new FabricInt(1n), e),
-      (/** @type {*} */ e) => errorOf(new FabricArray([e]), null),
-      (/** @type {*} */ e) => errorOf(new FabricArray([e]), e)
+      (/** @type {*} */ e) => errorAround(new FabricInt(1n), e),
+      (/** @type {*} */ e) => errorAround(new FabricArray([e]), null),
+      (/** @type {*} */ e) => errorAround(new FabricArray([e]), e)
     ]) {
-      const innermost = errorOf(new FabricInt(0n), null);
+      const innermost = errorAround(new FabricInt(0n), null);
       let   error     = innermost;
 
       for (let i = 0; i < depth; i++) {
@@ -372,19 +373,21 @@ describe('VatMaker', () => {
   });
 
   test('numbers an `Error` before what its problem holds, then its cause, and then its stack', () => {
-    const from    = VatSides.of(new IotaFactory());
-    const to      = VatSides.of(new IotaFactory());
-    const iotaOf  = () => from.iotaFactory.makeIota();
-    const errorOf = (/** @type {*} */ payload, /** @type {*} */ cause,
-      /** @type {Array<*>} */ stack) => new FabricError(iotaOf(),
-      new FabricPickle(new FabricSymbol('my.Oops@1'), payload), cause,
-      new FabricArray(stack));
+    const from   = VatSides.of(new IotaFactory());
+    const to     = VatSides.of(new IotaFactory());
+    const iotaOf = () => from.iotaFactory.makeIota();
+    const tag    = new FabricSymbol('my.Oops@1');
+
+    /** @type {(payload: *, cause: *, stack: Array<*>) => FabricError} */
+    const errorAround = (payload, cause, stack) =>
+      new FabricError(iotaOf(), new FabricPickle(tag, payload), cause,
+        new FabricArray(stack));
 
     const [inProblem, inCause, inStack] = [iotaOf(), iotaOf(), iotaOf()];
 
-    const shared = errorOf(new FabricInt(1n), null, []);
-    const cause  = errorOf(new FabricArray([inCause, shared]), null, []);
-    const error  = errorOf(
+    const shared = errorAround(new FabricInt(1n), null, []);
+    const cause  = errorAround(new FabricArray([inCause, shared]), null, []);
+    const error  = errorAround(
       new FabricArray([inProblem, shared]), cause, [inStack]);
 
     VatSides.cross(error, from, to);
