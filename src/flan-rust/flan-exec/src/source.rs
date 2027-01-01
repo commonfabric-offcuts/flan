@@ -2,7 +2,7 @@
 //! entries (`(entry #1)`, `(entry #2)`, ...) and stamping source paths onto spans.
 
 use std::collections::HashMap;
-use std::rc::{Rc, Weak};
+use std::sync::{Arc, Weak};
 
 use flan_util::{FlanStringAtom, Span};
 
@@ -19,20 +19,25 @@ pub(crate) struct SourceEntry {
 
 /// Session-scoped weak registry mapping source path names (such as
 /// `"(entry #1)"`, `"(entry #2)"`, ...) to their [`SourceEntry`] texts while
-/// any live [`CodeUnit`] or recent diagnostic still references them, so runtime
-/// errors raised inside functions defined by earlier entries format as
-/// `(entry #5):1:13-17` while
+/// any live [`CodeUnit`], `Error`, or recent diagnostic still references them, so
+/// errors raised inside functions defined by earlier entries, and errors made by
+/// those entries, format as `(entry #5):1:13-17` while
 /// constant-only or collected entries are reclaimed instead of retained
 /// indefinitely.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SourceStore {
     entries: HashMap<FlanStringAtom, Weak<SourceEntry>>,
+    /// How many `entries` there are to be before [`Self::record`] prunes them.
+    prune_at: usize,
     /// Strong pins keeping sources needed to format the most recent `eval`
     /// error alive until the next `eval` begins.
-    last_error_pins: Vec<Rc<SourceEntry>>,
+    last_error_pins: Vec<Arc<SourceEntry>>,
 }
 
 impl SourceStore {
+    /// The least that `prune_at` is once anything has been recorded.
+    const MIN_PRUNE_AT: usize = 64;
+
     /// Releases strong pins from the previous `eval`'s error diagnostic and
     /// immediately removes any entries whose weak references became dead.
     pub(crate) fn clear_error_pins(&mut self) {
@@ -55,19 +60,26 @@ impl SourceStore {
         path: Option<&FlanStringAtom>,
         text: Option<&str>,
         persist: bool,
-    ) -> Rc<SourceEntry> {
-        let entry = Rc::new(SourceEntry {
+    ) -> Arc<SourceEntry> {
+        let entry = Arc::new(SourceEntry {
             path: path.cloned(),
             text: text.map(str::to_string),
         });
         if persist && let Some(p) = path {
-            self.entries.insert(p.clone(), Rc::downgrade(&entry));
+            // A source can be dropped with no garbage collection, as when an `Error` which
+            // had it is, so those are pruned here. Waiting until there are twice as many as
+            // the last time keeps the cost of each call constant, on average.
+            if self.entries.len() >= self.prune_at {
+                self.prune();
+                self.prune_at = (self.entries.len() * 2).max(Self::MIN_PRUNE_AT);
+            }
+            self.entries.insert(p.clone(), Arc::downgrade(&entry));
         }
         entry
     }
 
     /// Looks up a previously recorded live source entry by path.
-    pub(crate) fn get(&self, path: &FlanStringAtom) -> Option<Rc<SourceEntry>> {
+    pub(crate) fn get(&self, path: &FlanStringAtom) -> Option<Arc<SourceEntry>> {
         self.entries.get(path).and_then(Weak::upgrade)
     }
 

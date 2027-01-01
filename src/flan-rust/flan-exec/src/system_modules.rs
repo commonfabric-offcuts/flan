@@ -12,6 +12,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::{CoreBlock, CoreCall, CoreExpr, CoreMessage, CoreProgram};
 use flan_data_model::{FabricRecord, FabricSymbol, Problem, Value};
@@ -57,7 +58,7 @@ struct ParsedSystemModule {
     program: CoreProgram,
     top_block_depth: usize,
     exports_set: HashSet<FlanStringAtom>,
-    source_entry: Rc<SourceEntry>,
+    source_entry: Arc<SourceEntry>,
 }
 
 /// Module text library (embedded system Flan modules plus optional test
@@ -179,7 +180,7 @@ impl ModuleLibrary {
 
         let exports_set: HashSet<FlanStringAtom> =
             lowered.program.exports.iter().cloned().collect();
-        let source_entry = Rc::new(SourceEntry {
+        let source_entry = Arc::new(SourceEntry {
             path: Some(path),
             text: Some(text.clone()),
         });
@@ -534,7 +535,7 @@ fn prepare_module_step(
     };
     let code = compile_core_program(
         &parsed.program,
-        Rc::clone(&parsed.source_entry),
+        Arc::clone(&parsed.source_entry),
         &compile_env,
     );
 

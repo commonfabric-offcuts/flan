@@ -4758,6 +4758,35 @@ fn spread_holes_message_identity_and_source_pruning() {
             "source map must drop dead weak entries once error pin is cleared"
         );
 
+        // An `Error` keeps the text of the entry which made it, which is dropped with the
+        // `Error`, though no garbage is collected.
+        s.eval(
+            "let e = new Error(#a@1 [0])",
+            Some("made0"),
+            ParseMode::Repl,
+        )
+        .unwrap();
+        for i in 1..=500 {
+            s.eval("1", Some(&format!("other{i}")), ParseMode::Repl)
+                .unwrap();
+        }
+        let err = s
+            .eval("throw e", Some("thrower"), ParseMode::Repl)
+            .unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some("throw e"), Some("thrower")),
+            "made0:1:9-27: #a@1[0]"
+        );
+        for i in 1..=500 {
+            let (path, text) = (format!("made{i}"), format!("e = new Error(#a@1 [{i}])"));
+            s.eval(&text, Some(&path), ParseMode::Repl).unwrap();
+        }
+        assert!(
+            s.source_map_len() <= 64,
+            "expected bounded source_map_len after 500 errors, got {}",
+            s.source_map_len()
+        );
+
         // Reassigning/replacing functions across thousands of REPL entries keeps live heap counts
         // and retained sources strictly bounded.
         let (mut s2, _) = new_session();

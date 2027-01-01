@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::{AstError, CoreProgram};
 use flan_ast::{NotInProject, PROJECT_FILE_MODULE_NAME, is_project_file, reference_text_of};
@@ -237,7 +238,7 @@ impl VatCode {
             path: program.path,
             text: None,
         };
-        compile_core_program(&program.vat_prog.program, Rc::new(source), &env)
+        compile_core_program(&program.vat_prog.program, Arc::new(source), &env)
     }
 
     /// Calls a method of the vat's `Loader`, whose count of arguments and whose keywords

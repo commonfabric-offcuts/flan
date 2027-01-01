@@ -3,7 +3,6 @@
 //! parse next after each, and says which are to be reported. See JS `SyntaxRecovery`.
 
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_data_model::Value;
@@ -151,7 +150,7 @@ impl SystemVat {
             module_exports: None,
             iota_plan: None,
         };
-        let entry = Rc::new(SourceEntry {
+        let entry = Arc::new(SourceEntry {
             path: None,
             text: None,
         });
