@@ -6818,6 +6818,94 @@ fn one(x) => x
     );
 }
 
+// Where a batch of a value written as it is made ends depends only on its text, so that
+// it is the same in the JS (see `TextBatcher` there, and its test).
+#[test]
+fn incremental_writes_are_in_batches_of_as_many_characters_as_fit() {
+    #[derive(Default)]
+    struct Log {
+        writes: Vec<String>,
+        is_bad: bool,
+    }
+
+    struct LogWriter(Arc<std::sync::Mutex<Log>>);
+
+    impl crate::StreamWriter for LogWriter {
+        fn write_text(&mut self, bytes: &[u8]) -> Result<(), crate::StreamWriteError> {
+            let mut log = self.0.lock().unwrap();
+            if log.is_bad {
+                return Err(crate::StreamWriteError::failed("EBADF"));
+            }
+            log.writes.push(String::from_utf8(bytes.to_vec()).unwrap());
+            Ok(())
+        }
+        fn flush(&mut self) -> Result<(), crate::StreamWriteError> {
+            Ok(())
+        }
+    }
+
+    const SIZE: usize = 65_536;
+
+    let log = Arc::new(std::sync::Mutex::new(Log::default()));
+    let mut sess = Session::with_grants(crate::HostGrants {
+        stdin_source: Box::new(crate::EmptyByteSource),
+        stdin_is_tty: false,
+        stdin_closed: false,
+        file_opener: Arc::new(crate::NoFileOpener),
+        stdout_writer: Box::new(LogWriter(Arc::clone(&log))),
+        stdout_is_tty: false,
+        stdout_cols: None,
+        stderr_writer: crate::IoStreamWriter::boxed(Box::new(Vec::<u8>::new())),
+        stderr_is_tty: false,
+        stderr_cols: None,
+        terminal: None,
+        args: Vec::new(),
+        argv: Vec::new(),
+        env: std::collections::BTreeMap::new(),
+    });
+
+    for text in [
+        "a",
+        "\u{e9}",
+        "\u{6f22}",
+        "\u{1f600}",
+        "a\u{e9}\u{6f22}\u{1f600}",
+    ] {
+        for options in [
+            "layout: @compact",
+            "layout: @indented",
+            "width: 70, palette: { string: { bold: true } }",
+        ] {
+            let prog = format!(
+                "let s = \"{text}\"; while (s.length < 50000) {{ s = `${{s}}${{s}}` }}; \
+                 dataFormats.fval1.write(stdout, [s, 1, [s], {{}}], incrementalWrites: true, {options})"
+            );
+            log.lock().unwrap().writes.clear();
+            sess.eval(&prog, Some("t"), ParseMode::Eval).unwrap();
+
+            let writes = std::mem::take(&mut log.lock().unwrap().writes);
+            assert!(writes.len() > 1, "{prog}");
+            for pair in writes.windows(2) {
+                let next = pair[1].chars().next().unwrap();
+                assert!(pair[0].len() <= SIZE, "{prog}");
+                assert!(pair[0].len() + next.len_utf8() > SIZE, "{prog}");
+            }
+            let last = writes.last().unwrap();
+            assert!(last.len() <= SIZE && last.ends_with('\n'), "{prog}");
+        }
+    }
+
+    // What comes after a failure is dropped.
+    let prog = "let s = \"a\"; while (s.length < 50000) { s = `${s}${s}` }; \
+                dataFormats.fval1.write(stdout, [s, s, s], incrementalWrites: true)";
+    log.lock().unwrap().is_bad = true;
+    sess.eval(prog, Some("t"), ParseMode::Eval).unwrap_err();
+    log.lock().unwrap().is_bad = false;
+    sess.eval("stdout.printStr(\"x\")", Some("t"), ParseMode::Eval)
+        .unwrap();
+    assert_eq!(log.lock().unwrap().writes, ["x"]);
+}
+
 #[test]
 fn debugger_terminal_and_print_str_style_behavior_and_error_order() {
     use std::sync::atomic::{AtomicUsize, Ordering};

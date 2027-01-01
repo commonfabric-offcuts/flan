@@ -7,13 +7,13 @@ import { TextSink } from '#x/TextSink';
  * An output sink that passes plain text through as it is written, to a
  * function, rather than collecting it: the unstyled path of an incremental
  * write, beside `TextSink`, which collects the whole text. Like `TextSink`, it
- * ignores each piece's kind. The text goes on in batches of about
- * {@link TextPassSink.BATCH_LENGTH} UTF-16 code units (or of the length given
- * to the constructor), not a call per piece: a batch goes on when the next
- * piece would make it longer than that, and the rest when {@link #flush} or
- * {@link #end} is called. A piece of that length or longer goes on by itself.
- * So no string longer than a batch or a piece is made, and the text written has
- * no limit on its length; and since a writer throws partway through a value it
+ * ignores each piece's kind. The text goes on in batches of
+ * {@link TextPassSink.BATCH_LENGTH} bytes of UTF-8 (or of the length given to
+ * the constructor), not a call per piece: a batch goes on once there is enough
+ * text for it, whatever pieces that came in (see `TextBatcher`), and the rest
+ * when {@link #flush} or {@link #end} is called. So no string longer than a
+ * batch or a piece is made, and the text written has no limit on its length;
+ * and since a writer throws partway through a value it
  * cannot write, the text before that point has been written, or is held for
  * {@link #flush}.
  *
@@ -29,8 +29,8 @@ export class TextPassSink {
    * @param {(text: string) => void} write Function that takes the text, a
    *   batch at a time.
    * @param {object} [options] Options: `batchLength`, the batch length in
-   *   UTF-16 code units, a positive integer; {@link TextPassSink.BATCH_LENGTH}
-   *   when absent.
+   *   bytes of UTF-8, an integer of at least 4;
+   *   {@link TextPassSink.BATCH_LENGTH} when absent.
    */
   constructor(write, options = {}) {
     this.#batcher = new TextBatcher(write, options);
@@ -90,7 +90,7 @@ export class TextPassSink {
   }
 
   /**
-   * Passes on whatever text is held, as a batch of its own.
+   * Passes on whatever text is held.
    */
   flush() {
     this.#batcher.flush();
@@ -112,8 +112,7 @@ export class TextPassSink {
   //
 
   /**
-   * @type {number} The batch length, in UTF-16 code units, when none is
-   * given.
+   * @type {number} The batch length, in bytes of UTF-8, when none is given.
    */
   static BATCH_LENGTH = TextBatcher.DEFAULT_LENGTH;
 

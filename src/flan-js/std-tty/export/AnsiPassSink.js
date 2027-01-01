@@ -18,8 +18,8 @@ import { AnsiRenderer } from '#x/AnsiRenderer';
  * for byte.
  *
  * The rendered text goes on in batches, as `TextPassSink` passes text on: of
- * about `TextPassSink.BATCH_LENGTH` UTF-16 code units, or the length
- * given to the constructor. {@link #flush} passes on what is held of the lines
+ * `TextPassSink.BATCH_LENGTH` bytes of UTF-8, or the length given to the
+ * constructor. {@link #flush} passes on what is held of the lines
  * finished so far, and {@link #end} ends the rendering (its last line, and the
  * bottom border if there is one) and passes on everything. A writer that
  * throws partway through a value leaves its finished lines, through
@@ -41,8 +41,8 @@ export class AnsiPassSink {
    * @param {(text: string) => void} write Function that takes the rendered
    *   text, a batch at a time.
    * @param {object} [options] Options: `batchLength`, the batch length in
-   *   UTF-16 code units, a positive integer; `TextPassSink.BATCH_LENGTH` when
-   *   absent.
+   *   bytes of UTF-8, an integer of at least 4; `TextPassSink.BATCH_LENGTH`
+   *   when absent.
    */
   constructor(renderer, write, options = {}) {
     if (!(renderer instanceof AnsiRenderer)) {
@@ -100,9 +100,13 @@ export class AnsiPassSink {
    * Ends the rendering: renders the line in progress and, if there is a
    * border, the bottom border, and passes on everything held. Nothing is
    * written after this.
+   *
+   * @param {string} [after] Text to pass on after the rendering, in the last
+   *   batch if it fits; `''` by default.
    */
-  end() {
+  end(after = '') {
     this.#rendering.end();
+    this.#batcher.write(after);
     this.#batcher.flush();
   }
 

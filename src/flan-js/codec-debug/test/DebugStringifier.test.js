@@ -381,7 +381,7 @@ describe('DebugStringifier limits', () => {
     test('pass on another\'s error, or a sink\'s', () => {
       const sink = new TextPassSink(() => {
         throw new FlanRuntimeError('Florp.');
-      }, { batchLength: 1 });
+      }, { batchLength: 4 });
 
       expect(() => DebugStringifier.write(value, 'compact', sink))
         .toThrow('Florp.');

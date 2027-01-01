@@ -3,6 +3,7 @@ import { SpanKind, SpanSink } from '@this/output';
 import {
   AnsiPassSink, AnsiRenderer, Color, Palette, Style
 } from '@this/std-tty';
+import { Utf8 } from '@this/util';
 
 /** @type {Palette} A palette with a few styles, and no border or margin. */
 const PLAIN = new Palette([
@@ -102,14 +103,14 @@ describe('AnsiPassSink', () => {
     const renderer = new AnsiRenderer(palette, { width });
 
     expect(passedSample(renderer).join('')).toBe(renderedSample(renderer));
-    expect(passedSample(renderer, { batchLength: 1 }).join(''))
+    expect(passedSample(renderer, { batchLength: 4 }).join(''))
       .toBe(renderedSample(renderer));
   });
 
   test('passes on each finished line by a flush, and the last when the rendering ends', () => {
     const writes = [];
     const out    = new AnsiPassSink(new AnsiRenderer(PLAIN),
-      (text) => writes.push(text), { batchLength: 1 });
+      (text) => writes.push(text), { batchLength: 4 });
 
     out.emit(SpanKind.DELIMITER, '[');
     out.flush();
@@ -138,10 +139,11 @@ describe('AnsiPassSink', () => {
     const writes = [];
     const border = new Palette([['border', new Style({})]]);
     const out    = new AnsiPassSink(new AnsiRenderer(border, { width: 50 }),
-      (text) => writes.push(text), { batchLength: 1 });
+      (text) => writes.push(text), { batchLength: 4 });
     const across = ' '.repeat(50);
 
     out.emit(SpanKind.INT, '1');
+    out.flush();
     expect(writes.join('')).toBe(`${across}\n`);
 
     out.end();
@@ -158,19 +160,31 @@ describe('AnsiPassSink', () => {
     expect(writes).toStrictEqual([]);
   });
 
-  test('passes on batches of the rendered text, piece by piece when the batch length is short', () => {
-    // A line is passed on a part at a time, not joined, so that a long line
-    // costs no copy of its text: with a batch length too short to hold any
-    // two pieces, each piece is a batch of its own, and no batch spans a line
-    // end (but the first, which may be the top border with its line end).
+  test('passes on batches of the rendered text, of the batch length', () => {
     const renderer = new AnsiRenderer(MIXED, { width: 50 });
     const batched  = passedSample(renderer);
-    const short    = passedSample(renderer, { batchLength: 1 });
+    const short    = passedSample(renderer, { batchLength: 16 });
 
     expect(batched.length).toBe(1);
     expect(short.length).toBeGreaterThan(5);
     expect(short.join('')).toBe(batched[0]);
-    expect(short.slice(1).every((w) => (w === '\n') || !w.includes('\n')))
-      .toBe(true);
+
+    for (const batch of short.slice(0, -1)) {
+      const { length } = Utf8.encode(batch);
+
+      // A character of up to four bytes may not have fitted.
+      expect(length).toBeLessThanOrEqual(16);
+      expect(length).toBeGreaterThan(12);
+    }
+  });
+
+  test('passes on what is to come after the rendering with the end of it', () => {
+    const writes = [];
+    const out    = new AnsiPassSink(new AnsiRenderer(PLAIN),
+      (text) => writes.push(text));
+
+    out.emit(SpanKind.INT, '1');
+    out.end('\n');
+    expect(writes).toStrictEqual(['\x1b[34m1\x1b[0m\n']);
   });
 });

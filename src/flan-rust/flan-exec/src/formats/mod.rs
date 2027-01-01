@@ -1433,11 +1433,18 @@ fn render_formatted_string(
     Ok(bounded.text)
 }
 
-/// Batching threshold for incremental text writes (matching `TextPassSink`).
-const INCREMENTAL_BATCH_BYTES: usize = 8192;
+/// The size of a batch of text which is written as it is made. It is the same in the
+/// JS (`TextBatcher`).
+const INCREMENTAL_BATCH_BYTES: usize = 65_536;
 
+/// Text which is written as it is made, in batches. A batch is as many characters as fit
+/// in [`INCREMENTAL_BATCH_BYTES`], and only the last may have fewer. So where one ends
+/// depends only on the whole text, and not on the pieces it came in, which are an
+/// implementation's own. That matters since a program can find out which of its writes
+/// failed, which should be the same in every implementation.
 struct IncrementalTextSink<'a> {
     stream: &'a OutputStreamHandle,
+    /// The text which is not yet written, less than a batch of it between calls.
     buf: String,
     write_err: Option<EvalError>,
     stopped: Rc<Cell<bool>>,
@@ -1478,7 +1485,32 @@ impl<'a> IncrementalTextSink<'a> {
         }
         self.buf.push_str(text);
         if self.buf.len() >= INCREMENTAL_BATCH_BYTES {
-            self.flush();
+            self.write_full_batches();
+        }
+    }
+
+    /// Writes every whole batch there is in the text which is held.
+    fn write_full_batches(&mut self) {
+        let mut written = 0;
+        while self.buf.len() - written >= INCREMENTAL_BATCH_BYTES {
+            let end = self
+                .buf
+                .floor_char_boundary(written + INCREMENTAL_BATCH_BYTES);
+            self.print(written..end);
+            if self.write_err.is_some() {
+                return;
+            }
+            written = end;
+        }
+        self.buf.drain(..written);
+    }
+
+    /// Writes a part of the text which is held. If that fails, all of it is dropped.
+    fn print(&mut self, part: std::ops::Range<usize>) {
+        if let Err(e) = self.stream.print_str(&self.buf.as_bytes()[part]) {
+            self.write_err = Some(e);
+            self.stopped.set(true);
+            self.buf.clear();
         }
     }
 
@@ -1486,10 +1518,7 @@ impl<'a> IncrementalTextSink<'a> {
         if self.write_err.is_some() || self.check_interrupt() || self.buf.is_empty() {
             return;
         }
-        if let Err(e) = self.stream.print_str(self.buf.as_bytes()) {
-            self.write_err = Some(e);
-            self.stopped.set(true);
-        }
+        self.print(0..self.buf.len());
         self.buf.clear();
     }
 }

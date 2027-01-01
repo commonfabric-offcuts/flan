@@ -180,8 +180,8 @@ export class ValuePrinter {
       throw e;
     }
 
-    sink.end();
-    write('\n');
+    // The newline goes with the last of the text here, too.
+    sink.end('\n');
   }
 
   static {
