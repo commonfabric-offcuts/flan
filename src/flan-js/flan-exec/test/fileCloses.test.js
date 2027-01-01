@@ -201,7 +201,7 @@ describe('a file which can\'t be closed', () => {
   });
 
   test('doesn\'t matter to another vat whose call the vat ends in', () => {
-    const { result, closes } = run(`
+    const { result, closes, left } = run(`
       const a = vats.make(flanCode.parse("""
         fileSystem.openWrite("bad")
         => fn () { intrinsics.exit.break(3) }
@@ -217,6 +217,7 @@ describe('a file which can\'t be closed', () => {
     expect(result).toBe('[@core.problem.VatEnded@1,'
       + '#core.problem.Exited@1{status:3},false,@core.problem.VatEnded@1]');
     expect(closes).toStrictEqual(['bad']);
+    expect(left).toStrictEqual(['Cannot close `bad`: EIO.']);
   });
 
   test.each([
