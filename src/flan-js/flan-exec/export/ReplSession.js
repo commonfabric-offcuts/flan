@@ -300,7 +300,7 @@ export class ReplSession {
           resolved = new Map(importBindings);
         }
 
-        for (const { name } of imp.bindings) {
+        for (const { id: name } of imp.bindings) {
           const value = /** @type {BaseFabricValue} */ (resolved.get(name));
 
           this.#env = this.#env.with(name, value);

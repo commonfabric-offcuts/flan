@@ -165,7 +165,7 @@ $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
             start: 16
           },
           target: #core.flan.ast.VarRef@1 {
-            name: @dataFormats.json,
+            id: @dataFormats.json,
             span: {
               length: 16,
               start: 16
@@ -180,7 +180,7 @@ $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @stdout,
+      id: @stdout,
       span: {
         length: 6,
         start: 0
@@ -191,8 +191,8 @@ $ flan --debug-ast --eval 'stdout.printStr(dataFormats.json.name)'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @json,
-          name: @dataFormats.json
+          id: @dataFormats.json,
+          key: @json
         }
       ],
       namespace: @dataFormats,

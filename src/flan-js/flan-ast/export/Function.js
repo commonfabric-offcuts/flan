@@ -27,8 +27,8 @@ import { Arg } from '#x/Arg';
  * value is a new function, which closes over the environment the expression
  * is evaluated in. A call of it binds each declared argument to the value
  * passed for it, in a scope inside that environment, and produces what the
- * function's expression produces there, value or `void`. A named one also
- * binds its own name to itself, in that scope, so that it can call itself.
+ * function's expression produces there, value or `void`. One with an id also
+ * binds it to itself, in that scope, so that it can call itself.
  * The syntax is `fn <name>?(<args>) (:: (<guard>|?<guard>|void))? <block>`, or
  * with `=> <expression>` in place of the block (for a function without
  * `:: void`). A call's expression must produce a value, unless the function may
@@ -49,9 +49,10 @@ import { Arg } from '#x/Arg';
  * helper function) may be marked `unused`, as may each argument declaration
  * (see `UnusedBindings`).
  *
- * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
- * resultGuard?, expr, doc?, resultDoc?, resultOpt?, unused? }`, `resultOpt`
- * and `unused` (`true`) only if so, whose `name` is a `symbol`, whose `args`
+ * As a value, it is the pickle `core.flan.ast.Function@1 { id?, name?,
+ * args, resultGuard?, expr, doc?, resultDoc?, resultOpt?, unused? }`,
+ * `resultOpt` and `unused` (`true`) only if so, whose `id` and `name` (a
+ * method's, which has no `id`) are `symbol`s, whose `args`
  * is an array of `Arg`s, whose `resultGuard` is a `VarRef`, an
  * `OptionalGuard`, or a `VoidGuard`, and whose `doc` and `resultDoc` are
  * `string`s (see the manual's page on Flan AST types); the getters give the
@@ -61,7 +62,10 @@ export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {?string} The function's name, or `null` for none. */
+  /** @type {?string} The function's id, or `null` for none. */
+  #id;
+
+  /** @type {?string} The name, for a class's method, or `null` for none. */
   #name;
 
   /** @type {boolean} Whether the function is marked unused. */
@@ -92,11 +96,11 @@ export class Function extends FabricPickle {
    * Constructs an instance. Use {@link Function.of} rather than calling this
    * directly.
    *
-   * @param {?string} name The function's name, or `null` for none.
+   * @param {?string} id The function's id, or `null` for none.
    * @param {ReadonlyArray<Arg>} args The argument declarations, in order:
    *   the `required` ones, then the `opt` ones, then at most one
    *   `rest`, then the `keyword` and `optKeyword` ones in any order, then
-   *   at most one `keywordRest`; no two with the same name, and no two
+   *   at most one `keywordRest`; no two with the same id, and no two
    *   keyword ones with the same key.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
@@ -107,17 +111,22 @@ export class Function extends FabricPickle {
    *   determines whether it does), may; `false` (the default) for one whose
    *   calls must produce a value.
    * @param {boolean} [unused] Whether the function is marked unused (default
-   *   `false`); only a named one may be.
+   *   `false`); only one with an id may be.
    * @param {?ResultGuard} [resultGuard] The result guard, or `null` (the
    *   default) for none.
    * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
    *   or `null` (the default) for none.
+   * @param {?string} [name] The name, for a class's method, which has no id, or
+   *   `null` (the default) for none.
    */
-  constructor(name, args, expr, span = null, doc = null,
+  constructor(id, args, expr, span = null, doc = null,
       resultOpt = false, unused = false, resultGuard = null,
-      resultDoc = null) {
-    if ((name !== null) && (typeof name !== 'string')) {
-      throw FlanArgError.mustBe('name', 'string or null');
+      resultDoc = null, name = null) {
+    if ((id !== null) && (typeof id !== 'string')) {
+      throw FlanArgError.mustBe('id', 'string or null');
+    } else if ((name !== null)
+        && ((typeof name !== 'string') || (id !== null))) {
+      throw FlanArgError.mustBe('name', 'string or null, `null` with an id');
     } else if (!AstPayload.isExpression(expr)) {
       throw FlanArgError.mustBe('expr', Function.#EXPRESSION);
     } else if ((doc !== null) && (typeof doc !== 'string')) {
@@ -126,8 +135,8 @@ export class Function extends FabricPickle {
       throw FlanArgError.mustBe('resultDoc', 'string|null');
     } else if (typeof resultOpt !== 'boolean') {
       throw FlanArgError.mustBe('resultOpt', 'boolean');
-    } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
-      throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
+    } else if ((typeof unused !== 'boolean') || (unused && (id === null))) {
+      throw FlanArgError.mustBe('unused', 'boolean, `false` without an id');
     } else if ((resultGuard !== null)
         && (!(resultGuard instanceof FabricPickle)
           || !Function.RESULT_GUARD_KINDS.includes(
@@ -146,6 +155,10 @@ export class Function extends FabricPickle {
 
     /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
     const fields = [];
+
+    if (id !== null) {
+      fields.push(['id', AstPayload.symbol(id)]);
+    }
 
     if (name !== null) {
       fields.push(['name', AstPayload.symbol(name)]);
@@ -177,6 +190,7 @@ export class Function extends FabricPickle {
 
     super(Function.TAG, AstPayload.payload(fields, theSpan));
 
+    this.#id          = id;
     this.#name        = name;
     this.#args        = theArgs;
     this.#resultGuard = resultGuard;
@@ -257,20 +271,39 @@ export class Function extends FabricPickle {
     return this.#unused;
   }
 
-  /** @returns {?string} The function's name, or `null` for none. */
+  /**
+   * @returns {?string} The function's id, or `null` for none: what a function
+   * expression or statement, or a class's helper function, is bound to.
+   */
+  get id() {
+    return this.#id;
+  }
+
+  /**
+   * @returns {?string} The name, for a class's method, or `null` for any other
+   * function. Nothing binds it.
+   */
   get name() {
     return this.#name;
   }
 
   /**
-   * @returns {?string} The name which the function binds to itself in its
-   * expression, as a function expression or statement with a name does; or
-   * `null` if it binds none. One with no name binds none, and neither does a
-   * class's member (its constructor, a method, or a helper function) or a
-   * top-level program's function.
+   * @returns {?string} The id which the function binds to itself in its
+   * expression, as a function expression or statement with an id does; or
+   * `null` if it binds none, as a class's helper function and a top-level
+   * program's function do not.
    */
-  get ownName() {
-    return OwnlessFunctions.has(this) ? null : this.#name;
+  get ownId() {
+    return OwnlessFunctions.has(this) ? null : this.#id;
+  }
+
+  /**
+   * @returns {?string} What the function is called where something says which
+   * it is, as a stack does: its id, or for a method, its name; or `null` if it
+   * has neither.
+   */
+  get shownName() {
+    return this.#id ?? this.#name;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -326,7 +359,7 @@ export class Function extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {?string} name The function's name, or `null` for none.
+   * @param {?string} id The function's id, or `null` for none.
    * @param {ReadonlyArray<Arg>} args The argument declarations, in order.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
@@ -335,17 +368,40 @@ export class Function extends FabricPickle {
    * @param {boolean} [resultOpt] Whether a call may produce `void` (default
    *   `false`).
    * @param {boolean} [unused] Whether the function is marked unused (default
-   *   `false`); only a named one may be.
+   *   `false`); only one with an id may be.
    * @param {?ResultGuard} [resultGuard] The result guard, or `null` (the
    *   default) for none.
    * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
    *   or `null` (the default) for none.
    * @returns {FlanFunction} The instance.
    */
-  static of(name, args, expr, span = null, doc = null, resultOpt = false,
+  static of(id, args, expr, span = null, doc = null, resultOpt = false,
       unused = false, resultGuard = null, resultDoc = null) {
-    return new Function(name, args, expr, span, doc, resultOpt, unused,
+    return new Function(id, args, expr, span, doc, resultOpt, unused,
       resultGuard, resultDoc);
+  }
+
+  /**
+   * Makes a pickle of a class's method.
+   *
+   * @param {string} name The method's name.
+   * @param {ReadonlyArray<Arg>} args The argument declarations, in order.
+   * @param {FlanExpression} expr The expression a call evaluates.
+   * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
+   * @param {?string} [doc] The doc comment's text, or `null` (the default)
+   *   for none.
+   * @param {boolean} [resultOpt] Whether a call may produce `void` (default
+   *   `false`).
+   * @param {?ResultGuard} [resultGuard] The result guard, or `null` (the
+   *   default) for none.
+   * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
+   *   or `null` (the default) for none.
+   * @returns {FlanFunction} The instance.
+   */
+  static methodOf(name, args, expr, span = null, doc = null,
+      resultOpt = false, resultGuard = null, resultDoc = null) {
+    return new Function(null, args, expr, span, doc, resultOpt, false,
+      resultGuard, resultDoc, name);
   }
 
   /**
@@ -357,13 +413,13 @@ export class Function extends FabricPickle {
    */
   static #checkArgs(args) {
     const what = 'array of `Arg`, in order of kind (keyword kinds mixed), '
-      + 'at most one `rest` and one `keywordRest`, no name or key twice';
+      + 'at most one `rest` and one `keywordRest`, no id or key twice';
 
     if (!Array.isArray(args)) {
       throw FlanArgError.mustBe('args', what);
     }
 
-    const names = new Set();
+    const ids   = new Set();
     const keys  = new Set();
     let   order = 0;
 
@@ -372,17 +428,17 @@ export class Function extends FabricPickle {
         throw FlanArgError.mustBe('args', what);
       }
 
-      const { name, argKind: kind, key } = arg;
+      const { id, argKind: kind, key } = arg;
       const kindOrder = /** @type {number} */ (Function.#KIND_RANKS.get(kind));
 
-      if (((name !== null) && names.has(name)) || (kindOrder < order)
+      if (((id !== null) && ids.has(id)) || (kindOrder < order)
           || ((kind === 'rest') && (order === 2))
           || ((kind === 'keywordRest') && (order === 4))
           || ((key !== null) && keys.has(key))) {
         throw FlanArgError.mustBe('args', what);
       }
 
-      names.add(name);
+      ids.add(id);
       order = kindOrder;
 
       if (key !== null) {

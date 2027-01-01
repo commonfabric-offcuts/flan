@@ -2,13 +2,13 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @C,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        id: @C,
+        superclass: #core.flan.ast.VarRef@1 { id: @Object },
         instanceVars: [
           #core.flan.ast.ClassVar@1 {
-            name: @x,
+            id: @x,
             mutable: true,
-            guard: #core.flan.ast.VarRef@1 { name: @Int }
+            guard: #core.flan.ast.VarRef@1 { id: @Int }
           }
         ],
         instanceConstructor: #core.flan.ast.Function@1 {
@@ -16,7 +16,7 @@ fval1: #core.flan.ast.Program@1 {
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.VarSet@1 {
-                name: @x,
+                id: @x,
                 expr: #core.flan.ast.Literal@1 { value: 1 }
               },
               #core.flan.ast.SuperConstruct@1 {
@@ -29,15 +29,15 @@ fval1: #core.flan.ast.Program@1 {
         instanceMethods: [
           #core.flan.ast.Function@1 {
             name: @set,
-            args: [#core.flan.ast.Arg@1 { name: @v, kind: @required }],
+            args: [#core.flan.ast.Arg@1 { id: @v, kind: @required }],
             expr: #core.flan.ast.Block@1 {
               statements: [
                 #core.flan.ast.VarSet@1 {
-                  name: @x,
-                  expr: #core.flan.ast.VarRef@1 { name: @v }
+                  id: @x,
+                  expr: #core.flan.ast.VarRef@1 { id: @v }
                 }
               ],
-              result: #core.flan.ast.VarRef@1 { name: @x }
+              result: #core.flan.ast.VarRef@1 { id: @x }
             }
           }
         ],
@@ -51,7 +51,7 @@ fval1: #core.flan.ast.Program@1 {
     statements: [],
     result: #core.flan.ast.Call@1 {
       target: #core.flan.ast.Call@1 {
-        target: #core.flan.ast.VarRef@1 { name: @C },
+        target: #core.flan.ast.VarRef@1 { id: @C },
         message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
       },
       message: #core.flan.ast.Message@1 {

@@ -227,7 +227,7 @@ $ flan --debug-ast --eval 'const x :: Int = 1; => x'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.VarRef@1 {
-      name: @x,
+      id: @x,
       span: {
         length: 1,
         start: 23
@@ -248,13 +248,13 @@ $ flan --debug-ast --eval 'const x :: Int = 1; => x'
           value: 1
         },
         guard: #core.flan.ast.VarRef@1 {
-          name: @Int,
+          id: @Int,
           span: {
             length: 3,
             start: 11
           }
         },
-        name: @x,
+        id: @x,
         span: {
           length: 18,
           start: 0
@@ -266,8 +266,8 @@ $ flan --debug-ast --eval 'const x :: Int = 1; => x'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         }
       ],
       source: "core:base"

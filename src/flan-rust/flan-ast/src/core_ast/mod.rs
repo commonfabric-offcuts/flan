@@ -77,13 +77,13 @@ impl CoreArgKind {
     }
 }
 
-/// One `{ key, name }` binding in a [`CoreImport`].
+/// One `{ key, id }` binding in a [`CoreImport`].
 #[derive(Clone, Debug)]
 pub struct CoreImportBinding {
     /// Source key symbol.
     pub key: FlanStringAtom,
-    /// Bound local name symbol.
-    pub name: FlanStringAtom,
+    /// The id it is bound to.
+    pub id: FlanStringAtom,
 }
 
 /// `core.flan.ast.Import@1`.
@@ -111,8 +111,8 @@ pub struct CoreModuleExport {
 /// `core.flan.ast.VarRef@1`.
 #[derive(Clone, Debug)]
 pub struct CoreVarRef {
-    /// Variable name.
-    pub name: FlanStringAtom,
+    /// The id of the variable.
+    pub id: FlanStringAtom,
     /// Optional span.
     pub span: Option<Span>,
 }
@@ -120,8 +120,8 @@ pub struct CoreVarRef {
 /// `core.flan.ast.Arg@1`.
 #[derive(Clone, Debug)]
 pub struct CoreArg {
-    /// Bound name, or `None` for a placeholder (`-`).
-    pub name: Option<FlanStringAtom>,
+    /// The id it binds, or `None` for a placeholder (`-`).
+    pub id: Option<FlanStringAtom>,
     /// Argument kind.
     pub kind: CoreArgKind,
     /// External keyword for `Keyword` / `OptKeyword`, or `None`.
@@ -139,8 +139,8 @@ pub struct CoreArg {
 /// `core.flan.ast.ClassVar@1`.
 #[derive(Clone, Debug)]
 pub struct CoreClassVar {
-    /// Variable or member-class slot name.
-    pub name: FlanStringAtom,
+    /// The id of the variable or member-class slot.
+    pub id: FlanStringAtom,
     /// Optional guard reference.
     pub guard: Option<CoreVarRef>,
     /// Whether `?` allows `void`.
@@ -196,8 +196,8 @@ pub enum CoreCheckGuard {
 /// `core.flan.ast.VarDef@1`.
 #[derive(Clone, Debug)]
 pub struct CoreVarDef {
-    /// Bound name.
-    pub name: FlanStringAtom,
+    /// The id it binds.
+    pub id: FlanStringAtom,
     /// Optional guard reference.
     pub guard: Option<CoreVarRef>,
     /// Initializer expression.
@@ -217,8 +217,8 @@ pub struct CoreVarDef {
 /// `core.flan.ast.VarSet@1`.
 #[derive(Clone, Debug)]
 pub struct CoreVarSet {
-    /// Target variable name.
-    pub name: FlanStringAtom,
+    /// The id of the target variable.
+    pub id: FlanStringAtom,
     /// Value expression.
     pub expr: Box<CoreExpr>,
     /// Whether `= ?expr` allows `void`.
@@ -404,7 +404,9 @@ pub struct CoreMessage {
 /// `core.flan.ast.Function@1`.
 #[derive(Clone, Debug)]
 pub struct CoreFunction {
-    /// Optional function name.
+    /// The id it is bound to, if it has one, as a class's method does not.
+    pub id: Option<FlanStringAtom>,
+    /// The name, for a class's method, which nothing binds.
     pub name: Option<FlanStringAtom>,
     /// Declared parameters.
     pub args: Vec<CoreArg>,
@@ -427,8 +429,8 @@ pub struct CoreFunction {
 /// `core.flan.ast.Class@1`.
 #[derive(Clone, Debug)]
 pub struct CoreClass {
-    /// Class name (`None` for anonymous class expressions).
-    pub name: Option<FlanStringAtom>,
+    /// The id (`None` for anonymous class expressions).
+    pub id: Option<FlanStringAtom>,
     /// Optional doc comment text.
     pub doc: Option<FlanStringAtom>,
     /// Whether declared `final`.
@@ -797,7 +799,7 @@ impl CoreExpr {
             Self::VarRef(v) => Some(mem::replace(
                 v.as_mut(),
                 CoreVarRef {
-                    name: FlanStringAtom::empty(),
+                    id: FlanStringAtom::empty(),
                     span: None,
                 },
             )),
@@ -811,6 +813,7 @@ impl CoreExpr {
             Self::Function(f) => Some(mem::replace(
                 f,
                 Box::new(CoreFunction {
+                    id: None,
                     name: None,
                     args: Vec::new(),
                     result_guard: None,
@@ -832,12 +835,13 @@ impl CoreExpr {
             Self::Class(c) => Some(mem::replace(
                 c,
                 Box::new(CoreClass {
-                    name: None,
+                    id: None,
                     doc: None,
                     is_final: false,
                     superclass: Box::new(Self::Intrinsics),
                     instance_vars: Vec::new(),
                     instance_constructor: Box::new(CoreFunction {
+                        id: None,
                         name: None,
                         args: Vec::new(),
                         result_guard: None,
@@ -853,6 +857,7 @@ impl CoreExpr {
                     instance_funcs: Vec::new(),
                     static_vars: Vec::new(),
                     static_constructor: Box::new(CoreFunction {
+                        id: None,
                         name: None,
                         args: Vec::new(),
                         result_guard: None,
@@ -884,9 +889,9 @@ impl CoreExpr {
     }
 
     /// Creates a `VarRef` node.
-    pub fn var_ref(name: impl Into<FlanStringAtom>, span: Option<Span>) -> Self {
+    pub fn var_ref(id: impl Into<FlanStringAtom>, span: Option<Span>) -> Self {
         Self::VarRef(Box::new(CoreVarRef {
-            name: name.into(),
+            id: id.into(),
             span: normalize_span(span),
         }))
     }
@@ -939,6 +944,12 @@ impl CoreCheckGuard {
 }
 
 impl CoreFunction {
+    /// Returns what this function is called where something says which it is,
+    /// as a stack does: its id, or for a method, its name.
+    pub fn shown_name(&self) -> Option<&FlanStringAtom> {
+        self.id.as_ref().or(self.name.as_ref())
+    }
+
     /// Returns the inner [`CoreVarRef`] of this function's result guard, if any.
     pub fn result_guard_ref(&self) -> Option<&CoreVarRef> {
         self.result_guard
@@ -966,11 +977,11 @@ impl CoreClass {
 }
 
 impl CoreBlockDef {
-    /// Returns the definition's name (if named).
-    pub fn name(&self) -> Option<&FlanStringAtom> {
+    /// Returns the definition's id, if it has one, as each does in a parse.
+    pub fn id(&self) -> Option<&FlanStringAtom> {
         match self {
-            Self::Function(f) => f.name.as_ref(),
-            Self::Class(c) => c.name.as_ref(),
+            Self::Function(f) => f.id.as_ref(),
+            Self::Class(c) => c.id.as_ref(),
         }
     }
 
@@ -1401,7 +1412,7 @@ mod tests {
                     expr = CoreExpr::GuardCheck(Box::new(CoreGuardCheck {
                         expr: Box::new(expr),
                         guard: CoreCheckGuard::VarRef(CoreVarRef {
-                            name: "Int".into(),
+                            id: "Int".into(),
                             span: None,
                         }),
                         span: None,

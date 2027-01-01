@@ -5,7 +5,7 @@
         args: [
           #core.flan.ast.Arg@1 {
             kind: @required,
-            name: @x,
+            id: @x,
             span: {
               length: 1,
               start: 17
@@ -16,7 +16,7 @@
           message: #core.flan.ast.Message@1 {
             args: [
               #core.flan.ast.VarRef@1 {
-                name: @x,
+                id: @x,
                 span: {
                   length: 1,
                   start: 23
@@ -38,7 +38,7 @@
           },
           target: #core.flan.ast.Intrinsics@1(null)
         },
-        name: @double,
+        id: @double,
         span: {
           length: 21,
           start: 7
@@ -67,7 +67,7 @@
             }
           ]
         },
-        name: @fail,
+        id: @fail,
         resultOpt: true,
         span: {
           length: 35,

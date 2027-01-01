@@ -404,7 +404,7 @@ export class Translator {
     const argDecls = func.args;
     const saved    = scope.enterBlock();
     const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
-    const itemName = (argDecls.length === 2) ? argDecls[1].name : null;
+    const itemName = (argDecls.length === 2) ? argDecls[1].id : null;
     const itemSlot = (itemName !== null) ? scope.declareLocal(itemName) : -1;
     const body     = Translator.#located(
       this.#translateExpression(func.expr, path, scope),
@@ -458,7 +458,7 @@ export class Translator {
         continue;
       }
 
-      for (const { key, name } of node.bindings) {
+      for (const { key, id: name } of node.bindings) {
         const value = record.getElseNull(key);
 
         if (value !== null) {
@@ -669,7 +669,7 @@ export class Translator {
       }
 
       case 'varRef': {
-        const slotRef = scope.resolve(node.name);
+        const slotRef = scope.resolve(node.id);
 
         if (slotRef.kind === 'constant') {
           return new LiteralExec(
@@ -705,7 +705,7 @@ export class Translator {
    * @param {?string} path The path its span inherits, or `null` for none.
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} bindSelf Whether this is a standalone function expression
-   *   that lazily binds its own name (`node.ownName`), if it has one and it is
+   *   that lazily binds its own name (`node.ownId`), if it has one and it is
    *   referenced.
    * @param {?{ vars: ReadonlyArray<ClassVar>,
    *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
@@ -736,7 +736,7 @@ export class Translator {
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
       outerScope,
-      bindSelf ? node.ownName : null);
+      bindSelf ? node.ownId : null);
 
     const resolveFnGuard = (/** @type {VarRef} */ varRef,
         /** @type {{ span: ?FlanSpan }} */ holder) => {
@@ -744,7 +744,7 @@ export class Translator {
       const guardPath = around?.path ?? inner;
 
       if ((guardEnv !== null) && (guardEnv.staticMemberNames !== null)
-          && guardEnv.staticMemberNames.has(varRef.name)) {
+          && guardEnv.staticMemberNames.has(varRef.id)) {
         return {
           guard:       this.#translateGuardRef(varRef, guardPath,
             /** @type {LexicalScope} */ (guardEnv.staticScope), false, around),
@@ -782,8 +782,8 @@ export class Translator {
     for (const a of node.args) {
       let slot = -1;
 
-      if (a.name !== null) {
-        slot = fnScope.declareLocal(a.name);
+      if (a.id !== null) {
+        slot = fnScope.declareLocal(a.id);
       } else if (a.guard !== null) {
         slot = fnScope.allocateAnonymousSlot();
       }
@@ -874,7 +874,7 @@ export class Translator {
     }
 
     return new FunctionExec(
-      node.name,
+      node.shownName,
       {
         requiredCount,
         requiredSlots: contiguousPositional ? null : requiredSlotsList,
@@ -1278,7 +1278,7 @@ export class Translator {
   #translateClassParts(node, outerPath, outerScope, isExpression) {
     const span  = Translator.#spanOf(node, outerPath);
     const path  = span?.path ?? outerPath;
-    const names = new Set(node.instanceVars.map((v) => v.name));
+    const names = new Set(node.instanceVars.map((v) => v.id));
     const ctor  = node.instanceConstructor;
 
     const ctorSpan        = Translator.#spanOf(ctor, path);
@@ -1286,7 +1286,7 @@ export class Translator {
 
     for (const v of node.instanceVars) {
       if (v.guard !== null) {
-        instanceGuarded.set(v.name,
+        instanceGuarded.set(v.id,
           { guard: v.guard, varSpan: Translator.#spanOf(v, path) });
       }
     }
@@ -1296,14 +1296,14 @@ export class Translator {
     const ctorArgSpans = new Map();
 
     for (const a of ctor.args) {
-      if (a.name !== null) {
-        ctorArgSpans.set(a.name, Translator.#spanOf(a, path));
+      if (a.id !== null) {
+        ctorArgSpans.set(a.id, Translator.#spanOf(a, path));
       }
     }
 
     this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
     this.#noteMemberSets(node.staticConstructor.expr,
-      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
+      new Set(node.staticVars.map((v) => v.id)), Translator.#STATIC_USE);
     // The names each part of its code refers to.
     const parts = ClassRefs.partsOf(node, null).map(
       ({ part, isStatic }) =>
@@ -1326,7 +1326,7 @@ export class Translator {
     // Outer capture boundary for the class; a class expression lazily binds
     // its own name here if referenced.
     const classScope = new LexicalScope(outerScope,
-      isExpression ? node.name : null);
+      isExpression ? node.id : null);
 
     // Instance level scope shares the array of captures of `classScope`.
     const instanceScope     = new LexicalScope(classScope, null, true);
@@ -1341,8 +1341,8 @@ export class Translator {
       const guardedLet = Boolean(v.mutable && (v.guard !== null));
 
       return {
-        name:        v.name,
-        slot:        instanceScope.declareLocal(v.name, {
+        name:        v.id,
+        slot:        instanceScope.declareLocal(v.id, {
           cell:    true,
           mutable: true,
           isLet:   Boolean(v.mutable),
@@ -1377,7 +1377,7 @@ export class Translator {
     if (simple !== null) {
       if (instanceGuarded.size !== 0) {
         for (const st of simple.inits) {
-          const guarded = instanceGuarded.get(st.name);
+          const guarded = instanceGuarded.get(st.id);
 
           if (guarded !== undefined) {
             this.#simpleMemberGuards.set(st, guarded);
@@ -1399,7 +1399,7 @@ export class Translator {
         inits:     setsOf(simple.inits),
         post:      setsOf(simple.post),
         quiet:     [...simple.inits, ...simple.post].every((st) =>
-          (st.expr.kind === 'literal') && !instanceGuarded.has(st.name)),
+          (st.expr.kind === 'literal') && !instanceGuarded.has(st.id)),
         pass:      simple.pass,
         span:      ctorSpan ?? this.#nearestSpanOf(ctor),
         superSpan,
@@ -1434,8 +1434,8 @@ export class Translator {
         const guardedLet = Boolean(v.mutable && (v.guard !== null));
 
         return {
-          name:        v.name,
-          slot:        staticScope.declareLocal(v.name, {
+          name:        v.id,
+          slot:        staticScope.declareLocal(v.id, {
             cell:    true,
             mutable: true,
             isLet:   Boolean(v.mutable),
@@ -1458,7 +1458,7 @@ export class Translator {
       }
 
       const staticMemberNames = new Set(
-        node.staticVars.map((v) => v.name));
+        node.staticVars.map((v) => v.id));
       const staticGuardEnv = {
         classScope, staticScope, staticMemberNames
       };
@@ -1476,13 +1476,13 @@ export class Translator {
           const fnPath = Translator.#spanOf(fn, path)?.path ?? path;
 
           for (const a of fn.args) {
-            if ((a.guard !== null) && staticMemberNames.has(a.guard.name)) {
+            if ((a.guard !== null) && staticMemberNames.has(a.guard.id)) {
               staticMemberGuardRefs.push({ ref: a.guard, path: fnPath });
             }
           }
 
           if ((fn.resultGuardRef !== null)
-              && staticMemberNames.has(fn.resultGuardRef.name)) {
+              && staticMemberNames.has(fn.resultGuardRef.id)) {
             staticMemberGuardRefs.push({
               ref:  fn.resultGuardRef,
               path: Translator.#resultGuardPathOf(fn, fnPath)
@@ -1525,7 +1525,7 @@ export class Translator {
     }
 
     return new ClassExec(
-      node.name,
+      node.id,
       classScope.captureSpecs,
       classScope.selfCaptureSlot,
       {
@@ -1579,7 +1579,7 @@ export class Translator {
       staticGuardsSlot = -1, staticMemberGuardRefs = []
     } = memberInit;
     const isStatic     = (ctorArgSpans === null);
-    const memberNames  = new Set(vars.map((v) => v.name));
+    const memberNames  = new Set(vars.map((v) => v.id));
     const exprSpan     = Translator.#spanOf(expr, path);
     const innerPath    = exprSpan?.path ?? path;
     const hasInitPhase = ClassRefs.hasInitPhase(expr, memberNames, isStatic);
@@ -1618,11 +1618,11 @@ export class Translator {
       const setSpan  = Translator.#spanOf(st, innerPath);
       const rhs      = this.#translateExpression(st.expr,
         setSpan?.path ?? innerPath, fnScope);
-      const slotRef  = fnScope.resolve(st.name);
+      const slotRef  = fnScope.resolve(st.id);
       const checkSpn = checkSpan
         ?? ((guardExec === null) ? null : guardExec.span);
 
-      return new VarSetExec(st.name, slotRef, rhs, setSpan, st.opt,
+      return new VarSetExec(st.id, slotRef, rhs, setSpan, st.opt,
         this.#memberSets.get(st) ?? null, guardExec, checkSpn);
     };
 
@@ -1639,7 +1639,7 @@ export class Translator {
           const guardExec = guardExecOf(v);
 
           if (v.mutable) {
-            const cellRef = fnScope.resolveOuter(v.name);
+            const cellRef = fnScope.resolveOuter(v.id);
 
             preamble.push(
               MemberGuardExec.initCell(guardExec, cellRef.slot));
@@ -1647,7 +1647,7 @@ export class Translator {
             const slot = fnScope.allocateAnonymousSlot();
 
             preamble.push(MemberGuardExec.store(guardExec, slot));
-            bodyGuardSlots.set(v.name, { slot, guardSpan: guardExec.span });
+            bodyGuardSlots.set(v.id, { slot, guardSpan: guardExec.span });
           }
         }
       }
@@ -1676,18 +1676,18 @@ export class Translator {
     // in an AST read as data, maybe more.
     /** @type {Map<string, Array<VarSet>>} */
     const argSets = new Map(
-      vars.filter((v) => v.guard !== null).map((v) => [v.name, []]));
+      vars.filter((v) => v.guard !== null).map((v) => [v.id, []]));
     let   idx     = 0;
 
     if (ctorArgSpans !== null) {
       while ((idx < stmts.length) && (stmts[idx].kind === 'varSet')) {
         const st = /** @type {VarSet} */ (stmts[idx]);
 
-        if ((st.expr.kind !== 'varRef') || !ctorArgSpans.has(st.expr.name)) {
+        if ((st.expr.kind !== 'varRef') || !ctorArgSpans.has(st.expr.id)) {
           break;
         }
 
-        const ofGuarded = argSets.get(st.name);
+        const ofGuarded = argSets.get(st.id);
 
         if (ofGuarded === undefined) {
           translated.push(translateInitSet(st, null));
@@ -1704,12 +1704,12 @@ export class Translator {
       // Whether the guard is evaluated, and its cell, if any, has it.
       let hasGuard = (v.guard === null);
 
-      for (const st of argSets.get(v.name) ?? []) {
+      for (const st of argSets.get(v.id) ?? []) {
         if (hasGuard) {
           translated.push(translateInitSet(st, null));
         } else {
           const guardExec = guardExecOf(v);
-          const argName   = /** @type {VarRef} */ (st.expr).name;
+          const argName   = /** @type {VarRef} */ (st.expr).id;
 
           translated.push(translateInitSet(st, guardExec,
             ctorArgSpans?.get(argName)));
@@ -1720,7 +1720,7 @@ export class Translator {
       }
 
       if ((idx < stmts.length) && (stmts[idx].kind === 'varSet')
-          && (/** @type {VarSet} */ (stmts[idx]).name === v.name)) {
+          && (/** @type {VarSet} */ (stmts[idx]).id === v.id)) {
         const st        = /** @type {VarSet} */ (stmts[idx++]);
         const guardExec = hasGuard ? null : guardExecOf(v);
 
@@ -1730,14 +1730,14 @@ export class Translator {
         const guardExec = guardExecOf(v);
 
         if (v.mutable) {
-          const cellRef = fnScope.resolveOuter(v.name);
+          const cellRef = fnScope.resolveOuter(v.id);
 
           translated.push(MemberGuardExec.initCell(guardExec, cellRef.slot));
         } else {
           const slot = fnScope.allocateAnonymousSlot();
 
           translated.push(MemberGuardExec.store(guardExec, slot));
-          bodyGuardSlots.set(v.name, { slot, guardSpan: guardExec.span });
+          bodyGuardSlots.set(v.id, { slot, guardSpan: guardExec.span });
         }
 
         checks.push(false);
@@ -1747,10 +1747,10 @@ export class Translator {
     while (idx < stmts.length) {
       const st = /** @type {VarSet} */ (stmts[idx++]);
 
-      if (bodyGuardSlots.has(st.name)) {
+      if (bodyGuardSlots.has(st.id)) {
         this.#memberGuardSlots.set(st,
           /** @type {{ slot: number, guardSpan: ?FlanSpan }} */ (
-            bodyGuardSlots.get(st.name)));
+            bodyGuardSlots.get(st.id)));
       }
 
       translated.push(this.#blockStatements([st], innerPath, fnScope)[0]);
@@ -1810,8 +1810,8 @@ export class Translator {
 
         if ((block.vars.length !== 0) || (block.funcs.length !== 0)) {
           const shadowed = [
-            ...block.vars.map((v) => v.name),
-            ...block.funcs.map((f) => /** @type {string} */ (f.name))
+            ...block.vars.map((v) => v.id),
+            ...block.funcs.map((f) => /** @type {string} */ (f.id))
           ];
 
           if (shadowed.some((n) => guardSlots.has(n))) {
@@ -1850,7 +1850,7 @@ export class Translator {
 
       case 'varSet': {
         const st   = /** @type {VarSet} */ (node);
-        const info = guardSlots.get(st.name);
+        const info = guardSlots.get(st.id);
 
         if (info !== undefined) {
           this.#memberGuardSlots.set(st, info);
@@ -1880,8 +1880,8 @@ export class Translator {
 
         if ((block.vars.length !== 0) || (block.funcs.length !== 0)) {
           const shadowed = [
-            ...block.vars.map((v) => v.name),
-            ...block.funcs.map((f) => /** @type {string} */ (f.name))
+            ...block.vars.map((v) => v.id),
+            ...block.funcs.map((f) => /** @type {string} */ (f.id))
           ];
 
           if (shadowed.some((n) => names.has(n))) {
@@ -1921,7 +1921,7 @@ export class Translator {
       case 'varSet': {
         const st = /** @type {VarSet} */ (node);
 
-        if (names.has(st.name)) {
+        if (names.has(st.id)) {
           this.#memberSets.set(st, use);
         }
 
@@ -1990,7 +1990,7 @@ export class Translator {
 
     const hasClasses = funcs.some((f) => (f.kind === 'class'));
     const slots      = funcs.map((f) => scope.declareLocal(
-      /** @type {string} */ (f.name),
+      /** @type {string} */ (f.id),
       hasClasses
         ? { cell: true, mutable: false, opt: true, mayBePending: true }
         : { cell: false, mutable: false }));
@@ -2029,7 +2029,7 @@ export class Translator {
       const expr       = this.#translateExpression(v.expr, inner, scope);
       const guardedLet = v.mutable && (guard !== null);
       const boxed      = guardedLet || (forceBoxedLet && v.mutable);
-      const slotRef    = scope.declareLocalRef(v.name, {
+      const slotRef    = scope.declareLocalRef(v.id, {
         cell:    boxed,
         mutable: v.mutable,
         isLet:   v.mutable,
@@ -2052,7 +2052,7 @@ export class Translator {
         }
 
         exportedDefs.push(Object.freeze({
-          name: v.name,
+          name: v.id,
           kind,
           slot: slotRef.slot
         }));
@@ -2092,7 +2092,7 @@ export class Translator {
         const f = node.funcs[i];
 
         exportedDefs.push(Object.freeze({
-          name: /** @type {string} */ (f.name),
+          name: /** @type {string} */ (f.id),
           kind: (f.kind === 'class') ? 'class' : 'function',
           slot: funcs.slots[i]
         }));
@@ -2169,12 +2169,12 @@ export class Translator {
   #translateGuardRef(varRef, path, scope, outer, around = null) {
     const guardSpan = Translator.#spanOf(varRef, path) ?? around;
     const slotRef   = outer
-      ? scope.resolveOuter(varRef.name)
-      : scope.resolve(varRef.name);
+      ? scope.resolveOuter(varRef.id)
+      : scope.resolve(varRef.id);
 
     if (slotRef.isLet && !this.#badGuards.has(varRef)) {
       this.#note(FlanRuntimeError.withSpan(
-        FlanRuntimeError.mutableGuard(VarRef.variableTextOf(varRef.name)),
+        FlanRuntimeError.mutableGuard(VarRef.variableTextOf(varRef.id)),
         guardSpan ?? this.#nearestSpanOf(varRef)));
       this.#badGuards.add(varRef);
     }
@@ -2566,8 +2566,8 @@ export class Translator {
     // to a cell when `VarSetExec` is constructed.
     const expr    = this.#translateExpression(
       statement.expr, setSpan?.path ?? path, scope);
-    const slotRef = scope.resolve(statement.name);
-    const exec    = new VarSetExec(statement.name, slotRef, expr, setSpan,
+    const slotRef = scope.resolve(statement.id);
+    const exec    = new VarSetExec(statement.id, slotRef, expr, setSpan,
       statement.opt, this.#memberSets.get(statement) ?? null, guardExec,
       checkSpan, guardSlot);
     const result  = ((this.#undoLog !== null)
@@ -2632,7 +2632,7 @@ export class Translator {
    */
   static useSpanGetterOf(program) {
     const uses   = new Map(FreeVariables.occurrencesOf(program.body)
-      .map((use) => [use.name, use]));
+      .map((use) => [use.id, use]));
     const spanOf = FlanAst.nearestSpanGetterOf(program);
 
     return (name) => {
@@ -2663,8 +2663,8 @@ export class Translator {
       && (argDecls[1].argKind === 'keywordRest')
       && (argDecls[1].guard === null);
     // The names the arguments are passed on by (none for a placeholder).
-    const argsName     = twoRests ? argDecls[0].name : null;
-    const keywordsName = twoRests ? argDecls[1].name : null;
+    const argsName     = twoRests ? argDecls[0].id : null;
+    const keywordsName = twoRests ? argDecls[1].id : null;
     const pass         = (argsName !== null) && (keywordsName !== null)
       && !names.has(argsName) && !names.has(keywordsName);
 
@@ -2695,7 +2695,7 @@ export class Translator {
           paths.set(st, path);
         }
 
-        if ((st.kind === 'varSet') && names.has(st.name)) {
+        if ((st.kind === 'varSet') && names.has(st.id)) {
           ((calls === 0) ? inits : post).push(st);
         } else if (pass
           ? Translator.#isPassCall(st, /** @type {string} */ (argsName),
@@ -2729,7 +2729,7 @@ export class Translator {
       let   idx        = 0;
 
       for (const name of names) {
-        if ((idx < outerStmts.length) && (outerStmts[idx].name === name)) {
+        if ((idx < outerStmts.length) && (outerStmts[idx].id === name)) {
           idx++;
         } else if (guarded.has(name)) {
           return null;
@@ -2792,9 +2792,9 @@ export class Translator {
    */
   static #isPassCall(node, argsName, keywordsName) {
     return (node.kind === 'superConstruct')
-      && (node.args.kind === 'varRef') && (node.args.name === argsName)
+      && (node.args.kind === 'varRef') && (node.args.id === argsName)
       && (node.keywords !== null) && (node.keywords.kind === 'varRef')
-      && (node.keywords.name === keywordsName);
+      && (node.keywords.id === keywordsName);
   }
 
   /**
@@ -2855,9 +2855,9 @@ export class Translator {
     }
 
     const def     = vars[0];
-    const name    = def.name;
+    const name    = def.id;
     const isRef   = (/** @type {FlanExpression} */ n) =>
-      (n.kind === 'varRef') && (n.name === name);
+      (n.kind === 'varRef') && (n.id === name);
     const { test, then, else: elseNode } = result;
     const isEmpty = (then.kind === 'literal')
       && (then.value.typeName === 'array')

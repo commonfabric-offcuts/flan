@@ -69,7 +69,7 @@ $ flan --eval 'dataFormats.flanCode.parse(args[0], form: @module).payload[@modul
 
 $ flan --eval 'dataFormats.flanCode.parse("export module a; const a = 1; => a").payload[@body].payload[@result]'
 #core.flan.ast.VarRef@1 {
-  name: @a,
+  id: @a,
   span: {
     length: 1,
     start: 33
@@ -342,7 +342,7 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [#core.flan.ast.VarRef@1 { name: @a }] }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [] }, moduleExports: [#core.flan.ast.VarRef@1 { id: @a }] }'
 --
 stderr:
 (program): At `moduleExports[0]`: Expected a `ModuleExport`; got a `VarRef`.

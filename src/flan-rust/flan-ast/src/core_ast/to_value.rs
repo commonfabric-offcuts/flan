@@ -203,7 +203,7 @@ enum FieldValue<'a> {
 fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
     match (node, field.name) {
         // Arg
-        (NodeRef::Arg(n), "name") => opt_sym(n.name.as_ref()),
+        (NodeRef::Arg(n), "id") => opt_sym(n.id.as_ref()),
         (NodeRef::Arg(n), "kind") => FieldValue::Symbol(FlanStringAtom::from(n.kind.as_str())),
         (NodeRef::Arg(n), "key") => opt_sym(n.key.as_ref()),
         (NodeRef::Arg(n), "guard") => opt_child(n.guard.as_ref().map(NodeRef::VarRef)),
@@ -227,7 +227,7 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::Call(n), "message") => FieldValue::Child(NodeRef::from_expr(&n.message)),
 
         // ClassVar
-        (NodeRef::ClassVar(n), "name") => FieldValue::Symbol(n.name.clone()),
+        (NodeRef::ClassVar(n), "id") => FieldValue::Symbol(n.id.clone()),
         (NodeRef::ClassVar(n), "guard") => opt_child(n.guard.as_ref().map(NodeRef::VarRef)),
         (NodeRef::ClassVar(n), "opt") => flag(n.opt),
         (NodeRef::ClassVar(n), "mutable") => flag(n.mutable),
@@ -236,7 +236,7 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::ClassVar(n), "doc") => opt_str(n.doc.as_ref()),
 
         // Class
-        (NodeRef::Class(n), "name") => opt_sym(n.name.as_ref()),
+        (NodeRef::Class(n), "id") => opt_sym(n.id.as_ref()),
         (NodeRef::Class(n), "doc") => opt_str(n.doc.as_ref()),
         (NodeRef::Class(n), "final") => flag(n.is_final),
         (NodeRef::Class(n), "superclass") => FieldValue::Child(NodeRef::from_expr(&n.superclass)),
@@ -271,6 +271,7 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::Class(n), "unused") => flag(n.unused),
 
         // Function
+        (NodeRef::Function(n), "id") => opt_sym(n.id.as_ref()),
         (NodeRef::Function(n), "name") => opt_sym(n.name.as_ref()),
         (NodeRef::Function(n), "args") => {
             FieldValue::ChildArray(n.args.iter().map(NodeRef::Arg).collect())
@@ -370,7 +371,7 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         }
 
         // VarDef
-        (NodeRef::VarDef(n), "name") => FieldValue::Symbol(n.name.clone()),
+        (NodeRef::VarDef(n), "id") => FieldValue::Symbol(n.id.clone()),
         (NodeRef::VarDef(n), "guard") => opt_child(n.guard.as_ref().map(NodeRef::VarRef)),
         (NodeRef::VarDef(n), "expr") => FieldValue::Child(NodeRef::from_expr(&n.expr)),
         (NodeRef::VarDef(n), "mutable") => flag(n.mutable),
@@ -379,10 +380,10 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::VarDef(n), "doc") => opt_str(n.doc.as_ref()),
 
         // VarRef
-        (NodeRef::VarRef(n), "name") => FieldValue::Symbol(n.name.clone()),
+        (NodeRef::VarRef(n), "id") => FieldValue::Symbol(n.id.clone()),
 
         // VarSet
-        (NodeRef::VarSet(n), "name") => FieldValue::Symbol(n.name.clone()),
+        (NodeRef::VarSet(n), "id") => FieldValue::Symbol(n.id.clone()),
         (NodeRef::VarSet(n), "expr") => FieldValue::Child(NodeRef::from_expr(&n.expr)),
         (NodeRef::VarSet(n), "opt") => flag(n.opt),
 
@@ -662,7 +663,7 @@ fn serialize_ref(root: NodeRef<'_>) -> Result<Value, RuntimeError> {
                     for b in bindings {
                         let mut bmap = BTreeMap::new();
                         bmap.insert(FlanStringAtom::from("key"), Value::symbol(b.key.clone())?);
-                        bmap.insert(FlanStringAtom::from("name"), Value::symbol(b.name.clone())?);
+                        bmap.insert(FlanStringAtom::from("id"), Value::symbol(b.id.clone())?);
                         vals.push(Value::Record(FabricRecord::from_map(bmap)?));
                     }
                     record.insert(

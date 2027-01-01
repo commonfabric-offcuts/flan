@@ -26,14 +26,14 @@ fn membersOf(side :: Record, isStatic :: Boolean) :: Array {
       const isVariable = !payload[@memberClass]?
 
       return {
-        :isStatic, :isVariable, name: payload[@name], start: startOf(var),
+        :isStatic, :isVariable, name: payload[@id], start: startOf(var),
         what: (isVariable
           ? `${isStatic ? "static" : "instance"} variable`
           : `${prefix}member class`)
       }
     }),
     ...side[@funcs].build().map(fn (-, node) => {
-      :isStatic, isVariable: false, name: node.payload[@name],
+      :isStatic, isVariable: false, name: node.payload[@id],
       start: startOf(node), what: `${prefix}helper function`
     })
   ]
@@ -173,11 +173,11 @@ export fn orderProblemOf(sides :: Record, name :: ?Symbol) :: ?Record {
       const tag  = node.tag
 
       if (tag == @core.flan.ast.VarSet@1) {
-        noteName("assign", node.payload[@name], item)
+        noteName("assign", node.payload[@id], item)
       } else if (tag == @core.flan.ast.VarRef@1) {
-        noteName("use", node.payload[@name], item)
+        noteName("use", node.payload[@id], item)
       } else if (tag == @core.flan.ast.StaticRef@1) {
-        const target = node.payload[@target].payload[@name]
+        const target = node.payload[@target].payload[@id]
 
         // A member hides what is bound around it, and so does what `this` is.
         if (((target == CLASS_NAME) || (name? && (target == name)))
@@ -208,7 +208,7 @@ export fn orderProblemOf(sides :: Record, name :: ?Symbol) :: ?Record {
     const part = { start: startOf(node) }
 
     node.payload[@args].forEach(fn (-, arg) {
-      const ?argName = arg.payload[@name]
+      const ?argName = arg.payload[@id]
       const ?member  = argName? ? byName[argName] : void
 
       if (member? && member[@isVariable] && !member[@isStatic]) {

@@ -231,7 +231,7 @@ export class PlainVoids {
     check(target, PlainVoids.#receiverUseOf(name));
 
     if (PlainVoids.#isEscape(node)) {
-      const { form, word } = PlainVoids.#escapeOf(target.name);
+      const { form, word } = PlainVoids.#escapeOf(target.id);
 
       args.forEach((/** @type {*} */ arg) =>
         check(arg, `the value of a \`${word}\``,
@@ -286,7 +286,7 @@ export class PlainVoids {
    */
   static #isEscape(node) {
     return (node.target.kind === 'varRef') && (node.name === Block.BREAK_METHOD)
-      && node.target.name.startsWith(Block.breakerNameOf(''));
+      && node.target.id.startsWith(Block.breakerNameOf(''));
   }
 
   /**

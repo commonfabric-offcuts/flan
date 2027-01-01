@@ -129,23 +129,23 @@ class ClassChecker {
   public check() :: void {
     nodesAt(@instanceVars).forEach(fn (-, var) {
       objectWords = {
-        ...objectWords, (var.payload[@name]): variableWord(var)
+        ...objectWords, (var.payload[@id]): variableWord(var)
       }
     })
     nodesAt(@instanceFuncs).forEach(fn (-, node) {
-      objectWords = { ...objectWords, (node.payload[@name]): "helper function" }
+      objectWords = { ...objectWords, (node.payload[@id]): "helper function" }
     })
     nodesAt(@staticVars).forEach(fn (-, var) {
       staticWords = {
         ...staticWords,
-        (var.payload[@name]): (var.payload[@memberClass]?
+        (var.payload[@id]): (var.payload[@memberClass]?
           ? "static member class"
           : "static variable")
       }
     })
     nodesAt(@staticFuncs).forEach(fn (-, node) {
       staticWords = {
-        ...staticWords, (node.payload[@name]): "static helper function"
+        ...staticWords, (node.payload[@id]): "static helper function"
       }
     })
 
@@ -335,12 +335,12 @@ class ClassChecker {
         return
       }
 
-      const name = guard.payload[@name]
+      const name = guard.payload[@id]
       const at   = startOf(guard)
 
       if ((isStatic ? objectWords : staticWords)[name]?) {
         failSide(name, isStatic, at)
-      } else if (name == var.payload[@name]) {
+      } else if (name == var.payload[@id]) {
         stop(
           ```
             Cannot use ${isStatic ? "static" : "instance"} variable \
@@ -377,7 +377,7 @@ class ClassChecker {
 
         // In a class within this one, `class` is that one's.
         if ((target.tag != @core.flan.ast.VarRef@1)
-            || !isClassWord(target.payload[@name]) || scope[CLASS_NAME]?) {
+            || !isClassWord(target.payload[@id]) || scope[CLASS_NAME]?) {
           return partsOf(item)
         } else if (isStatic) {
           stop(
@@ -395,11 +395,11 @@ class ClassChecker {
         stop("Cannot call `super(...)` outside the constructor.", at)
       } else if (!{
           core.flan.ast.VarRef@1: true, core.flan.ast.VarSet@1: true
-        }[tag]? || scope[payload[@name]]?) {
+        }[tag]? || scope[payload[@id]]?) {
         return partsOf(item)
       }
 
-      const name  = payload[@name]
+      const name  = payload[@id]
       const isSet = tag == @core.flan.ast.VarSet@1
 
       if (!isSet && others[name]?) {
@@ -439,8 +439,8 @@ class ClassChecker {
 
     if ((node.tag != @core.flan.ast.VarSet@1)
         || (payload[@expr].tag != @core.flan.ast.Class@1)
-        || item[@scope][payload[@name]]?
-        || !(objectWords[payload[@name]] ?? staticWords[payload[@name]]
+        || item[@scope][payload[@id]]?
+        || !(objectWords[payload[@id]] ?? staticWords[payload[@id]]
           ?? "").endsWithSeq("member class")) {
       return partsOf(item)
     }
@@ -478,7 +478,7 @@ class ClassChecker {
   * returns: Whether it is.
   ---
   fn isMutable(name :: Symbol) :: Boolean => (nodesAt(@staticVars).filter(
-    fn (-, var) => (var.payload[@name] == name)
+    fn (-, var) => (var.payload[@id] == name)
       && (var.payload[@mutable] ?? false)).length != 0)
 
   ---
@@ -530,7 +530,7 @@ class ClassChecker {
         walk(code, fn (item) {
           const node  = item[@node]
           const ?name = ((node.tag == @core.flan.ast.VarSet@1)
-            ? node.payload[@name]
+            ? node.payload[@id]
             : void)
 
           if (name? && words[name]? && !item[@scope][name]?
@@ -550,12 +550,12 @@ class ClassChecker {
 
     nodesAt(@instanceVars).forEach(fn (-, var) {
       if (!var.payload[@mutable]?) {
-        words = { ...words, (var.payload[@name]): variableWord(var) }
+        words = { ...words, (var.payload[@id]): variableWord(var) }
       }
     })
     checkAll(codeOf(false), true, "assign to", "outside the constructor")
     nodesAt(@instanceVars).forEach(fn (-, var) {
-      words = { ...words, (var.payload[@name]): variableWord(var) }
+      words = { ...words, (var.payload[@id]): variableWord(var) }
     })
     checkAll(codeOf(true), false, "use", "in the class's static code")
   }
@@ -569,7 +569,7 @@ class ClassChecker {
     fn checkAll(field :: Symbol, whose :: String, words :: Record) :: void {
       nodesAt(field).forEach(fn (-, node) {
         guardsOf(node).forEach(fn (-, guard) {
-          const name  = guard.payload[@name]
+          const name  = guard.payload[@id]
           const ?word = words[name]
 
           if (word?) {

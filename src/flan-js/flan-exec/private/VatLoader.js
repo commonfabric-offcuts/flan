@@ -335,13 +335,13 @@ export class VatLoader {
    */
   static checkBound(program, grant) {
     const unbound = FreeVariables.occurrencesOf(program)
-      .find(({ name }) => (grant.getElseNull(name) === null));
+      .find(({ id }) => (grant.getElseNull(id) === null));
 
     if (unbound !== undefined) {
       // Located in the given program's text by a fact, which the calling vat
       // may not have, rather than by the error's own span.
       throw FlanRuntimeError.unboundVariable(
-        VarRef.variableTextOf(unbound.name),
+        VarRef.variableTextOf(unbound.id),
         FlanAst.nearestSpanOf(program, unbound));
     }
   }

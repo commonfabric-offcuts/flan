@@ -343,7 +343,7 @@ $ flan --debug-ast --eval 'new base.Error(#p@1(1))'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @base.Error,
+      id: @base.Error,
       span: {
         length: 10,
         start: 4
@@ -354,8 +354,8 @@ $ flan --debug-ast --eval 'new base.Error(#p@1(1))'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Error,
-          name: @base.Error
+          id: @base.Error,
+          key: @Error
         }
       ],
       namespace: @base,

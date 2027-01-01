@@ -214,14 +214,14 @@ $ flan --debug-ast --eval 'import { fval1: f, json: j } from core:dataFormats; =
       message: #core.flan.ast.Message@1 {
         args: [
           #core.flan.ast.VarRef@1 {
-            name: @f,
+            id: @f,
             span: {
               length: 1,
               start: 56
             }
           },
           #core.flan.ast.VarRef@1 {
-            name: @j,
+            id: @j,
             span: {
               length: 1,
               start: 59
@@ -246,12 +246,12 @@ $ flan --debug-ast --eval 'import { fval1: f, json: j } from core:dataFormats; =
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @fval1,
-          name: @f
+          id: @f,
+          key: @fval1
         },
         {
-          key: @json,
-          name: @j
+          id: @j,
+          key: @json
         }
       ],
       source: "core:dataFormats",
@@ -475,21 +475,21 @@ $ flan --debug-ast --eval 'import fmts from core:dataFormats; => [fmts.json, fmt
       message: #core.flan.ast.Message@1 {
         args: [
           #core.flan.ast.VarRef@1 {
-            name: @fmts.json,
+            id: @fmts.json,
             span: {
               length: 9,
               start: 39
             }
           },
           #core.flan.ast.VarRef@1 {
-            name: @fmts.json,
+            id: @fmts.json,
             span: {
               length: 9,
               start: 50
             }
           },
           #core.flan.ast.VarRef@1 {
-            name: @fmts.fval1,
+            id: @fmts.fval1,
             span: {
               length: 10,
               start: 61
@@ -514,12 +514,12 @@ $ flan --debug-ast --eval 'import fmts from core:dataFormats; => [fmts.json, fmt
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @json,
-          name: @fmts.json
+          id: @fmts.json,
+          key: @json
         },
         {
-          key: @fval1,
-          name: @fmts.fval1
+          id: @fmts.fval1,
+          key: @fval1
         }
       ],
       namespace: @fmts,

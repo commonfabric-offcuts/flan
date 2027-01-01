@@ -8,15 +8,15 @@ fval1: #core.flan.ast.Program@1 {
         breakerName: @"break return",
         vars: [
           #core.flan.ast.VarDef@1 {
-            name: @"break return",
+            id: @"break return",
             expr: #core.flan.ast.Literal@1 { value: 1 }
           },
           #core.flan.ast.VarDef@1 {
-            name: @x,
-            expr: #core.flan.ast.VarRef@1 { name: @"break return" }
+            id: @x,
+            expr: #core.flan.ast.VarRef@1 { id: @"break return" }
           }
         ],
-        statements: [#core.flan.ast.VarRef@1 { name: @x }]
+        statements: [#core.flan.ast.VarRef@1 { id: @x }]
       }
     },
     message: #core.flan.ast.Message@1 { name: @"op ()", args: [] }

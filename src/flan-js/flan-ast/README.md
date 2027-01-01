@@ -4,10 +4,10 @@
 Flan's parsed form: the AST, the program's desugared form. A parsed program
 or expression is a tree of nodes which are data and do nothing, each with a
 `kind` naming what it is and a static factory, `of()`. A declaration is a
-`VarDef`, with a `name` and the `expr` whose value the name is bound to,
+`VarDef`, with an `id` and the `expr` whose value the id is bound to,
 `mutable` for a `let`, whose variable an assignment may change, and `opt`
 for one which may bind it to `void`, which an optional argument desugars
-to; an assignment is a `VarSet`, with the `name` of a `let`'s variable, the
+to; an assignment is a `VarSet`, with the `id` of a `let`'s variable, the
 `expr` whose value it is given, and `opt` for one which may give it `void`.
 A parsed program is a `Program`, the root of its tree: its `imports`
 (`Import`s, each binding names to what a source binds,
@@ -22,12 +22,12 @@ have a `project` too, the declaration of its project (a `Project`), and
 or one of:
 
 * `Block`: definitions and statements in a scope of their own: its `vars`
-  (`VarDef`s, each seeing those before it), then its `funcs` (named
-  `Function`s, bound together, `letrec`), then its statements (expressions
+  (`VarDef`s, each seeing those before it), then its `funcs` (`Function`s
+  with an `id`, bound together, `letrec`), then its statements (expressions
   and `VarSet`s), an optional `result` (the expression of a final `=>`
   statement), and an optional `breakerName`, a name bound to a new breaker
   for the block, whose `break` ends the block early.
-* `VarRef`: a name the environment must bind, written as an identifier or as
+* `VarRef`: an `id` the environment must bind, written as an identifier or as
   <code>#ident("<i>name</i>")</code>; its static `referenceTextOf()` gives that
   written form, as a message shows it (see `@this/text-syntax`'s
   `MessageText`).

@@ -1992,7 +1992,7 @@ mod tests {
         for imp in &vat_prog.program.imports {
             for b in &imp.bindings {
                 if let Some(v) = prelude_vals.get(&b.key) {
-                    resolved_imports.insert(b.name.clone(), v.clone());
+                    resolved_imports.insert(b.id.clone(), v.clone());
                 }
             }
         }
@@ -2087,7 +2087,7 @@ mod tests {
             let CoreExpr::Function(ref mut f) = body else {
                 unreachable!();
             };
-            f.name = Some(FlanStringAtom::from("f"));
+            f.id = Some(FlanStringAtom::from("f"));
             // Wrap `(init_fn)()` so `Vm::run_root` actually invokes the init fn.
             let call_init = CoreProgram {
                 project: None,
@@ -2838,7 +2838,7 @@ const iotaDeltasOk = ((after[0] - before[0]) == 1) && ((after[1] - before[1]) ==
                 for imp in &vat_prog.program.imports {
                     for b in &imp.bindings {
                         if let Some(v) = prelude_vals.get(&b.key) {
-                            resolved_imports.insert(b.name.clone(), v.clone());
+                            resolved_imports.insert(b.id.clone(), v.clone());
                         }
                     }
                 }

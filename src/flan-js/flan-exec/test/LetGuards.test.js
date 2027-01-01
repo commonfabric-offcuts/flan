@@ -393,7 +393,7 @@ describe('`let` guards', () => {
     expect(def.mutable).toBe(true);
     expect(def.opt).toBe(true);
     expect(def.guard).toBeInstanceOf(VarRef);
-    expect(def.guard?.name).toBe('Int');
+    expect(def.guard?.id).toBe('Int');
     expect(def.doc).toBe('Counter.\n');
     expect(def.unused).toBe(true);
 
@@ -413,7 +413,7 @@ describe('`let` guards', () => {
       VarRef.of('Int'));
 
     expect(ok.mutable).toBe(true);
-    expect(ok.guard?.name).toBe('Int');
+    expect(ok.guard?.id).toBe('Int');
     expect(() => VarDef.of('x', one, null, false, true, null, false,
       /** @type {*} */ (one))).toThrow(FlanArgError);
   });
@@ -510,11 +510,11 @@ describe('`let` guards', () => {
     };
     const astBase = (expr) =>
       '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { '
-      + 'vars: [#core.flan.ast.VarDef@1 { name: @x, '
-      + 'guard: #core.flan.ast.VarRef@1 { name: @Int }, '
+      + 'vars: [#core.flan.ast.VarDef@1 { id: @x, '
+      + 'guard: #core.flan.ast.VarRef@1 { id: @Int }, '
       + 'expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], '
-      + `statements: [#core.flan.ast.VarSet@1 { name: @x, expr: ${expr}, `
-      + 'opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }';
+      + `statements: [#core.flan.ast.VarSet@1 { id: @x, expr: ${expr}, `
+      + 'opt: true }], result: #core.flan.ast.VarRef@1 { id: @x } } }';
 
     expect(/** @type {FabricInt} */ (
       runAst(astBase('#core.flan.ast.Literal@1 { value: 9 }'))).value)

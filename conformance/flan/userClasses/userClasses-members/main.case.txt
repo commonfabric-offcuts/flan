@@ -220,7 +220,7 @@ exit 1
 $ flan staticMemberInFuncs.fval1
 --
 stderr:
-staticMemberInFuncs.fval1: At `body.funcs[0].staticFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.
+staticMemberInFuncs.fval1: At `body.funcs[0].staticFuncs[0]`: Expected a `Function` with an `id`; got a `Class`.
 --
 exit 1
 
@@ -231,7 +231,7 @@ hello
 $ flan funcsMember.fval1
 --
 stderr:
-funcsMember.fval1: At `body.funcs[0].instanceFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.
+funcsMember.fval1: At `body.funcs[0].instanceFuncs[0]`: Expected a `Function` with an `id`; got a `Class`.
 --
 exit 1
 

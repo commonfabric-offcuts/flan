@@ -54,7 +54,7 @@ Makes a reference to a variable.
 * returns: The node, a `VarRef`.
 ---
 export fn varRefNode(name :: String, span :: ?Record) :: Pickle => (
-  #core.flan.ast.VarRef@1 { name: name as Symbol, :?span })
+  #core.flan.ast.VarRef@1 { id: name as Symbol, :?span })
 
 ---
 Makes a call whose message is known as written.

@@ -3,40 +3,43 @@ Flan AST types: `FunctionAst`
 
 ```ts
 type FunctionAst = #core.flan.ast.Function@1 {
-  name :: ?Symbol, args :: [...ArgAst], resultGuard :: ?ResultGuardAst,
-  expr :: ExpressionAst, doc :: ?String, resultDoc :: ?String,
-  resultOpt :: ?true, unused :: ?true
+  id :: ?Symbol, name :: ?Symbol, args :: [...ArgAst],
+  resultGuard :: ?ResultGuardAst, expr :: ExpressionAst, doc :: ?String,
+  resultDoc :: ?String, resultOpt :: ?true, unused :: ?true
 }
 ```
 
 `core.flan.ast.Function@1`: a [function](../functions.md#functions) expression,
 whose value is a new function (an [identity-bearing
 object](../../../src/flan-system/skeletons/core/base/Function.flan), so it takes
-the next `iota` sequence number, named after `name` if there is one) closing
-over the environment the node is evaluated in. A call of the function evaluates
-`expr` in a scope inside that environment, and produces what `expr` produces, a
-value or, with `resultOpt`, `void`. In that scope, each declared argument is
-bound by its `kind`. A `required` one is bound to the positional value passed in
-its place, and so is an `opt` one, if the call gives a value there. A `rest` one
-is bound to an array of the positional values passed after those. A `keyword`
-one is bound to the value passed under its `key`, and so is an `optKeyword` one,
-if the call gives it. A `VarRef` of an `opt` or an `optKeyword` one which the
-call does not give produces `void`. A `keywordRest` one is bound to a record of
-the keyword arguments of no `key` among its `args`, empty if there are none. A
-placeholder, with no `name`, takes what one of its kind takes, and binds
-nothing. The function itself is bound in that scope too, under its `name`, if it
-has one. The exceptions are a class's member (see
+the next `iota` sequence number, named after `id` or `name` if there is one)
+closing over the environment the node is evaluated in. A call of the function
+evaluates `expr` in a scope inside that environment, and produces what `expr`
+produces, a value or, with `resultOpt`, `void`. In that scope, each declared
+argument is bound by its `kind`. A `required` one is bound to the positional
+value passed in its place, and so is an `opt` one, if the call gives a value
+there. A `rest` one is bound to an array of the positional values passed after
+those. A `keyword` one is bound to the value passed under its `key`, and so is
+an `optKeyword` one, if the call gives it. A `VarRef` of an `opt` or an
+`optKeyword` one which the call does not give produces `void`. A `keywordRest`
+one is bound to a record of the keyword arguments of no `key` among its `args`,
+empty if there are none. A placeholder, with no `id`, takes what one of its kind
+takes, and binds nothing. The function itself is bound in that scope too, under
+its `id`, if it has one. The exceptions are a class's member (see
 [`Class`](./ClassAst.md)) and a top-level program's function (see
 [`Program`](./ProgramAst.md)), which bind no name of their own. A call with too
 few positional arguments, or with too many and no `rest` argument, is a runtime
 error, as is one with a keyword argument of no `key` among its `args` (with no
 `keywordRest` argument), or without one which a `keyword` argument requires.
 
-* `name`: the function's name.
+* `id`: the function's name, for a function expression or statement with one, or
+  a class's helper function.
+* `name`: the method's name, for a class's method. No other `Function` has one,
+  and one which has it has no `id`.
 * `args`: the [argument declarations](./ArgAst.md). The `required` ones come
   first,
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
-  order, then at most one `keywordRest`; no two with the same `name` (but
+  order, then at most one `keywordRest`; no two with the same `id` (but
   any number with none, placeholders), and no two with the same `key`.
 * `resultGuard`: the [result guard](../functions.md#result-guards), a `VarRef`,
   an [`OptionalGuard`](./OptionalGuardAst.md), or a
@@ -77,4 +80,4 @@ error, as is one with a keyword argument of no `key` among its `args` (with no
   that determines whether a call may produce `void`.
 * `unused`: `true` for a function statement, or a class's helper
   function, marked [unused](../declarations.md#unused-bindings), whose name
-  nothing reads; only a `Function` with a `name` may have it.
+  nothing reads; only a `Function` with an `id` may have it.

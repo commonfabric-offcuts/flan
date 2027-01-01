@@ -137,14 +137,14 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { span: { start: 0, length: 9 }, body: #core.flan.ast.VarRef@1 { name: @x, span: { path: "inner", start: 3, length: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { span: { start: 0, length: 9 }, body: #core.flan.ast.VarRef@1 { id: @x, span: { path: "inner", start: 3, length: 1 } } }'
 --
 stderr:
 inner@3+1: Unbound variable: `x`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @x, span: { start: 3, length: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @x, span: { start: 3, length: 1 } } }'
 --
 stderr:
 (program)@3+1: Unbound variable: `x`.

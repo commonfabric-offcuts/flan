@@ -106,7 +106,7 @@ value with an optional [`VarDef`](./VarDefAst.md) of the name `opt value` (or,
 if the text writes that name as `#ident("opt value")`, `opt value 2`, and so
 on). Its result is an `If` on an `IsVoid` of that name, which produces an empty
 array or an array of the value. So `f(a, ?b)` has the positional arguments
-`[].concat(intrinsics.array(a), Block { statements: [VarDef { name:
+`[].concat(intrinsics.array(a), Block { statements: [VarDef { id:
 @"opt value", expr: b, opt: true }], result: If { test: IsVoid {
 expr: VarRef @"opt value" }, then: [], else: intrinsics.array(VarRef
 @"opt value") } })`, each node of the `Block` with the span of `?b`.

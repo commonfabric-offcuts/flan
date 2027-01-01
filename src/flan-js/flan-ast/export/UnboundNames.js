@@ -31,7 +31,7 @@ export class UnboundNames {
   static allOf(root, isBound) {
     const unboundOf = (/** @type {?Set<FlanNode>} */ except) =>
       FreeVariables.occurrencesOf(root, except)
-        .filter(({ name }) => !isBound(name));
+        .filter(({ id: name }) => !isBound(name));
 
     const found = unboundOf(null);
 

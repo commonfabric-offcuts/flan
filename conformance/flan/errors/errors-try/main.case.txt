@@ -243,8 +243,8 @@ $ flan --debug-ast --eval 'try { => 1 } catch (unused e) { => 2 } finally { 3 }'
       statements: []
     },
     catchArg: #core.flan.ast.Arg@1 {
+      id: @e,
       kind: @required,
-      name: @e,
       span: {
         length: 1,
         start: 27

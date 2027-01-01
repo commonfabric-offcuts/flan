@@ -125,14 +125,14 @@ export class DocSection {
       return null;
     }
 
-    const named = args.filter((a) => a.name !== null);
+    const named = args.filter((a) => a.id !== null);
 
     if (named.length === 0) {
       throw FlanSyntaxError.docSectionNoArgs(this.#locate(this.#argsLine, 2));
     }
 
     const names = named.map((a) => VarRef.referenceTextOf(
-      /** @type {string} */ (a.name)));
+      /** @type {string} */ (a.id)));
     /** @type {Array<string>} */
     const texts = [];
 
@@ -141,7 +141,7 @@ export class DocSection {
 
       if (name === undefined) {
         throw FlanSyntaxError.docSectionExtraEntry(DocSection.#entryName(rest),
-          VarRef.variableTextOf(/** @type {string} */ (named.at(-1)?.name)),
+          VarRef.variableTextOf(/** @type {string} */ (named.at(-1)?.id)),
           this.#locate(line, 4));
       } else if (!rest.startsWith(`${name}:`)) {
         throw this.#nameError(named[at], names, at, rest, line);
@@ -164,7 +164,7 @@ export class DocSection {
 
     let next = 0;
 
-    return args.map((a) => ((a.name === null) ? null : texts[next++]));
+    return args.map((a) => ((a.id === null) ? null : texts[next++]));
   }
 
   /**
@@ -209,7 +209,7 @@ export class DocSection {
     if (written.startsWith(name)
         && ((after === '') || /^[\t :]/.test(after))) {
       return FlanSyntaxError.docSectionEntryForm(
-        VarRef.variableTextOf(/** @type {string} */ (arg.name)), name,
+        VarRef.variableTextOf(/** @type {string} */ (arg.id)), name,
         this.#locate(line, 2));
     }
 

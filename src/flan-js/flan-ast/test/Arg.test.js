@@ -22,7 +22,7 @@ describe('Arg', () => {
       { key: 'k', guard, doc: 'D.\n', unused: true, span });
 
     expect(a.kind).toBe('arg');
-    expect(a.name).toBe('v');
+    expect(a.id).toBe('v');
     expect(a.argKind).toBe('optKeyword');
     expect(a.key).toBe('k');
     expect(a.guard).toBe(guard);
@@ -31,7 +31,7 @@ describe('Arg', () => {
     expect(a.span).toStrictEqual(span);
     expect(a.tag.string).toBe('core.flan.ast.Arg@1');
     expect(keysOf(a))
-      .toEqual(['doc', 'guard', 'key', 'kind', 'name', 'span', 'unused']);
+      .toEqual(['doc', 'guard', 'id', 'key', 'kind', 'span', 'unused']);
   });
 
   test('has only what it is given', () => {
@@ -40,7 +40,7 @@ describe('Arg', () => {
     expect([a.key, a.guard, a.doc, a.unused, a.span]).toStrictEqual(
       [null, null, null, false, null]);
     expect(keysOf(a))
-      .toEqual(['kind', 'name']);
+      .toEqual(['id', 'kind']);
   });
 
   test.each`
@@ -51,10 +51,10 @@ describe('Arg', () => {
     ${'keyword'}     | ${'k'}
     ${'optKeyword'}  | ${'k'}
     ${'keywordRest'} | ${null}
-  `('is a placeholder, with no name, of kind $kind', ({ kind, key }) => {
+  `('is a placeholder, with no id, of kind $kind', ({ kind, key }) => {
     const a = Arg.of(null, kind, { key });
 
-    expect([a.name, a.argKind, a.key]).toStrictEqual([null, kind, key]);
+    expect([a.id, a.argKind, a.key]).toStrictEqual([null, kind, key]);
     expect(keysOf(a)).toEqual((key === null) ? ['kind'] : ['key', 'kind']);
 
     const guarded = Arg.of(null, kind, { key, guard: VarRef.of('Int') });
@@ -66,7 +66,7 @@ describe('Arg', () => {
 
   test.each`
     what                             | make
-    ${'a non-string name'}           | ${() => Arg.of(/** @type {*} */ (1), 'required')}
+    ${'a non-string id'}             | ${() => Arg.of(/** @type {*} */ (1), 'required')}
     ${'an unknown kind'}             | ${() => Arg.of('x', /** @type {*} */ ('maybe'))}
     ${'a keyword one with no key'}   | ${() => Arg.of('x', 'keyword')}
     ${'a positional one with a key'} | ${() => Arg.of('x', 'opt', { key: 'k' })}
@@ -88,10 +88,10 @@ describe('Arg', () => {
 
     expect(bare).toBeInstanceOf(Arg);
     expect(bare.span).toBeNull();
-    expect([bare.name, bare.argKind, bare.key])
+    expect([bare.id, bare.argKind, bare.key])
       .toStrictEqual(['k', 'keyword', 'k']);
     expect(bare.guard).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (bare.guard).name).toBe('Int');
+    expect(/** @type {VarRef} */ (bare.guard).id).toBe('Int');
     expect(/** @type {VarRef} */ (bare.guard).span).toBeNull();
   });
 });
@@ -102,31 +102,31 @@ describe('ClassVar', () => {
     const v    = ClassVar.of('n', { opt: true, mutable: true, span });
 
     expect(v.kind).toBe('classVar');
-    expect([v.name, v.guard, v.opt, v.mutable, v.memberClass, v.unused, v.doc])
+    expect([v.id, v.guard, v.opt, v.mutable, v.memberClass, v.unused, v.doc])
       .toStrictEqual(['n', null, true, true, false, false, null]);
     expect(v.span).toStrictEqual(span);
     expect(v.tag.string).toBe('core.flan.ast.ClassVar@1');
     expect(keysOf(v))
-      .toEqual(['mutable', 'name', 'opt', 'span']);
+      .toEqual(['id', 'mutable', 'opt', 'span']);
 
     const g = VarRef.of('Int', { start: 11, length: 3 });
     const c = ClassVar.of('x', { guard: g, opt: true, span });
 
     expect(c.guard).toBe(g);
     expect(keysOf(c))
-      .toEqual(['guard', 'name', 'opt', 'span']);
+      .toEqual(['guard', 'id', 'opt', 'span']);
 
     const m = ClassVar.of('y', { guard: g, mutable: true, span });
 
     expect(m.guard).toBe(g);
     expect(m.mutable).toBe(true);
     expect(keysOf(m))
-      .toEqual(['guard', 'mutable', 'name', 'span']);
+      .toEqual(['guard', 'id', 'mutable', 'span']);
   });
 
   test.each`
     what                                 | make
-    ${'a non-string name'}               | ${() => ClassVar.of(/** @type {*} */ (1))}
+    ${'a non-string id'}                 | ${() => ClassVar.of(/** @type {*} */ (1))}
     ${'a member class which is opt'}     | ${() => ClassVar.of('I', { memberClass: true, opt: true })}
     ${'a member class which is let'}     | ${() => ClassVar.of('I', { memberClass: true, mutable: true })}
     ${'a non-VarRef guard'}              | ${() => ClassVar.of('x', { guard: /** @type {*} */ ('Int') })}
@@ -152,7 +152,7 @@ describe('ClassVar', () => {
 
     expect(bareGuarded.span).toBeNull();
     expect(bareGuarded.guard).toBeInstanceOf(VarRef);
-    expect(/** @type {VarRef} */ (bareGuarded.guard).name).toBe('Int');
+    expect(/** @type {VarRef} */ (bareGuarded.guard).id).toBe('Int');
     expect(/** @type {VarRef} */ (bareGuarded.guard).span).toBeNull();
   });
 });

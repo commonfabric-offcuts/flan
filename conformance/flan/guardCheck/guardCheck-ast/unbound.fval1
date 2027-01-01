@@ -3,6 +3,6 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.GuardCheck@1 {
     span: { start: 7, length: 20 },
     expr: #core.flan.ast.Literal@1 { value: 1 },
-    guard: #core.flan.ast.VarRef@1 { name: @Nope }
+    guard: #core.flan.ast.VarRef@1 { id: @Nope }
   }
 }

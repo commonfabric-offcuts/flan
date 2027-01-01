@@ -143,7 +143,7 @@ describe('imports of a top-level program', () => {
 
   test('lets the function\'s declared argument hide an import of its name', () => {
     const program = Program.of(
-      [Import.of('core:base', [{ key: 'Any', name: 'it' }])],
+      [Import.of('core:base', [{ key: 'Any', id: 'it' }])],
       /** @type {*} */ (FlanParser.parseTopLevelProgram('it', 'test', 'it')
         .body));
 
@@ -389,7 +389,7 @@ describe('the intrinsics, as an evaluation option', () => {
 
     // The universal prelude's `intrinsics` is not an import of the program's.
     expect(block.imports.some((n) => n.bindings.some(
-      (b) => (b.name === 'intrinsics')))).toBe(false);
+      (b) => (b.id === 'intrinsics')))).toBe(false);
   });
 
   test('the forms with `?` call the set\'s methods, not shortcuts', () => {

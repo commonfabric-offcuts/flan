@@ -177,7 +177,7 @@ describe('reading an AST from data', () => {
   const misread = (/** @type {string} */ text) => FlanAst.programFromValue(
     Fval1Parser.parseOne(
       Fval1Stringifier.stringify(FlanParser.parseProgram(text)).replaceAll(
-        'name: @"break out"', 'name: @"break break"')));
+        'id: @"break out"', 'id: @"break break"')));
 
   test('throws for an unnamed `break` reaching a loop out of a function', () => {
     const text =

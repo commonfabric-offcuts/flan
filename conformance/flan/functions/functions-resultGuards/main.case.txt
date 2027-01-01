@@ -437,14 +437,14 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
     args: [
       #core.flan.ast.Arg@1 {
         guard: #core.flan.ast.VarRef@1 {
-          name: @Int,
+          id: @Int,
           span: {
             length: 3,
             start: 10
           }
         },
+        id: @x,
         kind: @required,
-        name: @x,
         span: {
           length: 8,
           start: 5
@@ -461,7 +461,7 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
         start: 28
       },
       target: #core.flan.ast.VarRef@1 {
-        name: @x,
+        id: @x,
         span: {
           length: 1,
           start: 28
@@ -469,7 +469,7 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
       }
     },
     resultGuard: #core.flan.ast.VarRef@1 {
-      name: @String,
+      id: @String,
       span: {
         length: 6,
         start: 18
@@ -484,12 +484,12 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         },
         {
-          key: @String,
-          name: @String
+          id: @String,
+          key: @String
         }
       ],
       source: "core:base"

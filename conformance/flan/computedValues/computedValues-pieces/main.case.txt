@@ -343,7 +343,7 @@ $ flan --debug-ast --eval '[hole, (x), 1, (y + 1), hole]'
           message: #core.flan.ast.Message@1 {
             args: [
               #core.flan.ast.VarRef@1 {
-                name: @x,
+                id: @x,
                 span: {
                   length: 1,
                   start: 8
@@ -360,7 +360,7 @@ $ flan --debug-ast --eval '[hole, (x), 1, (y + 1), hole]'
                 message: #core.flan.ast.Message@1 {
                   args: [
                     #core.flan.ast.VarRef@1 {
-                      name: @y,
+                      id: @y,
                       span: {
                         length: 1,
                         start: 16

@@ -107,8 +107,8 @@ export class Block extends FabricPickle {
       throw FlanArgError.mustBe('vars', 'Array<VarDef>');
     } else if (!Array.isArray(funcs)
         || !funcs.every((f) => (((f?.kind === 'function')
-          || (f?.kind === 'class')) && (f.name !== null)))) {
-      throw FlanArgError.mustBe('funcs', 'Array<Function|Class>, each named');
+          || (f?.kind === 'class')) && (f.id !== null)))) {
+      throw FlanArgError.mustBe('funcs', 'Array<Function|Class>, each with an id');
     } else if ((result !== null) && !AstPayload.isExpression(result)) {
       throw FlanArgError.mustBe('result', Block.#RESULT);
     } else if ((breakerName !== null) && (typeof breakerName !== 'string')) {
@@ -119,17 +119,17 @@ export class Block extends FabricPickle {
     }
 
     const declared = new Set();
-    const names    = [
-      ...vars.map((v) => v.name),
-      ...funcs.map((f) => f.name)
+    const ids      = [
+      ...vars.map((v) => v.id),
+      ...funcs.map((f) => f.id)
     ];
 
-    for (const name of names) {
-      if (declared.has(name)) {
+    for (const id of ids) {
+      if (declared.has(id)) {
         throw FlanArgError.mustBe(
-          'vars and funcs', 'without two definitions of one name');
+          'vars and funcs', 'without two definitions of one id');
       }
-      declared.add(name);
+      declared.add(id);
     }
 
     const theVars       = Object.freeze([...vars]);

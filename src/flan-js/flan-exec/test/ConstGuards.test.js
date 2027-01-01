@@ -293,7 +293,7 @@ describe('`const` guards', () => {
     const def  = /** @type {VarDef} */ (body.vars[0]);
 
     expect(def.guard).toBeInstanceOf(VarRef);
-    expect(def.guard?.name).toBe('Int');
+    expect(def.guard?.id).toBe('Int');
     expect(def.doc).toBe('Answer.\n');
     expect(def.unused).toBe(true);
 

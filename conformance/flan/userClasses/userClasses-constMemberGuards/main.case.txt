@@ -284,15 +284,16 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
+        id: @C,
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [
             #core.flan.ast.Arg@1 {
-              kind: @rest,
-              name: @"new args"
+              id: @"new args",
+              kind: @rest
             },
             #core.flan.ast.Arg@1 {
-              kind: @keywordRest,
-              name: @"new keywords"
+              id: @"new keywords",
+              kind: @keywordRest
             }
           ],
           expr: #core.flan.ast.Block@1 {
@@ -300,10 +301,10 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
               statements: [
                 #core.flan.ast.SuperConstruct@1 {
                   args: #core.flan.ast.VarRef@1 {
-                    name: @"new args"
+                    id: @"new args"
                   },
                   keywords: #core.flan.ast.VarRef@1 {
-                    name: @"new keywords"
+                    id: @"new keywords"
                   }
                 }
               ]
@@ -322,7 +323,7 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
                   },
                   value: 1
                 },
-                name: @x,
+                id: @x,
                 span: {
                   length: 18,
                   start: 17
@@ -339,13 +340,13 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
         instanceVars: [
           #core.flan.ast.ClassVar@1 {
             guard: #core.flan.ast.VarRef@1 {
-              name: @Int,
+              id: @Int,
               span: {
                 length: 3,
                 start: 28
               }
             },
-            name: @x,
+            id: @x,
             span: {
               length: 18,
               start: 17
@@ -353,7 +354,6 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
             unused: true
           }
         ],
-        name: @C,
         span: {
           length: 37,
           start: 0
@@ -366,12 +366,12 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
           resultOpt: true
         },
         superclass: #core.flan.ast.VarRef@1 {
-          name: @Object
+          id: @Object
         }
       }
     ],
     result: #core.flan.ast.VarRef@1 {
-      name: @C,
+      id: @C,
       span: {
         length: 1,
         start: 42
@@ -387,12 +387,12 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Object,
-          name: @Object
+          id: @Object,
+          key: @Object
         },
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         }
       ],
       source: "core:base"

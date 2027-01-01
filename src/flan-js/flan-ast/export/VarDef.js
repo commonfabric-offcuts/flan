@@ -26,21 +26,21 @@ import { AstPayload } from '#p/AstPayload';
  * marked `unused`, which says that its name is bound and never used, on purpose
  * (see `UnusedBindings`).
  *
- * As a value, it is the pickle `core.flan.ast.VarDef@1 { name, guard?, expr,
+ * As a value, it is the pickle `core.flan.ast.VarDef@1 { id, guard?, expr,
  * opt?, mutable?, unused?, doc? }` (see the manual's page on Flan AST types),
- * whose `name` is a `symbol`, whose `guard`, a `VarRef`, is there only when
+ * whose `id` is a `symbol`, whose `guard`, a `VarRef`, is there only when
  * the declaration carries a guard, whose `opt`, `mutable`, and `unused`, each
  * the `boolean` `true`, are there only for an optional declaration, a mutable
  * one, and one marked unused, and whose `doc`, a `string`, is there only if it
- * has one; the getter {@link #name} gives the name as a plain JS string, as
+ * has one; the getter {@link #id} gives the id as a plain JS string, as
  * {@link VarDef.of} takes it.
  */
 export class VarDef extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {string} The name, which may be any string. */
-  #name;
+  /** @type {string} The id, which may be any string. */
+  #id;
 
   /** @type {FlanExpression} The expression whose value the name is bound to. */
   #expr;
@@ -64,7 +64,7 @@ export class VarDef extends FabricPickle {
    * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [opt] Whether the name may be bound to `void`
@@ -78,10 +78,10 @@ export class VarDef extends FabricPickle {
    * @param {?VarRef} [guard] The guard (`VarRef`), or `null` (the default) for
    *   none.
    */
-  constructor(name, expr, span = null, opt = false, mutable = false,
+  constructor(id, expr, span = null, opt = false, mutable = false,
       doc = null, unused = false, guard = null) {
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
+    if (typeof id !== 'string') {
+      throw FlanArgError.mustBe('id', 'string');
     } else if (!AstPayload.isExpression(expr)) {
       throw FlanArgError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
     } else if (typeof opt !== 'boolean') {
@@ -100,7 +100,7 @@ export class VarDef extends FabricPickle {
 
     const theSpan = AstPayload.spanOf(span);
     /** @type {Array<[string, *]>} */
-    const fields  = [['expr', expr], ['name', AstPayload.symbol(name)]];
+    const fields  = [['expr', expr], ['id', AstPayload.symbol(id)]];
 
     if (doc !== null) {
       fields.push(['doc', AstPayload.string(doc)]);
@@ -124,7 +124,7 @@ export class VarDef extends FabricPickle {
 
     super(VarDef.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name    = name;
+    this.#id    = id;
     this.#expr    = expr;
     this.#opt     = opt;
     this.#mutable = mutable;
@@ -166,9 +166,9 @@ export class VarDef extends FabricPickle {
     return this.#mutable;
   }
 
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
+  /** @returns {string} The id. */
+  get id() {
+    return this.#id;
   }
 
   /**
@@ -214,7 +214,7 @@ export class VarDef extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [opt] Whether the name may be bound to `void`
@@ -229,9 +229,9 @@ export class VarDef extends FabricPickle {
    *   none.
    * @returns {VarDef} The instance.
    */
-  static of(name, expr, span = null, opt = false, mutable = false,
+  static of(id, expr, span = null, opt = false, mutable = false,
       doc = null, unused = false, guard = null) {
-    return new VarDef(name, expr, span, opt, mutable, doc, unused, guard);
+    return new VarDef(id, expr, span, opt, mutable, doc, unused, guard);
   }
 
   static {

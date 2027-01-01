@@ -251,7 +251,7 @@ $ bash tree.txt missing missing.flan && flan --debug-ast missing
     },
     statements: [
       #core.flan.ast.VarRef@1 {
-        name: @a,
+        id: @a,
         span: {
           length: 1,
           start: 36
@@ -263,8 +263,8 @@ $ bash tree.txt missing missing.flan && flan --debug-ast missing
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @a,
-          name: @a
+          id: @a,
+          key: @a
         }
       ],
       source: "module:not.there",

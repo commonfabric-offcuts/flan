@@ -198,7 +198,7 @@ $ flan --debug-ast --eval '(fn () :: ?Int => 1)'
     },
     resultGuard: #core.flan.ast.OptionalGuard@1 {
       guard: #core.flan.ast.VarRef@1 {
-        name: @Int,
+        id: @Int,
         span: {
           length: 3,
           start: 11
@@ -218,8 +218,8 @@ $ flan --debug-ast --eval '(fn () :: ?Int => 1)'
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Int,
-          name: @Int
+          id: @Int,
+          key: @Int
         }
       ],
       source: "core:base"
@@ -269,7 +269,7 @@ on-argument.fval1: At `body.args[0].guard`: Expected a `VarRef`; got an `Optiona
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { id: @Int } } }'
 --
 stderr:
 (program): At `body`: Expected an expression; got an `OptionalGuard`.

@@ -49,7 +49,7 @@ const expressionsOf = (text) =>
  * @param {*} expression The expression's node.
  * @returns {string} The name.
  */
-const variableName = (expression) => rootOf(expression).name;
+const variableName = (expression) => rootOf(expression).id;
 
 /**
  * Gets the length of the chain of calls an expression is: how many forms

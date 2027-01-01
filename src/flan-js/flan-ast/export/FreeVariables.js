@@ -146,11 +146,11 @@ export class FreeVariables {
         const inner = new FreeVariables(this.#except);
         const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
           FreeVariables.#SUPER,
-          ...((node.name === null) ? [] : [node.name]),
-          ...node.instanceVars.map((v) => v.name),
-          ...node.instanceFuncs.map((f) => /** @type {string} */ (f.name)),
-          ...node.staticVars.map((v) => v.name),
-          ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))]);
+          ...((node.id === null) ? [] : [node.id]),
+          ...node.instanceVars.map((v) => v.id),
+          ...node.instanceFuncs.map((f) => /** @type {string} */ (f.id)),
+          ...node.staticVars.map((v) => v.id),
+          ...node.staticFuncs.map((f) => /** @type {string} */ (f.id))]);
 
         for (const v of [...node.instanceVars, ...node.staticVars]) {
           if (v.guard !== null) {
@@ -197,10 +197,10 @@ export class FreeVariables {
         const inner = new FreeVariables(this.#except);
         /** @type {Set<string|symbol>} */
         const bound = new Set(node.args.flatMap((a) =>
-          (a.name === null) ? [] : [a.name]));
+          (a.id === null) ? [] : [a.id]));
 
-        if (node.ownName !== null) {
-          bound.add(node.ownName);
+        if (node.ownId !== null) {
+          bound.add(node.ownId);
         }
 
         inner.#add(node.expr);
@@ -314,8 +314,8 @@ export class FreeVariables {
       }
 
       case 'varRef': {
-        if (!this.#variables.has(node.name) && !this.#except?.has(node)) {
-          this.#variables.set(node.name, node);
+        if (!this.#variables.has(node.id) && !this.#except?.has(node)) {
+          this.#variables.set(node.id, node);
         }
         break;
       }
@@ -347,8 +347,8 @@ export class FreeVariables {
         // what its expression refers to.
         this.#add(node.expr);
 
-        if (!this.#variables.has(node.name)) {
-          this.#variables.set(node.name, VarRef.of(node.name, node.span));
+        if (!this.#variables.has(node.id)) {
+          this.#variables.set(node.id, VarRef.of(node.id, node.span));
         }
         break;
       }
@@ -400,11 +400,11 @@ export class FreeVariables {
         addPart(v.guard);
       }
       addPart(v.expr);
-      declared.add(v.name);
+      declared.add(v.id);
     }
 
     for (const f of node.funcs) {
-      declared.add(/** @type {string} */ (f.name));
+      declared.add(/** @type {string} */ (f.id));
     }
 
     for (const f of node.funcs) {

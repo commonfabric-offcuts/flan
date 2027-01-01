@@ -234,7 +234,7 @@ describe('a module which is an AST', () => {
    */
   const astOf = (expr, rest = ', exports: [@x]') =>
     '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], '
-      + `vars: [#core.flan.ast.VarDef@1 { name: @x, expr: ${expr} }] }${rest} }`;
+      + `vars: [#core.flan.ast.VarDef@1 { id: @x, expr: ${expr} }] }${rest} }`;
 
   test('gives what it exports', () => {
     expect(run(TEXT, projectOf({ a: astOf('#core.flan.ast.Literal@1 { value: 5 }') })))
@@ -242,7 +242,7 @@ describe('a module which is an AST', () => {
   });
 
   test('has its locations by position, whatever path its spans have', () => {
-    const a = astOf('#core.flan.ast.VarRef@1 { name: @nope, span: '
+    const a = astOf('#core.flan.ast.VarRef@1 { id: @nope, span: '
       + '{ path: "z", start: 3, length: 4 } }',
     ', exports: [@x], span: { path: "y", start: 1, length: 9 }');
     const locators = new Map();

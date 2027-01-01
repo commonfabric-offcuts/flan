@@ -579,7 +579,7 @@ mod tests {
 
     #[test]
     fn reads_standalone_nodes_and_expressions() {
-        let arg_val = parse_fval("fval1: #core.flan.ast.Arg@1 { name: @x, kind: @required }");
+        let arg_val = parse_fval("fval1: #core.flan.ast.Arg@1 { id: @x, kind: @required }");
         assert!(matches!(node_from_value(&arg_val), Ok(CoreNode::Arg(_))));
         assert!(
             expr_from_value(&arg_val)
@@ -601,7 +601,7 @@ mod tests {
         ));
 
         let og_val = parse_fval(
-            "fval1: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }",
+            "fval1: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { id: @Int } }",
         );
         assert!(matches!(
             node_from_value(&og_val),
@@ -609,7 +609,7 @@ mod tests {
         ));
 
         let imp_val = parse_fval(
-            r#"fval1: #core.flan.ast.Import@1 { source: "core:errors", bindings: [{ key: @messageOf, name: @m }] }"#,
+            r#"fval1: #core.flan.ast.Import@1 { source: "core:errors", bindings: [{ key: @messageOf, id: @m }] }"#,
         );
         assert!(matches!(node_from_value(&imp_val), Ok(CoreNode::Import(_))));
     }
@@ -618,7 +618,7 @@ mod tests {
     fn reports_ast_paths_for_all_five_static_checks() {
         // 1. LoopBreaks
         let loop_err = program_from_value(&parse_fval(
-            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @"break break" } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @"break break" } }"#,
         ))
         .unwrap_err();
         assert_eq!(
@@ -638,7 +638,7 @@ mod tests {
 
         // 3. ClassChecks (including OptionalGuard resultGuard.guard path)
         let class_err = program_from_value(&parse_fval(
-            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, mutable: true }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }] } }, instanceMethods: [#core.flan.ast.Function@1 { name: @m, args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @x } }, expr: #core.flan.ast.Literal@1 { value: 1 } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }",
+            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { id: @x, mutable: true }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }] } }, instanceMethods: [#core.flan.ast.Function@1 { name: @m, args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { id: @x } }, expr: #core.flan.ast.Literal@1 { value: 1 } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }",
         ))
         .unwrap_err();
         assert_eq!(
@@ -648,7 +648,7 @@ mod tests {
 
         // 4. OwnDeclarationUses
         let own_err = program_from_value(&parse_fval(
-            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.VarRef@1 { name: @x } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }",
+            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { id: @x, expr: #core.flan.ast.VarRef@1 { id: @x } }], statements: [], result: #core.flan.ast.VarRef@1 { id: @x } } }",
         ))
         .unwrap_err();
         assert_eq!(
@@ -657,7 +657,7 @@ mod tests {
         );
 
         let own_guard_err = program_from_value(&parse_fval(
-            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Literal@1 { value: 1 }, guard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @x } } } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }",
+            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { id: @x, expr: #core.flan.ast.GuardCheck@1 { expr: #core.flan.ast.Literal@1 { value: 1 }, guard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { id: @x } } } }], statements: [], result: #core.flan.ast.VarRef@1 { id: @x } } }",
         ))
         .unwrap_err();
         assert_eq!(
@@ -667,7 +667,7 @@ mod tests {
 
         // 5. UnusedBindings
         let unused_err = program_from_value(&parse_fval(
-            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] } }",
+            "fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { id: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] } }",
         ))
         .unwrap_err();
         assert_eq!(

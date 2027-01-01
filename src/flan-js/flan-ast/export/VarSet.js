@@ -17,18 +17,18 @@ import { AstPayload } from '#p/AstPayload';
  * an expression: it has no value. Make one with {@link VarSet.of}.
  *
  * As a value, it is the pickle
- * `core.flan.ast.VarSet@1 { name, expr, opt? }` (see the manual's page on
- * Flan AST types), whose `name` is a `symbol`, and whose `opt`, the
+ * `core.flan.ast.VarSet@1 { id, expr, opt? }` (see the manual's page on
+ * Flan AST types), whose `id` is a `symbol`, and whose `opt`, the
  * `boolean` `true`, is there only for an optional assignment; the getter
- * {@link #name} gives the name as a plain JS string, as {@link VarSet.of}
+ * {@link #id} gives the id as a plain JS string, as {@link VarSet.of}
  * takes it.
  */
 export class VarSet extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {string} The name, which may be any string. */
-  #name;
+  /** @type {string} The id, which may be any string. */
+  #id;
 
   /** @type {FlanExpression} The expression whose value is assigned. */
   #expr;
@@ -40,15 +40,15 @@ export class VarSet extends FabricPickle {
    * Constructs an instance. Use {@link VarSet.of} rather than calling
    * this directly.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
    */
-  constructor(name, expr, span = null, opt = false) {
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
+  constructor(id, expr, span = null, opt = false) {
+    if (typeof id !== 'string') {
+      throw FlanArgError.mustBe('id', 'string');
     } else if (!AstPayload.isExpression(expr)) {
       throw FlanArgError.mustBe('expr', AstPayload.EXPRESSION_TYPES);
     } else if (typeof opt !== 'boolean') {
@@ -57,7 +57,7 @@ export class VarSet extends FabricPickle {
 
     const theSpan = AstPayload.spanOf(span);
     /** @type {Array<[string, *]>} */
-    const fields  = [['expr', expr], ['name', AstPayload.symbol(name)]];
+    const fields  = [['expr', expr], ['id', AstPayload.symbol(id)]];
 
     if (opt) {
       fields.push(['opt', FabricBoolean.TRUE]);
@@ -65,7 +65,7 @@ export class VarSet extends FabricPickle {
 
     super(VarSet.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name = name;
+    this.#id = id;
     this.#expr = expr;
     this.#opt  = opt;
     this.#span = theSpan;
@@ -85,9 +85,9 @@ export class VarSet extends FabricPickle {
     return 'varSet';
   }
 
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
+  /** @returns {string} The id. */
+  get id() {
+    return this.#id;
   }
 
   /**
@@ -113,15 +113,15 @@ export class VarSet extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {FlanExpression} expr The expression.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {boolean} [opt] Whether the assignment may give the variable
    *   `void` (`false` by default).
    * @returns {VarSet} The instance.
    */
-  static of(name, expr, span = null, opt = false) {
-    return new VarSet(name, expr, span, opt);
+  static of(id, expr, span = null, opt = false) {
+    return new VarSet(id, expr, span, opt);
   }
 
   static {

@@ -26,8 +26,8 @@ $ flan --debug-ast=docs small.flan
             doc: """
               The value.
               """,
+            id: @x,
             kind: @required,
-            name: @x,
             span: {
               length: 1,
               start: 116
@@ -38,13 +38,13 @@ $ flan --debug-ast=docs small.flan
           The identity.
           """,
         expr: #core.flan.ast.VarRef@1 {
-          name: @x,
+          id: @x,
           span: {
             length: 1,
             start: 122
           }
         },
-        name: @id,
+        id: @id,
         span: {
           length: 13,
           start: 110
@@ -69,7 +69,7 @@ $ flan --debug-ast=docs small.flan
           },
           value: 1
         },
-        name: @one,
+        id: @one,
         span: {
           length: 13,
           start: 39
@@ -96,8 +96,8 @@ $ flan --debug-ast small.flan
       #core.flan.ast.Function@1 {
         args: [
           #core.flan.ast.Arg@1 {
+            id: @x,
             kind: @required,
-            name: @x,
             span: {
               length: 1,
               start: 116
@@ -105,13 +105,13 @@ $ flan --debug-ast small.flan
           }
         ],
         expr: #core.flan.ast.VarRef@1 {
-          name: @x,
+          id: @x,
           span: {
             length: 1,
             start: 122
           }
         },
-        name: @id,
+        id: @id,
         span: {
           length: 13,
           start: 110
@@ -133,7 +133,7 @@ $ flan --debug-ast small.flan
           },
           value: 1
         },
-        name: @one,
+        id: @one,
         span: {
           length: 13,
           start: 39
@@ -174,7 +174,7 @@ $ flan --debug-ast=docs layout.flan
           },
           value: 1
         },
-        name: @a,
+        id: @a,
         span: {
           length: 11,
           start: 132
@@ -211,7 +211,7 @@ $ flan --debug-ast=docs sameLine.flan
           },
           value: 1
         },
-        name: @a,
+        id: @a,
         span: {
           length: 11,
           start: 47
@@ -246,7 +246,7 @@ $ flan --debug-ast=docs --eval -- "$(cat commandLine.txt)"
     },
     statements: [
       #core.flan.ast.VarRef@1 {
-        name: @x,
+        id: @x,
         span: {
           length: 1,
           start: 52
@@ -265,7 +265,7 @@ $ flan --debug-ast=docs --eval -- "$(cat commandLine.txt)"
           },
           value: 42
         },
-        name: @x,
+        id: @x,
         span: {
           length: 12,
           start: 39

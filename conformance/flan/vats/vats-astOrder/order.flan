@@ -20,16 +20,16 @@ fn withField(node, key, value) => (
 
 ---
 Gives why it isn't an AST once the variable which a program declares first, and
-gives, has the name `w`.
+gives, has the id `w`.
 ---
 fn whyOfRenamed(text) {
   const program  = flanCode.parse(text)
   const body     = program.payload[@body]
   const vars     = body.payload[@vars]
-  const renamed  = withField(vars[0], @name, @w)
+  const renamed  = withField(vars[0], @id, @w)
   const withVars = withField(body, @vars, vars.with(0, renamed))
   const changed  = withField(
-    withVars, @result, #core.flan.ast.VarRef@1 { name: @w })
+    withVars, @result, #core.flan.ast.VarRef@1 { id: @w })
   return whyOf(withField(program, @body, changed))
 }
 
@@ -65,7 +65,7 @@ classes.forEach(fn (-, members) {
 const body = #core.flan.ast.Block@1 { statements: [] }
 const a    = #core.flan.ast.Import@1 { source: "core:base", namespace: @a }
 const b    = #core.flan.ast.Import@1 {
-  source: "core:base", bindings: [{ key: @Int, name: @a }]
+  source: "core:base", bindings: [{ key: @Int, id: @a }]
 }
 const bad  = #core.flan.ast.Import@1 [1]
 const programs = [

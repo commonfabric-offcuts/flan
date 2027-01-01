@@ -1056,7 +1056,7 @@ export class ModuleLoader {
 
       uses.add(module);
 
-      for (const { key, name } of node.bindings) {
+      for (const { key, id: name } of node.bindings) {
         if (exports.has(key)) {
           bindings.push({ name, module, key });
         } else {
@@ -1646,10 +1646,10 @@ export class ModuleLoader {
     const spanOf = FlanAst.nearestSpanGetterOf(program);
 
     for (const unbound of UnboundNames.allOf(program, () => false)) {
-      const reference = VarRef.variableTextOf(unbound.name);
+      const reference = VarRef.variableTextOf(unbound.id);
 
       this.#note(FlanRuntimeError.withSpan(
-        (this.#grant.getElseNull(unbound.name) === null)
+        (this.#grant.getElseNull(unbound.id) === null)
           ? FlanRuntimeError.unboundVariable(reference)
           : FlanRuntimeError.notGrantedToModule(reference),
         spanOf(unbound)));
@@ -1851,7 +1851,7 @@ export class ModuleLoader {
   static #useSpansOf(program, node) {
     const spanOf = Translator.useSpanGetterOf(program);
 
-    return new Map(node.bindings.map(({ name }) => [name, spanOf(name)]));
+    return new Map(node.bindings.map(({ id: name }) => [name, spanOf(name)]));
   }
 
   static {

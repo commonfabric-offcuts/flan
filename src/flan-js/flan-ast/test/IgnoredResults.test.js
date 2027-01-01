@@ -299,7 +299,7 @@ describe('firstOf()', () => {
 
     test('but not past a nearer import of the name', () => {
       const node = Program.of(
-        [Import.of('core:base', [{ key: 'x', name: 'break k' }])],
+        [Import.of('core:base', [{ key: 'x', id: 'break k' }])],
         block([brk('break k', [ref('v')])]));
 
       expect(find(node)).toBeNull();

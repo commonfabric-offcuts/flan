@@ -11,7 +11,8 @@ other means. Before it is evaluated, the value is checked against the
   required one, any of the optional ones, and `span`, and no others.
 * Each field holds what its type in the shape says, an `array` with no
   holes where that is an array, and a `Function` or a `Class` in a block's
-  `funcs` with a `name`. A `Program` stands only at the root.
+  `funcs` with an `id`. A class's method, and no other `Function`, has a `name`.
+  A `Program` stands only at the root.
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt`,
   `mutable`, and `unused`, a `VarSet`'s `opt`, a `Block`'s `resultOpt`, a
   `Function`'s `resultOpt` and `unused`, an `Arg`'s `unused`, a `Class`'s
@@ -29,17 +30,17 @@ other means. Before it is evaluated, the value is checked against the
   have to have (see [declaring a project](../imports.md#declaring-a-project)),
   and not present if it has `exports`; no two of its `moduleExports` with one
   `name`, and each `name` an identifier; an `Import`'s `source` of the form
-  <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `name`
+  <code><i>scheme</i>:<i>path</i></code>, and its `bindings` with no `id`
   twice, and at least one unless it has a `namespace`; no reference, in a
   `Program`'s `body`, to one of its namespace imports' names, which are not
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's arguments in their order, no name or keyword twice, and a
-  placeholder (an `Arg` with no `name`) with no `doc`; a `ClassVar` with
+  placeholder (an `Arg` with no `id`) with no `doc`; a `ClassVar` with
   `memberClass: true` having no `guard`; a `Function` whose `resultGuard` is a
   `VoidGuard` having `resultOpt: true`, a `Block` body with no `result` (either
   directly or inside its `break return` wrapper block), and no unshadowed use of
   `break return` other than a bare `break()` with no arguments; a `Try`'s
-  `handler` or `finally`, and its `catchArg` (a `@required` `Arg` with a `name`
+  `handler` or `finally`, and its `catchArg` (a `@required` `Arg` with an `id`
   and no `doc`) only with a `handler`; a `Message`'s `keywords` in pairs, no
   keyword twice; a `Program`'s `exports` each a `const`, function, or class its
   `body` defines at its top level, none twice (``At `exports[0]`: Cannot export
@@ -96,12 +97,10 @@ other means. Before it is evaluated, the value is checked against the
   program's text (see [unused bindings](../declarations.md#unused-bindings)),
   the first which is not an error at its definition's path (``At
   `body.vars[0]`: Unused variable `x`: use it, or mark it `unused`.``, or
-  ``Cannot mark `x` unused: it is used.``); and a mark only on what has a
-  name to mark (an `unused` on a `Function`, `Class`, or `Arg` with no
-  `name` is
-  ``Expected no such field (only a name is marked unused)``). This is checked
-  last, after the rules of
-  classes.
+  ``Cannot mark `x` unused: it is used.``); and a mark only on what has an `id`
+  to mark (an `unused` on a `Function`, `Class`, or `Arg` with no `id` is
+  ``Expected no such field (only an `id` is marked unused)``). This is checked
+  last, after the rules of classes.
 
 Where one of these rules depends on the message of a `Call` (on whether it is a
 `break` with an argument, say), a `message` which is a `Literal` whose value is a

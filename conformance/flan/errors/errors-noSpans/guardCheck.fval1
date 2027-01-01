@@ -3,7 +3,7 @@ fval1: #core.flan.ast.Program@1 {
   imports: [
     #core.flan.ast.Import@1 {
       source: "core:base",
-      bindings: [{ key: @Int, name: @Int }]
+      bindings: [{ key: @Int, id: @Int }]
     }
   ],
   body: #core.flan.ast.Block@1 {
@@ -13,7 +13,7 @@ fval1: #core.flan.ast.Program@1 {
       expr: #core.flan.ast.Literal@1 { value: "x" },
       guard: #core.flan.ast.VarRef@1 {
         span: { start: 40, length: 3 },
-        name: @Int
+        id: @Int
       }
     }
   }

@@ -28,6 +28,6 @@ const values = [
   #my.Thing@1 { a: f },
   #.m(1, [f], k: f),
   #.m(1, k: [2, f]),
-  #core.flan.ast.VarRef@1 { name: f }
+  #core.flan.ast.VarRef@1 { id: f }
 ]
 values.forEach(fn (-, value) { fval1.write(stdout, whyOf(value)) })

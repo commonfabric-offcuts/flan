@@ -99,13 +99,13 @@ import { Function as FunctionNode } from '#x/Function';
  * is assigned exactly once by its constructor, and every static variable by
  * its static constructor, among other things) is `ClassChecks`'s.
  *
- * As a value, it is the pickle `core.flan.ast.Class@1 { name?, doc?, final?,
+ * As a value, it is the pickle `core.flan.ast.Class@1 { id?, doc?, final?,
  * superclass, instanceVars?, instanceConstructor, instanceMethods?,
  * finalMethodNames?, instanceFuncs?, staticVars?, staticConstructor,
  * staticMethods?, staticFinalMethodNames?, staticFuncs? }` (see the manual's
  * page on Flan AST types), whose `finalMethodNames` and
  * `staticFinalMethodNames` are arrays of `symbol`s, there only if not
- * empty; whose `name`, a `symbol`, is absent for an anonymous class; whose
+ * empty; whose `id`, a `symbol`, is absent for an anonymous class; whose
  * `final`, the `boolean` `true`, is there only for a class declared
  * `final`; whose `superclass` is an expression;
  * whose `instanceVars` and `staticVars` are arrays of `ClassVar`s; whose
@@ -117,8 +117,8 @@ export class Class extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {?string} The name, or `null` for an anonymous class. */
-  #name;
+  /** @type {?string} The id, or `null` for an anonymous class. */
+  #id;
 
   /** @type {ReadonlyArray<ClassVar>} The instance variables. */
   #instanceVars;
@@ -172,7 +172,7 @@ export class Class extends FabricPickle {
    * Constructs an instance. Use {@link Class.of} rather than calling this
    * directly.
    *
-   * @param {?string} name The name, or `null` for an anonymous class.
+   * @param {?string} id The id, or `null` for an anonymous class.
    * @param {ReadonlyArray<ClassVar>} instanceVars The instance variables.
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
@@ -190,27 +190,27 @@ export class Class extends FabricPickle {
    * @param {boolean} [unused] Whether the class statement is marked unused
    *   (`false` by default); only a named class may be.
    */
-  constructor(name, instanceVars, instanceConstructor, instanceMethods,
+  constructor(id, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
       isFinal = false, doc = null, statics = null, superclass = null,
       unused = false) {
-    if ((name !== null) && (typeof name !== 'string')) {
-      throw FlanArgError.mustBe('name', 'string or null');
+    if ((id !== null) && (typeof id !== 'string')) {
+      throw FlanArgError.mustBe('id', 'string or null');
     } else if ((instanceConstructor?.kind !== 'function')
-        || (instanceConstructor.name !== null)
+        || (instanceConstructor.shownName !== null)
         || (instanceConstructor.resultGuard !== null)) {
       throw FlanArgError.mustBe('instanceConstructor',
-        'Function with no name and no resultGuard');
-    } else if (!Class.#isNamedFunctions(instanceMethods)) {
+        'Function with no id or name, and no resultGuard');
+    } else if (!Class.#isMethods(instanceMethods)) {
       throw FlanArgError.mustBe('instanceMethods',
-        'Array<Function>, each named');
-    } else if (!Class.#isNamedFunctions(instanceFuncs)) {
+        'Array<Function>, each with a name');
+    } else if (!Class.#isHelpers(instanceFuncs)) {
       throw FlanArgError.mustBe('instanceFuncs',
-        'Array<Function>, each named');
+        'Array<Function>, each with an id');
     } else if (typeof isFinal !== 'boolean') {
       throw FlanArgError.mustBe('isFinal', 'boolean');
-    } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
-      throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
+    } else if ((typeof unused !== 'boolean') || (unused && (id === null))) {
+      throw FlanArgError.mustBe('unused', 'boolean, `false` without an id');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('doc', 'string|null');
     } else if ((statics !== null) && (typeof statics !== 'object')) {
@@ -228,17 +228,17 @@ export class Class extends FabricPickle {
       ?? FunctionNode.of(null, [], Block.of([], null, null), null, null, true);
 
     if ((staticConstructor?.kind !== 'function')
-        || (staticConstructor.name !== null)
+        || (staticConstructor.shownName !== null)
         || (staticConstructor.args.length !== 0)
         || (staticConstructor.resultGuard !== null)) {
       throw FlanArgError.mustBe('statics.staticConstructor',
-        'Function with no name, no arguments, and no resultGuard');
-    } else if (!Class.#isNamedFunctions(staticMethods)) {
+        'Function with no id or name, no arguments, and no resultGuard');
+    } else if (!Class.#isMethods(staticMethods)) {
       throw FlanArgError.mustBe('statics.staticMethods',
-        'Array<Function>, each named');
-    } else if (!Class.#isNamedFunctions(staticFuncs)) {
+        'Array<Function>, each with a name');
+    } else if (!Class.#isHelpers(staticFuncs)) {
       throw FlanArgError.mustBe('statics.staticFuncs',
-        'Array<Function>, each named');
+        'Array<Function>, each with an id');
     }
 
     const theFinals       = Class.#checkFinals(finalMethodNames,
@@ -258,8 +258,8 @@ export class Class extends FabricPickle {
     /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
     const fields     = [];
 
-    if (name !== null) {
-      fields.push(['name', AstPayload.symbol(name)]);
+    if (id !== null) {
+      fields.push(['id', AstPayload.symbol(id)]);
     }
 
     if (doc !== null) {
@@ -318,7 +318,7 @@ export class Class extends FabricPickle {
 
     super(Class.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name            = name;
+    this.#id              = id;
     this.#instanceVars    = theVars;
     this.#instanceMethods = theMethods;
     this.#instanceFuncs   = theFuncs;
@@ -416,11 +416,11 @@ export class Class extends FabricPickle {
   }
 
   /**
-   * @returns {?string} The name, which the class's own code binds to it; or
+   * @returns {?string} The id, which the class's own code binds to it; or
    * `null` for an anonymous class, whose code binds none.
    */
-  get name() {
-    return this.#name;
+  get id() {
+    return this.#id;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -553,7 +553,7 @@ export class Class extends FabricPickle {
   /**
    * Makes a class statement.
    *
-   * @param {?string} name The name, or `null` for an anonymous class.
+   * @param {?string} id The id, or `null` for an anonymous class.
    * @param {ReadonlyArray<ClassVar>} instanceVars The instance variables.
    * @param {FlanFunction} instanceConstructor The constructor.
    * @param {ReadonlyArray<FlanFunction>} instanceMethods The methods, each
@@ -572,12 +572,12 @@ export class Class extends FabricPickle {
    *   (`false` by default).
    * @returns {Class} The node.
    */
-  static of(name, instanceVars, instanceConstructor, instanceMethods,
+  static of(id, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span = null,
       isFinal = false, doc = null, statics = null, superclass = null,
       unused = false) {
     return new Class(
-      name, instanceVars, instanceConstructor, instanceMethods,
+      id, instanceVars, instanceConstructor, instanceMethods,
       instanceFuncs, span, isFinal, doc,
       statics, superclass, unused);
   }
@@ -591,20 +591,20 @@ export class Class extends FabricPickle {
    * @returns {ReadonlyArray<ClassVar>} The same, checked and frozen.
    */
   static #checkVars(vars, argName) {
-    const what = 'array of `ClassVar`, no name twice';
+    const what = 'array of `ClassVar`, no id twice';
 
     if (!Array.isArray(vars)) {
       throw FlanArgError.mustBe(argName, what);
     }
 
-    const names = new Set();
+    const ids = new Set();
 
     for (const v of vars) {
-      if (!(v instanceof ClassVar) || names.has(v.name)) {
+      if (!(v instanceof ClassVar) || ids.has(v.id)) {
         throw FlanArgError.mustBe(argName, what);
       }
 
-      names.add(v.name);
+      ids.add(v.id);
     }
 
     return Object.freeze([...vars]);
@@ -633,12 +633,25 @@ export class Class extends FabricPickle {
   }
 
   /**
-   * Tells whether something is an array of named `Function`s.
+   * Tells whether something is an array of helper functions: `Function`s, each
+   * with an id.
    *
    * @param {*} list The something.
    * @returns {boolean} Whether it is.
    */
-  static #isNamedFunctions(list) {
+  static #isHelpers(list) {
+    return Array.isArray(list)
+      && list.every((f) => (f?.kind === 'function') && (f.id !== null));
+  }
+
+  /**
+   * Tells whether something is an array of methods: `Function`s, each with a
+   * name.
+   *
+   * @param {*} list The something.
+   * @returns {boolean} Whether it is.
+   */
+  static #isMethods(list) {
     return Array.isArray(list)
       && list.every((f) => (f?.kind === 'function') && (f.name !== null));
   }

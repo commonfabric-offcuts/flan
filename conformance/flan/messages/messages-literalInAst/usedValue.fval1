@@ -20,7 +20,7 @@ fval1: #core.flan.ast.Program@1 {
                           value: @value
                         },
                         #core.flan.ast.VarRef@1 {
-                          name: @x
+                          id: @x
                         }
                       ],
                       name: @record
@@ -36,7 +36,7 @@ fval1: #core.flan.ast.Program@1 {
           name: @printStr
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @stdout
+          id: @stdout
         }
       }
     ],
@@ -53,12 +53,12 @@ fval1: #core.flan.ast.Program@1 {
                 value: #.break(1)
               },
               target: #core.flan.ast.VarRef@1 {
-                name: @"break k"
+                id: @"break k"
               }
             }
           ]
         },
-        name: @x
+        id: @x
       }
     ]
   }

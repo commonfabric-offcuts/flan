@@ -283,8 +283,8 @@ describe('class statements, parsed', () => {
     const node  = block.funcs[0];
 
     expect(node).toBeInstanceOf(Class);
-    expect(node.name).toBe('Point');
-    expect(node.instanceVars.map((/** @type {*} */ v) => v.name))
+    expect(node.id).toBe('Point');
+    expect(node.instanceVars.map((/** @type {*} */ v) => v.id))
       .toStrictEqual(['x', 'y', 'label', 'size']);
     expect(node.instanceVars[2].opt).toBe(true);
     expect(node.instanceVars[3].expr).toBeUndefined();
@@ -297,17 +297,17 @@ describe('class statements, parsed', () => {
 
     expect(body.kind).toBe('block');
     expect(body.statements.map((/** @type {*} */ st) =>
-      [st.kind, st.name, st.expr.name ?? null]))
+      [st.kind, st.id, st.expr.id ?? null]))
       .toStrictEqual([
         ['varSet', 'x', 'arg x'], ['varSet', 'y', 'arg y'],
         ['varSet', 'label', 'arg label'], ['varSet', 'size', null]
       ]);
     expect(body.result.kind).toBe('block');
-    expect(node.instanceConstructor.args.map((/** @type {*} */ a) => a.name))
+    expect(node.instanceConstructor.args.map((/** @type {*} */ a) => a.id))
       .toStrictEqual(['arg x', 'arg y', 'arg label']);
     expect(node.instanceMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['getX', 'getY', 'plus', 'me', 'scaler']);
-    expect(node.instanceFuncs.map((/** @type {*} */ f) => f.name))
+    expect(node.instanceFuncs.map((/** @type {*} */ f) => f.id))
       .toStrictEqual(['scale']);
   });
 
@@ -638,17 +638,17 @@ describe('static members', () => {
       /** @type {*} */ (FlanParser.parseBlock(`${COUNTER}\n=> Counter`));
     const node  = block.funcs[0];
 
-    expect(node.staticVars.map((/** @type {*} */ v) => v.name))
+    expect(node.staticVars.map((/** @type {*} */ v) => v.id))
       .toStrictEqual(['start', 'twice']);
     expect(node.staticVars.every((/** @type {*} */ v) => v.expr === undefined))
       .toBe(true);
     expect(node.staticConstructor.args).toStrictEqual([]);
     expect(node.staticConstructor.expr.statements.map(
-      (/** @type {*} */ st) => [st.kind, st.name]))
+      (/** @type {*} */ st) => [st.kind, st.id]))
       .toStrictEqual([['varSet', 'start'], ['varSet', 'twice']]);
     expect(node.staticMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['make', 'get origin', 'me']);
-    expect(node.staticFuncs.map((/** @type {*} */ f) => f.name))
+    expect(node.staticFuncs.map((/** @type {*} */ f) => f.id))
       .toStrictEqual(['double']);
     expect(node.hasStatics).toBe(true);
     expect(FlanAst.fromValue(block)).toStrictEqual(block);
@@ -672,10 +672,10 @@ describe('static members', () => {
     )).funcs[0];
 
     expect(both.staticConstructor.expr.statements.map((st) =>
-      [st.kind, st.name])).toStrictEqual([['varSet', 'a']]);
+      [st.kind, st.id])).toStrictEqual([['varSet', 'a']]);
     expect(both.staticConstructor.expr.result.kind).toBe('block');
     expect(both.staticConstructor.expr.result.statements.map((st) =>
-      [st.kind, st.name])).toStrictEqual([['varSet', 'b']]);
+      [st.kind, st.id])).toStrictEqual([['varSet', 'b']]);
     expect(FlanAst.fromValue(both)).toStrictEqual(both);
   });
 
@@ -1086,7 +1086,7 @@ describe('class expressions', () => {
       .vars[0].expr;
 
     expect(node.kind).toBe('class');
-    expect(node.name).toBeNull();
+    expect(node.id).toBeNull();
   });
 
   test('beginning a statement are parsed as expressions', () => {
@@ -1101,7 +1101,7 @@ describe('class expressions', () => {
     const block = /** @type {*} */ (
       FlanParser.parseBlock('class C {}; final class D {}; => [C, D]'));
 
-    expect(block.funcs.map((/** @type {*} */ c) => c.name))
+    expect(block.funcs.map((/** @type {*} */ c) => c.id))
       .toStrictEqual(['C', 'D']);
     expect(runJs('class C { public me() => C }; => new C().me() == C'))
       .toBe(true);
@@ -1340,15 +1340,15 @@ describe('member classes', () => {
     const ctor = node.instanceConstructor;
 
     expect(node.instanceVars.map((/** @type {*} */ v) =>
-      [v.name, v.memberClass])).toStrictEqual([['a', false], ['I', true]]);
+      [v.id, v.memberClass])).toStrictEqual([['a', false], ['I', true]]);
     expect(node.instanceFuncs.map((f) => f.kind)).toStrictEqual(['function']);
     expect(node.staticFuncs).toStrictEqual([]);
     expect(node.staticVars.map((/** @type {*} */ v) =>
-      [v.name, v.memberClass])).toStrictEqual([['S', true]]);
-    expect(ctor.expr.statements.map((st) => [st.kind, st.name, st.expr.kind]))
+      [v.id, v.memberClass])).toStrictEqual([['S', true]]);
+    expect(ctor.expr.statements.map((st) => [st.kind, st.id, st.expr.kind]))
       .toStrictEqual([['varSet', 'a', 'literal'], ['varSet', 'I', 'class']]);
     expect(node.staticConstructor.expr.statements.map((st) =>
-      [st.kind, st.name, st.expr.kind]))
+      [st.kind, st.id, st.expr.kind]))
       .toStrictEqual([['varSet', 'S', 'class']]);
   });
 
