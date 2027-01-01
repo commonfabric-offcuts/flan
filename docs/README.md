@@ -177,10 +177,15 @@ manual. They are in [`development`](./development/README.md).
   * [Deterministic per-vat metering](./future-directions/per-vat-metering.md)
   * [Capability attenuation and
     revocation](./future-directions/capability-attenuation.md)
+  * [A threat model for vats](./future-directions/vat-threat-model.md)
   * [Replaying a vat](./future-directions/replaying-a-vat.md)
+  * [Moving a vat's state to another
+    release](./future-directions/moving-a-vats-state.md)
   * [Guards beyond bare argument, result, and declaration
     names](./future-directions/guards-beyond-bare-names.md)
   * [An embedding API](./future-directions/embedding-api.md)
+  * [A formatter and a language
+    server](./future-directions/formatter-and-language-server.md)
 * `sys:`
   * [`sys:fviErrors`](../src/flan-system/fviErrors.flan)
   * [`sys:fviFormats`](../src/flan-system/fviFormats.flan)

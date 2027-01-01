@@ -35,7 +35,10 @@ Contents:
 * [Destructuring and `match`](./destructuring-and-match.md)
 * [Deterministic per-vat metering](./per-vat-metering.md)
 * [Capability attenuation and revocation](./capability-attenuation.md)
+* [A threat model for vats](./vat-threat-model.md)
 * [Replaying a vat](./replaying-a-vat.md)
+* [Moving a vat's state to another release](./moving-a-vats-state.md)
 * [Guards beyond bare argument, result, and declaration
   names](./guards-beyond-bare-names.md)
 * [An embedding API](./embedding-api.md)
+* [A formatter and a language server](./formatter-and-language-server.md)
