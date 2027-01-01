@@ -34,10 +34,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'fn f() :: void { #ident("break return").break(5) }; => f()'
+$ flan --eval 'fn f(x) :: void { if (x) { return }; #ident("break return").break(5) }; => f(false)'
 --
 stderr:
-(program):1:18-39: Unbound variable: `"break return"`.
+(program):1:38-59: Unbound variable: `"break return"`.
 --
 exit 1
 
