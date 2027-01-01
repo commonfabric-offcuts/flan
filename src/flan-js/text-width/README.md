@@ -92,8 +92,9 @@ zero.
     [`xterm.man`](https://github.com/ThomasDickey/xterm-snapshots/blob/5c75ead9a75d4b2e666ca06fa94503b5766ed93f/xterm.man):
     UTF-8 decoding and the C1 controls, and the default
     terminal identity, which decides how `SUB` is displayed.
-* Other terminals' parsers, each at the commit which `master` or `main` was at
-  on 2026-11-10, read for where they agree with xterm and where they differ:
+* Other terminals' parsers, read on 2026-11-10 for where they agree with xterm
+  and where they differ, and linked at the last commit of `master` or `main`
+  which is dated by then:
   * Alacritty's `vte` crate (version 0.15.0):
     [`lib.rs`](https://github.com/alacritty/vte/blob/89c9c22f5b8fcc3feba0a9d9f50a020801e74acc/src/lib.rs)
     and
