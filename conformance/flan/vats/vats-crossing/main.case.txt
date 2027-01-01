@@ -488,6 +488,29 @@ $ flan --eval "$(cat child.flan read.flan errorValues.flan)"
 --
 
 #
+# An `Error` crosses however many others it holds, each inside the one before:
+# as its cause, in its problem, or as both, where the two are still the same
+# `Error`.
+#
+
+$ flan --eval "$(cat child.flan read.flan deepErrors.flan)"
+[
+  [
+    5000,
+    true
+  ],
+  [
+    5000,
+    true
+  ],
+  [
+    5000,
+    true
+  ]
+]
+--
+
+#
 # A call of a forwarder for an object of a vat which has ended raises
 # `VatEnded`, and an `exit` in the call ends the object's vat.
 #

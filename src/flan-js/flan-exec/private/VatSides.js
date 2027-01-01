@@ -10,6 +10,7 @@ import {
 } from '@this/std-core';
 
 import { CallSite } from '#p/CallSite';
+import { ErrorFrame } from '#p/ErrorFrame';
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
 import { IdentityWalk } from '#p/IdentityWalk';
@@ -21,6 +22,7 @@ import { VatUnwind } from '#p/VatUnwind';
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('#p/IdentityWalk').IdentityMap} IdentityMap */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/Frames').VatCall} VatCall */
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
@@ -400,13 +402,9 @@ export class VatSides {
    * @returns {BaseFabricValue} What it is in `to`.
    */
   static cross(value, from, to) {
-    if (from === to) {
-      return value;
-    }
-
-    return IdentityWalk.mapped(value, (v) => (v instanceof FabricIota)
-      ? VatSides.#iotaFor(v, from, to)
-      : VatSides.#objectFor(v, from, to));
+    return (from === to)
+      ? value
+      : IdentityWalk.mapped(value, VatSides.#mapFor(from, to));
   }
 
   /**
@@ -532,7 +530,7 @@ export class VatSides {
    * @returns {FabricError} The error in `to`.
    */
   static remade(error, from, to) {
-    return /** @type {FabricError} */ (VatSides.#objectFor(error, from, to));
+    return /** @type {FabricError} */ (VatSides.cross(error, from, to));
   }
 
   /**
@@ -742,12 +740,30 @@ export class VatSides {
   }
 
   /**
+   * Gets the function which a walk of a value replaces each identity-bearing
+   * value in it with, for crossing it.
+   *
+   * @param {VatSide} from The vat the value is of.
+   * @param {VatSide} to The vat it crosses into.
+   * @returns {IdentityMap} The function.
+   */
+  static #mapFor(from, to) {
+    return (v) => ((v instanceof FabricIota)
+      ? VatSides.#iotaFor(v, from, to)
+      : VatSides.#objectFor(v, from, to));
+  }
+
+  /**
    * Gets what an object of one vat is in another.
    *
    * @param {FabricObject} object The object.
    * @param {VatSide} from The vat it is of.
    * @param {VatSide} to The vat it crosses into.
-   * @returns {BaseFabricValue} What it is in `to`.
+   * @returns {BaseFabricValue|ErrorFrame} What it is in `to`; or, for an
+   *   `Error` which is not in `to` yet, the frame with which the walk makes it
+   *   again there, once the walk has crossed the error's parts. The code of
+   *   `from` determines how many errors are inside one another, so we leave
+   *   them to the walk, which takes none of the engine's stack for them.
    */
   static #objectFor(object, from, to) {
     // What stands for an object of another vat (a forwarder, or an object
@@ -783,17 +799,14 @@ export class VatSides {
     let local;
 
     if (object instanceof FabricError) {
-      // It takes its number before what it holds does, and its problem's
-      // objects before its cause's, and its stack's last.
+      // It takes its number before what it holds does.
       const errorIota = to.iotaFactory.makeIota();
-      const problem   = VatSides.cross(object.problem, from, to);
-      const cause     = (object.cause === null)
-        ? null
-        : VatSides.remade(object.cause, from, to);
 
-      local = new FabricError(errorIota, problem, cause,
-        /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)),
-        object.stackVat ?? from.iotaFactory);
+      return new ErrorFrame(object, VatSides.#mapFor(from, to),
+        (problem, cause, stack) => VatSides.#setRemade(object,
+          new FabricError(errorIota, problem, cause, stack,
+            object.stackVat ?? from.iotaFactory),
+          from, to));
     } else if ((object instanceof FabricOutputStream)
         || ((object instanceof FabricInputStream)
             && !(object instanceof FabricRewindableInputStream))) {
@@ -851,10 +864,22 @@ export class VatSides {
       return VatSides.#forwarderFor(object, from, to);
     }
 
-    if (local !== object) {
-      VatSides.#REMADE.set(/** @type {FabricObject} */ (local), from);
-      from.setOrigin(/** @type {FabricObject} */ (local), object);
-    }
+    return VatSides.#setRemade(
+      object, /** @type {FabricObject} */ (local), from, to);
+  }
+
+  /**
+   * Records an object made again in a vat.
+   *
+   * @param {FabricObject} object The object it was made from.
+   * @param {FabricObject} local The object made again.
+   * @param {VatSide} from The vat which `object` is of.
+   * @param {VatSide} to The vat which `local` is in.
+   * @returns {BaseFabricValue} `local`.
+   */
+  static #setRemade(object, local, from, to) {
+    VatSides.#REMADE.set(local, from);
+    from.setOrigin(local, object);
 
     return to.setLocal(object, local);
   }

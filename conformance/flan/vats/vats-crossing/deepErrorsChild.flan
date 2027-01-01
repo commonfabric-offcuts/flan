@@ -1,0 +1,19 @@
+// Makes an `Error` around another, `count` times, each by `next`.
+fn around(innermost, count, next) {
+  let e = innermost
+  let i = 0
+  while (i < count) {
+    e = next(e)
+    i += 1
+  }
+  return e
+}
+
+fn main() :: Record => {
+  byCause: fn (e, count) =>
+    around(e, count, fn (c) => new Error(#my.Outer@1 {}, cause: c)),
+  byProblem: fn (e, count) =>
+    around(e, count, fn (c) => new Error(#my.Outer@1 [c])),
+  byBoth: fn (e, count) =>
+    around(e, count, fn (c) => new Error(#my.Outer@1 [c], cause: c))
+}

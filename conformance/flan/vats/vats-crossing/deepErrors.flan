@@ -1,0 +1,28 @@
+const r = child(read("deepErrorsChild.flan"))
+const count = 5000
+
+// Gets how many errors are around `innermost`, each of which holds the next as
+// `inner` gives it.
+fn depthOf(outermost, innermost, inner) {
+  let e = outermost
+  let depth = 0
+  while (e != innermost) {
+    e = inner(e)
+    depth += 1
+  }
+  return depth
+}
+
+// Checks that the errors around one of this vat's are as deep as they were
+// made, and that the outermost is the same one if it crosses again.
+fn check(make, inner) {
+  const mine = new Error(#my.Inner@1 {})
+  const outermost = make(mine, count)
+  return [depthOf(outermost, mine, inner), make(outermost, 0) == outermost]
+}
+
+=> [
+  check(r[@byCause], fn (e) => e.cause),
+  check(r[@byProblem], fn (e) => e.problem.payload[0]),
+  check(r[@byBoth], fn (e) => (e.problem.payload[0] == e.cause) ? e.cause : @differ)
+]
