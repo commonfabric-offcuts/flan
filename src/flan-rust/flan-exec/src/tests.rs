@@ -5812,8 +5812,9 @@ impl crate::ByteSource for ChunkedByteSource {
         }
     }
 
-    fn close(&mut self) {
+    fn close(&mut self) -> Result<(), crate::CloseError> {
         self.closed.store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
     }
 }
 
@@ -6026,8 +6027,9 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
             Ok(take)
         }
 
-        fn close(&mut self) {
+        fn close(&mut self) -> Result<(), crate::CloseError> {
             self.fs.lock().unwrap().closed_reads.push(self.name.clone());
+            Ok(())
         }
     }
 
@@ -6052,12 +6054,13 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
             Ok(())
         }
 
-        fn close(&mut self) {
+        fn close(&mut self) -> Result<(), crate::CloseError> {
             self.fs
                 .lock()
                 .unwrap()
                 .closed_writes
                 .push(self.name.clone());
+            Ok(())
         }
     }
 
@@ -6201,7 +6204,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
     )
     .unwrap();
 
-    sess.close_opened_files();
+    assert!(sess.finish().is_empty());
     assert!(
         state
             .lock()

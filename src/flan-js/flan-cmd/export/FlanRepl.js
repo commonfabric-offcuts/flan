@@ -45,6 +45,9 @@ export class FlanRepl {
   /** @type {import('@this/flan-exec').ImportSources} Host import resolution. */
   #imports;
 
+  /** @type {StandardStreams} The session's writes to stdout and stderr. */
+  #streams;
+
   /** @type {?Vat} The active vat, or `null` after {@link #close}. */
   #vat = null;
 
@@ -93,6 +96,13 @@ export class FlanRepl {
     // otherwise is a runtime error. Nothing is held back.
     const streams = new StandardStreams(io);
     const hostIo  = streams.io;
+
+    this.#streams = streams;
+    streams.endLineBy(() => {
+      if (this.#wrotePartialLine) {
+        this.#io.write(2, '\n');
+      }
+    });
 
     /**
      * @param {number} fd The stream descriptor.
@@ -170,11 +180,28 @@ export class FlanRepl {
   }
 
   /**
+   * Ends the output of the session, closing it if it is not closed: reports
+   * each file which couldn't be closed, and closes stdout and stderr (see
+   * `StandardStreams.end()`). Nothing is to be written after this.
+   *
+   * @param {number} status The exit status of the session.
+   * @returns {number} The exit status: `1` if anything couldn't be closed, and
+   *   otherwise `status`.
+   */
+  end(status) {
+    this.close();
+
+    return this.#streams.end(status);
+  }
+
+  /**
    * Evaluates one entry of Flan text in the session: parses it, checks for
    * unbound variables, runs it (printing any non-`void` value to stdout), and
    * reports errors to stderr without ending the session. However the entry
    * ended, if `stdin`, `stdout`, or `stderr` is closed after it, the session
-   * ends, since it reads its entries from the one and writes to the others.
+   * ends, since it reads its entries from the one and writes to the others. A
+   * file which couldn't be closed, and which no call told the entry of, is
+   * reported after the entry's own error.
    *
    * @param {string} text The entry text.
    * @param {{ run?: (fn: () => ?BaseFabricValue) => ?BaseFabricValue }}
@@ -192,7 +219,17 @@ export class FlanRepl {
 
     this.#wrotePartialLine = false;
 
-    const result = this.#evaluateEntry(text, options);
+    const vat     = this.#vat;
+    const outcome = this.#evaluateEntry(text, options);
+
+    // If the session has ended, what is left is reported as it does.
+    if (this.#vat !== null) {
+      for (const failure of vat.takeCloseFailures()) {
+        this.#writeError(/** @type {*} */ (failure).catalogMessage);
+      }
+    }
+
+    const result = this.#result(outcome.exitStatus);
 
     return ((result.exitStatus === null) && this.#endIfStreamClosed())
       ? this.#result(FlanRepl.#STREAM_CLOSED_STATUS)
@@ -261,13 +298,13 @@ export class FlanRepl {
     this.#session = null;
     vat.finish();
 
-    if (fileSystem instanceof FabricFileSystem) {
-      fileSystem.closeAll();
-    }
-
-    if (vats instanceof FabricVats) {
-      vats.endAll();
-    }
+    this.#streams.noteCloseFailures([
+      ...vat.takeCloseFailures(),
+      ...((fileSystem instanceof FabricFileSystem)
+        ? fileSystem.closeAll()
+        : []),
+      ...((vats instanceof FabricVats) ? vats.endAll() : [])
+    ]);
   }
 
   /**

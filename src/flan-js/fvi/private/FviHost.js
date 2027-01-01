@@ -33,8 +33,14 @@ export class FviHost {
   /** @type {Array<string>} The program's `argv`. */
   #argv;
 
+  /** @type {StandardStreams} The run's writes to stdout and stderr. */
+  #streams;
+
   /** @type {RunOutput} The output of the run. */
   #output;
+
+  /** @type {?Vat} The host's own vat, once it is made. */
+  #vat = null;
 
   /** @type {?VatHandle} The system program's vat, once it is made. */
   #system = null;
@@ -57,9 +63,10 @@ export class FviHost {
    *   units, to hold before writing it.
    */
   constructor(argv, streams, outputBufferSize) {
-    this.#argv   = argv;
-    this.#io     = streams.io;
-    this.#output = new RunOutput(streams, outputBufferSize);
+    this.#argv    = argv;
+    this.#streams = streams;
+    this.#io      = streams.io;
+    this.#output  = new RunOutput(streams, outputBufferSize);
   }
 
   //
@@ -69,10 +76,14 @@ export class FviHost {
   /**
    * Ends the run, however it ended: ends the system program's vat (and so
    * the user's program's, which it made), writes the output held, and closes
-   * the result file.
+   * the result file. Any file which can't be closed is noted, to be reported
+   * last.
    */
   finish() {
-    this.#system?.end();
+    this.#streams.noteCloseFailures([
+      ...(this.#vat?.takeCloseFailures() ?? []),
+      ...(this.#system?.end() ?? [])
+    ]);
     this.#output.finish();
   }
 
@@ -133,6 +144,8 @@ export class FviHost {
     }));
     const iotas = /** @type {IotaFactory} */
       (vat.globalEnvironment.iotaFactory);
+
+    this.#vat = vat;
 
     /**
      * Makes one of the host's functions.

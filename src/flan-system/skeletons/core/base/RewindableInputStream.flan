@@ -39,9 +39,10 @@ Three things to keep in mind when wrapping a stream:
   the wrapped stream, and any bytes the wrapper read ahead are lost if the
   wrapper is dropped.
 * **Closing either stream closes both.** Calling `.close()` on the wrapper frees
-  any recorded bytes, invalidates all live marks, and closes the wrapped stream;
-  closing the wrapped stream (or the host closing it) closes the wrapper and
-  invalidates its marks as well. `.isTerminal` stays readable when closed.
+  any recorded bytes, invalidates all live marks, and closes the wrapped stream,
+  failing if that does; closing the wrapped stream (or the host closing it)
+  closes the wrapper and invalidates its marks as well. `.isTerminal` stays
+  readable when closed.
 * **A value read's lookahead counts toward `maxBytes`.** As [mixing
   reads](#mixing-reads) notes, a value format may have to look at the character
   after a value to know it has ended, and that byte counts against any active

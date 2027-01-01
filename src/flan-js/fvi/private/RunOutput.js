@@ -1,7 +1,9 @@
 import {
   OutputBuffer, PartialLine, StandardStreams, StreamStyles
 } from '@this/cli-common';
-import { FlanInternalError, FlanRuntimeError } from '@this/error';
+import {
+  FlanError, FlanInternalError, FlanRuntimeError
+} from '@this/error';
 import { PrintFormat, ValueFormatter, ValuePrinter } from '@this/std-print';
 import { ColorLuma, Palette } from '@this/std-tty';
 import { Utf8 } from '@this/util';
@@ -120,13 +122,14 @@ export class RunOutput {
 
   /**
    * Ends the output, however the run ended: writes what is held, and closes
-   * the result file, if it is a file.
+   * the result file, if it is a file. If that can't be closed, the failure is
+   * noted, for the end of the run.
    */
   finish() {
     try {
       this.flush();
     } finally {
-      this.#file?.close();
+      this.#closeFile();
     }
   }
 
@@ -212,6 +215,22 @@ export class RunOutput {
         fill = this.#fillerOf(defaults);
       }
     };
+  }
+
+  /** Closes the result file, if it is a file. */
+  #closeFile() {
+    try {
+      this.#file?.close();
+    } catch (e) {
+      const failure = FlanRuntimeError.ioFailureOf(
+        'close', e, { path: /** @type {string} */ (this.#path) });
+
+      if (!(failure instanceof FlanError)) {
+        throw failure;
+      }
+
+      this.#streams.noteCloseFailures([failure]);
+    }
   }
 
   /**
