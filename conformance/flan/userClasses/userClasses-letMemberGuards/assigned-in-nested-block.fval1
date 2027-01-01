@@ -2,30 +2,30 @@ fval1: #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
-        name: @Bad,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        id: @Bad,
+        superclass: #core.flan.ast.VarRef@1 { id: @Object },
         instanceVars: [
-          #core.flan.ast.ClassVar@1 { name: @a },
+          #core.flan.ast.ClassVar@1 { id: @a },
           #core.flan.ast.ClassVar@1 {
-            name: @x,
+            id: @x,
             mutable: true,
-            guard: #core.flan.ast.VarRef@1 { name: @Int }
+            guard: #core.flan.ast.VarRef@1 { id: @Int }
           }
         ],
         instanceConstructor: #core.flan.ast.Function@1 {
-          args: [#core.flan.ast.Arg@1 { name: @arg, kind: @required }],
+          args: [#core.flan.ast.Arg@1 { id: @arg, kind: @required }],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.VarSet@1 {
-                name: @x,
-                expr: #core.flan.ast.VarRef@1 { name: @arg }
+                id: @x,
+                expr: #core.flan.ast.VarRef@1 { id: @arg }
               },
               #core.flan.ast.VarSet@1 {
-                name: @a,
+                id: @a,
                 expr: #core.flan.ast.Block@1 {
                   statements: [
                     #core.flan.ast.VarSet@1 {
-                      name: @x,
+                      id: @x,
                       expr: #core.flan.ast.Literal@1 { value: 99 }
                     }
                   ],
@@ -48,7 +48,7 @@ fval1: #core.flan.ast.Program@1 {
           #core.flan.ast.Function@1 {
             name: @get,
             args: [],
-            expr: #core.flan.ast.VarRef@1 { name: @a }
+            expr: #core.flan.ast.VarRef@1 { id: @a }
           }
         ],
         staticConstructor: #core.flan.ast.Function@1 {
@@ -59,6 +59,6 @@ fval1: #core.flan.ast.Program@1 {
       }
     ],
     statements: [],
-    result: #core.flan.ast.VarRef@1 { name: @Bad }
+    result: #core.flan.ast.VarRef@1 { id: @Bad }
   }
 }

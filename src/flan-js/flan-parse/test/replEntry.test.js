@@ -109,7 +109,7 @@ describe('FlanParser.parseReplEntry()', () => {
 
     expect(block.vars).toHaveLength(1);
     expect(block.vars[0]).toBeInstanceOf(VarDef);
-    expect(block.vars[0].name).toBe('x');
+    expect(block.vars[0].id).toBe('x');
     expect(block.vars[0].mutable).toBe(true);
     expect(block.vars[0].opt).toBe(false);
     expect(block.result).toBeNull();
@@ -223,7 +223,7 @@ describe('FlanParser.parseReplEntry()', () => {
 
     expect(program.imports).toHaveLength(1);
     expect(program.imports[0].namespace).toBe('df');
-    expect(program.imports[0].bindings).toEqual([{ key: 'json', name: 'df.json' }]);
+    expect(program.imports[0].bindings).toEqual([{ key: 'json', id: 'df.json' }]);
   });
 
   test('leaves normal `parseProgram` and `parseEvalProgram` untouched', () => {

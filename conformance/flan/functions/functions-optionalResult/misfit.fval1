@@ -3,7 +3,7 @@ fval1: #core.flan.ast.Program@1 {
     target: #core.flan.ast.Function@1 {
       args: [],
       resultGuard: #core.flan.ast.OptionalGuard@1 {
-        guard: #core.flan.ast.VarRef@1 { name: @Int }
+        guard: #core.flan.ast.VarRef@1 { id: @Int }
       },
       expr: #core.flan.ast.Literal@1 { value: "no" }
     },

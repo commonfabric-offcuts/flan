@@ -81,7 +81,7 @@ pub fn universal_prelude_imports_of_used(
         if used_set.contains(&key) && !declared.contains(&key) {
             bindings.push(CoreImportBinding {
                 key: key.clone(),
-                name: key,
+                id: key,
             });
         }
     }
@@ -469,7 +469,7 @@ enum NodeState<'a> {
         rec: &'a FabricRecord,
         span: Option<Span>,
         kind: CoreArgKind,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
     },
     Block {
         rec: &'a FabricRecord,
@@ -489,12 +489,12 @@ enum NodeState<'a> {
     ClassVar {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: FlanStringAtom,
+        id: FlanStringAtom,
     },
     Class {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         phase: ClassPhase<'a>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
@@ -513,6 +513,7 @@ enum NodeState<'a> {
     Function {
         rec: &'a FabricRecord,
         span: Option<Span>,
+        id: Option<FlanStringAtom>,
         name: Option<FlanStringAtom>,
         phase: FunctionPhase<'a>,
         args: Vec<CoreArg>,
@@ -581,14 +582,14 @@ enum NodeState<'a> {
     VarDef {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: FlanStringAtom,
+        id: FlanStringAtom,
         phase: VarDefPhase,
         guard: Option<CoreVarRef>,
     },
     VarSet {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: FlanStringAtom,
+        id: FlanStringAtom,
     },
     VoidWrangler {
         span: Option<Span>,
@@ -921,16 +922,16 @@ impl<'s> Reader<'s> {
         res
     }
 
-    fn read_unused_flag(&mut self, rec: &FabricRecord, has_name: bool) -> Result<bool, AstError> {
+    fn read_unused_flag(&mut self, rec: &FabricRecord, has_id: bool) -> Result<bool, AstError> {
         if !self.read_flag_field(rec, "unused")? {
             return Ok(false);
         }
-        if !has_name {
+        if !has_id {
             let v = rec_get(rec, "unused").expect("present");
             self.push_static("unused");
             let err = err_field_form(
                 self.cur_path(),
-                "no such field (only a name is marked unused)",
+                "no such field (only an `id` is marked unused)",
                 &self.got_value(v),
             );
             self.pop_steps(1);
@@ -1077,18 +1078,18 @@ impl<'s> Reader<'s> {
             let Value::Record(erec) = elem else {
                 let err = err_field_form(
                     self.cur_path(),
-                    "a binding record `{ key, name }`",
+                    "a binding record `{ key, id }`",
                     &self.got_value(elem),
                 );
                 self.pop_steps(2);
                 return Err(err);
             };
             for (field, fv) in erec.iter() {
-                if field.as_ascii() != Some("key") && field.as_ascii() != Some("name") {
+                if field.as_ascii() != Some("key") && field.as_ascii() != Some("id") {
                     self.push_field(field.clone());
                     let err = err_field_form(
                         self.cur_path(),
-                        "no such field (a binding has `key` and `name`)",
+                        "no such field (a binding has `key` and `id`)",
                         &self.got_value(fv),
                     );
                     self.pop_steps(3);
@@ -1110,13 +1111,13 @@ impl<'s> Reader<'s> {
             };
             self.pop_steps(1);
 
-            let Some(name_v) = rec_get(erec, "name") else {
-                let err = err_missing_field(self.cur_path(), "binding", "name");
+            let Some(id_v) = rec_get(erec, "id") else {
+                let err = err_missing_field(self.cur_path(), "binding", "id");
                 self.pop_steps(2);
                 return Err(err);
             };
-            self.push_static("name");
-            let name = match self.read_symbol_at_cur(name_v) {
+            self.push_static("id");
+            let id = match self.read_symbol_at_cur(id_v) {
                 Ok(s) => s,
                 Err(e) => {
                     self.pop_steps(3);
@@ -1125,12 +1126,12 @@ impl<'s> Reader<'s> {
             };
             self.pop_steps(1);
 
-            if !names.insert(name.clone()) {
-                let err = err_declared_twice(self.cur_path(), &name);
+            if !names.insert(id.clone()) {
+                let err = err_declared_twice(self.cur_path(), &id);
                 self.pop_steps(2);
                 return Err(err);
             }
-            result.push(CoreImportBinding { key, name });
+            result.push(CoreImportBinding { key, id });
             self.pop_steps(1);
         }
 
@@ -1269,8 +1270,40 @@ impl<'s> Reader<'s> {
     // Begin reading a node (tag, want, payload, fields, span, first child)
     // -----------------------------------------------------------------------
 
+    /// Checks that a node does not have a field, which a node of its type may
+    /// have where it does not stand where this one does.
+    fn check_lacks(
+        &mut self,
+        pickle: &FabricPickle,
+        field: &'static str,
+        why: &str,
+    ) -> Result<(), AstError> {
+        if let Value::Record(rec) = pickle.payload()
+            && let Some(value) = rec_get(rec, field)
+        {
+            self.push_static(field);
+            let err = err_field_form(
+                self.cur_path(),
+                &format!("no `{field}` ({why})"),
+                &self.got_value(value),
+            );
+            self.pop_steps(1);
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    /// Checks that a node which stands as an expression is not a class's
+    /// method: a `Function` with a `name`.
+    fn check_not_method(&mut self, kind: NodeKind, pickle: &FabricPickle) -> Result<(), AstError> {
+        if kind == NodeKind::Function {
+            self.check_lacks(pickle, "name", "only a class's method has one")?;
+        }
+        Ok(())
+    }
+
     fn check_want(
-        &self,
+        &mut self,
         want: Want,
         spec: &'static NodeSpec,
         pickle: &FabricPickle,
@@ -1283,7 +1316,7 @@ impl<'s> Reader<'s> {
                 if !spec.is_expression {
                     return Err(err_wrong_kind(self.cur_path(), "an expression", type_name));
                 }
-                Ok(())
+                self.check_not_method(kind, pickle)
             }
             Want::Statement => {
                 if !spec.is_statement {
@@ -1293,7 +1326,7 @@ impl<'s> Reader<'s> {
                         type_name,
                     ));
                 }
-                Ok(())
+                self.check_not_method(kind, pickle)
             }
             Want::VarDef => {
                 if kind != NodeKind::VarDef {
@@ -1368,49 +1401,42 @@ impl<'s> Reader<'s> {
                 if kind != NodeKind::Function {
                     return Err(err_wrong_kind(self.cur_path(), "a `Function`", type_name));
                 }
-                if let Value::Record(rec) = pickle.payload()
-                    && let Some(name_v) = rec_get(rec, "name")
-                {
-                    // Exact JS formatting: `${FlanAstErrors.pathText(path)}.name`
-                    let path_text = format!("{}.name", format_ast_path(self.cur_path()));
-                    return Err(AstError::with_path_text(
-                        &path_text,
-                        format!(
-                            "Expected no `name` (a constructor has none); got {}.",
-                            self.got_value(name_v)
-                        ),
-                    ));
-                }
-                Ok(())
+                self.check_lacks(pickle, "id", "a constructor has none")?;
+                self.check_lacks(pickle, "name", "a constructor has none")
             }
             Want::Definition => {
                 if kind == NodeKind::Class {
                     if let Value::Record(rec) = pickle.payload()
-                        && rec_get(rec, "name").is_none()
+                        && rec_get(rec, "id").is_none()
                     {
                         return Err(AstError::at_path(
                             self.cur_path(),
-                            "Expected a `Class` with a `name`; got one without.",
+                            "Expected a `Class` with an `id`; got one without.",
                         ));
                     }
                     return Ok(());
                 }
-                self.check_want(Want::NamedFunction, spec, pickle)
+                self.check_want(Want::Helper, spec, pickle)
             }
-            Want::NamedFunction => {
+            Want::Helper | Want::Method => {
+                let (field, shown) = if want == Want::Helper {
+                    ("id", "an `id`")
+                } else {
+                    ("name", "a `name`")
+                };
                 if kind != NodeKind::Function {
                     return Err(err_wrong_kind(
                         self.cur_path(),
-                        "a `Function` with a `name`",
+                        &format!("a `Function` with {shown}"),
                         type_name,
                     ));
                 }
                 if let Value::Record(rec) = pickle.payload()
-                    && rec_get(rec, "name").is_none()
+                    && rec_get(rec, field).is_none()
                 {
                     return Err(AstError::at_path(
                         self.cur_path(),
-                        "Expected a `Function` with a `name`; got one without.",
+                        format!("Expected a `Function` with {shown}; got one without."),
                     ));
                 }
                 Ok(())
@@ -1506,9 +1532,9 @@ impl<'s> Reader<'s> {
                 ))))
             }
             NodeKind::VarRef => {
-                let name = self.read_symbol_field(rec, "name")?;
+                let id = self.read_symbol_field(rec, "id")?;
                 Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::VarRef(
-                    Box::new(CoreVarRef { name, span }),
+                    Box::new(CoreVarRef { id, span }),
                 ))))
             }
             NodeKind::Import => {
@@ -1602,7 +1628,7 @@ impl<'s> Reader<'s> {
                     self.pop_steps(1);
                     return Err(err);
                 }
-                let name = self.read_opt_symbol_field(rec, "name")?;
+                let id = self.read_opt_symbol_field(rec, "id")?;
                 if let Some(guard_val) = rec_get(rec, "guard") {
                     self.push_static("guard");
                     stack.push(Frame::Node {
@@ -1611,7 +1637,7 @@ impl<'s> Reader<'s> {
                             rec,
                             span,
                             kind,
-                            name,
+                            id,
                         },
                     });
                     return Ok(NextAction::ReadNode {
@@ -1620,15 +1646,15 @@ impl<'s> Reader<'s> {
                         pushed_steps: 1,
                     });
                 }
-                self.finish_arg(rec, span, kind, name, None)
+                self.finish_arg(rec, span, kind, id, None)
             }
             NodeKind::ClassVar => {
-                let name = self.read_symbol_field(rec, "name")?;
+                let id = self.read_symbol_field(rec, "id")?;
                 if let Some(guard_val) = rec_get(rec, "guard") {
                     self.push_static("guard");
                     stack.push(Frame::Node {
                         pushed_steps: 1,
-                        state: NodeState::ClassVar { rec, span, name },
+                        state: NodeState::ClassVar { rec, span, id },
                     });
                     return Ok(NextAction::ReadNode {
                         value: guard_val,
@@ -1636,7 +1662,7 @@ impl<'s> Reader<'s> {
                         pushed_steps: 1,
                     });
                 }
-                self.finish_class_var(rec, span, name, None)
+                self.finish_class_var(rec, span, id, None)
             }
             NodeKind::OptionalGuard => {
                 let guard_val = rec_get(rec, "guard").expect("required");
@@ -1798,7 +1824,7 @@ impl<'s> Reader<'s> {
                 })
             }
             NodeKind::VarDef => {
-                let name = self.read_symbol_field(rec, "name")?;
+                let id = self.read_symbol_field(rec, "id")?;
                 if let Some(guard_val) = rec_get(rec, "guard") {
                     self.push_static("guard");
                     stack.push(Frame::Node {
@@ -1806,7 +1832,7 @@ impl<'s> Reader<'s> {
                         state: NodeState::VarDef {
                             rec,
                             span,
-                            name,
+                            id,
                             phase: VarDefPhase::Guard,
                             guard: None,
                         },
@@ -1824,7 +1850,7 @@ impl<'s> Reader<'s> {
                     state: NodeState::VarDef {
                         rec,
                         span,
-                        name,
+                        id,
                         phase: VarDefPhase::Expr,
                         guard: None,
                     },
@@ -1836,12 +1862,12 @@ impl<'s> Reader<'s> {
                 })
             }
             NodeKind::VarSet => {
-                let name = self.read_symbol_field(rec, "name")?;
+                let id = self.read_symbol_field(rec, "id")?;
                 let expr_val = rec_get(rec, "expr").expect("required");
                 self.push_static("expr");
                 stack.push(Frame::Node {
                     pushed_steps: 1,
-                    state: NodeState::VarSet { rec, span, name },
+                    state: NodeState::VarSet { rec, span, id },
                 });
                 Ok(NextAction::ReadNode {
                     value: expr_val,
@@ -1922,7 +1948,20 @@ impl<'s> Reader<'s> {
                 self.advance_message_keywords(rec, span, name, Vec::new(), stack)
             }
             NodeKind::Function => {
+                let id = self.read_opt_symbol_field(rec, "id")?;
                 let name = self.read_opt_symbol_field(rec, "name")?;
+                if id.is_some()
+                    && let Some(name_v) = rec_get(rec, "name")
+                {
+                    self.push_static("name");
+                    let err = err_field_form(
+                        self.cur_path(),
+                        "no `name` (one with an `id` has none)",
+                        &self.got_value(name_v),
+                    );
+                    self.pop_steps(1);
+                    return Err(err);
+                }
                 let args_val = rec_get(rec, "args").expect("required");
                 self.push_static("args");
                 let arr = match self.check_array_at_cur(args_val, "an `array` of `Arg`s", false) {
@@ -1940,6 +1979,7 @@ impl<'s> Reader<'s> {
                         state: NodeState::Function {
                             rec,
                             span,
+                            id,
                             name,
                             phase: FunctionPhase::Args { arr, next_idx: 1 },
                             args: Vec::with_capacity(arr.len()),
@@ -1953,7 +1993,7 @@ impl<'s> Reader<'s> {
                     });
                 }
                 self.pop_steps(1);
-                self.advance_function_after_args(rec, span, name, Vec::new(), stack)
+                self.advance_function_after_args(rec, span, id, name, Vec::new(), stack)
             }
             NodeKind::Block => {
                 let breaker_name = self.read_opt_symbol_field(rec, "breakerName")?;
@@ -1994,7 +2034,7 @@ impl<'s> Reader<'s> {
                 self.advance_block_funcs(rec, span, breaker_name, Vec::new(), stack)
             }
             NodeKind::Class => {
-                let name = self.read_opt_symbol_field(rec, "name")?;
+                let id = self.read_opt_symbol_field(rec, "id")?;
                 if let Some(iv_val) = rec_get(rec, "instanceVars") {
                     self.push_static("instanceVars");
                     let arr = match self.check_array_at_cur(
@@ -2015,7 +2055,7 @@ impl<'s> Reader<'s> {
                         state: NodeState::Class {
                             rec,
                             span,
-                            name,
+                            id,
                             phase: ClassPhase::InstanceVars { arr, next_idx: 1 },
                             instance_vars: Vec::with_capacity(arr.len()),
                             instance_constructor: None,
@@ -2038,7 +2078,7 @@ impl<'s> Reader<'s> {
                         pushed_steps: 2,
                     });
                 }
-                self.advance_class_instance_ctor(rec, span, name, Vec::new(), stack)
+                self.advance_class_instance_ctor(rec, span, id, Vec::new(), stack)
             }
             NodeKind::Program => {
                 self.read_project(rec)?;
@@ -2094,20 +2134,20 @@ impl<'s> Reader<'s> {
                 rec,
                 span,
                 kind,
-                name,
+                id,
             } => {
                 let CoreNode::Expr(e) = child else {
                     unreachable!("Want::VarRef")
                 };
                 let g = e.into_var_ref().expect("Want::VarRef");
-                self.finish_arg(rec, span, kind, name, Some(g))
+                self.finish_arg(rec, span, kind, id, Some(g))
             }
-            NodeState::ClassVar { rec, span, name } => {
+            NodeState::ClassVar { rec, span, id } => {
                 let CoreNode::Expr(e) = child else {
                     unreachable!("Want::VarRef")
                 };
                 let g = e.into_var_ref().expect("Want::VarRef");
-                self.finish_class_var(rec, span, name, Some(g))
+                self.finish_class_var(rec, span, id, Some(g))
             }
             NodeState::OptionalGuard { span } => {
                 let CoreNode::Expr(e) = child else {
@@ -2481,7 +2521,7 @@ impl<'s> Reader<'s> {
             NodeState::VarDef {
                 rec,
                 span,
-                name,
+                id,
                 phase,
                 guard,
             } => match phase {
@@ -2497,7 +2537,7 @@ impl<'s> Reader<'s> {
                         state: NodeState::VarDef {
                             rec,
                             span,
-                            name,
+                            id,
                             phase: VarDefPhase::Expr,
                             guard: Some(g),
                         },
@@ -2518,7 +2558,7 @@ impl<'s> Reader<'s> {
                     let unused = self.read_unused_flag(rec, true)?;
                     Ok(NextAction::Finished(CoreNode::VarDef(Box::new(
                         CoreVarDef {
-                            name,
+                            id,
                             guard,
                             expr: Box::new(expr),
                             mutable,
@@ -2530,14 +2570,14 @@ impl<'s> Reader<'s> {
                     ))))
                 }
             },
-            NodeState::VarSet { rec, span, name } => {
+            NodeState::VarSet { rec, span, id } => {
                 let CoreNode::Expr(expr) = child else {
                     unreachable!("Want::Expression")
                 };
                 let opt = self.read_flag_field(rec, "opt")?;
                 Ok(NextAction::Finished(CoreNode::VarSet(Box::new(
                     CoreVarSet {
-                        name,
+                        id,
                         expr: Box::new(expr),
                         opt,
                         span,
@@ -2651,6 +2691,7 @@ impl<'s> Reader<'s> {
             NodeState::Function {
                 rec,
                 span,
+                id,
                 name,
                 phase,
                 mut args,
@@ -2670,6 +2711,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Function {
                                 rec,
                                 span,
+                                id,
                                 name,
                                 phase: FunctionPhase::Args {
                                     arr,
@@ -2686,7 +2728,7 @@ impl<'s> Reader<'s> {
                         });
                     }
                     self.validate_function_args(&args)?;
-                    self.advance_function_after_args(rec, span, name, args, stack)
+                    self.advance_function_after_args(rec, span, id, name, args, stack)
                 }
                 FunctionPhase::ResultGuard => {
                     let rg = match child {
@@ -2705,6 +2747,7 @@ impl<'s> Reader<'s> {
                         state: NodeState::Function {
                             rec,
                             span,
+                            id,
                             name,
                             phase: FunctionPhase::Expr,
                             args,
@@ -2734,9 +2777,10 @@ impl<'s> Reader<'s> {
                         return Err(err_missing_field(self.cur_path(), "Function", "resultOpt"));
                     }
                     let result_doc = self.read_opt_string_field(rec, "resultDoc")?;
-                    let unused = self.read_unused_flag(rec, name.is_some())?;
+                    let unused = self.read_unused_flag(rec, id.is_some())?;
                     Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::Function(
                         Box::new(CoreFunction {
+                            id,
                             name,
                             args,
                             result_guard,
@@ -2886,7 +2930,7 @@ impl<'s> Reader<'s> {
             NodeState::Class {
                 rec,
                 span,
-                name,
+                id,
                 phase,
                 mut instance_vars,
                 mut instance_constructor,
@@ -2916,7 +2960,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Class {
                                 rec,
                                 span,
-                                name,
+                                id,
                                 phase: ClassPhase::InstanceVars {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -2942,7 +2986,7 @@ impl<'s> Reader<'s> {
                             pushed_steps: 2,
                         });
                     }
-                    self.advance_class_instance_ctor(rec, span, name, instance_vars, stack)
+                    self.advance_class_instance_ctor(rec, span, id, instance_vars, stack)
                 }
                 ClassPhase::InstanceConstructor => {
                     let CoreNode::Expr(e) = child else {
@@ -2972,7 +3016,7 @@ impl<'s> Reader<'s> {
                     self.advance_class_instance_methods(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         stack,
@@ -2980,9 +3024,9 @@ impl<'s> Reader<'s> {
                 }
                 ClassPhase::InstanceMethods { arr, next_idx } => {
                     let CoreNode::Expr(e) = child else {
-                        unreachable!("Want::NamedFunction")
+                        unreachable!("Want::Method")
                     };
-                    let m = e.into_function().expect("Want::NamedFunction");
+                    let m = e.into_function().expect("Want::Method");
                     instance_methods.push(*m);
                     if next_idx < arr.len() {
                         let next_v = arr.get(next_idx).expect("no holes");
@@ -2993,7 +3037,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Class {
                                 rec,
                                 span,
-                                name,
+                                id,
                                 phase: ClassPhase::InstanceMethods {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -3015,14 +3059,14 @@ impl<'s> Reader<'s> {
                         });
                         return Ok(NextAction::ReadNode {
                             value: next_v,
-                            want: Want::NamedFunction,
+                            want: Want::Method,
                             pushed_steps: 2,
                         });
                     }
                     self.advance_class_instance_funcs(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         instance_methods,
@@ -3031,9 +3075,9 @@ impl<'s> Reader<'s> {
                 }
                 ClassPhase::InstanceFuncs { arr, next_idx } => {
                     let CoreNode::Expr(e) = child else {
-                        unreachable!("Want::NamedFunction")
+                        unreachable!("Want::Helper")
                     };
-                    let f = e.into_function().expect("Want::NamedFunction");
+                    let f = e.into_function().expect("Want::Helper");
                     instance_funcs.push(*f);
                     if next_idx < arr.len() {
                         let next_v = arr.get(next_idx).expect("no holes");
@@ -3044,7 +3088,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Class {
                                 rec,
                                 span,
-                                name,
+                                id,
                                 phase: ClassPhase::InstanceFuncs {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -3066,14 +3110,14 @@ impl<'s> Reader<'s> {
                         });
                         return Ok(NextAction::ReadNode {
                             value: next_v,
-                            want: Want::NamedFunction,
+                            want: Want::Helper,
                             pushed_steps: 2,
                         });
                     }
                     self.advance_class_after_instance_funcs(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         instance_methods,
@@ -3095,7 +3139,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Class {
                                 rec,
                                 span,
-                                name,
+                                id,
                                 phase: ClassPhase::StaticVars {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -3124,7 +3168,7 @@ impl<'s> Reader<'s> {
                     self.advance_class_static_ctor(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         instance_methods,
@@ -3175,7 +3219,7 @@ impl<'s> Reader<'s> {
                     self.advance_class_static_methods(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         instance_methods,
@@ -3188,9 +3232,9 @@ impl<'s> Reader<'s> {
                 }
                 ClassPhase::StaticMethods { arr, next_idx } => {
                     let CoreNode::Expr(e) = child else {
-                        unreachable!("Want::NamedFunction")
+                        unreachable!("Want::Method")
                     };
-                    let m = e.into_function().expect("Want::NamedFunction");
+                    let m = e.into_function().expect("Want::Method");
                     static_methods.push(*m);
                     if next_idx < arr.len() {
                         let next_v = arr.get(next_idx).expect("no holes");
@@ -3201,7 +3245,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Class {
                                 rec,
                                 span,
-                                name,
+                                id,
                                 phase: ClassPhase::StaticMethods {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -3223,14 +3267,14 @@ impl<'s> Reader<'s> {
                         });
                         return Ok(NextAction::ReadNode {
                             value: next_v,
-                            want: Want::NamedFunction,
+                            want: Want::Method,
                             pushed_steps: 2,
                         });
                     }
                     self.advance_class_static_funcs(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         instance_methods,
@@ -3244,9 +3288,9 @@ impl<'s> Reader<'s> {
                 }
                 ClassPhase::StaticFuncs { arr, next_idx } => {
                     let CoreNode::Expr(e) = child else {
-                        unreachable!("Want::NamedFunction")
+                        unreachable!("Want::Helper")
                     };
-                    let f = e.into_function().expect("Want::NamedFunction");
+                    let f = e.into_function().expect("Want::Helper");
                     static_funcs.push(*f);
                     if next_idx < arr.len() {
                         let next_v = arr.get(next_idx).expect("no holes");
@@ -3257,7 +3301,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Class {
                                 rec,
                                 span,
-                                name,
+                                id,
                                 phase: ClassPhase::StaticFuncs {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -3279,14 +3323,14 @@ impl<'s> Reader<'s> {
                         });
                         return Ok(NextAction::ReadNode {
                             value: next_v,
-                            want: Want::NamedFunction,
+                            want: Want::Helper,
                             pushed_steps: 2,
                         });
                     }
                     self.advance_class_after_static_funcs(
                         rec,
                         span,
-                        name,
+                        id,
                         instance_vars,
                         instance_constructor,
                         instance_methods,
@@ -3303,10 +3347,10 @@ impl<'s> Reader<'s> {
                     let CoreNode::Expr(superclass) = child else {
                         unreachable!("Want::Expression")
                     };
-                    let unused = self.read_unused_flag(rec, name.is_some())?;
+                    let unused = self.read_unused_flag(rec, id.is_some())?;
                     Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::Class(
                         Box::new(CoreClass {
-                            name,
+                            id,
                             doc,
                             is_final,
                             superclass: Box::new(superclass),
@@ -3365,7 +3409,7 @@ impl<'s> Reader<'s> {
                     }
                     for (i, imp) in imports.iter().enumerate() {
                         let names = imp.namespace.iter();
-                        for name in names.chain(imp.bindings.iter().map(|b| &b.name)) {
+                        for name in names.chain(imp.bindings.iter().map(|b| &b.id)) {
                             if !declared_names.insert(name.clone()) {
                                 self.push_static("imports");
                                 self.push_index(i);
@@ -3442,16 +3486,16 @@ impl<'s> Reader<'s> {
         rec: &'a FabricRecord,
         span: Option<Span>,
         kind: CoreArgKind,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         guard: Option<CoreVarRef>,
     ) -> Result<NextAction<'a>, AstError> {
-        if name.is_none()
+        if id.is_none()
             && let Some(doc_v) = rec_get(rec, "doc")
         {
             self.push_static("doc");
             let err = err_field_form(
                 self.cur_path(),
-                "no such field (only a named `Arg` has a doc comment)",
+                "no such field (only an `Arg` with an `id` has a doc comment)",
                 &self.got_value(doc_v),
             );
             self.pop_steps(1);
@@ -3464,9 +3508,9 @@ impl<'s> Reader<'s> {
             None
         };
         let doc = self.read_opt_string_field(rec, "doc")?;
-        let unused = self.read_unused_flag(rec, name.is_some())?;
+        let unused = self.read_unused_flag(rec, id.is_some())?;
         Ok(NextAction::Finished(CoreNode::Arg(Box::new(CoreArg {
-            name,
+            id,
             kind,
             key,
             guard,
@@ -3480,7 +3524,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: FlanStringAtom,
+        id: FlanStringAtom,
         guard: Option<CoreVarRef>,
     ) -> Result<NextAction<'a>, AstError> {
         let opt = self.read_flag_field(rec, "opt")?;
@@ -3512,7 +3556,7 @@ impl<'s> Reader<'s> {
         let doc = self.read_opt_string_field(rec, "doc")?;
         Ok(NextAction::Finished(CoreNode::ClassVar(Box::new(
             CoreClassVar {
-                name,
+                id,
                 guard,
                 opt,
                 mutable,
@@ -3553,10 +3597,10 @@ impl<'s> Reader<'s> {
                 self.pop_steps(2);
                 return Err(err);
             }
-            if ca.kind != CoreArgKind::Required || ca.name.is_none() || ca.doc.is_some() {
+            if ca.kind != CoreArgKind::Required || ca.id.is_none() || ca.doc.is_some() {
                 let mut got = format!("one of kind `@{}`", ca.kind.as_str());
-                if ca.name.is_none() {
-                    got.push_str(" with no `name`");
+                if ca.id.is_none() {
+                    got.push_str(" with no `id`");
                 }
                 if ca.doc.is_some() {
                     got.push_str(" with a `doc`");
@@ -3564,7 +3608,7 @@ impl<'s> Reader<'s> {
                 self.push_static("catchArg");
                 let err = err_field_form(
                     self.cur_path(),
-                    "an `Arg` of kind `@required` with a `name` and no `doc`",
+                    "an `Arg` of kind `@required` with an `id` and no `doc`",
                     &got,
                 );
                 self.pop_steps(1);
@@ -3742,7 +3786,7 @@ impl<'s> Reader<'s> {
                     return Err(err);
                 }
             }
-            if let Some(ref n) = arg.name
+            if let Some(ref n) = arg.id
                 && !names.insert(n.clone())
             {
                 self.push_static("args");
@@ -3775,6 +3819,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
+        id: Option<FlanStringAtom>,
         name: Option<FlanStringAtom>,
         args: Vec<CoreArg>,
         stack: &mut Vec<Frame<'a>>,
@@ -3786,6 +3831,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Function {
                     rec,
                     span,
+                    id,
                     name,
                     phase: FunctionPhase::ResultGuard,
                     args,
@@ -3805,6 +3851,7 @@ impl<'s> Reader<'s> {
             state: NodeState::Function {
                 rec,
                 span,
+                id,
                 name,
                 phase: FunctionPhase::Expr,
                 args,
@@ -3830,7 +3877,7 @@ impl<'s> Reader<'s> {
             self.push_static("funcs");
             let arr = match self.check_array_at_cur(
                 funcs_val,
-                "a non-empty `array` of named `Function`s and `Class`es (or no such field)",
+                "a non-empty `array` of `Function`s and `Class`es, each with an `id` (or no such field)",
                 true,
             ) {
                 Ok(a) => a,
@@ -3874,16 +3921,16 @@ impl<'s> Reader<'s> {
     ) -> Result<NextAction<'a>, AstError> {
         let mut names = HashSet::new();
         for (i, v) in vars.iter().enumerate() {
-            if !names.insert(&v.name) {
+            if !names.insert(&v.id) {
                 self.push_static("vars");
                 self.push_index(i);
-                let err = err_declared_twice(self.cur_path(), &v.name);
+                let err = err_declared_twice(self.cur_path(), &v.id);
                 self.pop_steps(2);
                 return Err(err);
             }
         }
         for (i, f) in funcs.iter().enumerate() {
-            let fname = f.name().expect("definition is named");
+            let fname = f.id().expect("definition is named");
             if !names.insert(fname) {
                 self.push_static("funcs");
                 self.push_index(i);
@@ -4010,7 +4057,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -4021,7 +4068,7 @@ impl<'s> Reader<'s> {
             state: NodeState::Class {
                 rec,
                 span,
-                name,
+                id,
                 phase: ClassPhase::InstanceConstructor,
                 instance_vars,
                 instance_constructor: None,
@@ -4049,7 +4096,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         stack: &mut Vec<Frame<'a>>,
@@ -4058,7 +4105,7 @@ impl<'s> Reader<'s> {
             self.push_static("instanceMethods");
             let arr = match self.check_array_at_cur(
                 m_val,
-                "a non-empty `array` of named `Function`s (or no such field)",
+                "a non-empty `array` of `Function`s, each with a `name` (or no such field)",
                 true,
             ) {
                 Ok(a) => a,
@@ -4074,7 +4121,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Class {
                     rec,
                     span,
-                    name,
+                    id,
                     phase: ClassPhase::InstanceMethods { arr, next_idx: 1 },
                     instance_vars,
                     instance_constructor,
@@ -4093,14 +4140,14 @@ impl<'s> Reader<'s> {
             });
             return Ok(NextAction::ReadNode {
                 value: first,
-                want: Want::NamedFunction,
+                want: Want::Method,
                 pushed_steps: 2,
             });
         }
         self.advance_class_instance_funcs(
             rec,
             span,
-            name,
+            id,
             instance_vars,
             instance_constructor,
             Vec::new(),
@@ -4113,7 +4160,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4123,7 +4170,7 @@ impl<'s> Reader<'s> {
             self.push_static("instanceFuncs");
             let arr = match self.check_array_at_cur(
                 f_val,
-                "a non-empty `array` of named `Function`s (or no such field)",
+                "a non-empty `array` of `Function`s, each with an `id` (or no such field)",
                 true,
             ) {
                 Ok(a) => a,
@@ -4139,7 +4186,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Class {
                     rec,
                     span,
-                    name,
+                    id,
                     phase: ClassPhase::InstanceFuncs { arr, next_idx: 1 },
                     instance_vars,
                     instance_constructor,
@@ -4158,14 +4205,14 @@ impl<'s> Reader<'s> {
             });
             return Ok(NextAction::ReadNode {
                 value: first,
-                want: Want::NamedFunction,
+                want: Want::Helper,
                 pushed_steps: 2,
             });
         }
         self.advance_class_after_instance_funcs(
             rec,
             span,
-            name,
+            id,
             instance_vars,
             instance_constructor,
             instance_methods,
@@ -4179,7 +4226,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4188,16 +4235,16 @@ impl<'s> Reader<'s> {
     ) -> Result<NextAction<'a>, AstError> {
         let mut names = HashSet::new();
         for (i, v) in instance_vars.iter().enumerate() {
-            if !names.insert(v.name.clone()) {
+            if !names.insert(v.id.clone()) {
                 self.push_static("instanceVars");
                 self.push_index(i);
-                let err = err_declared_twice(self.cur_path(), &v.name);
+                let err = err_declared_twice(self.cur_path(), &v.id);
                 self.pop_steps(2);
                 return Err(err);
             }
         }
         for (i, f) in instance_funcs.iter().enumerate() {
-            let fname = f.name.as_ref().expect("named function");
+            let fname = f.id.as_ref().expect("named function");
             if !names.insert(fname.clone()) {
                 self.push_static("instanceFuncs");
                 self.push_index(i);
@@ -4227,7 +4274,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Class {
                     rec,
                     span,
-                    name,
+                    id,
                     phase: ClassPhase::StaticVars { arr, next_idx: 1 },
                     instance_vars,
                     instance_constructor,
@@ -4253,7 +4300,7 @@ impl<'s> Reader<'s> {
         self.advance_class_static_ctor(
             rec,
             span,
-            name,
+            id,
             instance_vars,
             instance_constructor,
             instance_methods,
@@ -4269,7 +4316,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4285,7 +4332,7 @@ impl<'s> Reader<'s> {
             state: NodeState::Class {
                 rec,
                 span,
-                name,
+                id,
                 phase: ClassPhase::StaticConstructor,
                 instance_vars,
                 instance_constructor,
@@ -4314,7 +4361,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4328,7 +4375,7 @@ impl<'s> Reader<'s> {
             self.push_static("staticMethods");
             let arr = match self.check_array_at_cur(
                 sm_val,
-                "a non-empty `array` of named `Function`s (or no such field)",
+                "a non-empty `array` of `Function`s, each with a `name` (or no such field)",
                 true,
             ) {
                 Ok(a) => a,
@@ -4344,7 +4391,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Class {
                     rec,
                     span,
-                    name,
+                    id,
                     phase: ClassPhase::StaticMethods { arr, next_idx: 1 },
                     instance_vars,
                     instance_constructor,
@@ -4363,14 +4410,14 @@ impl<'s> Reader<'s> {
             });
             return Ok(NextAction::ReadNode {
                 value: first,
-                want: Want::NamedFunction,
+                want: Want::Method,
                 pushed_steps: 2,
             });
         }
         self.advance_class_static_funcs(
             rec,
             span,
-            name,
+            id,
             instance_vars,
             instance_constructor,
             instance_methods,
@@ -4388,7 +4435,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4403,7 +4450,7 @@ impl<'s> Reader<'s> {
             self.push_static("staticFuncs");
             let arr = match self.check_array_at_cur(
                 sf_val,
-                "a non-empty `array` of named `Function`s (or no such field)",
+                "a non-empty `array` of `Function`s, each with an `id` (or no such field)",
                 true,
             ) {
                 Ok(a) => a,
@@ -4419,7 +4466,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Class {
                     rec,
                     span,
-                    name,
+                    id,
                     phase: ClassPhase::StaticFuncs { arr, next_idx: 1 },
                     instance_vars,
                     instance_constructor,
@@ -4438,14 +4485,14 @@ impl<'s> Reader<'s> {
             });
             return Ok(NextAction::ReadNode {
                 value: first,
-                want: Want::NamedFunction,
+                want: Want::Helper,
                 pushed_steps: 2,
             });
         }
         self.advance_class_after_static_funcs(
             rec,
             span,
-            name,
+            id,
             instance_vars,
             instance_constructor,
             instance_methods,
@@ -4464,7 +4511,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        name: Option<FlanStringAtom>,
+        id: Option<FlanStringAtom>,
         instance_vars: Vec<CoreClassVar>,
         instance_constructor: Option<Box<CoreFunction>>,
         instance_methods: Vec<CoreFunction>,
@@ -4482,16 +4529,16 @@ impl<'s> Reader<'s> {
             self.read_final_method_names(rec, "staticFinalMethodNames", &static_methods)?;
 
         for (i, v) in static_vars.iter().enumerate() {
-            if !names.insert(v.name.clone()) {
+            if !names.insert(v.id.clone()) {
                 self.push_static("staticVars");
                 self.push_index(i);
-                let err = err_declared_twice(self.cur_path(), &v.name);
+                let err = err_declared_twice(self.cur_path(), &v.id);
                 self.pop_steps(2);
                 return Err(err);
             }
         }
         for (i, f) in static_funcs.iter().enumerate() {
-            let fname = f.name.as_ref().expect("named function");
+            let fname = f.id.as_ref().expect("named function");
             if !names.insert(fname.clone()) {
                 self.push_static("staticFuncs");
                 self.push_index(i);
@@ -4510,7 +4557,7 @@ impl<'s> Reader<'s> {
             state: NodeState::Class {
                 rec,
                 span,
-                name,
+                id,
                 phase: ClassPhase::Superclass,
                 instance_vars,
                 instance_constructor,
@@ -4732,12 +4779,12 @@ fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&FlanStringAtom> {
         CoreExpr::Function(f)
             if f.args
                 .first()
-                .and_then(|a| a.name.as_ref())
+                .and_then(|a| a.id.as_ref())
                 .and_then(FlanStringAtom::as_ascii)
                 == Some("emit result") =>
         {
             for a in &f.args {
-                if let Some(ref n) = a.name {
+                if let Some(ref n) = a.id {
                     result.push(n);
                 }
             }
@@ -4747,10 +4794,10 @@ fn top_names_of_core_expr(body: &CoreExpr) -> Vec<&FlanStringAtom> {
     };
     if let CoreExpr::Block(b) = block_expr {
         for v in &b.vars {
-            result.push(&v.name);
+            result.push(&v.id);
         }
         for f in &b.funcs {
-            if let Some(n) = f.name() {
+            if let Some(n) = f.id() {
                 result.push(n);
             }
         }
@@ -4766,8 +4813,8 @@ enum TopDef<'a> {
 impl<'a> TopDef<'a> {
     fn name(&self) -> &'a FlanStringAtom {
         match self {
-            Self::Var(v) => &v.name,
-            Self::Func(f) => f.name().expect("block def is named"),
+            Self::Var(v) => &v.id,
+            Self::Func(f) => f.id().expect("block def is named"),
         }
     }
 }
@@ -4946,8 +4993,8 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
         b: &'a CoreBlock,
         return_breaker: &FlanStringAtom,
     ) {
-        let func_shadows = b.funcs.iter().any(|f| f.name() == Some(return_breaker));
-        if func_shadows || b.vars.iter().any(|v| v.name == *return_breaker) {
+        let func_shadows = b.funcs.iter().any(|f| f.id() == Some(return_breaker));
+        if func_shadows || b.vars.iter().any(|v| v.id == *return_breaker) {
             stack.push(Work::PopShadow);
         }
         if let Some(ref res) = b.result {
@@ -4977,7 +5024,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
             stack.push(Work::PushShadow);
         }
         for (i, v) in b.vars.iter().enumerate().rev() {
-            if v.name == *return_breaker {
+            if v.id == *return_breaker {
                 stack.push(Work::PushShadow);
             }
             push_child_steps(
@@ -5017,7 +5064,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                 cur_path.truncate(nl);
             }
             Work::VarRef(vr) => {
-                if shadow_depth == 0 && vr.name == return_breaker {
+                if shadow_depth == 0 && vr.id == return_breaker {
                     return Err(AstError::at_path(
                         track.then_some(cur_path.as_slice()),
                         "Cannot return a value from this function.",
@@ -5051,8 +5098,8 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                 let shadows_rb = f
                     .args
                     .iter()
-                    .any(|a| a.name.as_ref() == Some(&return_breaker))
-                    || (binds_own && f.name.as_ref() == Some(&return_breaker));
+                    .any(|a| a.id.as_ref() == Some(&return_breaker))
+                    || (binds_own && f.id.as_ref() == Some(&return_breaker));
                 if shadows_rb {
                     stack.push(Work::PopShadow);
                 }
@@ -5089,15 +5136,15 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                 }
             }
             Work::Class(c) => {
-                let shadows_rb = c.name.as_ref() == Some(&return_breaker)
-                    || c.instance_vars.iter().any(|v| v.name == return_breaker)
+                let shadows_rb = c.id.as_ref() == Some(&return_breaker)
+                    || c.instance_vars.iter().any(|v| v.id == return_breaker)
                     || c.instance_funcs
                         .iter()
-                        .any(|f| f.name.as_ref() == Some(&return_breaker))
-                    || c.static_vars.iter().any(|v| v.name == return_breaker)
+                        .any(|f| f.id.as_ref() == Some(&return_breaker))
+                    || c.static_vars.iter().any(|v| v.id == return_breaker)
                     || c.static_funcs
                         .iter()
-                        .any(|f| f.name.as_ref() == Some(&return_breaker));
+                        .any(|f| f.id.as_ref() == Some(&return_breaker));
                 if shadows_rb {
                     stack.push(Work::PopShadow);
                 }
@@ -5188,7 +5235,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
             Work::Expr(expr) => match expr {
                 CoreExpr::Call(c) => {
                     if shadow_depth == 0
-                        && matches!(c.target.as_ref(), CoreExpr::VarRef(vr) if vr.name == return_breaker)
+                        && matches!(c.target.as_ref(), CoreExpr::VarRef(vr) if vr.id == return_breaker)
                     {
                         if c.static_message().is_some_and(StaticMessage::is_bare_break) {
                             continue;
@@ -5212,7 +5259,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                     );
                 }
                 CoreExpr::VarRef(vr) => {
-                    if shadow_depth == 0 && vr.name == return_breaker {
+                    if shadow_depth == 0 && vr.id == return_breaker {
                         return Err(AstError::at_path(
                             track.then_some(cur_path.as_slice()),
                             "Cannot return a value from this function.",
@@ -5352,7 +5399,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         );
                     }
                     if let Some(ref h) = t.handler {
-                        let shadows_rb = t.catch_arg.as_ref().and_then(|a| a.name.as_ref())
+                        let shadows_rb = t.catch_arg.as_ref().and_then(|a| a.id.as_ref())
                             == Some(&return_breaker);
                         if shadows_rb {
                             stack.push(Work::PopShadow);
@@ -5442,15 +5489,15 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
                 CoreBlockStmt::VarSet(vs) => {
                     // JS `FreeVariables`: `this.#add(node.expr)`, then `node.name`.
-                    stack.push(Work::VarName(vs.name.clone()));
+                    stack.push(Work::VarName(vs.id.clone()));
                     stack.push(Work::Expr(&vs.expr));
                 }
             },
             Work::Func(f, binds_own) => {
                 let mut f_bound: Vec<FlanStringAtom> =
-                    f.args.iter().filter_map(|a| a.name.clone()).collect();
+                    f.args.iter().filter_map(|a| a.id.clone()).collect();
                 if binds_own {
-                    f_bound.extend(f.name.clone());
+                    f_bound.extend(f.id.clone());
                 }
                 for n in &f_bound {
                     stack.push(Work::Unbind(n.clone()));
@@ -5461,11 +5508,11 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 }
                 // Guards resolve in outer scope before `f_bound`.
                 if let Some(rg) = f.result_guard_ref() {
-                    stack.push(Work::VarName(rg.name.clone()));
+                    stack.push(Work::VarName(rg.id.clone()));
                 }
                 for a in f.args.iter().rev() {
                     if let Some(ref g) = a.guard {
-                        stack.push(Work::VarName(g.name.clone()));
+                        stack.push(Work::VarName(g.id.clone()));
                     }
                 }
             }
@@ -5474,20 +5521,20 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                     FlanStringAtom::from(THIS_NAME),
                     FlanStringAtom::from(CLASS_NAME),
                 ];
-                c_bound.extend(c.name.clone());
+                c_bound.extend(c.id.clone());
                 for v in &c.instance_vars {
-                    c_bound.push(v.name.clone());
+                    c_bound.push(v.id.clone());
                 }
                 for f in &c.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         c_bound.push(n.clone());
                     }
                 }
                 for v in &c.static_vars {
-                    c_bound.push(v.name.clone());
+                    c_bound.push(v.id.clone());
                 }
                 for f in &c.static_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         c_bound.push(n.clone());
                     }
                 }
@@ -5515,12 +5562,12 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 stack.push(Work::Func(&c.instance_constructor, false));
                 for v in c.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(Work::VarName(g.name.clone()));
+                        stack.push(Work::VarName(g.id.clone()));
                     }
                 }
                 for v in c.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(Work::VarName(g.name.clone()));
+                        stack.push(Work::VarName(g.id.clone()));
                     }
                 }
                 for n in c_bound.into_iter().rev() {
@@ -5532,7 +5579,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
             }
             Work::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
-                CoreExpr::VarRef(vr) => record(vr.name.clone(), &bound),
+                CoreExpr::VarRef(vr) => record(vr.id.clone(), &bound),
                 CoreExpr::Call(c) => {
                     stack.push(Work::Expr(&c.message));
                     stack.push(Work::Expr(&c.target));
@@ -5555,12 +5602,12 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                         stack.push(Work::Unbind(bn.clone()));
                     }
                     for f in &b.funcs {
-                        if let Some(n) = f.name() {
+                        if let Some(n) = f.id() {
                             stack.push(Work::Unbind(n.clone()));
                         }
                     }
                     for v in &b.vars {
-                        stack.push(Work::Unbind(v.name.clone()));
+                        stack.push(Work::Unbind(v.id.clone()));
                     }
                     if let Some(ref res) = b.result {
                         stack.push(Work::Expr(res));
@@ -5577,16 +5624,16 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                         }
                     }
                     for f in b.funcs.iter().rev() {
-                        if let Some(n) = f.name() {
+                        if let Some(n) = f.id() {
                             stack.push(Work::Bind(n.clone()));
                         }
                     }
                     // Each `v` binds its name AFTER its own guard and expr.
                     for v in b.vars.iter().rev() {
-                        stack.push(Work::Bind(v.name.clone()));
+                        stack.push(Work::Bind(v.id.clone()));
                         stack.push(Work::Expr(&v.expr));
                         if let Some(ref g) = v.guard {
-                            stack.push(Work::VarName(g.name.clone()));
+                            stack.push(Work::VarName(g.id.clone()));
                         }
                     }
                     if let Some(ref bn) = b.breaker_name {
@@ -5603,7 +5650,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
                 CoreExpr::GuardCheck(gc) => {
-                    stack.push(Work::VarName(gc.guard.var_ref().name.clone()));
+                    stack.push(Work::VarName(gc.guard.var_ref().id.clone()));
                     stack.push(Work::Expr(&gc.expr));
                 }
                 CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),
@@ -5626,7 +5673,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                         stack.push(Work::Expr(fin));
                     }
                     if let Some(ref h) = t.handler {
-                        if let Some(cn) = t.catch_arg.as_ref().and_then(|a| a.name.clone()) {
+                        if let Some(cn) = t.catch_arg.as_ref().and_then(|a| a.id.clone()) {
                             stack.push(Work::Unbind(cn.clone()));
                             stack.push(Work::Expr(h));
                             stack.push(Work::Bind(cn));

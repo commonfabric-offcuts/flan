@@ -4,7 +4,7 @@ const program = #core.flan.ast.Program@1 {
     #core.flan.ast.Import@1 {
       source: "core:base",
       namespace: @base,
-      bindings: [{ key: @NoSuch, name: @"base NoSuch" }]
+      bindings: [{ key: @NoSuch, id: @"base NoSuch" }]
     }
   ],
   body: #core.flan.ast.GuardCheck@1 {
@@ -13,7 +13,7 @@ const program = #core.flan.ast.Program@1 {
       span: { path: "nowhere", start: 10, length: 5 },
       guard: #core.flan.ast.VarRef@1 {
         span: { path: "nowhere", start: 11, length: 4 },
-        name: @"base NoSuch"
+        id: @"base NoSuch"
       }
     }
   }

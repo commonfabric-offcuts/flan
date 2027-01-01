@@ -126,9 +126,9 @@ export class DocParts {
       return
     }
 
-    const named = args.filter(fn (-, arg) => arg.payload[@name]?)
+    const named = args.filter(fn (-, arg) => arg.payload[@id]?)
     const names = named.map(
-      fn (-, arg) => shownName(arg.payload[@name].string))
+      fn (-, arg) => shownName(arg.payload[@id].string))
 
     if (names.length == 0) {
       stop(
@@ -149,7 +149,7 @@ export class DocParts {
           ```
             Unexpected entry `${visible(entryName(text))}` in `* args:`; the \
             function's last argument is `${shownVariable(
-              named[names.length - 1].payload[@name].string)}`.
+              named[names.length - 1].payload[@id].string)}`.
             -```,
           at + 4)
       } else if (!text.startsWithSeq(`${name}:`)) {
@@ -194,7 +194,7 @@ export class DocParts {
     if (written.startsWithSeq(name) && (!after? || NAME_ENDS.locate(after)?)) {
       stop(
         ```
-          The entry of `${shownVariable(arg.payload[@name].string)}` in \
+          The entry of `${shownVariable(arg.payload[@id].string)}` in \
           `* args:` must be written `* ${name}: <text>`, with the name right \
           after the `* ` and the `:` right after the name.
           -```,

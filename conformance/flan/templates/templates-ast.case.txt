@@ -30,7 +30,7 @@ $ flan --debug-ast --eval '`a${x}b`'
                 value: @value
               },
               #core.flan.ast.VarRef@1 {
-                name: @x,
+                id: @x,
                 span: {
                   length: 1,
                   start: 4
@@ -111,7 +111,7 @@ $ flan --debug-ast --eval '`$quote{x, minWidth: 2}`'
                 value: @value
               },
               #core.flan.ast.VarRef@1 {
-                name: @x,
+                id: @x,
                 span: {
                   length: 1,
                   start: 8
@@ -209,7 +209,7 @@ $ flan --debug-ast --eval '`${?x}`'
                             message: #core.flan.ast.Message@1 {
                               args: [
                                 #core.flan.ast.VarRef@1 {
-                                  name: @"opt value",
+                                  id: @"opt value",
                                   span: {
                                     length: 2,
                                     start: 3
@@ -230,7 +230,7 @@ $ flan --debug-ast --eval '`${?x}`'
                           },
                           test: #core.flan.ast.IsVoid@1 {
                             expr: #core.flan.ast.VarRef@1 {
-                              name: @"opt value",
+                              id: @"opt value",
                               span: {
                                 length: 2,
                                 start: 3
@@ -257,13 +257,13 @@ $ flan --debug-ast --eval '`${?x}`'
                         vars: [
                           #core.flan.ast.VarDef@1 {
                             expr: #core.flan.ast.VarRef@1 {
-                              name: @x,
+                              id: @x,
                               span: {
                                 length: 1,
                                 start: 4
                               }
                             },
-                            name: @"opt value",
+                            id: @"opt value",
                             opt: true,
                             span: {
                               length: 2,

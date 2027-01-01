@@ -100,7 +100,7 @@ const rendererFor = (format) => {
  * `core:dataFormats`, imported by a program which refers to it.
  */
 const PRELUDE = Object.freeze([
-  Import.of('core:dataFormats', [{ key: 'debug', name: 'debug' }])
+  Import.of('core:dataFormats', [{ key: 'debug', id: 'debug' }])
 ]);
 
 /**

@@ -77,13 +77,13 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
         #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.VarRef@1 {
-            name: @a,
+            id: @a,
             span: {
               length: 1,
               start: 29
             }
           },
-          name: @g,
+          id: @g,
           span: {
             length: 11,
             start: 19
@@ -100,7 +100,7 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
           start: 35
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @g,
+          id: @g,
           span: {
             length: 1,
             start: 35
@@ -122,7 +122,7 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @a,
+              id: @a,
               span: {
                 length: 1,
                 start: 15
@@ -136,7 +136,7 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
           start: 13
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @f,
+          id: @f,
           span: {
             length: 1,
             start: 13
@@ -153,7 +153,7 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
           },
           value: 1
         },
-        name: @a,
+        id: @a,
         span: {
           length: 11,
           start: 0

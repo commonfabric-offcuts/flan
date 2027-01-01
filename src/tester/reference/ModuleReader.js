@@ -95,7 +95,7 @@ export class ModuleReader {
       library.TopLevelBlocks.definitionsOf(this.#program.body);
 
     this.#definitions =
-      new Map(definitions.map((node) => [node.name, node]));
+      new Map(definitions.map((node) => [node.id, node]));
     this.#guardTypes  = new GuardTypes(this.#text, this.#program, definitions);
 
     Object.freeze(this);
@@ -212,13 +212,13 @@ export class ModuleReader {
    * @param {string} owner What it is an argument of, as a problem names it.
    * @returns {ReferenceArg} The argument.
    */
-  #argOf({ name, argKind: kind, key, guard, doc }, owner) {
-    if ((name !== null) && (doc === null)) {
-      this.#addProblem(`No doc of the argument \`${name}\` of ${owner}`);
+  #argOf({ id, argKind: kind, key, guard, doc }, owner) {
+    if ((id !== null) && (doc === null)) {
+      this.#addProblem(`No doc of the argument \`${id}\` of ${owner}`);
     }
 
     return new ReferenceArg({
-      name,
+      name: id,
       kind,
       key,
       type: this.#typeOf(guard, owner),
@@ -328,19 +328,19 @@ export class ModuleReader {
       }
 
       case 'varDef': {
-        const owner = `\`${node.name}\``;
+        const owner = `\`${node.id}\``;
 
         return new ReferenceConst({
-          name: node.name,
+          name: node.id,
           type: this.#typeOf(node.guard, owner),
           doc:  this.#valueDocOf(node.doc, owner),
 
-          isInPrelude: this.#library.UniversalPrelude?.has(node.name) ?? false
+          isInPrelude: this.#library.UniversalPrelude?.has(node.id) ?? false
         });
       }
 
       default: {
-        this.#addProblem(`Cannot document \`${node.name}\`, a \`${node.kind}\`: `
+        this.#addProblem(`Cannot document \`${node.id}\`, a \`${node.kind}\`: `
           + 'the reference has entries for functions and constants only');
         return null;
       }
@@ -356,8 +356,8 @@ export class ModuleReader {
    *   getter's is, so that its result needs no doc (`false`, by default).
    * @returns {ReferenceFunction} The function.
    */
-  #functionOf({ name, args, resultGuard, resultOpt, doc, resultDoc },
-      owner = `\`${name}()\``, isValueDoc = false) {
+  #functionOf({ shownName, args, resultGuard, resultOpt, doc, resultDoc },
+      owner = `\`${shownName}()\``, isValueDoc = false) {
     const isVoid     = (resultGuard?.kind === 'voidGuard');
     const isOptional = (resultGuard?.kind === 'optionalGuard');
     const guard      = isOptional ? resultGuard.guard : resultGuard;
@@ -370,7 +370,7 @@ export class ModuleReader {
     }
 
     return new ReferenceFunction({
-      name,
+      name:             shownName,
       args:             args.map((arg) => this.#argOf(arg, owner)),
       resultType:       isVoid ? 'void' : this.#typeOf(guard, owner),
       resultIsOptional: isOptional,
@@ -439,10 +439,10 @@ export class ModuleReader {
       return null;
     }
 
-    const result = this.#guardTypes.typeElseNull(guard.name);
+    const result = this.#guardTypes.typeElseNull(guard.id);
 
     if (result === null) {
-      this.#addProblem(`Cannot write the guard \`${guard.name}\` of ${owner} `
+      this.#addProblem(`Cannot write the guard \`${guard.id}\` of ${owner} `
         + 'as a type: it is neither a class nor made of literals and classes '
         + 'with `union()`, `oneOf()`, `exact()`, and `arrayOf()`');
     }

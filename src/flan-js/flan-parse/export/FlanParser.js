@@ -524,7 +524,7 @@ export class FlanParser {
     }
 
     return !imports.some((node) => (node.namespace === name)
-      || node.bindings.some((b) => b.name === name));
+      || node.bindings.some((b) => b.id === name));
   }
 
   /**
@@ -560,7 +560,7 @@ export class FlanParser {
           result.push(node);
         }
       } else {
-        const bindings = node.bindings.filter((b) => used.has(b.name));
+        const bindings = node.bindings.filter((b) => used.has(b.id));
 
         if (bindings.length !== 0) {
           result.push(Import.of(node.source, [...bindings], node.span));

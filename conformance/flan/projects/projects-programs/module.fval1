@@ -5,7 +5,7 @@ fval1:
     vars: [
       #core.flan.ast.VarDef@1 {
         expr: #core.flan.ast.Literal@1 { value: 1 },
-        name: @a
+        id: @a
       }
     ]
   },

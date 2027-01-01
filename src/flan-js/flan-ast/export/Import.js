@@ -7,8 +7,8 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /**
- * @typedef {{ key: string, name: string }} ImportBinding One name an import
- * binds: `key`, the name of the source's binding, and `name`, the name the
+ * @typedef {{ key: string, id: string }} ImportBinding One thing an import
+ * binds: `key`, the name of the source's binding, and `id`, the id the
  * import binds it to (the same, unless the import renames it).
  */
 
@@ -38,8 +38,8 @@ import { AstPayload } from '#p/AstPayload';
  * `core.flan.ast.Import@1 { source, namespace?, bindings? }` (see the
  * manual's page on Flan AST types), whose `source` is a `string`, whose
  * `namespace` (a namespace import's alone) is a `symbol`, and whose
- * `bindings` is an `array` of records `{ key, name }`, each a `symbol`, no
- * `name` twice: at least one, except for a namespace import, which has the
+ * `bindings` is an `array` of records `{ key, id }`, each a `symbol`, no
+ * `id` twice: at least one, except for a namespace import, which has the
  * field only if it has some.
  */
 export class Import extends FabricPickle {
@@ -64,7 +64,7 @@ export class Import extends FabricPickle {
    *
    * @param {string} source The source, `<scheme>:<path>` (see
    *   {@link Import.isSource}).
-   * @param {Array<ImportBinding>} bindings The bindings, in order, no name
+   * @param {Array<ImportBinding>} bindings The bindings, in order, no id
    *   twice: at least one, unless this is a namespace import.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [namespace] The namespace's name, for a namespace
@@ -79,22 +79,22 @@ export class Import extends FabricPickle {
     } else if (!Array.isArray(bindings)
         || ((bindings.length === 0) && (namespace === null))
         || !bindings.every((b) => (typeof b?.key === 'string')
-          && (typeof b?.name === 'string'))) {
+          && (typeof b?.id === 'string'))) {
       throw FlanArgError.mustBe('bindings',
-        'a non-empty Array<{ key: string, name: string }>');
+        'a non-empty Array<{ key: string, id: string }>');
     }
 
-    const names = new Set();
+    const ids = new Set();
 
-    for (const { name } of bindings) {
-      if (names.has(name)) {
-        throw FlanArgError.mustBe('bindings', 'without one name twice');
+    for (const { id } of bindings) {
+      if (ids.has(id)) {
+        throw FlanArgError.mustBe('bindings', 'without one id twice');
       }
-      names.add(name);
+      ids.add(id);
     }
 
-    const theBindings = Object.freeze(bindings.map(({ key, name }) =>
-      Object.freeze({ key, name })));
+    const theBindings = Object.freeze(bindings.map(({ key, id }) =>
+      Object.freeze({ key, id })));
     const theSpan     = AstPayload.spanOf(span);
 
     /** @type {Array<[string, *]>} */
@@ -102,9 +102,9 @@ export class Import extends FabricPickle {
 
     if (theBindings.length !== 0) {
       fields.push(['bindings', AstPayload.array(theBindings.map(
-        ({ key, name }) => new FabricRecord([
+        ({ key, id }) => new FabricRecord([
           ['key',  AstPayload.symbol(key)],
-          ['name', AstPayload.symbol(name)]
+          ['id',   AstPayload.symbol(id)]
         ])))]);
     }
 
@@ -128,7 +128,7 @@ export class Import extends FabricPickle {
 
   /**
    * @returns {ReadonlyArray<ImportBinding>} The bindings, in order: each the
-   * key of the source's binding and the name it is bound to.
+   * key of the source's binding and the id it is bound to.
    */
   get bindings() {
     return this.#bindings;
@@ -215,7 +215,7 @@ export class Import extends FabricPickle {
    *
    * @param {string} source The source, `<scheme>:<path>`.
    * @param {Array<ImportBinding>} bindings The bindings, in order, at least
-   *   one, no name twice.
+   *   one, no id twice.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Import} The instance.
    */
@@ -229,7 +229,7 @@ export class Import extends FabricPickle {
    * @param {string} source The source, `<scheme>:<path>`.
    * @param {string} namespace The namespace's name.
    * @param {Array<ImportBinding>} [bindings] The bindings its references
-   *   make, in order, possibly none (the default), no name twice.
+   *   make, in order, possibly none (the default), no id twice.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Import} The instance.
    */

@@ -176,7 +176,7 @@ fn lower_program_inner(
                 .iter()
                 .map(|b| CoreImportBinding {
                     key: b.key.clone(),
-                    name: b.name.clone(),
+                    id: b.name.clone(),
                 })
                 .collect(),
             span: opt_span(&imp.span),
@@ -311,7 +311,7 @@ fn resolve_imports(
             .or_default()
             .push(CoreImportBinding {
                 key: nr.key.clone(),
-                name: nr.name.clone(),
+                id: nr.name.clone(),
             });
     }
 
@@ -324,7 +324,7 @@ fn resolve_imports(
         if used.contains(&w) {
             univ_bindings.push(CoreImportBinding {
                 key: w.clone(),
-                name: w,
+                id: w,
             });
         }
     }
@@ -357,7 +357,7 @@ fn resolve_imports(
                 .filter(|b| used.contains(&b.name))
                 .map(|b| CoreImportBinding {
                     key: b.key.clone(),
-                    name: b.name.clone(),
+                    id: b.name.clone(),
                 })
                 .collect();
             if !kept.is_empty() {
@@ -438,10 +438,10 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
             }
             Work::RefName(name) => note_ref(name, &bound_counts, &mut free),
             Work::VarDef(vd) => {
-                stack.push(Work::Bind(vd.name.clone()));
+                stack.push(Work::Bind(vd.id.clone()));
                 stack.push(Work::Expr(&vd.expr));
                 if let Some(ref g) = vd.guard {
-                    note_ref(&g.name, &bound_counts, &mut free);
+                    note_ref(&g.id, &bound_counts, &mut free);
                 }
             }
             Work::BlockDef(bf) => match bf {
@@ -451,7 +451,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
             Work::Stmt(st) => match st {
                 CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
                 CoreBlockStmt::VarSet(vs) => {
-                    note_ref(&vs.name, &bound_counts, &mut free);
+                    note_ref(&vs.id, &bound_counts, &mut free);
                     stack.push(Work::Expr(&vs.expr));
                 }
             },
@@ -459,14 +459,14 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 // Guards resolve in the enclosing scope.
                 for a in &f.args {
                     if let Some(ref g) = a.guard {
-                        note_ref(&g.name, &bound_counts, &mut free);
+                        note_ref(&g.id, &bound_counts, &mut free);
                     }
                 }
                 if let Some(ref rg) = f.result_guard {
                     match rg {
-                        CoreResultGuard::VarRef(v) => note_ref(&v.name, &bound_counts, &mut free),
+                        CoreResultGuard::VarRef(v) => note_ref(&v.id, &bound_counts, &mut free),
                         CoreResultGuard::OptionalGuard(og) => {
-                            note_ref(&og.guard.name, &bound_counts, &mut free);
+                            note_ref(&og.guard.id, &bound_counts, &mut free);
                         }
                         CoreResultGuard::VoidGuard(_) => {}
                     }
@@ -475,10 +475,10 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 stack.push(Work::PopScope);
                 stack.push(Work::Expr(&f.expr));
                 if binds_own_name {
-                    stack.extend(f.name.clone().map(Work::Bind));
+                    stack.extend(f.id.clone().map(Work::Bind));
                 }
                 for a in &f.args {
-                    if let Some(ref n) = a.name {
+                    if let Some(ref n) = a.id {
                         stack.push(Work::Bind(n.clone()));
                     }
                 }
@@ -502,31 +502,31 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 stack.push(Work::Func(&c.instance_constructor, false));
                 for sv in c.static_vars.iter().rev() {
                     if let Some(ref g) = sv.guard {
-                        stack.push(Work::RefName(&g.name));
+                        stack.push(Work::RefName(&g.id));
                     }
                 }
                 for v in c.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(Work::RefName(&g.name));
+                        stack.push(Work::RefName(&g.id));
                     }
                 }
                 for sf in &c.static_funcs {
-                    if let Some(ref n) = sf.name {
+                    if let Some(ref n) = sf.id {
                         stack.push(Work::Bind(n.clone()));
                     }
                 }
                 for sv in &c.static_vars {
-                    stack.push(Work::Bind(sv.name.clone()));
+                    stack.push(Work::Bind(sv.id.clone()));
                 }
                 for f in &c.instance_funcs {
-                    if let Some(ref n) = f.name {
+                    if let Some(ref n) = f.id {
                         stack.push(Work::Bind(n.clone()));
                     }
                 }
                 for v in &c.instance_vars {
-                    stack.push(Work::Bind(v.name.clone()));
+                    stack.push(Work::Bind(v.id.clone()));
                 }
-                stack.extend(c.name.clone().map(Work::Bind));
+                stack.extend(c.id.clone().map(Work::Bind));
                 stack.push(Work::Bind(FlanStringAtom::from(CLASS_NAME)));
                 stack.push(Work::Bind(FlanStringAtom::from(THIS_NAME)));
                 stack.push(Work::PushScope);
@@ -534,7 +534,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
             }
             Work::Expr(e) => match e {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
-                CoreExpr::VarRef(v) => note_ref(&v.name, &bound_counts, &mut free),
+                CoreExpr::VarRef(v) => note_ref(&v.id, &bound_counts, &mut free),
                 CoreExpr::SuperConstruct(sc) => {
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
@@ -563,7 +563,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 }
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
                 CoreExpr::GuardCheck(gc) => {
-                    stack.push(Work::RefName(&gc.guard.var_ref().name));
+                    stack.push(Work::RefName(&gc.guard.var_ref().id));
                     stack.push(Work::Expr(&gc.expr));
                 }
                 CoreExpr::Loop(lp) => stack.push(Work::Expr(&lp.expr)),
@@ -586,7 +586,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     }
                     if let Some(ref h) = t.handler {
                         if let Some(ref ca) = t.catch_arg
-                            && let Some(ref cn) = ca.name
+                            && let Some(ref cn) = ca.id
                         {
                             stack.push(Work::PopScope);
                             stack.push(Work::Expr(h));
@@ -611,8 +611,8 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     }
                     for f in &b.funcs {
                         let name = match f {
-                            CoreBlockDef::Function(fn_node) => fn_node.name.as_ref(),
-                            CoreBlockDef::Class(cls_node) => cls_node.name.as_ref(),
+                            CoreBlockDef::Function(fn_node) => fn_node.id.as_ref(),
+                            CoreBlockDef::Class(cls_node) => cls_node.id.as_ref(),
                         };
                         if let Some(n) = name {
                             stack.push(Work::Bind(n.clone()));
@@ -757,6 +757,8 @@ enum LowerWork<'a> {
     Expr(&'a Expr),
     Stmt(&'a Statement),
     FnDef(&'a FnDef),
+    /// A class's method, whose name is not a binding.
+    MethodDef(&'a FnDef),
     ClassDef(&'a ClassDef),
 
     FinishUnary {
@@ -885,6 +887,7 @@ enum LowerWork<'a> {
     FinishExprStmt,
 
     FinishFnDef {
+        id: Option<FlanStringAtom>,
         name: Option<FlanStringAtom>,
         args: Vec<CoreArg>,
         result_guard: Option<CoreResultGuard>,
@@ -982,7 +985,7 @@ impl Lowerer {
             .collect();
 
         let mut args = vec![CoreArg {
-            name: Some(emit_name),
+            id: Some(emit_name),
             kind: CoreArgKind::Required,
             key: None,
             guard: None,
@@ -992,7 +995,7 @@ impl Lowerer {
         }];
         if let Some(in_name) = item_name {
             args.push(CoreArg {
-                name: Some(in_name.clone()),
+                id: Some(in_name.clone()),
                 kind: CoreArgKind::Required,
                 key: None,
                 guard: None,
@@ -1004,6 +1007,7 @@ impl Lowerer {
 
         let blk = block_of(wrapped, None, body_span.clone(), None, false);
         let mut func_expr = CoreExpr::Function(Box::new(CoreFunction {
+            id: None,
             name: None,
             args,
             expr: Box::new(CoreExpr::Block(Box::new(blk))),
@@ -1021,11 +1025,11 @@ impl Lowerer {
                 || imp.bindings.iter().any(|b| b.name == exit_name)
         }) || written_imports.iter().any(|imp| {
             imp.namespace.as_ref() == Some(&exit_name)
-                || imp.bindings.iter().any(|b| b.name == exit_name)
+                || imp.bindings.iter().any(|b| b.id == exit_name)
         });
         if !import_binds_exit && free_vars_of_expr(&func_expr, true).contains(&exit_name) {
             let exit_def = CoreVarDef {
-                name: exit_name,
+                id: exit_name,
                 expr: Box::new(call_of(
                     CoreExpr::var_ref("intrinsics", None),
                     FlanStringAtom::from("get exit"),
@@ -1042,8 +1046,8 @@ impl Lowerer {
             if let CoreExpr::Function(ref mut f) = func_expr
                 && let CoreExpr::Block(ref mut b) = *f.expr
             {
-                let declares_exit = b.vars.iter().any(|v| v.name == exit_def.name)
-                    || b.funcs.iter().any(|d| d.name() == Some(&exit_def.name));
+                let declares_exit = b.vars.iter().any(|v| v.id == exit_def.id)
+                    || b.funcs.iter().any(|d| d.id() == Some(&exit_def.id));
                 if declares_exit {
                     let outer_span = b.span.clone();
                     let inner = std::mem::replace(&mut f.expr, Box::new(CoreExpr::Intrinsics));
@@ -1068,7 +1072,8 @@ impl Lowerer {
         while let Some(task) = work.pop() {
             match task {
                 LowerWork::Stmt(stmt) => self.push_stmt(stmt, work),
-                LowerWork::FnDef(f) => self.push_fn_def(f, work),
+                LowerWork::FnDef(f) => self.push_fn_def(f, false, work),
+                LowerWork::MethodDef(f) => self.push_fn_def(f, true, work),
                 LowerWork::ClassDef(c) => self.push_class_def(c, work),
                 LowerWork::Expr(expr) => self.push_expr(expr, work),
 
@@ -1486,7 +1491,7 @@ impl Lowerer {
                 } => {
                     let expr = self.expr_results.pop().expect("const value");
                     self.stmt_results.push(LoweredStmt::VarDef(CoreVarDef {
-                        name,
+                        id: name,
                         expr: Box::new(expr),
                         opt: optional,
                         mutable: false,
@@ -1507,7 +1512,7 @@ impl Lowerer {
                 } => {
                     let expr = self.expr_results.pop().expect("let value");
                     self.stmt_results.push(LoweredStmt::VarDef(CoreVarDef {
-                        name,
+                        id: name,
                         expr: Box::new(expr),
                         opt: optional,
                         mutable: true,
@@ -1539,7 +1544,7 @@ impl Lowerer {
                         None => rhs,
                     };
                     self.stmt_results.push(LoweredStmt::VarSet(CoreVarSet {
-                        name,
+                        id: name,
                         expr: Box::new(expr),
                         opt: optional,
                         span,
@@ -1564,6 +1569,7 @@ impl Lowerer {
                 }
 
                 LowerWork::FinishFnDef {
+                    id,
                     name,
                     args,
                     result_guard,
@@ -1575,6 +1581,7 @@ impl Lowerer {
                 } => {
                     let expr = self.expr_results.pop().expect("fn body");
                     self.fn_results.push(CoreFunction {
+                        id,
                         name,
                         args,
                         expr: Box::new(expr),
@@ -1610,7 +1617,7 @@ impl Lowerer {
                     let instance_constructor = self.fn_results.pop().expect("instance ctor");
                     let superclass = self.expr_results.pop().expect("superclass");
                     self.class_results.push(CoreClass {
-                        name,
+                        id: name,
                         superclass: Box::new(superclass),
                         instance_vars,
                         instance_constructor: Box::new(instance_constructor),
@@ -1661,7 +1668,7 @@ impl Lowerer {
                     }
                     None => {
                         self.stmt_results.push(LoweredStmt::VarDef(CoreVarDef {
-                            name: l.name.clone(),
+                            id: l.name.clone(),
                             expr: Box::new(CoreExpr::empty_block(span.clone())),
                             opt: l.optional,
                             mutable: true,
@@ -1698,11 +1705,17 @@ impl Lowerer {
         }
     }
 
-    fn push_fn_def<'a>(&mut self, f: &'a FnDef, work: &mut Vec<LowerWork<'a>>) {
+    fn push_fn_def<'a>(&mut self, f: &'a FnDef, is_method: bool, work: &mut Vec<LowerWork<'a>>) {
         let args = f.params.iter().map(lower_param).collect();
         let result_guard = f.result_guard.as_ref().map(lower_result_guard);
+        let (id, name) = if is_method {
+            (None, f.name.clone())
+        } else {
+            (f.name.clone(), None)
+        };
         work.push(LowerWork::FinishFnDef {
-            name: f.name.clone(),
+            id,
+            name,
             args,
             result_guard,
             result_opt: f.result_opt,
@@ -1736,14 +1749,14 @@ impl Lowerer {
             work.push(LowerWork::FnDef(sf));
         }
         for sm in c.static_methods.iter().rev() {
-            work.push(LowerWork::FnDef(sm));
+            work.push(LowerWork::MethodDef(sm));
         }
         work.push(LowerWork::FnDef(&c.static_constructor));
         for f in c.instance_funcs.iter().rev() {
             work.push(LowerWork::FnDef(f));
         }
         for m in c.instance_methods.iter().rev() {
-            work.push(LowerWork::FnDef(m));
+            work.push(LowerWork::MethodDef(m));
         }
         work.push(LowerWork::FnDef(&c.instance_constructor));
         work.push(LowerWork::Expr(&c.superclass));
@@ -2192,7 +2205,7 @@ impl Lowerer {
             }
             Expr::Try(t) => {
                 let catch_arg = t.catch_binding.as_ref().map(|cb| CoreArg {
-                    name: Some(cb.name.clone()),
+                    id: Some(cb.name.clone()),
                     kind: CoreArgKind::Required,
                     key: None,
                     guard: None,
@@ -2656,7 +2669,7 @@ impl Lowerer {
         );
         CoreExpr::Block(Box::new(CoreBlock {
             vars: vec![CoreVarDef {
-                name: name.clone(),
+                id: name.clone(),
                 expr: Box::new(expr),
                 opt: true,
                 mutable: false,
@@ -3718,7 +3731,7 @@ fn split_pos_and_kw(args: Vec<LoweredCallArg>) -> (Vec<LoweredPosArg>, Vec<Lower
 
 fn lower_guard_ref(g: &GuardRef) -> CoreVarRef {
     CoreVarRef {
-        name: g.name.clone(),
+        id: g.name.clone(),
         span: opt_span(&g.span),
     }
 }
@@ -3759,7 +3772,7 @@ fn lower_param(p: &ParamDecl) -> CoreArg {
         ParamKind::KeywordRest => (CoreArgKind::KeywordRest, None),
     };
     CoreArg {
-        name: p.name.clone(),
+        id: p.name.clone(),
         kind,
         key,
         guard: p.guard.as_ref().map(lower_guard_ref),
@@ -3771,7 +3784,7 @@ fn lower_param(p: &ParamDecl) -> CoreArg {
 
 fn lower_class_var(v: &ClassVarDecl) -> CoreClassVar {
     CoreClassVar {
-        name: v.name.clone(),
+        id: v.name.clone(),
         opt: v.optional,
         mutable: v.mutable,
         guard: v.guard.as_ref().map(lower_guard_ref),
@@ -3999,13 +4012,10 @@ mod tests {
         };
         assert_eq!(f.args.len(), 2);
         assert_eq!(
-            f.args[0].name.as_ref().and_then(|s| s.as_ascii()),
+            f.args[0].id.as_ref().and_then(|s| s.as_ascii()),
             Some("emit result")
         );
-        assert_eq!(
-            f.args[1].name.as_ref().and_then(|s| s.as_ascii()),
-            Some("it")
-        );
+        assert_eq!(f.args[1].id.as_ref().and_then(|s| s.as_ascii()), Some("it"));
 
         let core_without = parse_and_lower("1; 2", ParseMode::TopLevel, false, &[], Some(None))
             .expect("topLevel without itemName lowers");
@@ -4014,7 +4024,7 @@ mod tests {
         };
         assert_eq!(f2.args.len(), 1);
         assert_eq!(
-            f2.args[0].name.as_ref().and_then(|s| s.as_ascii()),
+            f2.args[0].id.as_ref().and_then(|s| s.as_ascii()),
             Some("emit result")
         );
 
@@ -4364,7 +4374,7 @@ class C {
             let outer_vars: Vec<_> = outer
                 .vars
                 .iter()
-                .map(|v| v.name.as_ascii().unwrap())
+                .map(|v| v.id.as_ascii().unwrap())
                 .collect();
             assert_eq!(outer_vars, vec!["exit"], "outer vars for {src}");
             assert_eq!(outer.statements.len(), 1, "outer statements for {src}");
@@ -4377,9 +4387,9 @@ class C {
             let mut inside_names: Vec<_> = inner
                 .vars
                 .iter()
-                .map(|v| v.name.as_ascii().unwrap())
+                .map(|v| v.id.as_ascii().unwrap())
                 .collect();
-            inside_names.extend(inner.funcs.iter().filter_map(|d| d.name()?.as_ascii()));
+            inside_names.extend(inner.funcs.iter().filter_map(|d| d.id()?.as_ascii()));
             assert_eq!(inside_names, expected_inside, "inside names for {src}");
             assert_eq!(inner.span, outer.span, "inner/outer span match for {src}");
         }

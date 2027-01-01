@@ -51,7 +51,7 @@ describe('TopLevelBlocks', () => {
   });
 
   test('`definitionsOf()` gives every top-level definition, outermost first', () => {
-    expect(TopLevelBlocks.definitionsOf(outer).map((d) => d.name))
+    expect(TopLevelBlocks.definitionsOf(outer).map((d) => d.id))
       .toStrictEqual(['b', 'd']);
   });
 
@@ -62,7 +62,7 @@ describe('TopLevelBlocks', () => {
     expect(chain).toHaveLength(3);
     expect(chain[0].statements.map((s) => s.kind)).toStrictEqual(['varRef']);
     expect(chain[1].statements.map((s) => s.kind)).toStrictEqual(['varRef']);
-    expect(/** @type {*} */ (chain[2].result).name).toBe('d');
+    expect(/** @type {*} */ (chain[2].result).id).toBe('d');
     expect(chain[0].resultOpt).toBe(true);
   });
 });

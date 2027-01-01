@@ -3,10 +3,10 @@ fval1: #core.flan.ast.Program@1 {
     args: [
       #core.flan.ast.Arg@1 {
         kind: @required,
-        name: @x,
+        id: @x,
         guard: #core.flan.ast.VoidGuard@1 {}
       }
     ],
-    expr: #core.flan.ast.VarRef@1 { name: @x }
+    expr: #core.flan.ast.VarRef@1 { id: @x }
   }
 }

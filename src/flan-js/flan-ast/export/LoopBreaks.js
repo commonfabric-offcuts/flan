@@ -177,11 +177,11 @@ export class LoopBreaks {
    * @returns {boolean} `true` if so.
    */
   static #isLoopless(node, names) {
-    if ((node.kind !== 'varRef') || !LoopBreaks.#isLoopName(node.name)) {
+    if ((node.kind !== 'varRef') || !LoopBreaks.#isLoopName(node.id)) {
       return false;
     }
 
-    const binding = names.bindingOf(node.name);
+    const binding = names.bindingOf(node.id);
 
     return (binding === null) || (binding === 'outerBreaker');
   }
@@ -222,8 +222,8 @@ export class LoopBreaks {
    * @returns {LoopBreakProblem} The problem.
    */
   static #problemOf(ref, path, span, names, args) {
-    const inFunction = names.bindingOf(ref.name) !== null;
-    const word       = (ref.name === LoopBreaks.#BREAK_BREAK)
+    const inFunction = names.bindingOf(ref.id) !== null;
+    const word       = (ref.id === LoopBreaks.#BREAK_BREAK)
       ? Loop.BREAK_KEYWORD
       : Loop.CONTINUE_KEYWORD;
 
@@ -232,8 +232,8 @@ export class LoopBreaks {
     const value     = (args.length === 1) ? args[0] : null;
     const blockName = (!inFunction && (word === Loop.BREAK_KEYWORD)
         && (value?.kind === 'varRef')
-        && LoopBreaks.#isBlockName(value.name, names))
-      ? value.name
+        && LoopBreaks.#isBlockName(value.id, names))
+      ? value.id
       : null;
 
     return {

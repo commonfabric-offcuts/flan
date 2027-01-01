@@ -520,7 +520,7 @@ describe('run()', () => {
         status: 1, stdout: '',
         stderr: 'p.fval1: At the root: Expected a Flan AST node; got a value of class `Array`.\n'
       });
-      expect(run(['--eval', 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: '
+      expect(run(['--eval', 'fval1: #core.flan.ast.VarSet@1 { id: @x, expr: '
         + '#core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({
         status: 1, stdout: '',
         stderr: '(program): At the root: Expected a `Program`; got a `VarSet`.\n'
@@ -666,7 +666,7 @@ describe('FlanCmd: the command-line prelude', () => {
 
   test('is not given to a program given as an AST, which has the grant', () => {
     const ast = 'fval1:#core.flan.ast.Program@1 { body: '
-      + '#core.flan.ast.VarRef@1 { name: @dataFormats } }';
+      + '#core.flan.ast.VarRef@1 { id: @dataFormats } }';
     const result = run(['--eval', ast]);
 
     expect(result.status).toBe(1);

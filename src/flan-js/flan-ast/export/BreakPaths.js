@@ -153,7 +153,7 @@ export class BreakPaths {
     AstWalk.firstOf(contents, null, new Set(), null,
       (node, path_unused, shadow) => {
         if (((node.kind === 'varRef') || (node.kind === 'varSet'))
-            && (node.name === name)
+            && (node.id === name)
             && !(/** @type {Set<string>} */ (shadow).has(name))) {
           if (node.kind === 'varSet') {
             isAssigned = true;
@@ -272,7 +272,7 @@ export class BreakPaths {
       && (node.keywords === null)
       && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
       && (node.target.kind === 'varRef')
-      && (node.target.name === name);
+      && (node.target.id === name);
   }
 
   /**

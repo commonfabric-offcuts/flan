@@ -28,8 +28,8 @@ import { VarRef } from '#x/VarRef';
  * not an expression: it stands only in a `Class`'s `instanceVars` and
  * `staticVars`. Make one with {@link ClassVar.of}.
  *
- * As a value, it is the pickle `core.flan.ast.ClassVar@1 { name, guard?, opt?,
- * mutable?, memberClass?, unused?, doc? }`, whose `name` is a `symbol`, whose
+ * As a value, it is the pickle `core.flan.ast.ClassVar@1 { id, guard?, opt?,
+ * mutable?, memberClass?, unused?, doc? }`, whose `id` is a `symbol`, whose
  * `guard` is a `VarRef`, whose `doc` is a `string`, and whose others are
  * `true`, each optional one only if so.
  */
@@ -37,8 +37,8 @@ export class ClassVar extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
-  /** @type {string} The name, which may be any string. */
-  #name;
+  /** @type {string} The id, which may be any string. */
+  #id;
 
   /** @type {?VarRef} The guard, or `null` for none. */
   #guard;
@@ -62,17 +62,17 @@ export class ClassVar extends FabricPickle {
    * Constructs an instance. Use {@link ClassVar.of} rather than calling
    * this directly.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {ClassVarOptions} [options] What else it has.
    */
-  constructor(name, options = {}) {
+  constructor(id, options = {}) {
     const {
       guard = null, opt = false, mutable = false, memberClass = false,
       unused = false, doc = null, span = null
     } = options ?? {};
 
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
+    if (typeof id !== 'string') {
+      throw FlanArgError.mustBe('id', 'string');
     } else if ((typeof opt !== 'boolean') || (typeof mutable !== 'boolean')
         || (typeof unused !== 'boolean')) {
       throw FlanArgError.mustBe('options', '`opt`, `mutable`, and `unused` '
@@ -110,7 +110,7 @@ export class ClassVar extends FabricPickle {
       fields.push(['memberClass', FabricBoolean.TRUE]);
     }
 
-    fields.push(['name', AstPayload.symbol(name)]);
+    fields.push(['id', AstPayload.symbol(id)]);
 
     if (opt) {
       fields.push(['opt', FabricBoolean.TRUE]);
@@ -122,7 +122,7 @@ export class ClassVar extends FabricPickle {
 
     super(ClassVar.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name        = name;
+    this.#id        = id;
     this.#guard       = guard;
     this.#opt         = opt;
     this.#mutable     = mutable;
@@ -164,9 +164,9 @@ export class ClassVar extends FabricPickle {
     return this.#mutable;
   }
 
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
+  /** @returns {string} The id. */
+  get id() {
+    return this.#id;
   }
 
   /** @returns {boolean} Whether it may hold `void`. */
@@ -194,7 +194,7 @@ export class ClassVar extends FabricPickle {
    * @returns {ClassVar} The variable.
    */
   withSpan(span) {
-    return new ClassVar(this.#name, {
+    return new ClassVar(this.#id, {
       guard: this.#guard, opt: this.#opt, mutable: this.#mutable,
       memberClass: this.#memberClass, unused: this.#unused, doc: this.#doc,
       span
@@ -211,12 +211,12 @@ export class ClassVar extends FabricPickle {
   /**
    * Makes a pickle.
    *
-   * @param {string} name The name.
+   * @param {string} id The id.
    * @param {ClassVarOptions} [options] What else it has.
    * @returns {ClassVar} The instance.
    */
-  static of(name, options = {}) {
-    return new ClassVar(name, options);
+  static of(id, options = {}) {
+    return new ClassVar(id, options);
   }
 
   static {

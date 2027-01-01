@@ -14,11 +14,11 @@ fval1: #core.flan.ast.Program@1 {
                       value: #.break()
                     },
                     target: #core.flan.ast.VarRef@1 {
-                      name: @"break break"
+                      id: @"break break"
                     }
                   },
                   test: #core.flan.ast.VarRef@1 {
-                    name: @on
+                    id: @on
                   },
                   then: #core.flan.ast.Block@1 {
                     statements: [
@@ -27,7 +27,7 @@ fval1: #core.flan.ast.Program@1 {
                           value: #.break(1)
                         },
                         target: #core.flan.ast.VarRef@1 {
-                          name: @"break break"
+                          id: @"break break"
                         }
                       }
                     ]
@@ -50,7 +50,7 @@ fval1: #core.flan.ast.Program@1 {
           name: @printStr
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @stdout
+          id: @stdout
         }
       }
     ],
@@ -70,7 +70,7 @@ fval1: #core.flan.ast.Program@1 {
           },
           target: #core.flan.ast.Intrinsics@1(null)
         },
-        name: @on
+        id: @on
       }
     ]
   }

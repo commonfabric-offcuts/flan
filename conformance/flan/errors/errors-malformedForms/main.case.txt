@@ -178,10 +178,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'import { flanCode } from core:dataFormats; vats.make(#core.flan.ast.Program@1 { ...flanCode.parse("1").payload, imports: [#core.flan.ast.Import@1 { source: "core:base", namespace: @"a b" }], body: #core.flan.ast.VarRef@1 { name: @"a b" } })'
+$ flan --eval 'import { flanCode } from core:dataFormats; vats.make(#core.flan.ast.Program@1 { ...flanCode.parse("1").payload, imports: [#core.flan.ast.Import@1 { source: "core:base", namespace: @"a b" }], body: #core.flan.ast.VarRef@1 { id: @"a b" } })'
 --
 stderr:
-(program):1:44-240: Argument 1 of `.make()` must be a `Program`: At `body`: Cannot use namespace `"a b"` as a value; name one of its bindings, `#ident("a b").<name>`.
+(program):1:44-238: Argument 1 of `.make()` must be a `Program`: At `body`: Cannot use namespace `"a b"` as a value; name one of its bindings, `#ident("a b").<name>`.
 --
 exit 1
 

@@ -7,8 +7,8 @@ fval1: #core.flan.ast.Program@1 {
       breakerName: @"break return",
       statements: [
         #core.flan.ast.GuardCheck@1 {
-          expr: #core.flan.ast.VarRef@1 { name: @"break return" },
-          guard: #core.flan.ast.VarRef@1 { name: @x }
+          expr: #core.flan.ast.VarRef@1 { id: @"break return" },
+          guard: #core.flan.ast.VarRef@1 { id: @x }
         }
       ]
     }

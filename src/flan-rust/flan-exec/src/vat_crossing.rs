@@ -1131,13 +1131,13 @@ pub(crate) fn advance_vat_make(
                 )? {
                     VatImportStep::EvalModule(pending) => return Ok(Some(pending)),
                     VatImportStep::Resolved(Some(val)) => {
-                        state.resolved_imports.insert(b.name.clone(), val);
+                        state.resolved_imports.insert(b.id.clone(), val);
                         state.next_binding_idx += 1;
                     }
                     VatImportStep::Resolved(None) => {
                         if let Some(ref ns) = imp.namespace {
                             let ref_span = first_use_spans(&given.vat_prog.program)
-                                .remove(&b.name)
+                                .remove(&b.id)
                                 .or(imp_span);
                             let reference =
                                 format!("{}.{}", variable_text_of(ns), name_text_of_atom(&b.key));

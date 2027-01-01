@@ -75,10 +75,10 @@ export class Try extends FabricPickle {
     } else if ((catchArg !== null)
         && (!(catchArg instanceof Arg) || (handler === null)
           || (catchArg.argKind !== 'required')
-          || (catchArg.name === null) || (catchArg.guard !== null)
+          || (catchArg.id === null) || (catchArg.guard !== null)
           || (catchArg.doc !== null))) {
-      throw FlanArgError.mustBe('catchArg', 'a `required` `Arg` with a '
-        + 'name and no guard or doc comment, with a handler, or `null`');
+      throw FlanArgError.mustBe('catchArg', 'a `required` `Arg` with an '
+        + 'id and no guard or doc comment, with a handler, or `null`');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -129,7 +129,7 @@ export class Try extends FabricPickle {
    * `catchArg`'s, or `null` for none.
    */
   get catchName() {
-    return this.#catchArg?.name ?? null;
+    return this.#catchArg?.id ?? null;
   }
 
   /** @returns {?FlanExpression} The `finally` expression, or `null`. */

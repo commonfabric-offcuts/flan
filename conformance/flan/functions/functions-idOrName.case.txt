@@ -1,0 +1,87 @@
+#
+# What a function's node has for what it is called: an expression's or a
+# statement's, and a class's helper function's, has an `id`, which is a
+# binding's; a class's method, a `name`, which is not; and a constructor,
+# neither.
+#
+
+# An expression.
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { id: @f, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+#Function(f)
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { name: @f, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+(program): At `body.name`: Expected no `name` (only a class's method has one); got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { id: @f, name: @f, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+(program): At `body.name`: Expected no `name` (only a class's method has one); got a value of class `Symbol`.
+--
+exit 1
+
+# A statement.
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Function@1 { name: @f, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] } }'
+--
+stderr:
+(program): At `body.funcs[0]`: Expected a `Function` with an `id`; got one without.
+--
+exit 1
+
+# A method.
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @m, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }] } }'
+#Class(C)
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { id: @m, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }] } }'
+--
+stderr:
+(program): At `body.instanceMethods[0]`: Expected a `Function` with a `name`; got one without.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, staticMethods: [#core.flan.ast.Function@1 { id: @m, name: @m, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }] } }'
+--
+stderr:
+(program): At `body.staticMethods[0].name`: Expected no `name` (one with an `id` has none); got a value of class `Symbol`.
+--
+exit 1
+
+# A helper function.
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, instanceFuncs: [#core.flan.ast.Function@1 { name: @h, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }] } }'
+--
+stderr:
+(program): At `body.instanceFuncs[0]`: Expected a `Function` with an `id`; got one without.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, staticFuncs: [#core.flan.ast.Function@1 { name: @h, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }] } }'
+--
+stderr:
+(program): At `body.staticFuncs[0]`: Expected a `Function` with an `id`; got one without.
+--
+exit 1
+
+# A constructor.
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { id: @x, args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } } }'
+--
+stderr:
+(program): At `body.instanceConstructor.id`: Expected no `id` (a constructor has none); got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { id: @C, superclass: #core.flan.ast.VarRef@1 { id: @Object }, instanceConstructor: #core.flan.ast.Function@1 { name: @x, args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } } }'
+--
+stderr:
+(program): At `body.instanceConstructor.name`: Expected no `name` (a constructor has none); got a value of class `Symbol`.
+--
+exit 1

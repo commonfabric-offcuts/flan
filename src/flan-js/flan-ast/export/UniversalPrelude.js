@@ -61,7 +61,7 @@ export class UniversalPrelude {
    */
   static IMPORTS = Object.freeze([
     Import.of(UniversalPrelude.SOURCE,
-      UniversalPrelude.CLASS_NAMES.map((name) => ({ key: name, name })))
+      UniversalPrelude.CLASS_NAMES.map((name) => ({ key: name, id: name })))
   ]);
 
   /**
@@ -97,7 +97,7 @@ export class UniversalPrelude {
 
     if (classes.length !== 0) {
       result.push(Import.of(UniversalPrelude.SOURCE,
-        classes.map((name) => ({ key: name, name }))));
+        classes.map((name) => ({ key: name, id: name }))));
     }
 
     return result;

@@ -147,7 +147,7 @@ describe('function statements', () => {
 
       expect(bare.span).toBeNull();
       expect(bare.funcs[0].span).toBeNull();
-      expect(bare.funcs[0].name).toBe('f');
+      expect(bare.funcs[0].id).toBe('f');
     });
   });
 
@@ -157,14 +157,14 @@ describe('function statements', () => {
         'unused fn a() :: Int => 1; unused fn b() :: Int => 2\n'
         + 'unused const c = 3; fn d() :: Int => 4; d()'));
 
-      expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
+      expect(block.funcs.map((f) => f.id)).toEqual(['a', 'b']);
       expect(block.statements).toHaveLength(1);
 
       // The `const` after the run begins a nested block, the last statement,
       // since the text states no result.
       expect(block.result).toBeNull();
-      expect(block.statements[0].vars.map((v) => v.name)).toEqual(['c']);
-      expect(block.statements[0].funcs.map((f) => f.name)).toEqual(['d']);
+      expect(block.statements[0].vars.map((v) => v.id)).toEqual(['c']);
+      expect(block.statements[0].funcs.map((f) => f.id)).toEqual(['d']);
       expect(block.statements[0].statements.map((s) => s.kind))
         .toEqual(['call']);
     });
@@ -173,7 +173,7 @@ describe('function statements', () => {
       const block = /** @type {Block} */ (
         FlanParser.parseExpression('{ fn a() => 1; unused fn b() => 2; => a }'));
 
-      expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
+      expect(block.funcs.map((f) => f.id)).toEqual(['a', 'b']);
       expect(block.statements).toEqual([]);
     });
 

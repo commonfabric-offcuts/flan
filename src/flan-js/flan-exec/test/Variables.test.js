@@ -155,7 +155,7 @@ describe('the AST', () => {
     expect(letX.mutable).toBe(true);
     expect(letX.opt).toBe(false);
     expect(setX).toBeInstanceOf(VarSet);
-    expect(setX.name).toBe('x');
+    expect(setX.id).toBe('x');
     expect(setX.opt).toBe(false);
     expect(letY.mutable).toBe(true);
     expect(letY.opt).toBe(true);
@@ -169,7 +169,7 @@ describe('the AST', () => {
     const [setX] = block.statements;
 
     expect(setX).toBeInstanceOf(VarSet);
-    expect(setX.name).toBe('x');
+    expect(setX.id).toBe('x');
     expect(setX.opt).toBe(false);
     expect(setX.expr.name).toBe('infix <<');
     expect(setX.expr.args[0]).toStrictEqual(VarRef.of('x'));
@@ -187,17 +187,17 @@ describe('the AST', () => {
     const set = VarSet.of('x', Literal.of(new FabricInt(2n)), null, true);
     const fields = (node) => [...node.payload.keys()].sort();
 
-    expect(fields(def)).toStrictEqual(['expr', 'mutable', 'name', 'opt']);
-    expect(fields(set)).toStrictEqual(['expr', 'name', 'opt']);
+    expect(fields(def)).toStrictEqual(['expr', 'id', 'mutable', 'opt']);
+    expect(fields(set)).toStrictEqual(['expr', 'id', 'opt']);
     expect(fields(VarSet.of('x', Literal.of(new FabricInt(2n)))))
-      .toStrictEqual(['expr', 'name']);
+      .toStrictEqual(['expr', 'id']);
     expect(set.kind).toBe('varSet');
   });
 
   test('`VarSet` checks its arguments', () => {
     const lit = Literal.of(new FabricInt(1n));
 
-    // @ts-expect-error: a number for a name, on purpose
+    // @ts-expect-error: a number for an id, on purpose
     expect(() => VarSet.of(1, lit)).toThrow(FlanArgError);
     // @ts-expect-error: a string for an expression, on purpose
     expect(() => VarSet.of('x', 'e')).toThrow(FlanArgError);

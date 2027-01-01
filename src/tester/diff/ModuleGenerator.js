@@ -146,11 +146,11 @@ export class ModuleGenerator extends BaseGenerator {
     '#core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 } }',
     '#core.flan.ast.Program@1 { span: { path: "q", start: 3 }, body: '
       + '#core.flan.ast.Block@1 { statements: [#core.flan.ast.VarRef@1 { '
-      + 'name: @stdout, span: { path: "z", start: 5, length: 2 } }] } }',
+      + 'id: @stdout, span: { path: "z", start: 5, length: 2 } }] } }',
     '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], '
       + 'result: #core.flan.ast.Literal@1 { value: 1 } } }',
     '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], '
-      + 'vars: [#core.flan.ast.VarDef@1 { name: @v, opt: true, expr: '
+      + 'vars: [#core.flan.ast.VarDef@1 { id: @v, opt: true, expr: '
       + '#core.flan.ast.Literal@1 { value: 1 } }] }, exports: [@v] }'
   ]);
 

@@ -3,17 +3,17 @@ fval1: #core.flan.ast.Program@1 {
     #core.flan.ast.Import@1 {
       source: "core:base",
       namespace: @base,
-      bindings: [{ key: @NoSuch, name: @"base NoSuch" }]
+      bindings: [{ key: @NoSuch, id: @"base NoSuch" }]
     }
   ],
   body: #core.flan.ast.GuardCheck@1 {
     expr: #core.flan.ast.VarRef@1 {
       span: { path: "nowhere", start: 5, length: 3 },
-      name: @"base NoSuch"
+      id: @"base NoSuch"
     },
     guard: #core.flan.ast.VarRef@1 {
       span: { path: "nowhere", start: 12, length: 3 },
-      name: @"base NoSuch"
+      id: @"base NoSuch"
     }
   }
 }

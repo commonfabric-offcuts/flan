@@ -74,10 +74,10 @@ export class SkeletonChecker {
     const blocks             = TopLevelBlocks.chainOf(body);
 
     for (const node of TopLevelBlocks.definitionsOf(body)) {
-      if (exported.has(node.name)) {
+      if (exported.has(node.id)) {
         this.#checkExport(node);
-      } else if ((node.kind !== 'varDef') || !this.#isGuard(node.name)) {
-        this.#problems.push(`Cannot have \`${node.name}\` in a skeleton: what `
+      } else if ((node.kind !== 'varDef') || !this.#isGuard(node.id)) {
+        this.#problems.push(`Cannot have \`${node.id}\` in a skeleton: what `
           + 'it does not export must be a guard');
       }
     }
@@ -106,22 +106,22 @@ export class SkeletonChecker {
    * @param {*} node Its `VarDef` node.
    */
   #checkConst(node) {
-    const { name, guard } = node;
+    const { id, guard } = node;
 
     // What reads the guard reports one which has no type.
-    if ((guard !== null) && !this.#isGuard(guard.name)) {
+    if ((guard !== null) && !this.#isGuard(guard.id)) {
       return;
     }
 
     const { body, exports, imports } = this.#program;
     const guards = this.#library.TopLevelBlocks.definitionsOf(body).filter(
-      (def) => !exports.includes(def.name) && this.#isGuard(def.name));
+      (def) => !exports.includes(def.id) && this.#isGuard(def.id));
 
     this.#problems.push(...new ConstChecker(this.#library, {
       text:        this.#text,
       guardValues: new GuardValues(this.#library, imports, guards),
       node,
-      value:       this.#builtIns.get(name)
+      value:       this.#builtIns.get(id)
     }).problems());
   }
 
@@ -131,8 +131,8 @@ export class SkeletonChecker {
    * @param {*} node The node of its definition.
    */
   #checkExport(node) {
-    const { name, kind } = node;
-    const builtIn        = this.#builtIns.get(name);
+    const { id: name, kind } = node;
+    const builtIn            = this.#builtIns.get(name);
 
     if (!this.#builtIns.has(name)) {
       this.#problems.push(
@@ -159,7 +159,7 @@ export class SkeletonChecker {
    *
    * @param {*} node Its `Function` node.
    */
-  #checkFunction({ name, args, expr }) {
+  #checkFunction({ id: name, args, expr }) {
     const declared = SkeletonUtil.argsDeclared(args);
     const actual   = SkeletonUtil.argsWritten(this.#builtIns.get(name));
 

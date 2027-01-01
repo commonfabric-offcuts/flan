@@ -18,7 +18,7 @@ export const UNIVERSAL_PRELUDE = #core.flan.ast.Import@1 {
     @Any, @Value, @Object, @Array, @Blob, @Boolean, @Char, @Float, @Hash, @Int,
     @Message, @Null, @Pickle, @Quant, @Record, @String, @Symbol, @Undefined,
     @Error, @Function
-  ].map(fn (-, name) => { key: name, :name }),
+  ].map(fn (-, name) => { key: name, id: name }),
   source:   "core:base"
 }
 
@@ -75,7 +75,7 @@ export fn topLevelNode(
 
   return #core.flan.ast.Function@1 {
     args:      [EMIT_NAME as Symbol, ?itemName].map(fn (-, name) => (
-      #core.flan.ast.Arg@1 { kind: @required, :name })),
+      #core.flan.ast.Arg@1 { id: name, kind: @required })),
     expr:      blockNode({ isOpt: false, statements: emitting }, ?span),
     resultOpt: true,
     :?span
@@ -97,11 +97,11 @@ export fn withExit(body :: Pickle) :: Pickle {
   const payload = inner.payload
   const vars    = payload[@vars] ?? []
   const own     = [...vars, ...(payload[@funcs] ?? [])].filter(
-    fn (-, node) => node.payload[@name] == @exit)
+    fn (-, node) => node.payload[@id] == @exit)
   const exit    = #core.flan.ast.VarDef@1 {
     expr: callNode(
-      #core.flan.ast.VarRef@1 { name: @intrinsics }, @"get exit", []),
-    name: @exit
+      #core.flan.ast.VarRef@1 { id: @intrinsics }, @"get exit", []),
+    id: @exit
   }
 
   return #core.flan.ast.Function@1 {

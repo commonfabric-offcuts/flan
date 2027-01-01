@@ -897,7 +897,7 @@ program's name as its path as the program runs, in a stack too:
 ```console
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
 (stdin)@3+7: Index must be an `Int`; got a value of class `Symbol`.
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { name: @x, span: { start: 3, length: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @x, span: { start: 3, length: 1 } } }'
 (program)@3+1: Unbound variable: `x`.
 ```
 
@@ -924,7 +924,7 @@ was given, whether or not its spans have a path.
 $ flan --debug-ast --eval 'x'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.VarRef@1 {
-    name: @x,
+    id: @x,
     span: {
       length: 1,
       start: 0

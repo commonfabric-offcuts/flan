@@ -86,17 +86,17 @@ export class AssignmentChecker {
     (own[isStatic ? @staticFuncs : @instanceFuncs] ?? []).forEach(
       fn (-, node) {
         helperWords = {
-          ...helperWords, (node.payload[@name]): `${word}helper function`
+          ...helperWords, (node.payload[@id]): `${word}helper function`
         }
       })
     vars.forEach(fn (-, var) {
       const payload = var.payload
 
-      varsByName = { ...varsByName, (payload[@name]): payload }
+      varsByName = { ...varsByName, (payload[@id]): payload }
 
       if (payload[@memberClass]?) {
         helperWords = {
-          ...helperWords, (payload[@name]): `${word}member class`
+          ...helperWords, (payload[@id]): `${word}member class`
         }
       }
     })
@@ -106,7 +106,7 @@ export class AssignmentChecker {
     }
 
     args.forEach(fn (-, arg) {
-      const ?name  = arg.payload[@name]
+      const ?name  = arg.payload[@id]
       const ?guard = arg.payload[@guard]
 
       if (guard?) {
@@ -139,7 +139,7 @@ export class AssignmentChecker {
       ? [].concat(...[
         ...(own[@staticMethods] ?? []), ...(own[@staticFuncs] ?? [])
       ].map(fn (-, node) => guardsOf(node))).filter(
-        fn (-, guard) => varsByName[guard.payload[@name]]?)
+        fn (-, guard) => varsByName[guard.payload[@id]]?)
       : [])
 
     fn guardStep(var :: Pickle) :: Function => fn () {
@@ -147,7 +147,7 @@ export class AssignmentChecker {
 
       if (guard?) {
         checkUses(guard, {}, startOf(guard))
-        guarded = { ...guarded, (var.payload[@name]): true }
+        guarded = { ...guarded, (var.payload[@id]): true }
       }
     }
 
@@ -155,7 +155,7 @@ export class AssignmentChecker {
     // assigned, but for those which a static block does.
     fn checkGuards() :: void {
       guards.forEach(fn (-, guard) {
-        const name = guard.payload[@name]
+        const name = guard.payload[@id]
 
         if (!assigned[name]?) {
           stop(
@@ -195,7 +195,7 @@ export class AssignmentChecker {
 
     while ((i < statements.length)
         && (statements[i].payload[@expr].tag == @core.flan.ast.VarRef@1)
-        && argNames[statements[i].payload[@expr].payload[@name]]?) {
+        && argNames[statements[i].payload[@expr].payload[@id]]?) {
       addStatement()
     }
 
@@ -203,7 +203,7 @@ export class AssignmentChecker {
       steps.add(guardStep(var))
 
       if ((i < statements.length)
-          && (statements[i].payload[@name] == var.payload[@name])) {
+          && (statements[i].payload[@id] == var.payload[@id])) {
         addStatement()
       }
     })
@@ -237,7 +237,7 @@ export class AssignmentChecker {
       && (isStatic || payload[@result]?)
       && (payload[@statements].filter(fn (-, node) => (
         (node.tag != @core.flan.ast.VarSet@1)
-          || !varsByName[node.payload[@name]]?)).length == 0))
+          || !varsByName[node.payload[@id]]?)).length == 0))
   }
 
   ---
@@ -252,7 +252,7 @@ export class AssignmentChecker {
     }
 
     vars.forEach(fn (-, var) {
-      const name  = var.payload[@name]
+      const name  = var.payload[@id]
       const shown = shownVariable(name.string)
 
       if (!ever[name]?) {
@@ -321,13 +321,13 @@ export class AssignmentChecker {
 
     [...ownVars, ...funcs].forEach(fn (-, declaration) {
       checkNotVariable(
-        declaration.payload[@name], startOf(declaration, here))
+        declaration.payload[@id], startOf(declaration, here))
     })
     ownVars.forEach(fn (-, var) {
       [?var.payload[@guard], var.payload[@expr]].forEach(fn (-, part) {
         checkUses(part, inner, here)
       })
-      inner = { ...inner, (var.payload[@name]): true }
+      inner = { ...inner, (var.payload[@id]): true }
     })
     inner = withNames(inner, funcs)
     funcs.forEach(fn (-, func) { checkUses(func, inner, here) })
@@ -373,7 +373,7 @@ export class AssignmentChecker {
 
       noteAssigned(superCalled)
     } else if ((tag == @core.flan.ast.VarSet@1)
-        && varsByName[payload[@name]]? && !scope[payload[@name]]?) {
+        && varsByName[payload[@id]]? && !scope[payload[@id]]?) {
       checkAssignment(node, scope, here)
     } else if (tag == @core.flan.ast.If@1) {
       checkUses(payload[@test], scope, here)
@@ -461,7 +461,7 @@ export class AssignmentChecker {
     * here: Where it starts.
   ---
   fn checkAssignment(node :: Pickle, scope :: Record, here :: Int) :: void {
-    const name = node.payload[@name]
+    const name = node.payload[@id]
     const var  = varsByName[name]
 
     if (var[@memberClass]?) {
@@ -513,7 +513,7 @@ export class AssignmentChecker {
     const payload    = node.payload
     const superclass = payload[@superclass]
     const ?superName = ((superclass.tag == @core.flan.ast.VarRef@1)
-      ? superclass.payload[@name]
+      ? superclass.payload[@id]
       : void)
 
     if (superName? && !scope[superName]?
@@ -530,11 +530,11 @@ export class AssignmentChecker {
     let words   = helperWords
 
     funcs.forEach(fn (-, func) {
-      words = { ...words, (func.payload[@name]): "static helper function" }
+      words = { ...words, (func.payload[@id]): "static helper function" }
     })
     vars.forEach(fn (-, var) {
       if (var.payload[@memberClass]?) {
-        words = { ...words, (var.payload[@name]): "static member class" }
+        words = { ...words, (var.payload[@id]): "static member class" }
       }
     })
 
@@ -549,7 +549,7 @@ export class AssignmentChecker {
 
     // What `this` and `class` refer to in its code is its own.
     const around  = { ...scope, (CLASS_NAME): true, (THIS_NAME): true }
-    const inClass = { ...around, (payload[@name]): true }
+    const inClass = { ...around, (payload[@id]): true }
 
     // What is bound in its static initialization, where its members' names are
     // its own, if of the wrong side.
@@ -627,7 +627,7 @@ export class AssignmentChecker {
           : part)
 
         if ((target.tag == @core.flan.ast.VarRef@1)
-            && (target.payload[@name] == RETURN_BREAKER)) {
+            && (target.payload[@id] == RETURN_BREAKER)) {
           if ((target :==: part) || !isBareBreak(payload[@message])) {
             stop(
               RETURN_REFUSALS[isStatic ? @staticBlock : @constructor], at)
@@ -649,7 +649,8 @@ export class AssignmentChecker {
         return partsOf(item)
       }
 
-      const name = payload[@name]
+      // A `StaticRef` has the `name` of what it refers to.
+      const name = payload[@id] ?? payload[@name]
       const ?var = varsByName[name]
 
       if (tag == @core.flan.ast.VarSet@1) {
@@ -674,8 +675,8 @@ export class AssignmentChecker {
         return []
       } else if (helpers[name]? || (making? && (name == making))) {
         const missing = vars.filter(fn (-, other) => (
-          !assigned[other.payload[@name]]?
-            && !(making? && (other.payload[@name] == making))))
+          !assigned[other.payload[@id]]?
+            && !(making? && (other.payload[@id] == making))))
 
         if (missing.length != 0) {
           const word = (helpers[name]
@@ -727,13 +728,13 @@ export class AssignmentChecker {
   * returns: Whether it is.
   ---
   fn isOwnClass(target :: Pickle, scope :: Record) :: Boolean {
-    const name    = target.payload[@name]
+    const name    = target.payload[@id]
     const members = [
       ...(own[@instanceVars] ?? []), ...(own[@instanceFuncs] ?? []),
       ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
     ]
 
-    return (((name == CLASS_NAME) || (own[@name]? && (name == own[@name])))
+    return (((name == CLASS_NAME) || (own[@id]? && (name == own[@id])))
       && !scope[name]? && !withNames({ (THIS_NAME): true }, members)[name]?)
   }
 

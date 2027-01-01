@@ -1399,13 +1399,13 @@ impl Session {
                     repl_import_start,
                     index,
                     import,
-                    &binding.name,
+                    &binding.id,
                 ) {
                     continue;
                 }
                 let value = self.resolve_core_binding_in_session(&import.source, &binding.key)?;
                 let value = value.expect("it was checked that it's there");
-                result.insert(binding.name.clone(), value);
+                result.insert(binding.id.clone(), value);
             }
         }
         Ok(result)
@@ -1536,20 +1536,20 @@ impl Session {
                                 .insert(ns.clone(), imp.source.clone());
                         } else {
                             for b in &imp.bindings {
-                                if b.name == underscore {
+                                if b.id == underscore {
                                     self.auto_last_value = false;
                                 }
                                 self.top_level_scope.insert(
-                                    b.name.clone(),
+                                    b.id.clone(),
                                     BindingInfo {
                                         kind: BindingKind::Import,
                                     },
                                 );
                                 self.top_level.insert(
-                                    b.name.clone(),
+                                    b.id.clone(),
                                     TopLevelEntry {
                                         slot: TopLevelSlot::Val(
-                                            resolved_imports.get(&b.name).cloned(),
+                                            resolved_imports.get(&b.id).cloned(),
                                         ),
                                         is_opt: true,
                                     },

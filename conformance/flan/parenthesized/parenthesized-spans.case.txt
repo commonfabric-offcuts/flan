@@ -50,7 +50,7 @@ $ flan --debug-ast --eval '[#(@T@1)( /* c */ 1 ), #(@T@1)( [x] )]'
                 message: #core.flan.ast.Message@1 {
                   args: [
                     #core.flan.ast.VarRef@1 {
-                      name: @x,
+                      id: @x,
                       span: {
                         length: 1,
                         start: 33
@@ -104,7 +104,7 @@ $ flan --debug-ast --eval 'f(( 1 ), ( x ))'
           value: 1
         },
         #core.flan.ast.VarRef@1 {
-          name: @x,
+          id: @x,
           span: {
             length: 1,
             start: 11
@@ -118,7 +118,7 @@ $ flan --debug-ast --eval 'f(( 1 ), ( x ))'
       start: 0
     },
     target: #core.flan.ast.VarRef@1 {
-      name: @f,
+      id: @f,
       span: {
         length: 1,
         start: 0

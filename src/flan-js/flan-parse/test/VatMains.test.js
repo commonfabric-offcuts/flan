@@ -23,13 +23,13 @@ describe('VatMains.programOf()', () => {
       FlanParser.parseProgram('const x = 1\nfn main(y) => x + y')).body);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.args.map((a) => [a.argKind, a.name])).toStrictEqual(
+    expect(init.args.map((a) => [a.argKind, a.id])).toStrictEqual(
       [['rest', 'vat args'], ['keywordRest', 'vat keywords']]);
     expect(init.expr).toBeInstanceOf(Block);
     expect(init.expr.result).toBeInstanceOf(Call);
-    expect(init.expr.result.target.name).toBe('main');
-    expect(init.expr.result.message.args[1].name).toBe('vat args');
-    expect(init.expr.result.message.args[2].name).toBe('vat keywords');
+    expect(init.expr.result.target.id).toBe('main');
+    expect(init.expr.result.message.args[1].id).toBe('vat args');
+    expect(init.expr.result.message.args[2].id).toBe('vat keywords');
   });
 
   test('the names it adds avoid the program\'s', () => {
@@ -37,7 +37,7 @@ describe('VatMains.programOf()', () => {
       'const #ident("vat args") = 1\nfn main() => #ident("vat args")'))
       .body);
 
-    expect(init.args.map((a) => a.name))
+    expect(init.args.map((a) => a.id))
       .toStrictEqual(['vat args 2', 'vat keywords']);
   });
 
@@ -79,7 +79,7 @@ describe('VatMains.programOf()', () => {
       const cls      = face.funcs.find((f) => (f.kind === 'class'));
 
       expect(face).toBeInstanceOf(Block);
-      expect(cls.name).toBe('VatFace');
+      expect(cls.id).toBe('VatFace');
       expect(face.result.kind).toBe('call');
     });
 
@@ -87,13 +87,13 @@ describe('VatMains.programOf()', () => {
       const { program } = partsOf('1');
 
       expect(program.imports.map((i) => [i.source, i.bindings]))
-        .toStrictEqual([['core:base', [{ key: 'Object', name: 'Object' }]]]);
+        .toStrictEqual([['core:base', [{ key: 'Object', id: 'Object' }]]]);
     });
 
     test('its names avoid the program\'s', () => {
       const { init } = partsOf('vatResultFile', 'vatResultFile');
 
-      expect(init.args[0].name).toBe('vatResultFile2');
+      expect(init.args[0].id).toBe('vatResultFile2');
     });
 
     test.each([
@@ -143,7 +143,7 @@ describe('VatMains.vatProgramOf()', () => {
     const target = /** @type {VarRef} */ (/** @type {Call} */ (call).target);
 
     expect(call).toBeInstanceOf(Call);
-    expect(target.name).toBe('vatBody');
+    expect(target.id).toBe('vatBody');
     expect(topLevel?.face.instanceMethods[0].expr).toBe(call);
   });
 

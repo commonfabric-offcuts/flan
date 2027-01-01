@@ -3,7 +3,7 @@ fval1: #core.flan.ast.Program@1 {
     #core.flan.ast.Import@1 {
       source: "core:base",
       namespace: @base,
-      bindings: [{ key: @NoSuch, name: @"base NoSuch" }]
+      bindings: [{ key: @NoSuch, id: @"base NoSuch" }]
     }
   ],
   body: #core.flan.ast.GuardCheck@1 {
@@ -11,7 +11,7 @@ fval1: #core.flan.ast.Program@1 {
     expr: #core.flan.ast.Literal@1 { value: 1 },
     guard: #core.flan.ast.OptionalGuard@1 {
       span: { path: "elsewhere", start: 10, length: 4 },
-      guard: #core.flan.ast.VarRef@1 { name: @"base NoSuch" }
+      guard: #core.flan.ast.VarRef@1 { id: @"base NoSuch" }
     }
   }
 }

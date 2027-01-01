@@ -1806,12 +1806,12 @@ impl ModuleLoader<'_> {
                 result.uses.push(module.clone());
             }
             for b in &imp.bindings {
-                if is_hidden(imp_idx, imp, &b.name) {
+                if is_hidden(imp_idx, imp, &b.id) {
                     continue;
                 }
                 let is_there = if let Some(module) = &module {
                     result.bindings.push(ModuleBinding {
-                        name: b.name.clone(),
+                        name: b.id.clone(),
                         module: module.clone(),
                         key: b.key.clone(),
                     });
@@ -1825,7 +1825,7 @@ impl ModuleLoader<'_> {
                 if let Some(ref ns) = imp.namespace {
                     let use_spans = use_spans.get_or_insert_with(|| first_use_spans(program));
                     let ref_span =
-                        attach_path(use_spans.get(&b.name), path).or_else(|| imp_span.clone());
+                        attach_path(use_spans.get(&b.id), path).or_else(|| imp_span.clone());
                     let reference =
                         format!("{}.{}", variable_text_of(ns), name_text_of_atom(&b.key));
                     let mut re = problem_err(Problem::ImportNoNamespaceName {

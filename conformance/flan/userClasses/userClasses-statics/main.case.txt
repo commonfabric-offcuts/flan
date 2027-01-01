@@ -318,25 +318,26 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Class@1 {
+        id: @P,
         instanceConstructor: #core.flan.ast.Function@1 {
           args: [
             #core.flan.ast.Arg@1 {
-              kind: @rest,
-              name: @"new args"
+              id: @"new args",
+              kind: @rest
             },
             #core.flan.ast.Arg@1 {
-              kind: @keywordRest,
-              name: @"new keywords"
+              id: @"new keywords",
+              kind: @keywordRest
             }
           ],
           expr: #core.flan.ast.Block@1 {
             statements: [
               #core.flan.ast.SuperConstruct@1 {
                 args: #core.flan.ast.VarRef@1 {
-                  name: @"new args"
+                  id: @"new args"
                 },
                 keywords: #core.flan.ast.VarRef@1 {
-                  name: @"new keywords"
+                  id: @"new keywords"
                 }
               }
             ]
@@ -347,7 +348,6 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
             start: 7
           }
         },
-        name: @P,
         span: {
           length: 71,
           start: 7
@@ -363,13 +363,13 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
               statements: [
                 #core.flan.ast.VarSet@1 {
                   expr: #core.flan.ast.VarRef@1 {
-                    name: @A,
+                    id: @A,
                     span: {
                       length: 1,
                       start: 73
                     }
                   },
-                  name: @B,
+                  id: @B,
                   span: {
                     length: 5,
                     start: 69
@@ -391,7 +391,7 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
                   },
                   value: 1
                 },
-                name: @A,
+                id: @A,
                 span: {
                   length: 18,
                   start: 17
@@ -407,14 +407,14 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
         },
         staticVars: [
           #core.flan.ast.ClassVar@1 {
-            name: @A,
+            id: @A,
             span: {
               length: 18,
               start: 17
             }
           },
           #core.flan.ast.ClassVar@1 {
-            name: @B,
+            id: @B,
             span: {
               length: 14,
               start: 44
@@ -423,7 +423,7 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
           }
         ],
         superclass: #core.flan.ast.VarRef@1 {
-          name: @Object
+          id: @Object
         },
         unused: true
       }
@@ -438,8 +438,8 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
     #core.flan.ast.Import@1 {
       bindings: [
         {
-          key: @Object,
-          name: @Object
+          id: @Object,
+          key: @Object
         }
       ],
       source: "core:base"

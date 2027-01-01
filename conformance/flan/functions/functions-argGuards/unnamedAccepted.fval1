@@ -4,7 +4,7 @@ fval1: #core.flan.ast.Program@1 {
       args: [
         #core.flan.ast.Arg@1 {
           kind: @required,
-          guard: #core.flan.ast.VarRef@1 { name: @Int }
+          guard: #core.flan.ast.VarRef@1 { id: @Int }
         }
       ],
       expr: #core.flan.ast.Literal@1 { value: 1 }

@@ -107,9 +107,9 @@ export class MemberOrder {
 
       if (part === construct) {
         for (const arg of construct.args) {
-          if ((arg.name !== null)
-              && (scoped.get(arg.name)?.member.isVariable)) {
-            noteByName('assign', arg.name, arg.span);
+          if ((arg.id !== null)
+              && (scoped.get(arg.id)?.member.isVariable)) {
+            noteByName('assign', arg.id, arg.span);
           }
         }
       }
@@ -124,8 +124,8 @@ export class MemberOrder {
             note('use', /** @type {string} */ (ref.member), n.span);
           }
         } else if (((n.kind === 'varRef') || (n.kind === 'varSet'))
-            && !names.has(n.name)) {
-          noteByName((n.kind === 'varRef') ? 'use' : 'assign', n.name, n.span);
+            && !names.has(n.id)) {
+          noteByName((n.kind === 'varRef') ? 'use' : 'assign', n.id, n.span);
         }
 
         return null;
@@ -148,9 +148,9 @@ export class MemberOrder {
         /** @type {boolean} */ isStatic) => {
       const prefix   = isStatic ? 'static ' : '';
       const variable = isStatic ? 'static variable' : 'instance variable';
-      const memberOf = (/** @type {*} */ { name, span },
+      const memberOf = (/** @type {*} */ { id, span },
           /** @type {boolean} */ isVariable, /** @type {string} */ what) =>
-        ({ isStatic, isVariable, name, start: span.start, what });
+        ({ isStatic, isVariable, name: id, start: span.start, what });
 
       return [
         ...vars.map((v) => v.memberClass

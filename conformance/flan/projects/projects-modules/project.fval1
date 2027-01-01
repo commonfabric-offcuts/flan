@@ -10,7 +10,7 @@ fval1:
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @stdout,
+              id: @stdout,
               span: {
                 length: 6,
                 start: 231
@@ -37,7 +37,7 @@ fval1:
                       start: 246
                     },
                     target: #core.flan.ast.VarRef@1 {
-                      name: @Square,
+                      id: @Square,
                       span: {
                         length: 6,
                         start: 250
@@ -52,7 +52,7 @@ fval1:
                 start: 239
               },
               target: #core.flan.ast.VarRef@1 {
-                name: @areaOf,
+                id: @areaOf,
                 span: {
                   length: 6,
                   start: 239
@@ -67,7 +67,7 @@ fval1:
           start: 219
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @debug,
+          id: @debug,
           span: {
             length: 5,
             start: 219
@@ -78,7 +78,7 @@ fval1:
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @stdout,
+              id: @stdout,
               span: {
                 length: 6,
                 start: 274
@@ -102,7 +102,7 @@ fval1:
                 start: 282
               },
               target: #core.flan.ast.VarRef@1 {
-                name: @units.label,
+                id: @units.label,
                 span: {
                   length: 11,
                   start: 282
@@ -117,7 +117,7 @@ fval1:
           start: 262
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @debug,
+          id: @debug,
           span: {
             length: 5,
             start: 262
@@ -128,14 +128,14 @@ fval1:
         message: #core.flan.ast.Message@1 {
           args: [
             #core.flan.ast.VarRef@1 {
-              name: @stdout,
+              id: @stdout,
               span: {
                 length: 6,
                 start: 310
               }
             },
             #core.flan.ast.VarRef@1 {
-              name: @units.UNIT,
+              id: @units.UNIT,
               span: {
                 length: 10,
                 start: 318
@@ -149,7 +149,7 @@ fval1:
           start: 298
         },
         target: #core.flan.ast.VarRef@1 {
-          name: @debug,
+          id: @debug,
           span: {
             length: 5,
             start: 298
@@ -163,11 +163,11 @@ fval1:
       bindings: [
         {
           key: @Square,
-          name: @Square
+          id: @Square
         },
         {
           key: @area,
-          name: @areaOf
+          id: @areaOf
         }
       ],
       source: "module:shapes",
@@ -180,11 +180,11 @@ fval1:
       bindings: [
         {
           key: @label,
-          name: @units.label
+          id: @units.label
         },
         {
           key: @UNIT,
-          name: @units.UNIT
+          id: @units.UNIT
         }
       ],
       namespace: @units,
@@ -198,7 +198,7 @@ fval1:
       bindings: [
         {
           key: @debug,
-          name: @debug
+          id: @debug
         }
       ],
       source: "core:dataFormats",

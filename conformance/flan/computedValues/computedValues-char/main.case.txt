@@ -36,7 +36,7 @@ $ flan --eval 'dataFormats.flanCode.parse("#char(n)", form: @expression).payload
   message: #core.flan.ast.Message@1 {
     args: [
       #core.flan.ast.VarRef@1 {
-        name: @n,
+        id: @n,
         span: {
           length: 1,
           start: 6
