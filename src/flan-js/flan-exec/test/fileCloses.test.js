@@ -200,6 +200,20 @@ describe('a file which can\'t be closed', () => {
         (path) => `Cannot close \`${path}\`: EIO.`));
   });
 
+  test('is the host\'s to report where a vat\'s initialization fails', () => {
+    const { result, closes, left } = run(`
+      const v = vats.make(flanCode.parse("""
+        fileSystem.openWrite("bad")
+        => [][@x]
+        """), grant: { :fileSystem })
+      => \`\${[problemOf(fn () { v.init() }).tag, v.endReason.tag]}\``);
+
+    expect(result).toBe(
+      '[@core.problem.IndexNotInt@1,@core.problem.VatInitFailed@1]');
+    expect(closes).toStrictEqual(['bad']);
+    expect(left).toStrictEqual(['Cannot close `bad`: EIO.']);
+  });
+
   test('doesn\'t matter to another vat whose call the vat ends in', () => {
     const { result, closes, left } = run(`
       const a = vats.make(flanCode.parse("""

@@ -325,6 +325,22 @@ fn it_is_the_hosts_to_report_at_the_end_of_a_run_a_programs_own_first() {
 }
 
 #[test]
+fn it_is_the_hosts_to_report_where_a_vats_initialization_fails() {
+    let (result, closes, left) = run_and_report(
+        r#"const v = vats.make(flanCode.parse("""
+             fileSystem.openWrite("bad")
+             => [][@x]
+             """), grant: { :fileSystem })
+           => `${[problemOf(fn () { v.init() }).tag, v.endReason.tag]}`"#,
+        &[],
+    );
+    let wanted = "[@core.problem.IndexNotInt@1,@core.problem.VatInitFailed@1]";
+    assert_eq!(result, wanted);
+    assert_eq!(closes, ["bad"]);
+    assert_eq!(left, ["Cannot close `bad`: EIO."]);
+}
+
+#[test]
 fn it_does_not_matter_to_another_vat_whose_call_the_vat_ends_in() {
     let (result, closes, left) = run_and_report(
         r#"const a = vats.make(flanCode.parse("""

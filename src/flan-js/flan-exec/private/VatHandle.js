@@ -397,7 +397,7 @@ export class VatHandle {
       // A vat whose initialization did not finish can't run:
       // it ends, and the error reaches the caller.
       if (this.#ending === null) {
-        this.#end({ name: 'VatInitFailed', facts: {} });
+        this.passOn(this.#end({ name: 'VatInitFailed', facts: {} }));
       }
 
       throw e;

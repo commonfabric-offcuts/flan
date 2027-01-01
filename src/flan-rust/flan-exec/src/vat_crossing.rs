@@ -718,6 +718,7 @@ pub(crate) fn cross_args(
 /// descendant vats (with `EndedByController`), finishing exit breakers, closing
 /// opened files, and releasing crossing tables and init states. Gives the failures to close
 /// files, in the order they were closed. None keeps anything else from being closed or ended.
+#[must_use = "a failure which no call raises is to be passed on"]
 pub(crate) fn end_vat_tree(
     vats: &mut VatTable,
     heap: &mut SessionHeap,
@@ -1081,12 +1082,9 @@ pub(crate) fn begin_vat_make(
 
 /// Cleans up a child vat whose `make()` failed before completion.
 pub(crate) fn abort_vat_make(child_id: VatId, vats: &mut VatTable, heap: &mut SessionHeap) {
-    end_vat_tree(
-        vats,
-        heap,
-        child_id,
-        VatEnding::new(Problem::EndedByController {}, Vec::new()),
-    );
+    let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
+    let failures = end_vat_tree(vats, heap, child_id, ending);
+    vats.pass_on(failures);
     vats.remove_vat(child_id);
 }
 
