@@ -944,13 +944,13 @@ organization provides. It is billed by the minute, where the standard runners
 cost a public repository nothing, so the other jobs keep to the standard ones,
 and every job for a pull request from a fork runs on a standard runner.
 
-Node is of the release line that the standalone binary holds (see "The
-Node of the standalone build" below), the Rust toolchain is `rustup`'s
-`stable`, `wasm-tools` is the oldest supported version, and `wasmtime` the
-newest release of the oldest supported number (see "WASM tooling" above). The runs cache what `scripts/dev-install-deps` installs,
-and Cargo's build output, keyed on the lockfiles. The install step checks
-what a cache restored against the lockfiles as they stand, so a stale cache
-costs time and nothing else.
+Node is of the release line that the standalone binary holds (see "The Node of
+the standalone build" below), the Rust toolchain is `rustup`'s `stable`,
+`wasm-tools` is the oldest supported version, and `wasmtime` the newest release
+of the oldest supported number (see "WASM tooling" above). The runs cache what
+`scripts/dev-install-deps` installs, and Cargo's build output, keyed on the
+lockfiles. The install step checks what a cache restored against the lockfiles
+as they stand, so a stale cache costs time and nothing else.
 
 To run a set by hand on the head of a branch, with no check for an earlier
 run:
