@@ -1,6 +1,6 @@
 //! Built-in data format methods (`.parse`, `.write`, `.reader`, `.readToEnd`)
 //! and host dispatch over the pure JSON/JSONC (`json`) and FVJ1 (`fvj1`)
-//! codecs, based on the JS reference's `FabricDataFormat`,
+//! codecs, based on the JS implementation's `FabricDataFormat`,
 //! `FabricDebugFormat`, `FabricValueFormat`, `FabricStringFormat`,
 //! `FabricFlanCodeFormat`, `PrintFormat`, and `ValueFormatter`.
 

@@ -1,5 +1,5 @@
 //! Built-in operators, getters, indexing, and core everyday methods for
-//! [`RuntimeValue`], based on the JS reference's `MethodCaller`,
+//! [`RuntimeValue`], based on the JS implementation's `MethodCaller`,
 //! `FabricIntrinsics`, `FabricInt`, `FabricFloat`, `FabricArray`,
 //! `FabricRecord`, `FabricString`, `FabricBlob`, `FabricClass`, and
 //! `FabricOutputStream`.
@@ -1402,7 +1402,7 @@ pub(crate) fn builtin_method(
                 })));
             }
             // Validate keywords' class BEFORE scanning `args` for holes,
-            // matching `FabricMessage` construction order in the JS reference.
+            // matching `FabricMessage` construction order in the JS implementation.
             if let Some(kw) = args.get(2)
                 && !is_record(kw)
             {

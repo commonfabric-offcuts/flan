@@ -16,8 +16,8 @@ use crate::color::{Color, ColorDepth, ColorMode, DepthColor};
 /// Key for the default style entry in a palette record.
 pub const DEFAULT_PALETTE_KEY: &str = "default";
 
-/// Default palette record for a light terminal background (verbatim from
-/// `DefaultPalette.LIGHT_TEXT`).
+/// Default palette record for a light terminal background, verbatim as the reference's
+/// page on `core:tty` states it, which `check-docs.js` checks.
 pub(crate) const DEFAULT_LIGHT_PALETTE_TEXT: &str = r##"{
   default:      {},
   key:          { bold: true, color: "red" },
@@ -36,8 +36,8 @@ pub(crate) const DEFAULT_LIGHT_PALETTE_TEXT: &str = r##"{
   continuation: { dim: true, color: "yellow" }
 }"##;
 
-/// Default palette record for a dark terminal background (verbatim from
-/// `DefaultPalette.DARK_TEXT`).
+/// Default palette record for a dark terminal background, verbatim as the reference's
+/// page on `core:tty` states it, which `check-docs.js` checks.
 pub(crate) const DEFAULT_DARK_PALETTE_TEXT: &str = r##"{
   default:      {},
   key:          { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },

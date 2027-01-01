@@ -1,4 +1,4 @@
-//! Streaming Flan statement lexer, based on the JS reference's
+//! Streaming Flan statement lexer, based on the JS implementation's
 //! `StatementTokenizer` and `LineEndTokenizer`, wrapping
 //! [`flan_fval1::lexer::Lexer`].
 

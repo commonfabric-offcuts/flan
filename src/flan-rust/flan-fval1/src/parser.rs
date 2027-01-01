@@ -1,5 +1,5 @@
 //! Iterative FVAL1 parser for single values and value series, ported from the
-//! JS reference (`BaseParser`, `BaseValueParser`, and `Fval1Parser`).
+//! JS implementation (`BaseParser`, `BaseValueParser`, and `Fval1Parser`).
 //!
 //! Uses an explicit container stack (for arrays, records, pickles including
 //! parenthesized payloads, and messages) so inputs nested up to [`MAX_DEPTH`]
@@ -51,7 +51,7 @@ pub fn parse_value_bytes(
 
 /// Parses a series of zero or more FVAL1 values from UTF-8 text.
 ///
-/// Unlike the JavaScript reference's generator (`Fval1Parser.parseStream`),
+/// Unlike the JavaScript implementation's generator (`Fval1Parser.parseStream`),
 /// which yields earlier values before failing on a later syntax error, this
 /// function parses the entire input and returns either all values or the error.
 pub fn parse_series(text: &str, path: Option<&FlanStringAtom>) -> Result<Vec<Value>, SyntaxError> {

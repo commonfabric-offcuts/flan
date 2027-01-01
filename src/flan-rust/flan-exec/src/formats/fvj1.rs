@@ -1,5 +1,5 @@
 //! Pure iterative FVJ1 decoder, standard pickle validator (`KeyPair@1` and
-//! `Unavailable@1`), and writer, ported from the JS reference's `Fvj1Parser`,
+//! `Unavailable@1`), and writer, ported from the JS implementation's `Fvj1Parser`,
 //! `Fvj1Decoder`, `Fvj1Writer`, `StandardPickleTag`, and
 //! `StandardPayloadProblem`.
 

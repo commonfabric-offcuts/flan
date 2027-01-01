@@ -2,7 +2,8 @@
 //! runtime operations.
 //!
 //! Problem names, payload fields, message templates, and `ends_run` /
-//! `self_located` flags follow the JavaScript reference's `ProblemCatalog`
+//! `self_located` flags are those of the manual's catalog (`docs/flan/errors.md`),
+//! whose entries are made from the JavaScript implementation's `ProblemCatalog`
 //! (`src/flan-js/error/export/ProblemCatalog.js`) and `ProblemDocs`
 //! (`src/flan-js/error/export/ProblemDocs.js`).
 //!

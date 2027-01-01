@@ -95,16 +95,16 @@ settled that way, the `lactoserv` form stands.
 
 ## Priorities
 
-* **Semantics first.** This implementation is a prototype, there to get the
-  semantics right; it is not meant to become a production engine. Clear,
+* **Semantics first.** Each implementation is a prototype, there to get the
+  semantics right; neither is meant to become a production engine. Clear,
   correct semantics and simple code come before speed and memory use.
   Performance still matters, as a route to code that is efficient by its
-  structure (a better algorithm, less copying, fewer passes), and the
-  benchmark guards and checks hold as they are. It does not justify code
-  that trades clarity for speed or that encodes an engine's internals (see
-  [engine-neutral code](#engine-neutral-code)). A limit or a cost of the
-  current implementation is stated plainly, with a guarantee set from the
-  measured figures, rather than engineered away.
+  structure (a better algorithm, less copying, fewer passes), and the benchmark
+  guards and checks hold as they are. It does not justify code that trades
+  clarity for speed or that encodes an engine's internals (see [engine-neutral
+  code](#engine-neutral-code)). A limit or a cost of an implementation is stated
+  plainly, with a guarantee set from the measured figures, rather than
+  engineered away.
 * **No compatibility obligations.** The project is experimental and has no
   consumers it must keep working. Names, shapes, formats, tags, and messages
   are changed in place, along with everything that refers to them, in the

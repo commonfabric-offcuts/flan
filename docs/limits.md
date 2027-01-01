@@ -16,12 +16,13 @@ The limits are of two kinds:
   implementation which sets one otherwise fails it. A text or value past one is
   an error, or is written only in a form that can carry it, and what one
   guarantees is handled.
-* The [limits of this implementation](#limits-of-this-implementation) are the
-  JavaScript implementation's own: the bounds of `flan` and `fvi` as built
-  here where the conformance suite pins none, which the host engine and the
-  implementation's structure impose, and what happens when an input is too
-  large. Another implementation sets its own there. Those of the [Rust
-  one](#limits-of-the-rust-implementation) have a section of their own.
+* The limits of an implementation are its own: the bounds of its `flan` and
+  `fvi` where the conformance suite pins none, which its structure imposes, and
+  the engine or the machine under it, and what happens when an input is too
+  large. This project's two implementations each have a section for theirs: the
+  [JavaScript](#limits-of-the-javascript-implementation) and the
+  [Rust](#limits-of-the-rust-implementation) implementation. Any other sets its
+  own there.
 
 ## Limits of the data model and formats
 
@@ -157,12 +158,12 @@ guarantees for source nesting and recursion.
 Past a limit on depth or on size, the value or text is an error of its own, as
 each entry below states, and each such error ends the run: no `try` catches it
 (see [errors past the limits](./flan/errors.md#errors-which-end-the-run)). A
-guarantee is a floor, which an implementation need not check: what is deeper
-may work or may not. How it fails is the implementation's own (for this
-implementation, see [depth on this engine](#depth-on-this-engine)), but it
-fails as an engine failure does, which no code in the vat can catch, so that the
-vat cannot observe where an implementation's limits fall (see
-[determinism](./flan/vats.md#determinism)).
+guarantee is a floor, which an implementation need not check: what is deeper may
+work or may not. How it fails is the implementation's own (see [depth on
+V8](#depth-on-v8) for the JavaScript implementation, and [the stack](#the-stack)
+of the Rust one), but it fails as an engine failure does, which no code in the
+vat can catch, so that the vat cannot observe where an implementation's limits
+fall (see [determinism](./flan/vats.md#determinism)).
 
 ### Nesting depth
 
@@ -232,8 +233,8 @@ vat cannot observe where an implementation's limits fall (see
 
   Definitions which come after statements in the same body are not nested in the
   text, and neither count includes them. How many of them a body may have is an
-  implementation's own (for this implementation, see [depth on this
-  engine](#depth-on-this-engine)).
+  implementation's own (for the JavaScript implementation, see [depth on
+  V8](#depth-on-v8)).
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the method
   `op :==:`, the library's `equals()`, and the methods which compare values by
   equality, such as `.locate()` and `.with()`, which are one implementation) and
@@ -258,14 +259,15 @@ Recursion, in calls of Flan [functions](./flan/functions.md#functions) (a
 function calling itself, or functions calling each other), is guaranteed to
 **256 calls** deep, from a program's top level, for each of the shapes in the
 table below, which the conformance suite tests. How far a function reaches past
-that is an implementation's own, and depends on how deeply its call is nested
-in its body: the table gives how far this one reaches (see [recursion on this
-engine](#recursion-on-this-engine)). The shapes are written as they are
-measured, `=>` results included, though the [style guide](./flan/style.md)
-would write some of them otherwise.
+that is an implementation's own, and depends on how deeply its call is nested in
+its body: the table gives how far the JavaScript implementation reaches (see
+[recursion on V8](#recursion-on-v8)). The Rust one counts the calls, and so
+reaches the same 511 for each shape (see [the stack](#the-stack)). The shapes
+are written as they are measured, `=>` results included, though the [style
+guide](./flan/style.md) would write some of them otherwise.
 
-| Recursion | Deepest that works here |
-|-----------|-------------------------|
+| Recursion | Deepest in the JavaScript implementation |
+|-----------|------------------------------------------|
 | `fn f(n) => (n == 0) ? 0 : f(n - 1)` | about 1,120 calls |
 | Two functions calling each other, as above | about 1,120 calls |
 | `fn f(n) { => (n == 0) ? 0 : f(n - 1) }` | about 800 calls |
@@ -309,7 +311,7 @@ would write some of them otherwise.
   and an RGB color has exactly three or six hex digits: see
   [colors](./formats/styled-output.md#colors).
 
-## Limits of this implementation
+## Limits of the JavaScript implementation
 
 These are the bounds of the JavaScript implementation, `src/flan-js`,
 which the standalone `fvi` and `flan` binaries package, where the conformance
@@ -328,9 +330,9 @@ any of the three. The measured figures (time, memory, and stack depth) are
 V8's, as above.
 
 `core:implementation`'s
-[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds this
-implementation's figures too: its bound on strings, which it checks, and as
-`fvj1`, its FVJ1 guarantees.
+[`limits`](../src/flan-system/skeletons/core/implementation.flan) holds figures
+of the implementation which runs the program: its bound on strings, which it
+checks, and as `fvj1`, its FVJ1 guarantees.
 
 What is guaranteed is that input and output within these bounds are handled.
 Past the bound on strings, where the size is known before the work is done, the
@@ -348,28 +350,29 @@ observing where these bounds fall (see
 
 ### Stated guarantees
 
-This implementation states exactly the FVJ1 floors as its guarantees: see
-[implementation guarantees](./formats/fvj1.md#implementation-guarantees). A
-program can read them as `core:implementation`'s
-[`limits[@fvj1]`](../src/flan-system/skeletons/core/implementation.flan).
-On the host above, each is met with room to spare: a string of 2^24 code points
-outside the Basic Multilingual Plane reads from FVJ1 and writes back as FVJ1 in
-under a second and about 340 MiB; a byte sequence of 2^24 bytes, in under a
-second and about 180 MiB; an array of 2^24 holes, in a fraction of a second and
-no more memory than `fvi` starts with (about 65 MiB); an integer of 2^19 bits
-reads from an FVAL1 hex literal, writes as FVJ1, and reads back from FVJ1, each
-in a fraction of a second; and a value nested 512 levels deep, the guarantee for
-depth, reads and writes in FVAL1, FVJ1, and JSON alike (see [nesting
-depth](#nesting-depth)). Of the language's guarantees for Flan programs, source
-nesting is to reach 64 levels, and each form measured reaches about 100 or more
-(the fewest are for a member class in another, and for a `while` in a function,
-which is in the `while` around it), a literal of 512 levels with expressions in
-it is evaluated with about three tenths of the stack to spare (see [depth on
-this engine](#depth-on-this-engine)), and the shapes tested reach recursion of
-256 calls from about 290 to about 1,120 calls deep, by the shape of the
-function's body (see [recursion depth](#recursion-depth)).
+The JavaScript implementation states exactly the FVJ1 floors as its guarantees,
+and so does the Rust one: see [implementation
+guarantees](./formats/fvj1.md#implementation-guarantees). A program can read
+them as `core:implementation`'s
+[`limits[@fvj1]`](../src/flan-system/skeletons/core/implementation.flan). On the
+host above, the JavaScript implementation meets each with room to spare: a
+string of 2^24 code points outside the Basic Multilingual Plane reads from FVJ1
+and writes back as FVJ1 in under a second and about 340 MiB; a byte sequence of
+2^24 bytes, in under a second and about 180 MiB; an array of 2^24 holes, in a
+fraction of a second and no more memory than `fvi` starts with (about 65 MiB);
+an integer of 2^19 bits reads from an FVAL1 hex literal, writes as FVJ1, and
+reads back from FVJ1, each in a fraction of a second; and a value nested 512
+levels deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
+alike (see [nesting depth](#nesting-depth)). Of the language's guarantees for
+Flan programs, source nesting is to reach 64 levels, and each form measured
+reaches about 100 or more (the fewest are for a member class in another, and for
+a `while` in a function, which is in the `while` around it), a literal of 512
+levels with expressions in it is evaluated with about three tenths of the stack
+to spare (see [depth on V8](#depth-on-v8)), and the shapes tested reach
+recursion of 256 calls from about 290 to about 1,120 calls deep, by the shape of
+the function's body (see [recursion depth](#recursion-depth)).
 
-### Depth on this engine
+### Depth on V8
 
 * **Reading text.** The readers keep the containers they have open in memory,
   not on the engine's call stack, so they take the same small part of the stack
@@ -415,13 +418,13 @@ function's body (see [recursion depth](#recursion-depth)).
   depth, bounded only by memory, in the same way.
 * **Everything else.** Parsing Flan, evaluation, and writing the `debug` form
   with [no limit on depth](./formats/debug.md#cutting-large-values-short) are
-  recursive, so the depth they handle is bounded by the engine's call stack
-  (for calls of Flan functions, see [recursion on this
-  engine](#recursion-on-this-engine)); so is a writer called with less of the
-  stack free than it needs. Past the bound, the run ends with an error, the
-  problem [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the
-  program, or an argument or input of `fvi` which is Flan (`flan-code`); in
-  evaluating the program; or in writing its value (a result of `fvi`) or its AST
+  recursive, so the depth they handle is bounded by the engine's call stack (for
+  calls of Flan functions, see [recursion on V8](#recursion-on-v8)); so is a
+  writer called with less of the stack free than it needs. Past the bound, the
+  run ends with an error, the problem
+  [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the program, or
+  an argument or input of `fvi` which is Flan (`flan-code`); in evaluating the
+  program; or in writing its value (a result of `fvi`) or its AST
   (`flan --debug-ast`). With `--incremental-writes=on`, a value whose writing
   ends that way has had its text before that point written.
 
@@ -449,7 +452,7 @@ for a value built through the library, on the same engine as the binary. The Fla
 figures are for the binary; only the 64 levels the language guarantees are
 promised.
 
-### Recursion on this engine
+### Recursion on V8
 
 A call of a Flan function evaluates the function's body on the engine's call
 stack, as evaluation does everything, so how deeply calls can nest is bounded
@@ -492,13 +495,12 @@ carry its state from one time round to the next.
     values, plus 30 to 70 per property past the fourth.
 
   So a value of many small parts takes about 100 to 150 bytes per value: an
-  array of 35,000 small records (680,001 values in all) takes about 66 MiB.
-  A `string` or `symbol` of 13 or more characters read from text is held, on
-  this engine, as a part of that text rather than as a copy: it takes 80
-  bytes however long it is, and keeps the text it was read from in memory
-  for as long as it is held. `fvi` reads its input 64 KiB at a time, so such
-  a string keeps up to 64 KiB of the input, and one large value keeps about
-  all of its text.
+  array of 35,000 small records (680,001 values in all) takes about 66 MiB. A
+  `string` or `symbol` of 13 or more characters read from text is held, on V8,
+  as a part of that text rather than as a copy: it takes 80 bytes however long
+  it is, and keeps the text it was read from in memory for as long as it is
+  held. `fvi` reads its input 64 KiB at a time, so such a string keeps up to 64
+  KiB of the input, and one large value keeps about all of its text.
 * **One large value.** Reading one large value and writing it back takes, at its
   peak, about 19 times the value's text beyond what `fvi` starts with when
   written compact, and about 20 times when written indented: the array of
@@ -744,10 +746,10 @@ more.
   `JS::MaxStringLength`, in `js/public/String.h`, `(1 << 30) - 2` code units,
   and JavaScriptCore's `StringImpl::MaxLength`, in
   `Source/WTF/wtf/text/StringImpl.h`, `2^31 - 1`.
-* Node and V8: the engine whose stack, heap, string, and array limits bound
-  this implementation, and whose `bigint` limit is the third. Of V8 14.6, the engine of Node 26:
-  `String::kMaxLength` in `include/v8-primitive.h`, `(1 << 29) - 24` code
-  units on a 64-bit host; and `BigInt::kMaxLengthBits` in
+* Node and V8: the engine whose stack, heap, string, and array limits bound the
+  JavaScript implementation, and whose `bigint` limit is the third. Of V8 14.6,
+  the engine of Node 26: `String::kMaxLength` in `include/v8-primitive.h`,
+  `(1 << 29) - 24` code units on a 64-bit host; and `BigInt::kMaxLengthBits` in
   [`src/objects/bigint.h`](https://github.com/v8/v8/blob/14.6.202.34/src/objects/bigint.h),
   `1 << 30`. Of V8's later
   [`src/objects/bigint.h`](https://github.com/v8/v8/blob/306320cb693aa7994922877db1296077606009c8/src/objects/bigint.h),

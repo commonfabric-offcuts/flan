@@ -1,5 +1,5 @@
 //! Iterative canonical FVAL1 and `debug` writers for [`Value`], ported from
-//! the JavaScript reference's `Fval1Stringifier` / `Fval1Writer`
+//! the JavaScript implementation's `Fval1Stringifier` / `Fval1Writer`
 //! (`src/flan-js/codec-fval1/`) and `DebugStringifier`
 //! (`src/flan-js/codec-debug/`).
 //!

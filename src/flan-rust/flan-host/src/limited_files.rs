@@ -1,5 +1,5 @@
 //! The host's files, limited to a directory, or to several, each within the one
-//! before, based on the JS reference's `LimitedFiles` and `PathWalk`.
+//! before, based on the JS implementation's `LimitedFiles` and `PathWalk`.
 //!
 //! These take the same paths as without the limits, and reach only what is at or under
 //! each of the directories. With a path, they do just what the host does, or else fail

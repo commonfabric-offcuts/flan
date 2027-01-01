@@ -119,7 +119,7 @@ async function main() {
     '#     . src/flan-rust/flan-fval1/src/js_spans_fixture.txt',
     '#',
     '# Why checked in: `cargo test` cannot run Node at test time, so this file',
-    '# checks every emitted `(SpanKind, text)` pair against the JS reference',
+    '# checks every emitted `(SpanKind, text)` pair against the JS implementation',
     `# across ${INPUTS.length} values x ${modes.length} modes (${caseCount} cases).`,
     '#',
     '# What would let it go: the `tty-fval` and `streams-style` conformance',

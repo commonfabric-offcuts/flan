@@ -1,25 +1,25 @@
 /**
- * Checks that the manual restates code exactly where it quotes it. Usage:
+ * Checks that the manual and the implementations' sources are the same where
+ * both state something. Usage:
  *
  *     node check-docs.js <project-dir> <unicode-data-dir>
  *
  * Today that is:
  *
- * * The two default palettes: the record texts `LIGHT_TEXT` and `DARK_TEXT`
- *   in `src/flan-js/std-tty/export/DefaultPalette.js` must appear verbatim
- *   as the fenced blocks following "The `light` palette:" and "The `dark`
- *   palette:" in `src/flan-system/core/tty.flan`.
- * * Flan's reserved words: the words of `WORDS` in
- *   `src/flan-js/flan-ast/export/ReservedWords.js` must be exactly the
- *   words in the table of the "Reserved words" section of
- *   `docs/flan/grammar.md`, in the same order.
+ * * The two default palettes: the fenced blocks following "The `light`
+ *   palette:" and "The `dark` palette:" in `src/flan-system/core/tty.flan` must
+ *   be verbatim the record texts `LIGHT_TEXT` and `DARK_TEXT` in
+ *   `src/flan-js/std-tty/export/DefaultPalette.js`, and
+ *   `DEFAULT_LIGHT_PALETTE_TEXT` and `DEFAULT_DARK_PALETTE_TEXT` in
+ *   `src/flan-rust/flan-tty/src/palette.rs`.
+ * * Flan's reserved words: the words in the table of the "Reserved words"
+ *   section of `docs/flan/grammar.md` must be exactly those of `WORDS` in
+ *   `src/flan-js/flan-ast/export/ReservedWords.js`, and of `RESERVED_WORDS` in
+ *   `src/flan-rust/flan-ast/src/lib.rs`, in the same order.
  * * The version of Unicode: the one which the `README.md` of the directory of
  *   Unicode's data files states must be the one in "This release provides
  *   Unicode <version>" in `src/flan-system/skeletons/core/implementation.flan`,
  *   which leaves out an update of `0`.
- *
- * The code, or the data, is the single source; this check keeps the manual
- * honest when it changes.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
  */
@@ -30,14 +30,17 @@ import { argv, exit } from 'node:process';
 import { UnicodeDataDir } from '../unicode/UnicodeDataDir.js';
 
 /**
- * Extracts a template-literal constant's text from the palette source.
+ * Extracts the text of a constant of a palette source, which is a template
+ * literal in JavaScript, and a raw string in Rust.
  *
  * @param {string} source The source text.
  * @param {string} name The constant name.
  * @returns {string} The literal's content.
  */
 function constantText(source, name) {
-  const match = new RegExp(`static ${name} = \\x60([^\\x60]*)\\x60;`).exec(source);
+  const match =
+    new RegExp(`static ${name} = \\x60([^\\x60]*)\\x60;`).exec(source)
+    ?? new RegExp(`const ${name}: &str = r##"(.*?)"##;`, 's').exec(source);
 
   if (!match) {
     throw new Error(`Constant \`${name}\` not found in the palette source.`);
@@ -69,19 +72,21 @@ function fencedBlockAfter(manual, leadIn) {
 
 /**
  * Extracts the reserved words from their source: the quoted strings of the
- * `WORDS` array.
+ * array `WORDS` in JavaScript, or `RESERVED_WORDS` in Rust.
  *
  * @param {string} source The source text.
  * @returns {Array<string>} The words, in order.
  */
 function reservedWordsInCode(source) {
-  const match = /static WORDS = Object\.freeze\(\[([^\]]*)\]\);/.exec(source);
+  const match =
+    /static WORDS = Object\.freeze\(\[([^\]]*)\]\);/.exec(source)
+    ?? /const RESERVED_WORDS: &\[&str\] = &\[([^\]]*)\];/.exec(source);
 
   if (!match) {
-    throw new Error('`WORDS` not found in the reserved-words source.');
+    throw new Error('No list of words in the reserved-words source.');
   }
 
-  return [...match[1].matchAll(/'([^']*)'/g)].map((m) => m[1]);
+  return [...match[1].matchAll(/['"]([^'"]*)['"]/g)].map((m) => m[1]);
 }
 
 /**
@@ -149,37 +154,50 @@ function main() {
     return 2;
   }
 
-  const paletteSource = readFileSync(
-    `${projectDir}/src/flan-js/std-tty/export/DefaultPalette.js`, 'utf-8');
   const manual = readFileSync(
     `${projectDir}/src/flan-system/core/tty.flan`, 'utf-8');
-  const checks = [
-    ['LIGHT_TEXT', 'The `light` palette:'],
-    ['DARK_TEXT',  'The `dark` palette:']
+  const jsPalettes   = 'src/flan-js/std-tty/export/DefaultPalette.js';
+  const rustPalettes = 'src/flan-rust/flan-tty/src/palette.rs';
+  const light        = 'The `light` palette:';
+  const dark         = 'The `dark` palette:';
+  const paletteChecks = [
+    [jsPalettes,   'LIGHT_TEXT',                 light],
+    [jsPalettes,   'DARK_TEXT',                  dark],
+    [rustPalettes, 'DEFAULT_LIGHT_PALETTE_TEXT', light],
+    [rustPalettes, 'DEFAULT_DARK_PALETTE_TEXT',  dark]
   ];
   let problems = 0;
 
-  for (const [name, leadIn] of checks) {
-    const code = constantText(paletteSource, name);
-    const docs = fencedBlockAfter(manual, leadIn);
+  for (const [path, name, leadIn] of paletteChecks) {
+    const source = readFileSync(`${projectDir}/${path}`, 'utf-8');
+    const code   = constantText(source, name);
+    const docs   = fencedBlockAfter(manual, leadIn);
 
     if (code !== docs) {
       problems++;
-      console.error(`src/flan-system/core/tty.flan: the block after "${leadIn}" differs from \`${name}\`.`);
+      console.error(`src/flan-system/core/tty.flan: the block after "${
+        leadIn}" differs from \`${name}\` of ${path}.`);
     }
   }
 
-  const wordsInCode = reservedWordsInCode(readFileSync(
-    `${projectDir}/src/flan-js/flan-ast/export/ReservedWords.js`, 'utf-8'));
   const wordsInDocs = reservedWordsInDocs(readFileSync(
     `${projectDir}/docs/flan/grammar.md`, 'utf-8'));
+  const wordPaths = [
+    'src/flan-js/flan-ast/export/ReservedWords.js',
+    'src/flan-rust/flan-ast/src/lib.rs'
+  ];
 
-  if (wordsInCode.join(' ') !== wordsInDocs.join(' ')) {
-    problems++;
-    console.error('docs/flan/grammar.md: the reserved-word table differs '
-      + 'from `ReservedWords.WORDS`.');
-    console.error(`  code: ${wordsInCode.join(' ')}`);
-    console.error(`  docs: ${wordsInDocs.join(' ')}`);
+  for (const path of wordPaths) {
+    const wordsInCode = reservedWordsInCode(
+      readFileSync(`${projectDir}/${path}`, 'utf-8'));
+
+    if (wordsInCode.join(' ') !== wordsInDocs.join(' ')) {
+      problems++;
+      console.error('docs/flan/grammar.md: the reserved-word table differs '
+        + `from the list of ${path}.`);
+      console.error(`  code: ${wordsInCode.join(' ')}`);
+      console.error(`  docs: ${wordsInDocs.join(' ')}`);
+    }
   }
 
   const unicodeInData = UnicodeDataDir.versionIn(

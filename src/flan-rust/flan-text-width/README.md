@@ -37,8 +37,8 @@ grapheme clusters. So if the version of only one side changes, that test fails.
 
 * `src/flan-system/skeletons/core/base/String.flan`: specification of
   `String.displayWidth` ("The width of a grapheme cluster").
-* `src/flan-js/text-width/`: JavaScript reference implementation
-  (`TextWidth.js`, `TextCell.js`).
+* `src/flan-js/text-width/`: JavaScript implementation (`TextWidth.js`,
+  `TextCell.js`).
 * [`string-width`](https://github.com/sindresorhus/string-width) (Sindre
   Sorhus, MIT): what the rules for a cluster's width are based on.
 * Unicode [UAX #29](https://www.unicode.org/reports/tr29/) (Text Segmentation),

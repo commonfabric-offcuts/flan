@@ -1,5 +1,5 @@
 //! `FormatReader` and streaming whole/series/split readers for `fval1`, `fvj1`,
-//! `json`, `jsonc`, and `string`, based on the JS reference's
+//! `json`, `jsonc`, and `string`, based on the JS implementation's
 //! `FabricFormatReader`, `WholeStreamReader`, `SeparatedStringReader`,
 //! `TerminatedStringReader`, `ValueStreamReader`, and `TextCollector`.
 

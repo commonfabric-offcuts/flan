@@ -262,7 +262,8 @@ state is cut there and would not be at the second.
 
 With `maxDepth: @none`, a value may be nested too deep for the engine's call
 stack, with the state of any objects shown counted in, which ends the run (see
-[depth on this engine](../limits.md#depth-on-this-engine)).
+[depth on V8](../limits.md#depth-on-v8) for the JavaScript implementation, and
+[the stack](../limits.md#the-stack) of the Rust one).
 
 ### The limit on the whole text
 

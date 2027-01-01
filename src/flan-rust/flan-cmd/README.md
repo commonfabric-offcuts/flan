@@ -51,7 +51,7 @@ not a terminal, `SIGINT` is not caught, so that `Ctrl-C` ends the session.
 * `docs/tools/flan.md`: `flan` CLI specification.
 * `src/flan-system/skeletons/core/base/OutputStream.flan`: "Writes which fail"
   specification.
-* `src/flan-js/flan-cmd/`: JavaScript reference implementation (`FlanCmd.js`,
+* `src/flan-js/flan-cmd/`: JavaScript implementation (`FlanCmd.js`,
   `FlanRunner.js`, `FlanRepl.js`).
 * `src/flan-js/cli-common/export/StandardStreams.js`: standard stream error
   policy.

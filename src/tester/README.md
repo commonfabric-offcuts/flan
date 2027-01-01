@@ -167,12 +167,13 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `check-reference.js`: the reference can be made from the doc comments of the
     system Flan modules and skeletons, and each skeleton declares what is built
     in (see `reference/` below, whose reading makes the checks).
-  * `check-docs.js`: wherever the manual quotes code, the quotation is exact:
-    the two default palette texts in `DefaultPalette.js` must appear verbatim in
-    `src/flan-system/core/tty.flan`, and the reserved words of
-    `ReservedWords.js` must be those of `docs/flan/grammar.md`'s
-    table; and the version of Unicode which the manual states must be that of
-    the data in `src/vendor/unicode/`.
+  * `check-docs.js`: wherever the manual states something which each
+    implementation has in its source too, the two are the same: the two default
+    palettes in `src/flan-system/core/tty.flan` must be verbatim those of
+    `DefaultPalette.js` and `palette.rs`, and the table in
+    `docs/flan/grammar.md` must have the reserved words of `ReservedWords.js`
+    and of `flan-ast`'s `lib.rs`; and the version of Unicode which the manual
+    states must be that of the data in `src/vendor/unicode/`.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.
   * `check-links.js`: every relative link in the Markdown files, and in those

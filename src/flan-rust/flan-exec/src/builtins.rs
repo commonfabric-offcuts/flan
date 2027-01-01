@@ -1,7 +1,7 @@
 //! Built-in `core:` import sources (`core:base`, `core:dataFormats`,
 //! `core:errors`, `core:guards`, `core:implementation`, `core:intrinsics`,
 //! `core:tty` built-in members, and the naked `core:` namespace) and shared
-//! built-in functions, based on the JS reference's `CoreSources`,
+//! built-in functions, based on the JS implementation's `CoreSources`,
 //! `FabricDataFormats`, `FabricErrors`, `FabricGuards`, `FabricImplementation`,
 //! and `FabricTty`.
 

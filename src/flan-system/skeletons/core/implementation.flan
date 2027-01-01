@@ -32,7 +32,7 @@ implementation may still handle a value, except for `fvj1[@nestingDepth]` and
 `fvj1[@symbolLength]`, which are the very limits that `nestingDepth` and
 `symbolLength` name.
 
-Of these figures, `stringLength` and the FVJ1 guarantees are this
+Of these figures, `stringLength` and the FVJ1 guarantees are the
 implementation's own, but for `fvj1[@nestingDepth]` and `fvj1[@symbolLength]`;
 the others are the same in every implementation, being the limits of the
 language and of the data model (see [limits](../../../../docs/limits.md)).

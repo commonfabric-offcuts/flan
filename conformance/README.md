@@ -14,9 +14,8 @@ run](#the-in-process-run), where the command is not of the shape that run reads.
 So a case checks only what the manual requires of every implementation. The
 manual leaves some things to each implementation, such as the figures of
 `core:implementation` which are an implementation's own (see the manual's
-[limits](../docs/limits.md#limits-of-this-implementation)). A case checks at
-most what kind of value such a thing is, and an implementation's own tests check
-the rest.
+[limits](../docs/limits.md)). A case checks at most what kind of value such a
+thing is, and an implementation's own tests check the rest.
 
 ## Layout
 
@@ -686,8 +685,8 @@ converter writes:
     otherwise.
 * The case `fvj1Fixture-rejects`: for each `refused` entry, a
   <code>reject-<i>N</i>.fvj1</code> section holding the text without a trailing
-  newline, and a command reading it as one FVJ1 value, expecting the stderr the
-  reference implementation writes at generation time and exit 1.
+  newline, and a command reading it as one FVJ1 value, expecting the stderr
+  which the JavaScript implementation writes at generation time and exit 1.
 
 Where the fixture notes a divergence of the `labs` implementation from the
 format, the entry's own fields are the format's outcome and are what is written.
@@ -708,8 +707,8 @@ is removed once the specification has the rule; an entry on it that the fixture
 does not have or does not mark `refused`, or that `fvi` reports an error for
 after all, is a finding. Any other `refused` entry that `fvi` reads without an
 error is a finding, and the converter exits with status 1. The re-encode step is
-likewise checked at generation time: where the reference implementation writes a
-different text and the top-level tag is a `labs` pickle type (whose state the
+likewise checked at generation time: where the JavaScript implementation writes
+a different text and the top-level tag is a `labs` pickle type (whose state the
 format normalizes, writing `null` for an `Error@1` name the text omits), the
 re-encode command is left out with a note; any other difference is a finding.
 
@@ -724,7 +723,7 @@ digest, and the string form); the converter writes one case per entry,
 <code>hashFixture-<i>N</i></code>, numbered in the fixture's order among the
 entries written, with the text as a `value.fvj1` section and a command reading
 it as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
-compact form, `#base64[fid1:...]`. The reference implementation's unit tests
+compact form, `#base64[fid1:...]`. The JavaScript implementation's unit tests
 (`src/flan-js/flan/test/`) check the byte streams themselves, reading
 the same fixture copy.
 

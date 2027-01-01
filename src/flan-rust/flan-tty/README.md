@@ -30,8 +30,8 @@ Provides:
 
 ## References
 
-This crate was implemented directly from the Flan manual specifications and the
-JavaScript/Flan reference implementations below; the external standards and
+This crate was implemented directly from the Flan manual specifications, the
+JavaScript implementation, and the system Flan below; the external standards and
 projects listed after them are the upstream specifications and prior art cited
 by those implementations.
 
@@ -39,8 +39,8 @@ by those implementations.
   `docs/tools/terminal-output.md`: styled output, palettes, layout, and `--tty`
   policy specifications.
 * `src/flan-js/std-tty/`, `src/flan-js/cli-common/`,
-  `src/flan-system/ttyPolicy.flan`, and `src/flan-system/core/tty.flan`:
-  JavaScript and Flan reference implementations.
+  `src/flan-system/ttyPolicy.flan`, and `src/flan-system/core/tty.flan`: the
+  JavaScript implementation, and the system Flan which both use.
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, 1991; ISO/IEC 6429), section 8.3.117, and ISO/IEC 8613-6
   ([ITU-T T.416](https://www.itu.int/rec/T-REC-T.416)), section 13.1.8: SGR

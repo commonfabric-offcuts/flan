@@ -15,7 +15,7 @@ import { BUILD_INFO } from '#generated/build';
  * * `build`: a record of this build's `name` (`"flan-js"`) and `version`
  *   (the umbrella package's), both strings.
  * * `limits`: a record of this implementation's limits (the manual's
- *   `limits.md`, "Limits of this implementation"), each but `fvj1` an
+ *   `limits.md`, "Limits of the JavaScript implementation"), each but `fvj1` an
  *   `int`, the figure the implementation enforces (past it, the run ends, as
  *   the manual's errors page states in "Errors which end the run") or, for
  *   `sourceNestingDepth` and `recursionDepth`, the figure it guarantees (past

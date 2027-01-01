@@ -196,8 +196,8 @@ key, and writes back without it.
 [Section
 12](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees)
 of the wire-format specification has an implementation state how large a value
-it guarantees to encode and decode, by eight measures, each with a floor. This
-implementation guarantees exactly the floors:
+it guarantees to encode and decode, by eight measures, each with a floor. The
+JavaScript and the Rust implementation both guarantee exactly the floors:
 
 | Measure | Guarantee |
 |---------|-----------|
@@ -227,7 +227,7 @@ symbols here, so the one limit of a
 holds for both.
 
 A `labs` fixture entry whose `requires` names a figure past one of these does
-not apply to this implementation, and the conformance tooling skips it.
+not apply to either implementation, and the conformance tooling skips it.
 
 ## Writing
 

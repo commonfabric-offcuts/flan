@@ -19,6 +19,14 @@ govern documentation as much as code.
   authority on. Once a question which the manual leaves open is settled, the
   answer is written into the manual page it concerns, with conformance cases to
   match, and not into a README.
+* The manual is the authority for both implementations alike. Neither the
+  JavaScript nor the Rust one is a reference for the other: each is checked
+  against the manual, and where the two differ, the manual states which is
+  right. Text which is about one of them names it, as "the JavaScript
+  implementation" or "the Rust implementation" ("the JS" and "the Rust" in the
+  development documents and in comments), and not as "this implementation", but
+  for what is in that implementation's own source tree. What is true of both is
+  stated of both.
 * Each [future direction](../future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each as a link whose text
   is the page's title, and states nothing about the content of any of them.
