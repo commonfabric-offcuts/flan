@@ -6,6 +6,7 @@ is written, which is made as each class is parsed.
 import { shownVariable } from module:problems
 import { partsOf, startOf, walk } from module:scopes
 import { CLASS_NAME, THIS_NAME } from module:specialNames
+import { nameOf } from module:varIds
 
 ---
 Gets the members of one side of a class which its code uses by name.
@@ -175,7 +176,11 @@ export fn orderProblemOf(sides :: Record, name :: ?Symbol) :: ?Record {
       if (tag == @core.flan.ast.VarSet@1) {
         noteName("assign", node.payload[@id], item)
       } else if (tag == @core.flan.ast.VarRef@1) {
-        noteName("use", node.payload[@id], item)
+        const ?used = nameOf(node)
+
+        if (used?) {
+          noteName("use", used, item)
+        }
       } else if (tag == @core.flan.ast.StaticRef@1) {
         const target = node.payload[@target].payload[@id]
 

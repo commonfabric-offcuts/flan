@@ -12,18 +12,6 @@ export const THIS_NAME = @"class this"
 export const CLASS_NAME = @"class class"
 
 ---
-The names which a `while` binds for the `break` and the `continue` of its block.
----
-export const LOOP_BREAK = @"break break"
-export const LOOP_CONTINUE = @"break continue"
-
----
-The name of what a `return` calls, which a block around the function's body
-binds.
----
-export const RETURN_BREAKER = @"break return"
-
----
 The name of the argument which a top-level program is given the function which
 writes a result as. The text cannot write it.
 ---

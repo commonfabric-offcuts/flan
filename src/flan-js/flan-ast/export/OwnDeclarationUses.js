@@ -175,10 +175,6 @@ export class OwnDeclarationUses {
     // the block.
     const before = (shadow === null) ? null : new NameScope(shadow);
 
-    if ((before !== null) && (block.breakerName !== null)) {
-      before.add(block.breakerName);
-    }
-
     for (let i = 0; i < block.vars.length; i++) {
       const { id, guard, expr } = block.vars[i];
 

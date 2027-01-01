@@ -176,7 +176,7 @@ export class ReplSession {
     const translated = translator.translateReplProgram(
       program, topBlocks, this.#lets);
     const frame      = ExecFrame.fromEnvironment(
-      this.#env, translated.externalNames, translated.frameSize);
+      this.#env, translated.externalIds, translated.frameSize);
 
     const fileSystem      = this.#vat.capabilityElseNull('fileSystem');
     const vats            = this.#vat.capabilityElseNull('vats');

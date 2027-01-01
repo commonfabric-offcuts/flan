@@ -199,7 +199,7 @@ export fn isVoidNode(node :: Pickle) :: Boolean {
 
   return ((node.tag == @core.flan.ast.Block@1)
     && (payload[@statements].length == 0) && !payload[@result]?
-    && !payload[@vars]? && !payload[@funcs]? && !payload[@breakerName]?)
+    && !payload[@vars]? && !payload[@funcs]? && !payload[@breakerId]?)
 }
 
 ---

@@ -171,7 +171,8 @@ $ flan
 ## Named blocks and `break`
 
 A **`block`** is an expression which evaluates a block that may end early,
-with a value or with none; a **named `break`** ends it:
+with a value or with none; a **named `break`** ends it. Both follow E's `escape`
+expression (see the [references](./README.md#references)).
 
 <pre>
 block <i>name</i> { ... }
@@ -222,22 +223,15 @@ both are in scope.``). So a misspelled block name after `break` is a loop's
 `break`, whose value is an unbound variable.
 
 **Breakers.** A <code>break <i>name</i></code> is a call of the method `break`
-of the block's breaker, which is bound under the name <code>break
-<i>name</i></code> (see [desugaring](./desugaring.md#escapes-and-loops)). That
-is not an identifier, so the plain _name_ is not bound. `break`, `continue`, and
-`return` are made the same way, with breakers bound under `break break`, `break
-continue`, and `break return`. None of these names is an identifier, so no
-declaration or argument written with an identifier can take one. A program can
-still name one with `#ident()`, to refer to it or to declare it, with the usual
-results: in a function whose body declares `const #ident("break
-return") = 5`, a later `return` calls `break` on `5`, which is the runtime error
-for an `int`, which has no such method. To have a breaker itself as a value, to
-pass it along, say, write <code>breaker <i>name</i></code>. Once the `block`
-which made a breaker has finished, a call of its `break` is a runtime error
-(worded for a `return`, `break`, or `continue` by that keyword; see
-[errors](./errors.md)). A breaker is an identity-bearing object, so each
-evaluation of a `block` whose breaker the program refers to that way takes the
-next `iota` [sequence
+of the block's breaker (see [desugaring](./desugaring.md#escapes-and-loops)). To
+have a breaker itself as a value, to pass it along, say, write <code>breaker
+<i>name</i></code>. Once the `block` which made a breaker has finished, a call
+of its `break` is a runtime error (see [errors](./errors.md)). `break`,
+`continue`, and `return` are made the same way, with breakers which no program
+has as values. No breaker is a variable of the program's, so none is found by a
+name, or hidden by a declaration: `block` binds no variable of its _name_. A
+breaker is an identity-bearing object, so each evaluation of a `block` whose
+breaker the program refers to that way takes the next `iota` [sequence
 number](../../src/flan-system/skeletons/core/base/Iota.flan#as-a-program-runs).
 
 A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
@@ -294,10 +288,10 @@ and `void` there is an ordinary expression, as after a named `break`'s name
 (see [named blocks](#named-blocks-and-break)). What ends the `break` ends it
 with
 `void`: the end of the text, a `;`, a `}`, `)`, `]`, `,`, or `:`, or,
-where a line break ends a statement, a line break. So, as in JS, a `break`
-followed by a line break breaks with `void`, and the next line is a statement of
-its own. A `=>` directly after `break` is a syntax error.
-A `while` and these words are [keyword forms](#keyword-forms).
+where a line break ends a statement, a line break. So a `break` followed by a
+line break breaks with `void`, and the next line is a statement of its own. A
+`=>` directly after `break` is a syntax error. A `while` and these words are
+[keyword forms](#keyword-forms).
 
 A `while` is made of an outer [`block`](#named-blocks-and-break), which `break`
 ends; a [loop](./ast/LoopAst.md) in that, which repeats forever; and an inner

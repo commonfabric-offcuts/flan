@@ -23,11 +23,12 @@ use crate::core_ast::{
     CoreImportBinding, CoreIsVoid, CoreLiteral, CoreLoop, CoreMessage, CoreModuleExport, CoreNode,
     CoreOptionalGuard, CoreProgram, CoreResultGuard, CoreStaticRef, CoreSuper, CoreSuperConstruct,
     CoreThrow, CoreTry, CoreVarDef, CoreVarRef, CoreVarSet, CoreVoidGuard, CoreVoidWrangler,
-    NodeKind, NodeSpec, StaticMessage, Want, normalize_span,
+    NodeKind, NodeSpec, StaticMessage, VAR_ID_TAG, Want, normalize_span,
 };
 use crate::stand_ins::class_text_of;
 use crate::{
-    CLASS_NAME, NotInProject, Project, StandIns, THIS_NAME, reference_text_of, variable_text_of,
+    CLASS_NAME, Id, NotInProject, Project, StandIns, THIS_NAME, VarId, reference_text_of,
+    variable_text_of,
 };
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
@@ -474,7 +475,7 @@ enum NodeState<'a> {
     Block {
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<FlanStringAtom>,
+        breaker_id: Option<VarId>,
         phase: BlockPhase<'a>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
@@ -922,6 +923,83 @@ impl<'s> Reader<'s> {
         res
     }
 
+    /// Reads a field of the node here, which holds a `VarId`.
+    fn read_var_id(
+        &mut self,
+        value: &Value,
+        field: &'static str,
+        expected: &str,
+    ) -> Result<VarId, AstError> {
+        let depth = self.path.len();
+        self.push_static(field);
+        let result = self.read_var_id_at_cur(value, expected);
+        self.path.truncate(depth);
+        result
+    }
+
+    /// Helps [`Self::read_var_id`], which puts the path back as it was.
+    fn read_var_id_at_cur(&mut self, value: &Value, expected: &str) -> Result<VarId, AstError> {
+        let Value::Pickle(pickle) = value else {
+            return Err(err_field_form(
+                self.cur_path(),
+                expected,
+                &self.got_value(value),
+            ));
+        };
+        if pickle.tag().as_ascii() != Some(VAR_ID_TAG) {
+            return Err(err_field_form(
+                self.cur_path(),
+                expected,
+                &self.got_value(value),
+            ));
+        }
+        let Value::Record(rec) = pickle.payload() else {
+            return Err(err_payload_form(
+                self.cur_path(),
+                "VarId",
+                "a `record`",
+                &self.got_value(pickle.payload()),
+            ));
+        };
+        for (field, _) in rec.iter() {
+            if !matches!(field.as_ascii(), Some("role" | "name")) {
+                return Err(err_unexpected_field(self.cur_path(), "VarId", field));
+            }
+        }
+        let Some(role_value) = rec_get(rec, "role") else {
+            return Err(err_missing_field(self.cur_path(), "VarId", "role"));
+        };
+        let role = match role_value {
+            Value::Symbol(s) => s.as_atom().as_ascii().unwrap_or_default(),
+            _ => "",
+        };
+        let name_value = rec_get(rec, "name");
+        if role == VarId::BREAKER_ROLE {
+            let Some(name_value) = name_value else {
+                return Err(err_missing_field(self.cur_path(), "VarId", "name"));
+            };
+            self.push_static("name");
+            return self.read_symbol_at_cur(name_value).map(VarId::Breaker);
+        }
+        let Some(id) = VarId::of_role(role) else {
+            self.push_static("role");
+            return Err(err_field_form(
+                self.cur_path(),
+                "one of `@breaker`, `@break`, `@continue`, `@return`",
+                &self.got_value(role_value),
+            ));
+        };
+        if let Some(name_value) = name_value {
+            self.push_static("name");
+            return Err(err_field_form(
+                self.cur_path(),
+                "no `name` (only a `@breaker` has one)",
+                &self.got_value(name_value),
+            ));
+        }
+        Ok(id)
+    }
+
     fn read_unused_flag(&mut self, rec: &FabricRecord, has_id: bool) -> Result<bool, AstError> {
         if !self.read_flag_field(rec, "unused")? {
             return Ok(false);
@@ -1292,6 +1370,25 @@ impl<'s> Reader<'s> {
         Ok(())
     }
 
+    /// Checks that a guard, if it is a `VarRef`, refers to a variable which the program names, and
+    /// not to one which the language makes.
+    fn check_guard_name(&mut self, kind: NodeKind, pickle: &FabricPickle) -> Result<(), AstError> {
+        if kind == NodeKind::VarRef
+            && let Value::Record(rec) = pickle.payload()
+            && let Some(id @ Value::Pickle(_)) = rec_get(rec, "id")
+        {
+            self.push_static("id");
+            let err = err_field_form(
+                self.cur_path(),
+                "a `symbol` (a guard is a variable which a program names)",
+                &self.got_value(id),
+            );
+            self.pop_steps(1);
+            return Err(err);
+        }
+        Ok(())
+    }
+
     /// Checks that a node which stands as an expression is not a class's
     /// method: a `Function` with a `name`.
     fn check_not_method(&mut self, kind: NodeKind, pickle: &FabricPickle) -> Result<(), AstError> {
@@ -1337,7 +1434,7 @@ impl<'s> Reader<'s> {
                 if kind != NodeKind::VarRef {
                     return Err(err_wrong_kind(self.cur_path(), "a `VarRef`", type_name));
                 }
-                Ok(())
+                self.check_guard_name(kind, pickle)
             }
             Want::ResultGuard => {
                 if !matches!(
@@ -1350,7 +1447,7 @@ impl<'s> Reader<'s> {
                         type_name,
                     ));
                 }
-                Ok(())
+                self.check_guard_name(kind, pickle)
             }
             Want::CheckGuard => {
                 if !matches!(kind, NodeKind::VarRef | NodeKind::OptionalGuard) {
@@ -1360,7 +1457,7 @@ impl<'s> Reader<'s> {
                         type_name,
                     ));
                 }
-                Ok(())
+                self.check_guard_name(kind, pickle)
             }
             Want::Arg => {
                 if kind != NodeKind::Arg {
@@ -1464,6 +1561,10 @@ impl<'s> Reader<'s> {
             ));
         };
 
+        if tag_text == VAR_ID_TAG {
+            return Err(err_not_a_node(self.cur_path(), "a `VarId`"));
+        }
+
         let spec = if version == "1" {
             NodeSpec::by_name(type_name)
         } else {
@@ -1531,7 +1632,10 @@ impl<'s> Reader<'s> {
                 ))))
             }
             NodeKind::VarRef => {
-                let id = self.read_symbol_field(rec, "id")?;
+                let id = match rec_get(rec, "id").expect("required") {
+                    Value::Symbol(s) => Id::Name(s.as_atom().clone()),
+                    value => Id::Var(self.read_var_id(value, "id", "a `symbol` or a `VarId`")?),
+                };
                 Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::VarRef(
                     Box::new(CoreVarRef { id, span }),
                 ))))
@@ -1995,7 +2099,10 @@ impl<'s> Reader<'s> {
                 self.advance_function_after_args(rec, span, id, name, Vec::new(), stack)
             }
             NodeKind::Block => {
-                let breaker_name = self.read_opt_symbol_field(rec, "breakerName")?;
+                let breaker_id = match rec_get(rec, "breakerId") {
+                    Some(value) => Some(self.read_var_id(value, "breakerId", "a `VarId`")?),
+                    None => None,
+                };
                 if let Some(vars_val) = rec_get(rec, "vars") {
                     self.push_static("vars");
                     let arr = match self.check_array_at_cur(
@@ -2016,7 +2123,7 @@ impl<'s> Reader<'s> {
                         state: NodeState::Block {
                             rec,
                             span,
-                            breaker_name,
+                            breaker_id,
                             phase: BlockPhase::Vars { arr, next_idx: 1 },
                             vars: Vec::with_capacity(arr.len()),
                             funcs: Vec::new(),
@@ -2030,7 +2137,7 @@ impl<'s> Reader<'s> {
                         pushed_steps: 2,
                     });
                 }
-                self.advance_block_funcs(rec, span, breaker_name, Vec::new(), stack)
+                self.advance_block_funcs(rec, span, breaker_id, Vec::new(), stack)
             }
             NodeKind::Class => {
                 let id = self.read_opt_symbol_field(rec, "id")?;
@@ -2796,7 +2903,7 @@ impl<'s> Reader<'s> {
             NodeState::Block {
                 rec,
                 span,
-                breaker_name,
+                breaker_id,
                 phase,
                 mut vars,
                 mut funcs,
@@ -2817,7 +2924,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Block {
                                 rec,
                                 span,
-                                breaker_name,
+                                breaker_id,
                                 phase: BlockPhase::Vars {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -2834,7 +2941,7 @@ impl<'s> Reader<'s> {
                             pushed_steps: 2,
                         });
                     }
-                    self.advance_block_funcs(rec, span, breaker_name, vars, stack)
+                    self.advance_block_funcs(rec, span, breaker_id, vars, stack)
                 }
                 BlockPhase::Funcs { arr, next_idx } => {
                     let def = match child {
@@ -2856,7 +2963,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Block {
                                 rec,
                                 span,
-                                breaker_name,
+                                breaker_id,
                                 phase: BlockPhase::Funcs {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -2873,7 +2980,7 @@ impl<'s> Reader<'s> {
                             pushed_steps: 2,
                         });
                     }
-                    self.advance_block_statements(rec, span, breaker_name, vars, funcs, stack)
+                    self.advance_block_statements(rec, span, breaker_id, vars, funcs, stack)
                 }
                 BlockPhase::Statements { arr, next_idx } => {
                     let stmt = match child {
@@ -2891,7 +2998,7 @@ impl<'s> Reader<'s> {
                             state: NodeState::Block {
                                 rec,
                                 span,
-                                breaker_name,
+                                breaker_id,
                                 phase: BlockPhase::Statements {
                                     arr,
                                     next_idx: next_idx + 1,
@@ -2908,22 +3015,14 @@ impl<'s> Reader<'s> {
                             pushed_steps: 2,
                         });
                     }
-                    self.advance_block_result(
-                        rec,
-                        span,
-                        breaker_name,
-                        vars,
-                        funcs,
-                        statements,
-                        stack,
-                    )
+                    self.advance_block_result(rec, span, breaker_id, vars, funcs, statements, stack)
                 }
                 BlockPhase::Result => {
                     let CoreNode::Expr(e) = child else {
                         unreachable!("Want::Expression")
                     };
                     result = Some(Box::new(e));
-                    self.finish_block(rec, span, breaker_name, vars, funcs, statements, result)
+                    self.finish_block(rec, span, breaker_id, vars, funcs, statements, result)
                 }
             },
             NodeState::Class {
@@ -3868,7 +3967,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<FlanStringAtom>,
+        breaker_id: Option<VarId>,
         vars: Vec<CoreVarDef>,
         stack: &mut Vec<Frame<'a>>,
     ) -> Result<NextAction<'a>, AstError> {
@@ -3892,7 +3991,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Block {
                     rec,
                     span,
-                    breaker_name,
+                    breaker_id,
                     phase: BlockPhase::Funcs { arr, next_idx: 1 },
                     vars,
                     funcs: Vec::with_capacity(arr.len()),
@@ -3906,14 +4005,14 @@ impl<'s> Reader<'s> {
                 pushed_steps: 2,
             });
         }
-        self.advance_block_statements(rec, span, breaker_name, vars, Vec::new(), stack)
+        self.advance_block_statements(rec, span, breaker_id, vars, Vec::new(), stack)
     }
 
     fn advance_block_statements<'a>(
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<FlanStringAtom>,
+        breaker_id: Option<VarId>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
         stack: &mut Vec<Frame<'a>>,
@@ -3960,7 +4059,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Block {
                     rec,
                     span,
-                    breaker_name,
+                    breaker_id,
                     phase: BlockPhase::Statements { arr, next_idx: 1 },
                     vars,
                     funcs,
@@ -3975,7 +4074,7 @@ impl<'s> Reader<'s> {
             });
         }
         self.pop_steps(1);
-        self.advance_block_result(rec, span, breaker_name, vars, funcs, Vec::new(), stack)
+        self.advance_block_result(rec, span, breaker_id, vars, funcs, Vec::new(), stack)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -3983,7 +4082,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<FlanStringAtom>,
+        breaker_id: Option<VarId>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
         statements: Vec<CoreBlockStmt>,
@@ -3996,7 +4095,7 @@ impl<'s> Reader<'s> {
                 state: NodeState::Block {
                     rec,
                     span,
-                    breaker_name,
+                    breaker_id,
                     phase: BlockPhase::Result,
                     vars,
                     funcs,
@@ -4010,7 +4109,7 @@ impl<'s> Reader<'s> {
                 pushed_steps: 1,
             });
         }
-        self.finish_block(rec, span, breaker_name, vars, funcs, statements, None)
+        self.finish_block(rec, span, breaker_id, vars, funcs, statements, None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4018,7 +4117,7 @@ impl<'s> Reader<'s> {
         &mut self,
         rec: &'a FabricRecord,
         span: Option<Span>,
-        breaker_name: Option<FlanStringAtom>,
+        breaker_id: Option<VarId>,
         vars: Vec<CoreVarDef>,
         funcs: Vec<CoreBlockDef>,
         statements: Vec<CoreBlockStmt>,
@@ -4037,7 +4136,7 @@ impl<'s> Reader<'s> {
         }
         Ok(NextAction::Finished(CoreNode::Expr(CoreExpr::Block(
             Box::new(CoreBlock {
-                breaker_name,
+                breaker_id,
                 vars,
                 funcs,
                 statements,
@@ -4895,9 +4994,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
         ));
     };
 
-    let return_breaker = FlanStringAtom::from("break return");
-
-    match b.breaker_name.as_ref() {
+    match b.breaker_id.as_ref() {
         None => {
             if b.result.is_some() {
                 let mut p = base_path.map(|s| s.to_vec());
@@ -4911,7 +5008,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
             }
             return Ok(());
         }
-        Some(bn) if bn != &return_breaker => {
+        Some(id) if *id != VarId::Return => {
             return Err(AstError::at_path(
                 base_path,
                 "Cannot give a result in this function.",
@@ -4926,7 +5023,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
             v.push(PathStep::Static("result"));
         }
         match res.as_ref() {
-            CoreExpr::Block(inner_b) if inner_b.breaker_name.is_none() => {
+            CoreExpr::Block(inner_b) if inner_b.breaker_id.is_none() => {
                 if inner_b.result.is_some() {
                     if let Some(ref mut v) = rp {
                         v.push(PathStep::Static("result"));
@@ -4947,23 +5044,19 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
     }
 
     // Iterative walk over `b`'s parts (matching `AstReader.#checkVoidFunction`
-    // + `AstWalk.firstOf`), tracking `return_breaker` shadowing depth and path.
+    // + `AstWalk.firstOf`), tracking the path. It doesn't look in a block inside which a `return`
+    // ends, as a function inside which uses `return` has.
     enum Work<'a> {
         Expr(&'a CoreExpr),
-        Func(&'a CoreFunction, bool), // (fn, binds_own_name)
+        Func(&'a CoreFunction),
         Class(&'a CoreClass),
         Stmt(&'a CoreBlockStmt),
-        VarRef(&'a CoreVarRef),
-        ResultGuard(&'a CoreResultGuard),
-        PushShadow,
-        PopShadow,
         PushStep(PathStep),
         PopSteps(usize),
     }
 
     let track = base_path.is_some();
     let mut cur_path: Vec<PathStep> = base_path.map(|s| s.to_vec()).unwrap_or_default();
-    let mut shadow_depth: usize = 0;
     let mut stack: Vec<Work<'_>> = Vec::new();
 
     fn push_child_steps<'a>(
@@ -4984,18 +5077,8 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
     }
 
     /// Pushes the parts of a block in reverse, so that they're visited in exact JS order:
-    /// `vars[i].guard`, `vars[i].expr`, `funcs[i]`, `statements[i]`, `result`. Each variable is in
-    /// scope only after its own declaration, and the functions are for all of them on.
-    fn push_block_parts<'a>(
-        track: bool,
-        stack: &mut Vec<Work<'a>>,
-        b: &'a CoreBlock,
-        return_breaker: &FlanStringAtom,
-    ) {
-        let func_shadows = b.funcs.iter().any(|f| f.id() == Some(return_breaker));
-        if func_shadows || b.vars.iter().any(|v| v.id == *return_breaker) {
-            stack.push(Work::PopShadow);
-        }
+    /// `vars[i].expr`, `funcs[i]`, `statements[i]`, `result`. (No guard is a call.)
+    fn push_block_parts<'a>(track: bool, stack: &mut Vec<Work<'a>>, b: &'a CoreBlock) {
         if let Some(ref res) = b.result {
             push_child_steps(track, stack, &[PathStep::Static("result")], Work::Expr(res));
         }
@@ -5009,7 +5092,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
         }
         for (i, f) in b.funcs.iter().enumerate().rev() {
             let w = match f {
-                CoreBlockDef::Function(fn_node) => Work::Func(fn_node, true),
+                CoreBlockDef::Function(fn_node) => Work::Func(fn_node),
                 CoreBlockDef::Class(cls) => Work::Class(cls),
             };
             push_child_steps(
@@ -5019,13 +5102,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                 w,
             );
         }
-        if func_shadows {
-            stack.push(Work::PushShadow);
-        }
         for (i, v) in b.vars.iter().enumerate().rev() {
-            if v.id == *return_breaker {
-                stack.push(Work::PushShadow);
-            }
             push_child_steps(
                 track,
                 stack,
@@ -5036,52 +5113,18 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                 ],
                 Work::Expr(&v.expr),
             );
-            if let Some(ref g) = v.guard {
-                push_child_steps(
-                    track,
-                    stack,
-                    &[
-                        PathStep::Static("vars"),
-                        PathStep::Index(i),
-                        PathStep::Static("guard"),
-                    ],
-                    Work::VarRef(g),
-                );
-            }
         }
     }
 
-    push_block_parts(track, &mut stack, b, &return_breaker);
+    push_block_parts(track, &mut stack, b);
 
     while let Some(item) = stack.pop() {
         match item {
-            Work::PushShadow => shadow_depth += 1,
-            Work::PopShadow => shadow_depth -= 1,
             Work::PushStep(s) => cur_path.push(s),
             Work::PopSteps(n) => {
                 let nl = cur_path.len().saturating_sub(n);
                 cur_path.truncate(nl);
             }
-            Work::VarRef(vr) => {
-                if shadow_depth == 0 && vr.id == return_breaker {
-                    return Err(AstError::at_path(
-                        track.then_some(cur_path.as_slice()),
-                        "Cannot return a value from this function.",
-                    ));
-                }
-            }
-            Work::ResultGuard(rg) => match rg {
-                CoreResultGuard::VarRef(v) => stack.push(Work::VarRef(v)),
-                CoreResultGuard::OptionalGuard(og) => {
-                    push_child_steps(
-                        track,
-                        &mut stack,
-                        &[PathStep::Static("guard")],
-                        Work::VarRef(&og.guard),
-                    );
-                }
-                CoreResultGuard::VoidGuard(_) => {}
-            },
             Work::Stmt(st) => match st {
                 CoreBlockStmt::Expr(e) => stack.push(Work::Expr(e)),
                 CoreBlockStmt::VarSet(vs) => {
@@ -5093,67 +5136,22 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                     );
                 }
             },
-            Work::Func(f, binds_own) => {
-                let shadows_rb = f
-                    .args
-                    .iter()
-                    .any(|a| a.id.as_ref() == Some(&return_breaker))
-                    || (binds_own && f.id.as_ref() == Some(&return_breaker));
-                if shadows_rb {
-                    stack.push(Work::PopShadow);
-                }
+            Work::Func(f) => {
                 push_child_steps(
                     track,
                     &mut stack,
                     &[PathStep::Static("expr")],
                     Work::Expr(&f.expr),
                 );
-                if shadows_rb {
-                    stack.push(Work::PushShadow);
-                }
-                if let Some(ref rg) = f.result_guard {
-                    push_child_steps(
-                        track,
-                        &mut stack,
-                        &[PathStep::Static("resultGuard")],
-                        Work::ResultGuard(rg),
-                    );
-                }
-                for (i, a) in f.args.iter().enumerate().rev() {
-                    if let Some(ref g) = a.guard {
-                        push_child_steps(
-                            track,
-                            &mut stack,
-                            &[
-                                PathStep::Static("args"),
-                                PathStep::Index(i),
-                                PathStep::Static("guard"),
-                            ],
-                            Work::VarRef(g),
-                        );
-                    }
-                }
             }
             Work::Class(c) => {
-                let shadows_rb = c.id.as_ref() == Some(&return_breaker)
-                    || c.instance_vars.iter().any(|v| v.id == return_breaker)
-                    || c.instance_funcs
-                        .iter()
-                        .any(|f| f.id.as_ref() == Some(&return_breaker))
-                    || c.static_vars.iter().any(|v| v.id == return_breaker)
-                    || c.static_funcs
-                        .iter()
-                        .any(|f| f.id.as_ref() == Some(&return_breaker));
-                if shadows_rb {
-                    stack.push(Work::PopShadow);
-                }
                 if c.has_statics() {
                     for (i, f) in c.static_funcs.iter().enumerate().rev() {
                         push_child_steps(
                             track,
                             &mut stack,
                             &[PathStep::Static("staticFuncs"), PathStep::Index(i)],
-                            Work::Func(f, false),
+                            Work::Func(f),
                         );
                     }
                     for (i, m) in c.static_methods.iter().enumerate().rev() {
@@ -5161,36 +5159,22 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                             track,
                             &mut stack,
                             &[PathStep::Static("staticMethods"), PathStep::Index(i)],
-                            Work::Func(m, false),
+                            Work::Func(m),
                         );
                     }
                     push_child_steps(
                         track,
                         &mut stack,
                         &[PathStep::Static("staticConstructor")],
-                        Work::Func(&c.static_constructor, false),
+                        Work::Func(&c.static_constructor),
                     );
-                    for (i, v) in c.static_vars.iter().enumerate().rev() {
-                        if let Some(ref g) = v.guard {
-                            push_child_steps(
-                                track,
-                                &mut stack,
-                                &[
-                                    PathStep::Static("staticVars"),
-                                    PathStep::Index(i),
-                                    PathStep::Static("guard"),
-                                ],
-                                Work::VarRef(g),
-                            );
-                        }
-                    }
                 }
                 for (i, f) in c.instance_funcs.iter().enumerate().rev() {
                     push_child_steps(
                         track,
                         &mut stack,
                         &[PathStep::Static("instanceFuncs"), PathStep::Index(i)],
-                        Work::Func(f, false),
+                        Work::Func(f),
                     );
                 }
                 for (i, m) in c.instance_methods.iter().enumerate().rev() {
@@ -5198,32 +5182,15 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         track,
                         &mut stack,
                         &[PathStep::Static("instanceMethods"), PathStep::Index(i)],
-                        Work::Func(m, false),
+                        Work::Func(m),
                     );
                 }
                 push_child_steps(
                     track,
                     &mut stack,
                     &[PathStep::Static("instanceConstructor")],
-                    Work::Func(&c.instance_constructor, false),
+                    Work::Func(&c.instance_constructor),
                 );
-                for (i, v) in c.instance_vars.iter().enumerate().rev() {
-                    if let Some(ref g) = v.guard {
-                        push_child_steps(
-                            track,
-                            &mut stack,
-                            &[
-                                PathStep::Static("instanceVars"),
-                                PathStep::Index(i),
-                                PathStep::Static("guard"),
-                            ],
-                            Work::VarRef(g),
-                        );
-                    }
-                }
-                if shadows_rb {
-                    stack.push(Work::PushShadow);
-                }
                 push_child_steps(
                     track,
                     &mut stack,
@@ -5233,9 +5200,10 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
             }
             Work::Expr(expr) => match expr {
                 CoreExpr::Call(c) => {
-                    if shadow_depth == 0
-                        && matches!(c.target.as_ref(), CoreExpr::VarRef(vr) if vr.id == return_breaker)
-                    {
+                    if matches!(
+                        c.target.as_ref(),
+                        CoreExpr::VarRef(vr) if vr.id == Id::Var(VarId::Return)
+                    ) {
                         if c.static_message().is_some_and(StaticMessage::is_bare_break) {
                             continue;
                         }
@@ -5257,15 +5225,10 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         Work::Expr(&c.target),
                     );
                 }
-                CoreExpr::VarRef(vr) => {
-                    if shadow_depth == 0 && vr.id == return_breaker {
-                        return Err(AstError::at_path(
-                            track.then_some(cur_path.as_slice()),
-                            "Cannot return a value from this function.",
-                        ));
-                    }
-                }
-                CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
+                CoreExpr::Literal(_)
+                | CoreExpr::VarRef(_)
+                | CoreExpr::Intrinsics
+                | CoreExpr::Super(_) => {}
                 CoreExpr::Message(m) => {
                     for (i, (_, v)) in m.keywords.iter().enumerate().rev() {
                         push_child_steps(
@@ -5285,13 +5248,8 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                     }
                 }
                 CoreExpr::Block(blk) => {
-                    let shadows_rb = blk.breaker_name.as_ref() == Some(&return_breaker);
-                    if shadows_rb {
-                        stack.push(Work::PopShadow);
-                    }
-                    push_block_parts(track, &mut stack, blk, &return_breaker);
-                    if shadows_rb {
-                        stack.push(Work::PushShadow);
+                    if blk.breaker_id != Some(VarId::Return) {
+                        push_block_parts(track, &mut stack, blk);
                     }
                 }
                 CoreExpr::If(i) => {
@@ -5333,14 +5291,6 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                     );
                 }
                 CoreExpr::GuardCheck(gc) => {
-                    let steps = [PathStep::Static("guard"), PathStep::Static("guard")];
-                    let used = if gc.guard.optional().is_some() { 2 } else { 1 };
-                    push_child_steps(
-                        track,
-                        &mut stack,
-                        &steps[..used],
-                        Work::VarRef(gc.guard.var_ref()),
-                    );
                     push_child_steps(
                         track,
                         &mut stack,
@@ -5398,20 +5348,12 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         );
                     }
                     if let Some(ref h) = t.handler {
-                        let shadows_rb = t.catch_arg.as_ref().and_then(|a| a.id.as_ref())
-                            == Some(&return_breaker);
-                        if shadows_rb {
-                            stack.push(Work::PopShadow);
-                        }
                         push_child_steps(
                             track,
                             &mut stack,
                             &[PathStep::Static("handler")],
                             Work::Expr(h),
                         );
-                        if shadows_rb {
-                            stack.push(Work::PushShadow);
-                        }
                     }
                     push_child_steps(
                         track,
@@ -5430,7 +5372,7 @@ fn check_void_function(body: &CoreExpr, base_path: Option<&[PathStep]>) -> Resul
                         );
                     }
                 }
-                CoreExpr::Function(f) => stack.push(Work::Func(f, true)),
+                CoreExpr::Function(f) => stack.push(Work::Func(f)),
                 CoreExpr::Class(c) => stack.push(Work::Class(c)),
             },
         }
@@ -5507,11 +5449,11 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 }
                 // Guards resolve in outer scope before `f_bound`.
                 if let Some(rg) = f.result_guard_ref() {
-                    stack.push(Work::VarName(rg.id.clone()));
+                    stack.push(Work::VarName(rg.guard_name().clone()));
                 }
                 for a in f.args.iter().rev() {
                     if let Some(ref g) = a.guard {
-                        stack.push(Work::VarName(g.id.clone()));
+                        stack.push(Work::VarName(g.guard_name().clone()));
                     }
                 }
             }
@@ -5561,12 +5503,12 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 stack.push(Work::Func(&c.instance_constructor, false));
                 for v in c.static_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(Work::VarName(g.id.clone()));
+                        stack.push(Work::VarName(g.guard_name().clone()));
                     }
                 }
                 for v in c.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(Work::VarName(g.id.clone()));
+                        stack.push(Work::VarName(g.guard_name().clone()));
                     }
                 }
                 for n in c_bound.into_iter().rev() {
@@ -5578,7 +5520,12 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
             }
             Work::Expr(expr) => match expr {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics => {}
-                CoreExpr::VarRef(vr) => record(vr.id.clone(), &bound),
+                // A breaker which no block around it has isn't a name.
+                CoreExpr::VarRef(vr) => {
+                    if let Some(name) = vr.id.name() {
+                        record(name.clone(), &bound);
+                    }
+                }
                 CoreExpr::Call(c) => {
                     stack.push(Work::Expr(&c.message));
                     stack.push(Work::Expr(&c.target));
@@ -5597,9 +5544,6 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                     }
                 }
                 CoreExpr::Block(b) => {
-                    if let Some(ref bn) = b.breaker_name {
-                        stack.push(Work::Unbind(bn.clone()));
-                    }
                     for f in &b.funcs {
                         if let Some(n) = f.id() {
                             stack.push(Work::Unbind(n.clone()));
@@ -5632,11 +5576,8 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                         stack.push(Work::Bind(v.id.clone()));
                         stack.push(Work::Expr(&v.expr));
                         if let Some(ref g) = v.guard {
-                            stack.push(Work::VarName(g.id.clone()));
+                            stack.push(Work::VarName(g.guard_name().clone()));
                         }
-                    }
-                    if let Some(ref bn) = b.breaker_name {
-                        stack.push(Work::Bind(bn.clone()));
                     }
                 }
                 CoreExpr::If(i) => {
@@ -5649,7 +5590,7 @@ pub fn free_vars_of_core_expr(root: &CoreExpr) -> (Vec<FlanStringAtom>, bool) {
                 CoreExpr::Loop(l) => stack.push(Work::Expr(&l.expr)),
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
                 CoreExpr::GuardCheck(gc) => {
-                    stack.push(Work::VarName(gc.guard.var_ref().id.clone()));
+                    stack.push(Work::VarName(gc.guard.var_ref().guard_name().clone()));
                     stack.push(Work::Expr(&gc.expr));
                 }
                 CoreExpr::StaticRef(sr) => stack.push(Work::Expr(&sr.target)),

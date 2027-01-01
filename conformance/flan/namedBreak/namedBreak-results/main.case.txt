@@ -1,6 +1,6 @@
 #
-# Named `break`: `block <name> { ... }` makes a new breaker, binds it for
-# its block under the name `break <name>`, and evaluates the block.
+# Named `break`: `block <name> { ... }` makes a new breaker, and evaluates the
+# block.
 # `break <name> <expr>` (or `break <name>`, for `void`) ends the block at
 # once, the block producing that value or `void`; otherwise the block
 # produces what it would anyway.
@@ -120,7 +120,7 @@ $ fvi --no-read --write-format=compact 'import { Breaker } from core:base; block
 [true,@Breaker,true]
 --
 
-$ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@via); => @not }; block k { const b = breaker k; b.break(); => ?@not }; block k { #ident("break k").break(5) }'
+$ fvi --no-read --write-format=compact 'block k { const b = breaker k; b.break(@via); => @not }; block k { const b = breaker k; b.break(); => ?@not }; block k { (breaker k).break(5) }'
 @via
 5
 --

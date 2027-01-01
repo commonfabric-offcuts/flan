@@ -85,8 +85,9 @@ getter call `."get length"` calls a method `get get length`.
 
 ## Access forms
 
-Each of these follows an expression, its receiver, and is a method call on
-it:
+Each of these follows an expression, its receiver, and is a method call on it,
+as access and operators are messages in Smalltalk-80 (see the
+[references](./README.md#references)):
 
 | Form | Is the method call |
 |:-----|:-------------------|
@@ -279,23 +280,27 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
 [breaker](../../src/flan-system/skeletons/core/base/Breaker.flan):
 
 * A [named block](./blocks.md#named-blocks-and-break), `block k { ... }`,
-  binds a breaker under the name `break k`, and `break k v` is
-  `#ident("break k").break(v)` (with no argument for `break k`).
-* A [`while`](./blocks.md#while) is two named blocks around a loop:
+  makes a breaker, which `breaker k` refers to, and `break k v` is
+  `(breaker k).break(v)` (with no argument for `break k`).
+* A [`while`](./blocks.md#while) is two blocks around a loop, each with a
+  breaker of its own. With `whole` and `turn` for the names of the two, which
+  they don't have in fact:
 
   ```scala
   while (c) { body }   is
-  block break { loop { block continue {
-    if (c) { body } else { #ident("break break").break() } } } }
+  block whole { loop { block turn {
+    if (c) { body } else { break whole } } } }
   ```
 
-  so `break` is `#ident("break break").break()`, <code>break <i>value</i></code>
-  is <code>#ident("break break").break(<i>value</i>)</code>, and `continue` is
-  `#ident("break continue").break()`, the words `break` and `continue` being
-  reserved so that no `block` of those names can be written directly.
+  so `break` is `break whole`, <code>break <i>value</i></code> is <code>break
+  whole <i>value</i></code>, and `continue` is `break turn`.
 * A [function](./functions.md#functions) (or a class's constructor or static
-  block) whose body uses `return` binds a breaker under `break return` around
-  its body, and `return v` is `#ident("break return").break(v)`.
+  block) whose body uses `return` has its body in a block with a breaker, and
+  `return v` is a call of that one's `break` with _v_.
+
+The breakers of a `while` and a function have no name, so a program refers to
+one only by a whole `break`, `continue`, or `return` (see
+[`VarIdAst`](./ast/VarIdAst.md)).
 
 In each, the reference to the breaker stands for the words which say which one
 it is (`break`, `break k`, `continue`, or `return`), and the call for all of the

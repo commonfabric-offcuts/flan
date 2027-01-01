@@ -17,9 +17,9 @@ use flan_ast::core_ast::{
 };
 use flan_ast::{
     ArrayIndexedValue, ArrayItem, BinaryOp, BlockResult, CLASS_NAME, CallArg, CheckGuard, ClassDef,
-    ClassVarDecl, Expr, FnDef, GuardRef, ImportDecl, KeywordArgValue, MessageName, ParamDecl,
+    ClassVarDecl, Expr, FnDef, GuardRef, Id, ImportDecl, KeywordArgValue, MessageName, ParamDecl,
     ParamKind, PickleTag, Program, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement,
-    THIS_NAME, UnaryOp,
+    THIS_NAME, UnaryOp, VarId,
 };
 use flan_data_model::{FabricArrayBuilder, FabricRecord, FabricSymbol, Value};
 use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
@@ -441,7 +441,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 stack.push(Work::Bind(vd.id.clone()));
                 stack.push(Work::Expr(&vd.expr));
                 if let Some(ref g) = vd.guard {
-                    note_ref(&g.id, &bound_counts, &mut free);
+                    note_ref(g.guard_name(), &bound_counts, &mut free);
                 }
             }
             Work::BlockDef(bf) => match bf {
@@ -459,14 +459,16 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 // Guards resolve in the enclosing scope.
                 for a in &f.args {
                     if let Some(ref g) = a.guard {
-                        note_ref(&g.id, &bound_counts, &mut free);
+                        note_ref(g.guard_name(), &bound_counts, &mut free);
                     }
                 }
                 if let Some(ref rg) = f.result_guard {
                     match rg {
-                        CoreResultGuard::VarRef(v) => note_ref(&v.id, &bound_counts, &mut free),
+                        CoreResultGuard::VarRef(v) => {
+                            note_ref(v.guard_name(), &bound_counts, &mut free)
+                        }
                         CoreResultGuard::OptionalGuard(og) => {
-                            note_ref(&og.guard.id, &bound_counts, &mut free);
+                            note_ref(og.guard.guard_name(), &bound_counts, &mut free);
                         }
                         CoreResultGuard::VoidGuard(_) => {}
                     }
@@ -502,12 +504,12 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 stack.push(Work::Func(&c.instance_constructor, false));
                 for sv in c.static_vars.iter().rev() {
                     if let Some(ref g) = sv.guard {
-                        stack.push(Work::RefName(&g.id));
+                        stack.push(Work::RefName(g.guard_name()));
                     }
                 }
                 for v in c.instance_vars.iter().rev() {
                     if let Some(ref g) = v.guard {
-                        stack.push(Work::RefName(&g.id));
+                        stack.push(Work::RefName(g.guard_name()));
                     }
                 }
                 for sf in &c.static_funcs {
@@ -534,7 +536,11 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
             }
             Work::Expr(e) => match e {
                 CoreExpr::Literal(_) | CoreExpr::Intrinsics | CoreExpr::Super(_) => {}
-                CoreExpr::VarRef(v) => note_ref(&v.id, &bound_counts, &mut free),
+                CoreExpr::VarRef(v) => {
+                    if let Some(name) = v.id.name() {
+                        note_ref(name, &bound_counts, &mut free);
+                    }
+                }
                 CoreExpr::SuperConstruct(sc) => {
                     if let Some(ref kw) = sc.keywords {
                         stack.push(Work::Expr(kw));
@@ -563,7 +569,7 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                 }
                 CoreExpr::IsVoid(iv) => stack.push(Work::Expr(&iv.expr)),
                 CoreExpr::GuardCheck(gc) => {
-                    stack.push(Work::RefName(&gc.guard.var_ref().id));
+                    stack.push(Work::RefName(gc.guard.var_ref().guard_name()));
                     stack.push(Work::Expr(&gc.expr));
                 }
                 CoreExpr::Loop(lp) => stack.push(Work::Expr(&lp.expr)),
@@ -620,9 +626,6 @@ pub fn free_vars_of_expr(expr: &CoreExpr, root_is_top_level_fn: bool) -> HashSet
                     }
                     for vd in b.vars.iter().rev() {
                         stack.push(Work::VarDef(vd));
-                    }
-                    if let Some(ref bn) = b.breaker_name {
-                        stack.push(Work::Bind(bn.clone()));
                     }
                     stack.push(Work::PushScope);
                 }
@@ -853,7 +856,7 @@ enum LowerWork<'a> {
         stmt_count: usize,
         has_result: bool,
         result_opt: bool,
-        breaker: Option<FlanStringAtom>,
+        breaker: Option<VarId>,
         span: Option<Span>,
     },
     FinishFnExpr,
@@ -1052,7 +1055,7 @@ impl Lowerer {
                     let outer_span = b.span.clone();
                     let inner = std::mem::replace(&mut f.expr, Box::new(CoreExpr::Intrinsics));
                     *f.expr = CoreExpr::Block(Box::new(CoreBlock {
-                        breaker_name: None,
+                        breaker_id: None,
                         vars: vec![exit_def],
                         funcs: Vec::new(),
                         statements: vec![CoreBlockStmt::Expr(inner)],
@@ -1772,9 +1775,9 @@ impl Lowerer {
                 self.expr_results
                     .push(CoreExpr::empty_block(opt_span(span)));
             }
-            Expr::Var { name, span } => {
+            Expr::Var { id, span } => {
                 self.expr_results
-                    .push(CoreExpr::var_ref(name.clone(), opt_span(span)));
+                    .push(CoreExpr::var_ref(id.clone(), opt_span(span)));
             }
             Expr::Super { span } => {
                 self.expr_results.push(CoreExpr::Super(Box::new(CoreSuper {
@@ -1926,7 +1929,7 @@ impl Lowerer {
                             CallArg::Spread { expr: a, .. },
                             CallArg::KeywordSpread { expr: k, .. },
                         ] => {
-                            let (Expr::Var { name: an, .. }, Expr::Var { name: kn, .. }) =
+                            let (Expr::Var { id: an, .. }, Expr::Var { id: kn, .. }) =
                                 (a.as_ref(), k.as_ref())
                             else {
                                 unreachable!("synthesized pass always uses Var args");
@@ -2690,7 +2693,7 @@ impl Lowerer {
                 span: span.clone(),
             })))),
             result_opt: false,
-            breaker_name: None,
+            breaker_id: None,
             span,
         }))
     }
@@ -3254,10 +3257,10 @@ fn block_of(
     statements: Vec<LoweredStmt>,
     result: Option<CoreExpr>,
     span: Option<Span>,
-    breaker_name: Option<FlanStringAtom>,
+    breaker_id: Option<VarId>,
     result_opt: bool,
 ) -> CoreBlock {
-    block_of_with_depth(statements, result, span, breaker_name, result_opt).0
+    block_of_with_depth(statements, result, span, breaker_id, result_opt).0
 }
 
 /// Like [`block_of`], also returning the number of synthesized blocks along
@@ -3266,7 +3269,7 @@ fn block_of_with_depth(
     statements: Vec<LoweredStmt>,
     result: Option<CoreExpr>,
     span: Option<Span>,
-    breaker_name: Option<FlanStringAtom>,
+    breaker_id: Option<VarId>,
     result_opt: bool,
 ) -> (CoreBlock, usize) {
     struct Chunk {
@@ -3316,8 +3319,8 @@ fn block_of_with_depth(
         statements: body,
         result: result.map(Box::new),
         result_opt: result_opt && has_result,
-        breaker_name: if chunks.is_empty() {
-            breaker_name.clone()
+        breaker_id: if chunks.is_empty() {
+            breaker_id.clone()
         } else {
             None
         },
@@ -3326,7 +3329,7 @@ fn block_of_with_depth(
 
     while let Some(mut outer) = chunks.pop() {
         let outer_breaker = if chunks.is_empty() {
-            breaker_name.clone()
+            breaker_id.clone()
         } else {
             None
         };
@@ -3337,7 +3340,7 @@ fn block_of_with_depth(
                 statements: outer.body,
                 result: Some(Box::new(CoreExpr::Block(Box::new(inner)))),
                 result_opt,
-                breaker_name: outer_breaker,
+                breaker_id: outer_breaker,
                 span: outer.span,
             };
         } else {
@@ -3352,7 +3355,7 @@ fn block_of_with_depth(
                 statements: outer.body,
                 result: None,
                 result_opt: false,
-                breaker_name: outer_breaker,
+                breaker_id: outer_breaker,
                 span: outer.span,
             };
         }
@@ -3731,7 +3734,7 @@ fn split_pos_and_kw(args: Vec<LoweredCallArg>) -> (Vec<LoweredPosArg>, Vec<Lower
 
 fn lower_guard_ref(g: &GuardRef) -> CoreVarRef {
     CoreVarRef {
-        id: g.name.clone(),
+        id: Id::Name(g.name.clone()),
         span: opt_span(&g.span),
     }
 }

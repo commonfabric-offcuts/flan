@@ -10,6 +10,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Function').Function} FlanFunction */
 /** @typedef {import('#x/GuardCheck').GuardCheck} GuardCheck */
 /** @typedef {import('#x/If').If} If */
+/** @typedef {import('#x/VarId').Id} Id */
 /** @typedef {import('#x/Import').Import} Import */
 /** @typedef {import('#x/Intrinsics').Intrinsics} Intrinsics */
 /** @typedef {import('#x/IsVoid').IsVoid} IsVoid */
@@ -55,8 +56,8 @@ import { VarRef } from '#x/VarRef';
  */
 export class FreeVariables {
   /**
-   * @type {Map<string|symbol, VarRef>} The first occurrence of each variable
-   * gathered so far, by name, in order; and of `super`, by
+   * @type {Map<Id|symbol, VarRef>} The first occurrence of each variable
+   * gathered so far, by id, in order; and of `super`, by
    * {@link FreeVariables.#SUPER}, since it is not a variable.
    */
   #variables = new Map();
@@ -88,17 +89,17 @@ export class FreeVariables {
   #add(node) {
     switch (node.kind) {
       case 'block': {
-        if (node.breakerName === null) {
+        if (node.breakerId === null) {
           this.#addBlock(node);
         } else {
-          // The breaker's name is bound in the block only.
+          // The breaker is bound in the block only.
           const inner = new FreeVariables(this.#except);
 
           inner.#addBlock(node);
 
-          for (const [name, variable] of inner.#variables) {
-            if ((name !== node.breakerName) && !this.#variables.has(name)) {
-              this.#variables.set(name, variable);
+          for (const [id, variable] of inner.#variables) {
+            if ((id !== node.breakerId) && !this.#variables.has(id)) {
+              this.#variables.set(id, variable);
             }
           }
         }
@@ -144,6 +145,7 @@ export class FreeVariables {
         this.#add(node.superclass);
 
         const inner = new FreeVariables(this.#except);
+        /** @type {Set<Id|symbol>} */
         const bound = new Set([Class.THIS_NAME, Class.CLASS_NAME,
           FreeVariables.#SUPER,
           ...((node.id === null) ? [] : [node.id]),
@@ -195,7 +197,7 @@ export class FreeVariables {
         // the function's own name, if it binds one, are bound in its
         // expression only.
         const inner = new FreeVariables(this.#except);
-        /** @type {Set<string|symbol>} */
+        /** @type {Set<Id|symbol>} */
         const bound = new Set(node.args.flatMap((a) =>
           (a.id === null) ? [] : [a.id]));
 
@@ -282,7 +284,7 @@ export class FreeVariables {
         // The names the imports bind are bound in the body, and so is the
         // universal prelude's `intrinsics`, which is not an import.
         const inner = new FreeVariables(this.#except);
-        /** @type {Set<string|symbol>} */
+        /** @type {Set<Id|symbol>} */
         const bound = new Set(
           [...node.importedNames, UniversalPrelude.INTRINSICS_NAME]);
 
@@ -438,7 +440,9 @@ export class FreeVariables {
   /**
    * Gets the names of the variables a parsed program or expression (or any
    * node of one) refers to, as the class header describes them, each once,
-   * in order of first appearance.
+   * in order of first appearance. A breaker which no block around a reference
+   * to it has is not among them, as it has no name (see {@link
+   * #occurrencesOf}).
    *
    * @param {FlanNode} node The node.
    * @returns {ReadonlyArray<string>} The names; frozen.
@@ -449,15 +453,16 @@ export class FreeVariables {
 
   /**
    * Gets the first occurrence of each variable a parsed program or expression
-   * (or any node of one) refers to, as {@link #of} gets their names: the
+   * (or any node of one) refers to, as {@link #of} gets their names, and of
+   * each breaker which no block around the reference to it has: the
    * variable node, as the parser made it, with the span of where it is
    * written if it has one.
    *
    * @param {FlanNode} node The node.
    * @param {?ReadonlySet<FlanNode>} [except] References to pass over, as if
    *   they were not there, or `null` (the default) for none.
-   * @returns {ReadonlyArray<VarRef>} The variable nodes, one per name, in
-   *   the order {@link #of} gives the names; frozen.
+   * @returns {ReadonlyArray<VarRef>} The variable nodes, one per id, in order
+   *   of first appearance; frozen.
    */
   static occurrencesOf(node, except = null) {
     const variables = FreeVariables.#gather(node, except);
@@ -484,7 +489,8 @@ export class FreeVariables {
     const usesSuper = variables.delete(FreeVariables.#SUPER);
     const names     = (variables.size === 0)
       ? FreeVariables.#NO_VARIABLES
-      : Object.freeze(/** @type {Array<string>} */ ([...variables.keys()]));
+      : Object.freeze(/** @type {Array<string>} */ (
+        [...variables.keys()].filter((id) => typeof id === 'string')));
 
     return { names, usesSuper };
   }
@@ -495,7 +501,7 @@ export class FreeVariables {
    *
    * @param {FlanNode} node The node.
    * @param {?ReadonlySet<FlanNode>} [except] As in {@link #occurrencesOf}.
-   * @returns {Map<string|symbol, VarRef>} The variable nodes, by name, in
+   * @returns {Map<Id|symbol, VarRef>} The variable nodes, by id, in
    *   order, and that of `super`, by {@link FreeVariables.#SUPER}.
    */
   static #gather(node, except = null) {

@@ -3,13 +3,13 @@ import { FlanArgError } from '@this/error';
 import { IdentifierUtil } from '@this/text-syntax';
 
 import { AstWalk } from '#p/AstWalk';
-import { Block } from '#x/Block';
 import { Class } from '#x/Class';
 import { ClassRefs } from '#x/ClassRefs';
 import { Completion } from '#x/Completion';
-import { Function as FunctionNode } from '#x/Function';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
+/** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
@@ -173,11 +173,6 @@ export class ClassChecks {
     'Cannot use instance variable `%` in the class\'s static code.';
 
   /**
-   * @type {string} The name of the breaker which a `return` calls.
-   */
-  static #RETURN_BREAKER = Block.breakerNameOf(FunctionNode.RETURN_KEYWORD);
-
-  /**
    * @type {string} What the assignment state of a constructor notes, as a
    * name among the variables', once it has called `super(<args>)`: no
    * variable's name, as no identifier has a NUL in it.
@@ -188,7 +183,7 @@ export class ClassChecks {
   static #OPERATOR_PREFIX = 'op ';
 
   /**
-   * @type {NamesInScope} The operators' methods which are a class's
+   * @type {ReadonlySet<string>} The operators' methods which are a class's
    * own (the class object's), which an object's methods may not be.
    */
   static #CLASS_SIDE_OPERATORS = new Set([
@@ -631,7 +626,7 @@ export class ClassChecks {
           continue;
         }
 
-        const guardName = v.guard.id;
+        const guardName = /** @type {string} */ (v.guard.id);
         const guardAt   = AstWalk.step(path, field, i, 'guard');
         const where     = v.guard.span ?? v.span;
 
@@ -1278,12 +1273,14 @@ export class ClassChecks {
     for (const list of [node.staticMethods, node.staticFuncs]) {
       for (const fn of list) {
         for (const a of fn.args) {
-          if ((a.guard !== null) && ivars.has(a.guard.id)) {
+          if ((a.guard !== null)
+              && ivars.has(/** @type {string} */ (a.guard.id))) {
             return true;
           }
         }
 
-        if ((fn.resultGuardRef !== null) && ivars.has(fn.resultGuardRef.id)) {
+        if ((fn.resultGuardRef !== null)
+            && ivars.has(/** @type {string} */ (fn.resultGuardRef.id))) {
           return true;
         }
       }
@@ -1371,7 +1368,7 @@ export class ClassChecks {
       case 'block': {
         const isReturnBlock = (node === context.returnBlock);
 
-        if ((node.breakerName !== null) && !isReturnBlock) {
+        if ((node.breakerId !== null) && !isReturnBlock) {
           // A named block (or the like), which a `break` may leave early:
           // assigning in it is assigning out of order.
           return ClassChecks.#leaf(node, path, state, context, here);
@@ -1579,14 +1576,9 @@ export class ClassChecks {
    */
   static #returnBlock(node, path, state, context, here) {
     /** @type {Array<AssignState>} */
-    const exits  = [];
-    // The block binds the name anew, whatever has it around.
-    const shadow = new Set(context.shadow);
-
-    shadow.delete(ClassChecks.#RETURN_BREAKER);
-
+    const exits = [];
     const found = ClassChecks.#analyze(node, path, state,
-      { ...context, shadow, exits }, here);
+      { ...context, exits }, here);
 
     if ((found === null) && (exits.length !== 0)) {
       ClassChecks.#merge(state, state.done ? exits : [state, ...exits]);
@@ -1641,9 +1633,9 @@ export class ClassChecks {
 
     for (;;) {
       if ((at.kind === 'block') && (returnBlock === null)
-          && (at.breakerName === ClassChecks.#RETURN_BREAKER)) {
+          && (at.breakerId === VarId.RETURN)) {
         returnBlock = at;
-      } else if ((at.kind !== 'block') || (at.breakerName !== null)) {
+      } else if ((at.kind !== 'block') || (at.breakerId !== null)) {
         const found = {
           message: `Cannot use a \`=>\` statement in a ${isStatic
             ? 'static block'
@@ -1936,8 +1928,6 @@ export class ClassChecks {
    */
   static #uses(node, path, state, context, span, noAssigning) {
     const { ivars, helpers, isStatic, targetOf, hasSuper, exits } = context;
-    const returns     = ClassChecks.#RETURN_BREAKER;
-    const mayReturn   = (exits !== null) && !context.shadow.has(returns);
     const side        = isStatic ? 'static' : 'instance';
     const unassigned  = (/** @type {string} */ name, /** @type {*} */ n,
         /** @type {?FlanSpan} */ where,
@@ -1952,23 +1942,20 @@ export class ClassChecks {
       (n, at, s, where, isNested) => {
         const shadow = /** @type {NamesInScope} */ (s);
 
-        if (mayReturn && !shadow.has(returns)) {
-          const isCall = (n.kind === 'call') && (n.target.kind === 'varRef')
-            && (n.target.id === returns);
-
-          if (isCall && (n.name === Block.BREAK_METHOD)
-              && (n.args?.length === 0) && (n.keywords === null)) {
-            return AstWalk.SKIP;
-          } else if (isCall
-              || ((n.kind === 'varRef') && (n.id === returns))) {
-            return {
+        // A reference to the breaker is always the target of such a call (see
+        // `EscapeTargets`).
+        if ((exits !== null) && (n.kind === 'call')
+            && (n.target.kind === 'varRef') && (n.target.id === VarId.RETURN)
+            && !shadow.has(VarId.RETURN)) {
+          return ((n.args?.length === 0) && (n.keywords === null))
+            ? AstWalk.SKIP
+            : {
               message: `Cannot return a value from a ${isStatic
                 ? 'static block'
                 : 'constructor'}.`,
               span: n.span ?? where,
               path: at
             };
-          }
         }
 
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.id)
@@ -2049,7 +2036,7 @@ export class ClassChecks {
     const { completion, exits } = context;
 
     if ((exits !== null)
-        && completion.canEscapeTo(node, ClassChecks.#RETURN_BREAKER)) {
+        && completion.canEscapeTo(node, VarId.RETURN)) {
       exits.push(ClassChecks.#copy(state));
     }
   }

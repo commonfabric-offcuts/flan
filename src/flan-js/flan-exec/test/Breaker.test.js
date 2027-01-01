@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Block, Call, FlanAst, FreeVariables, Literal, VarRef
+  Block, Call, FlanAst, FreeVariables, Literal, VarId, VarRef
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -74,34 +74,32 @@ const messageOf = (fn, errorClass) => {
 
 describe('a block with a breaker', () => {
   describe('constructor', () => {
-    test('makes a block whose breaker has a name', () => {
-      const node = Block.of([], null, null, 'break k');
+    test('makes a block whose breaker has an id', () => {
+      const node = Block.of([], null, null, VarId.ofBreaker('k'));
 
       expect(node.kind).toBe('block');
-      expect(node.breakerName).toBe('break k');
+      expect(node.breakerId).toBe(VarId.ofBreaker('k'));
       expect(node.statements).toEqual([]);
       expect(node.result).toBeNull();
       expect(node.span).toBeNull();
       expect(node.tag).toBe(Block.TAG);
-      expect(String(/** @type {*} */ (node.payload).getElseNull('breakerName')))
-        .toBe(String(new FabricSymbol('break k')));
+      expect(/** @type {*} */ (node.payload).getElseNull('breakerId'))
+        .toBe(VarId.ofBreaker('k'));
     });
 
     test('a block with no breaker has none, and no such field', () => {
       const node = Block.of([]);
 
-      expect(node.breakerName).toBeNull();
-      expect(/** @type {*} */ (node.payload).getElseNull('breakerName'))
+      expect(node.breakerId).toBeNull();
+      expect(/** @type {*} */ (node.payload).getElseNull('breakerId'))
         .toBeNull();
     });
 
-    test('throws for a non-string breaker name', () => {
-      expect(() => Block.of([], null, null, /** @type {*} */ (1)))
-        .toThrow(FlanArgError);
-    });
-
-    test('gives the name the syntax binds', () => {
-      expect(Block.breakerNameOf('k')).toBe('break k');
+    test('throws for a breaker id which is not a `VarId`', () => {
+      for (const id of [1, 'k']) {
+        expect(() => Block.of([], null, null, /** @type {*} */ (id)))
+          .toThrow(FlanArgError);
+      }
     });
   });
 
@@ -111,7 +109,7 @@ describe('a block with a breaker', () => {
         FlanAst.withoutSpans(FlanParser.parseExpression('block k { => 1 }')));
 
       expect(node).toBeInstanceOf(Block);
-      expect(node.breakerName).toBe('break k');
+      expect(node.breakerId).toBe(VarId.ofBreaker('k'));
       expect(node.result).toBeInstanceOf(Literal);
     });
 
@@ -124,7 +122,7 @@ describe('a block with a breaker', () => {
       expect(node.name).toBe('break');
       expect(node.args).toEqual([]);
       expect(node.target).toBeInstanceOf(VarRef);
-      expect(/** @type {VarRef} */ (node.target).id).toBe('break k');
+      expect(/** @type {VarRef} */ (node.target).id).toBe(VarId.ofBreaker('k'));
     });
 
     test('`break <name> <expr>` passes the expression', () => {
@@ -135,7 +133,7 @@ describe('a block with a breaker', () => {
       expect(node.name).toBe('break');
       expect(/** @type {*} */ (node.args).length).toBe(1);
       expect(/** @type {*} */ (node.args)[0]).toBeInstanceOf(Literal);
-      expect(/** @type {VarRef} */ (node.target).id).toBe('break k');
+      expect(/** @type {VarRef} */ (node.target).id).toBe(VarId.ofBreaker('k'));
     });
 
     test('a named `break` needs no loop, and works in one', () => {
@@ -155,12 +153,12 @@ describe('a block with a breaker', () => {
         const named = loopBreakOf('while (true) { block k { break k } }')
           .statements[0];
 
-        expect(named.target.id).toBe('break k');
+        expect(named.target.id).toBe(VarId.ofBreaker('k'));
         expect(named.args).toEqual([]);
 
         const loop = loopBreakOf('while (true) { break k }');
 
-        expect(loop.target.id).toBe('break break');
+        expect(loop.target.id).toBe(VarId.BREAK);
         expect(loop.args[0]).toBeInstanceOf(VarRef);
         expect(loop.args[0].id).toBe('k');
       });
@@ -241,7 +239,7 @@ describe('a block with a breaker', () => {
         'breaker k'));
 
       expect(node).toBeInstanceOf(VarRef);
-      expect(node.id).toBe('break k');
+      expect(node.id).toBe(VarId.ofBreaker('k'));
     });
 
     test('a value follows `break <name>` directly, or none', () => {
@@ -293,11 +291,11 @@ describe('a block with a breaker', () => {
   });
 
   describe('free variables', () => {
-    test('the name is bound in the expression only', () => {
+    test('a breaker is not one, whatever its block\'s name', () => {
       expect(FreeVariables.of(FlanParser.parseExpression(
         'block k { break k x }'))).toEqual(['x']);
       expect(FreeVariables.of(FlanParser.parseExpression(
-        '[block k {}, breaker k]'))).toEqual(['break k']);
+        '[block k {}, breaker k, k]'))).toEqual(['k']);
     });
   });
 
@@ -362,10 +360,11 @@ describe('a block with a breaker', () => {
 
     test.each([
       ['break k ?1', 1n],
-      ['#ident("break k").break(...[1])', 1n],
+      ['(breaker k).break(...[1])', 1n],
+      ['(breaker k)(*#.break(1))', 1n],
       ['(fn () { break k ?1 })()', 2n],
       ['break k ?(breaker k)', 2n],
-      ['#ident("break k")(*[#.break()][0])', 2n]
+      ['(breaker k)(*[#.break()][0])', 2n]
     ])('`%s` takes a number for the breaker only if it refers to it other than to break it', (text, expected) => {
       expect(run(`{ const before = intrinsics.iota().sequence; unused const x = (block k { unused const u = (${text}) }) ?? 0; => intrinsics.iota().sequence - before }`))
         .toBe(expected);

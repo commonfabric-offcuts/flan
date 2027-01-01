@@ -335,7 +335,8 @@ export class VatLoader {
    */
   static checkBound(program, grant) {
     const unbound = FreeVariables.occurrencesOf(program)
-      .find(({ id }) => (grant.getElseNull(id) === null));
+      .find(({ id }) => (typeof id !== 'string')
+        || (grant.getElseNull(id) === null));
 
     if (unbound !== undefined) {
       // Located in the given program's text by a fact, which the calling vat

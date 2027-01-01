@@ -49,7 +49,7 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 [#core.problem.KeywordUnknown@1{callee:@function,keys:[@k],name:@one},"Function `one` does not take the keyword argument `k`."]
 [#core.problem.KeywordMissing@1{callee:@function,key:@k,name:@kw},"Function `kw` requires the keyword argument `k`."]
 [#core.problem.ArgsHaveHole@1{index:1},"Arguments must not have holes; index 1 is a hole."]
-[#core.problem.BreakerFinished@1{breakerName:@"break k"},"Cannot `break`: its block has finished."]
+[#core.problem.BreakerFinished@1{name:@k,role:@breaker},"Cannot `break`: its block has finished."]
 --
 
 #

@@ -2,10 +2,10 @@
 //! `continue`, `while`, `try`/`catch`/`finally`, and `throw`) for [`Parser`].
 
 use flan_ast::{
-    CallArg, CatchBinding, Expr, KeywordArgValue, RecordKey, Statement, ThrowExpr, ThrowKeyword,
-    TryExpr,
+    CallArg, CatchBinding, Expr, Id, KeywordArgValue, RecordKey, Statement, ThrowExpr,
+    ThrowKeyword, TryExpr, VarId,
 };
-use flan_util::{FlanStringAtom, FlanStringAtomBuf, Span};
+use flan_util::{FlanStringAtom, Span};
 
 use crate::lexer::{FlanToken, FlanTokenKind};
 
@@ -14,14 +14,6 @@ use super::{
     DeclKind, ParseError, ParseFrame, Parser, PrimaryResult, Ret, Step, Task, TryState, WhileState,
     reference_text_of, variable_text_of,
 };
-
-/// Prefixes a plain block/escape name with `"break "`.
-pub(super) fn breaker_name_of(plain: &FlanStringAtom) -> FlanStringAtom {
-    let mut buf = FlanStringAtomBuf::new();
-    buf.push_str("break ");
-    buf.push_string(plain);
-    buf.into_atom()
-}
 
 impl<'a> Parser<'a> {
     pub(super) fn is_variable_in_scope(&self, name: &FlanStringAtom) -> bool {
@@ -97,7 +89,7 @@ impl<'a> Parser<'a> {
             .restore_line_mode(saved_line_mode, open_brace_pos);
         let span = self.span_from(kw_pos);
         let expr = Expr::Block {
-            breaker: Some(breaker_name_of(&plain_name)),
+            breaker: Some(VarId::Breaker(plain_name)),
             statements: body.statements,
             result: body.result,
             span,
@@ -113,11 +105,9 @@ impl<'a> Parser<'a> {
     pub(super) fn parse_breaker(&mut self, kw_pos: usize) -> Result<Step, ParseError> {
         let name_tok = self.lexer.next_token()?;
         let plain_name = self.name_from(&name_tok, false)?;
-        let name = breaker_name_of(&plain_name);
         let span = self.span_from(kw_pos);
-        self.record_var_ref(&name, kw_pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
-            name,
+            id: Id::Var(VarId::Breaker(plain_name)),
             span,
         }))))
     }
@@ -137,13 +127,12 @@ impl<'a> Parser<'a> {
         if !is_continue && self.block_name_ahead(in_list)? {
             let name_tok = self.lexer.next_token()?;
             let plain_name = self.name_from(&name_tok, false)?;
-            let target_name = breaker_name_of(&plain_name);
             let target_span = self.span_from(kw_pos);
             let form_text = format!("break {}", reference_text_of(&plain_name));
             return self.start_escape_value(
                 kw_pos,
                 "break",
-                target_name,
+                VarId::Breaker(plain_name),
                 target_span,
                 &form_text,
                 in_list,
@@ -163,11 +152,9 @@ impl<'a> Parser<'a> {
                 return Err(self.syn_msg(next.pos, "Cannot give a value to `continue`."));
             }
             let span = self.span_from(kw_pos);
-            let target_name = FlanStringAtom::from("break continue");
-            self.record_var_ref(&target_name, kw_pos);
             let call = Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: target_name,
+                    id: Id::Var(VarId::Continue),
                     span: span.clone(),
                 }),
                 name: FlanStringAtom::from("break"),
@@ -187,7 +174,7 @@ impl<'a> Parser<'a> {
         self.start_escape_value(
             kw_pos,
             "break",
-            FlanStringAtom::from("break break"),
+            VarId::Break,
             target_span,
             "break",
             in_list,
@@ -297,7 +284,7 @@ impl<'a> Parser<'a> {
                 let span = self.span_from(kw_pos);
                 let exit_esc = Expr::MethodCall {
                     target: Box::new(Expr::Var {
-                        name: FlanStringAtom::from("break break"),
+                        id: Id::Var(VarId::Break),
                         span: Span::default(),
                     }),
                     name: FlanStringAtom::from("break"),
@@ -313,7 +300,7 @@ impl<'a> Parser<'a> {
                     span: span.clone(),
                 };
                 let cont_block = Expr::Block {
-                    breaker: Some(FlanStringAtom::from("break continue")),
+                    breaker: Some(VarId::Continue),
                     statements: vec![Statement::Expr(Box::new(test_if))],
                     result: None,
                     span: span.clone(),
@@ -323,7 +310,7 @@ impl<'a> Parser<'a> {
                     span: span.clone(),
                 };
                 let outer_block = Expr::Block {
-                    breaker: Some(FlanStringAtom::from("break break")),
+                    breaker: Some(VarId::Break),
                     statements: vec![Statement::Expr(Box::new(loop_expr))],
                     result: None,
                     span,

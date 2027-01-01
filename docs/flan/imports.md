@@ -679,11 +679,12 @@ import { Any, Value, Object, Array, Blob, Boolean, Char, Float, Hash, Int,
   Function } from core:base
 ```
 
-much as a Java program has the classes of `java.lang` without importing
-them. The other classes (`OutputStream`, `Class`, `Iota`, and the rest) a
-program imports from `core:base`, or names through a namespace
-(`base.OutputStream` in a one-liner). `intrinsics` is bound beside the
-classes, with no import: no `core:` source holds a vat's own intrinsics
+much as a Java program has the classes of
+[`java.lang`](https://docs.oracle.com/javase/specs/jls/se21/html/jls-7.html#jls-7.3)
+without importing them. The other classes (`OutputStream`, `Class`, `Iota`, and
+the rest) a program imports from `core:base`, or names through a namespace
+(`base.OutputStream` in a one-liner). `intrinsics` is bound beside the classes,
+with no import: no `core:` source holds a vat's own intrinsics
 (`core:intrinsics` holds the standard set, the same in every vat).
 
 ```console

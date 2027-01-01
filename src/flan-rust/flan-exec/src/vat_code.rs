@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use flan_ast::core_ast::{AstError, CoreProgram};
-use flan_ast::{NotInProject, PROJECT_FILE_MODULE_NAME, is_project_file, variable_text_of};
+use flan_ast::{NotInProject, PROJECT_FILE_MODULE_NAME, is_project_file};
 use flan_data_model::{FabricRecord, FabricSymbol, Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ParseError, ScopeBindings, VatProgram,
@@ -379,10 +379,10 @@ impl VatCode {
         check_vat_program(&program).map_err(|error| arg_not_program(method, 1, error))?;
 
         let empty = ScopeBindings::new();
-        if let Err(BindingError::UnboundVariable { name, span }) =
+        if let Err(BindingError::UnboundVariable { id, span }) =
             check_core_bindings(&program, &empty, &self.granted, &empty)
         {
-            let reference = FlanStringAtom::from(variable_text_of(&name));
+            let reference = FlanStringAtom::from(id.variable_text());
             let span = attach_path(span.as_ref(), path.as_ref());
             let problem = Problem::UnboundVariable { reference, span };
             return Err(EvalError::Runtime(problem_err(problem)));

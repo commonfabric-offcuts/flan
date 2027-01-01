@@ -40,11 +40,11 @@ settled that way, the `lactoserv` form stands.
   evolving the agreement on a
   [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) payload
   over time.
-* **Timeouts, sleeps, retries, and polling.** `labs` forbids them, for reasons
-  specific to its own setting. They are used here where the task calls for
-  them: the deadline and the pauses with which `TerminalQuery` waits for the
-  terminal's reply, and the pauses before `SyncIoUtil` retries a read or write
-  for which a non-blocking descriptor reported `EAGAIN`.
+* **Timeouts, sleeps, retries, and polling.** `labs` has its code avoid all of
+  them, other than certain waits in its tests. They are used here where the task
+  calls for them: the deadline and the pauses with which `TerminalQuery` waits
+  for the terminal's reply, and the pauses before `SyncIoUtil` retries a read or
+  write for which a non-blocking descriptor reported `EAGAIN`.
 * **Import maps and source layout.** A package here keeps the classes it
   exports in `export/` and its private classes in `private/`, one class per
   file, and a file imports a sibling through the package's import maps, as
@@ -253,6 +253,22 @@ finds nothing.
 * Whitespace is called "whitespace" in names, never "space"
   (`WhitespaceTokenizer`, `#whitespaceTokenizer`), since in `labs`, whose data
   model this project shares, a "space" is a concept of its own.
+
+## Roles, not names
+
+What a variable is for is never found by its name. What the language makes has a
+node or a field which says what it is, and a name which a desugaring makes up is
+fresh, and is never looked for.
+
+Any string may be a name which a program declares, so a name says only which
+variable is meant. Code which told a loop's breaker by the name it has, say,
+would take a program's own variable of that name for one, and would be wrong of
+that program in each place which did so. Nor does it help that no identifier is
+such a name, as a program can write any name as `#ident(...)`, and an AST may
+have been made by hand. The breakers of blocks have a
+[`VarId`](../../flan/ast/VarIdAst.md) as their `id`, whose `role` says what each
+is for. For names which are made up, see ["Names a desugaring
+makes"](../implementation-notes.md#names-a-desugaring-makes).
 
 ## Syntax and options
 

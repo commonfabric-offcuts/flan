@@ -340,9 +340,9 @@ describe('flat closures', () => {
     for (const text of samples) {
       const ast            = FlanParser.parseExpression(text, 'test');
       const free           = FreeVariables.of(ast);
-      const { externalNames } = translator.translateExpression(ast);
+      const { externalIds } = translator.translateExpression(ast);
 
-      expect([...externalNames].sort()).toStrictEqual([...free].sort());
+      expect([...externalIds].sort()).toStrictEqual([...free].sort());
     }
   });
 });

@@ -5,6 +5,7 @@ import { FabricBreaker } from '@this/std-core';
 import { BreakSignal } from '#p/BreakSignal';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan-ast').VarId} VarId */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
@@ -29,8 +30,8 @@ import { BreakSignal } from '#p/BreakSignal';
  * no program can reach, so it takes no `iota` sequence number either.
  */
 export class BreakerExec {
-  /** @type {string} The name the breaker carries for errors. */
-  #name;
+  /** @type {VarId} The id the breaker is bound to, for errors. */
+  #id;
 
   /**
    * @type {number} The local slot index in `frame.locals` where the breaker is
@@ -56,7 +57,7 @@ export class BreakerExec {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The name the breaker is bound to.
+   * @param {VarId} id The id the breaker is bound to.
    * @param {ExpressionExec} expr The expression, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
@@ -67,8 +68,8 @@ export class BreakerExec {
    * @param {boolean} [isInternal] Whether no program can reach the breaker,
    *   which then takes no number of the vat's (`false` by default).
    */
-  constructor(name, expr, span, slot = -1, target = null, isInternal = false) {
-    this.#name       = name;
+  constructor(id, expr, span, slot = -1, target = null, isInternal = false) {
+    this.#id         = id;
     this.#slot       = slot;
     this.#expr       = expr;
     this.#span       = span;
@@ -120,7 +121,7 @@ export class BreakerExec {
 
     const breaker = new FabricBreaker(
       (this.#isInternal ? SystemIotas.INTERNAL : iotaFactory).makeIota(),
-      this.#name);
+      this.#id.name);
 
     frame.locals[this.#slot] = breaker;
 

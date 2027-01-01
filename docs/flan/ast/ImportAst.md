@@ -31,14 +31,13 @@ A namespace import has one binding for each name of the source which the program
 refers to as <code><i>namespace</i>.<i>name</i></code>, however many references
 there are to it. The binding's `key` is that name, and its `id` is
 <code><i>namespace</i>.<i>name</i></code>, or if that is taken, the first of
-<code><i>namespace</i>.<i>name</i> 2</code>,
-<code><i>namespace</i>.<i>name</i> 3</code>, and so on, which is not. These
-names are taken: that of another such binding, whose first reference is before
-this one's; one which the text has in an `#ident(...)`, wherever that is;
-<code>break <i>name</i></code> and <code>arg <i>name</i></code> for each such
-one, since a [desugaring](../desugaring.md) may make those of it; and one which
-is declared around the program, as by a prelude. Each of the references parses to
-a [`VarRef`](./VarRefAst.md) of the binding's `id`. Nothing binds the
+<code><i>namespace</i>.<i>name</i> 2</code>, <code><i>namespace</i>.<i>name</i>
+3</code>, and so on, which is not. These names are taken: that of another such
+binding, whose first reference is before this one's; one which the text has in
+an `#ident(...)`, wherever that is; <code>arg <i>name</i></code> for each such
+one, since a [desugaring](../desugaring.md) may make that of it; and one which
+is declared around the program, as by a prelude. Each of the references parses
+to a [`VarRef`](./VarRefAst.md) of the binding's `id`. Nothing binds the
 namespace's name itself, which is not a value: a `Program` whose body refers to
 it is an error (see [ASTs from data](./from-data.md)). An import of a name the
 source does not have is an error when the program is prepared, located, for a

@@ -8,7 +8,7 @@ use std::ops::ControlFlow;
 
 use flan_ast::{
     ArrayIndexedValue, ArrayItem, AssignStmt, BlockResult, CLASS_NAME, CallArg, ClassDef,
-    ClassVarDecl, Expr, FnDef, GuardRef, KeywordArgValue, MessageName, ParamDecl, ParamKind,
+    ClassVarDecl, Expr, FnDef, GuardRef, Id, KeywordArgValue, MessageName, ParamDecl, ParamKind,
     PickleTag, RecordEntry, RecordKey, RecordValue, ResultGuard, Statement, THIS_NAME,
 };
 use flan_fval1::internal::word_form_ahead;
@@ -181,7 +181,7 @@ impl<'a> Parser<'a> {
         let obj_name = FlanStringAtom::from("Object");
         self.record_var_ref(&obj_name, first_pos);
         let superclass = Box::new(Expr::Var {
-            name: obj_name,
+            id: Id::Name(obj_name),
             span: Span::default(),
         });
 
@@ -1412,14 +1412,14 @@ impl<'a> Parser<'a> {
                 args: vec![
                     CallArg::Spread {
                         expr: Box::new(Expr::Var {
-                            name: args_name.clone(),
+                            id: Id::Name(args_name.clone()),
                             span: Span::default(),
                         }),
                         span: Span::default(),
                     },
                     CallArg::KeywordSpread {
                         expr: Box::new(Expr::Var {
-                            name: kw_name.clone(),
+                            id: Id::Name(kw_name.clone()),
                             span: Span::default(),
                         }),
                         span: Span::default(),
@@ -1578,7 +1578,7 @@ impl<'a> Parser<'a> {
                 optional_span: opt.then(Span::default),
                 op: None,
                 value: Expr::Var {
-                    name: renamed.clone(),
+                    id: Id::Name(renamed.clone()),
                     span: Span::default(),
                 },
                 span: Span::default(),
@@ -1832,13 +1832,14 @@ pub(super) fn walk_free<'a>(
                 Statement::Expr(e) => stack.push(Work::Expr(e)),
             },
             Work::Expr(expr) => match expr {
-                Expr::Var { name, span } => stack.push(Work::Name(name, span, false)),
+                Expr::Var {
+                    id: Id::Name(name),
+                    span,
+                } => stack.push(Work::Name(name, span, false)),
+                Expr::Var { .. } => {}
                 Expr::Literal { .. } | Expr::Void { .. } => {}
                 Expr::Block {
-                    breaker,
-                    statements,
-                    result,
-                    ..
+                    statements, result, ..
                 } => {
                     stack.push(Work::PopScope);
                     if let Some(res) = result {
@@ -1879,9 +1880,6 @@ pub(super) fn walk_free<'a>(
                         } else {
                             stack.push(Work::Stmt(&statements[i]));
                         }
-                    }
-                    if let Some(b) = breaker {
-                        stack.push(Work::Shadow(b.clone()));
                     }
                     stack.push(Work::PushScope);
                 }
@@ -2044,7 +2042,7 @@ pub(super) fn class_side_target(expr: &Expr) -> Option<&FlanStringAtom> {
         return None;
     };
     match target.as_ref() {
-        Expr::Var { name, .. } => Some(name),
+        Expr::Var { id, .. } => id.name(),
         _ => None,
     }
 }
@@ -2591,16 +2589,10 @@ pub(super) fn rewrite_all_state_refs(
                         }
                     }
                     Expr::Block {
-                        breaker,
-                        statements,
-                        result,
-                        ..
+                        statements, result, ..
                     } => {
                         let mark = bindings.mark();
                         stack.push(MutWork::Restore(mark));
-                        if let Some(b) = breaker {
-                            bindings.push(b.clone(), None);
-                        }
                         if let Some(res) = result {
                             stack.push(MutWork::Expr(res.expr.as_mut()));
                         }

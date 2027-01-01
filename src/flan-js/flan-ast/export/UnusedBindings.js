@@ -208,10 +208,6 @@ export class UnusedBindings {
       case 'block': {
         this.#scopes.push(new Map());
 
-        if (node.breakerName !== null) {
-          this.#declare(node.breakerName, null, false, path, span);
-        }
-
         for (const [i, v] of node.vars.entries()) {
           if (v.guard !== null) {
             walk(v.guard, 'vars', i, 'guard');
@@ -274,7 +270,10 @@ export class UnusedBindings {
       }
 
       case 'varRef': {
-        this.#noteUse(this.#lookup(node.id));
+        // A reference to a breaker is not to a binding which counts.
+        if (typeof node.id === 'string') {
+          this.#noteUse(this.#lookup(node.id));
+        }
         break;
       }
 

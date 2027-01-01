@@ -1042,7 +1042,9 @@ project, for its program not to be able to tell:
   others is a directory that isn't a module.
 
 For the path of a module, it would give its own, `!/`, and the path of the
-module within it, as Java does for a `.jar`.
+module within it, as a URL of Java's for [what is in a
+`.jar`](https://docs.oracle.com/en/java/javase/27/docs/api/java.base/java/net/JarURLConnection.html)
+does.
 
 A module is **reached** by an import, by being on the way to one which is
 imported by its public name, or by an `export module` in one which is reached.
@@ -1837,15 +1839,16 @@ A value printed with incremental writes off (`incrementalWrites: false`, or
 terminal) is made whole, with its trailing newline, and then written in a
 single write. An implementation must not split that write into several, not
 even to save memory: holding the whole text, and joining its pieces into one
-string, is the accepted price of the write being one unit. Whether the
-operating system then delivers it in one piece (POSIX promises that only for
-a pipe write of up to `PIPE_BUF` bytes) is outside the contract; the
-implementation's part is to make one write. (The one exception is forced
-by the engine: in JS, a text exactly as long as a string can be has no room
-for the newline, which then follows in a second write.) A value that cannot
-be written in the format writes nothing. With incremental writes on, the text is
-written in pieces as it is made, and a failure partway leaves what was
-written before it.
+string, is the accepted price of the write being one unit. What the operating
+system makes of it is outside the contract: POSIX keeps a [write to a
+pipe](https://pubs.opengroup.org/onlinepubs/9799919799/functions/write.html) of
+up to `PIPE_BUF` bytes from being mixed with what others write there, but a
+reader may still get it in several pieces. The implementation's part is to make
+one write. (The one exception is forced by the engine: in JS, a text exactly as
+long as a string can be has no room for the newline, which then follows in a
+second write.) A value that cannot be written in the format writes nothing. With
+incremental writes on, the text is written in pieces as it is made, and a
+failure partway leaves what was written before it.
 
 ## Names a desugaring makes
 
@@ -1868,14 +1871,14 @@ name's form, since a name the text writes can have any form. Nor could it by a
 mark, since an AST read as data is checked as the parse it came from was, and
 has no record of which names were made up.
 
-The fixed names of a desugaring's own bindings (`break return`, `break
-break`, `class this`, and the like) are internals: the manual states the
-desugaring plainly, and the names are such that no ordinary declaration can
-collide with them. A program that reaches one deliberately, by `#ident` or by a
-hand-built AST, gets whatever results from what it did; no reservation, check,
-or special error stops it, since the only code it can harm is its own.
-Protection belongs where ordinary code could have the problem by accident, or
-where the harm reaches beyond the program's own behavior.
+A variable which the language makes for a form of its own, such as the breaker
+of a `block`, has no made-up name. Its id is a `VarId`, which says what it is
+for (see ["Roles, not names"](./coding-guidelines/README.md#roles-not-names)).
+Three still have a fixed name in place of one: what `this` and `class` refer to
+in a class's code (`class this` and `class class`), and the function which a
+top-level program's statements are given to (`emit result`). A program which
+declares a variable of such a name, by `#ident(...)` or in an AST, gets whatever
+results from that.
 
 ## Coercion: syntax, not methods
 

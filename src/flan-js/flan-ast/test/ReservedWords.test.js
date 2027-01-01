@@ -66,8 +66,6 @@ describe('ReservedWords', () => {
     'a reference to the variable `%s` is written as a program writes it',
     (word) => {
       expect(VarRef.referenceTextOf(word)).toBe(`#ident("${word}")`);
-      expect(VarRef.referenceTextOf(`break ${word}`))
-        .toBe(`#ident("break ${word}")`);
     });
 
   test.each(ReservedWords.WORDS)(

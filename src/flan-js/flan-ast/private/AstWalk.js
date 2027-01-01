@@ -93,7 +93,7 @@ export class AstWalk {
         // one before it may refer to a binding outside of the same name.
         const inner = (shadow === null)
           ? null
-          : new NameScope(shadow, [], node.breakerName);
+          : new NameScope(shadow, [], node.breakerId);
 
         for (let i = 0; i < node.vars.length; i++) {
           const v   = node.vars[i];

@@ -6,10 +6,9 @@ import { ListBuilder } from module:lists
 import { guardsOf } from module:nodes
 import { RETURN_REFUSALS, shownVariable, stop } from module:problems
 import { partsOf, startOf, walk, withNames } from module:scopes
-import {
-  CLASS_NAME, RETURN_BREAKER, THIS_NAME
-} from module:specialNames
+import { CLASS_NAME, THIS_NAME } from module:specialNames
 import { Steps } from module:steps
+import { nameOf, NO_BREAKERS, RETURN_BREAKER } from module:varIds
 import { Completion } from this:completion
 
 ---
@@ -232,7 +231,7 @@ export class AssignmentChecker {
   fn isInitialized(expr :: Pickle) :: Boolean {
     const payload = expr.payload
 
-    return ((expr.tag == @core.flan.ast.Block@1) && !payload[@breakerName]?
+    return ((expr.tag == @core.flan.ast.Block@1) && !payload[@breakerId]?
       && !payload[@vars]? && !payload[@funcs]?
       && (isStatic || payload[@result]?)
       && (payload[@statements].filter(fn (-, node) => (
@@ -301,20 +300,17 @@ export class AssignmentChecker {
     const ownVars = payload[@vars] ?? []
     const funcs   = payload[@funcs] ?? []
     const ?result = payload[@result]
-    const ?name   = payload[@breakerName]
+    const ?id     = payload[@breakerId]
     let inner     = scope
 
-    if (name? && (name == RETURN_BREAKER) && !exits?) {
+    if (id? && (id :==: RETURN_BREAKER) && !exits?) {
       // What is so after it is what is so on every way to its end.
       exits = { assigned: {}, isDone: true, maybe: {} }
-
-      // The block binds the name anew, whatever has it around.
-      inner = scope.without(RETURN_BREAKER)
       steps.doNext([fn () {
         meet(exits)
         exits = ?void
       }])
-    } else if (name?) {
+    } else if (id?) {
       checkPart(node, scope, here)
       return
     }
@@ -513,7 +509,7 @@ export class AssignmentChecker {
     const payload    = node.payload
     const superclass = payload[@superclass]
     const ?superName = ((superclass.tag == @core.flan.ast.VarRef@1)
-      ? superclass.payload[@id]
+      ? nameOf(superclass)
       : void)
 
     if (superName? && !scope[superName]?
@@ -621,14 +617,13 @@ export class AssignmentChecker {
       const bound   = item[@scope]
       const at      = startOf(part, item[@start])
 
-      if (exits? && !bound[RETURN_BREAKER]?) {
-        const target = ((tag == @core.flan.ast.Call@1)
-          ? payload[@target]
-          : part)
+      if (exits? && (tag == @core.flan.ast.Call@1)
+          && !(item[@breakers] ?? NO_BREAKERS).at(RETURN_BREAKER)?) {
+        const target = payload[@target]
 
         if ((target.tag == @core.flan.ast.VarRef@1)
-            && (target.payload[@id] == RETURN_BREAKER)) {
-          if ((target :==: part) || !isBareBreak(payload[@message])) {
+            && (target.payload[@id] :==: RETURN_BREAKER)) {
+          if (!isBareBreak(payload[@message])) {
             stop(
               RETURN_REFUSALS[isStatic ? @staticBlock : @constructor], at)
           }
@@ -650,7 +645,14 @@ export class AssignmentChecker {
       }
 
       // A `StaticRef` has the `name` of what it refers to.
-      const name = payload[@id] ?? payload[@name]
+      const ?name = ((tag == @core.flan.ast.StaticRef@1)
+        ? payload[@name]
+        : nameOf(part))
+
+      if (!name?) {
+        return []
+      }
+
       const ?var = varsByName[name]
 
       if (tag == @core.flan.ast.VarSet@1) {
@@ -728,13 +730,13 @@ export class AssignmentChecker {
   * returns: Whether it is.
   ---
   fn isOwnClass(target :: Pickle, scope :: Record) :: Boolean {
-    const name    = target.payload[@id]
+    const ?name   = nameOf(target)
     const members = [
       ...(own[@instanceVars] ?? []), ...(own[@instanceFuncs] ?? []),
       ...(own[@staticVars] ?? []), ...(own[@staticFuncs] ?? [])
     ]
 
-    return (((name == CLASS_NAME) || (own[@id]? && (name == own[@id])))
+    return (name? && ((name == CLASS_NAME) || (own[@id]? && (name == own[@id])))
       && !scope[name]? && !withNames({ (THIS_NAME): true }, members)[name]?)
   }
 

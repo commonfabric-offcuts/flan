@@ -17,8 +17,8 @@ export {
 export {
   Arg, Block, Call, Class, ClassVar, FlanAst, Function, GuardCheck, If, Import,
   Intrinsics, IsVoid, Literal, Loop, Message, ModuleExport, OptionalGuard,
-  Program, StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarRef, VarSet,
-  VoidGuard, VoidWrangler
+  Program, StaticRef, Super, SuperConstruct, Throw, Try, VarDef, VarId, VarRef,
+  VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
 export {
   ImportSources, PreparedExpression, PreparedTopLevelProgram, ProgramModules,

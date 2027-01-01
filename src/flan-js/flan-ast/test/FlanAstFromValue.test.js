@@ -5,7 +5,7 @@ import {
   IotaFactory
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
-import { FlanAst } from '@this/flan-ast';
+import { FlanAst, VarId } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -52,6 +52,9 @@ const msg   = (args, keywords) => new FabricMessage(
   new FabricSymbol('m'), v(args), v(keywords));
 const lit   = (value) => node('Literal', { value: v(value) });
 const ref   = (name) => node('VarRef', { id: `@${name}` });
+const varId = (role, name = /** @type {?string} */ (null)) => node('VarId',
+  (name === null) ? { role } : { role, name });
+const refTo = (id) => node('VarRef', { id });
 const intr  = () => new FabricPickle(
   new FabricSymbol('core.flan.ast.Intrinsics@1'), FabricNull.INSTANCE);
 
@@ -189,7 +192,7 @@ describe('FlanAst.fromValue()', () => {
         node('GuardCheck', { expr: ref('a'), guard: node('OptionalGuard', { guard: ref('Int') }) })
       ],
       result:  ref('a'),
-      breakerName: '@out',
+      breakerId: varId('@breaker', '@out'),
       span
     });
     const read = /** @type {*} */ (FlanAst.fromValue(tree));
@@ -202,7 +205,7 @@ describe('FlanAst.fromValue()', () => {
       .toStrictEqual([['x', 'required']]);
     expect(read.statements[5].keywords).toStrictEqual(['k', read.statements[5].keywords[1]]);
     expect(read.statements[4].staticMessage).toBeNull();
-    expect(read.breakerName).toBe('out');
+    expect(read.breakerId).toBe(VarId.ofBreaker('out'));
   });
 
   test.each([
@@ -214,10 +217,18 @@ describe('FlanAst.fromValue()', () => {
     ['an `Intrinsics` payload that is not `null`', null, () => node('Intrinsics', {}), 'At the root: Expected the payload of an `Intrinsics` to be `null`; got a value of class `Record`.'],
     ['a missing field', null, () => node('VarRef', {}), 'At the root: Missing field `id` of a `VarRef`.'],
     ['an unexpected field', null, () => node('VarRef', { id: '@x', nope: 1 }), 'At the root: Unexpected field `nope` in a `VarRef`.'],
-    ['a field of the wrong form', null, () => node('VarRef', { id: 'x' }), 'At `id`: Expected a `symbol`; got a value of class `String`.'],
+    ['a field of the wrong form', null, () => node('VarRef', { id: 'x' }), 'At `id`: Expected a `symbol` or a `VarId`; got a value of class `String`.'],
     ['a flag that is not `true`', null, () => node('VarDef', { id: '@x', expr: lit(1), opt: false }), 'At `opt`: Expected `true` (or no such field); got `false`.'],
     ['a statement where an expression must be', null, () => node('If', { test: node('VarSet', { id: '@x', expr: lit(1) }), then: lit(1) }), 'At `test`: Expected an expression; got a `VarSet`.'],
-    ['a deep path', null, () => node('Block', { statements: [lit(1), call(ref('f'), '@m', [lit(1), node('VarRef', { id: 1 })])] }), 'At `statements[1].message.args[1].id`: Expected a `symbol`; got a value of class `Int`.'],
+    ['an id which is another pickle', null, () => refTo(lit(1)), 'At `id`: Expected a `symbol` or a `VarId`; got a value of class `Pickle`.'],
+    ['a `VarId` with no role', null, () => refTo(node('VarId', { name: '@k' })), 'At `id`: Missing field `role` of a `VarId`.'],
+    ['a `VarId` of no such role', null, () => refTo(varId('@nope')), 'At `id.role`: Expected one of `@breaker`, `@break`, `@continue`, `@return`; got a value of class `Symbol`.'],
+    ['a `block`\'s breaker with no name', null, () => refTo(varId('@breaker')), 'At `id`: Missing field `name` of a `VarId`.'],
+    ['another breaker with a name', null, () => refTo(varId('@return', '@k')), 'At `id.name`: Expected no `name` (only a `@breaker` has one); got a value of class `Symbol`.'],
+    ['a `VarId` with a span', null, () => refTo(node('VarId', { role: '@break', span: {} })), 'At `id`: Unexpected field `span` in a `VarId`.'],
+    ['a `VarId` where a node must be', null, () => varId('@break'), 'At the root: Expected a Flan AST node; got a `VarId`.'],
+    ['a symbol as a breaker\'s id', null, () => node('Block', { breakerId: '@k', statements: [] }), 'At `breakerId`: Expected a `VarId`; got a value of class `Symbol`.'],
+    ['a deep path', null, () => node('Block', { statements: [lit(1), call(ref('f'), '@m', [lit(1), node('VarRef', { id: 1 })])] }), 'At `statements[1].message.args[1].id`: Expected a `symbol` or a `VarId`; got a value of class `Int`.'],
     ['a hole in a node array', null, () => node('Block', { statements: withHole() }), 'At `statements[1]`: Expected an element (no hole); got a hole.'],
     ['an empty `vars`', null, () => node('Block', { vars: [], statements: [] }), 'At `vars`: Expected a non-empty `array` of `VarDef`s (or no such field); got an empty `array`.'],
     ['a non-`VarDef` in `vars`', null, () => node('Block', { vars: [ref('x')], statements: [] }), 'At `vars[0]`: Expected a `VarDef`; got a `VarRef`.'],
@@ -259,9 +270,8 @@ describe('FlanAst.fromValue()', () => {
     ['a `VoidGuard` in expression position', null, () => node('If', { test: node('VoidGuard', {}), then: lit(1) }), 'At `test`: Expected an expression; got a `VoidGuard`.'],
     ['a `:: void` function with an expression body', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: lit(1) }), 'At `expr`: Cannot give a result in this function.'],
     ['a `:: void` function with a block result', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [], result: lit(1) }) }), 'At `expr.result`: Cannot give a result in this function.'],
-    ['a `:: void` function with a `return` value', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerName: '@break return', statements: [], result: node('Block', { statements: [call(ref('break return'), '@break', [lit(1)])] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
-    ['a `:: void` function with a `return` value before a variable of the name', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), resultOpt: true, expr: node('Block', { breakerName: '@break return', vars: [node('VarDef', { id: '@x', expr: call(ref('break return'), '@break', [lit(1)]) }), node('VarDef', { id: '@break return', expr: ref('x') })], statements: [] }) }), 'At `expr.vars[0].expr`: Cannot return a value from this function.'],
-    ['a `:: void` function escaping its `break return` breaker', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerName: '@break return', statements: [], result: node('Block', { statements: [ref('break return')] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
+    ['a `:: void` function with a `return` value', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerId: varId('@return'), statements: [], result: node('Block', { statements: [call(refTo(varId('@return')), '@break', [lit(1)])] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
+    ['a `:: void` function with its `return`\'s breaker as a value', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), resultOpt: true, expr: node('Block', { breakerId: varId('@return'), statements: [refTo(varId('@return'))] }) }), 'At `expr.statements[0]`: Cannot use the breaker of a `return` except to call its `break`.'],
     ['a `:: void` function missing `resultOpt`', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [] }) }), 'At the root: Missing field `resultOpt` of a `Function`.'],
     ['a constructor with a `VoidGuard` result guard', null, () => node('Class', { id: '@P', superclass: ref('Object'), instanceConstructor: node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [] }), resultOpt: true }), staticConstructor: staticNode() }), 'At `instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.'],
     ['a constructor with a result guard', null, () => node('Class', { id: '@P', superclass: ref('Object'), instanceConstructor: node('Function', { args: [], resultGuard: ref('Int'), expr: lit(1) }), staticConstructor: staticNode() }), 'At `instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.'],
@@ -309,7 +319,8 @@ describe('FlanAst.fromValue()', () => {
       [node('VarRef', { id: 2 })]);
 
     expect(errorOf(tree)).toBe(
-      'At `target.id`: Expected a `symbol`; got a value of class `Int`.');
+      'At `target.id`: Expected a `symbol` or a `VarId`; got a value of class '
+      + '`Int`.');
   });
 
   test('holds a literal\'s value as data, AST or not', () => {
@@ -335,9 +346,9 @@ describe('stated results which are not used', () => {
   });
 
   test('reports a `break` with a value out of a `block` statement', () => {
-    const brk = call(ref('break k'), '@break', [lit(1)]);
+    const brk = call(refTo(varId('@breaker', '@k')), '@break', [lit(1)]);
     const tree = node('Block', {
-      statements: [node('Block', { breakerName: '@break k', statements: [brk] })]
+      statements: [node('Block', { breakerId: varId('@breaker', '@k'), statements: [brk] })]
     });
 
     expect(errorOf(tree)).toBe(

@@ -68,7 +68,7 @@ a node of the type `IfAst` is an `If`. Each type's payload has exactly the
 fields its shape lists, and `span` if the node has one, which the shapes leave
 out: `span :: ?Span` (see [spans](./spans.md)).
 
-These unions name the types of nodes which may stand in the same places:
+These unions name the types of what may stand in the same places:
 
 ```ts
 type ExpressionAst =
@@ -81,6 +81,8 @@ type ClassCodeExpressionAst = StaticRefAst | SuperAst | SuperConstructAst
 type CheckGuardAst = VarRefAst | OptionalGuardAst
 
 type ResultGuardAst = CheckGuardAst | VoidGuardAst
+
+type IdAst = Symbol | VarIdAst
 ```
 
 An **expression**, an `ExpressionAst`, is a node which evaluates to a value
@@ -97,9 +99,12 @@ nowhere else). Each of the other types stands only where a shape names it, and a
 `Program`, which none names, only at the root of a tree.
 
 Each node which binds something, and each which refers to or assigns a variable,
-says which by an `id`, a `symbol`: the variable's name. A reference is to the
-nearest binding around it which has the same `id`. What is not a variable, as a
-class's method is not, has a `name` instead, where it has one.
+says which by an **id**. An id, an `IdAst`, is a `symbol` for a variable which
+the program names, which is its name, and a [`VarId`](./VarIdAst.md) for one
+which the language makes, such as the breaker of a `block`. A reference is to
+the nearest binding around it which has the same id. Only a `VarRef` may have
+either; any other node which has an `id` has a name there. What is not a
+variable, as a class's method is not, has a `name` instead, where it has one.
 
 The types, each on a page of its own:
 
@@ -126,6 +131,7 @@ The types, each on a page of its own:
 * [`ThrowAst`](./ThrowAst.md)
 * [`TryAst`](./TryAst.md)
 * [`VarDefAst`](./VarDefAst.md)
+* [`VarIdAst`](./VarIdAst.md)
 * [`VarRefAst`](./VarRefAst.md)
 * [`VarSetAst`](./VarSetAst.md)
 * [`VoidGuardAst`](./VoidGuardAst.md)

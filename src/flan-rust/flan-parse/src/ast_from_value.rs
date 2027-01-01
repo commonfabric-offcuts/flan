@@ -17,9 +17,9 @@ use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span};
 
 use crate::check::{
-    CoreCheckOptions, CoreCheckProblem, NodePtr, check_core_ignored_results_node,
-    check_core_loop_breaks_node, check_core_own_declaration_uses_node,
-    check_core_unused_bindings_node,
+    CoreCheckOptions, CoreCheckProblem, NodePtr, check_core_escape_targets_node,
+    check_core_ignored_results_node, check_core_loop_breaks_node,
+    check_core_own_declaration_uses_node, check_core_unused_bindings_node,
 };
 use crate::class_checks::check_core_classes_node;
 
@@ -141,12 +141,13 @@ pub fn check_no_project(program: CoreProgram, kind: NotInProject) -> Result<Core
     }
 }
 
-/// Runs the five whole-tree static checks (`LoopBreaks`, `IgnoredResults`,
+/// Runs the whole-tree static checks (`LoopBreaks`, `EscapeTargets`, `IgnoredResults`,
 /// `ClassChecks`, `OwnDeclarationUses`, `UnusedBindings`) on `root` in exact
 /// JS `AstReader.#checked` order, resolving the offending node's AST path
 /// only if a check fails.
 pub fn check_core_node_for_ast(root: &CoreNode) -> Result<(), AstError> {
     let res = check_core_loop_breaks_node(root)
+        .and_then(|()| check_core_escape_targets_node(root))
         .and_then(|()| check_core_ignored_results_node(root))
         .and_then(|()| {
             let first = check_core_classes_node(root, &[]).into_iter().next();
@@ -618,7 +619,7 @@ mod tests {
     fn reports_ast_paths_for_all_five_static_checks() {
         // 1. LoopBreaks
         let loop_err = program_from_value(&parse_fval(
-            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: @"break break" } }"#,
+            r#"fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.VarRef@1 { id: #core.flan.ast.VarId@1 { role: @break } } }"#,
         ))
         .unwrap_err();
         assert_eq!(

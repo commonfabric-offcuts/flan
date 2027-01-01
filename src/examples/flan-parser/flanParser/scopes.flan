@@ -6,6 +6,7 @@ where the node is. It knows nothing of the text which the AST is of.
 import { ListBuilder } from this:lists
 import { isLiteral } from this:nodes
 import { CLASS_NAME, THIS_NAME } from this:specialNames
+import { nameOf, NO_BREAKERS } from this:varIds
 
 ---
 The fields of each kind of node which have nodes in them, each a node or a list
@@ -116,10 +117,11 @@ Gets the fields of an item which those of the nodes in its own have as well.
 
 * args:
   * item: The item.
-* returns: A record of them: where the node `start`s, the item's `state`, and
-  whether it `isNested`.
+* returns: A record of them: where the node `start`s, the item's `state`,
+  whether it `isNested`, and the `breakers` around it.
 ---
 export fn sharedOf(item :: Record) :: Record => {
+  breakers: ?item[@breakers],
   isNested: ?item[@isNested],
   start:    ?startOf(item[@node], ?item[@start]),
   state:    ?item[@state]
@@ -130,21 +132,20 @@ Gets what the declarations of a block have in them, and what they bind.
 
 * args:
   * item: The block's item.
-* returns: A record of the `items` of the nodes in the declarations, and the
-  `scope` which its statements and result are in. The block's breaker is
-  `@breaker` in that, and what a declaration binds is `true`.
+* returns: A record of the `items` of the nodes in the declarations, the `scope`
+  which its statements and result are in, and the `shared` fields of their
+  items. The block's breaker is `true` in those.
 ---
 export fn declaredIn(item :: Record) :: Record {
   const payload = item[@node].payload
-  const shared  = sharedOf(item)
-  const ?name   = payload[@breakerName]
+  const ?id     = payload[@breakerId]
+  const outer   = item[@breakers] ?? NO_BREAKERS
+  const shared  = {
+    ...sharedOf(item), breakers: id? ? outer.with(id, true) : outer
+  }
   const funcs   = payload[@funcs] ?? []
   const items   = new ListBuilder()
   let scope     = item[@scope]
-
-  if (name?) {
-    scope = { ...scope, (name): @breaker }
-  }
 
   // Each variable is bound for what comes after it.
   (payload[@vars] ?? []).forEach(fn (-, var) {
@@ -156,7 +157,7 @@ export fn declaredIn(item :: Record) :: Record {
   scope = withNames(scope, funcs)
   items.addAll(itemsOf(funcs, scope, shared))
 
-  return { items: items.build(), :scope }
+  return { items: items.build(), :scope, :shared }
 }
 
 ---
@@ -242,7 +243,8 @@ export fn partsOf(item :: Record, :classFields :: ?Array) :: Array {
     return [
       ...declared[@items],
       ...itemsOf(
-        [...payload[@statements], ?payload[@result]], declared[@scope], shared)
+        [...payload[@statements], ?payload[@result]], declared[@scope],
+        declared[@shared])
     ]
   } else if (tag == @core.flan.ast.Function@1) {
     const args  = payload[@args]
@@ -290,7 +292,8 @@ recurse, since a program can count on only so many calls within calls.
 
 * args:
   * item: What to visit first: a record of a `node`; its `scope`, a record of
-    what is bound where it is, by name; if known, where what is around it
+    what is bound where it is, by name; any `breakers` around it; if known,
+    where what is around it
     `start`s; for a function which is a member of a class, and so does not bind
     its own name, that it `isMember`; any `state`, which the items that
     `partsOf()` makes of it have too; and what else `visit` uses. What is in the
@@ -332,9 +335,9 @@ export fn freeNamesOf(body :: Pickle, names :: Record) :: Record {
     const node = item[@node]
 
     if (node.tag == @core.flan.ast.VarRef@1) {
-      const name = node.payload[@id]
+      const ?name = nameOf(node)
 
-      if (names[name]? && !item[@scope][name]?) {
+      if (name? && names[name]? && !item[@scope][name]?) {
         found = { ...found, (name): true }
       }
     }

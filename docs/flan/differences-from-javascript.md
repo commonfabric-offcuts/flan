@@ -136,12 +136,12 @@ Defined in:
 
 ### A record's keys have no order
 
-A JavaScript object keeps its properties in an order: integer-like keys
-first, ascending, then the others in the order they were added. A
-Flan [`record`](../../src/flan-system/skeletons/core/base/Record.flan)'s
-properties have no order: two records with the same properties are equal,
-whatever order they were written in, and each format writes the properties
-sorted by key.
+A JavaScript object keeps its properties in an order: array indices first,
+ascending, then its other string keys in the order they were added, and then its
+symbols in theirs. A Flan
+[`record`](../../src/flan-system/skeletons/core/base/Record.flan)'s properties
+have no order: two records with the same properties are equal, whatever order
+they were written in, and each format writes the properties sorted by key.
 
 Why: values are data, so a value is its content and nothing else, and the
 text of a record is fully determined by its content.
@@ -170,11 +170,11 @@ Defined in:
 ### Holes in arrays are written `hole`
 
 A JavaScript array may be sparse, and reading one of its holes gives
-`undefined`. A Flan
-[array](../../src/flan-system/skeletons/core/base/Array.flan) may have holes
-too, written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is not a value:
-reading one produces [`void`](#absence-void). A record literal's entry which
-removes a key is written `delete` (`{ ...r, a: delete }`).
+`undefined`, unless a prototype of the array's has something at that index. A
+Flan [array](../../src/flan-system/skeletons/core/base/Array.flan) may have
+holes too, written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is not a
+value: reading one produces [`void`](#absence-void). A record literal's entry
+which removes a key is written `delete` (`{ ...r, a: delete }`).
 
 Why: a hole is something a reader can see in a value, and so has a
 written form of its own, as it has in FVAL1 and FVJ1; and removing a key is
@@ -782,15 +782,15 @@ Defined in: [`this`](./classes.md#this).
 
 ### Construction makes the whole object first
 
-In JavaScript, a subclass's object comes from the topmost class's
-constructor, so a subclass does nothing with `this` before `super()`, and
-a superclass's constructor can call a subclass's method before the
-subclass has set its fields. In Flan, `new` makes the whole object first,
-so a subclass's initializers, and its constructor's statements before
-`super(...)`, may assign its instance variables. The object is **ready**
-when `new` returns it, and a call of its methods before then ends the run.
-The parser checks that each constant instance variable is assigned exactly
-once on every path.
+In JavaScript, a subclass's constructor gets its object from `super()`, usually
+one that the topmost class's constructor began with. So it does nothing with
+`this` before then, and a superclass's constructor can call a subclass's method
+before the subclass has set its fields. In Flan, `new` makes the whole object
+first, so a subclass's initializers, and its constructor's statements before
+`super(...)`, may assign its instance variables. The object is **ready** when
+`new` returns it, and a call of its methods before then ends the run. The parser
+checks that each constant instance variable is assigned exactly once on every
+path.
 
 Why: "death before confusion." An object which is not yet whole is never used as
 if it were. A use which the parser can find is a syntax error, and one which is
@@ -823,7 +823,9 @@ Defined in: [Class initialization](./initialization.md#class-initialization).
 In JavaScript, a constructor assigns each field from its arguments,
 `this.x = x`. In Flan, a constructor argument named like an instance
 variable binds it, so `constructor(x, y) {}` makes a `Point` of its arguments.
-CoffeeScript's `constructor: (@x, @y) ->` and TypeScript's parameter properties,
+[CoffeeScript's](https://coffeescript.org/#classes) `constructor: (@x, @y) ->`
+and TypeScript's [parameter
+properties](https://www.typescriptlang.org/docs/handbook/2/classes.html#parameter-properties),
 `constructor(public x: number)`, are precedents for this.
 
 Why: an instance variable's bare name then means the same thing everywhere
@@ -841,9 +843,9 @@ is final, or, for `Value`, `Any`, `DataFormat`, and `InputStream`, sealed.
 
 Why: a class closed to extension, or a method closed to replacement, does
 what its own text says, so code holding one of its objects can rely on it,
-as object capabilities want. `final` is Java's, and JavaScript's classes
-are themselves patterned after Java's, so this departure from JavaScript is
-also a return to its classes' roots.
+as object capabilities want. The word is Java's, for [such a
+class](https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html#jls-8.1.1.2)
+and such a method alike.
 
 Defined in: [Final methods](./classes.md#final-methods),
 [Subclasses](./classes.md#subclasses).
@@ -852,15 +854,15 @@ Defined in: [Final methods](./classes.md#final-methods),
 
 ### No ambient authority
 
-A JavaScript program has globals (`console`, `fetch`, `process`) and can
-import any module, the file system's included. A Flan program's global
-environment binds no names: it imports what it uses from the `core:`
-sources and from [modules of its own](./imports.md#projects), which convey no
-authority, and it has its vat's capabilities (`stdout`,
-`stdin`, `fileSystem`, `vats`, and the like) only if its vat is granted them,
-through the names it uses free. No import reaches a capability. Every program
-has a small universal prelude (the classes of the data types, `Error`,
-`Function`, and `intrinsics`), as Java has `java.lang`.
+A JavaScript program has whatever globals its host gives to every program. In
+Node.js, those have `process` and `fetch` among them, and any program can import
+`node:fs`, the file system's module. A Flan program's global environment binds
+no names: it imports what it uses from the `core:` sources and from [modules of
+its own](./imports.md#projects), which convey no authority, and it has its vat's
+capabilities (`stdout`, `stdin`, `fileSystem`, `vats`, and the like) only if its
+vat is granted them, through the names it uses free. No import reaches a
+capability. Every program has a small universal prelude (the classes of the data
+types, `Error`, `Function`, and `intrinsics`), as Java has `java.lang`.
 
 Why: object capabilities. A program has the authority it is handed and no
 other, so what it can do is decided by whoever runs it, who may hand it a
@@ -900,16 +902,18 @@ A program's own modules are named from the directory of its
 file such as `package.json` is looked for, there or further up. A module which
 is a directory, `foo/`, has its text in `foo/foo.flan`, and not in an `index`
 file, so that a file's name shows which module it has. In a source, `this:` is
-much as `./` is in JavaScript, from the file of the importing module: `this:w`
-is `./w`, and `this:z.w` is `./z/w`. There is nothing like `../`. A file
-imports from further up in its own module by `module:`, and anything else by its
-public name from the project's directory, as in `project:a.b`.
+much as `./` is in an import of Node.js's, from the directory of the importing
+file: `this:w` is like `./w.js`, and `this:z.w` like `./z/w.js`. There is
+nothing like `../`. A file imports from further up in its own module by
+`module:`, and anything else by its public name from the project's directory, as
+in `project:a.b`.
 
 A module can be private to the one whose directory it is in, or to the project.
 It is so by default, and is public only by an [`export
-module`](./imports.md#exporting-a-module) there. The `exports` of a
+module`](./imports.md#exporting-a-module) there. In Node.js, the
+[`exports`](https://nodejs.org/api/packages.html#package-entry-points) of a
 `package.json` do as much for a package, whose own files can still import any
-other.
+other by its path.
 
 Why: every import is known before anything runs, written where a reader
 sees it, with no hoisting. A name which is not a path means the same wherever a
@@ -937,13 +941,14 @@ Defined in: [Vats](./vats.md).
 
 ## Templates
 
-A JavaScript template literal, `` `n is ${n}` ``, converts each hole's
-value to a string, and its text takes the escapes of a string. A Flan
-[template](./templates.md) is written the same way, but its text is raw to
-the parser, `$` being its one special character (`` $` `` for a backtick,
-`$$` for a `$`); a hole's value which is not a `string` is rendered in the
-compact [`debug` form](../formats/debug.md), not by a `toString()`; and a
-hole takes keyword arguments, such as `minWidth`.
+A JavaScript [template
+literal](https://tc39.es/ecma262/2026/#sec-template-literals),
+`` `n is ${n}` ``, converts each hole's value to a string, and its text takes
+the escapes of a string. A Flan [template](./templates.md) is written the same
+way, but its text is raw to the parser, `$` being its one special character
+(`` $` `` for a backtick, `$$` for a `$`); a hole's value which is not a
+`string` is rendered in the compact [`debug` form](../formats/debug.md), not by
+a `toString()`; and a hole takes keyword arguments, such as `minWidth`.
 
 Why: a template is a call of an interpolator, so that interpolators other
 than the standard one can be written, as JavaScript's tagged templates

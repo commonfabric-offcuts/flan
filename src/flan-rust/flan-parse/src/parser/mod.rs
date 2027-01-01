@@ -24,9 +24,9 @@ use std::fmt;
 
 use flan_ast::{
     ArrayItem, BlockResult, CallArg, CatchBinding, ClassTextProblem, CompoundOp, Expr, GuardRef,
-    ImportBinding, ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject,
+    Id, ImportBinding, ImportDecl, MessageName, ModuleExportDecl, NamespaceRefUse, NotInProject,
     PairFormKind, ParamDecl, PickleTag, Program, Project, RecordKey, RecordValue, ResultGuard,
-    Statement, TemplateHole,
+    Statement, TemplateHole, VarId,
 };
 use flan_data_model::{MAX_SYMBOL_LENGTH, RuntimeError, Value};
 use flan_fval1::internal::word_form_ahead;
@@ -891,7 +891,7 @@ enum ParseFrame {
     EscapeValue {
         kw_pos: usize,
         kw_word: &'static str,
-        target_name: FlanStringAtom,
+        target_id: VarId,
         target_span: Span,
         is_opt: bool,
         opt_pos: usize,
@@ -1604,7 +1604,7 @@ impl<'a> Parser<'a> {
         }
         self.record_var_ref(&name, start);
         Ok(PrimaryResult::plain(Expr::Var {
-            name,
+            id: Id::Name(name),
             span: self.span_from(start),
         }))
     }
@@ -1670,7 +1670,10 @@ impl<'a> Parser<'a> {
             key,
         });
 
-        PrimaryResult::plain(Expr::Var { name, span })
+        PrimaryResult::plain(Expr::Var {
+            id: Id::Name(name),
+            span,
+        })
     }
 
     fn fresh_namespace_ref_name(
@@ -1698,10 +1701,9 @@ impl<'a> Parser<'a> {
     /// Gets the names which the binding of a namespace reference may not have, if one has such a
     /// name: then the text, which is parsed by now, or has an error, is to be parsed again, with
     /// these to avoid. Besides those which were known before the parse, they are the names which
-    /// the text writes as `#ident(...)`, wherever it does, and those which are made of such a
-    /// name: that of a named block's breaker, and of a renamed constructor argument. No other
-    /// name could be the same, as an identifier has no `.` in it
-    /// (`LanguageParser.takenNamesElseNull`).
+    /// the text writes as `#ident(...)`, wherever it does, and those which a constructor's argument
+    /// of such a name is renamed to. No other name could be the same, as an identifier has no `.`
+    /// in it (`LanguageParser.takenNamesElseNull`).
     fn taken_names(&self) -> Option<HashSet<FlanStringAtom>> {
         if self.namespace_ref_names.is_empty() {
             return None;
@@ -1712,7 +1714,7 @@ impl<'a> Parser<'a> {
             buf.push_string(name);
             buf.into_atom()
         };
-        let prefixes = ["", "break ", "arg "];
+        let prefixes = ["", "arg "];
         let written: HashSet<_> = self
             .ident_names
             .iter()
@@ -2194,14 +2196,14 @@ impl<'a> Parser<'a> {
             ParseFrame::EscapeValue {
                 kw_pos,
                 kw_word,
-                target_name,
+                target_id,
                 target_span,
                 is_opt,
                 opt_pos,
             } => self.resume_escape_value(
                 kw_pos,
                 kw_word,
-                target_name,
+                target_id,
                 target_span,
                 is_opt,
                 opt_pos,
@@ -3115,7 +3117,7 @@ mod tests {
         );
         assert_eq!(def.params[11].kind, ParamKind::KeywordRest);
 
-        // `return` wraps the body in a `"break return"` block.
+        // `return` wraps the body in a block which it ends.
         let Expr::Block {
             breaker: Some(ref b),
             ..
@@ -3123,7 +3125,7 @@ mod tests {
         else {
             panic!("expected break return wrapper");
         };
-        assert_eq!(b.as_ascii(), Some("break return"));
+        assert_eq!(*b, VarId::Return);
     }
 
     #[test]
@@ -3566,13 +3568,13 @@ mod tests {
                 panic!("expected breaker method call for {src}");
             };
             let Expr::Var {
-                name,
+                id,
                 span: target_span,
             } = target.as_ref()
             else {
                 panic!("expected breaker VarRef for {src}");
             };
-            assert_eq!(name.as_ascii(), Some("break return"));
+            assert_eq!(*id, Id::Var(VarId::Return));
             assert_eq!(target_span.start, Some(9), "target start for {src}");
             assert_eq!(target_span.length, Some(6), "target length for {src}");
             assert_eq!(span.start, Some(9), "call start for {src}");

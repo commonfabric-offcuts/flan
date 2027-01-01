@@ -38,9 +38,11 @@ export { UnboundNames } from '#x/UnboundNames';
 export { UniversalPrelude } from '#x/UniversalPrelude';
 export { UnusedBindings } from '#x/UnusedBindings';
 export { VarDef } from '#x/VarDef';
+export { VarId } from '#x/VarId';
 export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';
 export { VoidGuard } from '#x/VoidGuard';
 export { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('#x/Project').ModuleForm} ModuleForm */
+/** @typedef {import('#x/VarId').Id} Id */

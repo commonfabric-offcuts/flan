@@ -1,27 +1,29 @@
 import { FabricPickle } from '@this/data-model';
-import { FlanArgError } from '@this/error';
 import { IdentifierUtil, MessageText, ReservedWords } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { Block } from '#x/Block';
+import { VarId } from '#x/VarId';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/VarId').Id} Id */
 
 /**
- * A variable reference, as an expression or what one begins with: the name
- * of a binding in the environment the expression is evaluated in. The name
- * is any string. A program writes a reference as the name itself where the
- * name is an identifier which is not a reserved word, and as
- * `#ident("<name>")` for any name; the two mean the same. Make one with
- * {@link VarRef.of}.
+ * A variable reference, as an expression or what one begins with: the id of
+ * a binding in the environment the expression is evaluated in, the nearest
+ * which has that id. For a variable which a program names, that is its name,
+ * which is any string. A program writes a reference as the name itself where
+ * the name is an identifier which is not a reserved word, and as
+ * `#ident("<name>")` for any name; the two mean the same. For one which the
+ * language makes, it is a `VarId`. Make one with {@link VarRef.of}.
  *
  * As a value, it is the pickle `core.flan.ast.VarRef@1 { id }` (see the
- * manual's page on Flan AST types), whose `id` is a `symbol`; the getter
- * {@link #id} gives it as a plain JS string, as {@link VarRef.of} takes
- * it.
+ * manual's page on Flan AST types), whose `id` is a `symbol` or a `VarId`; the
+ * getter {@link #id} gives a `symbol` as a plain JS string, as {@link
+ * VarRef.of} takes it.
  */
 export class VarRef extends FabricPickle {
-  /** @type {string} The id. */
+  /** @type {Id} The id. */
   #id;
 
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -31,20 +33,18 @@ export class VarRef extends FabricPickle {
    * Constructs an instance. Use {@link VarRef.of} rather than calling this
    * directly.
    *
-   * @param {string} id The id.
+   * @param {Id} id The id.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
   constructor(id, span = null) {
-    if (typeof id !== 'string') {
-      throw FlanArgError.mustBe('id', 'string');
-    }
+    VarId.check(id);
 
     const theSpan = AstPayload.spanOf(span);
+    const idValue = (typeof id === 'string') ? AstPayload.symbol(id) : id;
 
-    super(VarRef.TAG,
-      AstPayload.payload([['id', AstPayload.symbol(id)]], theSpan));
+    super(VarRef.TAG, AstPayload.payload([['id', idValue]], theSpan));
 
-    this.#id = id;
+    this.#id   = id;
     this.#span = theSpan;
   }
 
@@ -57,7 +57,7 @@ export class VarRef extends FabricPickle {
     return 'varRef';
   }
 
-  /** @returns {string} The id. */
+  /** @returns {Id} The id. */
   get id() {
     return this.#id;
   }
@@ -86,20 +86,13 @@ export class VarRef extends FabricPickle {
   static REFERENCE_WORDS =
     new Map([['class this', 'this'], ['class class', 'class']]);
 
-  /**
-   * @type {Set<string>} The names which loops and functions bind their breakers
-   * under, which no `breaker` form refers to.
-   */
-  static #FORM_BREAKERS = Object.freeze(new Set(
-    ['break', 'continue', 'return'].map((word) => Block.breakerNameOf(word))));
-
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
   static TAG = AstPayload.tag('VarRef');
 
   /**
    * Makes a pickle.
    *
-   * @param {string} id The id.
+   * @param {Id} id The id.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {VarRef} The instance.
    */
@@ -108,86 +101,67 @@ export class VarRef extends FabricPickle {
   }
 
   /**
-   * Gets the text of a reference to the variable of the given name, as a
-   * program writes it: the name itself where that is a reference to it (an
-   * identifier which is not a reserved word); for the name which `this` or
-   * `class` refers to, the word (see {@link #REFERENCE_WORDS}); for the name a
-   * `block` binds its breaker under, `break <name>`, the form `breaker <name>`;
-   * and otherwise the `#ident("<name>")` form (as for the names loops and
-   * functions bind theirs under, `break break` and the like), its string
-   * literal's content as a message shows a string's
-   * (`MessageText.contentOf()`). It is for a message's text of a program, and
-   * is how a doc comment's `* args:` names an argument. Where a message has the
-   * name alone, {@link #variableTextOf} gives its text.
+   * Gets the text of a reference to the variable of the given id, as a program
+   * writes it. For a name, that is the name itself where that is a reference to
+   * it (an identifier which is not a reserved word); for the name which `this`
+   * or `class` refers to, the word (see {@link #REFERENCE_WORDS}); and
+   * otherwise the `#ident("<name>")` form, its string literal's content as a
+   * message shows a string's (`MessageText.contentOf()`). For a `block`'s
+   * breaker, it is the form `breaker <name>`; and for any other `VarId`, which
+   * no program refers to but by the whole of an escape, the word which begins
+   * that. It is for a message's text of a program, and is how a doc comment's
+   * `* args:` names an argument. Where a message has the name alone, {@link
+   * #variableTextOf} gives its text.
    *
-   * @param {string} name The name.
+   * @param {Id} id The id.
    * @returns {string} The text.
    */
-  static referenceTextOf(name) {
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
+  static referenceTextOf(id) {
+    const theId = VarId.check(id);
+
+    if (theId instanceof VarId) {
+      return VarRef.#textOfRole(theId);
+    } else if (IdentifierUtil.isIdentifier(theId)
+        && !ReservedWords.has(theId)) {
+      return theId;
     }
 
-    if (IdentifierUtil.isIdentifier(name) && !ReservedWords.has(name)) {
-      return name;
-    }
-
-    const word = VarRef.REFERENCE_WORDS.get(name);
-
-    if (word !== undefined) {
-      return word;
-    }
-
-    // The name a `block` binds its breaker under, `break <name>`, is
-    // referred to as `breaker <name>`, where the block's name is one a
-    // program writes bare.
-    const prefix = `${Block.BREAK_KEYWORD} `;
-
-    if (name.startsWith(prefix)) {
-      const rest = name.slice(prefix.length);
-
-      if (IdentifierUtil.isIdentifier(rest) && !ReservedWords.has(rest)) {
-        return `${Block.BREAKER_KEYWORD} ${rest}`;
-      }
-    }
-
-    return `#${VarRef.FORM_WORD}("${MessageText.contentOf(name)}")`;
+    return VarRef.REFERENCE_WORDS.get(theId)
+      ?? `#${VarRef.FORM_WORD}("${MessageText.contentOf(theId)}")`;
   }
 
   /**
-   * Gets the text of a name of a variable (of any kind, a namespace's and a
-   * named block's included) as a message shows it where the message says what
-   * kind of thing it names, or where only a name can be meant: the name itself
-   * where that is a reference to the variable; for the name which `this` or
-   * `class` refers to, the word; for the name a `block` binds its breaker
-   * under, the form `breaker <name>`, as a program writes it; and otherwise a
-   * string literal (`"a b"`), its content as a message shows a string's. A
-   * reserved word is in a string literal too, as by itself it would be read as
-   * the word.
+   * Gets the text of a variable (of any kind, a namespace's name and a named
+   * block's included) as a message shows it where the message says what kind of
+   * thing it is, or where only a name can be meant. For a name, that is the
+   * name itself where that is a reference to the variable; for the name which
+   * `this` or `class` refers to, the word; and otherwise a string literal (`"a
+   * b"`), its content as a message shows a string's. A reserved word is in a
+   * string literal too, as by itself it would be read as the word. For a
+   * `VarId`, it is what {@link #referenceTextOf} gives.
    *
-   * @param {string} name The name.
+   * @param {Id} id The id.
    * @returns {string} The text.
    */
-  static variableTextOf(name) {
-    if (typeof name !== 'string') {
-      throw FlanArgError.mustBe('name', 'string');
-    }
+  static variableTextOf(id) {
+    const theId = VarId.check(id);
 
-    const word = VarRef.REFERENCE_WORDS.get(name);
+    return (theId instanceof VarId)
+      ? VarRef.#textOfRole(theId)
+      : (VarRef.REFERENCE_WORDS.get(theId)
+        ?? IdentifierUtil.loneNameTextOf(theId));
+  }
 
-    if (word !== undefined) {
-      return word;
-    }
-
-    const prefix = Block.breakerNameOf('');
-
-    if (name.startsWith(prefix) && !VarRef.#FORM_BREAKERS.has(name)) {
-      const rest = name.slice(prefix.length);
-
-      return `${Block.BREAKER_KEYWORD} ${VarRef.referenceTextOf(rest)}`;
-    }
-
-    return IdentifierUtil.loneNameTextOf(name);
+  /**
+   * Gets the text of a reference to a variable which the language makes.
+   *
+   * @param {VarId} id The id.
+   * @returns {string} The text.
+   */
+  static #textOfRole(id) {
+    return (id.name === null)
+      ? id.role
+      : `${Block.BREAKER_KEYWORD} ${VarRef.referenceTextOf(id.name)}`;
   }
 
   static {

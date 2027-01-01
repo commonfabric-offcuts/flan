@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Arg, Block, FlanAst, FreeVariables, Function, Literal, VarRef
+  Arg, Block, FlanAst, FreeVariables, Function, Literal, VarId, VarRef
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -389,27 +389,6 @@ describe('Function', () => {
         .toContain('Cannot `break`: its block has finished.');
     });
 
-    // `late` gives its own `return` breaker as its result with `=>`, so that
-    // the call after it has finished is the breaker's only use.
-    const lateReturn = '{ const late = fn () { if (false) { return }; '
-      + '=> #ident("break return") }; => late().break(1) }';
-    // An unnamed `break` or `continue` cannot reach a loop out of a
-    // function (a syntax error), so these give the loop's breakers, by
-    // name, out of the loop.
-    const lateBreak = '{ const late = while (true) { '
-      + 'break #ident("break break") }; => late.break() }';
-    const lateContinue = '{ const late = while (true) { '
-      + 'break #ident("break continue") }; => late.break() }';
-
-    test.each([
-      [lateReturn, 'Cannot return: its function call has finished.'],
-      [lateBreak, 'Cannot `break`: its loop has finished.'],
-      [lateContinue, 'Cannot `continue`: its loop has finished.']
-    ])('words a finished escape by its keyword: `%s`', (text, message) => {
-      expect(messageOf(() => evaluate(text), FlanRuntimeError))
-        .toContain(message);
-    });
-
     test.each([
       ['(fn f(x) => x)(1, 2)', 'Function `f` takes 1 argument; got 2.'],
       ['(fn (x, -) => x)(1)', 'Function takes 2 arguments; got 1.'],
@@ -458,23 +437,22 @@ describe('Function', () => {
           expect(fn).toBeInstanceOf(Function);
           return /** @type {Block} */ (
             /** @type {import('@this/flan-ast').Function} */ (fn).expr
-          ).breakerName;
+          ).breakerId;
         };
 
         expect(breakerOf('fn () { 1 }')).toBeNull();
-        expect(breakerOf('fn () { return 1 }')).toBe('break return');
+        expect(breakerOf('fn () { return 1 }')).toBe(VarId.RETURN);
         expect(breakerOf('fn () { fn () { return 1 } }')).toBeNull();
       });
 
-      test('takes a sequence number per call only for a breaker it makes', () => {
-        // `g`'s `return` needs no breaker; `h`'s breaker is taken as a value,
-        // so each call makes one.
+      test('takes no sequence number per call, whether or not it makes a breaker', () => {
+        // `g`'s `return` needs no breaker; `h` makes one each time.
         expect(run('const f = fn () => 1; const g = fn () { return 1 }; '
-          + 'const h = fn () { unused const b = #ident("break return"); return 1 }; '
+          + 'const h = fn () { [return 1] }; '
           + 'const a = intrinsics.iota().sequence; f(); f(); const b = intrinsics.iota().sequence; '
           + 'g(); g(); const c = intrinsics.iota().sequence; '
           + 'h(); h(); const d = intrinsics.iota().sequence; '
-          + '=> (b - a) * 100 + (c - b) * 10 + (d - c)')).toBe(113n);
+          + '=> (b - a) * 100 + (c - b) * 10 + (d - c)')).toBe(111n);
       });
 
       test.each([

@@ -1,6 +1,6 @@
 import { FabricBoolean } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { Block, Completion, Literal, Throw } from '@this/flan-ast';
+import { Block, Completion, Literal, Throw, VarId } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 
 /**
@@ -75,24 +75,7 @@ describe('canComplete()', () => {
     ${'block k { try { try { break k } finally { 1 } } finally { throw a } }'} | ${false}
     ${'block k { try { 1 } catch { break k } finally { throw a } }'} | ${false}
     ${'fn () { return }'}                                 | ${true}
-    ${'block k { fn (#ident("break k")) { break k }; return }'} | ${false}
-    ${'{ const #ident("break outer") = a; break outer }'} | ${true}
-    ${'{ fn (unused #ident("break outer")) => 1; break outer }'} | ${false}
-    ${'{ fn #ident("break outer")() => 1; break outer }'} | ${true}
-    ${'{ (fn #ident("break outer")() => 1)(); break outer }'} | ${false}
-    ${'{ a(fn (x :: #ident("break outer")) => x); break outer }'} | ${false}
-    ${'{ class #ident("break outer") {}; break outer }'} | ${true}
-    ${'{ class { unused const #ident("break outer") = 1 }; break outer }'} | ${false}
-    ${'block k { if (a) { break k }; unused const #ident("break k") = 1; return }'} | ${true}
-    ${'block k { const #ident("break k") = 1; a(breaker k); return }'} | ${false}
-    ${'block k { unused const #ident("break k") = 1; block k { break k }; return }'} | ${false}
-    ${'while (true) { fn (unused #ident("break break")) => 1; break }'} | ${true}
-    ${'block k { a(fn (unused #ident("break k") :: #ident("break k")) => 1); return }'} | ${true}
-    ${'block k { a(fn #ident("break k")() { break k }); return }'} | ${false}
     ${'block k { if ({ break k }) { 1 }; return }'} | ${true}
-    ${'try { return } catch (#ident("break outer")) { break outer }'} | ${true}
-    ${'try { return } catch (unused #ident("break k")) { break outer }'} | ${false}
-    ${'block k { fn () { fn (unused #ident("break k")) => 1; break k }; return }'} | ${true}
     ${'block k { try { class extends (break k) {} } finally { throw a } }'} | ${false}
     ${'block k { try { class extends (breaker k) {} } finally { throw a } }'} | ${true}
     ${'block k { try { class { static { break k } } } finally { throw a } }'} | ${true}
@@ -112,9 +95,9 @@ describe('canComplete()', () => {
     expect(completion.canComplete(statements[0])).toBe(expected);
   });
 
-  test('returns `true` for a call on a name which no block binds', () => {
+  test('returns `true` for a call on a breaker which no block binds', () => {
     const { completion, statements } =
-      parse('a; #ident("break other").break()');
+      parse('a; (breaker other).break()');
 
     expect(completion.canComplete(statements[1])).toBe(true);
   });
@@ -134,16 +117,11 @@ describe('canEscapeTo()', () => {
     ${'try { return } finally { throw a }'}     | ${false}
     ${'try { 1 } finally { return }'}           | ${true}
     ${'while (a) { if ({ return }) { 1 } }'}    | ${true}
-    ${'fn () { #ident("break return").break() }'} | ${true}
-    ${'{ fn (unused #ident("break return")) => 1; return }'} | ${true}
-    ${'{ const #ident("break return") = 1; return }'} | ${false}
-    ${'fn (#ident("break return")) { #ident("break return").break() }'} | ${false}
-    ${'fn (x) { a(x, fn () { #ident("break return").break() }) }'} | ${true}
   `('returns $expected of the breaker of `return` for: $text',
     ({ text, expected }) => {
       const { completion, statements } = parse(text);
 
-      expect(completion.canEscapeTo(statements[0], 'break return'))
+      expect(completion.canEscapeTo(statements[0], VarId.RETURN))
         .toBe(expected);
     });
 });
@@ -212,7 +190,7 @@ describe('allUnreachable()', () => {
     'return;\n2', 'return /* x\n*/; 2', 'return 1\n2', '(return)\n2',
     'throw a\n2', 'return\na = 1', 'return\nconst b = 2; b',
     'return\nfn b() => 2', 'return\n=> 2', 'while (a) { continue\n2 }',
-    'block k { #ident("break k").break()\n2 }'
+    'block k { (breaker k).break()\n2 }'
   ])('the parser\'s message does not mention a value: %s', (text) => {
     expect(() => FlanParser.parseExpression(`fn (z) { let a = z; ${text} }`))
       .toThrow('Unreachable statement: the statement before it cannot complete '

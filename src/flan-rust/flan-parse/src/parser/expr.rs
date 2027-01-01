@@ -2,7 +2,7 @@
 //! primary-expression parsing for [`Parser`].
 
 use flan_ast::{
-    BinaryOp, CLASS_NAME, CallArg, CheckGuard, Expr, KeywordArg, KeywordArgValue, RecordKey,
+    BinaryOp, CLASS_NAME, CallArg, CheckGuard, Expr, Id, KeywordArg, KeywordArgValue, RecordKey,
     THIS_NAME, TemplateExpr, TemplateHole, UnaryOp,
 };
 use flan_data_model::{FabricInt, Value};
@@ -1690,7 +1690,7 @@ impl<'a> Parser<'a> {
                         let this_name = FlanStringAtom::from(THIS_NAME);
                         self.record_var_ref(&this_name, token.pos);
                         return Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Var {
-                            name: this_name,
+                            id: Id::Name(this_name),
                             span: self.span_of(token.pos, token.end),
                         }))));
                     }
@@ -2149,7 +2149,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(keyword.pos);
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(Expr::Get {
             target: Box::new(Expr::Var {
-                name: FlanStringAtom::from(CLASS_NAME),
+                id: Id::from(CLASS_NAME),
                 span: class_span,
             }),
             name,
@@ -2180,7 +2180,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::ApplyMessage {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from(CLASS_NAME),
+                    id: Id::from(CLASS_NAME),
                     span: class_span,
                 }),
                 message: Box::new(msg_pe.expr),
@@ -2207,7 +2207,7 @@ impl<'a> Parser<'a> {
         Ok(Step::Done(Ret::Primary(PrimaryResult::plain(
             Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: FlanStringAtom::from(CLASS_NAME),
+                    id: Id::from(CLASS_NAME),
                     span: class_span,
                 }),
                 name,

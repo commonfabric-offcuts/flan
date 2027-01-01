@@ -9,7 +9,7 @@ import {
 import {
   Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode,
   GuardCheck, IgnoredResults, Intrinsics, IsVoid, Literal, Message,
-  OptionalGuard, Program, Throw, Try, VarRef, VoidWrangler
+  OptionalGuard, Program, Throw, Try, VarId, VarRef, VoidWrangler
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -565,7 +565,8 @@ describe('evaluation', () => {
         Call.of(Intrinsics.of(), 'message',
           [Literal.of(new FabricSymbol('m')), e], SPAN), null)],
       ['the message of a breaker\'s call', (e) => Block.of([], Call.ofMessage(
-        VarRef.of('b'), Message.of('break', [e], SPAN), null), null, 'b')],
+        VarRef.of(VarId.ofBreaker('b')), Message.of('break', [e], SPAN), null),
+      null, VarId.ofBreaker('b'))],
       ['an `OptionalGuard`', () => Call.of(FunctionNode.of(null, [], ONE, null,
         null, true, false, OptionalGuard.of(VarRef.of('guard'), SPAN)),
       'op ()', [])]

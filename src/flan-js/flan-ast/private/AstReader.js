@@ -7,6 +7,7 @@ import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstWalk } from '#p/AstWalk';
+import { EscapeTargets } from '#p/EscapeTargets';
 import { FlanAstErrors } from '#p/FlanAstErrors';
 import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
@@ -39,6 +40,7 @@ import { Try } from '#x/Try';
 import { UniversalPrelude } from '#x/UniversalPrelude';
 import { UnusedBindings } from '#x/UnusedBindings';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
 import { VoidGuard } from '#x/VoidGuard';
@@ -93,7 +95,7 @@ export class AstReader {
     ['Arg',          AstReader.#type('arg',
       'id? kind key? guard? doc? unused?')],
     ['Block',        AstReader.#type('block',
-      'breakerName? vars? funcs? statements result? resultOpt?')],
+      'breakerId? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target message')],
     ['ClassVar',     AstReader.#type('classVar',
       'id guard? opt? mutable? memberClass? unused? doc?')],
@@ -246,13 +248,15 @@ export class AstReader {
   }
 
   /**
-   * Checks a tree read whole, as a program's text is checked when parsed:
-   * that every unnamed `break` and `continue` in it has a loop in its
-   * function to refer to (see {@link LoopBreaks}), that no stated result in it
-   * is unused (see {@link IgnoredResults}), that its classes keep their rules
-   * (see {@link ClassChecks}), that no declaration in it uses its own name in
-   * its expression (see {@link OwnDeclarationUses}), and that every binding in
-   * it is used, or marked `unused` and not used (see {@link UnusedBindings}).
+   * Checks a tree read whole, as a program's text is checked when parsed: that
+   * every unnamed `break` and `continue` in it has a loop in its function to
+   * refer to (see {@link LoopBreaks}), that it refers to their breakers, and to
+   * a `return`'s, only as those do (see {@link EscapeTargets}), that no stated
+   * result in it is unused (see {@link IgnoredResults}), that its classes keep
+   * their rules (see {@link ClassChecks}), that no declaration in it uses its
+   * own name in its expression (see {@link OwnDeclarationUses}), and that every
+   * binding in it is used, or marked `unused` and not used (see {@link
+   * UnusedBindings}).
    *
    * @param {FlanNode} root The tree's root.
    * @returns {FlanNode} The root.
@@ -264,6 +268,13 @@ export class AstReader {
     if (loopProblem !== null) {
       throw FlanAstErrors.loopBreak(FlanAstErrors.pathText(loopProblem.path),
         LoopBreaks.messageOf(loopProblem));
+    }
+
+    const escapeProblem = EscapeTargets.firstOf(root);
+
+    if (escapeProblem !== null) {
+      throw FlanAstErrors.escapeTarget(
+        FlanAstErrors.pathText(escapeProblem.path), escapeProblem.message);
     }
 
     const found = IgnoredResults.firstOf(root);
@@ -597,6 +608,11 @@ export class AstReader {
     }
 
     const [, typeName, version] = match;
+
+    if (tag === VarId.TAG.string) {
+      throw FlanAstErrors.notANode(FlanAstErrors.pathText(path), 'a `VarId`');
+    }
+
     const type = (version === '1') ? AstReader.#TYPES.get(typeName) : null;
 
     if (!type) {
@@ -650,6 +666,29 @@ export class AstReader {
           `a valid \`${typeName}\``, `one where ${e.message}`);
       }
       throw e;
+    }
+  }
+
+  /**
+   * Checks that a guard, if it is a `VarRef`, refers to a variable which the
+   * program names, and not to one which the language makes.
+   *
+   * @param {string} kind The node's kind.
+   * @param {FabricPickle} value The node, as a value.
+   * @param {?Array<string|number>} path Where, or `null` while only reading
+   *   (see {@link #read}).
+   */
+  static #checkGuardName(kind, value, path) {
+    const { payload } = value;
+    const id          = ((kind === 'varRef') && (payload instanceof FabricRecord))
+      ? payload.getElseNull('id')
+      : null;
+
+    if (id instanceof FabricPickle) {
+      throw FlanAstErrors.fieldForm(
+        FlanAstErrors.pathText(AstReader.#step(path, 'id')),
+        'a `symbol` (a guard is a variable which a program names)',
+        AstReader.#got(id));
     }
   }
 
@@ -721,6 +760,7 @@ export class AstReader {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'a `VarRef`', typeName);
         }
+        AstReader.#checkGuardName(kind, value, path);
         break;
       }
 
@@ -729,6 +769,7 @@ export class AstReader {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'a `VarRef`, an `OptionalGuard`, or a `VoidGuard`', typeName);
         }
+        AstReader.#checkGuardName(kind, value, path);
         break;
       }
 
@@ -737,6 +778,7 @@ export class AstReader {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
             'a `VarRef` or an `OptionalGuard`', typeName);
         }
+        AstReader.#checkGuardName(kind, value, path);
         break;
       }
 
@@ -880,9 +922,9 @@ export class AstReader {
 
     switch (typeName) {
       case 'Block': {
-        const breakerName = (get('breakerName') === null)
+        const breakerId  = (get('breakerId') === null)
           ? null
-          : symbol('breakerName');
+          : AstReader.#varId(req('breakerId'), at('breakerId'), 'a `VarId`');
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
@@ -914,7 +956,7 @@ export class AstReader {
             'absent, in a block with no result', '`true`');
         }
 
-        return Block.of(statements, result, span, breakerName, vars, funcs,
+        return Block.of(statements, result, span, breakerId, vars, funcs,
           resultOpt);
       }
 
@@ -1424,7 +1466,11 @@ export class AstReader {
       }
 
       case 'VarRef': {
-        return VarRef.of(symbol('id'), span);
+        const id = req('id');
+
+        return VarRef.of((id instanceof FabricSymbol)
+          ? id.string
+          : AstReader.#varId(id, at('id'), 'a `symbol` or a `VarId`'), span);
       }
 
       case 'VarSet': {
@@ -1706,9 +1752,8 @@ export class AstReader {
 
   /**
    * Checks a `Function` whose `resultGuard` is `VoidGuard`: its body must be a
-   * block with no result expression (directly, or inside its `break return`
-   * wrapper block) and must not invoke `break return` with a value or escape
-   * that breaker.
+   * block with no result expression (directly, or inside the block which a
+   * `return` ends), and no `return` in it may have a value.
    *
    * @param {FlanNode} body The function's `expr`.
    * @param {?ReadonlyArray<string|number>} path Where `body` is.
@@ -1718,15 +1763,13 @@ export class AstReader {
       throw FlanAstErrors.voidFunctionResult(FlanAstErrors.pathText(path));
     }
 
-    const returnBreaker = Block.breakerNameOf(Function.RETURN_KEYWORD);
-
-    if (body.breakerName === null) {
+    if (body.breakerId === null) {
       if (body.result !== null) {
         throw FlanAstErrors.voidFunctionResult(
           FlanAstErrors.pathText(AstReader.#step(path, 'result')));
       }
       return;
-    } else if (body.breakerName !== returnBreaker) {
+    } else if (body.breakerId !== VarId.RETURN) {
       throw FlanAstErrors.voidFunctionResult(FlanAstErrors.pathText(path));
     }
 
@@ -1734,7 +1777,7 @@ export class AstReader {
       const resultPath = AstReader.#step(path, 'result');
 
       if ((body.result.kind !== 'block')
-          || (body.result.breakerName !== null)) {
+          || (body.result.breakerId !== null)) {
         throw FlanAstErrors.voidFunctionResult(
           FlanAstErrors.pathText(resultPath));
       } else if (body.result.result !== null) {
@@ -1743,81 +1786,88 @@ export class AstReader {
       }
     }
 
-    // What the block declares so far. Each variable is in scope only after its
-    // own declaration.
-    const inner = new Set();
-
-    /**
-     * Checks one subtree inside the `break return` block for any unshadowed
-     * use of `break return` other than a bare `return`.
-     *
-     * @param {FlanNode} node The subtree.
-     * @param {?ReadonlyArray<string|number>} at Its path.
-     * @returns {?{ path: ?ReadonlyArray<string|number> }} The first problem,
-     *   or `null`.
-     */
-    const checkPart = (node, at) => AstWalk.firstOf(node, at, inner, null,
-      (n, where, shadow) => {
-        if ((shadow !== null) && shadow.has(returnBreaker)) {
-          return null;
-        }
-
-        if ((n.kind === 'call') && (n.target.kind === 'varRef')
-            && (n.target.id === returnBreaker)) {
-          const isBareReturn = (n.name === Block.BREAK_METHOD)
-            && (n.args !== null) && (n.args.length === 0)
-            && (n.keywords === null);
-
-          return isBareReturn ? AstWalk.SKIP : { path: where };
-        } else if ((n.kind === 'varRef') && (n.id === returnBreaker)) {
-          return { path: where };
-        }
-
-        return null;
-      });
-
-    let bad = null;
-
-    for (let i = 0; (i < body.vars.length) && (bad === null); i++) {
-      const varGuard = body.vars[i].guard;
-
-      if (varGuard !== null) {
-        bad = checkPart(varGuard,
-          AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
-            'guard'));
+    const isBareReturn = (/** @type {*} */ n) =>
+      (n.name === Block.BREAK_METHOD) && (n.args?.length === 0)
+        && (n.keywords === null);
+    const bad          = AstWalk.firstOf(body, path, null, null, (n, where) => {
+      if ((n.kind === 'block') && (n.breakerId === VarId.RETURN)
+          && (n !== body)) {
+        // That of a function inside, which has its own `return`s.
+        return AstWalk.SKIP;
       }
 
-      if (bad === null) {
-        bad = checkPart(body.vars[i].expr,
-          AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
-            'expr'));
-      }
-
-      inner.add(body.vars[i].id);
-    }
-
-    for (const f of body.funcs) {
-      inner.add(/** @type {string} */ (f.id));
-    }
-
-    for (let i = 0; (i < body.funcs.length) && (bad === null); i++) {
-      bad = checkPart(body.funcs[i],
-        AstReader.#step(AstReader.#step(path, 'funcs'), i));
-    }
-
-    for (let i = 0; (i < body.statements.length) && (bad === null); i++) {
-      bad = checkPart(body.statements[i],
-        AstReader.#step(AstReader.#step(path, 'statements'), i));
-    }
-
-    if ((bad === null) && (body.result !== null)) {
-      bad = checkPart(body.result, AstReader.#step(path, 'result'));
-    }
+      return ((n.kind === 'call') && (n.target.kind === 'varRef')
+          && (n.target.id === VarId.RETURN) && !isBareReturn(n))
+        ? { path: where }
+        : null;
+    });
 
     if (bad !== null) {
       throw FlanAstErrors.voidFunctionReturnValue(
         FlanAstErrors.pathText(bad.path));
     }
+  }
+
+  /**
+   * Reads a `VarId`.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {?Array<string|number>} path Where.
+   * @param {string} expected What may stand there, as words.
+   * @returns {VarId} The id.
+   */
+  static #varId(value, path, expected) {
+    if (!((value instanceof FabricPickle)
+        && (value.tag.string === VarId.TAG.string))) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(path), expected,
+        AstReader.#got(value));
+    }
+
+    const { payload } = value;
+
+    if (!(payload instanceof FabricRecord)) {
+      throw FlanAstErrors.payloadForm(FlanAstErrors.pathText(path), 'VarId',
+        'a `record`', AstReader.#got(payload));
+    }
+
+    for (const field of payload.keys()) {
+      if (!['role', 'name'].includes(field)) {
+        throw FlanAstErrors.unexpectedField(FlanAstErrors.pathText(path),
+          'VarId', field);
+      }
+    }
+
+    const roleAt    = AstReader.#step(path, 'role');
+    const nameAt    = AstReader.#step(path, 'name');
+    const roleValue = payload.getElseNull('role');
+    const nameValue = payload.getElseNull('name');
+
+    if (roleValue === null) {
+      throw FlanAstErrors.missingField(FlanAstErrors.pathText(path), 'VarId',
+        'role');
+    }
+
+    const role      = (roleValue instanceof FabricSymbol)
+      ? roleValue.string
+      : '';
+    const isBreaker = (role === VarId.BREAKER_ROLE);
+    const unnamed   = VarId.ofRoleElseNull(role);
+
+    if (!isBreaker && (unnamed === null)) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(roleAt),
+        `one of ${VarId.ROLES.map((r) => `\`@${r}\``).join(', ')}`,
+        AstReader.#got(roleValue));
+    } else if (isBreaker && (nameValue === null)) {
+      throw FlanAstErrors.missingField(FlanAstErrors.pathText(path), 'VarId',
+        'name');
+    } else if (!isBreaker && (nameValue !== null)) {
+      throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(nameAt),
+        'no `name` (only a `@breaker` has one)', AstReader.#got(nameValue));
+    }
+
+    return unnamed
+      ?? VarId.ofBreaker(AstReader.#symbol(
+        /** @type {BaseFabricValue} */ (nameValue), nameAt));
   }
 
   /**

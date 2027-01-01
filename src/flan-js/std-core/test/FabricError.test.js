@@ -228,9 +228,8 @@ describe('FabricError', () => {
     const WORDS = [
       'method', 'function', 'getter', 'bracket', 'call', 'slice', 'input',
       'output', 'reader', 'stream', 'stackOverflow', 'other', 'print',
-      'keyword', 'start', 'end', 'break return', 'break break',
-      'break continue', 'exit', 'pickle', 'hash', 'quantUnit', 'fval1',
-      'get x', ''
+      'keyword', 'start', 'end', 'breaker', 'exit', 'pickle', 'hash',
+      'quantUnit', 'fval1', 'get x', ''
     ];
 
     /**

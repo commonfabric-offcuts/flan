@@ -1,14 +1,16 @@
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+/** @typedef {import('#x/VarId').VarId} VarId */
 
 /**
  * The calls of a block's breaker which are in tail position in the block,
  * found from the tree's structure alone, for evaluating them without the
- * breaker: such a call, `#ident("break k").break(v)` (as `return v` and
- * `break k v` are written), ends the block with `v` just as the block
+ * breaker: such a call, `(breaker k).break(v)` (as `break k v` is written, and
+ * `return v` likewise), ends the block with `v` just as the block
  * producing `v` as its result would, so it can be evaluated that way, with
  * no escape thrown and caught. The block itself needs no breaker at all when
  * every reference to its breaker is such a call.
@@ -32,9 +34,8 @@ import { Block } from '#x/Block';
  *
  * A breaker's call is one of the form the parser makes: a call of the method
  * `break`, with at most one argument and no keyword arguments, on a
- * reference to the breaker's name which no declaration inside the block
- * hides. If a declaration inside the block hides the name at a call in tail
- * position, nothing is found, and the block is evaluated as written.
+ * reference to the breaker. No block in tail position has a breaker of its own,
+ * so a reference there is to this block's.
  */
 export class TailBreaks {
   /** @type {Readonly<Set<Call>>} The breaker's calls in tail position. */
@@ -108,9 +109,9 @@ export class TailBreaks {
    *   breaker or no call of it in tail position.
    */
   static of(block, mayBeVoid) {
-    const name = block.breakerName;
+    const id = block.breakerId;
 
-    if (name === null) {
+    if (id === null) {
       return null;
     }
 
@@ -119,41 +120,26 @@ export class TailBreaks {
     /** @type {Set<Block>} */
     const moved = new Set();
 
-    TailBreaks.#blockTail(block, name, mayBeVoid, calls, moved);
+    TailBreaks.#blockTail(block, id, mayBeVoid, calls, moved);
 
     if (calls.size === 0) {
       return null;
     }
 
     // The references to the breaker: a walk of the block's contents as a
-    // block with no breaker, so that a reference which no declaration inside
-    // hides is to this block's breaker.
+    // block with no breaker, so that a reference which no block inside hides is
+    // to this block's breaker.
     const targets  = new Set([...calls].map((c) => c.target));
     const contents = Block.of([...block.statements], block.result,
       block.span, null, [...block.vars], [...block.funcs]);
-    let   hidden   = false;
-    let   others   = false;
+    const other    = AstWalk.firstOf(contents, null, new Set(), null,
+      (node, path_unused, shadow) => ((node.kind === 'varRef')
+          && (node.id === id) && !targets.has(node)
+          && !(/** @type {NamesInScope} */ (shadow)).has(id))
+        ? node
+        : null);
 
-    AstWalk.firstOf(contents, null, new Set(), null,
-      (node, path_unused, shadow) => {
-        if ((node.kind === 'varRef') && (node.id === name)) {
-          if (/** @type {Set<string>} */ (shadow).has(name)) {
-            if (targets.has(node)) {
-              hidden = true;
-            }
-          } else if (!targets.has(node)) {
-            others = true;
-          }
-        }
-
-        return null;
-      });
-
-    if (hidden) {
-      return null;
-    }
-
-    return new TailBreaks(calls, moved, others);
+    return new TailBreaks(calls, moved, other !== null);
   }
 
   /**
@@ -161,15 +147,15 @@ export class TailBreaks {
    * or one with no breaker of its own in tail position).
    *
    * @param {Block} block The block.
-   * @param {string} name The breaker's name.
+   * @param {VarId} id The breaker's id.
    * @param {boolean} mayBeVoid Whether the value here may be `void`.
    * @param {Set<Call>} calls Where to add the calls found.
    * @param {Set<Block>} moved Where to add the blocks whose last statement is
    *   in tail position.
    */
-  static #blockTail(block, name, mayBeVoid, calls, moved) {
+  static #blockTail(block, id, mayBeVoid, calls, moved) {
     if (block.result !== null) {
-      TailBreaks.#tail(block.result, name, mayBeVoid, calls, moved);
+      TailBreaks.#tail(block.result, id, mayBeVoid, calls, moved);
       return;
     }
 
@@ -177,14 +163,14 @@ export class TailBreaks {
     const last           = statements[statements.length - 1];
 
     if ((last === undefined)
-        || !TailBreaks.#isTailForm(last, name, mayBeVoid)) {
+        || !TailBreaks.#isTailForm(last, id, mayBeVoid)) {
       return;
     }
 
     const lastCalls = new Set();
     const lastMoved = new Set();
 
-    TailBreaks.#tail(last, name, mayBeVoid, lastCalls, lastMoved);
+    TailBreaks.#tail(last, id, mayBeVoid, lastCalls, lastMoved);
 
     if (lastCalls.size !== 0) {
       moved.add(block);
@@ -204,42 +190,42 @@ export class TailBreaks {
    * itself in tail position.
    *
    * @param {FlanNode} node The expression.
-   * @param {string} name The breaker's name.
+   * @param {VarId} id The breaker's id.
    * @param {boolean} mayBeVoid Whether the value here may be `void`.
    * @param {Set<Call>} calls Where to add the calls found.
    * @param {Set<Block>} moved Where to add the blocks whose last statement is
    *   in tail position.
    */
-  static #tail(node, name, mayBeVoid, calls, moved) {
+  static #tail(node, id, mayBeVoid, calls, moved) {
     switch (node.kind) {
       case 'call': {
-        if (TailBreaks.#isBreak(node, name, mayBeVoid)) {
+        if (TailBreaks.#isBreak(node, id, mayBeVoid)) {
           calls.add(/** @type {Call} */ (node));
         }
         return;
       }
 
       case 'if': {
-        TailBreaks.#tail(node.then, name, mayBeVoid, calls, moved);
+        TailBreaks.#tail(node.then, id, mayBeVoid, calls, moved);
 
         if (node.else !== null) {
-          TailBreaks.#tail(node.else, name, mayBeVoid, calls, moved);
+          TailBreaks.#tail(node.else, id, mayBeVoid, calls, moved);
         }
         return;
       }
 
       case 'try': {
-        TailBreaks.#tail(node.body, name, mayBeVoid, calls, moved);
+        TailBreaks.#tail(node.body, id, mayBeVoid, calls, moved);
 
         if (node.handler !== null) {
-          TailBreaks.#tail(node.handler, name, mayBeVoid, calls, moved);
+          TailBreaks.#tail(node.handler, id, mayBeVoid, calls, moved);
         }
         return;
       }
 
       case 'block': {
-        if (node.breakerName === null) {
-          TailBreaks.#blockTail(node, name,
+        if (node.breakerId === null) {
+          TailBreaks.#blockTail(node, id,
             mayBeVoid && ((node.result === null) || node.resultOpt), calls,
             moved);
         }
@@ -260,35 +246,35 @@ export class TailBreaks {
    * moved or not).
    *
    * @param {FlanNode} node The statement.
-   * @param {string} name The breaker's name.
+   * @param {VarId} id The breaker's id.
    * @param {boolean} mayBeVoid Whether the value here may be `void`.
    * @returns {boolean} Whether it holds.
    */
-  static #isTailForm(node, name, mayBeVoid) {
+  static #isTailForm(node, id, mayBeVoid) {
     switch (node.kind) {
       case 'call': {
-        return TailBreaks.#isBreak(node, name, mayBeVoid);
+        return TailBreaks.#isBreak(node, id, mayBeVoid);
       }
 
       case 'if': {
-        return TailBreaks.#isTailForm(node.then, name, mayBeVoid)
+        return TailBreaks.#isTailForm(node.then, id, mayBeVoid)
           && ((node.else === null)
-            || TailBreaks.#isTailForm(node.else, name, mayBeVoid));
+            || TailBreaks.#isTailForm(node.else, id, mayBeVoid));
       }
 
       case 'try': {
-        return TailBreaks.#isTailForm(node.body, name, mayBeVoid)
+        return TailBreaks.#isTailForm(node.body, id, mayBeVoid)
           && ((node.handler === null)
-            || TailBreaks.#isTailForm(node.handler, name, mayBeVoid));
+            || TailBreaks.#isTailForm(node.handler, id, mayBeVoid));
       }
 
       case 'block': {
-        if (node.breakerName !== null) {
+        if (node.breakerId !== null) {
           return false;
         }
 
         return (node.result === null)
-          || TailBreaks.#isTailForm(node.result, name,
+          || TailBreaks.#isTailForm(node.result, id,
             mayBeVoid && node.resultOpt);
       }
 
@@ -299,20 +285,20 @@ export class TailBreaks {
   }
 
   /**
-   * Indicates whether a node is a call of the breaker of the given name, of
-   * the form the parser makes: a `Message` node of the method `break`, with
-   * at most one argument and no keyword arguments, on a reference to the
-   * name; and with one, where the value there may not be `void`.
+   * Indicates whether a node is a call of the breaker of the given id, of the
+   * form the parser makes: a `Message` node of the method `break`, with at most
+   * one argument and no keyword arguments, on a reference to the breaker; and
+   * with one, where the value there may not be `void`.
    *
    * @param {FlanNode} node The node.
-   * @param {string} name The breaker's name.
+   * @param {VarId} id The breaker's id.
    * @param {boolean} mayBeVoid Whether the value there may be `void`.
    * @returns {boolean} Whether it is.
    */
-  static #isBreak(node, name, mayBeVoid) {
+  static #isBreak(node, id, mayBeVoid) {
     if ((node.kind !== 'call') || (node.message.kind !== 'message')
-        || (node.name !== 'break') || (node.keywords !== null)
-        || (node.target.kind !== 'varRef') || (node.target.id !== name)) {
+        || (node.name !== Block.BREAK_METHOD) || (node.keywords !== null)
+        || (node.target.kind !== 'varRef') || (node.target.id !== id)) {
       return false;
     }
 

@@ -34,11 +34,12 @@ export class ProgramChecks {
 
     return UnboundNames.allOf(program, (name) => names.has(name))
       .map((variable) => {
-        const { id: name } = variable;
+        const { id } = variable;
+        const hint   = (typeof id === 'string') ? hintOf(id) : '';
 
         return {
           message: 'Unbound variable: '
-            + `\`${VarRef.variableTextOf(name)}\`${hintOf(name)}.`,
+            + `\`${VarRef.variableTextOf(id)}\`${hint}.`,
           span: spanOf(variable)
         };
       });

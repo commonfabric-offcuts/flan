@@ -137,11 +137,11 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   one, and its `expr` the block; with <code>=> <i>expression</i></code> in place
   of the block (not allowed with `:: void`), its `expr` is the expression. If
   the body uses `return` (not counting the bodies of
-  functions inside it), the `expr` is instead a `Block` whose `breakerName` is
-  `break return`, with no statements, and whose `result` is the block or
-  expression; `return` and <code>return
-  <i>expression</i></code> are `Call`s of `break` on the `VarRef` of `break
-  return`, with no argument or with the expression as its one argument. A body
+  functions inside it), the `expr` is instead a `Block` whose `breakerId` is the
+  [`VarId`](./VarIdAst.md) of the `role` `@return`, with no statements, and whose
+  `result` is the block or expression; `return` and <code>return
+  <i>expression</i></code> are `Call`s of `break` on a `VarRef` with that `id`,
+  with no argument or with the expression as its one argument. A body
   which does not use `return` has no such `Block`. A function statement is the
   same `Function`, in a `Block`'s `funcs`.
 * <code>class <i>name</i> { ... }</code> is a `Class`, in a `Block`'s `funcs` as
@@ -234,34 +234,33 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   new"(<i>arguments</i>)</code> is: a `Call` whose `target` is the class and
   whose message's name is `@"op new"`.
   No node is a construction's own.
-* <code>block <i>name</i> { ... }</code> is a `Block` whose `breakerName` is
-  <code>break <i>name</i></code>. <code>break <i>name</i></code> and
-  <code>break <i>name</i> <i>expression</i></code> are a `Call` of `break` on
-  the `VarRef` of <code>break <i>name</i></code>, with no argument or with the
+* <code>block <i>name</i> { ... }</code> is a `Block` whose `breakerId` is the
+  `VarId` of the `role` `@breaker` and the `name` _name_. <code>break
+  <i>name</i></code> and <code>break <i>name</i> <i>expression</i></code> are a
+  `Call` of `break` on a `VarRef` with that `id`, with no argument or with the
   expression as its one argument; <code>breaker <i>name</i></code> is that
   `VarRef`.
 * <code>while (<i>condition</i>) <i>block</i></code> is a `Block` with no
-  `result` whose `breakerName` is `break break` and whose one statement is a
-  `Loop`, whose `expr` is a `Block` with no `result` whose `breakerName` is
-  `break continue` and whose one statement is an `If` with the condition as
-  its `test`, the block as `then`, and as `else` a `Call` of `break` on the
-  `VarRef` of `break break` with no argument:
+  `result` whose `breakerId` is the `VarId` of the `role` `@break` and whose one
+  statement is a `Loop`, whose `expr` is a `Block` with no `result` whose
+  `breakerId` is that of the `role` `@continue` and whose one statement is an
+  `If` with the condition as its `test`, the block as `then`, and as `else` a
+  `Call` of `break` on a `VarRef` of the outer one's with no argument:
 
   <pre>
-  Block { breakerName: @"break break", statements: [Loop { expr:
-    Block { breakerName: @"break continue", statements: [
+  Block { breakerId: VarId { role: @break }, statements: [Loop { expr:
+    Block { breakerId: VarId { role: @continue }, statements: [
       If { test: <i>condition</i>, then: <i>block</i>,
-        else: Call { target: VarRef @"break break", name: @break,
-          args: [] } }] }] }
+        else: Call { target: VarRef { id: VarId { role: @break } },
+          name: @break, args: [] } }] }] }
   </pre>
 
   The `while`'s value is the outer `Block`'s, which only a `break` gives,
   and the value of its block is never used.
 
-  `break`, <code>break <i>expression</i></code>, and `continue` are the `Call`s
-  that `break break`, <code>break break <i>expression</i></code>, and
-  `break continue` would be, if `break` and `continue` were not reserved:
-  `Call`s of `break` on the `VarRef`s of `break break` and `break continue`.
+  `break`, <code>break <i>expression</i></code>, and `continue` are `Call`s of
+  `break` too, on a `VarRef` with the `id` of the `role` `@break` or
+  `@continue`.
 * A value marked with `?` (<code>return ?<i>operand</i></code>, <code>break
   ?<i>operand</i></code>, <code>break <i>name</i> ?<i>operand</i></code>) makes
   the escape a `Call` of `break` whose message is made at run time instead,
@@ -273,18 +272,13 @@ A call written <code><i>t</i>.<i>n</i>(<i>a</i>)</code> stands for the same.
   leaves it absent (see [producing `void`](../evaluation.md#producing-void)). A
   function with a block has `resultOpt` `true`, and its block determines what it
   produces.
-* So every escape is a `Call` of `break` on a `VarRef`, of a name that a
-  `Block`'s `breakerName` binds: <code>break <i>name</i></code>, `break break`,
-  `break continue`, or `break return`. The `Call` has the span of all of the
+* So every escape is a `Call` of `break` on a `VarRef` whose `id` is the
+  `breakerId` of a `Block` around it. The `Call` has the span of all of the
   escape, its value included, and the `VarRef` that of just the words which say
   which breaker it is: `break`, `continue`, `return`, or <code>break
   <i>name</i></code>. (The `Call` which ends a `while`, where its test is
   `false`, has no text of its own, and so no span, and neither does its
-  `VarRef`.) None of these names is an identifier, so no declaration written
-  with an identifier binds one; a `VarDef`, an argument, or a `Function` in a
-  `Block`'s `funcs` may still bind one (written with `#ident()`, or given in an
-  AST), and then the escapes in its scope call `break` on whatever it binds, as
-  any `Call` would.
+  `VarRef`.) No declaration hides a breaker, whatever its name.
 * `void` as an expression is the empty `Block`: no statements and no
   `result`.
 * A variable reference is a `VarRef`.

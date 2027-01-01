@@ -792,7 +792,7 @@ export class ClassExec {
           // stored (see `Unassigned`), which then evaluates them.
           cloned.resolve = () => {
             for (const { guard, argIndex } of entries) {
-              const name = /** @type {*} */ (guard).name;
+              const name = /** @type {*} */ (guard).id;
 
               MemberGuardExec.setGuard(cloned, argIndex,
                 ClassExec.#earlyGuardOf(name, guard.span,

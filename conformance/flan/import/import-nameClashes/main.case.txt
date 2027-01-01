@@ -27,13 +27,11 @@ $ flan project.flan
 --
 
 #
-# A named block's breaker and a renamed constructor argument have names which are
-# made of the block's and the argument's.
+# A renamed constructor argument has a name which is made of the argument's.
 #
 
 $ flan madeNames.flan
 [#Class(Int),1]
-#Class(Int)
 --
 
 #
