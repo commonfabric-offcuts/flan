@@ -145,6 +145,7 @@ each of them, and that no variant is empty or repeated.
 fn partsOf(text :: String, spec :: Record) :: Record {
   const parts    = splitValue(text, spec)
   const option   = `$`--${spec[@kind]}-format$``
+  const isList   = text.locate(#char(":"))? || text.locate(#char(","))?
   const ?written = parts[@variants]
   let   variants = {}
 
@@ -163,9 +164,10 @@ fn partsOf(text :: String, spec :: Record) :: Record {
         if (!hasValue) {
           bad(`${option} variant $`${name}$` takes a value: write $`${name}=<value>$`.`)
         }
-      } else if (text.locate(#char(":"))?) {
+      } else if (isList) {
         bad(`Unknown ${spec[@kind]}-format variant: ${code(name)}.`)
       } else {
+        // A word by itself, which could have been meant as either.
         bad(`Unknown ${spec[@kind]} format: ${code(variant)}.`)
       }
 
