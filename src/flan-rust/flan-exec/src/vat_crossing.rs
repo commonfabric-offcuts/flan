@@ -733,6 +733,12 @@ pub(crate) fn end_vat_tree(
         let reason = custom_ending
             .unwrap_or_else(|| VatEnding::new(Problem::EndedByController {}, Vec::new()));
         let children = vats.end_vat_single(vid, reason, &mut failures);
+        if vid != root
+            && let Some(vat) = vats.get_mut(vid)
+        {
+            // What there is to tell is for the supervisor of the vat which all of these are beneath.
+            vat.supervision = None;
+        }
         for child in children.into_iter().rev() {
             stack.push((child, None));
         }
@@ -742,14 +748,15 @@ pub(crate) fn end_vat_tree(
 
 /// Does for the root vat what the ending of any other does, without ending it, when a batch
 /// host run finishes or an interactive session exits: closes the files which it opened, in
-/// order, and then ends each of its children which isn't reaped. Passes on the failures.
+/// order, and then ends each of its children which isn't reaped. The failures are for the host.
 pub(crate) fn release_root(vats: &mut VatTable, heap: &mut SessionHeap) {
+    vats.end_messages();
     let failures = vats.root().close_opened_files();
-    vats.pass_on(failures);
+    vats.report(failures);
     for child in vats.root().children_ids() {
         let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
         let failures = end_vat_tree(vats, heap, child, ending);
-        vats.pass_on(failures);
+        vats.report(failures);
     }
 }
 

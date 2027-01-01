@@ -1,6 +1,6 @@
 #
 # A vat's supervisor, the object which its maker gives for it: what it is told
-# of by `vatEnded()`, when, and in which order.
+# of by `vatEnded()` and `unhandledError()`, when, and in which order.
 #
 
 # Each way for a vat to end, but by its controller.
@@ -90,69 +90,143 @@ true, true, false
 $ flan --eval "$(cat common.flan chain.flan)"
 told 10 times
 told 20 times
+told of 10 errors
 --
 
 # No more than 1000 messages wait for one vat.
 
 $ flan --eval "$(cat common.flan waiting.flan)"
 1002 have ended
+and an error
 999
 1000
 --
+stderr:
+(text)@74+22: #my.Mistake@1{}
+--
+exit 1
 
-# What becomes of the call of `vatEnded()` has no effect on anything else.
+# What the call of `vatEnded()` does to its own vat, and where there is nothing
+# to call.
 
 $ flan --eval "$(cat common.flan logger.flan fails.flan)"
-it throws
 it ends its own vat, which is supervised too
   log: core.problem.Exited@1
 it lacks the method
-it takes other arguments
 its own vat has ended
 The vat has ended: The vat's program called `exit` with status 3.
 --
+
+# An error which a method of a supervisor raises goes to the supervisor of the
+# vat which gave that one, and so on up.
+
+$ flan --eval "$(cat common.flan logger.flan unhandled.flan)"
+nothing is thrown
+`vatEnded()` throws
+  log: unhandled: #my.Mistake@1{}
+it ends its own vat
+  log: core.problem.Exited@1
+it is handled
+  first: unhandled: #my.Mistake@1{}
+it is thrown again
+  first: unhandled: #my.Mistake@1{}
+  log: unhandled: #my.Mistake@1{}
+another is thrown, of which it is the cause
+  first: unhandled: #my.Mistake@1{}
+  log: unhandled: #my.Other@1{}
+another is thrown
+  first: unhandled: #my.Mistake@1{}
+  log: unhandled: #my.Mistake@1{}
+  log: unhandled: #my.Other@1{}
+its handler ends the vat
+  first: unhandled: #my.Mistake@1{}
+  log: core.problem.Exited@1
+  log: unhandled: #my.Mistake@1{}
+the vat which gave it is gone
+  log: unhandled: #my.Mistake@1{}
+  log: unhandled: #my.Gone@1{}
+--
+
+# One which nobody handles is reported by the tool, once the program is done.
+
+$ flan --eval "$(cat common.flan top.flan)"
+the program is done
+told: #my.Inner@1{}
+5
+--
+stderr:
+(text)@74+22: #my.Mistake@1{}
+(program):22:27-33: Index must be an `Int`; got a value of class `Symbol`.
+(text)@74+20: #my.Inner@1{}
+(program):20:5-24: #my.Other@1{}
+--
+exit 1
 
 #
 # The end of a run: an object of the program's own is told once the program is
 # done, before its value is printed, and not if it exits or fails.
 #
 
-$ flan --eval 'class S { public vatEnded(-, -) { stdout.printStr("told\n") } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; stdout.printStr("done\n"); => 5'
+$ flan --eval 'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { stdout.printStr("told\n") } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; stdout.printStr("done\n"); => 5'
 done
 told
 5
 --
 
-$ flan --eval 'class S { public vatEnded(-, -) { stdout.printStr("told\n") } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; intrinsics.exit.break(4)'
+$ flan --eval 'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { stdout.printStr("told\n") } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; intrinsics.exit.break(4)'
 --
 exit 4
 
-$ flan --eval 'class S { public vatEnded(-, -) { stdout.printStr("told\n") } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; [1][@x]'
+$ flan --eval 'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { stdout.printStr("told\n") } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; [1][@x]'
 --
 stderr:
-(program):1:191-197: Index must be an `Int`; got a value of class `Symbol`.
+(program):1:223-229: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
 #
-# Such an object may still end the run as it is told, and an error which it
-# raises otherwise has no effect.
+# Such an object may still end the run as it is told. An error which it raises
+# otherwise is reported, and does not keep the value from being printed.
 #
 
-$ flan --eval 'class S { public vatEnded(-, -) { intrinsics.exit.break(6) } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; => 5'
+$ flan --eval 'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { intrinsics.exit.break(6) } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; => 5'
 --
 exit 6
 
-$ flan --eval 'class S { public vatEnded(-, -) => 2 ** 1000000000 }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; => 5'
+$ flan --eval 'class S { public unhandledError(-, -) {}; public vatEnded(-, -) => 2 ** 1000000000 }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; => 5'
 --
 stderr:
-(program):1:36-50: `int` too large: more than 524288 bits.
+(program):1:68-82: `int` too large: more than 524288 bits.
 --
 exit 1
 
-$ flan --eval 'class S { public vatEnded(-, -) { throw #my.Mistake@1 {} } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; => 5'
+$ flan --eval 'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { throw #my.Mistake@1 {} } }; const v = vats.make(dataFormats.flanCode.parse("intrinsics.exit.break(1)"), supervisor: new S()); try { v.init() } catch {}; => 5'
 5
 --
+stderr:
+(program):1:67-88: #my.Mistake@1{}
+--
+exit 1
+
+#
+# Where the program exits or fails, what waits to be told of an error is not, and
+# the error is reported.
+#
+
+$ flan --eval "$(cat common.flan gone.flan); intrinsics.exit.break(4)"
+--
+stderr:
+(text)@74+22: #my.Mistake@1{}
+--
+exit 1
+
+$ flan --eval "$(cat common.flan gone.flan); [1][@x]"
+--
+stderr:
+(program):30:53-59: Index must be an `Int`; got a value of class `Symbol`.
+(text)@74+22: #my.Mistake@1{}
+--
+exit 1
 
 #
 # In a session, an object of the session's own is told after each entry, even
@@ -161,14 +235,14 @@ $ flan --eval 'class S { public vatEnded(-, -) { throw #my.Mistake@1 {} } }; con
 #
 
 $ session flan --tty=none -- 'let n = 0' Enter \
-  'class S { public vatEnded(-, -) { n += 1; stdout.printStr("told\n"); while (n == 3) {} } }' Enter \
+  'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { n += 1; stdout.printStr("told\n"); while (n == 3) {} } }' Enter \
   'const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")' Enter \
   'fn endOne() { try { vats.make(code, supervisor: new S()).init() } catch {} }' Enter \
   '{ endOne(); => n }' Enter '{ endOne(); => [n][@x] }' Enter n Enter \
   '{ n = 2; endOne(); => 9 }' Enter Line:told Ctrl-C n Enter Ctrl-D
 > let n = 0
-> class S { public vatEnded(-, -) { n += 1; stdout.printStr("told\n"); while (n
-== 3) {} } }
+> class S { public unhandledError(-, -) {}; public vatEnded(-, -) { n += 1; stdo
+ut.printStr("told\n"); while (n == 3) {} } }
 > const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")
 > fn endOne() { try { vats.make(code, supervisor: new S()).init() } catch {} }
 > { endOne(); => n }
@@ -188,8 +262,60 @@ Note: Checkpoint restored from before this entry.
 >
 --
 
+# An error which no supervisor handles is reported after the entry, and doesn't
+# undo it.
+
+$ session flan --tty=none -- 'let n = 0' Enter \
+  'class S { public unhandledError(-, -) {}; public vatEnded(-, -) { n += 1; throw #my.Mistake@1 {} } }' Enter \
+  'const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")' Enter \
+  'fn endOne() { try { vats.make(code, supervisor: new S()).init() } catch {} }' Enter \
+  '{ endOne(); => n }' Enter n Enter '{ endOne(); => [n][@x] }' Enter n Enter Ctrl-D
+> let n = 0
+> class S { public unhandledError(-, -) {}; public vatEnded(-, -) { n += 1; thro
+w #my.Mistake@1 {} } }
+> const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")
+> fn endOne() { try { vats.make(code, supervisor: new S()).init() } catch {} }
+> { endOne(); => n }
+0
+(entry #2):1:75-96: #my.Mistake@1{}
+> n
+1
+> { endOne(); => [n][@x] }
+(entry #7):1:16-22: Index must be an `Int`; got a value of class `Symbol`.
+(entry #2):1:75-96: #my.Mistake@1{}
+> n
+2
+>
+--
+
+# If an interrupt stops a supervisor as it is told of an error, the error is
+# reported.
+
+$ session flan --tty=none -- \
+  'class S { public unhandledError(-, -) { stdout.printStr("told\n"); while (true) {} }; public vatEnded(-, -) {} }' Enter \
+  'const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")' Enter \
+  'const text = "class T { public unhandledError(-, -) {}; public vatEnded(-, -) { throw #my.Mistake@1 {} } }; try { vats.make(code, supervisor: new T()).init() } catch {}"' Enter \
+  'vats.make(dataFormats.flanCode.parse(text), grant: { :code, :vats }, supervisor: new S()).init()' Enter \
+  Line:told Ctrl-C 1 Enter Ctrl-D
+> class S { public unhandledError(-, -) { stdout.printStr("told\n"); while (true
+) {} }; public vatEnded(-, -) {} }
+> const code = dataFormats.flanCode.parse("intrinsics.exit.break(1)")
+> const text = "class T { public unhandledError(-, -) {}; public vatEnded(-, -)
+{ throw #my.Mistake@1 {} } }; try { vats.make(code, supervisor: new T()).init()
+} catch {}"
+> vats.make(dataFormats.flanCode.parse(text), grant: { :code, :vats }, superviso
+r: new S()).init()
+told
+^CInterrupted.
+Note: Checkpoint restored from before this entry.
+(text)@66+22: #my.Mistake@1{}
+> 1
+1
+>
+--
+
 #
-# The supervisor is an `Object`.
+# The supervisor is an `Object`, and has the method `unhandledError()`.
 #
 
 $ flan --eval '=> vats.make(dataFormats.flanCode.parse("=> 1"), supervisor: [1])'
@@ -198,3 +324,13 @@ stderr:
 (program):1:4-65: Keyword argument `supervisor` must be an `Object`; got a value of class `Array`.
 --
 exit 1
+
+$ flan --eval "$(cat common.flan checks.flan)"
+an object of its own: Cannot call `.unhandledError()` on `Lacks`: it has no such method.
+one in another vat: Cannot call `.unhandledError()` on `Lacks`: it has no such method.
+a function: Cannot call `.unhandledError()` on an object which has no such method.
+a class: Cannot call `.unhandledError()` on `Lacks`: it has no such method.
+one of the system's: Cannot call `.unhandledError()` on `stdout`: it has no such method.
+one whose vat has ended: false
+one which has it: false
+--

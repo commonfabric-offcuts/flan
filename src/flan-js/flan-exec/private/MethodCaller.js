@@ -76,6 +76,20 @@ export class MethodCaller {
   }
 
   /**
+   * Checks that an object has the method.
+   *
+   * @param {BaseFabricValue} receiver The object, as {@link #isMethodOf} takes
+   *   it.
+   * @throws {FlanRuntimeError} Thrown if it does not, as {@link #invoke} throws
+   *   it.
+   */
+  checkHasMethod(receiver) {
+    if (!this.isMethodOf(receiver)) {
+      throw this.#missingMethod(receiver);
+    }
+  }
+
+  /**
    * Indicates whether an object has the method, so that {@link #invoke} finds
    * it.
    *

@@ -15,6 +15,7 @@ callAll([second, first, second, first].map(fn (-, supervisor) =>
 // As it is told, this causes another ending, which the other is to be told of.
 const CAUSES = """
   class Causes {
+    public unhandledError(-, -) {}
     public vatEnded(-, -) {
       stdout.printStr("  causes: begins\\n")
       const v = vats.make(code, supervisor: other)

@@ -2,5 +2,8 @@
 class Logger {
   const name
   constructor(name) {}
+  public unhandledError(error, -) {
+    say(`  ${name}: unhandled: ${messageOf(error)}`)
+  }
   public vatEnded(-, reason) { say(`  ${name}: ${reason.tag.string}`) }
 }

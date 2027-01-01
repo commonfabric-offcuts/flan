@@ -14,6 +14,7 @@ import { FabricVat } from '#x/FabricVat';
 
 /**
  * @typedef {{
+ *   checkSupervisor: (supervisor: FabricObject) => void,
  *   make: (
  *     program: ?BaseFabricValue,
  *     iotaFactory: IotaFactory,
@@ -35,7 +36,8 @@ import { FabricVat } from '#x/FabricVat';
  * `null` for an empty one), which the program's free names are bound to, it
  * makes the vat, and gives its host side. It throws, as errors of the making
  * vat, what making it raises. `makeOfPath()` does so for the program at a path,
- * with its modules, given what reaches the files.
+ * with its modules, given what reaches the files. `checkSupervisor()` throws if
+ * an object can't be a vat's supervisor.
  */
 
 /**
@@ -146,7 +148,7 @@ export class FabricVats extends FabricObject {
    * @returns {FabricVat} The vat.
    * @throws {Error} Thrown (as a `FlanRuntimeError`) by the making of the
    *   vat, if `grant` is not a record, if `fileSystem` is not what the
-   *   program needs, or if `supervisor` is not an object.
+   *   program needs, or if `supervisor` can't be one.
    */
   _model_make(program = null, keywords = null) {
     if (program !== null) {
@@ -156,7 +158,7 @@ export class FabricVats extends FabricObject {
     const iotas      = this.#iotaFactory;
     const grant      = FabricVats.#grantOf(keywords);
     const fileSystem = FabricVats.#fileSystemFor(program, keywords);
-    const supervisor = FabricVats.#supervisorOf(keywords);
+    const supervisor = this.#supervisorOf(keywords);
     const handle     = (fileSystem === null)
       ? this.#maker.make(program, iotas, false, grant)
       : this.#maker.makeOfPath(/** @type {FabricString} */ (program).text,
@@ -171,6 +173,28 @@ export class FabricVats extends FabricObject {
     }
 
     return vat;
+  }
+
+  /**
+   * Gets the supervisor `make`'s keyword argument `supervisor` gives.
+   *
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments, or `null` for none.
+   * @returns {?FabricObject} The supervisor, or `null` without the keyword.
+   * @throws {FlanRuntimeError} Thrown if it is not an object, or lacks the
+   *   method which one needs.
+   */
+  #supervisorOf(keywords) {
+    const value = keywords?.get(FabricVats.#SUPERVISOR) ?? null;
+
+    if ((value !== null) && !(value instanceof FabricObject)) {
+      throw FlanRuntimeError.optionClass(FabricVats.#SUPERVISOR, ['Object'],
+        value.className, 'keyword');
+    } else if (value !== null) {
+      this.#maker.checkSupervisor(value);
+    }
+
+    return value;
   }
 
   //
@@ -244,25 +268,6 @@ export class FabricVats extends FabricObject {
 
     if ((value !== null) && !(value instanceof FabricRecord)) {
       throw FlanRuntimeError.optionClass(FabricVats.#GRANT, ['Record'],
-        value.className, 'keyword');
-    }
-
-    return value;
-  }
-
-  /**
-   * Gets the supervisor `make`'s keyword argument `supervisor` gives.
-   *
-   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments, or `null` for none.
-   * @returns {?FabricObject} The supervisor, or `null` without the keyword.
-   * @throws {FlanRuntimeError} Thrown if it is not an object.
-   */
-  static #supervisorOf(keywords) {
-    const value = keywords?.get(FabricVats.#SUPERVISOR) ?? null;
-
-    if ((value !== null) && !(value instanceof FabricObject)) {
-      throw FlanRuntimeError.optionClass(FabricVats.#SUPERVISOR, ['Object'],
         value.className, 'keyword');
     }
 

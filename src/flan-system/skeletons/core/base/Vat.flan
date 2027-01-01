@@ -86,7 +86,8 @@ export final class Vat extends Object {
   the vats which it made. If the host can't close one, the rest are still
   closed, and all the vats ended. Then this raises the error of the first which
   couldn't be, [`IoFailed`](../../../../../docs/flan/errors.md#iofailed), and
-  the rest are [reported at the end](./OutputStream.flan#closes-which-fail).
+  the vat's supervisor is told of the rest, or if it has none, they are [reported
+  at the end](./OutputStream.flan#closes-which-fail).
 
   ```console
   $ flan

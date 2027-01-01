@@ -80,10 +80,13 @@ export class FviHost {
    * last.
    */
   finish() {
-    this.#streams.noteCloseFailures([
-      ...(this.#vat?.takeCloseFailures() ?? []),
+    const unhandled = [
+      ...(this.#vat?.takeUnhandledErrors() ?? []),
       ...(this.#system?.end() ?? [])
-    ]);
+    ];
+
+    this.#streams.noteUnhandled(
+      unhandled.map((e) => /** @type {*} */ (e).catalogMessage));
     this.#output.finish();
   }
 

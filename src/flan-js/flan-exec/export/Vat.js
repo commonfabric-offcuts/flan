@@ -265,21 +265,21 @@ export class Vat {
    */
   finish() {
     this.#exit.finish();
-    Frames.state.messages?.dropFor(VatSides.of(this.#iotaFactory));
+    Frames.state.messages?.endRun(VatSides.of(this.#iotaFactory));
   }
 
   /**
-   * Takes the failures to close files which no call raised, for the host to
-   * report: those of a vat beneath this one which ended by itself, those after
-   * the first which a call of `.end()` found, and those of what an entry of a
-   * session opened, where the entry was undone. This is for a vat which a host
-   * made itself. What it gives is not given again.
+   * Takes the errors which no call raised and no supervisor handled, for the
+   * host to report. They are failures to close files (those of a vat beneath
+   * this one which ended by itself, those after the first which a call of
+   * `.end()` found, and those of what an entry of a session opened, where the
+   * entry was undone), and errors which a method of a supervisor threw. This is
+   * for a vat which a host made itself. What it gives is not given again.
    *
-   * @returns {Array<FlanError>} The failures, in the order the files were
-   *   closed.
+   * @returns {Array<FlanError>} The errors, in order.
    */
-  takeCloseFailures() {
-    return VatSides.of(this.#iotaFactory).closeFailures.splice(0);
+  takeUnhandledErrors() {
+    return VatSides.of(this.#iotaFactory).unhandledErrors.splice(0);
   }
 
   /**

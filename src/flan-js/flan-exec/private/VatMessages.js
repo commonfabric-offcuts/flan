@@ -1,27 +1,32 @@
 import { FabricForwarder } from '@this/std-core';
 
 import { Frames } from '#p/Frames';
+import { UnhandledError } from '#p/UnhandledError';
 import { VatSides } from '#p/VatSides';
 
-/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/data-model').FabricObject} FabricObject */
+/** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
+/** @typedef {import('#x/Vat').Vat} Vat */
+/** @typedef {import('#p/VatHandle').Supervision} Supervision */
+/** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 /** @typedef {import('#p/VatSides').VatSide} VatSide */
 
 /**
  * @typedef {{
- *   name:       string,
- *   args:       ReadonlyArray<BaseFabricValue>,
- *   supervisor: FabricObject,
- *   from:       VatSide,
- *   to:         VatSide,
- *   step:       number,
- *   order:      number
+ *   supervision: Supervision,
+ *   reason:      ?FabricPickle,
+ *   unhandled:   ?UnhandledError,
+ *   from:        VatSide,
+ *   to:          VatSide,
+ *   step:        number,
+ *   order:       number
  * }} VatMessage
- * A message which waits: a call of the method `name` of `supervisor`, with
- * `args`, all of them values of the vat `from`, which gave the supervisor; the
- * vat `to` whose object the supervisor is, which is another if what `from` has
- * is a forwarder; how many steps of handling one message and so sending
- * another led to it; and its place in the order in which messages were sent.
+ * A message which waits: that a vat has ended, with the `reason`, or that
+ * there is an `unhandled` error of a vat's, the other being `null`. The vat and
+ * its supervisor are as `supervision` has them, values of the vat `from`, which
+ * gave the supervisor. The vat `to` is the one whose object the supervisor is,
+ * which is another if what `from` has is a forwarder. The `step` is how many
+ * steps of handling one message and so sending another led to this one, and the
+ * `order` its place among all which were sent.
  */
 
 /**
@@ -41,11 +46,14 @@ export class VatMessages {
    */
   #waiting = new Map();
 
-  /**
-   * @type {?number} The `step` of the message being handled, or `null`
-   * while none is.
-   */
+  /** @type {?VatMessage} The message being handled, or `null` for none. */
   #handling = null;
+
+  /**
+   * @type {boolean} Whether the message being handled is of an error, which has
+   * not gone up.
+   */
+  #hasError = false;
 
   // @defaultConstructor
 
@@ -54,10 +62,11 @@ export class VatMessages {
   //
 
   /**
-   * Forgets that a message is being handled, as an interrupt leaves it, since
-   * nothing runs on its way out.
+   * Notes that the handling of a message, if there is one, was interrupted,
+   * since nothing runs on its way out. An error which it is of goes up.
    */
   abandonHandling() {
+    this.#sendUpHandled();
     this.#handling = null;
     this.#dropIfDone();
   }
@@ -85,12 +94,43 @@ export class VatMessages {
   }
 
   /**
-   * Drops the messages which wait for a vat, as it ends.
+   * Takes out the messages for a vat and all those beneath it, as the run of
+   * the program which a host evaluates in that vat is over: nothing more is
+   * delivered there. The errors among them are for the host.
    *
-   * @param {VatSide} to The vat.
+   * @param {VatSide} root The vat.
    */
-  dropFor(to) {
-    this.#waiting.delete(to);
+  endRun(root) {
+    const messages = this.#takeOut(
+      ({ to }) => VatMessages.#topOf(to) === root);
+
+    for (const { unhandled } of messages) {
+      if (unhandled !== null) {
+        root.unhandledErrors.push(unhandled.error);
+      }
+    }
+
+    this.#dropIfDone();
+  }
+
+  /**
+   * Takes out the messages which can't be delivered any more, since one of the
+   * two vats has ended, and sends the errors among them up. An error whose
+   * handling ended the vat which was told of it goes up too.
+   */
+  takeOutDead() {
+    if (this.#handling?.to.ended) {
+      this.#sendUpHandled();
+    }
+
+    const dead = this.#takeOut(({ from, to }) => to.ended || from.ended);
+
+    for (const { from, step, unhandled } of dead) {
+      if (unhandled !== null) {
+        VatMessages.#sendUp(unhandled, from, step);
+      }
+    }
+
     this.#dropIfDone();
   }
 
@@ -145,12 +185,26 @@ export class VatMessages {
           return;
         }
 
-        this.#handling = message.step;
-        VatSides.deliver(message, isDone ? null : current);
+        this.#handling = message;
+        this.#hasError = (message.unhandled !== null);
+        this.#settle(
+          message, VatSides.deliver(message, isDone ? null : current));
       }
     } finally {
       this.#handling = null;
       this.#dropIfDone();
+    }
+  }
+
+  /** Sends up the error of the message being handled, if it has not gone. */
+  #sendUpHandled() {
+    if (this.#hasError) {
+      const { from, step, unhandled } = /** @type {VatMessage} */ (
+        this.#handling);
+
+      this.#hasError = false;
+      VatMessages.#sendUp(
+        /** @type {UnhandledError} */ (unhandled), from, step);
     }
   }
 
@@ -162,24 +216,83 @@ export class VatMessages {
   }
 
   /**
+   * Settles what came of a message's delivery. An error which was not handled
+   * goes up, to the supervisor of the vat which gave the one that was told of
+   * it, and so does one which a method of a supervisor threw.
+   *
+   * @param {VatMessage} message The message.
+   * @param {?import('#p/VatSides').FailedDelivery} failed What went wrong, or
+   *   `null` if nothing did.
+   * @throws {*} What ends the run of the program which a host evaluates, if
+   *   that is what the method threw.
+   */
+  #settle(message, failed) {
+    if (failed === null) {
+      return;
+    }
+
+    const { from, step, to } = message;
+    const { ending, hasFirst, isFirst, thrown } = failed;
+
+    if (isFirst || !hasFirst) {
+      this.#sendUpHandled();
+    }
+
+    if ((thrown !== null) && !isFirst) {
+      VatMessages.#sendUp(new UnhandledError(thrown, to), from, step);
+    }
+
+    if (ending !== null) {
+      throw ending;
+    }
+  }
+
+  /**
+   * Takes out the messages for which a function gives `true`.
+   *
+   * @param {(message: VatMessage) => boolean} isOut The function.
+   * @returns {Array<VatMessage>} The messages, in the order in which they were
+   *   sent.
+   */
+  #takeOut(isOut) {
+    /** @type {Array<VatMessage>} */
+    const out = [];
+
+    for (const [to, messages] of this.#waiting) {
+      const left = messages.filter((message) => !isOut(message));
+
+      if (left.length === messages.length) {
+        continue;
+      }
+
+      out.push(...messages.filter(isOut));
+
+      if (left.length === 0) {
+        this.#waiting.delete(to);
+      } else {
+        this.#waiting.set(to, left);
+      }
+    }
+
+    return out.sort((a, b) => a.order - b.order);
+  }
+
+  /**
    * Takes the oldest message which can be delivered out of those which wait.
-   * Drops any from a vat which has ended.
+   * Any for a vat which has ended, or from one, is taken out too, and if it is
+   * of an error, that goes up.
    *
    * @param {VatSide} current As {@link #canDeliver} takes it.
    * @param {boolean} isDone The same.
    * @returns {?VatMessage} The message, or `null` if there is none.
    */
   #takeNextElseNull(current, isDone) {
+    this.takeOutDead();
+
     let found = null;
 
     for (const [to, messages] of this.#waiting) {
-      while ((messages.length !== 0) && messages[0].from.ended) {
-        messages.shift();
-      }
-
-      if (messages.length === 0) {
-        this.#waiting.delete(to);
-      } else if (((found === null) || (messages[0].order < found[0].order))
+      if (((found === null) || (messages[0].order < found[0].order))
           && this.#canDeliver(to, current, isDone)) {
         found = messages;
       }
@@ -204,13 +317,14 @@ export class VatMessages {
 
   /**
    * @type {number} How many steps of handling one message and so sending
-   * another there may be. A message which would be one more is dropped.
+   * another there may be. What would be one more step isn't sent to a
+   * supervisor.
    */
   static MAX_STEPS = 10;
 
   /**
-   * @type {number} How many messages may wait for one vat. One sent after that
-   * is dropped.
+   * @type {number} How many messages may wait for one vat. No more are sent to
+   * it until there are fewer.
    */
   static MAX_WAITING = 1000;
 
@@ -218,34 +332,119 @@ export class VatMessages {
   static #sentCount = 0;
 
   /**
-   * Sends a message to a supervisor: notes it, for when it can be delivered.
+   * Sends the supervisor of a vat, if it has one, the message that the vat has
+   * ended.
    *
-   * @param {FabricObject} supervisor The supervisor, as the vat which gave it
-   *   has it.
-   * @param {VatSide} from That vat.
-   * @param {string} name The name of the method to call.
-   * @param {ReadonlyArray<BaseFabricValue>} args The arguments, as values of
-   *   that vat.
+   * @param {VatSide} side The vat.
+   * @param {FabricPickle} reason Why it ended, as a value.
    */
-  static send(supervisor, from, name, args) {
-    const state    = Frames.state;
-    const messages = (state.messages ??= new VatMessages());
-    const waiting  = messages.#waiting;
-    const step     = (messages.#handling ?? 0) + 1;
-    const to       = (supervisor instanceof FabricForwarder)
-      ? /** @type {VatSide} */ (supervisor.originSide)
-      : from;
-    const list     = waiting.get(to) ?? [];
+  static sendEnding(side, reason) {
+    VatMessages.#sendElseFalse(
+      side, { reason, unhandled: null }, VatMessages.#nextStep());
+  }
 
-    if (!to.ended && (step <= VatMessages.MAX_STEPS)
-        && (list.length < VatMessages.MAX_WAITING)) {
-      const order = VatMessages.#sentCount++;
+  /**
+   * Sends an error of a vat's, which no call raised, to the supervisor of that
+   * vat; or if that can't be told, to the supervisor of the vat which made it,
+   * and so on up, and at last to the host (see {@link
+   * Vat#takeUnhandledErrors}).
+   *
+   * @param {VatSide} side The vat.
+   * @param {UnhandledError} unhandled The error.
+   */
+  static sendError(side, unhandled) {
+    VatMessages.#sendUp(unhandled, side, VatMessages.#nextStep());
+  }
 
-      list.push({ name, args, supervisor, from, to, step, order });
-      waiting.set(to, list);
+  /** @returns {number} The `step` of a message which is sent now. */
+  static #nextStep() {
+    const { messages } = Frames.state;
+
+    return ((messages === null) ? 0 : (messages.#handling?.step ?? 0)) + 1;
+  }
+
+  /**
+   * Sends a message to the supervisor of a vat, if it can be told.
+   *
+   * @param {VatSide} side The vat.
+   * @param {{ reason: ?FabricPickle, unhandled: ?UnhandledError }} content The
+   *   parts of the message which are what it tells.
+   * @param {number} step The message's `step`.
+   * @returns {boolean} Whether it was sent. If not, the vat has no supervisor,
+   *   or one of the vats which that depends on has ended, or a limit has been
+   *   reached.
+   */
+  static #sendElseFalse(side, content, step) {
+    const handle      = /** @type {VatHandle} */ (side.handle);
+    const supervision = handle.supervisionElseNull;
+    const from        = handle.makerSide;
+
+    if ((supervision === null) || from.ended
+        || (step > VatMessages.MAX_STEPS)) {
+      return false;
     }
 
-    messages.#dropIfDone();
+    const { supervisor } = supervision;
+    const to             = (supervisor instanceof FabricForwarder)
+      ? /** @type {VatSide} */ (supervisor.originSide)
+      : from;
+
+    if (to.ended) {
+      return false;
+    }
+
+    const messages = (Frames.state.messages ??= new VatMessages());
+    const list     = messages.#waiting.get(to) ?? [];
+
+    // If it is at its limit, there is a message, so this is not a new instance.
+    if (list.length >= VatMessages.MAX_WAITING) {
+      return false;
+    }
+
+    const order = VatMessages.#sentCount++;
+
+    list.push({ supervision, ...content, from, to, step, order });
+    messages.#waiting.set(to, list);
+    return true;
+  }
+
+  /**
+   * Sends an error to the nearest supervisor which can be told of it, from that
+   * of a given vat on up, or else to the host.
+   *
+   * @param {UnhandledError} unhandled The error.
+   * @param {VatSide} side The vat.
+   * @param {number} step The `step` of the message.
+   */
+  static #sendUp(unhandled, side, step) {
+    let at = side;
+
+    while (at.handle !== null) {
+      if (VatMessages.#sendElseFalse(at, { reason: null, unhandled }, step)) {
+        return;
+      }
+
+      at = at.handle.makerSide;
+    }
+
+    at.unhandledErrors.push(unhandled.error);
+  }
+
+  /**
+   * Gets the vat, or the host, which is above a given vat and which nothing
+   * made, as far as we have a record.
+   *
+   * @param {VatSide} side The vat.
+   * @returns {VatSide} It.
+   */
+  static #topOf(side) {
+    let at = side;
+
+    while (at.handle !== null) {
+      at = at.handle.makerSide;
+    }
+
+    return at;
   }
 
   static {

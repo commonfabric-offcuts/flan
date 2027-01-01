@@ -78,7 +78,7 @@ use crate::vat_crossing::{
     make_vat_blocked_error, make_vat_ended_error, make_vat_not_made_error, ready_vat, release_root,
     step_vat_import_binding, supervisor_of,
 };
-use crate::vat_messages::{Supervision, VatMessage};
+use crate::vat_messages::{News, Supervision, UnhandledError, VatMessage};
 use crate::vats::{
     ForwarderHandle, IdentityKey, LoaderHandle, VatEnding, VatId, VatInitState, VatObjHandle,
     VatTable, VatsHandle,
@@ -847,7 +847,7 @@ impl<'a> Vm<'a> {
                     };
                     let failures =
                         self.end_vat(self.current_vat, VatEnding::new(problem, Vec::new()));
-                    self.vats.pass_on(failures);
+                    self.vats.pass_on(self.current_vat, failures);
                     return Stop::EndedVat(Box::new(Some(err)));
                 }
                 release_root(self.vats, self.heap);
@@ -876,7 +876,7 @@ impl<'a> Vm<'a> {
             };
             let ending = VatEnding::from_runtime_error(&re, stack);
             let failures = self.end_vat(self.current_vat, ending);
-            self.vats.pass_on(failures);
+            self.vats.pass_on(self.current_vat, failures);
             return Stop::EndedVat(Box::new(Some(EvalError::Runtime(re))));
         }
         if re.ends_run() {
@@ -1202,7 +1202,7 @@ impl<'a> Vm<'a> {
         for &vid in &interrupted {
             let ending = VatEnding::new(Problem::EndedByInterrupt {}, Vec::new());
             let failures = self.end_vat(vid, ending);
-            self.vats.pass_on(failures);
+            self.vats.pass_on(vid, failures);
         }
     }
 
@@ -3513,19 +3513,22 @@ impl<'a> Vm<'a> {
         match name.as_ascii() {
             Some("end") => {
                 let ending = VatEnding::new(Problem::EndedByController {}, Vec::new());
-                let mut failures = self.end_vat(vat.target_vat(), ending).into_iter();
+                let id = vat.target_vat();
+                let mut failures = self.end_vat(id, ending).into_iter();
                 if self.vats.is_ended(self.current_vat) {
-                    self.vats.pass_on(failures.collect());
+                    self.vats.pass_on(id, failures.collect());
                     return Err(Stop::EndedVat(Box::new(None)));
                 }
-                match failures.next() {
+                let first = failures.next();
+                self.vats.pass_on(id, failures.collect());
+                let result = match first {
                     None => Ok(None),
                     Some(failure) => {
-                        self.vats.pass_on(failures.collect());
                         let error = EvalError::Runtime(failure);
                         Err(self.error_of_method(error, call_site, name, built_ins))
                     }
-                }
+                };
+                self.tell_supervisors_after(result)
             }
             Some("reap") => {
                 self.reap_vat(vat, &pos_args[0])
@@ -4024,6 +4027,10 @@ impl<'a> Vm<'a> {
         let files = check_grant(grant).and_then(|()| file_system_for(program, keywords));
         let files = files.map_err(|e| raise(self, e))?;
         let supervisor = supervisor_of(keywords).map_err(|e| raise(self, e))?;
+        if let Some(supervisor) = supervisor {
+            self.check_supervisor(supervisor)
+                .map_err(|e| raise(self, EvalError::Runtime(e)))?;
+        }
         let state = begin_vat_make(
             &vats_handle,
             program.filter(|_| files.is_none()),
@@ -4576,10 +4583,9 @@ impl<'a> Vm<'a> {
 
     fn end_vat_init(&mut self, vat_id: VatId) {
         if !self.vats.is_ended(vat_id) {
-            self.end_vat(
-                vat_id,
-                VatEnding::new(Problem::VatInitFailed {}, Vec::new()),
-            );
+            let ending = VatEnding::new(Problem::VatInitFailed {}, Vec::new());
+            let failures = self.end_vat(vat_id, ending);
+            self.vats.pass_on(vat_id, failures);
         }
     }
 
@@ -4654,12 +4660,14 @@ impl<'a> Vm<'a> {
     #[inline(never)]
     fn tell_supervisors(&mut self, is_run_done: bool) -> Result<(), Stop> {
         loop {
-            let Some(mut messages) = self.vats.messages.take_if(|m| !m.is_handling()) else {
+            let messages = self.vats.messages.as_ref();
+            if messages.is_none_or(|messages| messages.is_handling()) {
                 return Ok(());
-            };
+            }
             let in_calls: Vec<VatId> = self.vat_calls.iter().map(|call| call.callee_vat).collect();
-            let next = messages.take_next(self.vats, &in_calls, self.current_vat, is_run_done);
-            self.vats.messages = Some(messages);
+            let next = self
+                .vats
+                .take_next_message(&in_calls, self.current_vat, is_run_done);
             let Some(message) = next else {
                 self.vats.drop_messages_if_done();
                 return Ok(());
@@ -4673,19 +4681,22 @@ impl<'a> Vm<'a> {
         }
     }
 
-    /// Calls the method of the supervisor which a message is for, in that object's vat. If it has no
-    /// such method, this does nothing. An error which the method raises goes no further, though one
-    /// which ends the supervisor's vat ends that.
+    /// Calls the method of the supervisor which a message is for, in that object's vat. An error
+    /// which was not handled goes up, to the supervisor of the vat which gave the one that was told
+    /// of it, and so does one which the method threw.
     fn deliver(&mut self, message: VatMessage, is_run_done: bool) -> Result<(), Stop> {
-        let VatMessage { from, to, .. } = message;
-        let object = match &message.supervisor {
-            RuntimeValue::Forwarder(fwd) => {
-                let key = IdentityKey::Forwarder(fwd.uid());
-                self.vats.lookup_origin(to, key).cloned()
+        let (from, to) = (message.from, message.to);
+        let Supervision { supervisor, vat } = message.supervision;
+        let (method, args) = match &message.news {
+            News::Ended(reason) => ("vatEnded", vec![vat, reason.clone()]),
+            News::Unhandled(unhandled) => {
+                let error = unhandled.value_in(from, self.vats, from == to);
+                ("unhandledError", vec![error, vat])
             }
-            own => Some(own.clone()),
         };
-        let method = FlanStringAtom::from(message.method);
+        let method = FlanStringAtom::from(method);
+        // It need not have `vatEnded()`. It was made sure to have the other.
+        let object = self.supervising_object(&supervisor);
         let Some(object) = object.filter(|object| self.has_method(object, &method)) else {
             return Ok(());
         };
@@ -4699,20 +4710,63 @@ impl<'a> Vm<'a> {
         self.vats.set_blocked(current_vat, !is_run_done);
         self.current_vat = to;
         self.handlers += 1;
-        let (args, keywords) =
-            cross_args(&message.args, &BTreeMap::new(), from, to, self.vats, None);
-        let result = self.check_interrupt().and_then(|()| {
+        let (args, keywords) = cross_args(&args, &BTreeMap::new(), from, to, self.vats, None);
+        let given = args[0].clone();
+        let result = self.keeping([given.clone()], |vm| {
+            vm.check_interrupt()?;
             let (site, built_ins) = (Site::Nowhere, CallBuiltIns::none());
-            self.call(object, Some(method), args, keywords, site, built_ins)
+            let result = vm.call(object, Some(method), args, keywords, site, built_ins);
+            result.map_err(|stop| vm.settle(stop))
         });
-        let result = result.map_err(|stop| self.settle(stop));
         self.handlers -= 1;
         self.vat_calls.pop();
         self.current_vat = current_vat;
         self.vats.set_blocked(current_vat, false);
-        match result {
-            Err(stop @ Stop::Host(_)) => Err(stop),
+        let Err(stop) = result else {
+            return Ok(());
+        };
+        let thrown = match &stop {
+            Stop::Error(err) => Some(Arc::clone(err)),
+            _ => None,
+        };
+        let is_given = |err: &Arc<ErrorObject>| matches!(&given, RuntimeValue::Error(given) if Arc::ptr_eq(err, given));
+        let is_first = thrown.as_ref().is_some_and(is_given);
+        let has_first =
+            std::iter::successors(thrown.as_ref(), |err| err.cause.as_ref()).any(is_given);
+        if is_first || !has_first {
+            self.vats.send_up_handled();
+        }
+        if let Some(thrown) = thrown.filter(|_| !is_first) {
+            self.vats
+                .send_up_from_handling(UnhandledError::Thrown(thrown, to));
+        }
+        match stop {
+            Stop::Host(_) => Err(stop),
             _ => Ok(()),
+        }
+    }
+
+    /// Checks that an object can be a supervisor: that it has the method `unhandledError()`. One of
+    /// a vat which has ended passes.
+    fn check_supervisor(&self, supervisor: &RuntimeValue) -> Result<(), RuntimeError> {
+        let method = FlanStringAtom::from("unhandledError");
+        match self.supervising_object(supervisor) {
+            Some(object) if !self.has_method(&object, &method) => {
+                Err(missing_method_error(&object, &method))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Gets the object which a supervisor is, as its own vat has it: for a forwarder, the object
+    /// which that stands for, unless the vat has ended.
+    fn supervising_object(&self, supervisor: &RuntimeValue) -> Option<RuntimeValue> {
+        match supervisor {
+            RuntimeValue::Forwarder(fwd) => {
+                let key = IdentityKey::Forwarder(fwd.uid());
+                self.vats.lookup_origin(fwd.origin_vat(), key).cloned()
+            }
+            own => Some(own.clone()),
         }
     }
 

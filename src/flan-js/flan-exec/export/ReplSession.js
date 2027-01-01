@@ -236,17 +236,17 @@ export class ReplSession {
         this.#undoLog.rollback();
         PendingCells.settleSince(pendingMark);
 
-        const { closeFailures } =
+        const { unhandledErrors } =
           VatSides.of(/** @type {IotaFactory} */ (this.#env.iotaFactory));
 
         if (fileSystem instanceof FabricFileSystem) {
-          closeFailures.push(...fileSystem.closeSince(openFilesBefore));
+          unhandledErrors.push(...fileSystem.closeSince(openFilesBefore));
         }
 
         if ((vats instanceof FabricVats) && (vatsBefore !== null)) {
           for (const handle of vats.madeHandles) {
             if (!vatsBefore.has(handle)) {
-              closeFailures.push(...handle.end());
+              unhandledErrors.push(...handle.end());
               vats.drop(handle);
             }
           }
