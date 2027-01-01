@@ -184,8 +184,8 @@ export class ShellHarness {
    * @param {{ status: ?number, signal?: ?string, stderr: Buffer,
    *   timedOut?: boolean }} result The observed command outcome.
    * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
-   * @returns {?string} The description, or `null` if the process exited normally
-   *   without crashing.
+   * @returns {?string} The description, or `null` if the process exited
+   *   normally without crashing.
    */
   static abnormalEndOf(command, result, timeoutSeconds) {
     if (result.timedOut) {
