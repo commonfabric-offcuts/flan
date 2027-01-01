@@ -1871,14 +1871,14 @@ name's form, since a name the text writes can have any form. Nor could it by a
 mark, since an AST read as data is checked as the parse it came from was, and
 has no record of which names were made up.
 
-The fixed names of a desugaring's own bindings (`break return`, `break
-break`, `class this`, and the like) are internals: the manual states the
-desugaring plainly, and the names are such that no ordinary declaration can
-collide with them. A program that reaches one deliberately, by `#ident` or by a
-hand-built AST, gets whatever results from what it did; no reservation, check,
-or special error stops it, since the only code it can harm is its own.
-Protection belongs where ordinary code could have the problem by accident, or
-where the harm reaches beyond the program's own behavior.
+A variable which the language makes for a form of its own, such as the breaker
+of a `block`, has no made-up name. Its id is a `VarId`, which says what it is
+for (see ["Roles, not names"](./coding-guidelines/README.md#roles-not-names)).
+Three still have a fixed name in place of one: what `this` and `class` refer to
+in a class's code (`class this` and `class class`), and the function which a
+top-level program's statements are given to (`emit result`). A program which
+declares a variable of such a name, by `#ident(...)` or in an AST, gets whatever
+results from that.
 
 ## Coercion: syntax, not methods
 

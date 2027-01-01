@@ -8,30 +8,24 @@ import {
   declaredIn, itemsOf, partsOf, sharedOf, startOf, walk
 } from module:scopes
 import {
-  LOOP_BREAK, LOOP_CONTINUE, RETURN_BREAKER
-} from module:specialNames
+  breakerIdOf, Breakers, LOOP_BREAK, LOOP_CONTINUE, nameOf, NO_BREAKERS
+} from module:varIds
 
 ---
-Checks that each `break` and `continue` has a loop around it in its function. A
-reference to what a declaration binds by such a name is neither.
+Checks that each `break` and `continue` has a loop around it in its function.
 
 * args:
   * program: The program's node.
 ---
 export fn checkLoopEscapes(program :: Pickle) :: void {
-  // Tells whether a name is that of a block's breaker. For a loop's, the block
-  // is in the same function.
-  fn isBreaker(scope :: Record, name :: Symbol) :: Boolean => (
-    (scope[name] ?? true) :==: @breaker)
+  // Gets what the breakers around a function are in it: those of loops are
+  // `@outer`.
+  fn withinFunction(breakers :: Breakers) :: Breakers {
+    let result = breakers;
 
-  // Gets what is bound in a function, given what is around it: the loops' are
-  // `@outerBreaker`.
-  fn withinFunction(scope :: Record) :: Record {
-    let result = scope;
-
-    [LOOP_BREAK, LOOP_CONTINUE].forEach(fn (-, name) {
-      if (isBreaker(scope, name)) {
-        result = { ...result, (name): @outerBreaker }
+    [LOOP_BREAK, LOOP_CONTINUE].forEach(fn (-, id) {
+      if (breakers.at(id)?) {
+        result = result.with(id, @outer)
       }
     })
     return result
@@ -39,16 +33,20 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
 
   // Stops at a reference to what a loop binds, if none around it does.
   fn check(ref :: Pickle, args :: Array, item :: Record) :: void {
-    const name   = ref.payload[@id]
-    const scope  = item[@scope]
-    const ?bound = scope[name]
+    const id = ref.payload[@id]
 
-    if (((name != LOOP_BREAK) && (name != LOOP_CONTINUE))
-        || (bound? && (bound :!=: @outerBreaker))) {
+    if ((id :!=: LOOP_BREAK) && (id :!=: LOOP_CONTINUE)) {
       return
     }
 
-    const word  = name.string["break ".length..]
+    const breakers = item[@breakers] ?? NO_BREAKERS
+    const ?bound   = breakers.at(id)
+
+    if (bound? && (bound :!=: @outer)) {
+      return
+    }
+
+    const word   = id.payload[@role].string
     const ?start = startOf(ref, ?startOf(item[@node], ?item[@start]))
 
     if (bound?) {
@@ -59,14 +57,15 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
 
     // What may be meant is a `block` around it, by a name after the `break`.
     const ?value = args[0]
-    const ?label = (((name == LOOP_BREAK) && (args.length == 1)
+    const ?label = (((id :==: LOOP_BREAK) && (args.length == 1)
         && (value.tag == @core.flan.ast.VarRef@1))
-      ? value.payload[@id].string
+      ? nameOf(value)
       : void)
-    const hint   = ((label? && isBreaker(scope, `break ${label}` as Symbol))
+    const ref    = label? ? shownName(label.string) : ""
+    const hint   = ((label? && breakers.at(breakerIdOf(label.string))?)
       ? ```
-        ; to break the block `${shownVariable(label)}`, write \
-        `break ${shownName(label)} <value>` or `break ${shownName(label)}`
+        ; to break the block `${shownVariable(label.string)}`, write \
+        `break ${ref} <value>` or `break ${ref}`
         -```
       : "")
 
@@ -95,7 +94,10 @@ export fn checkLoopEscapes(program :: Pickle) :: void {
 
       return partsOf(item).map(fn (i, part) => ((i < guards)
         ? part
-        : { ...part, scope: withinFunction(part[@scope]) }))
+        : {
+          ...part,
+          breakers: withinFunction(part[@breakers] ?? NO_BREAKERS)
+        }))
     }
 
     return partsOf(item)
@@ -110,19 +112,18 @@ which is a statement, or one which a `break` takes out of one.
   * program: The program's node.
 ---
 export fn checkResults(program :: Pickle) :: void {
-  // Gets what a block is the block of, by the name of its breaker: a record of
+  // Gets what a block is the block of, by the id of its breaker: a record of
   // what the text has for it, its `construct`, and a named one's `name`.
-  fn constructOf(breakerName :: ?Symbol) :: Record {
-    const text = breakerName? ? breakerName.string : ""
+  fn constructOf(breakerId :: ?Pickle) :: Record {
+    const ?name = breakerId? ? breakerId.payload[@name] : void
 
-    if (text == LOOP_BREAK.string) {
-      return { construct: @while }
-    } else if ((text == LOOP_CONTINUE.string) || (text == RETURN_BREAKER.string)
-        || !text.startsWithSeq("break ")) {
-      return { construct: @block }
-    }
-
-    return { construct: @named, name: shownName(text["break ".length..]) }
+    return (name?
+      ? { construct: @named, name: shownName(name.string) }
+      : {
+        construct: ((breakerId? && (breakerId :==: LOOP_BREAK))
+          ? @while
+          : @block)
+      })
   }
 
   // Stops at the result of a block whose own is not used. The place is that of
@@ -131,7 +132,7 @@ export fn checkResults(program :: Pickle) :: void {
     const payload = item[@node].payload
     const own     = (discard[@construct]?
       ? discard
-      : constructOf(?payload[@breakerName]))
+      : constructOf(?payload[@breakerId]))
     const what    = {
       block:   "a block whose value is not used",
       finally: "the `finally` of a `try`, whose value is never used",
@@ -170,7 +171,9 @@ export fn checkResults(program :: Pickle) :: void {
     if (!name? || (name != @break)
         || (isPlain && (message.payload[@args].length == 0))
         || (target.tag != @core.flan.ast.VarRef@1)
-        || ((item[@scope][target.payload[@id]] ?? true) :!=: @unused)) {
+        || nameOf(target)?
+        || (((item[@breakers] ?? NO_BREAKERS).at(target.payload[@id]) ?? true)
+          :!=: @unused)) {
       return
     }
 
@@ -199,26 +202,21 @@ export fn checkResults(program :: Pickle) :: void {
   fn partsOfBlock(item :: Record, ?discard) :: Array {
     const payload    = item[@node].payload
     const statements = payload[@statements]
-    const ?name      = payload[@breakerName]
-    const shared     = sharedOf(item)
+    const ?id        = payload[@breakerId]
     const declared   = declaredIn(item)
-    const isTurn     = name? && (name == LOOP_CONTINUE)
+    const scope      = declared[@scope]
+    const isTurn     = id? && (id :==: LOOP_CONTINUE)
     const last       = (((item[@isBody] ?? false) && !payload[@result]?)
       ? statements.length - 1
       : -1)
 
-    // Notes in a scope that the block's value is not used, if it is not. What
-    // the block declares may hide its breaker.
-    fn noted(scope :: Record) :: Record => (
-      (discard? && name? && ((scope[name] ?? true) :==: @breaker))
-        ? { ...scope, (name): @unused }
-        : scope)
-
-    const scope = noted(declared[@scope])
+    // Notes that the block's value is not used, if it is not.
+    const inner    = declared[@shared][@breakers]
+    const breakers = (discard? && id?) ? inner.with(id, @unused) : inner
+    const shared   = { ...declared[@shared], :breakers }
 
     return [
-      ...declared[@items].map(
-        fn (-, part) => { ...part, scope: noted(part[@scope]) }),
+      ...declared[@items].map(fn (-, part) => { ...part, :breakers }),
       ...statements.map(fn (i, node) {
         const isLast = i == last
         const isIf   = node.tag == @core.flan.ast.If@1
@@ -227,7 +225,7 @@ export fn checkResults(program :: Pickle) :: void {
           ...shared,
           discard: { construct: ?((isTurn && isIf) ? @while : void), :isLast },
           isBody:  (isLast && (node.tag == @core.flan.ast.Block@1)
-            && !node.payload[@breakerName]?),
+            && !node.payload[@breakerId]?),
           :node,
           :scope
         }

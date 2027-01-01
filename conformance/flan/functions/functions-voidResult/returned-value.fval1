@@ -3,12 +3,12 @@ fval1: #core.flan.ast.Program@1 {
     args: [],
     resultGuard: #core.flan.ast.VoidGuard@1 {},
     expr: #core.flan.ast.Block@1 {
-      breakerName: @"break return",
+      breakerId: #core.flan.ast.VarId@1 { role: @return },
       statements: [],
       result: #core.flan.ast.Block@1 {
         statements: [
           #core.flan.ast.Call@1 {
-            target: #core.flan.ast.VarRef@1 { id: @"break return" },
+            target: #core.flan.ast.VarRef@1 { id: #core.flan.ast.VarId@1 { role: @return } },
             message: #core.flan.ast.Message@1 {
               name: @break,
               args: [#core.flan.ast.Literal@1 { value: 1 }]

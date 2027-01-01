@@ -173,14 +173,11 @@ describe('FlanRuntimeError', () => {
   });
 
   test.each([
-    ['break return', 'Cannot return: its function call has finished.'],
-    ['break break', 'Cannot `break`: its loop has finished.'],
-    ['break continue', 'Cannot `continue`: its loop has finished.'],
-    ['break k', 'Cannot `break`: its block has finished.'],
-    ['exit', 'Cannot exit: the program has finished.'],
-    [null, 'Cannot `break`: its block has finished.']
-  ])('`breakerFinished(%p)` words by the breaker\'s name', (name, message) => {
-    expect(FlanRuntimeError.breakerFinished(name).message).toBe(message);
+    ['breaker', 'k', 'Cannot `break`: its block has finished.'],
+    ['exit', null, 'Cannot exit: the program has finished.']
+  ])('`breakerFinished(%p, %p)` words by the role', (role, name, message) => {
+    expect(FlanRuntimeError.breakerFinished(role, name).message)
+      .toBe(message);
   });
 
   test('the runtime gives the error the span of where it arose', () => {

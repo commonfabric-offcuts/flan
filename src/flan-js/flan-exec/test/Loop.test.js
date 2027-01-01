@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarRef
+  Block, Call, FlanAst, FreeVariables, If, Literal, Loop, VarId, VarRef
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -145,9 +145,11 @@ describe('Loop', () => {
       const body = Block.of([
         Call.of(VarRef.of('stdout'), 'printStr',
           [Literal.of(new FabricString('a'))]),
-        Call.of(VarRef.of('k'), 'break', [Literal.of(new FabricInt(5n))])
+        Call.of(VarRef.of(VarId.ofBreaker('k')), 'break',
+          [Literal.of(new FabricInt(5n))])
       ]);
-      const loop = Block.of([], Loop.of(body), null, 'k');
+      const loop = Block.of([], Loop.of(body), null,
+        VarId.ofBreaker('k'));
       const vat  = new Vat(StandardImports.of({ stdout: sink }));
       const got  = coreVat.prepareExpression(loop)
         .evaluateElseNull(envOf(vat));
@@ -172,7 +174,7 @@ describe('while', () => {
       FlanParser.parseExpression('while (c) { 1 }'));
 
     expect(node).toBeInstanceOf(Block);
-    expect(node.breakerName).toBe('break break');
+    expect(node.breakerId).toBe(VarId.BREAK);
     expect(node.result).toBeNull();
     expect(node.statements.length).toBe(1);
 
@@ -181,7 +183,7 @@ describe('while', () => {
 
     const inner = /** @type {Block} */ (loop.expr);
     expect(inner).toBeInstanceOf(Block);
-    expect(inner.breakerName).toBe('break continue');
+    expect(inner.breakerId).toBe(VarId.CONTINUE);
     expect(inner.result).toBeNull();
     expect(inner.statements.length).toBe(1);
 
@@ -192,7 +194,7 @@ describe('while', () => {
     const exit = /** @type {Call} */ (test1.else);
     expect(exit).toBeInstanceOf(Call);
     expect(exit.name).toBe('break');
-    expect(/** @type {VarRef} */ (exit.target).id).toBe('break break');
+    expect(/** @type {VarRef} */ (exit.target).id).toBe(VarId.BREAK);
   });
 
   test('`break` and `continue` are calls of `break` on the breakers', () => {
@@ -207,9 +209,9 @@ describe('while', () => {
     const cont  = /** @type {Call} */ (inner.then.statements[0]);
     const brk   = /** @type {Call} */ (inner.else.statements[0]);
 
-    expect(/** @type {VarRef} */ (cont.target).id).toBe('break continue');
+    expect(/** @type {VarRef} */ (cont.target).id).toBe(VarId.CONTINUE);
     expect(cont.args).toEqual([]);
-    expect(/** @type {VarRef} */ (brk.target).id).toBe('break break');
+    expect(/** @type {VarRef} */ (brk.target).id).toBe(VarId.BREAK);
     expect(/** @type {*} */ (brk.args).length).toBe(1);
   });
 

@@ -106,6 +106,10 @@ pub enum Want {
 pub enum FieldType {
     /// A `Symbol` (`@name`, `@kind`, `@key`, etc.).
     Symbol,
+    /// A `VarId` (`Block.breakerId`).
+    VarId,
+    /// A `Symbol` or a `VarId` (`VarRef.id`).
+    Id,
     /// A `String` (`source`, `doc`, `resultDoc`).
     String,
     /// A `Boolean` flag that is `true` when present and omitted when `false`.
@@ -122,7 +126,7 @@ pub enum FieldType {
     SymbolArray,
     /// The record of a project's declaration (`Program.project`).
     Project,
-    /// An `Array` of `{ key: Symbol, name: Symbol }` records (`Import.bindings`).
+    /// An `Array` of `{ key: Symbol, id: Symbol }` records (`Import.bindings`).
     ImportBindings,
     /// Flat alternating `[Symbol, Expression, ...]` pairs (`Message.keywords`),
     /// omitted if empty.
@@ -177,6 +181,9 @@ const fn opt(name: &'static str, field_type: FieldType) -> FieldSpec {
     }
 }
 
+/// The tag of a `VarId`, which is not a node, but what a node may have as an `id`.
+pub const VAR_ID_TAG: &str = "core.flan.ast.VarId@1";
+
 /// The declarative table of all 27 canonical Flan AST node types.
 ///
 /// Field order matches `docs/flan/ast/` and `AstReader.#TYPES` verbatim.
@@ -205,7 +212,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_statement: true,
         null_payload: false,
         fields: &[
-            opt("breakerName", FieldType::Symbol),
+            opt("breakerId", FieldType::VarId),
             opt("vars", FieldType::ChildArray(Want::VarDef)),
             opt("funcs", FieldType::ChildArray(Want::Definition)),
             req("statements", FieldType::ChildArray(Want::Statement)),
@@ -493,7 +500,7 @@ pub const AST_SCHEMA: &[NodeSpec] = &[
         is_expression: true,
         is_statement: true,
         null_payload: false,
-        fields: &[req("id", FieldType::Symbol)],
+        fields: &[req("id", FieldType::Id)],
     },
     NodeSpec {
         kind: NodeKind::VarSet,

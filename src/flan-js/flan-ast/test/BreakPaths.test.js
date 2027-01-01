@@ -6,13 +6,12 @@ import { BreakPaths } from '#x/BreakPaths';
 import { Call } from '#x/Call';
 import { Literal } from '#x/Literal';
 import { TailBreaks } from '#x/TailBreaks';
-import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
-import { VarSet } from '#x/VarSet';
 
 /**
- * The body of the function a text writes, which binds its breaker under
- * `break return` if the body uses `return`.
+ * The body of the function a text writes, which is a block with the breaker of
+ * a `return` if the body uses `return`.
  *
  * @param {string} text A function expression's text.
  * @returns {*} Its body.
@@ -33,9 +32,9 @@ const pathsOf = (block) =>
 // A literal `int`.
 const lit = (/** @type {number} */ n) => Literal.of(new FabricInt(BigInt(n)));
 
-// A call of the breaker `break return`, as `return` is written.
+// A call of the breaker of a `return`, as `return` is written.
 const ret = (/** @type {?*} */ value = null) =>
-  Call.of(VarRef.of('break return'), 'break', (value === null) ? [] : [value]);
+  Call.of(VarRef.of(VarId.RETURN), 'break', (value === null) ? [] : [value]);
 
 describe('BreakPaths.of()', () => {
   test('finds nothing for a block with no breaker', () => {
@@ -55,7 +54,7 @@ describe('BreakPaths.of()', () => {
     // A statement after it, so that the call is not in tail position.
     const call  = ret(lit(1));
     const inner = Block.of([call], null);
-    const body  = Block.of([inner, lit(2)], null, null, 'break return');
+    const body  = Block.of([inner, lit(2)], null, null, VarId.RETURN);
     const paths = pathsOf(body);
 
     expect(paths?.calls.has(call)).toBe(true);
@@ -80,57 +79,45 @@ describe('BreakPaths.of()', () => {
 
   test('keeps the breaker for a call in an argument', () => {
     const paths = pathsOf(
-      bodyOf('fn f(g) { g(#ident("break return")); return 1 }'));
+      FlanParser.parseExpression('block k { f(breaker k); => 1 }'));
 
     expect(paths?.calls.size).toBe(0);
     expect(paths?.needsBreaker).toBe(true);
   });
 
   test('keeps the breaker for a call in a nested function', () => {
-    const paths = pathsOf(bodyOf(
-      'fn f() { const g = fn () => #ident("break return").break(1); g(); '
-      + 'return 2 }'));
+    const paths = pathsOf(FlanParser.parseExpression(
+      'block k { const g = fn () { break k 1 }; g(); => 2 }'));
 
     expect(paths?.calls.size).toBe(0);
     expect(paths?.needsBreaker).toBe(true);
   });
+
+  test.each`
+    text                                          | isReachable
+    ${'block k { => break k 1 }'}                 | ${false}
+    ${'block k { => (breaker k).break(...[1]) }'} | ${false}
+    ${'block k { => (breaker k)(*#.break(1)) }'}  | ${false}
+    ${'block k { => (breaker k)(*m) }'}           | ${true}
+    ${'block k { => (breaker k).class }'}         | ${true}
+    ${'block k { => breaker k }'}                 | ${true}
+  `('finds whether a program can reach the breaker: $text',
+    ({ text, isReachable }) => {
+      expect(pathsOf(FlanParser.parseExpression(text))?.isReachable)
+        .toBe(isReachable);
+    });
 
   test('finds no breaker needed for one nothing refers to', () => {
-    const paths = pathsOf(Block.of([lit(1)], null, null, 'break k'));
-
-    expect(paths?.calls.size).toBe(0);
-    expect(paths?.needsBreaker).toBe(false);
-  });
-
-  test('keeps the breaker for an assignment to it, though none can reach it', () => {
-    const body  = Block.of([VarSet.of('break k', lit(1))], null, null,
-      'break k');
-    const paths = pathsOf(body);
-
-    expect(paths?.needsBreaker).toBe(true);
-    expect(paths?.isReachable).toBe(false);
-
-    // Not for one to a variable which hides it.
-    const inner = Block.of([VarSet.of('break k', lit(1))], null, null, null,
-      [VarDef.of('break k', lit(0), null, false, true)]);
-
-    expect(pathsOf(Block.of([inner], null, null, 'break k'))?.needsBreaker)
-      .toBe(false);
-  });
-
-  test('takes no call whose name a declaration inside hides', () => {
-    const inner = Block.of([ret(lit(1))], null, null, null,
-      [VarDef.of('break return', lit(2))]);
-    const paths = pathsOf(Block.of([inner], null, null, 'break return'));
+    const paths = pathsOf(Block.of([lit(1)], null, null, VarId.ofBreaker('k')));
 
     expect(paths?.calls.size).toBe(0);
     expect(paths?.needsBreaker).toBe(false);
   });
 
   test('takes only calls of the form the parser makes', () => {
-    const twoArgs = Call.of(VarRef.of('break return'), 'break',
+    const twoArgs = Call.of(VarRef.of(VarId.RETURN), 'break',
       [lit(1), lit(2)]);
-    const paths   = pathsOf(Block.of([twoArgs], null, null, 'break return'));
+    const paths   = pathsOf(Block.of([twoArgs], null, null, VarId.RETURN));
 
     expect(paths?.calls.size).toBe(0);
     expect(paths?.needsBreaker).toBe(true);

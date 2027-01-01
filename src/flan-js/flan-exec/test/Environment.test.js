@@ -186,9 +186,7 @@ describe('Environment', () => {
     ${'a@1'}         | ${'#ident("a@1")'}
     ${'x"y'}         | ${'#ident("x\\"y")'}
     ${'two\nlines'}  | ${'#ident("two\\nlines")'}
-    ${'break k'}      | ${'breaker k'}
-    ${'break return'} | ${'#ident("break return")'}
-    ${'break if'}     | ${'#ident("break if")'}
+    ${'break k'}      | ${'#ident("break k")'}
     ${'escape'}       | ${'escape'}
     ${'escaper'}      | ${'escaper'}
     ${'breaker'}      | ${'#ident("breaker")'}
@@ -214,11 +212,7 @@ describe('Environment', () => {
     ${'two\nlines'}   | ${'"two\\nlines"'}
     ${'\u{d800}'}     | ${'"\\u{d800}"'}
     ${'if'}           | ${'"if"'}
-    ${'break k'}      | ${'breaker k'}
-    ${'break a b'}    | ${'breaker #ident("a b")'}
-    ${'break if'}     | ${'breaker #ident("if")'}
-    ${'break break'}  | ${'"break break"'}
-    ${'break return'} | ${'"break return"'}
+    ${'break k'}      | ${'"break k"'}
   `('a message shows the variable $name as $text', ({ name, text }) => {
     expect(VarRef.variableTextOf(name)).toBe(text);
   });

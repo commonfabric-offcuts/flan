@@ -52,11 +52,12 @@ export class BreakSignal {
   /**
    * Makes a new target, naming one block's breaking values.
    *
-   * @param {string} name The breaker's name, for debugging.
+   * @param {import('@this/flan-ast').VarId} breakerId The breaker's id, for
+   *   debugging.
    * @returns {object} The target.
    */
-  static newTarget(name) {
-    return Object.freeze({ breakerName: name });
+  static newTarget(breakerId) {
+    return Object.freeze({ breakerId });
   }
 
   static {

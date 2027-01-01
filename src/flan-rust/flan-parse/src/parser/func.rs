@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard, Statement};
+use flan_ast::{BlockResult, Expr, FnDef, ParamDecl, ParamKind, ResultGuard, Statement, VarId};
 use flan_fval1::internal::word_form_ahead;
 use flan_util::{FlanStringAtom, Span, lone_name_text_of_atom};
 
@@ -739,7 +739,7 @@ impl<'a> Parser<'a> {
 pub(super) fn return_block_of(body: Expr) -> Expr {
     let span = body.span().clone();
     Expr::Block {
-        breaker: Some(FlanStringAtom::from("break return")),
+        breaker: Some(VarId::Return),
         statements: Vec::new(),
         result: Some(BlockResult {
             optional: true,

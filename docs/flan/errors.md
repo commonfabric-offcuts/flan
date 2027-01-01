@@ -75,8 +75,8 @@ The two forms:
       have both forms: ``Cannot declare `"a b"` without a value: only `let
       ?#ident("a b")` may omit it.``
 
-    What `this` or `class` refers to is shown as the word, and what the breaker
-    of a named block is bound by, as `breaker` and the block's name. The content
+    What `this` or `class` refers to is shown as the word, and the breaker of a
+    named block as `breaker` and the block's name. The content
     of the string literal, in either form, is as the next form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
@@ -936,18 +936,21 @@ keyword:
   `VarSet`.
 * ``Cannot give a result in this function.`` and ``Cannot return a value from
   this function.`` -- a `Function` whose `resultGuard` is a `VoidGuard` with a
-  non-block `expr` or a `Block` `result`, or with an unshadowed use of `break
-  return` other than a bare `break()` call with no arguments (see
-  [`FunctionAst`](./ast/FunctionAst.md)); located at the offending expression
-  or call. A `Class`'s `instanceConstructor` and `staticConstructor` are held to
-  the same, with the messages for a class's text (see
+  non-block `expr` or a `Block` `result`, or with a `return` with an argument
+  (see [`FunctionAst`](./ast/FunctionAst.md)); located at the offending
+  expression or call. A `Class`'s `instanceConstructor` and `staticConstructor`
+  are held to the same, with the messages for a class's text (see
   [`ClassAst`](./ast/ClassAst.md)).
 * ``Cannot use `<word>` outside a loop.`` and ``Cannot use `<word>` here:
   no loop encloses it in this function.`` -- a reference to a loop's
-  breaker (`break break` or `break continue`, which a `while` binds) which
-  no loop binds, or which only a loop outside its `Function` binds, as an
-  unnamed `break` or `continue` there would be in text (the hint about a
-  `block` included); located at the reference.
+  breaker which no loop makes, or which only a loop outside its `Function`
+  makes, as an unnamed `break` or `continue` there would be in text (the hint
+  about a `block` included); located at the reference.
+* ``Cannot use the breaker of a `<word>` except to call its `break`.`` and
+  ``Cannot use `return` here: no block which it ends encloses it in this
+  function.`` -- a reference to the breaker of a `break`, a `continue`, or a
+  `return` which no text would be parsed to (see [ASTs from
+  data](./ast/from-data.md)); located at the reference.
 
 ## JSON syntax errors
 
@@ -1390,7 +1393,7 @@ a phrase saying what was given instead, where the message reads one, is
 which holds the name of something a program has as a value is named for that
 thing with `Name` after it, as `className` is: `superclassName`,
 `methodName`, `objectName` (an object's, a stream's included),
-`breakerName`, `firstClassName` and `secondClassName` (two values' classes,
+`firstClassName` and `secondClassName` (two values' classes,
 in order), and a data format's, `formatName` (`formatName: @fval1`). A
 field for something which exists only as a name is named for the thing
 itself: a pickle's or a hash's `tag`, a `quant`'s `unit`, a `key`, a hash

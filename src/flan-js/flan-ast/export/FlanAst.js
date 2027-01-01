@@ -437,7 +437,7 @@ export class FlanAst {
       case 'block': {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
-          span, node.breakerName, /** @type {*} */ (mapAll(node.vars)),
+          span, node.breakerId, /** @type {*} */ (mapAll(node.vars)),
           /** @type {*} */ (mapAll(node.funcs)), node.resultOpt);
       }
 

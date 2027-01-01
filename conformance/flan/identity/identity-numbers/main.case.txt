@@ -220,7 +220,7 @@ $ flan --eval 'class A { }; class B { constructor() { } }; class C { constructor
 #
 
 $ flan breaks.flan
-[0,0,0,0,0,0,0,0,0]
+[0,0,0,0,0,0,0,0,0,0]
 [1,1]
 [1,1,1]
 --

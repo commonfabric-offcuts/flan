@@ -108,7 +108,7 @@ export class ClassRefs {
    */
   static hasInitPhase(expr, memberNames, isStatic) {
     return (expr.kind === 'block')
-      && (expr.breakerName === null)
+      && (expr.breakerId === null)
       && (expr.vars.length === 0)
       && (expr.funcs.length === 0)
       && (isStatic || (expr.result !== null))
@@ -316,7 +316,7 @@ export class ClassRefs {
 
     for (const { part } of ClassRefs.partsOf(node, null)) {
       AstWalk.firstOf(part, null, new Set(), null, (n, at_unused, shadow) => {
-        const ref = resolve(n, /** @type {Set<string>} */ (shadow));
+        const ref = resolve(n, /** @type {NamesInScope} */ (shadow));
 
         if ((ref !== null) && (ref.kind !== 'method')) {
           result.set(n, ref);
@@ -352,7 +352,7 @@ export class ClassRefs {
 
       AstWalk.firstOf(part, null, new Set(), null,
         (n, at_unused, shadow, span_unused, isNested) => {
-          const names = /** @type {Set<string>} */ (shadow);
+          const names = /** @type {NamesInScope} */ (shadow);
 
           if ((n.kind === 'staticRef')
               && (targetOf(n.target, names) !== null)) {

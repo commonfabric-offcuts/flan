@@ -5,6 +5,7 @@ The check of the word `void` where a value is required.
 import { isLiteral, isVoidNode, madeName } from module:nodes
 import { shownName, stop } from module:problems
 import { itemsOf, partsOf, sharedOf, walk } from module:scopes
+import { LOOP_BREAK, nameOf, RETURN_BREAKER } from module:varIds
 
 ---
 Gets the name of the method which a call calls.
@@ -126,14 +127,11 @@ export fn checkVoids(program :: Pickle) :: void {
 
     const isEscape = ((name == @break)
       && (target.tag == @core.flan.ast.VarRef@1)
-      && target.payload[@id].string.startsWithSeq("break "))
-    const label    = (isEscape
-      ? target.payload[@id].string["break ".length..]
-      : "")
-    const word     = (label == "return") ? "return" : "break"
-    const form     = ((label == word)
-      ? word
-      : `break ${shownName(label)}`)
+      && !nameOf(target)?)
+    const id       = isEscape ? target.payload[@id] : LOOP_BREAK
+    const ?label   = id.payload[@name]
+    const word     = (id :==: RETURN_BREAKER) ? "return" : "break"
+    const form     = label? ? `break ${shownName(label.string)}` : word
     const use      = (isEscape
       ? `the value of a $`${word}$``
       : { "op [..!]": "a slice bound", "op [..]": "a slice bound",

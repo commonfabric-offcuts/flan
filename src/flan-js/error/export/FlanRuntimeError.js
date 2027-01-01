@@ -1549,18 +1549,16 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A call of a breaker's `break` after the evaluation which made it has
-   * finished, so there is no evaluation left for it to end. The wording depends
-   * only on the name the breaker is bound to: a `return` names its function
-   * call, a `break` or `continue` its loop (whichever form made it), `exit` (a
-   * vat's exit breaker) the program, and any other breaker its `block` (which a
-   * named `break` ends).
+   * finished, so there is no evaluation left for it to end.
    *
-   * @param {?string} [breakerName] The name the breaker is bound to (e.g.
-   *   `break return`), or `null` (the default) if unknown.
+   * @param {string} role What the breaker is for: `breaker` for a `block`'s,
+   *   or `exit` for a vat's.
+   * @param {?string} [name] The name of the `block` whose breaker it is, or
+   *   `null` (the default) for a vat's.
    * @returns {FlanRuntimeError} The error.
    */
-  static breakerFinished(breakerName = null) {
-    return FlanRuntimeError.ofProblem('BreakerFinished', { breakerName });
+  static breakerFinished(role, name = null) {
+    return FlanRuntimeError.ofProblem('BreakerFinished', { role, name });
   }
 
   /**

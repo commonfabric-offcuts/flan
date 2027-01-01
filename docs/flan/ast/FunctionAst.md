@@ -57,10 +57,10 @@ error, as is one with a keyword argument of no `key` among its `args` (with no
     `VarRef` `resultGuard` does, and a call may produce `void`.
   * A `VoidGuard` states `:: void`: calls always produce `void`. Its rules are
     enforced when parsing text or reading AST data (`expr` must be a `Block`
-    with no `result` -- directly, or inside its `break return` wrapper block
-    -- and every unshadowed use of `break return` inside it must be a bare
-    `break()` call with no arguments), and `resultOpt: true` is required. It
-    adds no runtime check and no extra cost.
+    with no `result` -- directly, or inside the `Block` which its `return`s end
+    -- and each call of `break` which is a `return` of it must have no
+    arguments), and `resultOpt: true` is required. It adds no runtime check and
+    no extra cost.
 * `expr`: the function's body.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments) (or a class member's, the
@@ -69,15 +69,15 @@ error, as is one with a keyword argument of no `key` among its `args` (with no
 * `resultDoc`: the text of the `* returns:` of that doc comment's
   [section](../doc-comments.md#arguments-and-result).
 * `resultOpt`: `true` where a call may produce `void`, as a function written
-  <code>=> ?<i>operand</i></code> may, and as one with a block does (its
-  block saying what it produces). Without it, a call whose `expr` produces
-  `void` is a runtime error, ``Cannot use an expression which produces `void`
-  as the result of this function.``, located at `expr`. Where `expr` is the
-  `Block` which a `return` ends (with the `breakerName` `break return`, no
-  definitions or statements, and `resultOpt`), this rule is about what the
-  `Block`'s result produces, and not about what its breaker is given, which need
-  not be a value. Where `resultGuard` is a `VarRef` or an `OptionalGuard`, only
-  that determines whether a call may produce `void`.
+  <code>=> ?<i>operand</i></code> may, and as one with a block does (its block
+  saying what it produces). Without it, a call whose `expr` produces `void` is a
+  runtime error, ``Cannot use an expression which produces `void` as the result
+  of this function.``, located at `expr`. Where `expr` is the `Block` which a
+  `return` ends (whose `breakerId` has the `role` `@return`, with no definitions
+  or statements, and `resultOpt`), this rule is about what the `Block`'s result
+  produces, and not about what its breaker is given, which need not be a value.
+  Where `resultGuard` is a `VarRef` or an `OptionalGuard`, only that determines
+  whether a call may produce `void`.
 * `unused`: `true` for a function statement, or a class's helper
   function, marked [unused](../declarations.md#unused-bindings), whose name
   nothing reads; only a `Function` with an `id` may have it.

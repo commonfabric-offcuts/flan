@@ -1,5 +1,5 @@
 import { FlanRuntimeError } from '@this/error';
-import { Block } from '@this/flan-ast';
+import { Block, VarId } from '@this/flan-ast';
 
 import { CallSite } from '#p/CallSite';
 import { Evaluation } from '#p/Evaluation';
@@ -181,7 +181,7 @@ export class CallExec {
   /**
    * Gets what an argument of this call is for, in the words of the error for
    * one which produces `void`: as {@link MethodCaller#argUseOf} has it, except
-   * that a call of a breaker's `break` through the breaker's name (as an escape
+   * that a call of a breaker's `break` through the breaker's id (as an escape
    * is written, `return <value>` and the like) is an escape's value. For an
    * error being made only.
    *
@@ -192,7 +192,7 @@ export class CallExec {
     const target = this.#target;
 
     return ((name === Block.BREAK_METHOD) && (target instanceof VarRefExec)
-        && target.name.startsWith(Block.breakerNameOf('')))
+        && (target.id instanceof VarId))
       ? MethodCaller.escapeValueUse()
       : MethodCaller.argUseOf(name);
   }

@@ -21,8 +21,9 @@ const none = [
   fn () { while (true) { unused const u = break } },
   fn () { unused const x = (block k { `${(break k ?1)}` }) ?? 0 },
   fn () {
-    unused const x = (block k { #ident("break k").break(...[1]) }) ?? 0
+    unused const x = (block k { (breaker k).break(...[1]) }) ?? 0
   },
+  fn () { unused const x = (block k { (breaker k)(*#.break(1)) }) ?? 0 },
   fn () {
     unused const x = (block j {
       unused const u = break j ?(block k { unused const v = break k ?1 })
@@ -43,7 +44,7 @@ const one = [
   fn () {
     unused const x = (block k {
       const m = #.break()
-      #ident("break k")(*m)
+      (breaker k)(*m)
     }) ?? 0
   }
 ]

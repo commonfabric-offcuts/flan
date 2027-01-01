@@ -13,6 +13,7 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Translator').Translator} Translator */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
+/** @typedef {import('@this/flan-ast').Id} Id */
 /** @typedef {import('@this/flan-ast').Program} Program */
 
 /**
@@ -74,10 +75,10 @@ export class PreparedTopLevelProgram {
   #frameSize;
 
   /**
-   * @type {ReadonlyArray<string>} Names of external variables read from the
-   * host `Environment`, in capture slot order.
+   * @type {ReadonlyArray<Id>} Ids of external variables read from the host
+   * `Environment`, in capture slot order.
    */
-  #externalNames;
+  #externalIds;
 
   /**
    * @type {boolean} Whether the program runs against a value: whether its
@@ -122,7 +123,7 @@ export class PreparedTopLevelProgram {
     this.#emitSlot      = translated.emitSlot;
     this.#itemSlot      = translated.itemSlot;
     this.#frameSize     = translated.frameSize;
-    this.#externalNames = translated.externalNames;
+    this.#externalIds = translated.externalIds;
     this.#takesItem     = (argDecls.length === 2);
     this.#item          = this.#takesItem ? argDecls[1].id : null;
     Object.freeze(this);
@@ -211,7 +212,7 @@ export class PreparedTopLevelProgram {
     const emitSlot      = this.#emitSlot;
     const itemSlot      = this.#itemSlot;
     const frameSize     = this.#frameSize;
-    const externalNames = this.#externalNames;
+    const externalIds = this.#externalIds;
     const takesItem     = this.#takesItem;
 
     /** @type {?Environment} */
@@ -240,13 +241,13 @@ export class PreparedTopLevelProgram {
           iotas.makeIota(PreparedTopLevelProgram.#EMIT_IOTA_NAME), 0,
           emitImpl, false, 1);
 
-        if (externalNames.length === 0) {
+        if (externalIds.length === 0) {
           rootCaptures = ExecFrame.EMPTY;
         } else {
-          const caps = new Array(externalNames.length);
+          const caps = new Array(externalIds.length);
 
-          for (let i = 0; i < externalNames.length; i++) {
-            caps[i] = env.rawBindingOf(externalNames[i]);
+          for (let i = 0; i < externalIds.length; i++) {
+            caps[i] = env.rawBindingOf(externalIds[i]);
           }
 
           rootCaptures = caps;

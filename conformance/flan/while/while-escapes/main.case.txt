@@ -55,7 +55,7 @@ $ flan --eval 'fn f(x) { return ?(while (true) { if (x) { break @value } else { 
 --
 
 #
-# A breaker taken as a value inside the loop is a real breaker: called once
+# A block's breaker taken as a value inside the loop is a real breaker: called once
 # its block is done, it is the error.
 #
 
@@ -63,7 +63,8 @@ $ flan --eval "$(cat finishedBreaker.flan)"
 [
   3,
   #core.problem.BreakerFinished@1 {
-    breakerName: @"break continue"
+    name: @k,
+    role: @breaker
   }
 ]
 --

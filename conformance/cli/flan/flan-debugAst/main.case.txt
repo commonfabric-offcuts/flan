@@ -473,13 +473,16 @@ $ flan --debug-ast --eval 'if (a) { => 1 } else if (b) {}'
 
 #
 # A `block <name>`, a `Block` with a breaker, and the named `break` inside
-# it: a `Call` of `break` on the `VarRef` of `break <name>`.
+# it: a `Call` of `break` on a `VarRef` whose `id` is the `Block`'s `breakerId`.
 #
 
 $ flan --debug-ast --eval 'block k { break k 1 }'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
-    breakerName: @"break k",
+    breakerId: #core.flan.ast.VarId@1 {
+      name: @k,
+      role: @breaker
+    },
     span: {
       length: 21,
       start: 0
@@ -503,7 +506,10 @@ $ flan --debug-ast --eval 'block k { break k 1 }'
           start: 10
         },
         target: #core.flan.ast.VarRef@1 {
-          id: @"break k",
+          id: #core.flan.ast.VarId@1 {
+            name: @k,
+            role: @breaker
+          },
           span: {
             length: 7,
             start: 10
@@ -521,16 +527,17 @@ $ flan --debug-ast --eval 'block k { break k 1 }'
 --
 
 #
-# A `while`: a `Block` with the breaker `break break` around a `Loop`
-# around a `Block` with the breaker `break continue` around an `If`, whose
-# `else` is the call of `break break`; and a `break`, a `Call` of `break`
-# on its `VarRef`.
+# A `while`: a `Block` with the breaker of `break` around a `Loop` around a
+# `Block` with the breaker of `continue` around an `If`, whose `else` breaks the
+# outer one; and a `break`, a `Call` of `break` on its `VarRef`.
 #
 
 $ flan --debug-ast --eval 'while (a) { break 1 }'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
-    breakerName: @"break break",
+    breakerId: #core.flan.ast.VarId@1 {
+      role: @break
+    },
     span: {
       length: 21,
       start: 0
@@ -538,7 +545,9 @@ $ flan --debug-ast --eval 'while (a) { break 1 }'
     statements: [
       #core.flan.ast.Loop@1 {
         expr: #core.flan.ast.Block@1 {
-          breakerName: @"break continue",
+          breakerId: #core.flan.ast.VarId@1 {
+            role: @continue
+          },
           span: {
             length: 21,
             start: 0
@@ -551,7 +560,9 @@ $ flan --debug-ast --eval 'while (a) { break 1 }'
                   name: @break
                 },
                 target: #core.flan.ast.VarRef@1 {
-                  id: @"break break"
+                  id: #core.flan.ast.VarId@1 {
+                    role: @break
+                  }
                 }
               },
               span: {
@@ -589,7 +600,9 @@ $ flan --debug-ast --eval 'while (a) { break 1 }'
                       start: 12
                     },
                     target: #core.flan.ast.VarRef@1 {
-                      id: @"break break",
+                      id: #core.flan.ast.VarId@1 {
+                        role: @break
+                      },
                       span: {
                         length: 5,
                         start: 12
@@ -1100,9 +1113,9 @@ $ flan --debug-ast --eval 'a[k]'
 
 #
 # A function whose body uses `return`: its `expr` is a `Block` with the
-# breaker `break return` and the body as its `result`; `return x` is a `Call`
-# of `break` on the `VarRef` of `break return`. The `Call` spans all of it, and
-# the `VarRef` just the word `return`.
+# breaker of a `return` and the body as its `result`; `return x` is a `Call` of
+# `break` on a `VarRef` of that. The `Call` spans all of it, and the `VarRef` just
+# the word `return`.
 #
 
 $ flan --debug-ast --eval 'fn (x) { return x }'
@@ -1119,7 +1132,9 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
       }
     ],
     expr: #core.flan.ast.Block@1 {
-      breakerName: @"break return",
+      breakerId: #core.flan.ast.VarId@1 {
+        role: @return
+      },
       result: #core.flan.ast.Block@1 {
         span: {
           length: 12,
@@ -1144,7 +1159,9 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
               start: 9
             },
             target: #core.flan.ast.VarRef@1 {
-              id: @"break return",
+              id: #core.flan.ast.VarId@1 {
+                role: @return
+              },
               span: {
                 length: 6,
                 start: 9
@@ -1193,7 +1210,9 @@ $ flan --debug-ast --eval 'fn (x) { return ?x }'
       }
     ],
     expr: #core.flan.ast.Block@1 {
-      breakerName: @"break return",
+      breakerId: #core.flan.ast.VarId@1 {
+        role: @return
+      },
       result: #core.flan.ast.Block@1 {
         span: {
           length: 13,
@@ -1286,7 +1305,9 @@ $ flan --debug-ast --eval 'fn (x) { return ?x }'
               start: 9
             },
             target: #core.flan.ast.VarRef@1 {
-              id: @"break return",
+              id: #core.flan.ast.VarId@1 {
+                role: @return
+              },
               span: {
                 length: 6,
                 start: 9
@@ -1338,13 +1359,17 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
       }
     ],
     expr: #core.flan.ast.Block@1 {
-      breakerName: @"break return",
+      breakerId: #core.flan.ast.VarId@1 {
+        role: @return
+      },
       result: #core.flan.ast.Block@1 {
         result: #core.flan.ast.Call@1 {
           message: #core.flan.ast.Message@1 {
             args: [
               #core.flan.ast.Block@1 {
-                breakerName: @"break break",
+                breakerId: #core.flan.ast.VarId@1 {
+                  role: @break
+                },
                 span: {
                   length: 42,
                   start: 35
@@ -1352,7 +1377,9 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                 statements: [
                   #core.flan.ast.Loop@1 {
                     expr: #core.flan.ast.Block@1 {
-                      breakerName: @"break continue",
+                      breakerId: #core.flan.ast.VarId@1 {
+                        role: @continue
+                      },
                       span: {
                         length: 42,
                         start: 35
@@ -1365,7 +1392,9 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                               name: @break
                             },
                             target: #core.flan.ast.VarRef@1 {
-                              id: @"break break"
+                              id: #core.flan.ast.VarId@1 {
+                                role: @break
+                              }
                             }
                           },
                           span: {
@@ -1413,7 +1442,9 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                                         start: 56
                                       },
                                       target: #core.flan.ast.VarRef@1 {
-                                        id: @"break continue",
+                                        id: #core.flan.ast.VarId@1 {
+                                          role: @continue
+                                        },
                                         span: {
                                           length: 8,
                                           start: 56
@@ -1441,7 +1472,9 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                                   start: 68
                                 },
                                 target: #core.flan.ast.VarRef@1 {
-                                  id: @"break break",
+                                  id: #core.flan.ast.VarId@1 {
+                                    role: @break
+                                  },
                                   span: {
                                     length: 5,
                                     start: 68
@@ -1461,7 +1494,10 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                 ]
               },
               #core.flan.ast.Block@1 {
-                breakerName: @"break k",
+                breakerId: #core.flan.ast.VarId@1 {
+                  name: @k,
+                  role: @breaker
+                },
                 span: {
                   length: 21,
                   start: 79
@@ -1485,7 +1521,10 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                       start: 89
                     },
                     target: #core.flan.ast.VarRef@1 {
-                      id: @"break k",
+                      id: #core.flan.ast.VarId@1 {
+                        name: @k,
+                        role: @breaker
+                      },
                       span: {
                         length: 7,
                         start: 89
@@ -1536,7 +1575,9 @@ $ flan --debug-ast --eval 'fn (x, y) { if (y) { return }; => [while (x) { if (y)
                     start: 21
                   },
                   target: #core.flan.ast.VarRef@1 {
-                    id: @"break return",
+                    id: #core.flan.ast.VarId@1 {
+                      role: @return
+                    },
                     span: {
                       length: 6,
                       start: 21

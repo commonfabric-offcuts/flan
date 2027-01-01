@@ -66,13 +66,15 @@ fn heldBreaker(x) {
   return 14
 }
 
-// A function which ends its caller, by a call which nothing is known of.
+// A function which ends a block of its caller, by a call which nothing is known of.
 fn stopper(x) {
-  fn stop() { #ident("break return").break(15) }
+  return block k {
+    fn stop() { break k 15 }
 
-  if (!x) { return 16 }
-  stop()
-  return 17
+    if (!x) { break k 16 }
+    stop()
+    break k 17
+  }
 }
 
 // A class's static block runs again as a class under it is made, which here is

@@ -1,34 +1,33 @@
 import { FlanArgError } from '@this/error';
 
-import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function as FunctionNode } from '#x/Function';
 import { If } from '#x/If';
 import { IgnoredResults } from '#x/IgnoredResults';
-import { Import } from '#x/Import';
 import { Loop } from '#x/Loop';
 import { Program } from '#x/Program';
 import { VarDef } from '#x/VarDef';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 // Small builders for hand-made trees.
-const ref   = (/** @type {string} */ name) => VarRef.of(name);
+const ref = (/** @type {import('#x/VarId').Id} */ id) => VarRef.of(id);
 /**
  * Makes a block.
  *
  * @param {Array<*>} statements The statements.
  * @param {*} [result] The result, or `null`.
- * @param {?string} [breaker] The breaker's name, or `null`.
+ * @param {?VarId} [breaker] The breaker's id, or `null`.
  * @param {Array<*>} [vars] The variable definitions.
  * @returns {Block} The block.
  */
 function block(statements, result = null, breaker = null, vars = []) {
   return Block.of(statements, result, null, breaker, vars);
 }
-const brk = (/** @type {string} */ breaker, /** @type {Array<*>} */ args) =>
+const brk = (/** @type {VarId} */ breaker, /** @type {Array<*>} */ args) =>
   Call.of(ref(breaker), 'break', args);
 const fn = (/** @type {*} */ expr, argDecls = [], name = null) =>
   FunctionNode.of(name, argDecls, expr);
@@ -41,9 +40,9 @@ const fn = (/** @type {*} */ expr, argDecls = [], name = null) =>
  * @returns {Block} The `while`.
  */
 const whileOf = (body) => block([
-  Loop.of(block([If.of(ref('c'), body, brk('break break', []))], null,
-    'break continue'))
-], null, 'break break');
+  Loop.of(block([If.of(ref('c'), body, brk(VarId.BREAK, []))], null,
+    VarId.CONTINUE))
+], null, VarId.BREAK);
 
 const find = (/** @type {FlanNode} */ node) => IgnoredResults.firstOf(node);
 
@@ -57,10 +56,10 @@ describe('firstOf()', () => {
       ${'an `if` as an argument'}                  | ${block([Call.of(ref('f'), 'x', [If.of(ref('c'), block([], ref('a')))])])}
       ${'an `if` statement without results'}       | ${block([If.of(ref('c'), block([ref('a')]), block([ref('b')]))])}
       ${'a function\'s body\'s result'}            | ${block([fn(block([], ref('a')))])}
-      ${'a `while` whose value is used'}           | ${block([], whileOf(block([brk('break break', [ref('v')])])))}
-      ${'a `while` statement with bare breaks'}    | ${block([whileOf(block([brk('break break', []), brk('break continue', [])]))])}
-      ${'a named block statement, valueless'}      | ${block([block([brk('break k', [])], null, 'break k')])}
-      ${'a named block whose value is used'}       | ${block([], block([brk('break k', [ref('v')])], null, 'break k'))}
+      ${'a `while` whose value is used'}           | ${block([], whileOf(block([brk(VarId.BREAK, [ref('v')])])))}
+      ${'a `while` statement with bare breaks'}    | ${block([whileOf(block([brk(VarId.BREAK, []), brk(VarId.CONTINUE, [])]))])}
+      ${'a named block statement, valueless'}      | ${block([block([brk(VarId.ofBreaker('k'), [])], null, VarId.ofBreaker('k'))])}
+      ${'a named block whose value is used'}       | ${block([], block([brk(VarId.ofBreaker('k'), [ref('v')])], null, VarId.ofBreaker('k')))}
       ${'a `while` ending in a nested block'}      | ${block([whileOf(block([ref('a'), block([ref('v')], null, null, [VarDef.of('v', ref('a'))])]))])}
       ${'an `if` statement ending in one'}         | ${block([If.of(ref('c'), block([ref('a'), block([], null, null, [VarDef.of('v', ref('a'))])]))])}
       ${'a `Program` whose body is an `if`'}       | ${Program.of([], If.of(ref('c'), block([], ref('a'))))}
@@ -108,7 +107,7 @@ describe('firstOf()', () => {
     });
 
     test('of a named block statement', () => {
-      const node = block([block([], ref('a'), 'break k')]);
+      const node = block([block([], ref('a'), VarId.ofBreaker('k'))]);
 
       expect(find(node)).toMatchObject(
         { kind: 'result', construct: 'namedBlock', name: 'k' });
@@ -155,7 +154,7 @@ describe('firstOf()', () => {
 
     test('in an `if` which ends a named block ending a function\'s body, without it', () => {
       const named = block([If.of(ref('c'), block([], ref('v')))], null,
-        'break k');
+        VarId.ofBreaker('k'));
       const node  = fn(block([ref('a'), named]));
 
       expect(find(node)?.lastInFunction).toBe(false);
@@ -214,7 +213,7 @@ describe('firstOf()', () => {
 
   describe('finds a `break` with a value', () => {
     test('out of a `while` statement', () => {
-      const node = block([whileOf(block([brk('break break', [ref('v')])]))]);
+      const node = block([whileOf(block([brk(VarId.BREAK, [ref('v')])]))]);
 
       expect(find(node)).toMatchObject({
         kind: 'break', construct: 'while', name: null,
@@ -224,7 +223,7 @@ describe('firstOf()', () => {
     });
 
     test('out of a named block statement', () => {
-      const node = block([block([brk('break k', [ref('v')])], null, 'break k')]);
+      const node = block([block([brk(VarId.ofBreaker('k'), [ref('v')])], null, VarId.ofBreaker('k'))]);
 
       expect(find(node)).toMatchObject(
         { kind: 'break', construct: 'namedBlock', name: 'k' });
@@ -232,8 +231,8 @@ describe('firstOf()', () => {
 
     test('as a call whose message is made at run time, as `break k ?v` is', () => {
       const node = block([
-        block([Call.applyOf(ref('break k'), 'break', ref('args'))], null,
-          'break k')
+        block([Call.applyOf(ref(VarId.ofBreaker('k')), 'break', ref('args'))], null,
+          VarId.ofBreaker('k'))
       ]);
 
       expect(find(node)).toMatchObject({ kind: 'break', name: 'k' });
@@ -242,7 +241,7 @@ describe('firstOf()', () => {
     test('from inside a function within the block', () => {
       const node = block([
         whileOf(block([
-          Call.of(ref('xs'), 'forEach', [fn(block([brk('break break',
+          Call.of(ref('xs'), 'forEach', [fn(block([brk(VarId.BREAK,
             [ref('v')])]))])
         ]))
       ]);
@@ -256,53 +255,22 @@ describe('firstOf()', () => {
       // refers to it.
       const node = block([
         block([Call.of(ref('f'), 'x',
-          [block([brk('break k', [ref('v')])], null, 'break k')])], null,
-        'break k')
+          [block([brk(VarId.ofBreaker('k'), [ref('v')])], null,
+            VarId.ofBreaker('k'))])], null, VarId.ofBreaker('k'))
       ]);
 
       expect(find(node)).toBeNull();
     });
 
-    test('but not past a nearer declared argument of the name', () => {
-      const node = block([
-        block([fn(block([brk('break k', [ref('v')])]),
-          [Arg.of('break k', 'required')])], null, 'break k')
-      ]);
-
-      expect(find(node)).toBeNull();
-    });
-
-    test('but not past a nearer variable of the name', () => {
+    test('past a variable of the block\'s name', () => {
       const node = block([
         block([
-          block([brk('break k', [ref('v')])], null, null,
-            [VarDef.of('break k', ref('x'))])
-        ], null, 'break k')
+          block([brk(VarId.ofBreaker('k'), [ref('v')])], null, null,
+            [VarDef.of('k', ref('x'))])
+        ], null, VarId.ofBreaker('k'))
       ]);
 
-      expect(find(node)).toBeNull();
-    });
-
-    test('before the declaration of a variable of the name', () => {
-      const early = brk('break k', [ref('v')]);
-      const late  = brk('break k', [ref('v')]);
-      const node  = block([
-        block([], null, 'break k', [
-          VarDef.of('a', early), VarDef.of('break k', ref('a')),
-          VarDef.of('b', late)
-        ])
-      ]);
-
-      expect(IgnoredResults.allOf(node)).toMatchObject(
-        [{ kind: 'break', path: ['statements', 0, 'vars', 0, 'expr'] }]);
-    });
-
-    test('but not past a nearer import of the name', () => {
-      const node = Program.of(
-        [Import.of('core:base', [{ key: 'x', id: 'break k' }])],
-        block([brk('break k', [ref('v')])]));
-
-      expect(find(node)).toBeNull();
+      expect(find(node)).toMatchObject({ kind: 'break', name: 'k' });
     });
   });
 

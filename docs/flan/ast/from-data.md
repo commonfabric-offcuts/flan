@@ -38,8 +38,8 @@ other means. Before it is evaluated, the value is checked against the
   placeholder (an `Arg` with no `id`) with no `doc`; a `ClassVar` with
   `memberClass: true` having no `guard`; a `Function` whose `resultGuard` is a
   `VoidGuard` having `resultOpt: true`, a `Block` body with no `result` (either
-  directly or inside its `break return` wrapper block), and no unshadowed use of
-  `break return` other than a bare `break()` with no arguments; a `Try`'s
+  directly or inside the `Block` which its `return`s end), and no `return` of it
+  with an argument; a `Try`'s
   `handler` or `finally`, and its `catchArg` (a `@required` `Arg` with an `id`
   and no `doc`) only with a `handler`; a `Message`'s `keywords` in pairs, no
   keyword twice; a `Program`'s `exports` each a `const`, function, or class its
@@ -53,15 +53,24 @@ other means. Before it is evaluated, the value is checked against the
   value is otherwise not looked into: an AST held in one is data.
 * A span, where there is one, is a [`Span`](./spans.md), with nothing else
   in it, and with its `start` and `length` in their range.
-* Every reference to a loop's breaker (`break break` or `break continue`,
-  which a `while` binds) is to one which a `Block` around it binds within
-  its own `Function`, as an unnamed `break` or `continue` in text must be
-  (see [`while`](../blocks.md#while)): ``At `<path>`: Cannot use `break`
-  outside a loop.``, or ``At `<path>`: Cannot use `break` here: no loop
-  encloses it in this function.`` where a loop outside the `Function` binds
-  it, at the reference. A reference is not to a loop's breaker where a
-  declaration, an argument, or an import of the name is nearer. This is checked
-  once the tree has passed the rules above.
+* A [`VarId`](./VarIdAst.md) has exactly its fields, with a `role` which there
+  is, and a `name` if that is `@breaker` and not otherwise. A `VarRef` which is
+  a guard has a `symbol` as its `id`.
+* Every reference to a loop's breaker (whose `role` is `@break` or `@continue`)
+  is to one which a `Block` around it makes within its own `Function`, as an
+  unnamed `break` or `continue` in text must be (see
+  [`while`](../blocks.md#while)): ``At `<path>`: Cannot use `break` outside a
+  loop.``, or ``At `<path>`: Cannot use `break` here: no loop encloses it in
+  this function.`` where a loop outside the `Function` makes it, at the
+  reference. This is checked once the tree has passed the rules above.
+* Every reference to the breaker of a `break`, a `continue`, or a `return` is
+  the `target` of a `Call` of `break`, as it is in a parse: ``At `<path>`:
+  Cannot use the breaker of a `return` except to call its `break`.``, or the
+  same of a `break` or a `continue`. That of a `return` is to one which a
+  `Block` around it makes within its own `Function`: ``At `<path>`: Cannot use
+  `return` here: no block which it ends encloses it in this function.`` The
+  breaker of a `block` may be referred to anywhere, as `breaker k` does. This is
+  checked after the references to loops' breakers.
 * Every stated result is used, as for a program's text (see
   [blocks](../blocks.md#blocks)): it is an error if a `Block`'s `result`, or a
   `Call` of `break` on the `VarRef` of a breaker with an argument (or whose
@@ -69,16 +78,15 @@ other means. Before it is evaluated, the value is checked against the
   `Block` or an `If` whose value is discarded. A value is discarded where it is
   an element of a `Block`'s `statements`, or a `Loop`'s `expr`, and so are the
   values of an `If`'s `then` and `else` where the `If`'s is. A breaker's
-  `VarRef` refers to the innermost `Block` around it whose `breakerName` is that
-  name, through any `Function`s between them, unless a declaration, an argument,
-  or an import of the name is nearer. This is checked after the references to
-  loops' breakers, and the first such result found, depth first, is the error,
-  at the innermost `result` where that `result` is a `Block` with a `result` of
-  its own (as a nested block is). If the result is in an `If` which is the last
-  statement of a `Function`'s body, the message suggests a `return`, as for a
-  program's text. It does so too for an `If` which is the last statement of a
-  `Block` with no `breakerName` which is itself that last statement (as a nested
-  block can be).
+  `VarRef` refers to the innermost `Block` around it whose `breakerId` is its
+  `id`, through any `Function`s between them. This is checked after the
+  references to breakers, and the first such result found, depth first, is the
+  error, at the innermost `result` where that `result` is a `Block` with a
+  `result` of its own (as a nested block is). If the result is in an `If` which
+  is the last statement of a `Function`'s body, the message suggests a `return`,
+  as for a program's text. It does so too for an `If` which is the last
+  statement of a `Block` with no `breakerId` which is itself that last statement
+  (as a nested block can be).
 * The rules of [classes](../classes.md) hold of each `Class`: what its
   constructor and its static constructor assign and when (including how
   [`ClassVar`](./ClassVarAst.md) `guard`s pair with the initializer phase and

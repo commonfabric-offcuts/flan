@@ -121,25 +121,3 @@ $ fvi --no-read --write-format=compact '(while (true) { break 5 }).class.name; c
 @Int
 [7,8,[1,9]]
 --
-
-#
-# Each time round (the last, whose test is false, included) evaluates the
-# block that `continue` breaks, which makes a new breaker where the breaker
-# can be observed (here, taken as a value, as the `break` block's is), and
-# that takes the next `iota` sequence number. (Which numbers breakers that
-# nothing can observe take is not promised.)
-#
-
-$ fvi --no-read --write-format=compact 'const a = intrinsics.iota().sequence; let i = 0; while (i < 3) { unused const b = #ident("break continue"); unused const c = #ident("break break"); i += 1 }; intrinsics.iota().sequence - a'
-6
---
-
-#
-# The breakers of the blocks a `while` is made of are named `break break`
-# and `break continue`, which `#ident` can spell.
-#
-
-$ fvi --no-read --write-format=compact 'while (true) { #ident("break break").break(@spelled) }; while (true) { break #ident("break continue").class.name }'
-@spelled
-@Breaker
---

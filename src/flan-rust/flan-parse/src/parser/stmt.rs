@@ -2,9 +2,9 @@
 //! parsing for [`Parser`].
 
 use flan_ast::{
-    AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, ImportBinding,
+    AssignStmt, BlockResult, CallArg, CompoundOp, ConstDecl, Expr, GuardRef, Id, ImportBinding,
     ImportDecl, LetDecl, ModuleExportDecl, NotInProject, Project, RecordEntry, RecordKey,
-    Statement, core_ast::is_module_scheme,
+    Statement, VarId, core_ast::is_module_scheme,
 };
 use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span, is_identifier, name_text_of_atom};
@@ -254,12 +254,22 @@ impl<'a> Parser<'a> {
                     unreachable!();
                 };
                 if let Expr::Var {
-                    ref name,
+                    ref id,
                     span: ref name_span,
                 } = primary.expr
                     && !first_was_paren
                     && is_assignment_operator(&self.lexer.peek_token())
                 {
+                    let Id::Name(name) = id else {
+                        // A breaker, which no `let` can declare.
+                        return Err(self.syn_msg(
+                            first_pos,
+                            format!(
+                                "Cannot assign to undeclared variable `{}`.",
+                                id.variable_text()
+                            ),
+                        ));
+                    };
                     return self.start_assignment(
                         name.clone(),
                         name_span.clone(),
@@ -1525,7 +1535,7 @@ impl<'a> Parser<'a> {
         self.start_escape_value(
             kw_pos,
             "return",
-            FlanStringAtom::from("break return"),
+            VarId::Return,
             target_span,
             "return",
             in_list,
@@ -1566,7 +1576,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_word: &'static str,
-        target_name: FlanStringAtom,
+        target_id: VarId,
         target_span: Span,
         form_text: &str,
         in_list: bool,
@@ -1574,7 +1584,6 @@ impl<'a> Parser<'a> {
         comma_ends: bool,
         stack: &mut Vec<ParseFrame>,
     ) -> Result<Step, ParseError> {
-        self.record_var_ref(&target_name, kw_pos);
         if in_list {
             self.lexer.end_at_line_breaks();
         }
@@ -1590,7 +1599,7 @@ impl<'a> Parser<'a> {
             let span = self.span_from(kw_pos);
             let call = Expr::MethodCall {
                 target: Box::new(Expr::Var {
-                    name: target_name,
+                    id: Id::Var(target_id),
                     span: target_span,
                 }),
                 name: FlanStringAtom::from("break"),
@@ -1612,7 +1621,7 @@ impl<'a> Parser<'a> {
             stack.push(ParseFrame::EscapeValue {
                 kw_pos,
                 kw_word,
-                target_name,
+                target_id,
                 target_span,
                 is_opt: true,
                 opt_pos: q.pos,
@@ -1630,7 +1639,7 @@ impl<'a> Parser<'a> {
         stack.push(ParseFrame::EscapeValue {
             kw_pos,
             kw_word,
-            target_name,
+            target_id,
             target_span,
             is_opt: false,
             opt_pos: 0,
@@ -1648,7 +1657,7 @@ impl<'a> Parser<'a> {
         &mut self,
         kw_pos: usize,
         kw_word: &'static str,
-        target_name: FlanStringAtom,
+        target_id: VarId,
         target_span: Span,
         is_opt: bool,
         opt_pos: usize,
@@ -1680,7 +1689,7 @@ impl<'a> Parser<'a> {
         let span = self.span_from(kw_pos);
         let call = Expr::MethodCall {
             target: Box::new(Expr::Var {
-                name: target_name,
+                id: Id::Var(target_id),
                 span: target_span,
             }),
             name: FlanStringAtom::from("break"),

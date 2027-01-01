@@ -1626,18 +1626,21 @@ impl ModuleLoader<'_> {
         Ok(())
     }
 
-    /// Notes each name which a module uses and nothing binds, given the path of its
+    /// Notes each variable which a module uses and nothing binds, given the path of its
     /// file.
     fn note_unbound(
         &mut self,
         unbound: Vec<UnboundName>,
         path: Option<&FlanStringAtom>,
     ) -> Result<(), EvalError> {
-        for UnboundName { name, span, error } in unbound {
-            let error = if self.granted.contains_key(&name) {
+        for UnboundName { id, span, error } in unbound {
+            let error = if id
+                .name()
+                .is_some_and(|name| self.granted.contains_key(name))
+            {
                 let span = attach_path(span.as_ref(), path);
                 let problem = Problem::NotGrantedToModule {
-                    reference: FlanStringAtom::from(variable_text_of(&name)),
+                    reference: FlanStringAtom::from(id.variable_text()),
                     span: span.clone(),
                 };
                 located(problem, span)

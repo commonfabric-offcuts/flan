@@ -1,4 +1,7 @@
+import { FlanArgError } from '@this/error';
+
 import { NameScope } from '#p/NameScope';
+import { VarId } from '#x/VarId';
 
 describe('NameScope', () => {
   test('has the names declared in it, at first and later', () => {
@@ -10,7 +13,7 @@ describe('NameScope', () => {
   });
 
   test('has the names around it, those which are declared later included', () => {
-    const outermost = new Set(['a']);
+    const outermost = /** @type {Set<*>} */ (new Set(['a']));
     const outer     = new NameScope(outermost, ['b']);
     const inner     = new NameScope(new NameScope(outer), ['c']);
 
@@ -21,38 +24,42 @@ describe('NameScope', () => {
     expect(outermost.has('b')).toBe(false);
   });
 
-  test('has the breaker of its block', () => {
-    const scope = new NameScope(null, ['a'], 'b');
+  test('has the breaker of its block, apart from the names', () => {
+    const scope = new NameScope(null, ['a'], VarId.ofBreaker('b'));
+    const ids   = ['a', 'b', VarId.ofBreaker('a'), VarId.ofBreaker('b')];
 
-    expect(['a', 'b', 'c'].map((name) => scope.has(name)))
-      .toStrictEqual([true, true, false]);
+    expect(ids.map((id) => scope.has(id)))
+      .toStrictEqual([true, false, false, true]);
   });
 
-  test('finds what binds a name, the nearest first', () => {
-    const outer    = new NameScope(new Set(['a']), ['b'], 'c');
-    const block    = new NameScope(outer, [], 'b');
+  test('finds what binds an id, the nearest first', () => {
+    const outer    = new NameScope(
+      /** @type {Set<*>} */ (new Set(['a'])), ['b'], VarId.BREAK);
+    const block    = new NameScope(outer, [], VarId.ofBreaker('b'));
     const func     = new NameScope(block, ['d'], null, true);
-    const inner    = new NameScope(func, ['c'], 'e');
-    const names    = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const inner    = new NameScope(func, [], VarId.BREAK);
+    const ids      = ['a', 'b', 'd', VarId.ofBreaker('b'), VarId.BREAK,
+      VarId.RETURN];
     const allIn    = (/** @type {NameScope} */ scope) =>
-      names.map((name) => scope.bindingOf(name));
+      ids.map((id) => scope.bindingOf(id));
 
     expect(allIn(block)).toStrictEqual(
-      ['declaration', 'breaker', 'breaker', null, null, null]);
+      ['declaration', 'declaration', null, 'breaker', 'breaker', null]);
     expect(allIn(func)).toStrictEqual([
-      'declaration', 'outerBreaker', 'outerBreaker', 'declaration', null, null
+      'declaration', 'declaration', 'declaration', 'outerBreaker',
+      'outerBreaker', null
     ]);
     expect(allIn(inner)).toStrictEqual([
-      'declaration', 'outerBreaker', 'declaration', 'declaration', 'breaker',
+      'declaration', 'declaration', 'declaration', 'outerBreaker', 'breaker',
       null
     ]);
   });
 
-  test('has a declaration in place of the breaker which it hides', () => {
-    const scope = new NameScope(null, [], 'a');
+  test('throws for what is not an id', () => {
+    const scope = new NameScope(null);
 
-    expect(scope.bindingOf('a')).toBe('breaker');
-    scope.add('a');
-    expect(scope.bindingOf('a')).toBe('declaration');
+    for (const id of [null, undefined, 5, {}]) {
+      expect(() => scope.has(/** @type {*} */ (id))).toThrow(FlanArgError);
+    }
   });
 });

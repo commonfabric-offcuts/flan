@@ -244,7 +244,7 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'block k { #ident("break k").break(...[]) }; => 3'
+$ flan --eval 'block k { (breaker k).break(...[]) }; => 3'
 --
 stderr:
 (program):1:11: Cannot `break k` with a value out of `block k`, whose value is not used.

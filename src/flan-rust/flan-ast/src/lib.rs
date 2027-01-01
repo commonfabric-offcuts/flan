@@ -4,6 +4,7 @@ pub mod core_ast;
 mod debug;
 mod project;
 mod stand_ins;
+mod var_id;
 
 use std::collections::{BTreeMap, HashSet};
 use std::mem;
@@ -17,10 +18,11 @@ pub use project::{
     WHICH_PROGRAMS, is_project_file,
 };
 pub use stand_ins::StandIns;
+pub use var_id::{Id, VarId};
 
 /// The name which `this` refers to, bound in a class's code. It is neither an
-/// identifier nor a reserved word, as with the names of breakers (`break k`), so
-/// a program's own `#ident("this")` is another variable.
+/// identifier nor a reserved word, so a program's own `#ident("this")` is another
+/// variable.
 pub const THIS_NAME: &str = "class this";
 
 /// The name which `class` refers to in `class.<name>`, bound in an object's code,
@@ -39,16 +41,10 @@ pub fn shown_name_of(name: Option<&FlanStringAtom>) -> FlanStringAtom {
 /// so, and otherwise as a string literal (`VarRef.variableTextOf`).
 pub fn variable_text_of(name: &FlanStringAtom) -> String {
     match name.as_ascii() {
-        Some(THIS_NAME) => return "this".to_string(),
-        Some(CLASS_NAME) => return "class".to_string(),
-        Some("break break" | "break continue" | "break return") => {}
-        _ => {
-            if let Some(rest) = name.strip_prefix("break ") {
-                return format!("breaker {}", reference_text_of(&rest));
-            }
-        }
+        Some(THIS_NAME) => "this".to_string(),
+        Some(CLASS_NAME) => "class".to_string(),
+        _ => lone_name_text_of_atom(name),
     }
-    lone_name_text_of_atom(name)
 }
 
 /// Formats a variable name as Flan source (`VarRef.referenceTextOf`), for a message's text of a
@@ -62,12 +58,6 @@ pub fn reference_text_of(name: &FlanStringAtom) -> String {
             THIS_NAME => return "this".to_string(),
             CLASS_NAME => return "class".to_string(),
             _ => {}
-        }
-        if let Some(rest) = s.strip_prefix("break ")
-            && is_identifier(rest)
-            && !is_reserved_word(rest)
-        {
-            return format!("breaker {rest}");
         }
     }
     format!("#ident(\"{}\")", content_of_string(name))
@@ -954,10 +944,10 @@ pub enum Expr {
         /// Span in source.
         span: Span,
     },
-    /// A variable reference (`x`, `#ident("x")`, or internal breaker name).
+    /// A variable reference (`x`, `#ident("x")`, or `breaker k`; or of what the language makes).
     Var {
-        /// Variable name.
-        name: FlanStringAtom,
+        /// Its id.
+        id: Id,
         /// Span in source.
         span: Span,
     },
@@ -1113,11 +1103,10 @@ pub enum Expr {
         /// Whole expression span.
         span: Span,
     },
-    /// A `{ ... }` block expression (optionally carrying a breaker name such as
-    /// `"break return"`).
+    /// A `{ ... }` block expression (optionally carrying a breaker's id).
     Block {
-        /// Optional breaker binding name (e.g. `"break return"`).
-        breaker: Option<FlanStringAtom>,
+        /// The id of its breaker, if it has one.
+        breaker: Option<VarId>,
         /// Statements before the optional `=>` result.
         statements: Vec<Statement>,
         /// Optional `=>` result statement.

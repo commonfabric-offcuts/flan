@@ -5,7 +5,7 @@ fval1: #core.flan.ast.Program@1 {
       #core.flan.ast.Class@1 {
         id: @A,
         superclass: #core.flan.ast.VarRef@1 { id: @Object },
-        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, args: [], expr: #core.flan.ast.Block@1 { result: #core.flan.ast.Block@1 { result: #core.flan.ast.Literal@1 { value: 5 }, breakerName: @"break return", statements: [] }, statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } },
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, args: [], expr: #core.flan.ast.Block@1 { result: #core.flan.ast.Block@1 { result: #core.flan.ast.Literal@1 { value: 5 }, breakerId: #core.flan.ast.VarId@1 { role: @return }, statements: [] }, statements: [#core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] } },
         staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, args: [], expr: #core.flan.ast.Block@1 { statements: [] } }
       }
     ],

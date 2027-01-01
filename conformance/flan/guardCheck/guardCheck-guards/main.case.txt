@@ -301,8 +301,7 @@ stderr:
 exit 1
 
 #
-# What is checked is a use of a class which is imported for being used, and a
-# guard which is a block's or a function's own exit is a use of that.
+# What is checked is a use of a class which is imported for being used.
 #
 
 $ flan --eval '=> dataFormats.flanCode.parse("=> String :: Object").payload[@imports][0].payload[@bindings]'
@@ -316,10 +315,6 @@ $ flan --eval '=> dataFormats.flanCode.parse("=> String :: Object").payload[@imp
     key: @String
   }
 ]
---
-
-$ flan --eval '=> block k { try { 1 :: #ident("break k") } catch (unused e) {}; => intrinsics.iota() }'
-#Iota(12)
 --
 
 $ flan --eval 'class C { static let p = 3; static public q() { p = p + 1 }; public m() => C.p :: Int }; => new C().m()'

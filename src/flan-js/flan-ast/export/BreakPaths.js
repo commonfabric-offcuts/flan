@@ -1,21 +1,21 @@
-import { FabricSymbol } from '@this/data-model';
-
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
 
+/** @typedef {import('#p/NameScope').NamesInScope} NamesInScope */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
+/** @typedef {import('#x/VarId').VarId} VarId */
 
 /**
  * The calls of a block's breaker which can end the block without an escape,
- * found from the tree's structure alone: such a call, `#ident("break
- * k").break(v)` (as `return v`, `break k v`, `break`, and `continue` are
- * written), stands where every expression from it up to the block passes
- * its value along unused or as its own value, so that the call's evaluation
- * can be a "breaking" value handed back up that path, which each expression
- * on it hands on and the block takes as what it produces, rather than an
- * escape thrown and caught. The calls in tail position (see `TailBreaks`),
- * which need not even that, are left out.
+ * found from the tree's structure alone: such a call, `(breaker k).break(v)`
+ * (as `break k v` is written, and `return v`, `break`, and `continue`
+ * likewise), stands where every expression from it up to the block passes its
+ * value along unused or as its own value, so that the call's evaluation can be
+ * a "breaking" value handed back up that path, which each expression on it
+ * hands on and the block takes as what it produces, rather than an escape
+ * thrown and caught. The calls in tail position (see `TailBreaks`), which need
+ * not even that, are left out.
  *
  * A call is on such a path if every node from the block down to it is in one
  * of these places: a statement or the result of a block (one with a breaker
@@ -26,7 +26,7 @@ import { Block } from '#x/Block';
  *
  * A breaker's call is one of the form the parser makes: a call of the method
  * `break`, with at most one argument and no keyword arguments, on a
- * reference to the breaker's name which no declaration inside the block
+ * reference to the breaker, which no block inside with a breaker of the same id
  * hides. Each node on the path from just inside the block to such a call, the
  * call included, is noted as one whose value may be a breaking value, so that
  * its evaluation checks for one; the evaluation of any other node need not.
@@ -46,7 +46,7 @@ export class BreakPaths {
 
   /**
    * @type {boolean} Whether the breaker is referred to other than by those
-   * calls and the calls in tail position, or assigned to, which is an error.
+   * calls and the calls in tail position.
    */
   #needsBreaker;
 
@@ -98,8 +98,8 @@ export class BreakPaths {
 
   /**
    * @returns {boolean} Whether the breaker is referred to other than by
-   * those calls and the calls in tail position, or assigned to: if not, no
-   * breaker need be made.
+   * those calls and the calls in tail position: if not, no breaker need be
+   * made.
    */
   get needsBreaker() {
     return this.#needsBreaker;
@@ -130,38 +130,32 @@ export class BreakPaths {
    *   breaker.
    */
   static of(block, tailCalls) {
-    const name = block.breakerName;
+    const id = block.breakerId;
 
-    if (name === null) {
+    if (id === null) {
       return null;
     }
 
     // The references to the breaker: a walk of the block's contents as a
-    // block with no breaker, so that a reference which no declaration inside
-    // hides is to this block's breaker.
+    // block with no breaker, so that a reference which no block inside hides is
+    // to this block's breaker.
     /** @type {Set<FlanNode>} */
     const refs     = new Set();
     // The references which are the targets of calls of `break`.
     /** @type {Set<FlanNode>} */
     const breaking = new Set();
-    // Whether something assigns to it, as no parse gives but an AST may. The
-    // error for that is of a name which is bound.
-    let   isAssigned = false;
     const contents = Block.of([...block.statements], block.result,
       block.span, null, [...block.vars], [...block.funcs]);
 
     AstWalk.firstOf(contents, null, new Set(), null,
       (node, path_unused, shadow) => {
-        if (((node.kind === 'varRef') || (node.kind === 'varSet'))
-            && (node.id === name)
-            && !(/** @type {Set<string>} */ (shadow).has(name))) {
-          if (node.kind === 'varSet') {
-            isAssigned = true;
-          } else {
+        if (node.kind === 'varRef') {
+          if ((node.id === id)
+              && !(/** @type {NamesInScope} */ (shadow)).has(id)) {
             refs.add(node);
           }
         } else if ((node.kind === 'call')
-            && (BreakPaths.#methodNameElseNull(node) === 'break')) {
+            && (node.name === Block.BREAK_METHOD)) {
           breaking.add(node.target);
         }
 
@@ -178,7 +172,7 @@ export class BreakPaths {
     const visit = (/** @type {FlanNode} */ node) => {
       stack.push(node);
 
-      if (BreakPaths.#isBreak(node, name)) {
+      if (BreakPaths.#isBreak(node, id)) {
         const call = /** @type {Call} */ (node);
 
         if (refs.has(call.target) && !tailCalls.has(call)) {
@@ -205,7 +199,7 @@ export class BreakPaths {
     // found here and the calls in tail position.
     /** @type {Set<FlanNode>} */
     const targets      = new Set([...calls, ...tailCalls].map((c) => c.target));
-    const needsBreaker = isAssigned || [...refs].some((r) => !targets.has(r));
+    const needsBreaker = [...refs].some((r) => !targets.has(r));
     const isReachable  = [...refs].some((r) => !breaking.has(r));
 
     return new BreakPaths(calls, onPath, needsBreaker, isReachable);
@@ -256,51 +250,22 @@ export class BreakPaths {
   }
 
   /**
-   * Indicates whether a node is a call of the breaker of the given name, of
-   * the form the parser makes: a `Message` node of the method `break`, with
-   * at most one argument and no keyword arguments, on a reference to the
-   * name.
+   * Indicates whether a node is a call of the breaker of the given id, of the
+   * form the parser makes: a `Message` node of the method `break`, with at most
+   * one argument and no keyword arguments, on a reference to the breaker.
    *
    * @param {FlanNode} node The node.
-   * @param {string} name The breaker's name.
+   * @param {VarId} id The breaker's id.
    * @returns {boolean} Whether it is.
    */
-  static #isBreak(node, name) {
+  static #isBreak(node, id) {
     return (node.kind === 'call')
       && (node.message.kind === 'message')
-      && (node.name === 'break')
+      && (node.name === Block.BREAK_METHOD)
       && (node.keywords === null)
       && (/** @type {ReadonlyArray<*>} */ (node.args).length <= 1)
       && (node.target.kind === 'varRef')
-      && (node.target.id === name);
-  }
-
-  /**
-   * Gets the name of the method which a call names. A call with an optional
-   * argument, as `break k ?v` is, or with a spread, has no message in the tree,
-   * but one made at run time, by a call of the intrinsic `message`, whose first
-   * argument is the name.
-   *
-   * @param {Call} node The call.
-   * @returns {?string} The name, or `null` if the tree does not have it.
-   */
-  static #methodNameElseNull(node) {
-    if (node.message.kind === 'message') {
-      return node.name;
-    }
-
-    const message = /** @type {*} */ (node.message);
-
-    if ((message.kind !== 'call') || (message.target.kind !== 'intrinsics')
-        || (message.message.kind !== 'message') || (message.name !== 'message')) {
-      return null;
-    }
-
-    const [name] = message.args;
-
-    return ((name?.kind === 'literal') && (name.value instanceof FabricSymbol))
-      ? name.value.string
-      : null;
+      && (node.target.id === id);
   }
 
   static {

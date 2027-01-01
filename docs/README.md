@@ -63,6 +63,7 @@ manual. They are in [`development`](./development/README.md).
     * [`ThrowAst`](./flan/ast/ThrowAst.md)
     * [`TryAst`](./flan/ast/TryAst.md)
     * [`VarDefAst`](./flan/ast/VarDefAst.md)
+    * [`VarIdAst`](./flan/ast/VarIdAst.md)
     * [`VarRefAst`](./flan/ast/VarRefAst.md)
     * [`VarSetAst`](./flan/ast/VarSetAst.md)
     * [`VoidGuardAst`](./flan/ast/VoidGuardAst.md)

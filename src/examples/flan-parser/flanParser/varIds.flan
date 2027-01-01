@@ -1,0 +1,123 @@
+---
+The ids which an AST has for the variables which the language makes, such as the
+breaker of a `block`. Each is a pickle which says what the variable is for, and
+so none is that of a variable which a program names, whose id is a symbol.
+---
+
+---
+The ids of what a `break` and a `continue` of a loop end, and of what a `return`
+does.
+---
+export const LOOP_BREAK = #core.flan.ast.VarId@1 { role: @break }
+export const LOOP_CONTINUE = #core.flan.ast.VarId@1 { role: @continue }
+export const RETURN_BREAKER = #core.flan.ast.VarId@1 { role: @return }
+
+---
+Makes the id of the breaker of a `block`.
+
+* args:
+  * name: The block's name.
+* returns: The id.
+---
+export fn breakerIdOf(name :: String) :: Pickle => (
+  #core.flan.ast.VarId@1 { name: name as Symbol, role: @breaker })
+
+---
+Gets the name of the variable which a reference is to.
+
+* args:
+  * ref: The reference's node, a `VarRef`.
+* returns: The name, or `void` if the variable is one which the language makes.
+---
+export fn nameOf(ref :: Pickle) :: ?Symbol {
+  const id = ref.payload[@id]
+
+  return ?((id instanceof Symbol) ? id : void)
+}
+
+---
+Some breakers, each with something which is so of it, by their ids. A record can
+have no pickle as a key, so this has one record for the `block`s' breakers, by
+the blocks' names, and one for the others, by their roles. Adding to this and
+taking from it make another, as they do for a record.
+---
+export class Breakers {
+  const blocks :: Record
+  const others :: Record
+
+  ---
+  * args:
+    * blocks: What is so of each `block`'s.
+    * others: What is so of each of the others.
+  ---
+  constructor(blocks, others) {}
+
+  ---
+  Gives what this has of each `block`'s breaker, as a record.
+  ---
+  public "get blocks"() :: Record => blocks
+
+  ---
+  Gives what this has of each of the others, as a record.
+  ---
+  public "get others"() :: Record => others
+
+  ---
+  Gets what is so of a breaker.
+
+  * args:
+    * id: Its id.
+  * returns: What is so, or `void` if this does not have the breaker.
+  ---
+  public at(id :: Pickle) {
+    const ?name = id.payload[@name]
+
+    return ?(name? ? blocks[name] : others[id.payload[@role]])
+  }
+
+  ---
+  Puts a breaker in, in the place of what is there of it if anything is.
+
+  * args:
+    * id: Its id.
+    * what: What is so of it.
+  * returns: The breakers with that.
+  ---
+  public with(id :: Pickle, what) :: Breakers {
+    const ?name = id.payload[@name]
+
+    return (name?
+      ? new Breakers({ ...blocks, (name): what }, others)
+      : new Breakers(blocks, { ...others, (id.payload[@role]): what }))
+  }
+
+  ---
+  Takes a breaker out.
+
+  * args:
+    * id: Its id.
+  * returns: The breakers without it.
+  ---
+  public without(id :: Pickle) :: Breakers {
+    const ?name = id.payload[@name]
+
+    return (name?
+      ? new Breakers(blocks.without(name), others)
+      : new Breakers(blocks, others.without(id.payload[@role])))
+  }
+
+  ---
+  Puts all of some breakers in, as `with()` does one.
+
+  * args:
+    * more: The breakers to put in.
+  * returns: The breakers with those.
+  ---
+  public withAll(more :: Breakers) :: Breakers => new Breakers(
+    { ...blocks, ...more.blocks }, { ...others, ...more.others })
+}
+
+---
+No breakers at all.
+---
+export const NO_BREAKERS = new Breakers({}, {})

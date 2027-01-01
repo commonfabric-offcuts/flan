@@ -2,8 +2,8 @@ import { FlanArgError } from '@this/error';
 
 import { AstWalk } from '#p/AstWalk';
 import { NameScope } from '#p/NameScope';
-import { Block } from '#x/Block';
 import { Loop } from '#x/Loop';
+import { VarId } from '#x/VarId';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -30,15 +30,14 @@ import { VarRef } from '#x/VarRef';
  */
 
 /**
- * The check that an unnamed `break` or `continue` refers to a loop, and only
- * to a loop in its own function (see the manual's page on blocks, "while"): its
+ * The check that an unnamed `break` or `continue` refers to a loop, and only to
+ * a loop in its own function (see the manual's page on blocks, "while"): its
  * scope stops at a function's boundary. A `while` binds its breakers under the
- * names `break break` and `break continue`, and `break` and `continue` refer to
- * them by those names; a reference which no loop's breaker around it in its own
- * function binds is the error. A program may declare something else by such a
- * name (by `#ident(...)`), and a reference to that is not one to a loop. This
- * is the one place the rule is checked, for a tree parsed from text (the parser
- * builds the tree as written) and for one read from data alike.
+ * ids `VarId.BREAK` and `VarId.CONTINUE`, by which `break` and `continue` refer
+ * to them; a reference which no loop's breaker around it in its own function
+ * binds is the error. This is the one place the rule is checked, for a tree
+ * parsed from text (the parser builds the tree as written) and for one read
+ * from data alike.
  */
 export class LoopBreaks {
   // @defaultConstructor
@@ -46,16 +45,6 @@ export class LoopBreaks {
   //
   // Static members
   //
-
-  /** @type {string} The breaker name a `while`'s outer block binds. */
-  static #BREAK_BREAK = Block.breakerNameOf(Loop.BREAK_KEYWORD);
-
-  /** @type {string} The breaker name a `while`'s inner block binds. */
-  static #BREAK_CONTINUE = Block.breakerNameOf(Loop.CONTINUE_KEYWORD);
-
-  /** @type {ReadonlySet<string>} Both of those. */
-  static #LOOP_NAMES =
-    new Set([LoopBreaks.#BREAK_BREAK, LoopBreaks.#BREAK_CONTINUE]);
 
   /**
    * Finds the references in a tree, depth first in each node's field order, to
@@ -169,44 +158,28 @@ export class LoopBreaks {
 
   /**
    * Indicates whether a node is a reference to a loop's breaker which no loop
-   * in its function binds. One of the same name which refers to what a
-   * declaration binds is not.
+   * in its function binds.
    *
    * @param {FlanNode} node The node.
    * @param {NameScope} names The names in scope.
    * @returns {boolean} `true` if so.
    */
   static #isLoopless(node, names) {
-    if ((node.kind !== 'varRef') || !LoopBreaks.#isLoopName(node.id)) {
-      return false;
-    }
-
-    const binding = names.bindingOf(node.id);
-
-    return (binding === null) || (binding === 'outerBreaker');
+    return (node.kind === 'varRef')
+      && ((node.id === VarId.BREAK) || (node.id === VarId.CONTINUE))
+      && (names.bindingOf(node.id) !== 'breaker');
   }
 
   /**
-   * Indicates whether a name is that of a `block`, in whatever function.
+   * Indicates whether an id is the name of a `block` around, in whatever
+   * function.
    *
-   * @param {string} name The name.
+   * @param {import('#x/VarId').Id} id The id.
    * @param {NameScope} names The names in scope.
    * @returns {boolean} `true` if so.
    */
-  static #isBlockName(name, names) {
-    const binding = names.bindingOf(Block.breakerNameOf(name));
-
-    return (binding === 'breaker') || (binding === 'outerBreaker');
-  }
-
-  /**
-   * Indicates whether a name is one of a loop's breakers'.
-   *
-   * @param {string} name The name.
-   * @returns {boolean} `true` if so.
-   */
-  static #isLoopName(name) {
-    return LoopBreaks.#LOOP_NAMES.has(name);
+  static #isBlockName(id, names) {
+    return (typeof id === 'string') && names.has(VarId.ofBreaker(id));
   }
 
   /**
@@ -222,8 +195,8 @@ export class LoopBreaks {
    * @returns {LoopBreakProblem} The problem.
    */
   static #problemOf(ref, path, span, names, args) {
-    const inFunction = names.bindingOf(ref.id) !== null;
-    const word       = (ref.id === LoopBreaks.#BREAK_BREAK)
+    const inFunction = names.has(ref.id);
+    const word       = (ref.id === VarId.BREAK)
       ? Loop.BREAK_KEYWORD
       : Loop.CONTINUE_KEYWORD;
 

@@ -382,7 +382,8 @@ pub(crate) struct FuncEntry {
 
 /// Heap-allocated breaker entry.
 pub(crate) struct BreakerEntry {
-    pub(crate) binding_name: Option<FlanStringAtom>,
+    /// The name of the `block` whose breaker this is, if it's one's.
+    pub(crate) block_name: Option<FlanStringAtom>,
     pub(crate) active: bool,
     pub(crate) is_exit: bool,
     #[allow(dead_code)]
@@ -744,27 +745,27 @@ impl SessionHeap {
         &mut self,
         iota_id: i64,
         vat_id: VatId,
-        binding_name: Option<FlanStringAtom>,
+        block_name: Option<FlanStringAtom>,
     ) -> BreakerHandle {
-        self.alloc_breaker_inner(iota_id, vat_id, binding_name, None, false)
+        self.alloc_breaker_inner(iota_id, vat_id, block_name, None, false)
     }
 
     /// Allocates the vat's `intrinsics.exit` breaker entry in the arena.
     pub(crate) fn alloc_exit_breaker(&mut self, iota_id: i64, vat_id: VatId) -> BreakerHandle {
         let exit_name = Some(FlanStringAtom::from("exit"));
-        self.alloc_breaker_inner(iota_id, vat_id, exit_name.clone(), exit_name, true)
+        self.alloc_breaker_inner(iota_id, vat_id, None, exit_name, true)
     }
 
     fn alloc_breaker_inner(
         &mut self,
         iota_id: i64,
         vat_id: VatId,
-        binding_name: Option<FlanStringAtom>,
+        block_name: Option<FlanStringAtom>,
         iota_name: Option<FlanStringAtom>,
         is_exit: bool,
     ) -> BreakerHandle {
         let entry = BreakerEntry {
-            binding_name,
+            block_name,
             active: true,
             is_exit,
             owner_vat: vat_id,

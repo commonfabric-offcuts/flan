@@ -276,19 +276,12 @@ export class ProblemDocs {
           'A call of a '
           + '[breaker](../../src/flan-system/skeletons/core/base/Breaker.flan)\'s '
           + 'method `break` once the `block` which made it has finished. Located at the call. '
-          + 'The wording follows only the name the breaker is bound to: for '
-          + '`return`\'s, ``Cannot return: its function call has finished.``; '
-          + 'for `break`\'s and `continue`\'s, ``Cannot `break`: its loop has '
-          + 'finished.`` and ``Cannot `continue`: its loop has finished.`` '
-          + '(whatever loop form made them); and for the [exit '
+          + '_role_ is `breaker`, and _name_ is the block\'s; or for the [exit '
           + 'breaker](../../src/flan-system/skeletons/core/base/Breaker.flan#the-exit-breaker)\'s, '
-          + '`exit`, ``Cannot exit: the program has finished.``',
+          + '`exit`, with no name, and ``Cannot exit: the program has finished.``',
         forms: [
-          { breakerName: 'break return' },
-          { breakerName: 'break break' },
-          { breakerName: 'break continue' },
-          { breakerName: 'exit' },
-          { breakerName: null }
+          { role: 'breaker', name: 'k' },
+          { role: 'exit', name: null }
         ]
       }],
 

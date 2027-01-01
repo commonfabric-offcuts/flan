@@ -9,6 +9,7 @@ import {
   itemsOf, ownNameOf, partsOf, sharedOf, startOf, walk, withNames
 } from module:scopes
 import { CLASS_NAME, EMIT_NAME, THIS_NAME } from module:specialNames
+import { nameOf } from module:varIds
 
 ---
 What kind of thing the name of a static member class is of, as a message says it.
@@ -32,9 +33,9 @@ export fn checkOwnUses(program :: Pickle) :: void {
     const pending = item[@state]
 
     if ((tag == @core.flan.ast.VarRef@1) || (tag == @core.flan.ast.VarSet@1)) {
-      const name = payload[@id]
+      const ?name = nameOf(node)
 
-      if (pending[name]? && !item[@scope][name]?) {
+      if (name? && pending[name]? && !item[@scope][name]?) {
         const shown = shownVariable(name.string)
 
         stop(
@@ -45,10 +46,6 @@ export fn checkOwnUses(program :: Pickle) :: void {
       const shared = sharedOf(item)
       const items  = new ListBuilder()
       let scope    = item[@scope]
-
-      if (payload[@breakerName]?) {
-        scope = { ...scope, (payload[@breakerName]): true }
-      }
 
       payload[@vars].forEach(fn (-, var) {
         const own  = var.payload
@@ -192,17 +189,12 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const payload = item[@node].payload
     const shared  = sharedOf(item)
     const ?start  = shared[@start]
-    const ?name   = payload[@breakerName]
     const isTop   = item[@isTop] ?? false
     const items   = new ListBuilder()
     const funcs   = payload[@funcs] ?? []
     const others  = [...payload[@statements], ?payload[@result]]
     const ?last   = others[others.length - 1]
-    let scope     = item[@scope]
-
-    if (name?) {
-      scope = { ...scope, (name): true }
-    }
+    let scope     = item[@scope];
 
     (payload[@vars] ?? []).forEach(fn (-, var) {
       const own   = var.payload
@@ -237,7 +229,7 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
 
     const isNested = (isTop && last?
       && (last.tag == @core.flan.ast.Block@1)
-      && !last.payload[@breakerName]?
+      && !last.payload[@breakerId]?
       && (last.payload[@vars]? || last.payload[@funcs]?))
     const rest     = itemsOf([...funcs, ...others], bound[@scope], shared)
 
@@ -433,7 +425,8 @@ export fn checkBindings(program :: Pickle, nameAfter :: Function) :: void {
     const payload = node.payload
 
     if (tag == @core.flan.ast.VarRef@1) {
-      const ?found = item[@scope][payload[@id]]
+      const ?name  = nameOf(node)
+      const ?found = name? ? item[@scope][name] : void
 
       if (found? && (found instanceof Binding)) {
         found.use()

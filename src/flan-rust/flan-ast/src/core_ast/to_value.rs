@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 use flan_data_model::{FabricArray, FabricRecord, RuntimeError, Value};
 use flan_util::{FlanStringAtom, Span};
 
-use crate::Project;
+use crate::{Id, Project, VarId};
 
-use super::schema::{FieldSpec, FieldType, NodeKind, NodeSpec};
+use super::schema::{FieldSpec, FieldType, NodeKind, NodeSpec, VAR_ID_TAG};
 use super::{
     CoreArg, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard, CoreClass,
     CoreClassVar, CoreExpr, CoreFunction, CoreGuardCheck, CoreIf, CoreImport, CoreImportBinding,
@@ -189,6 +189,7 @@ impl<'a> NodeRef<'a> {
 enum FieldValue<'a> {
     Absent,
     Symbol(FlanStringAtom),
+    VarId(&'a VarId),
     String(&'a FlanStringAtom),
     True,
     Value(&'a Value),
@@ -211,7 +212,10 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::Arg(n), "unused") => flag(n.unused),
 
         // Block
-        (NodeRef::Block(n), "breakerName") => opt_sym(n.breaker_name.as_ref()),
+        (NodeRef::Block(n), "breakerId") => match &n.breaker_id {
+            Some(id) => FieldValue::VarId(id),
+            None => FieldValue::Absent,
+        },
         (NodeRef::Block(n), "vars") => opt_children(n.vars.iter().map(NodeRef::VarDef).collect()),
         (NodeRef::Block(n), "funcs") => {
             opt_children(n.funcs.iter().map(NodeRef::from_block_def).collect())
@@ -380,7 +384,10 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
         (NodeRef::VarDef(n), "doc") => opt_str(n.doc.as_ref()),
 
         // VarRef
-        (NodeRef::VarRef(n), "id") => FieldValue::Symbol(n.id.clone()),
+        (NodeRef::VarRef(n), "id") => match &n.id {
+            Id::Name(name) => FieldValue::Symbol(name.clone()),
+            Id::Var(id) => FieldValue::VarId(id),
+        },
 
         // VarSet
         (NodeRef::VarSet(n), "id") => FieldValue::Symbol(n.id.clone()),
@@ -398,6 +405,16 @@ fn read_field<'a>(node: NodeRef<'a>, field: &FieldSpec) -> FieldValue<'a> {
             node.kind()
         ),
     }
+}
+
+/// Makes the value of a `VarId`.
+fn var_id_value(id: &VarId) -> Result<Value, RuntimeError> {
+    let mut fields = BTreeMap::new();
+    fields.insert(FlanStringAtom::from("role"), Value::symbol(id.role())?);
+    if let Some(name) = id.name() {
+        fields.insert(FlanStringAtom::from("name"), Value::symbol(name.clone())?);
+    }
+    Value::pickle(VAR_ID_TAG, Value::Record(FabricRecord::from_map(fields)?))
 }
 
 fn opt_sym<'a>(s: Option<&FlanStringAtom>) -> FieldValue<'a> {
@@ -600,8 +617,15 @@ fn serialize_ref(root: NodeRef<'_>) -> Result<Value, RuntimeError> {
             match fv {
                 FieldValue::Absent => {}
                 FieldValue::Symbol(s) => {
-                    debug_assert_eq!(field.field_type, FieldType::Symbol);
+                    debug_assert!(matches!(
+                        field.field_type,
+                        FieldType::Symbol | FieldType::Id
+                    ));
                     record.insert(FlanStringAtom::from(field.name), Value::symbol(s)?);
+                }
+                FieldValue::VarId(id) => {
+                    debug_assert!(matches!(field.field_type, FieldType::VarId | FieldType::Id));
+                    record.insert(FlanStringAtom::from(field.name), var_id_value(id)?);
                 }
                 FieldValue::String(s) => {
                     debug_assert_eq!(field.field_type, FieldType::String);

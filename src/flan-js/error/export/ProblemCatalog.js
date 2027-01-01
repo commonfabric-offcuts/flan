@@ -498,30 +498,10 @@ export class ProblemCatalog {
         () => 'Cannot use a `border` palette entry without a print option'
           + ' `width` of a number of columns.'],
 
-      ['BreakerFinished', 'breakerName?:symbol',
-        (f) => {
-          switch (f.breakerName) {
-            case 'break return': {
-              return 'Cannot return: its function call has finished.';
-            }
-
-            case 'break break': {
-              return 'Cannot `break`: its loop has finished.';
-            }
-
-            case 'break continue': {
-              return 'Cannot `continue`: its loop has finished.';
-            }
-
-            case 'exit': {
-              return 'Cannot exit: the program has finished.';
-            }
-
-            default: {
-              return 'Cannot `break`: its block has finished.';
-            }
-          }
-        }],
+      ['BreakerFinished', 'role:symbol name?:symbol',
+        (f) => (f.role === 'exit')
+          ? 'Cannot exit: the program has finished.'
+          : 'Cannot `break`: its block has finished.'],
 
       ['ObjectNotReady', 'className:symbol static?:boolean',
         (f) => (f.static === true)

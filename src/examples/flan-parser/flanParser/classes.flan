@@ -8,7 +8,7 @@ import { ListBuilder } from this:lists
 import { literalNode, orVoid, varRefNode } from this:nodes
 import { withNames } from this:scopes
 import { spanOfAll } from this:spans
-import { RETURN_BREAKER } from this:specialNames
+import { RETURN_BREAKER } from this:varIds
 
 ---
 The base of the name of the argument which stands for a constructor's argument
@@ -229,11 +229,11 @@ has a `return`, which ends that block.
 * returns: The block's node.
 ---
 export fn returnBlockNode(body :: Pickle) :: Pickle => #core.flan.ast.Block@1 {
-  breakerName: RETURN_BREAKER,
-  result:      body,
-  resultOpt:   true,
-  span:        body.payload[@span],
-  statements:  []
+  breakerId:  RETURN_BREAKER,
+  result:     body,
+  resultOpt:  true,
+  span:       body.payload[@span],
+  statements: []
 }
 
 ---

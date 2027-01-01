@@ -8,8 +8,9 @@ import { stop } from module:problems
 import {
   CHECK_ORDER, membersOf, partsOf, startOf, walk
 } from module:scopes
-import { EMIT_NAME, LOOP_CONTINUE } from module:specialNames
+import { EMIT_NAME } from module:specialNames
 import { Steps } from module:steps
+import { LOOP_CONTINUE, nameOf, NO_BREAKERS } from module:varIds
 
 ---
 Tells whether a function's body never comes to its end, as a `throw` which
@@ -41,7 +42,7 @@ export fn alwaysExits(body :: Pickle) :: Boolean {
 
     if (tag == @core.flan.ast.Throw@1) {
       ways = [[]]
-    } else if ((tag == @core.flan.ast.Block@1) && !payload[@breakerName]?) {
+    } else if ((tag == @core.flan.ast.Block@1) && !payload[@breakerId]?) {
       ways = [
         ...(payload[@vars] ?? []), ...payload[@statements],
         ?payload[@result]
@@ -79,18 +80,17 @@ export class Completion {
   // The program's node.
   const program :: Pickle
 
-  // The references which are to blocks' breakers, as the keys of a record, once
-  // they are needed.
+  // The references which are to blocks' breakers, by where they start, as the
+  // keys of a record, once they are needed.
   let ?breakerRefs
 
   // Whether what was visited last can complete normally.
   let completes = true
 
-  // What the breakers are for whose blocks' ends something in what is being
-  // visited can escape to, by their names; and those of them which it can hold
-  // on to, and call later.
-  let escapes = {}
-  let held    = {}
+  // The breakers of the blocks whose ends something in what is being visited can
+  // escape to; and those of them which it can hold on to, and call later.
+  let escapes = NO_BREAKERS
+  let held    = NO_BREAKERS
 
   // The first in the text of the unreachable statements which it has so far, if
   // it has any: a record of where it `start`s; and, if it is an expression which
@@ -124,12 +124,12 @@ export class Completion {
 
   * args:
     * node: The node.
-    * name: The breaker's name.
+    * id: The breaker's id.
   * returns: Whether something can.
   ---
-  public canEscapeTo(node :: Pickle, name :: Symbol) :: Boolean {
+  public canEscapeTo(node :: Pickle, id :: Pickle) :: Boolean {
     find(node)
-    return escapes[name]?
+    return escapes.at(id)?
   }
 
   ---
@@ -154,8 +154,8 @@ export class Completion {
     * node: The node.
   ---
   fn find(node :: Pickle) :: void {
-    escapes = {}
-    held    = {}
+    escapes = NO_BREAKERS
+    held    = NO_BREAKERS
     visit(node)
     steps.run()
   }
@@ -216,13 +216,13 @@ export class Completion {
     } else if (tag == @core.flan.ast.Throw@1) {
       visitParts(false)
     } else if ((tag == @core.flan.ast.Call@1) && isEscape(payload)) {
-      escapes = { ...escapes, (payload[@target].payload[@id]): true }
+      escapes = escapes.with(payload[@target].payload[@id], true)
       steps.doNext([
         fn () { visit(payload[@message]) }, fn () { completes = false }
       ])
     } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(node)) {
-      escapes = { ...escapes, (payload[@id]): true }
-      held    = { ...held, (payload[@id]): true }
+      escapes = escapes.with(payload[@id], true)
+      held    = held.with(payload[@id], true)
     } else if (tag == @core.flan.ast.Class@1) {
       visitClass(payload)
     } else if (tag == @core.flan.ast.Function@1) {
@@ -259,14 +259,14 @@ export class Completion {
     const outerEscapes = escapes
     const outerHeld    = held
 
-    escapes = {}
-    held    = {}
+    escapes = NO_BREAKERS
+    held    = NO_BREAKERS
     steps.doNext([
       begin,
       end,
       fn () {
-        escapes = { ...outerEscapes, ...escapes }
-        held    = { ...outerHeld, ...held }
+        escapes = outerEscapes.withAll(escapes)
+        held    = outerHeld.withAll(held)
       }
     ])
   }
@@ -278,7 +278,7 @@ export class Completion {
     * payload: Its node's payload.
   ---
   fn visitBlock(payload :: Record) :: void {
-    const ?name      = payload[@breakerName]
+    const ?id        = payload[@breakerId]
     const statements = payload[@statements]
     const all        = [...statements, ?payload[@result]]
     let isPast       = true
@@ -306,15 +306,15 @@ export class Completion {
       ])
     }
 
-    if (!name?) {
+    if (!id?) {
       begin()
       return
     }
 
     visitApart(begin, fn () {
-      completes = isPast || escapes[name]?
-      escapes   = escapes.without(name)
-      held      = held.without(name)
+      completes = isPast || escapes.at(id)?
+      escapes   = escapes.without(id)
+      held      = held.without(id)
     })
   }
 
@@ -384,7 +384,7 @@ export class Completion {
 
     if ((node.tag != @core.flan.ast.Call@1)
         || (payload[@target].tag != @core.flan.ast.VarRef@1)
-        || (payload[@target].payload[@id].string != EMIT_NAME)
+        || ((nameOf(payload[@target]) ?? @"") != (EMIT_NAME as Symbol))
         || (payload[@message].tag != @core.flan.ast.Call@1)) {
       return
     }
@@ -485,10 +485,9 @@ export class Completion {
   * returns: Whether it is.
   ---
   fn isBreaker(ref :: Pickle) :: Boolean {
-    const name   = ref.payload[@id]
     const ?start = startOf(ref)
 
-    if (!name.string.startsWithSeq("break ")) {
+    if (nameOf(ref)?) {
       return false
     } else if (!start?) {
       // It is the one which the parser makes to end a `while` by its test.
@@ -497,13 +496,13 @@ export class Completion {
       breakerRefs = findBreakerRefs()
     }
 
-    return breakerRefs[refKey(name, start)]?
+    return breakerRefs[`${start}`]?
   }
 
   ---
   Finds the references which are to blocks' breakers.
 
-  * returns: A record with a key for each, as `refKey()` makes it.
+  * returns: A record with where each starts as a key.
   ---
   fn findBreakerRefs() :: Record {
     let found = {}
@@ -511,12 +510,12 @@ export class Completion {
     walk({ node: program, scope: {} }, fn (item) {
       const node = item[@node]
 
-      if (node.tag == @core.flan.ast.VarRef@1) {
-        const name   = node.payload[@id]
+      if ((node.tag == @core.flan.ast.VarRef@1) && !nameOf(node)?
+          && (item[@breakers] ?? NO_BREAKERS).at(node.payload[@id])?) {
         const ?start = startOf(node)
 
-        if (start? && ((item[@scope][name] ?? true) :==: @breaker)) {
-          found = { ...found, (refKey(name, start)): true }
+        if (start?) {
+          found = { ...found, (`${start}`): true }
         }
       }
 
@@ -525,17 +524,6 @@ export class Completion {
 
     return found
   }
-
-  ---
-  Makes the key which stands for a reference in a record.
-
-  * args:
-    * name: The name it has.
-    * start: Where it starts.
-  * returns: The key.
-  ---
-  fn refKey(name :: Symbol, start :: Int) :: Symbol => (
-    `${start} ${name.string}` as Symbol)
 }
 
 ---
