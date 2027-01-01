@@ -332,6 +332,11 @@ fn validate_mark(raw: Option<&RuntimeValue>) -> Result<PublicMark, RuntimeError>
     }
 }
 
+/// Gets a count of bytes as a message writes it: `1 byte`, `2 bytes`.
+fn bytes_text(count: usize) -> String {
+    format!("{count} {}", if count == 1 { "byte" } else { "bytes" })
+}
+
 fn validate_read_some(
     raw: Option<RuntimeValue>,
     max_bytes: usize,
@@ -356,8 +361,8 @@ fn validate_read_some(
     if bytes.len() > max_bytes {
         return Err(method_result_err(
             "readSome",
-            format!("a `Blob` of at most {max_bytes} bytes"),
-            format!("a `Blob` of {} bytes", bytes.len()),
+            format!("a `Blob` of at most {}", bytes_text(max_bytes)),
+            format!("a `Blob` of {}", bytes_text(bytes.len())),
         ));
     }
     Ok(Some(bytes.to_bytes().into_owned()))
@@ -367,22 +372,22 @@ fn validate_read_bytes_exact(raw: Option<RuntimeValue>, count: usize) -> Result<
     let Some(val) = raw else {
         return Err(method_result_err(
             "readBytes",
-            format!("a `Blob` of {count} bytes"),
+            format!("a `Blob` of {}", bytes_text(count)),
             got_text(None),
         ));
     };
     let RuntimeValue::Data(Value::Blob(ref bytes)) = val else {
         return Err(method_result_err(
             "readBytes",
-            format!("a `Blob` of {count} bytes"),
+            format!("a `Blob` of {}", bytes_text(count)),
             got_text(Some(&val)),
         ));
     };
     if bytes.len() != count {
         return Err(method_result_err(
             "readBytes",
-            format!("a `Blob` of {count} bytes"),
-            format!("a `Blob` of {} bytes", bytes.len()),
+            format!("a `Blob` of {}", bytes_text(count)),
+            format!("a `Blob` of {}", bytes_text(bytes.len())),
         ));
     }
     Ok(())

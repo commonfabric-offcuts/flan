@@ -284,12 +284,12 @@ export class StreamProtocol {
 
     if (!(raw instanceof FabricBlob)) {
       throw FlanRuntimeError.methodResult(
-        'readBytes', `a \`Blob\` of ${count} bytes`,
+        'readBytes', `a \`Blob\` of ${StreamProtocol.#bytesText(count)}`,
         StreamProtocol.#gotText(raw));
     } else if (raw.value.length !== count) {
       throw FlanRuntimeError.methodResult(
-        'readBytes', `a \`Blob\` of ${count} bytes`,
-        `a \`Blob\` of ${raw.value.length} bytes`);
+        'readBytes', `a \`Blob\` of ${StreamProtocol.#bytesText(count)}`,
+        `a \`Blob\` of ${StreamProtocol.#bytesText(raw.value.length)}`);
     }
   }
 
@@ -324,8 +324,8 @@ export class StreamProtocol {
         'readSome', 'a non-empty `Blob` or `void`', 'an empty `Blob`');
     } else if (raw.value.length > maxBytes) {
       throw FlanRuntimeError.methodResult(
-        'readSome', `a \`Blob\` of at most ${maxBytes} bytes`,
-        `a \`Blob\` of ${raw.value.length} bytes`);
+        'readSome', `a \`Blob\` of at most ${StreamProtocol.#bytesText(maxBytes)}`,
+        `a \`Blob\` of ${StreamProtocol.#bytesText(raw.value.length)}`);
     }
 
     return raw.value;
@@ -349,6 +349,16 @@ export class StreamProtocol {
         throw e;
       }
     }
+  }
+
+  /**
+   * Gets a count of bytes as a message writes it: `1 byte`, `2 bytes`.
+   *
+   * @param {number} count The count.
+   * @returns {string} The text.
+   */
+  static #bytesText(count) {
+    return `${count} ${(count === 1) ? 'byte' : 'bytes'}`;
   }
 
   /**

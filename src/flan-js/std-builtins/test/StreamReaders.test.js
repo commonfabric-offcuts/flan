@@ -1098,7 +1098,24 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
       expect(() => readerOf('fval1', badReadBytes)._model_read())
         .toThrow(
-          'The result of `.readBytes()` must be a `Blob` of 3 bytes; got a `Blob` of 1 bytes.');
+          'The result of `.readBytes()` must be a `Blob` of 3 bytes; got a `Blob` of 1 byte.');
+
+      // 6. As 5, with one byte asked for
+      readCount = 0;
+      const badReadByte = customForwarder({
+        'get location': () => locationRecord(),
+        'mark':         noOpMark,
+        'readSome':     () => {
+          readCount++;
+
+          return (readCount === 1) ? new FabricBlob(Utf8.encode('1 2')) : null;
+        },
+        'readBytes': () => null
+      });
+
+      expect(() => readerOf('fval1', badReadByte)._model_read())
+        .toThrow(
+          'The result of `.readBytes()` must be a `Blob` of 1 byte; got `void`.');
     });
 
     test('misbehaving object behind a `Forwarder`: oversized `Blob` throws `MethodResult`', () => {

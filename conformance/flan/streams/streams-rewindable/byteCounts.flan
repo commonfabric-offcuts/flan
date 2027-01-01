@@ -1,0 +1,38 @@
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+// Makes a stream which has the given bytes, and gives the same result for every
+// `.readBytes()`.
+const makeBadCount = vats.make(flanCode.parse("""
+  class NoOpMark {
+    public rewind() {}
+    public release() {}
+  }
+
+  class BadCount {
+    const bytes
+    const ?result
+
+    constructor(bytes, ?result) {}
+
+    public "get location"() => { byte: 0, line: 1, column: 1 }
+    public mark() => new NoOpMark()
+    public readBytes(unused n) => ?result
+    public readSome(unused n) => bytes
+  }
+
+  => fn (bytes, ?result) => new BadCount(bytes, ?result)
+  """)).init()
+
+fn messageFrom(stream) => try {
+  fval1.reader(stream).read()
+  => "ok"
+} catch (e) {
+  => messageOf(e)
+}
+
+fval1.write(stdout, [
+  messageFrom(makeBadCount(#0x[31 20])),
+  messageFrom(makeBadCount(#0x[31 20], #0x[31 20])),
+  messageFrom(makeBadCount(#0x[31 32 33 20], #0x[31]))
+])

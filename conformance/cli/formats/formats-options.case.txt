@@ -165,6 +165,14 @@ Try `fvi --help`.
 --
 exit 2
 
+$ fvi --write-format=compact,bogus < value.fval
+--
+stderr:
+fvi: Unknown write-format variant: `bogus`.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi --write-format=fval1: < value.fval
 --
 stderr:
