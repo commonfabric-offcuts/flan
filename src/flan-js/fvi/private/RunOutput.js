@@ -79,8 +79,8 @@ export class RunOutput {
    *
    * @param {StandardStreams} streams The run's writes to stdout and stderr,
    *   over the I/O environment (see `Fvi.run()`).
-   * @param {number} bufferSize How much text, in UTF-16 code units, to hold
-   *   before writing it.
+   * @param {number} bufferSize How much text, in bytes of UTF-8, to hold before
+   *   writing it.
    */
   constructor(streams, bufferSize) {
     const { isTTY, stderrIsTTY } = streams.io;
