@@ -365,7 +365,8 @@ allTools=(node python3 rust wasm-target wasm-tools wasmtime cc)
 # has what the project uses, and anything newer, which is accepted untested.
 # (See "Node" under "Prerequisites" in `docs/development/building.md`, which
 # gives the reasons and says how to change these.) After the `lactoserv`
-# project's version check, except that this one sets no upper bound.
+# project's version check (by Dan Bornstein, who licenses it here under this
+# project's license), except that this one sets no upper bound.
 nodeVersionRegex='^v(2[6-9]|[3-9][0-9])\.'
 nodeVersionLabel='26 or later'
 
@@ -1189,8 +1190,9 @@ function check-cc {
 # way for a package to run code on the machine of whoever installs it, and
 # nothing installed here needs its own (see "Installing, checking, and
 # updating" in the doc). Based on the
-# `lactoserv` project's checked-in lockfiles, with installing and updating
-# separated; see "Dependency versions" in `docs/development/building.md`.
+# `lactoserv` project's checked-in lockfiles (licensed as its version check is,
+# above), with installing and updating separated; see "Dependency versions" in
+# `docs/development/building.md`.
 #
 
 # The `npm` trees of the JS build and its checks (the `js` scope's): the test

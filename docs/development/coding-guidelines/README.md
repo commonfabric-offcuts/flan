@@ -141,6 +141,12 @@ projects it draws on, including the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project and `lactoserv`. So does
 each manual page that relies on outside specifications.
 
+What is adapted here from `lactoserv` is the work of Dan Bornstein, its author,
+who licenses it here under this project's license. So a comment which credits
+it says that, in place of naming `lactoserv`'s own license, which is Apache-2.0.
+That does not cover anything in `lactoserv` by another author, which would be
+here under Apache-2.0, and marked with it.
+
 A package's References may also have a `### Possibly recalled` subsection. Each
 bullet there, tagged `POSSIBLY-RECALLED:`, names a passage of the package that
 resembles a known public implementation although no source was consulted in

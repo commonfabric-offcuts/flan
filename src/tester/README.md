@@ -509,4 +509,6 @@ directory.
   sequences into *span*s with inline styles; they are stateful streaming
   parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
-  this project's is adapted from.
+  this project's is adapted from (by Dan Bornstein, who licenses it here under
+  [this project's
+  license](../../docs/development/coding-guidelines/README.md#attribution)).
