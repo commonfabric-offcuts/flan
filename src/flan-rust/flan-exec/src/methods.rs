@@ -1187,9 +1187,7 @@ pub(crate) fn builtin_method(
         Some("op as") => {
             check_arg_count(name, 1, Some(1), args.len())?;
             return match &args[0] {
-                RuntimeValue::Class(cls) => {
-                    builtin_op_as(target, cls).map_err(EvalError::Runtime)
-                }
+                RuntimeValue::Class(cls) => builtin_op_as(target, cls).map_err(EvalError::Runtime),
                 // It may stand for a class of another vat, to which nothing converts here.
                 RuntimeValue::Forwarder(_) => Ok(None),
                 other => Err(EvalError::Runtime(arg_wrong_class(

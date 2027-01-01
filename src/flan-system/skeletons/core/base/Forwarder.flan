@@ -1,7 +1,6 @@
 // This is a skeleton, not code which runs: it declares the built-in class for
 // the reference. See "Skeletons" in `src/flan-system/README.md`.
 
-
 ---
 An object which stands in one [vat](../../../../../docs/flan/vats.md) for an
 object of another, and passes on the calls made to it. The manual's section on
