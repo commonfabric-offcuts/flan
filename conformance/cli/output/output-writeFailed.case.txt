@@ -59,12 +59,49 @@ $ fvi --no-such-option 2< /dev/null
 exit 1
 
 #
-# In writing out the results held before the message of the program's error:
-# the failure is reported in its place, with no location.
+# In writing out the results held before the message of the run's own error,
+# which is the program's or one in the input: the failure is reported after that,
+# with no location, and the status is `1`.
 #
 $ fvi --no-read '1; [1][@x]' 1< /dev/null
 --
 stderr:
+(program):1:4-10: Index must be an `Int`; got a value of class `Symbol`.
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ printf '1 "a"' | fvi 'it + 1' 1< /dev/null
+--
+stderr:
+(stdin): (program):1:1-6: Cannot call `."op +"()` on a value of class `String`.
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ printf '1 ]' | fvi 1< /dev/null
+--
+stderr:
+(stdin):1:3: Unmatched `]`.
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ fvi --read-value=1 '1; 2 ** 600000' 1< /dev/null
+--
+stderr:
+(value #1): (program):1:4-14: `int` too large: more than 524288 bits.
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# The same, where the error is one which `fvi` itself can't go on from.
+#
+$ fvi --read-value=1 "--read-value=$(printf '%0600d' 0 | tr 0 '[')" 1< /dev/null
+--
+stderr:
+(value #2):1:513: Nesting too deep: more than 512 levels.
 Cannot write to `stdout`: EBADF.
 --
 exit 1

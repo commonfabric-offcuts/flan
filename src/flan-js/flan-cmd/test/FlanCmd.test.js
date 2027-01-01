@@ -901,6 +901,22 @@ describe('FlanCmd: writes which fail', () => {
       .toStrictEqual({ status: 1, events: [] });
   });
 
+  test('reports the program\'s own error first, where stdout\'s output can\'t be written before it', () => {
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n"); [1][@x]'],
+      { 1: 'ENOSPC' }))
+      .toStrictEqual({
+        status: 1,
+        events: [
+          '2: (program):1:25-31: Index must be an `Int`; got a value of class'
+            + ' `Symbol`.\n',
+          '2: Cannot write to `stdout`: ENOSPC.\n'
+        ]
+      });
+    expect(runFailing(['--eval', 'stdout.printStr("x\\n"); [1][@x]'],
+      { 1: 'ENOSPC', 2: 'EIO' }))
+      .toStrictEqual({ status: 1, events: [] });
+  });
+
   test('reports a reader gone as any other failure where the host cannot exit', () => {
     expect(runFailing(['--eval', 'stdout.printStr("x\\n")'], { 1: 'EPIPE' },
       false))

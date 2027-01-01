@@ -715,14 +715,7 @@ fn run_check(
 }
 
 fn write_batch_error(streams: &StandardStreams, msg: &str) -> RunStatus {
-    if let Err(code) = streams.end_partial_line() {
-        return if code == READER_GONE_STATUS {
-            RunStatus::ReaderGone
-        } else {
-            RunStatus::Exit(code)
-        };
-    }
-    match streams.write_stderr_line(msg) {
+    match streams.write_stderr_line_of_its_own(msg) {
         Ok(()) => RunStatus::Exit(1),
         Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
         Err(code) => RunStatus::Exit(code),

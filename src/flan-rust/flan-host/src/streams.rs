@@ -560,8 +560,42 @@ impl StreamsInner {
         self.flush_held_before(1, &[])
     }
 
-    fn write_stderr_direct(&mut self, bytes: &[u8]) -> Result<(), StreamWriteError> {
-        self.write_fd_tagged(2, bytes)
+    /// Reports a write which failed, and which no call of the program's found, on
+    /// `stderr`, and returns the status for the run. What can't be written of that is
+    /// left unwritten.
+    fn report_write_failure(&mut self, name: &str, why: &str) -> u8 {
+        let msg = format!("Cannot write to `{name}`: {why}.\n");
+        match self.write_fd_tagged(2, msg.as_bytes()) {
+            Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
+            _ => WRITE_FAILED_STATUS,
+        }
+    }
+
+    /// Writes a newline to the last terminal stream left partway through a line, unless
+    /// that isn't to be done, or `stderr` is closed. If the write fails, the line is
+    /// still to be ended.
+    fn end_partial_line(&mut self) -> Result<(), StreamWriteError> {
+        if self.stderr_closed {
+            return Ok(());
+        }
+        let Some(target) = self
+            .batch_partial
+            .as_mut()
+            .and_then(BatchPartialLine::take_target)
+        else {
+            return Ok(());
+        };
+        let ended = match target {
+            PartialTarget::Stdout => self.write_text_inner(1, b"\n", false),
+            PartialTarget::Stderr => self.write_text_inner(2, b"\n", false),
+            PartialTarget::ResultFile => self.write_result_file_text(b"\n", false),
+        };
+        if ended.is_err()
+            && let Some(ref mut partial) = self.batch_partial
+        {
+            partial.last_target = Some(target);
+        }
+        ended
     }
 }
 
@@ -760,31 +794,52 @@ impl StandardStreams {
         }))
     }
 
-    /// Writes a diagnostic/error line to `stderr` (with trailing `\n`) after
-    /// flushing any held-back output.
+    /// Writes a message of the tool's own to `stderr`, such as that of the error which
+    /// ends the run, with a `\n` after it, once any held-back output is written out. If
+    /// that fails, other than for a reader gone, the message is still written, and then
+    /// the failure is reported after it. An `Err` has the status for the run.
     pub fn write_stderr_line(&self, line: &str) -> Result<(), u8> {
+        self.write_message(line, false)
+    }
+
+    /// Does what [`Self::write_stderr_line`] does, after ending the line which the
+    /// program's last write to a terminal left partway through, if it did, outside a
+    /// session (unless `--tty=none` is in effect, or `stderr` is closed, since no
+    /// message will follow).
+    pub fn write_stderr_line_of_its_own(&self, line: &str) -> Result<(), u8> {
+        self.write_message(line, true)
+    }
+
+    fn write_message(&self, line: &str, ends_partial: bool) -> Result<(), u8> {
         let mut msg = Vec::with_capacity(line.len() + 1);
         msg.extend_from_slice(line.as_bytes());
         msg.push(b'\n');
         let mut guard = self.inner.lock().expect("streams mutex not poisoned");
-        match guard.write_text_inner(2, &msg, false) {
-            Ok(()) => Ok(()),
-            Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
-            Err(StreamWriteError::Interrupted) => Ok(()),
-            Err(StreamWriteError::Failed { stream, why }) => {
-                if let Some(name) = stream
-                    && name != "stderr"
-                {
-                    let report = format!("Cannot write to `{name}`: {why}.\n");
-                    if matches!(
-                        guard.write_stderr_direct(report.as_bytes()),
-                        Err(StreamWriteError::ReaderGone)
-                    ) {
-                        return Err(READER_GONE_STATUS);
-                    }
-                }
-                Err(WRITE_FAILED_STATUS)
+
+        let mut failure = guard.flush_held_before(2, &msg);
+        if ends_partial && !matches!(failure, Err(StreamWriteError::ReaderGone)) {
+            // Where the line is one of `stdout`'s, its end is held back too.
+            let ended = guard
+                .end_partial_line()
+                .and_then(|()| guard.flush_held_before(2, &msg));
+            if failure.is_ok() || matches!(ended, Err(StreamWriteError::ReaderGone)) {
+                failure = ended;
             }
+        }
+        if matches!(failure, Err(StreamWriteError::ReaderGone)) {
+            return Err(READER_GONE_STATUS);
+        }
+
+        match guard.write_text_inner(2, &msg, false) {
+            Ok(()) | Err(StreamWriteError::Interrupted) => {}
+            Err(StreamWriteError::ReaderGone) => return Err(READER_GONE_STATUS),
+            Err(StreamWriteError::Failed { .. }) => return Err(WRITE_FAILED_STATUS),
+        }
+        match failure {
+            Err(StreamWriteError::Failed { stream, why }) => {
+                Err(guard.report_write_failure(stream.as_deref().unwrap_or("stdout"), &why))
+            }
+            _ => Ok(()),
         }
     }
 
@@ -792,63 +847,10 @@ impl StandardStreams {
     /// (unless disallowed or `stderr` is closed), returning the raw
     /// [`StreamWriteError`] for Flan callers (`fviMain`'s `endPartialLine()`).
     pub fn end_partial_line_raw(&self) -> Result<(), StreamWriteError> {
-        let mut guard = self.inner.lock().expect("streams mutex not poisoned");
-        if guard.stderr_closed {
-            return Ok(());
-        }
-        let Some(target) = guard
-            .batch_partial
-            .as_mut()
-            .and_then(BatchPartialLine::take_target)
-        else {
-            return Ok(());
-        };
-        match target {
-            PartialTarget::Stdout => guard.write_text_inner(1, b"\n", false),
-            PartialTarget::Stderr => guard.write_text_inner(2, b"\n", false),
-            PartialTarget::ResultFile => guard.write_result_file_text(b"\n", false),
-        }
-    }
-
-    /// If the last non-empty program write to a terminal stream outside a
-    /// session did not end with `\n`, writes `\n` to that same stream (unless
-    /// `--tty=none` is in effect or `stderr` is closed, since no message will
-    /// follow).
-    pub fn end_partial_line(&self) -> Result<(), u8> {
-        let mut guard = self.inner.lock().expect("streams mutex not poisoned");
-        if guard.stderr_closed {
-            return Ok(());
-        }
-        let Some(target) = guard
-            .batch_partial
-            .as_mut()
-            .and_then(BatchPartialLine::take_target)
-        else {
-            return Ok(());
-        };
-        let res = match target {
-            PartialTarget::Stdout => guard.write_text_inner(1, b"\n", false),
-            PartialTarget::Stderr => guard.write_text_inner(2, b"\n", false),
-            PartialTarget::ResultFile => guard.write_result_file_text(b"\n", false),
-        };
-        match res {
-            Ok(()) | Err(StreamWriteError::Interrupted) => Ok(()),
-            Err(StreamWriteError::ReaderGone) => Err(READER_GONE_STATUS),
-            Err(StreamWriteError::Failed { stream, why }) => {
-                if let Some(name) = stream
-                    && name != "stderr"
-                {
-                    let report = format!("Cannot write to `{name}`: {why}.\n");
-                    if matches!(
-                        guard.write_stderr_direct(report.as_bytes()),
-                        Err(StreamWriteError::ReaderGone)
-                    ) {
-                        return Err(READER_GONE_STATUS);
-                    }
-                }
-                Err(WRITE_FAILED_STATUS)
-            }
-        }
+        self.inner
+            .lock()
+            .expect("streams mutex not poisoned")
+            .end_partial_line()
     }
 
     /// Flushes any held-back `stdout` text before an input read, propagating
@@ -880,12 +882,7 @@ impl StandardStreams {
             Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
             Err(StreamWriteError::Interrupted) => current_status,
             Err(StreamWriteError::Failed { stream, why }) => {
-                let name = stream.as_deref().unwrap_or("stdout");
-                let msg = format!("Cannot write to `{name}`: {why}.\n");
-                match guard.write_stderr_direct(msg.as_bytes()) {
-                    Err(StreamWriteError::ReaderGone) => READER_GONE_STATUS,
-                    _ => WRITE_FAILED_STATUS,
-                }
+                guard.report_write_failure(stream.as_deref().unwrap_or("stdout"), &why)
             }
         };
         guard.close_held_file();
@@ -1415,7 +1412,7 @@ mod tests {
             Err(StreamWriteError::failed_on("stdout", "EBADF"))
         );
 
-        // A diagnostic write after a held stdout write reports the unlocated stdout failure.
+        // A message of the tool's own is still written, and then the unlocated stdout failure.
         streams.write_stdout_text(b"x\n").unwrap();
         assert_eq!(
             streams.write_stderr_line("program error"),
@@ -1423,7 +1420,35 @@ mod tests {
         );
         assert_eq!(
             String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap(),
-            "Cannot write to `stdout`: EBADF.\n"
+            "program error\nCannot write to `stdout`: EBADF.\n"
+        );
+    }
+
+    #[test]
+    fn message_of_its_own_line_is_written_where_held_stdout_fails() {
+        let state = Arc::new(Mutex::new(MockIoState {
+            stdout_err: Some(StreamWriteError::failed("ENOSPC")),
+            ..Default::default()
+        }));
+        let streams = StandardStreams::with_io(Box::new(MockIo(state.clone())), true, None)
+            .with_batch_partial(false, true, true);
+        streams.stderr_grant().write_text(b"part").unwrap();
+
+        // If ending the line fails, the line is still to be ended.
+        streams.write_stdout_text(b"x\n").unwrap();
+        assert_eq!(
+            streams.end_partial_line_raw(),
+            Err(StreamWriteError::failed_on("stdout", "ENOSPC"))
+        );
+
+        streams.write_stdout_text(b"y\n").unwrap();
+        assert_eq!(
+            streams.write_stderr_line_of_its_own("program error"),
+            Err(WRITE_FAILED_STATUS)
+        );
+        assert_eq!(
+            String::from_utf8(state.lock().unwrap().stderr.clone()).unwrap(),
+            "part\nprogram error\nCannot write to `stdout`: ENOSPC.\n"
         );
     }
 
@@ -1515,8 +1540,7 @@ mod tests {
         streams.stdout_grant().write_text(b"abc").unwrap();
         streams.stdout_grant().write_text(b"").unwrap();
         streams.stderr_grant().write_text(b"log\n").unwrap();
-        assert_eq!(streams.end_partial_line(), Ok(()));
-        assert_eq!(streams.write_stderr_line("err"), Ok(()));
+        assert_eq!(streams.write_stderr_line_of_its_own("err"), Ok(()));
         assert_eq!(state.lock().unwrap().stdout, b"abc\n");
         assert_eq!(state.lock().unwrap().stderr, b"log\nerr\n");
 
@@ -1526,8 +1550,7 @@ mod tests {
             .with_batch_partial(true, true, true);
         streams2.stdout_grant().write_text(b"a\n").unwrap();
         streams2.stderr_grant().write_text(b"b").unwrap();
-        assert_eq!(streams2.end_partial_line(), Ok(()));
-        assert_eq!(streams2.write_stderr_line("err"), Ok(()));
+        assert_eq!(streams2.write_stderr_line_of_its_own("err"), Ok(()));
         assert_eq!(state2.lock().unwrap().stdout, b"a\n");
         assert_eq!(state2.lock().unwrap().stderr, b"b\nerr\n");
 
@@ -1536,20 +1559,18 @@ mod tests {
         let streams3 = StandardStreams::with_io(Box::new(MockIo(state3.clone())), true, None)
             .with_batch_partial(true, true, false);
         streams3.stdout_grant().write_text(b"abc").unwrap();
-        assert_eq!(streams3.end_partial_line(), Ok(()));
-        assert_eq!(streams3.write_stderr_line("err"), Ok(()));
+        assert_eq!(streams3.write_stderr_line_of_its_own("err"), Ok(()));
         assert_eq!(state3.lock().unwrap().stdout, b"abc");
         assert_eq!(state3.lock().unwrap().stderr, b"err\n");
 
-        // Once `stderr` is closed, `end_partial_line()` writes nothing on
-        // either stream because no error message follows.
+        // Once `stderr` is closed, nothing is written on either stream, since no
+        // message is.
         let state4 = Arc::new(Mutex::new(MockIoState::default()));
         let streams4 = StandardStreams::with_io(Box::new(MockIo(state4.clone())), true, None)
             .with_batch_partial(true, true, true);
         streams4.stdout_grant().write_text(b"a").unwrap();
         streams4.stderr_grant().close();
-        assert_eq!(streams4.end_partial_line(), Ok(()));
-        assert_eq!(streams4.write_stderr_line("err"), Ok(()));
+        assert_eq!(streams4.write_stderr_line_of_its_own("err"), Ok(()));
         assert_eq!(streams4.finish_run(RunStatus::Exit(1)), 1);
         assert_eq!(state4.lock().unwrap().stdout, b"a");
         assert!(state4.lock().unwrap().stderr.is_empty());
