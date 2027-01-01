@@ -1459,7 +1459,10 @@ streams and files, and of reading share some fields. The field `subject` states
 which kind of options they are, as the message words it: `@print`
 (`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
 `The tty option`). The field `why` holds what a host said went wrong, its error
-code alone (`EIO`, `ENOENT`): its wording is the host's, not the catalog's.
+code alone (`EIO`, `ENOENT`): its wording is the host's, not the catalog's. In
+`flan` and `fvi`, that is the error's usual Unix name, which is the same one on
+every system. An error which they have no name for is
+<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it.
 
 Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),

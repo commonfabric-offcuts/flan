@@ -10,6 +10,10 @@ use flan::util::FlanString;
 /// as `"ENOENT"`, `"EBADF"`, or `"EPIPE"`), falling back to `"ERRNO_<code>"`
 /// for unrecognized OS codes or the error's display message for synthetic I/O
 /// errors.
+///
+/// The names are those which the JS implementation gives too (`HostErrorCode` of
+/// `@this/cli-node`). `ENOTSUP` and `EAGAIN` are also what `EOPNOTSUPP` and
+/// `EWOULDBLOCK` are given as, since on some systems each pair has one number.
 pub fn errno_code_of(err: &io::Error) -> String {
     #[cfg(unix)]
     if let Some(code) = err.raw_os_error() {
@@ -58,6 +62,7 @@ pub fn errno_code_of(err: &io::Error) -> String {
             libc::ENETUNREACH => Some("ENETUNREACH"),
             libc::ENFILE => Some("ENFILE"),
             libc::ENOBUFS => Some("ENOBUFS"),
+            libc::ENODATA => Some("ENODATA"),
             libc::ENODEV => Some("ENODEV"),
             libc::ENOENT => Some("ENOENT"),
             libc::ENOEXEC => Some("ENOEXEC"),
@@ -67,20 +72,19 @@ pub fn errno_code_of(err: &io::Error) -> String {
             libc::ENOMSG => Some("ENOMSG"),
             libc::ENOPROTOOPT => Some("ENOPROTOOPT"),
             libc::ENOSPC => Some("ENOSPC"),
+            libc::ENOSR => Some("ENOSR"),
+            libc::ENOSTR => Some("ENOSTR"),
             libc::ENOSYS => Some("ENOSYS"),
             libc::ENOTCONN => Some("ENOTCONN"),
             libc::ENOTDIR => Some("ENOTDIR"),
             libc::ENOTEMPTY => Some("ENOTEMPTY"),
-            libc::ENOTRECOVERABLE => Some("ENOTRECOVERABLE"),
             libc::ENOTSOCK => Some("ENOTSOCK"),
             libc::ENOTSUP => Some("ENOTSUP"),
             libc::ENOTTY => Some("ENOTTY"),
             libc::ENXIO => Some("ENXIO"),
-            libc::EOPNOTSUPP => Some("EOPNOTSUPP"),
+            libc::EOPNOTSUPP => Some("ENOTSUP"),
             libc::EOVERFLOW => Some("EOVERFLOW"),
-            libc::EOWNERDEAD => Some("EOWNERDEAD"),
             libc::EPERM => Some("EPERM"),
-            libc::EPFNOSUPPORT => Some("EPFNOSUPPORT"),
             libc::EPIPE => Some("EPIPE"),
             libc::EPROTO => Some("EPROTO"),
             libc::EPROTONOSUPPORT => Some("EPROTONOSUPPORT"),
@@ -88,13 +92,14 @@ pub fn errno_code_of(err: &io::Error) -> String {
             libc::ERANGE => Some("ERANGE"),
             libc::EROFS => Some("EROFS"),
             libc::ESHUTDOWN => Some("ESHUTDOWN"),
+            libc::ESOCKTNOSUPPORT => Some("ESOCKTNOSUPPORT"),
             libc::ESPIPE => Some("ESPIPE"),
             libc::ESRCH => Some("ESRCH"),
             libc::ESTALE => Some("ESTALE"),
+            libc::ETIME => Some("ETIME"),
             libc::ETIMEDOUT => Some("ETIMEDOUT"),
-            libc::ETOOMANYREFS => Some("ETOOMANYREFS"),
             libc::ETXTBSY => Some("ETXTBSY"),
-            libc::EWOULDBLOCK => Some("EWOULDBLOCK"),
+            libc::EWOULDBLOCK => Some("EAGAIN"),
             libc::EXDEV => Some("EXDEV"),
             _ => None,
         };
@@ -149,6 +154,41 @@ mod tests {
 
         for path in ["a/b.txt", "é/漢😀.txt"] {
             assert_eq!(path_to_os(&path.into()).as_bytes(), path.as_bytes());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn each_number_of_this_system_has_its_name() {
+        macro_rules! numbers_of {
+            ($($name:ident,)*) => { [$((stringify!($name), libc::$name)),*] };
+        }
+        #[rustfmt::skip]
+        let numbers = numbers_of![
+            E2BIG, EACCES, EADDRINUSE, EADDRNOTAVAIL, EAFNOSUPPORT, EAGAIN, EALREADY, EBADF,
+            EBADMSG, EBUSY, ECANCELED, ECHILD, ECONNABORTED, ECONNREFUSED, ECONNRESET, EDEADLK,
+            EDESTADDRREQ, EDOM, EDQUOT, EEXIST, EFAULT, EFBIG, EHOSTDOWN, EHOSTUNREACH, EIDRM,
+            EILSEQ, EINPROGRESS, EINTR, EINVAL, EIO, EISCONN, EISDIR, ELOOP, EMFILE, EMLINK,
+            EMSGSIZE, EMULTIHOP, ENAMETOOLONG, ENETDOWN, ENETRESET, ENETUNREACH, ENFILE, ENOBUFS,
+            ENODATA, ENODEV, ENOENT, ENOEXEC, ENOLCK, ENOLINK, ENOMEM, ENOMSG, ENOPROTOOPT,
+            ENOSPC, ENOSR, ENOSTR, ENOSYS, ENOTCONN, ENOTDIR, ENOTEMPTY, ENOTSOCK, ENOTSUP,
+            ENOTTY, ENXIO, EOVERFLOW, EPERM, EPIPE, EPROTO, EPROTONOSUPPORT, EPROTOTYPE, ERANGE,
+            EROFS, ESHUTDOWN, ESOCKTNOSUPPORT, ESPIPE, ESRCH, ESTALE, ETIME, ETIMEDOUT, ETXTBSY,
+            EXDEV,
+        ];
+        let code_of = |number| errno_code_of(&io::Error::from_raw_os_error(number));
+
+        for (name, number) in numbers {
+            assert_eq!(code_of(number), name);
+        }
+        assert_eq!(code_of(libc::EOPNOTSUPP), "ENOTSUP");
+        assert_eq!(code_of(libc::EWOULDBLOCK), "EAGAIN");
+
+        // Any other number is given as it is.
+        for number in 1..200 {
+            if !numbers.iter().any(|&(_, n)| n == number) && number != libc::EOPNOTSUPP {
+                assert_eq!(code_of(number), format!("ERRNO_{number}"));
+            }
         }
     }
 
