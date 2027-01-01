@@ -134,13 +134,6 @@ export class ShellHarness {
   static #SESSION = fileURLToPath(new URL('./session.py', import.meta.url));
 
   /**
-   * @type {RegExp} Matcher for a diagnostic of something not supported yet: its
-   * location, if any, and what it says up to that.
-   */
-  static #UNSUPPORTED_REGEX =
-    /^(?:(?:\([^)]*\)|\S+?):\d+:\d+(?:-[\d:]+)?: )?(.*?\bnot supported yet\b)/i;
-
-  /**
    * Parses a `--timeout=<seconds>` value into milliseconds for {@link #run}.
    * `0` disables the timeout; positive values must round to an integer in
    * `1..=MAX_TIMEOUT_MS` (rejecting sub-millisecond positives that would round
@@ -183,19 +176,18 @@ export class ShellHarness {
   }
 
   /**
-   * Detects abnormal process failures (timeouts, signals, crashes, panics, or
-   * shell/harness execution errors) that must never be absorbed as expected
-   * failures (`xfail`).
+   * Describes how a command ended abnormally, if it did: by a timeout, a
+   * signal, a crash, a panic, or an error of the shell or of the harness.
    *
    * @param {{ status: number, stderr: Buffer }} command The expected command
    *   section.
    * @param {{ status: ?number, signal?: ?string, stderr: Buffer,
    *   timedOut?: boolean }} result The observed command outcome.
    * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
-   * @returns {?string} Description of the non-xfailable failure, or `null` if
-   *   the process exited normally without crashing.
+   * @returns {?string} The description, or `null` if the process exited normally
+   *   without crashing.
    */
-  static unexpectedFailureOf(command, result, timeoutSeconds) {
+  static abnormalEndOf(command, result, timeoutSeconds) {
     if (result.timedOut) {
       return `timed out after ${timeoutSeconds}s`;
     }
@@ -222,62 +214,6 @@ export class ShellHarness {
     if (stderrText.includes('panicked at ')
       || ((result.status === 101) && (command.status !== 101))) {
       return `process panicked (exit status ${result.status})`;
-    }
-
-    return null;
-  }
-
-  /**
-   * Indicates whether a failing command's outcome matches an unsupported-
-   * feature diagnostic (rather than silently succeeding with a wrong answer or
-   * failing with an unrelated error). Used when judging `--xfail-file` entries
-   * so that expected-failure markers cannot mask wrong-value regressions.
-   *
-   * @param {{ text?: string }} command The `CommandSection`.
-   * @param {{ status: ?number, stdout: Buffer, stderr: Buffer }} result The
-   *   command outcome.
-   * @returns {boolean} `true` iff the outcome is an unsupported-feature
-   *   failure.
-   */
-  static isExpectedUnsupportedFailure(command, result) {
-    const cmdText = command.text ?? '';
-
-    if (ShellHarness.unsupportedReasonOf(command, result) !== null) {
-      return true;
-    }
-
-    // Commands that explicitly discard stderr (`2>/dev/null`) hide the
-    // unsupported diagnostic; still require a non-zero exit so a wrong value
-    // exiting 0 is never masked.
-    if (cmdText.includes('2>/dev/null')
-      && (result.status !== 0)
-      && (result.stderr.length === 0)) {
-      return true;
-    }
-
-    return false;
-  }
-
-  /**
-   * Gets what a command says is not supported, from the diagnostic it wrote (on
-   * stderr, or on stdout where the command sends that there).
-   *
-   * @param {{ text?: string }} command The `CommandSection`.
-   * @param {{ stdout: Buffer, stderr: Buffer }} result The command outcome.
-   * @returns {?string} The sentence which says so, without its location and its
-   *   period, or `null` if it wrote none.
-   */
-  static unsupportedReasonOf(command, result) {
-    const streams = (command.text ?? '').includes('2>&1')
-      ? [result.stderr, result.stdout]
-      : [result.stderr];
-
-    for (const line of streams.flatMap((s) => s.toString('utf8').split('\n'))) {
-      const found = ShellHarness.#UNSUPPORTED_REGEX.exec(line);
-
-      if (found !== null) {
-        return found[1];
-      }
     }
 
     return null;

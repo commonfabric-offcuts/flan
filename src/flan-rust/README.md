@@ -62,11 +62,6 @@ examples do. CI checks both for each pull request, by `scripts/dev-conformance
 --rust` and `scripts/dev-lint --rust-examples`. CI builds `fvi.wasm`, and does not
 run it: `scripts/dev-conformance --wasm` runs the suite's `fvi` commands by it.
 
-`conformance-xfail.txt` is for the commands of the suite which the native CLIs
-cannot run yet, each with the first thing it needs that is missing. It is empty
-while there are none (see "The list of expected failures" in
-[building](../../docs/development/building.md#the-list-of-expected-failures)).
-
 Unit tests live beside the code in `#[cfg(test)]` modules. See
 `docs/development/building.md` for the build, lint, and test commands.
 

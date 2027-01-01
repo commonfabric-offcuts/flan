@@ -4,10 +4,9 @@
 # implementations. See `docs/development/building.md`.
 #
 #     scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-#         [--only=<text>] [--only-file=<path>] [--xfail-file=<path>] \
-#         [--xfail-update] [--flan-only] [--gc-stress] [--shell-only] \
-#         [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] [--flan=<path>] \
-#         [--update]
+#         [--only=<text>] [--only-file=<path>] [--flan-only] [--gc-stress] \
+#         [--shell-only] [--jobs=<n>] [--timeout=<seconds>] [--fvi=<path>] \
+#         [--flan=<path>] [--update]
 #
 # With none of `--js`, `--rust`, `--wasm`, `--sea`, or `--fvi`, runs against the
 # three implementations a default build makes: the JS CLIs
@@ -22,15 +21,6 @@
 # `--flan-only` runs just the commands which use `flan`. With `--gc-stress` too,
 # `--rust` runs them by the Rust `flan` which collects garbage at every chance,
 # `out/flan-rust/flan-gc-stress`; there is no such `fvi`.
-#
-# `--rust` takes `src/flan-rust/conformance-xfail.txt` as its `--xfail-file`,
-# unless another is given, so it fails on a command which fails and is not listed
-# there, and on one which is listed there and passes. `--xfail-update` writes
-# that file again from what such a run observed, instead of failing on it: a
-# command which passes leaves the list, and one which now reports something as
-# not supported yet joins it; any other failure is reported still. It takes a
-# file with conflicts in it, as `git merge` leaves one, and so resolves them.
-# Review the result with `git diff`.
 #
 # `--build` runs `scripts/dev-build` first, building what the selected
 # implementations need: always `--js` (the runner is part of it), `--rust` for the
@@ -68,8 +58,6 @@ doSea=0
 doUpdate=0
 doFlanOnly=0
 doGcStress=0
-hasXfailFile=0
-doXfailUpdate=0
 fviPath=''
 flanPath=''
 runnerArgs=()
@@ -91,12 +79,7 @@ for arg in "$@"; do
             doUpdate=1
             runnerArgs+=("${arg}")
             ;;
-        --gc-stress)    doGcStress=1 ;;
-        --xfail-update) doXfailUpdate=1 ;;
-        --xfail-file=*)
-            hasXfailFile=1
-            runnerArgs+=("${arg}")
-            ;;
+        --gc-stress) doGcStress=1 ;;
         --only=*|--only-file=*|--shell-only|--jobs=*|--timeout=*)
             runnerArgs+=("${arg}")
             ;;
@@ -111,13 +94,8 @@ for arg in "$@"; do
     esac
 done
 
-if (( doGcStress && (!doRust || !doFlanOnly || doXfailUpdate) )); then
-    echo '`--gc-stress` is for use with `--rust --flan-only`, without `--xfail-update`.' 1>&2
-    exit 2
-fi
-
-if (( doXfailUpdate && (!doRust || doUpdate) )); then
-    echo '`--xfail-update` is for use with `--rust`, without `--update`.' 1>&2
+if (( doGcStress && (!doRust || !doFlanOnly) )); then
+    echo '`--gc-stress` is for use with `--rust --flan-only`.' 1>&2
     exit 2
 fi
 
@@ -204,9 +182,6 @@ fi
 exit-if-missing-deps
 exit-if-not-built
 
-# Arguments to the runner for one implementation alone, beside `runnerArgs`.
-implArgs=()
-
 # Runs the runner against one implementation, given a label, the path of its
 # `flan` (empty for none), and its `fvi` command.
 function run-against {
@@ -220,7 +195,7 @@ function run-against {
     fi
 
     echo "=== ${label}"
-    node "${runner}" "${runnerArgs[@]}" "${implArgs[@]}" "${flanArgs[@]}" \
+    node "${runner}" "${runnerArgs[@]}" "${flanArgs[@]}" \
         --flan-system="${srcDir}/flan-system" "${projectDir}/conformance" "$@"
 }
 
@@ -246,16 +221,8 @@ if (( doRust )); then
         rustName='Rust (native, collecting garbage at every chance)'
     fi
 
-    if (( !hasXfailFile && !doUpdate )); then
-        implArgs=(--xfail-file="${srcDir}/flan-rust/conformance-xfail.txt")
-    fi
-    if (( doXfailUpdate )); then
-        implArgs+=(--xfail-update)
-    fi
-
     run-against "${rustName}" "${rustFlan}" "${outDir}/flan-rust/fvi" \
     || (( errors++ ))
-    implArgs=()
 fi
 
 if (( doWasm )); then

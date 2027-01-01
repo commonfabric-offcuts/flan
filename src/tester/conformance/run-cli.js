@@ -5,10 +5,9 @@
  * `conformance/README.md` ("The harness").
  *
  *     node run-cli.js [--jobs=<n>] [--timeout=<seconds>] [--only=<text>] \
- *         [--only-file=<path>] [--xfail-file=<path>] [--xfail-update] \
- *         [--flan-only] [--shell-only] [--library=<index.js>] \
- *         [--flan=<path>] [--flan-system=<dir>] [--update] \
- *         <conformance-dir> [<command> [<arg>...]]
+ *         [--only-file=<path>] [--flan-only] [--shell-only] \
+ *         [--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] \
+ *         [--update] <conformance-dir> [<command> [<arg>...]]
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
@@ -21,13 +20,11 @@
  * expectations. `--only` restricts the run to cases whose case file's path
  * contains the given text; `--only-file` reads case file paths or
  * `<path>:<line>` command selectors from a file (one per line, ignoring blank
- * lines and `#` comments); `--xfail-file` reads expected failures from a file
- * (see `ExpectedFailures`), allowing those commands to fail and flagging any
- * that unexpectedly pass as `XPASS` (exit 1); `--flan-only` runs only commands
- * that invoke `flan` (requiring `--flan`, and making `<command>` optional);
- * `--shell-only` restricts it to the command lines
- * outside the shape `CommandLine` recognizes, the ones the in-process run (the
- * unit test `flan/test/conformance.test.js`) skips; `--jobs` sets how many
+ * lines and `#` comments); `--flan-only` runs only commands that invoke `flan`
+ * (requiring `--flan`, and making `<command>` optional); `--shell-only`
+ * restricts it to the command lines outside the shape `CommandLine` recognizes,
+ * the ones the in-process run (the unit test
+ * `flan/test/conformance.test.js`) skips; `--jobs` sets how many
  * commands run at once (default: `os.availableParallelism()`); `--timeout`
  * sets the per-command timeout in seconds (default: `60`), after which the
  * command's process group is killed and the case fails as timed out. As
@@ -47,13 +44,6 @@
  * ("Updating expectations") specifies, through `CaseUpdater`, and reports
  * what it changed and what it kept for review. Review is `git diff`.
  *
- * With `--xfail-update`, the runner writes the `--xfail-file` again from what
- * it observed: a command which passes leaves the list, and one which fails with
- * a diagnostic that something is not supported yet is written with that
- * diagnostic as its reason, whether or not it was listed before. What the run
- * leaves out keeps its entry. Any other failure is reported, and is not added.
- * The file may have conflicts in it, as `git merge` leaves them.
- *
  * Exits 0 if every case passes (or, with `--update`, once the files are
  * written, if it kept no command for review), 1 if any fails (or, with
  * `--update`, if it kept any) or if a file under the conformance directory
@@ -70,7 +60,6 @@ import { CaseFile } from './CaseFile.js';
 import { CaseSelector } from './CaseSelector.js';
 import { CaseUpdater } from './CaseUpdater.js';
 import { CommandLine } from './CommandLine.js';
-import { ExpectedFailures } from './ExpectedFailures.js';
 import { QuotedOutput } from './QuotedOutput.js';
 import { RunProgress } from './RunProgress.js';
 import { ShellHarness } from './ShellHarness.js';
@@ -167,15 +156,13 @@ function stdoutProblemOf(command, stdout, quoted) {
  *   timedOut?: boolean }} result The outcome.
  * @param {{ compare: Function }} quoted The comparer for `| quote` outputs.
  * @param {number} timeoutSeconds Timeout limit in seconds, for reporting.
- * @returns {?{ text: string, unexpected: boolean }} A problem description, or
- *   `null` if it passed.
+ * @returns {?string} A problem description, or `null` if it passed.
  */
 function problemOf(command, result, quoted, timeoutSeconds) {
-  const abnormal = ShellHarness.unexpectedFailureOf(
-    command, result, timeoutSeconds);
+  const abnormal = ShellHarness.abnormalEndOf(command, result, timeoutSeconds);
 
   if (abnormal !== null) {
-    return { text: abnormal, unexpected: true };
+    return abnormal;
   }
 
   const problems = [];
@@ -193,9 +180,7 @@ function problemOf(command, result, quoted, timeoutSeconds) {
     problems.push('stderr differs');
   }
 
-  return (problems.length === 0)
-    ? null
-    : { text: problems.join('; '), unexpected: false };
+  return (problems.length === 0) ? null : problems.join('; ');
 }
 
 /**
@@ -295,8 +280,6 @@ async function main() {
   let   timeoutMs  = ShellHarness.DEFAULT_TIMEOUT_MS;
   let   only       = null;
   let   onlyFile   = null;
-  let   xfailFile  = null;
-  let   xfailWrite = false;
   let   flanOnly   = false;
   let   shellOnly  = false;
   let   library    = DEFAULT_LIBRARY;
@@ -316,10 +299,6 @@ async function main() {
       only = arg.slice('--only='.length);
     } else if (arg.startsWith('--only-file=')) {
       onlyFile = arg.slice('--only-file='.length);
-    } else if (arg.startsWith('--xfail-file=')) {
-      xfailFile = arg.slice('--xfail-file='.length);
-    } else if (arg === '--xfail-update') {
-      xfailWrite = true;
     } else if (arg === '--flan-only') {
       flanOnly = true;
     } else if (arg === '--shell-only') {
@@ -346,17 +325,11 @@ async function main() {
     console.error('`--flan-only` requires `--flan=<path>`.');
   }
 
-  if (xfailWrite && ((xfailFile === null) || update)) {
-    console.error('`--xfail-update` requires `--xfail-file=<path>`, and excludes `--update`.');
-    return 2;
-  }
-
   if (!(dir && (command.length > 0) && (!flanOnly || (flan !== null))
       && Number.isInteger(jobs) && (jobs > 0)
       && (timeoutMs !== null))) {
     console.error('Usage: run-cli.js [--jobs=<n>] [--timeout=<seconds>] '
-      + '[--only=<text>] [--only-file=<path>] [--xfail-file=<path>] '
-      + '[--xfail-update] [--flan-only] [--shell-only] '
+      + '[--only=<text>] [--only-file=<path>] [--flan-only] [--shell-only] '
       + '[--library=<index.js>] [--flan=<path>] [--flan-system=<dir>] '
       + '[--update] <conformance-dir> '
       + '[<command> [<arg>...]]');
@@ -388,32 +361,6 @@ async function main() {
     onlySelector = parsed.selector;
   }
 
-  /** @type {?ExpectedFailures} */
-  let expectedFailures = null;
-
-  if (xfailFile !== null) {
-    let text;
-
-    try {
-      text = await readFile(xfailFile, 'utf8');
-    } catch (e) {
-      const message = /** @type {Error} */ (e).message;
-
-      console.error(`Cannot read \`--xfail-file\` ${xfailFile}: ${message}`);
-      return 2;
-    }
-
-    try {
-      expectedFailures =
-        ExpectedFailures.parse(text, { withConflicts: xfailWrite });
-    } catch (e) {
-      const message = /** @type {Error} */ (e).message;
-
-      console.error(`Invalid \`--xfail-file\` ${xfailFile}: ${message}`);
-      return 2;
-    }
-  }
-
   const { Fval1Parser, Utf8 } =
     await import(pathToFileURL(resolve(library)).href);
   const decodeValues = ValuesDecoder.forLibrary({ Fval1Parser, Utf8 });
@@ -442,16 +389,6 @@ async function main() {
     }
   }
 
-  if ((expectedFailures !== null) && !xfailWrite) {
-    const unknown = expectedFailures.unknownIn(allFiles);
-
-    if (unknown !== null) {
-      console.error(`Unknown conformance command in \`--xfail-file\`: ${unknown}`);
-      console.error('(`--xfail-update` writes the file again.)');
-      return 2;
-    }
-  }
-
   const selects = (file, cmd) =>
     (!shellOnly || (CommandLine.recognize(cmd.text, file) === null))
     && (!flanOnly || FLAN_COMMAND_REGEX.test(cmd.text))
@@ -471,8 +408,6 @@ async function main() {
   const start     = hrtime.bigint();
   const runDir    = await mkdtemp(join(tmpdir(), 'flan-conformance-'));
   let   failed      = 0;
-  let   xfailed     = 0;
-  let   xpassed     = 0;
   let   kept        = 0;
   let   total       = 0;
   let   skippedFlan = 0;
@@ -535,61 +470,11 @@ async function main() {
     if (update) {
       kept = await updateFiles(dir, sources, results, quoted);
     } else {
-      /** @type {Map<object, string>} */
-      const ids = new Map();
-      // The reason to list each command which was run with, or `null` not to.
-      const newReasons = new Map();
-
-      for (const { commands } of files) {
-        for (const [i, id] of ExpectedFailures.idsOf(commands).entries()) {
-          ids.set(commands[i], id);
-        }
-      }
-
       for (const { file, cmd, problem, result } of results) {
-        const id          = /** @type {string} */ (ids.get(cmd));
-        const name        = `${file.path} ${id}`;
-        const listed      = expectedFailures?.reasonFor(file.path, id) ?? null;
-        const observed    = (problem !== null)
-          ? ShellHarness.unsupportedReasonOf(cmd, result)
-          : null;
-        const xfailReason = (xfailWrite && (problem !== null))
-          ? (observed ?? listed)
-          : listed;
-
-        newReasons.set(name, (problem === null) ? null : listed);
-
         if (problem !== null) {
-          if ((xfailReason !== null)
-            && !problem.unexpected
-            && ShellHarness.isExpectedUnsupportedFailure(cmd, result)) {
-            xfailed++;
-            newReasons.set(name, xfailReason);
-          } else {
-            failed++;
-            const label = (xfailReason !== null)
-              ? `${problem.text} (xfail does not mask ${problem.unexpected ? 'abnormal' : 'non-unsupported'} failure: ${xfailReason})`
-              : problem.text;
-            report(file.path, cmd, label, result, quoted);
-          }
-        } else if ((xfailReason !== null) && !xfailWrite) {
-          xpassed++;
-          console.log([
-            `XPASS ${file.path}:${cmd.line}`,
-            `  reason:  ${xfailReason}`,
-            `  command: ${cmd.text}`
-          ].join('\n'));
+          failed++;
+          report(file.path, cmd, problem, result, quoted);
         }
-      }
-
-      if (xfailWrite && (xfailFile !== null) && (expectedFailures !== null)) {
-        const list = expectedFailures;
-
-        await writeFile(xfailFile, list.rewrite(allFiles, (path, id) => {
-          const reason = newReasons.get(`${path} ${id}`);
-          return (reason === undefined) ? list.reasonFor(path, id) : reason;
-        }));
-        console.log(`Wrote ${xfailFile}. Review it with \`git diff\`.`);
       }
     }
   } finally {
@@ -597,7 +482,7 @@ async function main() {
   }
 
   const seconds = Number(hrtime.bigint() - start) / 1e9;
-  const passed  = total - failed - xfailed - xpassed;
+  const passed  = total - failed;
 
   if (update) {
     console.log(`Ran ${total} command(s) in ${files.length} file(s). (${seconds.toFixed(1)}s)`);
@@ -607,20 +492,13 @@ async function main() {
     return ((failed === 0) && (kept === 0)) ? 0 : 1;
   }
 
-  if (expectedFailures !== null) {
-    console.log(
-      `Conformance: ${total} case(s) in ${files.length} file(s); `
-      + `${passed} passed, ${xfailed} expected-fail, ${failed} failed, `
-      + `${xpassed} unexpected-pass. (${seconds.toFixed(1)}s)`);
-  } else {
-    console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
-  }
+  console.log(`Conformance: ${total} case(s) in ${files.length} file(s); ${passed} passed, ${failed} failed. (${seconds.toFixed(1)}s)`);
 
   if (skippedFlan !== 0) {
     console.log(`Skipped ${skippedFlan} \`flan\` command(s): no \`--flan\` given.`);
   }
 
-  return ((failed === 0) && (xpassed === 0)) ? 0 : 1;
+  return (failed === 0) ? 0 : 1;
 }
 
 exit(await main());

@@ -1475,10 +1475,9 @@ cannot hide in a suppressed category. A deliberate increase is recorded with
 
 <pre>
 scripts/dev-conformance [--build] [--js] [--rust] [--wasm] [--sea] \
-    [--only=<i>text</i>] [--only-file=<i>path</i>] [--xfail-file=<i>path</i>] \
-    [--xfail-update] [--flan-only] [--gc-stress] [--shell-only] \
-    [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] [--fvi=<i>path</i>] \
-    [--flan=<i>path</i>] [--update]
+    [--only=<i>text</i>] [--only-file=<i>path</i>] [--flan-only] [--gc-stress] \
+    [--shell-only] [--jobs=<i>n</i>] [--timeout=<i>seconds</i>] \
+    [--fvi=<i>path</i>] [--flan=<i>path</i>] [--update]
 </pre>
 
 Runs the conformance cases in `conformance/` against the built implementations,
@@ -1492,20 +1491,12 @@ group such as `fvj1/` is the usual choice); <code>--only-file=<i>path</i></code>
 restricts the run to the case files or single commands listed one per line in
 _path_ (either an exact case file path, or <code><i>path</i>:<i>line</i></code>
 selecting the command whose `$` begins on that 1-based line; `#` comments and
-blank lines are ignored); <code>--xfail-file=<i>path</i></code> marks the
-commands listed in _path_ as expected to fail, in the form which "The list of
-expected failures" below describes (an expected failure counts as
-`expected-fail` only when the command exits normally with an unsupported-feature
-diagnostic — `not supported yet` on stderr, or on stdout when the command has
-`2>&1`, or a non-zero exit with empty stderr when the command has `2>/dev/null`;
-abnormal failures such as timeouts, signal kills, or panics, non-unsupported
-failures such as wrong answers, and listed commands that pass as
-`unexpected-pass` all fail the run); `--flan-only` runs only `flan` commands (by
-default against the JS and native Rust implementations, or the chosen `--js`,
-`--rust`, `--sea`, or `--flan` implementations); `--shell-only` restricts the
-run to the command lines that the in-process run (see below) skips, which only a
-real shell checks; <code>--jobs=<i>n</i></code> sets how many processes run at
-once (by default, as many as Node's `os.availableParallelism()` reports); and
+blank lines are ignored); `--flan-only` runs only `flan` commands (by default
+against the JS and native Rust implementations, or the chosen `--js`, `--rust`,
+`--sea`, or `--flan` implementations); `--shell-only` restricts the run to the
+command lines that the in-process run (see below) skips, which only a real shell
+checks; <code>--jobs=<i>n</i></code> sets how many processes run at once (by
+default, as many as Node's `os.availableParallelism()` reports); and
 <code>--timeout=<i>seconds</i></code> sets the per-command timeout before the
 command's process group is killed and reported as timed out (default `60`; `0`
 disables the timeout; positive values must round to at least `1` ms and fit in a
@@ -1539,45 +1530,6 @@ generated module `out/tester/conformance/generated/files.js` and the parser
 against them in-process, without going through its CLI: the in-process run
 recognizes the one shape of command line `conformance/README.md` documents
 for it, runs it through the library's `Fvi.run()`, and skips any other.
-
-### The list of expected failures
-
-`src/flan-rust/conformance-xfail.txt` lists each command of the suite which fails
-with the Rust `fvi` or `flan` because it needs something that the Rust does not
-support yet, with the first such thing. It is empty while there are none.
-`scripts/dev-conformance --rust` takes that file as its `--xfail-file` unless it
-is given another, and so fails on a command which fails and is not listed, on a
-listed one which fails in any other way than by reporting something as not
-supported yet, and on a listed one which passes.
-
-Each entry is a line:
-
-<pre>
-<i>case file</i>: <i>start of the command</i> &#91;<i>id</i>&#93; <i>reason</i>
-</pre>
-
-The id is made from the whole text of the command (with `.2` and so on after it
-where the file has the same command again), so an entry stays as it is when the
-case file changes around the command. The start of the command is for a reader.
-
-Entries are not written by hand. After a change to the Rust which makes commands
-pass, or one to the suite which adds or changes commands that the Rust cannot
-run yet, this writes the list again from a run:
-
-```
-scripts/dev-conformance --rust --xfail-update
-```
-
-A command which passes leaves the list, and so does one which the suite no
-longer has. One which fails by reporting something as not supported yet is
-written with that as its reason, whether or not it was already in the list. Any
-other failure is reported as usual, and is not added. With `--flan-only` or
-<code>--only=<i>text</i></code>, the entries of what the run leaves out stay as
-they are. The review is `git diff`.
-
-A merge conflict in the list is resolved by the same command, run with the
-conflict in place, once the Rust is built from the merged source: it takes the
-entries of both sides, and keeps those which still hold.
 
 ### Collecting garbage at every chance
 
@@ -2397,14 +2349,9 @@ baseline and the Rust `flan` as the tree, over the conformance suite and every
 generator, `--count` items from each (default 1000). `--seed` is by default
 today's date. The run states the command which repeats it.
 
-`src/flan-rust/diff-expect.txt` is its file of expected differences: any known
-defect of either which is still to be fixed. It has no entries while there are
-none. The check fails on any other difference. A difference which it finds is
-settled by what the manual states: whichever `flan` departs from it is fixed,
-or, if that is to come later, the difference gets an entry in the file, as
-narrow as can be, which states which one is wrong. If the manual does not cover
-the point, the answer goes into the manual, with a conformance case. An entry
-which the report marks `unused` is removed once its reason is gone.
+The check fails on any difference. A difference which it finds is settled by what
+the manual states: whichever `flan` departs from it is fixed. If the manual does
+not cover the point, the answer goes into the manual, with a conformance case.
 
 ### Example expectation files
 

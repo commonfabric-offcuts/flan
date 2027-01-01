@@ -64,9 +64,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     under test, per the harness contract in `conformance/README.md`.
     `scripts/dev-conformance` wraps it.
   * `CaseSelector.js`: the list of cases to run which `run-cli.js` takes
-    (`--only-file`). `ExpectedFailures.js`: the list of commands which an
-    implementation is expected to fail (`--xfail-file`), which it reads and
-    writes.
+    (`--only-file`).
   * `RunProgress.js`: the progress lines a run writes as it goes, one every
     ten case files done.
   * `ShellHarness.js`: the shell side of that harness contract (the `fvi`,

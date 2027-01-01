@@ -1,6 +1,0 @@
-# Expected failures for `out/flan-rust/fvi` and `out/flan-rust/flan` across
-# `conformance/`: for each command which they cannot run yet, the case file, the
-# start of the command, an id made from all of it, and its first missing
-# prerequisite. `scripts/dev-conformance --rust` checks the list, failing on a
-# command here which passes and on any other which fails. With `--xfail-update`
-# too, it writes the list again, which also resolves a merge conflict in it.

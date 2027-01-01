@@ -79,88 +79,40 @@ describe('CaseUpdater timeout handling', () => {
   });
 });
 
-describe('ShellHarness.unexpectedFailureOf', () => {
+describe('ShellHarness.abnormalEndOf', () => {
   const normalCmd = { status: 0, stderr: Buffer.alloc(0) };
 
   test('flags timeouts, signals, crashes, panics, and missing-binary errors', () => {
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       normalCmd,
       { status: null, signal: 'SIGKILL', stderr: Buffer.alloc(0), timedOut: true },
       0.001)).toBe('timed out after 0.001s');
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       normalCmd,
       { status: null, signal: 'SIGSEGV', stderr: Buffer.alloc(0), timedOut: false },
       60)).toBe('terminated by signal SIGSEGV');
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       normalCmd,
       { status: 139, signal: null, stderr: Buffer.alloc(0), timedOut: false },
       60)).toBe('terminated by signal (exit status 139)');
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       normalCmd,
       { status: 127, signal: null, stderr: Buffer.alloc(0), timedOut: false },
       60)).toBe('harness command error (exit status 127)');
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       normalCmd,
       { status: 101, signal: null, stderr: Buffer.from('thread panicked at foo'), timedOut: false },
       60)).toBe('process panicked (exit status 101)');
   });
 
   test('allows ordinary non-zero exits and expected signal statuses', () => {
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       normalCmd,
-      { status: 1, signal: null, stderr: Buffer.from('unsupported\n'), timedOut: false },
+      { status: 1, signal: null, stderr: Buffer.from('Division by zero.\n'), timedOut: false },
       60)).toBeNull();
-    expect(ShellHarness.unexpectedFailureOf(
+    expect(ShellHarness.abnormalEndOf(
       { status: 141, stderr: Buffer.alloc(0) },
       { status: 141, signal: null, stderr: Buffer.alloc(0), timedOut: false },
       60)).toBeNull();
-  });
-});
-
-describe('ShellHarness.isExpectedUnsupportedFailure', () => {
-  test('accepts unsupported-feature diagnostics and non-zero 2>/dev/null exits', () => {
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "class C {}"' },
-      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('Classes are not supported yet.\n') }))
-      .toBe(true);
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "class C {}" 2>&1' },
-      { status: 1, stdout: Buffer.from('Classes are not supported yet.\n'), stderr: Buffer.alloc(0) }))
-      .toBe(true);
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "class C {}" 2>/dev/null' },
-      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) }))
-      .toBe(true);
-  });
-
-  test('rejects wrong answers exiting 0 and unrelated runtime errors', () => {
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "1 + 1"' },
-      { status: 0, stdout: Buffer.from('42\n'), stderr: Buffer.alloc(0) }))
-      .toBe(false);
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "1 + 1" 2>/dev/null' },
-      { status: 0, stdout: Buffer.from('42\n'), stderr: Buffer.alloc(0) }))
-      .toBe(false);
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "1 / 0"' },
-      { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('(program):1:1: Division by zero.\n') }))
-      .toBe(false);
-    expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'flan --eval "stdout.printStr(\\"not supported yet\\")"' },
-      { status: 0, stdout: Buffer.from('not supported yet'), stderr: Buffer.alloc(0) }))
-      .toBe(false);
-  });
-});
-
-describe('ShellHarness.unsupportedReasonOf', () => {
-  test('gives the sentence without its location and its period', () => {
-    expect(ShellHarness.unsupportedReasonOf(
-      { text: 'flan --eval "vats"' },
-      {
-        stdout: Buffer.alloc(0),
-        stderr: Buffer.from('(program):1:1-4: Grant `vats` is not supported yet.\n')
-      }))
-      .toBe('Grant `vats` is not supported yet');
   });
 });
