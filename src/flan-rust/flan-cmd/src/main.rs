@@ -55,6 +55,9 @@ use crate::editor::{
 use crate::project_files::{ProjectFiles, program_path_of};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
+/// The options which take no value.
+const FLAGS: [&str; 4] = ["--check", "--eval", "--help", "--version"];
+
 enum CliAction {
     Help,
     Version,
@@ -145,19 +148,15 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
             None => (arg.as_str(), None),
         };
 
+        if value.is_some() && FLAGS.contains(&name) {
+            return CliAction::UsageError(format!("`{name}` takes no value."));
+        }
+
         match name {
             "--help" => return CliAction::Help,
             "--version" => return CliAction::Version,
-            "--check" | "--eval" => {
-                if value.is_some() {
-                    return CliAction::UsageError(format!("`{name}` takes no value."));
-                }
-                if name == "--check" {
-                    check = true;
-                } else {
-                    evaluate = true;
-                }
-            }
+            "--check" => check = true,
+            "--eval" => evaluate = true,
             "--debug-ast" => {
                 if let Some(v) = value
                     && v != "docs"
@@ -1898,6 +1897,9 @@ mod tests {
         for (args, message) in [
             (vec!["--check"], "`--check` needs a program."),
             (vec!["--check=1", "p"], "`--check` takes no value."),
+            (vec!["--help=foo"], "`--help` takes no value."),
+            (vec!["--help="], "`--help` takes no value."),
+            (vec!["--version=foo"], "`--version` takes no value."),
             (
                 vec!["--check", "-"],
                 "Cannot read a program from stdin with `--check`.",
