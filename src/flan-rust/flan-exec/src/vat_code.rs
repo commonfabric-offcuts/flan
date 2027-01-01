@@ -598,7 +598,7 @@ pub(crate) fn exports_args(
             subject: FlanStringAtom::from("keyword"),
             key,
             expected: vec![FlanStringAtom::from("Boolean")],
-            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+            class_name: other.class_name(),
         }))),
     }
 }
@@ -615,7 +615,7 @@ fn string_arg(
             method,
             index,
             &["String"],
-            other.class_name().as_ref(),
+            other.class_name(),
         ))),
     }
 }
@@ -631,7 +631,7 @@ fn kind_arg(
             method,
             index,
             &["Symbol"],
-            value.class_name().as_ref(),
+            value.class_name(),
         )));
     };
     let kinds = ["file", "directory", "plainDirectory"];
@@ -664,7 +664,7 @@ fn scope_option(
                 subject,
                 key,
                 expected: vec![FlanStringAtom::from("Symbol")],
-                class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                class_name: other.class_name(),
             })));
         }
     };
@@ -712,7 +712,7 @@ fn string_option(
             subject,
             key,
             expected: vec![FlanStringAtom::from("String")],
-            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+            class_name: other.class_name(),
         }))),
     }
 }

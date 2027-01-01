@@ -154,7 +154,8 @@ impl Parser<'_> {
         self.check_not_void(expr, &format!("the {}", part.name()))?;
         match expr.literal_value() {
             Some(value) if !part.types().contains(&value.value_type()) => {
-                Err(self.impossible(*part.wrong_class(value.class_name()), expr))
+                let class_name = FlanStringAtom::from(value.class_name());
+                Err(self.impossible(*part.wrong_class(class_name), expr))
             }
             _ => Ok(()),
         }

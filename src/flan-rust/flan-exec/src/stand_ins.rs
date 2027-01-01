@@ -126,7 +126,7 @@ fn copy_of(
     match (value, address_of(value)) {
         (RuntimeValue::Data(value), _) => value.clone(),
         (_, Some(address)) => copies[&address].clone(),
-        (object, None) => stand_ins.add(object.class_name_atom()),
+        (object, None) => stand_ins.add(object.class_name()),
     }
 }
 

@@ -203,10 +203,7 @@ impl PublicMark {
 fn got_text(val: Option<&RuntimeValue>) -> String {
     match val {
         None => "`void`".to_string(),
-        Some(v) => format!(
-            "a value of class `{}`",
-            content_of_string(&v.class_name_atom())
-        ),
+        Some(v) => format!("a value of class `{}`", content_of_string(&v.class_name())),
     }
 }
 

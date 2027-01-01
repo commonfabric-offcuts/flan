@@ -430,18 +430,8 @@ impl Drop for ClassObject {
 
 impl ClassObject {
     /// Returns this class's own name (`"Int"`, `"Point"`, `"metaclass Int"`,
-    /// etc.) as UTF-8 (lossy only for unpaired-surrogate user class names).
-    pub fn name(&self) -> Cow<'static, str> {
-        match self {
-            Self::Class(c) => Cow::Borrowed(c.name()),
-            Self::Metaclass(c) => Cow::Owned(format!("metaclass {}", c.name())),
-            Self::UserClass(h) => Cow::Owned(h.name.to_string_lossy().into_owned()),
-            Self::UserMetaclass(h) => Cow::Owned(h.meta_name.to_string_lossy().into_owned()),
-        }
-    }
-
-    /// Returns this class's own name exactly, unpaired surrogates included.
-    pub fn name_atom(&self) -> FlanStringAtom {
+    /// etc.). That of a user class may have unpaired surrogates.
+    pub fn name(&self) -> FlanStringAtom {
         match self {
             Self::Class(c) => FlanStringAtom::from(c.name()),
             Self::Metaclass(c) => FlanStringAtom::from(format!("metaclass {}", c.name())),
@@ -473,13 +463,8 @@ impl ClassObject {
 
     /// Returns the name of this class's class (`"metaclass Int"` for `Int`;
     /// `"Class"` for `metaclass Int`).
-    pub fn class_name(&self) -> Cow<'static, str> {
+    pub fn class_name(&self) -> FlanStringAtom {
         self.class_of().name()
-    }
-
-    /// Returns the name of this class's class exactly, unpaired surrogates included.
-    pub fn class_name_atom(&self) -> FlanStringAtom {
-        self.class_of().name_atom()
     }
 
     /// Returns this class's superclass (`None` only for `Any`;
@@ -1532,7 +1517,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
             _ => {
                 return Err(format!(
                     "its element at index {index} must be a `Record`; got a value of class `{}`.",
-                    content_of_string(&FlanStringAtom::from(frame.class_name().as_ref()))
+                    content_of_string(&frame.class_name())
                 ));
             }
         };
@@ -1560,9 +1545,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             RuntimeValue::Data(Value::Boolean(false)) => "`false`".to_string(),
                             other => format!(
                                 "a value of class `{}`",
-                                content_of_string(&FlanStringAtom::from(
-                                    other.class_name().as_ref()
-                                ))
+                                content_of_string(&other.class_name())
                             ),
                         };
                         return Err(format!(
@@ -1574,7 +1557,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                     if !matches!(value.as_ref(), RuntimeValue::Data(Value::Symbol(_))) {
                         return Err(format!(
                             "the `name` of its element at index {index} must be a `Symbol`; got a value of class `{}`.",
-                            content_of_string(&FlanStringAtom::from(value.class_name().as_ref()))
+                            content_of_string(&value.class_name())
                         ));
                     }
                 }
@@ -1592,9 +1575,7 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                         _ => {
                             return Err(format!(
                                 "the `span` of its element at index {index} must be a `Record`; got a value of class `{}`.",
-                                content_of_string(&FlanStringAtom::from(
-                                    value.class_name().as_ref()
-                                ))
+                                content_of_string(&value.class_name())
                             ));
                         }
                     };
@@ -1622,12 +1603,12 @@ pub fn validate_stack_array(val: &RuntimeValue) -> Result<FabricArray, String> {
                             _ => unreachable!("unknown span keys already checked"),
                         };
                         let actual_cls = field_val.class_name();
-                        if actual_cls.as_ref() != expected_cls {
+                        if actual_cls.as_ascii() != Some(expected_cls) {
                             let article = if expected_cls == "Int" { "an" } else { "a" };
                             return Err(format!(
                                 "the `{}` of the `span` of its element at index {index} must be {article} `{expected_cls}`; got a value of class `{}`.",
                                 field.as_ascii().expect("known ASCII span field"),
-                                content_of_string(&FlanStringAtom::from(actual_cls.as_ref()))
+                                content_of_string(&actual_cls)
                             ));
                         }
                     }
@@ -2687,13 +2668,8 @@ impl RuntimeValue {
 
     /// Returns this value's Flan class name (for `Class` objects, this is
     /// `"metaclass <Name>"`; for metaclasses, `"Class"`).
-    pub fn class_name(&self) -> Cow<'static, str> {
+    pub fn class_name(&self) -> FlanStringAtom {
         self.class_object().name()
-    }
-
-    /// Returns this value's Flan class name exactly, unpaired surrogates included.
-    pub fn class_name_atom(&self) -> FlanStringAtom {
-        self.class_object().name_atom()
     }
 
     /// Returns the runtime type tag used by `BaseFabricValue.typeName`
@@ -2881,11 +2857,7 @@ impl RuntimeValue {
     /// matching `FabricObject._impl_compare`.
     fn object_order_key(&self) -> Option<(FlanStringAtom, i64, i64)> {
         match self {
-            Self::Class(cls) => Some((
-                cls.class_name_atom(),
-                cls.class_of().iota_id(),
-                cls.iota_id(),
-            )),
+            Self::Class(cls) => Some((cls.class_name(), cls.class_of().iota_id(), cls.iota_id())),
             Self::Intrinsics { id, .. } => Some((
                 FlanStringAtom::from("Intrinsics"),
                 BuiltinClass::Intrinsics.id(),
@@ -3006,8 +2978,8 @@ impl RuntimeValue {
     pub fn intra_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
         if self.type_key() != other.type_key() {
             return Err(problem_err(Problem::ComparedClassesDiffer {
-                first_class_name: FlanStringAtom::from(self.class_name().as_ref()),
-                second_class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                first_class_name: self.class_name(),
+                second_class_name: other.class_name(),
             }));
         }
         match (self, other) {
@@ -3020,8 +2992,8 @@ impl RuntimeValue {
     pub fn intra_compare(&self, other: &Self) -> Result<IntraCompare, RuntimeError> {
         if self.type_key() != other.type_key() {
             return Err(problem_err(Problem::ComparedClassesDiffer {
-                first_class_name: FlanStringAtom::from(self.class_name().as_ref()),
-                second_class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                first_class_name: self.class_name(),
+                second_class_name: other.class_name(),
             }));
         }
         match (self, other) {
@@ -3066,9 +3038,9 @@ impl<'a> ValueRef<'a> {
     }
 
     /// Returns the name of the value's class.
-    pub(crate) fn class_name(self) -> Cow<'static, str> {
+    pub(crate) fn class_name(self) -> FlanStringAtom {
         match self {
-            Self::Data(v) => Cow::Borrowed(v.class_name()),
+            Self::Data(v) => FlanStringAtom::from(v.class_name()),
             Self::Runtime(r) => r.class_name(),
         }
     }
@@ -4017,7 +3989,7 @@ fn data_compare_iter(root_a: ValueRef<'_>, root_b: ValueRef<'_>) -> Result<Order
                     }
                 }
                 _ => {
-                    let ord = na.class_name().as_ref().cmp(nb.class_name().as_ref());
+                    let ord = na.class_name().cmp(&nb.class_name());
                     if ord != Ordering::Equal {
                         return Ok(ord);
                     }
@@ -4682,7 +4654,7 @@ fn write_runtime_value_inner(
                     if !is_debug {
                         return Err(problem_err(Problem::ClassNotWritable {
                             format_name: FlanStringAtom::from("fval1"),
-                            class_name: val.class_name_atom(),
+                            class_name: val.class_name(),
                         }));
                     }
                     let w = walk

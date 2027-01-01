@@ -215,12 +215,12 @@ fn a_class(class_name: &str) -> String {
     format!("{article} `{}`", content_of(class_name))
 }
 
-fn val_class_name(val: ValRef<'_>) -> String {
+fn val_class_name(val: ValRef<'_>) -> FlanStringAtom {
     match val {
-        ValRef::Data(v) => v.class_name().to_string(),
-        ValRef::DataArray(_) => "Array".to_string(),
-        ValRef::DataRecord(_) => "Record".to_string(),
-        ValRef::Runtime(rv) => rv.class_name().into_owned(),
+        ValRef::Data(v) => FlanStringAtom::from(v.class_name()),
+        ValRef::DataArray(_) => FlanStringAtom::from("Array"),
+        ValRef::DataRecord(_) => FlanStringAtom::from("Record"),
+        ValRef::Runtime(rv) => rv.class_name(),
     }
 }
 
@@ -257,7 +257,7 @@ fn check_standard_pickle_payload(
                 detail: format!(
                     "expected {}; got a value of class `{}`.",
                     a_class("Record"),
-                    content_of(&actual)
+                    content_of_string(&actual)
                 ),
                 wrong_field_type: None,
                 not_record: true,
@@ -287,7 +287,7 @@ fn check_standard_pickle_payload(
                     "`{}` must be {}; got a value of class `{}`.",
                     content_of_string(key),
                     a_class(field.ty.class_name()),
-                    content_of(&actual)
+                    content_of_string(&actual)
                 ),
                 wrong_field_type: Some(field.ty),
                 not_record: false,
@@ -907,7 +907,7 @@ pub(super) fn write_fvj1_value(
                     ValRef::Runtime(other) => {
                         return Err(problem_err(Problem::ClassNotWritable {
                             format_name: FlanStringAtom::from("fvj1"),
-                            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                            class_name: other.class_name(),
                         }));
                     }
                 }
