@@ -15,8 +15,8 @@ use flan_data_model::{
     Problem, QuantNumber, RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
-    FlanString, FlanStringAtom, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag,
-    is_unquoted_key, is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
+    FlanString, FlanStringAtom, LineLocator, encode_base64url, encode_hex, is_identifier, is_tag,
+    is_type_tag, is_unquoted_key, is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
 };
 use num_bigint::BigInt;
 
@@ -249,18 +249,18 @@ pub fn message_of(problem: &FabricPickle) -> FlanStringAtom {
     FlanStringAtom::from(visible_of(&text))
 }
 
-/// Formats a [`RuntimeError`] with its span resolved against `text`, that of the
-/// source whose path is `source_path` (or `<path>@<start>+<length>` when `text` is
+/// Formats a [`RuntimeError`] with its span resolved by `locator`, that of the
+/// source whose path is `source_path` (or `<path>@<start>+<length>` when `locator` is
 /// `None` or the span isn't in it), using [`message_of`] so
 /// arbitrary problem pickles render in compact `debug` form and leaving out
 /// the outer span for self-located problems.
 pub fn format_runtime_error(
     err: &RuntimeError,
-    text: Option<&str>,
+    locator: Option<&LineLocator<'_>>,
     source_path: Option<&FlanStringAtom>,
 ) -> String {
     let msg = message_of(err.problem()).to_string_lossy().into_owned();
-    match err.format_location(text, source_path) {
+    match err.format_location(locator, source_path) {
         Some(loc) => format!("{loc}: {msg}"),
         None => msg,
     }

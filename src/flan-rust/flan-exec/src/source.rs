@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
-use flan_util::{FlanStringAtom, Span};
+use flan_util::{FlanStringAtom, LineLocator, Span};
 
 /// Immutable source text and optional display path shared by every compiled
 /// `CodeUnit` produced from an entry or file.
@@ -12,9 +12,9 @@ use flan_util::{FlanStringAtom, Span};
 pub(crate) struct SourceEntry {
     /// Display path of the source (e.g., `"(entry #1)"`, `"(program)"`, or file path).
     pub(crate) path: Option<FlanStringAtom>,
-    /// Full UTF-8 source text used to convert byte/code-point offsets into
-    /// line and column numbers, or `None` for AST programs loaded from FVAL1.
-    pub(crate) text: Option<String>,
+    /// Full UTF-8 source text, as what converts code-point offsets into line and
+    /// column numbers, or `None` for AST programs loaded from FVAL1.
+    pub(crate) text: Option<LineLocator<'static>>,
 }
 
 /// Session-scoped weak registry mapping source path names (such as
@@ -58,7 +58,7 @@ impl SourceStore {
     ) -> Rc<SourceEntry> {
         let entry = Rc::new(SourceEntry {
             path: path.cloned(),
-            text: text.map(str::to_string),
+            text: text.map(|text| LineLocator::of_owned(text.to_string())),
         });
         if persist && let Some(p) = path {
             self.entries.insert(p.clone(), Rc::downgrade(&entry));

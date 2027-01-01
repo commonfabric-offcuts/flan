@@ -4,6 +4,7 @@ export { FlanError } from '#x/FlanError';
 export { FlanInternalError } from '#x/FlanInternalError';
 export { FlanRuntimeError } from '#x/FlanRuntimeError';
 export { FlanSyntaxError } from '#x/FlanSyntaxError';
+export { LineLocator } from '#x/LineLocator';
 export { ProblemCatalog } from '#x/ProblemCatalog';
 export { SourceName } from '#x/SourceName';
 export { SpanText } from '#x/SpanText';
