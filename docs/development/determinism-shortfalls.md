@@ -44,16 +44,15 @@ with `flan`, with the maker finding the longest chain of `+` which a child gets
 through, that is about 251,000 operands from the maker's top level, and 240,000
 from 500 calls deep in it.
 
-This is to be closed by giving each vat a stack of its own, once calls between
-vats are [eventual sends](../flan/vats.md#runs-are-synchronous), rather than
-calls which run to their end on the caller's stack. How deep the maker's calls
-are then makes no difference to a child. By the cases of [what a vat observes of
-another's failure](../flan/vats.md#determinism), a child which the system ran
-for its maker would not have this shortfall: its failure would be input to the
-maker. A child which was still run entirely inside its maker would have to fail
-at a point which the specification fixes, such as a depth of calls which the
-implementation counts, or else make the maker itself fail, which the maker
-cannot catch.
+This is to be closed by giving each vat a stack of its own, once [calls between
+vats are asynchronous](../future-directions/asynchronous-vat-calls.md). How deep
+the maker's calls are then makes no difference to a child. By the cases of [what
+a vat observes of another's failure](../flan/vats.md#determinism), a child which
+the system ran for its maker would not have this shortfall: its failure would be
+input to the maker. A child which was still run entirely inside its maker would
+have to fail at a point which the specification fixes, such as a depth of calls
+which the implementation counts, or else make the maker itself fail, which the
+maker cannot catch.
 
 ## `core:implementation`
 

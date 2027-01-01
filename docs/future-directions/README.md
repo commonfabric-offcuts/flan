@@ -35,6 +35,7 @@ Contents:
 * [Destructuring and `match`](./destructuring-and-match.md)
 * [Deterministic per-vat metering](./per-vat-metering.md)
 * [Capability attenuation and revocation](./capability-attenuation.md)
+* [Asynchronous calls between vats](./asynchronous-vat-calls.md)
 * [A threat model for vats](./vat-threat-model.md)
 * [Replaying a vat](./replaying-a-vat.md)
 * [Moving a vat's state to another release](./moving-a-vats-state.md)
