@@ -4,19 +4,16 @@
 # the ways which take too long for every change. See
 # `docs/development/building.md`.
 #
-#     scripts/dev-check-rust [--build] [--diff] [--mixed] [--sessions] \
-#         [--growth] [--terminal] [--seed=<n>] [--count=<n>] [--jobs=<n>]
+#     scripts/dev-check-rust [--build] [--diff] [--sessions] [--growth] \
+#         [--terminal] [--seed=<n>] [--count=<n>] [--jobs=<n>]
 #
-# With none of `--diff`, `--mixed`, `--sessions`, `--growth`, or `--terminal`,
-# does all five:
+# With none of `--diff`, `--sessions`, `--growth`, or `--terminal`, does all four:
 #
 # * `--diff`: runs the programs and the values' texts of the conformance suite,
 #   and those which every generator of `scripts/dev-diff` makes, through both,
 #   and compares each run's exit status, stdout, and stderr, locations and all.
 #   Fails on any difference which `src/flan-rust/diff-expect.txt` does not
 #   allow, and shows a small input for each kind of difference.
-# * `--mixed`: runs the conformance suite's `flan` commands with the Rust `flan`
-#   and the JS `fvi`, `scripts/dev-conformance --rust --flan-only --js-fvi`.
 # * `--sessions`: gives the interactive sessions of both the same generated keys,
 #   and compares what their terminals show.
 # * `--growth`: checks that the time which the Rust `flan` takes grows no faster
@@ -35,8 +32,8 @@
 # `--build` runs `scripts/dev-build --js --rust-native` first.
 #
 # Reaches no network. Checks first that what the parts need is in place: both
-# builds, and the `npm` packages of `out/flan-js`; for `--mixed`, `--sessions`,
-# and `--growth`, Python; and for `--terminal`, the Rust toolchain and crates.
+# builds, and the `npm` packages of `out/flan-js`; for `--sessions` and
+# `--growth`, Python; and for `--terminal`, the Rust toolchain and crates.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
@@ -50,7 +47,6 @@
 
 doBuild=0
 doDiff=0
-doMixed=0
 doSessions=0
 doGrowth=0
 doTerminal=0
@@ -62,7 +58,6 @@ for arg in "$@"; do
     case "${arg}" in
         --build)    doBuild=1 ;;
         --diff)     doDiff=1 ;;
-        --mixed)    doMixed=1 ;;
         --sessions) doSessions=1 ;;
         --growth)   doGrowth=1 ;;
         --terminal) doTerminal=1 ;;
@@ -80,9 +75,8 @@ for arg in "$@"; do
     esac
 done
 
-if (( !doDiff && !doMixed && !doSessions && !doGrowth && !doTerminal )); then
+if (( !doDiff && !doSessions && !doGrowth && !doTerminal )); then
     doDiff=1
-    doMixed=1
     doSessions=1
     doGrowth=1
     doTerminal=1
@@ -112,12 +106,6 @@ function check-diff {
         echo "To repeat this: ${repeat}"
         return 1
     }
-}
-
-# Runs the conformance suite's `flan` commands with the Rust `flan` and the JS
-# `fvi`.
-function check-mixed {
-    "${projectDir}/scripts/dev-conformance" --rust --flan-only --js-fvi
 }
 
 # Compares the interactive sessions of the Rust `flan` and the JS, over
@@ -197,7 +185,7 @@ if ! js-is-built || [[ ! -x ${rustFlan} ]]; then
 fi
 
 require-npm-tree flan-js
-if (( doMixed || doSessions || doGrowth )); then
+if (( doSessions || doGrowth )); then
     require-tool python3
 fi
 if (( doTerminal )); then
@@ -210,10 +198,6 @@ failedParts=()
 
 if (( doDiff )); then
     run-part 'The Rust `flan` against the JS' check-diff
-fi
-
-if (( doMixed )); then
-    run-part 'The Rust `flan` with the JS `fvi`' check-mixed
 fi
 
 if (( doSessions )); then

@@ -148,9 +148,6 @@ pub enum EvalError {
     /// at once with the given exit status `0..=255`, bypassing `catch` and
     /// `finally`.
     Exit(u8),
-    /// A recognized built-in method or feature outside the currently
-    /// implemented subset.
-    Unsupported(String),
 }
 
 impl EvalError {
@@ -179,7 +176,6 @@ impl EvalError {
             Self::Thrown(e) => e.format_uncaught(locator, source_path),
             Self::Interrupted => "Interrupted.".to_string(),
             Self::ReaderGone | Self::Exit(_) => String::new(),
-            Self::Unsupported(msg) => msg.clone(),
         }
     }
 
@@ -190,7 +186,7 @@ impl EvalError {
             Self::Ast { .. } | Self::Load(_) => false,
             Self::Runtime(e) => e.ends_run(),
             Self::ReaderGone | Self::Interrupted => true,
-            Self::Thrown(_) | Self::Exit(_) | Self::Unsupported(_) => false,
+            Self::Thrown(_) | Self::Exit(_) => false,
         }
     }
 }
@@ -208,7 +204,6 @@ impl fmt::Display for EvalError {
             Self::Thrown(e) => f.write_str(&e.format_uncaught(None, None)),
             Self::Interrupted => f.write_str("Interrupted."),
             Self::ReaderGone | Self::Exit(_) => Ok(()),
-            Self::Unsupported(msg) => f.write_str(msg),
         }
     }
 }

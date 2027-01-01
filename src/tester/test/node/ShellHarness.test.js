@@ -124,10 +124,6 @@ describe('ShellHarness.isExpectedUnsupportedFailure', () => {
       { status: 1, stdout: Buffer.alloc(0), stderr: Buffer.from('Classes are not supported yet.\n') }))
       .toBe(true);
     expect(ShellHarness.isExpectedUnsupportedFailure(
-      { text: 'fvi --version | flan -' },
-      { status: 0, stdout: Buffer.alloc(0), stderr: Buffer.from('fvi: Not yet implemented.\n') }))
-      .toBe(true);
-    expect(ShellHarness.isExpectedUnsupportedFailure(
       { text: 'flan --eval "class C {}" 2>&1' },
       { status: 1, stdout: Buffer.from('Classes are not supported yet.\n'), stderr: Buffer.alloc(0) }))
       .toBe(true);
@@ -155,22 +151,16 @@ describe('ShellHarness.isExpectedUnsupportedFailure', () => {
       { status: 0, stdout: Buffer.from('not supported yet'), stderr: Buffer.alloc(0) }))
       .toBe(false);
   });
+});
 
-  test('prefers another unsupported diagnostic over stub fvi in a pipeline', () => {
+describe('ShellHarness.unsupportedReasonOf', () => {
+  test('gives the sentence without its location and its period', () => {
     expect(ShellHarness.unsupportedReasonOf(
-      { text: 'flan --eval "vats" | fvi --no-read "it"' },
+      { text: 'flan --eval "vats"' },
       {
         stdout: Buffer.alloc(0),
-        stderr: Buffer.from(
-          'fvi: Not yet implemented.\nGrant `vats` is not supported yet.\n')
+        stderr: Buffer.from('(program):1:1-4: Grant `vats` is not supported yet.\n')
       }))
       .toBe('Grant `vats` is not supported yet');
-    expect(ShellHarness.unsupportedReasonOf(
-      { text: 'flan --eval "1" | fvi --no-read "it"' },
-      {
-        stdout: Buffer.alloc(0),
-        stderr: Buffer.from('fvi: Not yet implemented.\n')
-      }))
-      .toBe('fvi: Not yet implemented');
   });
 });

@@ -2,7 +2,8 @@
 #
 # Lints the source trees.
 #
-#     scripts/dev-lint [--js] [--rust] [--docs] [--fix] [<path> ...]
+#     scripts/dev-lint [--js] [--rust] [--docs] [--rust-examples] [--fix] \
+#         [<path> ...]
 #
 # JavaScript: ESLint with `src/eslint.config.mjs`, run from its install in
 # `out/lint/` (which `scripts/dev-install-deps` makes; per
@@ -44,6 +45,11 @@
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
 # workspace. `--fix` runs `cargo fmt` instead of checking.
 #
+# `--rust-examples` runs `check-examples.js` as the docs side does, but against
+# the native Rust CLIs, `out/flan-rust/fvi` and `flan`. It is the one side which
+# has to be asked for, since it needs them built: `scripts/dev-build --js
+# --rust-native` (the JS is for what reads the docs).
+#
 # The JavaScript and Rust sides also check that each `TODO` names its person,
 # `TODO(<person>)`: ESLint in the JavaScript, and a search in the Rust and, on
 # the JavaScript side, in the shell scripts under `scripts/`.
@@ -70,13 +76,15 @@
 # Names each such place that holds a tracked file (a directory once, with how
 # many), and says what to do; `--fix` changes nothing here.
 #
-# `--js`, `--rust`, or `--docs` lints just that side; <path>s imply `--js`.
+# `--js`, `--rust`, `--docs`, or `--rust-examples` does just that side; <path>s
+# imply `--js`.
 #
 # Reaches no network. Checks first that what the requested sides need is in
 # place: Node and `npm`, and the linter's `npm` packages (as
 # `scripts/lib/lint/` declares and locks them); the `rustup`-managed Rust
 # toolchain and the Rust crates; and, for the docs, Python (`python3`), the
-# built JS CLI, and its `npm` packages. If anything is missing, lists it, at
+# built JS CLI, and its `npm` packages (and for `--rust-examples`, the built Rust
+# CLIs too). If anything is missing, lists it, at
 # both layers, with the commands that install it and build the CLI, and exits
 # nonzero.
 #
@@ -96,6 +104,7 @@ doDocs=0
 doFix=0
 doJs=0
 doRust=0
+doRustExamples=0
 paths=()
 
 while (( $# > 0 )); do
@@ -104,6 +113,7 @@ while (( $# > 0 )); do
         --fix)     doFix=1 ;;
         --js)      doJs=1 ;;
         --rust)    doRust=1 ;;
+        --rust-examples) doRustExamples=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -126,7 +136,7 @@ if (( ${#paths[@]} > 0 )); then
     doJs=1
 fi
 
-if (( !doJs && !doRust && !doDocs )); then
+if (( !doJs && !doRust && !doDocs && !doRustExamples )); then
     doJs=1
     doRust=1
     doDocs=1
@@ -150,12 +160,21 @@ fi
 
 fviJs="${outDir}/flan-js/bin/fvi.js"
 
-if (( doDocs )); then
+if (( doDocs || doRustExamples )); then
     require-tool python3
     require-npm-tree flan-js
     if [[ ! -r ${fviJs} ]]; then
         note-not-built 'scripts/dev-build --js'
     fi
+fi
+
+if (( doRustExamples )); then
+    for tool in fvi flan; do
+        if [[ ! -x ${outDir}/flan-rust/${tool} ]]; then
+            note-not-built 'scripts/dev-build --rust-native'
+            break
+        fi
+    done
 fi
 
 exit-if-missing-deps
@@ -349,6 +368,14 @@ if (( doDocs )); then
         tidyArgs=(--check "${tidyArgs[@]}")
     fi
     node "${outDir}/tester/conformance/tidy-cases.js" "${tidyArgs[@]}" \
+    || (( errors++ ))
+fi
+
+if (( doRustExamples )); then
+    echo '=== Examples, by the Rust'
+    node "${srcDir}/tester/lint/check-examples.js" \
+        --flan="${outDir}/flan-rust/flan" "${projectDir}" \
+        "${outDir}/flan-rust/fvi" \
     || (( errors++ ))
 fi
 

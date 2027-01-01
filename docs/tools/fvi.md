@@ -1264,15 +1264,18 @@ $ fvi --read-value='{ a: 1, b: [2, 3] }' 'it[@b].length'
 
 ## Implementations
 
-`fvi` is delivered by every implementation tree in this project, and all of
-them are required to behave identically; the conformance suite (see
-`conformance/README.md`) checks each of them against the same cases.
+This project has two implementations of `fvi`, which are required to behave
+identically. One conformance suite (see `conformance/README.md`) has the cases
+for both, and each change to the project is checked by running all of it against
+the JavaScript and against the native Rust binary.
 
 * `src/flan-js`: pure JavaScript, run with Node.
 * `src/flan-rust`: a native Rust binary, and a WASM build (`fvi.wasm`,
-  targeting `wasip2`) runnable via `wasmtime`.
-* `src/flan-js-wasm`: JavaScript bindings to the Rust WASM library, run with
-  Node.
+  targeting `wasip2`) runnable via `wasmtime`, which the same suite can be run
+  against.
+
+A third, `src/flan-js-wasm`, has no code yet. It is to be JavaScript bindings to
+the Rust WASM library, run with Node.
 
 See the `README.md` in each of those directories, and
 `docs/development/building.md` for how to build them.
