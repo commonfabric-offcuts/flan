@@ -110,7 +110,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read 'stdout.class'
 --
 stderr:
-Cannot write a value of class `metaclass OutputStream` as FVAL1.
+Cannot write a value of class `"metaclass OutputStream"` as FVAL1.
 --
 exit 1
 

@@ -1,6 +1,6 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil, MessageText } from '@this/text-syntax';
 
 import { Color } from '#x/Color';
 
@@ -253,7 +253,7 @@ export class DepthColor {
 
       default: {
         throw FlanArgError.invalidColor(
-          `a value of class \`${MessageText.contentOf(value.className)}\` is not a color`);
+          `a value of class \`${IdentifierUtil.loneNameTextOf(value.className)}\` is not a color`);
       }
     }
   }

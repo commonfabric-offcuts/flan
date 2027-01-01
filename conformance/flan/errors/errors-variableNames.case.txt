@@ -184,6 +184,153 @@ stderr:
 exit 1
 
 #
+# The name of a class, of a function, and of a guard.
+#
+
+$ flan --eval 'class #ident("a b") {}; => 1 + new #ident("a b")()'
+--
+stderr:
+(program):1:28-50: Cannot add a value of class `Int` and one of class `"a b"`.
+--
+exit 1
+
+$ flan --eval 'class #ident("import") {}; => new #ident("import")() as Int'
+--
+stderr:
+(program):1:31-59: Cannot convert a value of class `"import"` to class `Int`.
+--
+exit 1
+
+$ flan --eval 'class #ident("a b") {}; => #ident("a b").foo()'
+--
+stderr:
+(program):1:28-46: Cannot call `.foo()` on `"a b"`: it has no such method.
+--
+exit 1
+
+$ flan --eval 'final class #ident("a b") {}; unused class B extends #ident("a b") {}'
+--
+stderr:
+(program):1:54-66: Cannot extend class `"a b"`: it is final.
+--
+exit 1
+
+$ flan --eval 'fn #ident("a b")() => 1; => #ident("a b")(1)'
+--
+stderr:
+(program):1:29-44: Function `"a b"` takes 0 arguments; got 1.
+--
+exit 1
+
+$ flan --eval 'fn #ident("import")(:k) => k; => #ident("import")()'
+--
+stderr:
+(program):1:34-51: Function `"import"` requires the keyword argument `k`.
+--
+exit 1
+
+$ flan --eval 'import { exact } from core:guards; const g = exact(1, name: @"a b"); fn f(x :: g) => x; => f(2)'
+--
+stderr:
+(program):1:92-95: The value must be accepted by `"a b"`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'import { resolvePalette } from core:tty; class #ident("a b") {}; => resolvePalette({ int: { color: new #ident("a b")() } }, @rgb)'
+--
+stderr:
+(program):1:69-129: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: a value of class `"a b"` is not a color.
+--
+exit 1
+
+#
+# A name which the system makes: a program may give the same one, so it is shown
+# as any other.
+#
+
+$ flan --eval 'class A {}; => 1 + A'
+--
+stderr:
+(program):1:16-20: Cannot add a value of class `Int` and one of class `"metaclass A"`.
+--
+exit 1
+
+$ flan --eval 'class #ident("metaclass A") {}; => 1 + new #ident("metaclass A")()'
+--
+stderr:
+(program):1:36-66: Cannot add a value of class `Int` and one of class `"metaclass A"`.
+--
+exit 1
+
+$ flan --eval 'import { arrayOf } from core:guards; const g = arrayOf(Int); fn f(x :: g) => x; => f(1)'
+--
+stderr:
+(program):1:84-87: The value must be accepted by `"(array guard)"`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const a = [class {}]; => 1 + new (a[0])()'
+--
+stderr:
+(program):1:26-41: Cannot add a value of class `Int` and one of class `"(anonymous)"`.
+--
+exit 1
+
+#
+# The name of a keyword argument: in a call, a declaration, a template, and a
+# `throw`, where what has no name is shown as it is written.
+#
+
+$ flan --eval 'fn f("a b": x) => x; => f()'
+--
+stderr:
+(program):1:25-27: Function `f` requires the keyword argument `"a b"`.
+--
+exit 1
+
+$ flan --eval 'fn f() => 1; => f("a b": 1, c: 2, "import": 3)'
+--
+stderr:
+(program):1:17-46: Function `f` does not take the keyword arguments `"a b"`, `c`, and `"import"`.
+--
+exit 1
+
+$ flan --eval 'fn f("a b": x, "a b": y) => [x, y]; => f()'
+--
+stderr:
+(program):1:16: Cannot declare the keyword argument `"a b"` twice.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("", "a b": 1, "a b": 2)'
+--
+stderr:
+(program):1:31: Cannot give the keyword argument `"a b"` twice.
+--
+exit 1
+
+$ flan --eval '=> `$json{1, "a b": 2}`'
+--
+stderr:
+(program):1:4-23: Template hole 1: directive `json` does not take the keyword argument `"a b"`.
+--
+exit 1
+
+$ flan --eval 'throw { #a@1(1), "a b": 1, b: 2, ...: { c: 3 } }'
+--
+stderr:
+(program):1:18: Cannot use `"a b"`, `b`, and `...:` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+--
+exit 1
+
+$ flan --eval '=> dataFormats.fval1.parse("#.m(\"a b\": 1, \"a b\": 2)")'
+--
+stderr:
+(text):1:15: Cannot give the keyword argument `"a b"` twice.
+--
+exit 1
+
+#
 # Both forms in one message: the variable, and what to write.
 #
 

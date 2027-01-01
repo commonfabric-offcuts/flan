@@ -5192,7 +5192,7 @@ impl<'a> Vm<'a> {
                     other => {
                         let actual = format!(
                             "a value of class `{}`",
-                            flan_util::content_of_string(&other.class_name())
+                            flan_util::lone_name_text_of_atom(&other.class_name())
                         );
                         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                             subject: FlanStringAtom::from("keyword"),
@@ -6311,7 +6311,7 @@ fn boolean_of(val: Option<RuntimeValue>) -> Result<bool, FlanStringAtom> {
         None => Err(FlanStringAtom::from("`void`")),
         Some(other) => Err(FlanStringAtom::from(format!(
             "a value of class `{}`",
-            flan_util::content_of_string(&other.class_name())
+            flan_util::lone_name_text_of_atom(&other.class_name())
         ))),
     }
 }

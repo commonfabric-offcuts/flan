@@ -262,7 +262,7 @@ fn push_classes(out: &mut FlanStringAtomBuf, names: &[&FlanStringAtom]) {
             "a `"
         };
         out.push_str(article);
-        out.push_str(&content_of_string(c));
+        push_lone_name(out, c);
         out.push_char('`');
     }
 }
@@ -305,7 +305,7 @@ fn push_word_list(out: &mut FlanStringAtomBuf, words: &[impl AsRef<FlanString>],
 fn push_call(out: &mut FlanStringAtomBuf, callee: &FlanStringAtom, name: &FlanStringAtom) {
     if callee.as_ascii() == Some("function") {
         out.push_char('`');
-        out.push_str(&content_of_string(name));
+        push_lone_name(out, name);
         out.push_str("()`");
     } else {
         out.push_str("`.");
@@ -323,7 +323,7 @@ fn push_subject(
         match name {
             Some(n) => {
                 out.push_str("Function `");
-                out.push_str(&content_of_string(n));
+                push_lone_name(out, n);
                 out.push_char('`');
             }
             None => out.push_str("Function"),
@@ -357,6 +357,15 @@ fn push_opt_noun(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom) {
     } else {
         out.push_str(&content_of_string(subject));
         out.push_str(" option");
+    }
+}
+
+/// Pushes an option's key, which is the name of a keyword argument where the options are those.
+fn push_opt_key(out: &mut FlanStringAtomBuf, subject: &FlanStringAtom, key: &FlanStringAtom) {
+    if subject.as_ascii() == Some("keyword") {
+        push_lone_name(out, key);
+    } else {
+        out.push_str(&content_of_string(key));
     }
 }
 
@@ -858,7 +867,7 @@ define_problems! {
             out.push_str(" must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -951,7 +960,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The target of an `as` must be a class; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -970,9 +979,9 @@ define_problems! {
             out.push_str("The method `");
             push_lone_name(out, f.method_name);
             out.push_str("` converting to class `");
-            out.push_str(&content_of_string(f.to_class_name));
+            push_lone_name(out, f.to_class_name);
             out.push_str("` produced a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1016,7 +1025,7 @@ define_problems! {
             out.push_str("Cannot get `.");
             push_member_name(out, f.name);
             out.push_str("` of a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1033,7 +1042,7 @@ define_problems! {
             out.push_str("Cannot call `.");
             push_member_name(out, f.name);
             out.push_str("()` on a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1048,7 +1057,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot write a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("` as ");
             push_format_name(out, f.format_name);
             out.push_char('.');
@@ -1095,9 +1104,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot compare a value of class `");
-            out.push_str(&content_of_string(f.first_class_name));
+            push_lone_name(out, f.first_class_name);
             out.push_str("` with one of class `");
-            out.push_str(&content_of_string(f.second_class_name));
+            push_lone_name(out, f.second_class_name);
             out.push_str("`.");
         },
     },
@@ -1391,7 +1400,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Index must be an `Int`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1446,7 +1455,7 @@ define_problems! {
                 return false;
             }
             out.push_str(" requires the keyword argument `");
-            out.push_str(&content_of_string(f.key));
+            push_lone_name(out, f.key);
             out.push_str("`.");
         },
     },
@@ -1470,7 +1479,7 @@ define_problems! {
             } else {
                 " does not take the keyword arguments "
             });
-            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_str(&flan_util::lone_name_list_of(&f.keys, "and"));
             out.push_char('.');
         },
     },
@@ -1550,7 +1559,7 @@ define_problems! {
             out.push_str("Cannot use `");
             out.push_str(&content_of_string(f.operator));
             out.push_str("` with a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`: it is not a class.");
         },
     },
@@ -1568,19 +1577,19 @@ define_problems! {
         render: |f, out| {
             if let Some(gname) = f.guard_name {
                 out.push_str("The value must be accepted by `");
-                out.push_str(&content_of_string(gname));
+                push_lone_name(out, gname);
                 out.push_str("`; got a value of class `");
-                out.push_str(&content_of_string(f.class_name));
+                push_lone_name(out, f.class_name);
                 out.push_str("`.");
             } else if let Some(where_loc) = f.span.as_ref().and_then(format_extracted_span) {
                 out.push_str("The value must be accepted by the guard made at `");
                 out.push_str(&where_loc);
                 out.push_str("`; got a value of class `");
-                out.push_str(&content_of_string(f.class_name));
+                push_lone_name(out, f.class_name);
                 out.push_str("`.");
             } else {
                 out.push_str("The value must be accepted by the guard; got a value of class `");
-                out.push_str(&content_of_string(f.class_name));
+                push_lone_name(out, f.class_name);
                 out.push_str("`.");
             }
         },
@@ -1594,7 +1603,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot call a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1609,9 +1618,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot convert a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("` to class `");
-            out.push_str(&content_of_string(f.to_class_name));
+            push_lone_name(out, f.to_class_name);
             out.push_str("`.");
         },
     },
@@ -1628,9 +1637,9 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot convert a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("` to class `");
-            out.push_str(&content_of_string(f.to_class_name));
+            push_lone_name(out, f.to_class_name);
             out.push_str("`: ");
             out.push_str(&visible_of_string(f.why));
             out.push_char('.');
@@ -1645,7 +1654,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot index a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1658,7 +1667,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot slice a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1719,7 +1728,7 @@ define_problems! {
             let push_obj = |out: &mut FlanStringAtomBuf| match f.object_name {
                 Some(on) => {
                     out.push_char('`');
-                    out.push_str(&content_of_string(on));
+                    push_lone_name(out, on);
                     out.push_char('`');
                 }
                 None => out.push_str("an object"),
@@ -1785,9 +1794,9 @@ define_problems! {
             out.push_str("Cannot ");
             out.push_str(&visible_of_string(f.verb));
             out.push_str(" a value of class `");
-            out.push_str(&content_of_string(f.first_class_name));
+            push_lone_name(out, f.first_class_name);
             out.push_str("` and one of class `");
-            out.push_str(&content_of_string(f.second_class_name));
+            push_lone_name(out, f.second_class_name);
             out.push_str("`.");
         },
     },
@@ -1806,7 +1815,7 @@ define_problems! {
             out.push_str("Cannot use the ");
             push_opt_noun(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_string(f.key));
+            push_opt_key(out, f.subject, f.key);
             out.push_str("` with `");
             out.push_str(&visible_of_string(f.other));
             out.push_str("`.");
@@ -1826,7 +1835,7 @@ define_problems! {
         render: |f, out| {
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_string(f.key));
+            push_opt_key(out, f.subject, f.key);
             out.push_str("` must not be negative; got `");
             out.push_str(&f.value.to_string());
             out.push_str("`.");
@@ -1847,7 +1856,7 @@ define_problems! {
             out.push_str("Cannot use the ");
             push_opt_noun(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_string(f.key));
+            push_opt_key(out, f.subject, f.key);
             out.push_str("` with the format `");
             out.push_str(&content_of_string(f.format_name));
             out.push_str("`.");
@@ -1871,14 +1880,14 @@ define_problems! {
                 out.push_str("Cannot use ");
                 push_opt_noun(out, f.subject);
                 out.push_str(" `");
-                out.push_str(&content_of_string(f.key));
+                push_opt_key(out, f.subject, f.key);
                 out.push_str("`: ");
                 out.push_str(&visible_of_string(f.why));
                 return true;
             };
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_string(f.key));
+            push_opt_key(out, f.subject, f.key);
             out.push_str("` must be ");
             out.push_str(&visible_of_string(expected));
             out.push_str(": ");
@@ -1901,7 +1910,11 @@ define_problems! {
                 out.push_char('s');
             }
             out.push_str(": ");
-            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_str(&if f.subject.as_ascii() == Some("keyword") {
+                flan_util::lone_name_list_of(&f.keys, "and")
+            } else {
+                flan_util::list_of(&f.keys, "and")
+            });
             out.push_char('.');
         },
     },
@@ -1921,11 +1934,11 @@ define_problems! {
         render: |f, out| {
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_string(f.key));
+            push_opt_key(out, f.subject, f.key);
             out.push_str("` must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -1945,7 +1958,7 @@ define_problems! {
         render: |f, out| {
             push_opt_start(out, f.subject);
             out.push_str(" `");
-            out.push_str(&content_of_string(f.key));
+            push_opt_key(out, f.subject, f.key);
             out.push_str("` must be ");
             out.push_str(&visible_of_string(f.expected));
             out.push_str("; got ");
@@ -2007,7 +2020,7 @@ define_problems! {
             out.push_str(" must be ");
             push_classes(out, &f.expected);
             out.push_str("; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2037,7 +2050,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Record key must be a `Symbol` or a `String`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2140,7 +2153,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The `cause` of a `throw` must be an `Error`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2158,7 +2171,7 @@ define_problems! {
             } else {
                 "Cannot use keywords "
             });
-            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_str(&flan_util::lone_name_list_of(&f.keys, "and"));
             out.push_str(" in a `throw`: it takes only `cause` and `stack`.");
         },
     },
@@ -2172,7 +2185,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The `stack` of a `throw` must be an `Array`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2225,7 +2238,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot throw a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`: ");
             if f.braced {
                 out.push_str("the problem of a braced `throw` must be a pickle.");
@@ -2391,11 +2404,11 @@ define_problems! {
         render: |f, out| {
             if f.is_static == Some(true) {
                 out.push_str("Cannot use class `");
-                out.push_str(&content_of_string(f.class_name));
+                push_lone_name(out, f.class_name);
                 out.push_str("` before its initialization is complete.");
             } else {
                 out.push_str("Cannot use an object of class `");
-                out.push_str(&content_of_string(f.class_name));
+                push_lone_name(out, f.class_name);
                 out.push_str("` before its construction is complete.");
             }
         },
@@ -2618,7 +2631,7 @@ define_problems! {
             out.push_str("Cannot write a `quant` with the unit `");
             out.push_str(&content_of_string(f.unit));
             out.push_str("` as FVJ1: expected an `Int`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2722,7 +2735,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot make an instance of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("` with `new`.");
         },
     },
@@ -2747,9 +2760,9 @@ define_problems! {
             out.push_str("method `");
             push_lone_name(out, f.name);
             out.push_str("` of class `");
-            out.push_str(&content_of_string(f.superclass_name));
+            push_lone_name(out, f.superclass_name);
             out.push_str("` in class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2772,7 +2785,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot extend class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             if f.sealed == Some(true) {
                 out.push_str("`: it is sealed.");
             } else {
@@ -2791,7 +2804,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("Cannot hash a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("` with `");
             out.push_str(&content_of_string(f.algorithm));
             out.push_str("`.");
@@ -2836,7 +2849,7 @@ define_problems! {
             out.push_str("Slice ");
             out.push_str(&content_of_string(f.bound));
             out.push_str(" must be an `Int`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -2975,7 +2988,7 @@ define_problems! {
                 out.push_str("()");
             }
             out.push_str("`: class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("` has no such method.");
         },
     },
@@ -3043,7 +3056,7 @@ define_problems! {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
             out.push_str(": keyword `array` needs an `Array`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },
@@ -3091,7 +3104,7 @@ define_problems! {
             } else {
                 " does not take the keyword arguments "
             });
-            out.push_str(&flan_util::list_of(&f.keys, "and"));
+            out.push_str(&flan_util::lone_name_list_of(&f.keys, "and"));
             out.push_char('.');
         },
     },
@@ -3129,7 +3142,7 @@ define_problems! {
             out.push_str("Template hole ");
             out.push_str(&f.template_hole.to_string());
             out.push_str(": directive `quote` needs a `String` or a `Char`; got a value of class `");
-            out.push_str(&content_of_string(f.class_name));
+            push_lone_name(out, f.class_name);
             out.push_str("`.");
         },
     },

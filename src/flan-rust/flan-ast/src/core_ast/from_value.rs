@@ -12,7 +12,10 @@ use std::fmt;
 use std::iter;
 
 use flan_data_model::{FabricArray, FabricInt, FabricPickle, FabricRecord, Value};
-use flan_util::{FlanStringAtom, Span, content_of_string, is_identifier, name_text_of_atom};
+use flan_util::{
+    FlanStringAtom, Span, content_of_string, is_identifier, lone_name_text_of_atom,
+    name_text_of_atom,
+};
 
 use crate::core_ast::{
     CoreArg, CoreArgKind, CoreBlock, CoreBlockDef, CoreBlockStmt, CoreCall, CoreCheckGuard,
@@ -3671,7 +3674,7 @@ impl<'s> Reader<'s> {
                 self.cur_path(),
                 format!(
                     "Cannot give the keyword argument `{}` twice.",
-                    content_of_string(&key)
+                    lone_name_text_of_atom(&key)
                 ),
             );
             self.pop_steps(2);
@@ -3757,7 +3760,7 @@ impl<'s> Reader<'s> {
                     self.cur_path(),
                     format!(
                         "Cannot declare the keyword argument `{}` twice.",
-                        content_of_string(k)
+                        lone_name_text_of_atom(k)
                     ),
                 );
                 self.pop_steps(2);

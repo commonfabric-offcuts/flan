@@ -13,9 +13,7 @@ use flan_ast::core_ast::{
     CoreExpr, CoreFunction, CoreNode, CoreProgram, CoreVarRef, CoreVarSet, StaticMessage,
 };
 use flan_ast::{CLASS_NAME, THIS_NAME, shown_name_of};
-use flan_util::{
-    FlanStringAtom, Span, content_of_string, lone_name_text_of_atom, name_text_of_atom,
-};
+use flan_util::{FlanStringAtom, Span, lone_name_text_of_atom, name_text_of_atom};
 
 use crate::check::{CoreCheckProblem, NodePtr, push_core_expr_children};
 use crate::completion::Completion;
@@ -1560,7 +1558,7 @@ impl<'a> Checker<'a> {
                 format!(
                     "Cannot use `{}`: class `{}` has no static variable, static member class, or static helper function `{}`.",
                     static_ref_text(target, name),
-                    content_of_string(&shown_name),
+                    lone_name_text_of_atom(&shown_name),
                     variable_text_of(name)
                 ),
             );

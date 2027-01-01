@@ -1,6 +1,6 @@
 import { FabricObject } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { IdentifierUtil, MessageText } from '@this/text-syntax';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { AstWalk } from '#p/AstWalk';
 import { Block } from '#x/Block';
@@ -710,7 +710,7 @@ export class ClassChecks {
             } else if (!cvars.has(n.name) && !staticFuncs.has(n.name)) {
               return problem('Cannot use'
                 + ` \`${ClassChecks.#staticRefTextOf(n)}\`: class`
-                + ` \`${MessageText.contentOf(
+                + ` \`${IdentifierUtil.loneNameTextOf(
                   node.name ?? FabricObject.ANONYMOUS_NAME)}\` has no`
                 + ' static variable, static member class, or static helper'
                 + ` function \`${VarRef.variableTextOf(n.name)}\`.`,

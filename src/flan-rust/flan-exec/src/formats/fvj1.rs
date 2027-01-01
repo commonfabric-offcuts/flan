@@ -16,7 +16,7 @@ use flan_fval1::{
 };
 use flan_util::{
     FlanString, FlanStringAtom, content_of, content_of_string, decode_base64url, encode_base64url,
-    is_tag, is_type_tag,
+    is_tag, is_type_tag, lone_name_text_of_atom,
 };
 use num_bigint::BigInt;
 
@@ -257,7 +257,7 @@ fn check_standard_pickle_payload(
                 detail: format!(
                     "expected {}; got a value of class `{}`.",
                     a_class("Record"),
-                    content_of_string(&actual)
+                    lone_name_text_of_atom(&actual)
                 ),
                 wrong_field_type: None,
                 not_record: true,
@@ -287,7 +287,7 @@ fn check_standard_pickle_payload(
                     "`{}` must be {}; got a value of class `{}`.",
                     content_of_string(key),
                     a_class(field.ty.class_name()),
-                    content_of_string(&actual)
+                    lone_name_text_of_atom(&actual)
                 ),
                 wrong_field_type: Some(field.ty),
                 not_record: false,

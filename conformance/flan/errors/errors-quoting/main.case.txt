@@ -1,15 +1,15 @@
 #
 # What a message quotes, as the manual's errors page states ("Quoting in
-# messages"): a variable's, a method's, or a getter's name as a string
-# literal, unless it is an identifier, and a key, a
-# keyword, a tag, or a name standing for itself as a message shows a string,
-# its content as a string literal writes it, without the quotes. Either way,
-# every character which is not graphic is in a `\u{...}` escape, so that a
-# message carries no character which a terminal would act on, and can always
-# be printed. Each name or key here is an escape character, a C1 control
-# (`U+009B`, which a terminal reads as beginning a control sequence), a line
-# separator, a byte-order mark, a tab, and an unpaired surrogate. And the
-# changes of case which a message makes, which are of ASCII letters alone.
+# messages"): the name of a variable, a class, a function, a keyword argument, a
+# method, or a getter as a string literal, unless it is an identifier, and a key
+# or a tag as a message shows a string, its content as a string literal writes
+# it, without the quotes. Either way, every character which is not graphic is in
+# a `\u{...}` escape, so that a message carries no character which a terminal
+# would act on, and can always be printed. Each name or key here is an escape
+# character, a C1 control (`U+009B`, which a terminal reads as beginning a
+# control sequence), a line separator, a byte-order mark, a tab, and an unpaired
+# surrogate. And the changes of case which a message makes, which are of ASCII
+# letters alone.
 #
 
 #
@@ -30,7 +30,7 @@ $ fvi --no-read \
   'x("\e\u{9b,2028,feff}\t\u{d800}": 1, "\e\u{9b,2028,feff}\t\u{d800}": 2)'
 --
 stderr:
-(program):1:38: Cannot give the keyword argument `\e\u{9b,2028,feff}\t\u{d800}` twice.
+(program):1:38: Cannot give the keyword argument `"\e\u{9b,2028,feff}\t\u{d800}"` twice.
 --
 exit 2
 
@@ -38,21 +38,21 @@ $ fvi --no-read \
   '#.m("\e\u{9b,2028,feff}\t\u{d800}": 1, "\e\u{9b,2028,feff}\t\u{d800}": 2)'
 --
 stderr:
-(program):1:40: Cannot give the keyword argument `\e\u{9b,2028,feff}\t\u{d800}` twice.
+(program):1:40: Cannot give the keyword argument `"\e\u{9b,2028,feff}\t\u{d800}"` twice.
 --
 exit 2
 
 $ fvi --no-read --load-from=keywordDecl.flan
 --
 stderr:
-keywordDecl.flan:3:3: Cannot declare the keyword argument `\e\u{9b,2028,feff}\t\u{d800}` twice.
+keywordDecl.flan:3:3: Cannot declare the keyword argument `"\e\u{9b,2028,feff}\t\u{d800}"` twice.
 --
 exit 2
 
 $ fvi --no-read 'throw { #a@1(1), "\e\u{9b,2028,feff}\t\u{d800}": 1 }'
 --
 stderr:
-(program):1:18: Cannot use `\e\u{9b,2028,feff}\t\u{d800}` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
+(program):1:18: Cannot use `"\e\u{9b,2028,feff}\t\u{d800}"` in a `throw`: it takes the keyword arguments `cause` and `stack`, each at most once.
 --
 exit 2
 
@@ -86,7 +86,7 @@ exit 2
 $ fvi --no-read '[1].map(fn (x) => x, "\e\u{9b,2028,feff}\t\u{d800}": 1)'
 --
 stderr:
-(program):1:1-55: Method `.map()` does not take the keyword argument `\e\u{9b,2028,feff}\t\u{d800}`.
+(program):1:1-55: Method `.map()` does not take the keyword argument `"\e\u{9b,2028,feff}\t\u{d800}"`.
 --
 exit 1
 
@@ -179,7 +179,7 @@ exit 2
 #
 
 $ fvi --no-read --write-format=compact --load-from=messageOf.flan
-["Method `.map()` does not take the keyword arguments `\\e\\u{9b,2028,feff}\\t\\u{d800}` and `a b`.","#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}"]
+["Method `.map()` does not take the keyword arguments `\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"` and `\"a b\"`.","#my.Oops@1{why:\"\\e\\u{9b,2028,feff}\\t\\u{d800}\"}"]
 --
 
 $ fvi --no-read 'throw #my.Oops@1 { why: "\e\u{9b,2028,feff}\t\u{d800}" }'

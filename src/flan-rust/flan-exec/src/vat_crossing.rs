@@ -976,7 +976,7 @@ pub(crate) fn file_system_for<'a>(
                 |value| {
                     FlanStringAtom::from(format!(
                         "a value of class `{}`",
-                        flan_util::content_of_string(&value.class_name())
+                        flan_util::lone_name_text_of_atom(&value.class_name())
                     ))
                 },
             ),

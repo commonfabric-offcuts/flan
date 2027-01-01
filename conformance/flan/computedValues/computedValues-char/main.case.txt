@@ -298,7 +298,7 @@ Cannot convert a value of class `Array` to class `Char`. true
 Cannot convert a value of class `Record` to class `Char`. true
 Cannot convert a value of class `Blob` to class `Char`. true
 Cannot convert a value of class `Pickle` to class `Char`. true
-Cannot convert a value of class `metaclass Char` to class `Char`. true
+Cannot convert a value of class `"metaclass Char"` to class `Char`. true
 Cannot convert a value of class `OutputStream` to class `Char`. true
 z true
 The method `"op as"` converting to class `Char` produced a value of class `Int`. true

@@ -1,7 +1,7 @@
 import {
   FlanArgError, FlanInternalError, FlanRuntimeError
 } from '@this/error';
-import { FlanText, MessageText, TextBuilder } from '@this/text-syntax';
+import { FlanText, IdentifierUtil, TextBuilder } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
 
@@ -1006,7 +1006,7 @@ export class FabricString extends BaseFabricValue {
       throw FlanRuntimeError.methodFunctionResult('map', 'a `Char`',
         (result === null)
           ? '`void`'
-          : `a value of class \`${MessageText.contentOf(result.className)}\``);
+          : `a value of class \`${IdentifierUtil.loneNameTextOf(result.className)}\``);
     }
 
     return result;
