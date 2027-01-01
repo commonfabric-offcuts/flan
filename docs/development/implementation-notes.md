@@ -974,8 +974,11 @@ In the JS, the walk of the imports is a generator, which yields each need
 it asked for. (A generator holds on to the last value which it's sent, so the
 answer goes by a field.) In the Rust, a step of the walk which needs something returns
 `Stop::Needed`, and is done again once that's there, so a step changes nothing
-before it has all that it needs. Either way, the order is that of the walk,
-whatever gives the loader what it needs, and so is the first problem.
+before it has all that it needs. What it keeps is only how far it got in finding
+each module, and in checking those which a module exports. It goes on from there,
+since a step can need something for each part of a name, or for each export.
+Either way, the order is that of the walk, whatever gives the loader what it
+needs, and so is the first problem.
 
 For a project file, the host has one object which knows where the modules are
 (`ModuleTexts` in both), from which the loader is given everything

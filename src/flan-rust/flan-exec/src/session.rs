@@ -27,7 +27,9 @@ use crate::builtins::{builtin_core_record, is_known_core_source, lookup_source_b
 use crate::compile::{CompileEnv, TopLevelEntry, TopLevelSlot, compile_core_program};
 use crate::heap::{CheckpointLog, SessionHeap};
 use crate::problem_err;
-use crate::program_modules::{ModuleLoader, ProgramModules, ProjectHost, bound_values, path_of};
+use crate::program_modules::{
+    Directory, ModuleLoader, ProgramModules, ProjectHost, bound_values, path_of,
+};
 #[cfg(test)]
 use crate::runtime_value::IoStreamWriter;
 use crate::runtime_value::{
@@ -1435,7 +1437,7 @@ impl Session {
         let from_modules = { loader }.check_imports(
             program,
             effective_path,
-            "",
+            &Directory::default(),
             &modules,
             |index, import, name| is_hidden(top_level, repl_import_start, index, import, name),
         )?;
