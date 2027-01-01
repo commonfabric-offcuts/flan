@@ -5,7 +5,7 @@ import { MessageText } from '@this/text-syntax';
 import { Color } from '#x/Color';
 
 /**
- * A color as a depth-aware palette (`fvi`'s, and `core.tty`'s) gives one:
+ * A color as a depth-aware palette (`fvi`'s, and `core:tty`'s) gives one:
  * known at each of the three depths a terminal may be colored at, of which
  * {@link #atDepth} yields the one color to write. It may be given at any one
  * depth or at several; a depth not given is derived from the most precise

@@ -1,0 +1,14 @@
+// An instance variable's initializer may not use the name of an argument of the
+// constructor, and a `break` uses a name, too.
+
+class A {
+  const x = (break)
+
+  constructor(#ident("break break")) {
+    #ident("break break").class
+  }
+
+  public get() => x
+}
+
+=> new A(1).get()

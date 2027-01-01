@@ -25,13 +25,13 @@ show("jsonc:prefixed,indented")
 show("debug:indent=4")
 show("compact,prefixed")
 show("indent=16")
-show("json:indent=007")
+show("json:indent=7")
 
-// No such format, which for variants alone is the variant.
+// No such format. A word by itself counts as a format.
 show("")
 show("nope")
-show("compact,nope")
 show("string")
+show("nope=1")
 
 // A comma for a colon.
 show("fvj1,indented")
@@ -40,6 +40,8 @@ show("fvj1,indented")
 // needs, and one repeated.
 show("fval1:")
 show("fval1:nope=1")
+show("compact,nope=1")
+show("nope,compact")
 show("fval1:compact=1")
 show("indent")
 show("indent=1,indent=2")
@@ -50,6 +52,11 @@ show("indent=0")
 show("indent=17")
 show("indent=0x4")
 show("indent=-1")
+
+// An `indent` with a leading zero.
+show("indent=02")
+show("json:indent=002")
+show("indent=00")
 show("indent=0004")
 
 // Variants which do not go together, or with the format.

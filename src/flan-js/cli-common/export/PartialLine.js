@@ -27,13 +27,12 @@ export class PartialLine {
 
   /**
    * Ends the line which the last text written to a terminal left partway
-   * through, if it did, by writing a newline where that text went.
+   * through, if it did, by writing a newline where that text went. If that
+   * fails, the line is still to be ended.
    */
   end() {
-    const write = this.#write;
-
+    this.#write?.('\n');
     this.#write = null;
-    write?.('\n');
   }
 
   /**

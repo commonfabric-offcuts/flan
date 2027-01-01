@@ -250,6 +250,35 @@ describe('FabricFileSystem', () => {
     }
   });
 
+  test('a path with a NUL throws, without a call of the opener', () => {
+    const fs = new FabricFileSystem(
+      new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
+        openSource: (path) => { throw new Error(`Asked to open: ${path}`); },
+        openOutput: (path) => { throw new Error(`Asked to open: ${path}`); },
+        kindOf:     (path) => { throw new Error(`Asked about: ${path}`); },
+        subDirectory: (path) => { throw new Error(`Asked for: ${path}`); }
+      });
+
+    for (const files of [fs, fs._model_readOnly()]) {
+      for (const text of ['\0', 'a\0b', 'a\0', 'x/\0/y']) {
+        const path = new FabricString(text);
+
+        expect(() => files._model_openRead(path))
+          .toThrow(new FlanRuntimeError('Cannot open file: EINVAL.'));
+        expect(() => files._model_openWrite(path))
+          .toThrow(new FlanRuntimeError('Cannot open file: EINVAL.'));
+        expect(() => files._model_stat(path))
+          .toThrow(new FlanRuntimeError('Cannot get file status: EINVAL.'));
+        expect(() => files._model_subDirectory(path))
+          .toThrow(new FlanRuntimeError('Cannot get file status: EINVAL.'));
+      }
+
+      // An unpaired surrogate comes first, wherever it is.
+      expect(() => files._model_openWrite(new FabricString('a\0\ud83d')))
+        .toThrow(new FlanRuntimeError('Cannot open file: EILSEQ.'));
+    }
+  });
+
   test('a failure of the engine in the opener goes as it is', () => {
     const thrown = new RangeError('Maximum call stack size exceeded');
     const fs     = new FabricFileSystem(

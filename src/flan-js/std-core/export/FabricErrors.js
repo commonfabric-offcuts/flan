@@ -2,7 +2,7 @@ import {
   BaseFabricValue, FabricFunction, FabricInt, FabricPickle, FabricRecord,
   FabricString, SystemIotas
 } from '@this/data-model';
-import { FlanRuntimeError, SpanText } from '@this/error';
+import { FlanRuntimeError, LineLocator, SpanText } from '@this/error';
 
 import { FabricError } from '#x/FabricError';
 
@@ -59,7 +59,7 @@ export class FabricErrors {
       ? (span.reportSpan ?? {})
       : FabricErrors.#spanOf(name, span);
     const result  = SpanText.locationOf(
-      (text === undefined) ? null : text.text, null, theSpan);
+      (text === undefined) ? null : new LineLocator(text.text), null, theSpan);
 
     return (result === null) ? null : FabricString.from(result);
   }

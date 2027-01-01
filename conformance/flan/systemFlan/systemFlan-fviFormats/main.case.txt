@@ -64,10 +64,12 @@ $ flan --eval "$(sh compose.txt write.flan)"
 {formatName:@json,print:{indent:7,layout:@indented}}
 #sys.problem.BadUsage@1{why:"Unknown write format: ``."}
 #sys.problem.BadUsage@1{why:"Unknown write format: `nope`."}
-#sys.problem.BadUsage@1{why:"Unknown write format: `nope`."}
 #sys.problem.BadUsage@1{why:"Unknown write format: `string`."}
+#sys.problem.BadUsage@1{why:"Unknown write format: `nope=1`."}
 #sys.problem.BadUsage@1{why:"`--write-format` takes a colon between a format and its variants: write `fvj1:indented`."}
 #sys.problem.BadUsage@1{why:"`--write-format` has an empty variant: `fval1:`."}
+#sys.problem.BadUsage@1{why:"Unknown write-format variant: `nope`."}
+#sys.problem.BadUsage@1{why:"Unknown write-format variant: `nope`."}
 #sys.problem.BadUsage@1{why:"Unknown write-format variant: `nope`."}
 #sys.problem.BadUsage@1{why:"`--write-format` variant `compact` takes no value: `compact=1`."}
 #sys.problem.BadUsage@1{why:"`--write-format` variant `indent` takes a value: write `indent=<value>`."}
@@ -77,7 +79,10 @@ $ flan --eval "$(sh compose.txt write.flan)"
 #sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `17`."}
 #sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `0x4`."}
 #sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `-1`."}
-#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must be an integer from 1 through 16; got `0004`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must not have a leading zero; got `02`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must not have a leading zero; got `002`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must not have a leading zero; got `00`."}
+#sys.problem.BadUsage@1{why:"`--write-format` variant `indent` must not have a leading zero; got `0004`."}
 #sys.problem.BadUsage@1{why:"`--write-format` cannot combine `indented` with `compact`."}
 #sys.problem.BadUsage@1{why:"`--write-format` cannot combine `indent` with `compact`."}
 #sys.problem.BadUsage@1{why:"`fvj1` takes no `--write-format` variants."}

@@ -938,7 +938,7 @@ fn keyword_wrong_class(key: &str, expected: &str, value: &RuntimeValue) -> EvalE
         subject: FlanStringAtom::from("keyword"),
         key: FlanStringAtom::from(key),
         expected: vec![FlanStringAtom::from(expected)],
-        class_name: value.class_name_atom(),
+        class_name: value.class_name(),
     }))
 }
 
@@ -973,7 +973,12 @@ pub(crate) fn file_system_for<'a>(
             expected: FlanStringAtom::from(format!("a path, a `String`, with `{KEY}`")),
             actual: other.map_or_else(
                 || FlanStringAtom::from("none"),
-                |value| FlanStringAtom::from(format!("a value of class `{}`", value.class_name())),
+                |value| {
+                    FlanStringAtom::from(format!(
+                        "a value of class `{}`",
+                        flan_util::content_of_string(&value.class_name())
+                    ))
+                },
             ),
         },
     };

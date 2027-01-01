@@ -39,7 +39,7 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'unused class O { class I {}; unused class J extends I.k {} }'
+$ flan --eval 'unused class O { class I {}; unused class J extends (I.k) {} }'
 --
 
 #

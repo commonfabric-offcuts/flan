@@ -21,14 +21,38 @@ describe('NameScope', () => {
     expect(outermost.has('b')).toBe(false);
   });
 
-  test('hides names around it, but none declared in it or inside it', () => {
-    const outer  = new NameScope(new Set(['a']), ['b', 'c']);
-    const hiding = new NameScope(outer, ['c'], new Set(['a', 'b', 'c']));
-    const inner  = new NameScope(hiding, ['b']);
+  test('has the breaker of its block', () => {
+    const scope = new NameScope(null, ['a'], 'b');
 
-    expect(['a', 'b', 'c'].map((name) => hiding.has(name)))
-      .toStrictEqual([false, false, true]);
-    expect(['a', 'b', 'c'].map((name) => inner.has(name)))
-      .toStrictEqual([false, true, true]);
+    expect(['a', 'b', 'c'].map((name) => scope.has(name)))
+      .toStrictEqual([true, true, false]);
+  });
+
+  test('finds what binds a name, the nearest first', () => {
+    const outer    = new NameScope(new Set(['a']), ['b'], 'c');
+    const block    = new NameScope(outer, [], 'b');
+    const func     = new NameScope(block, ['d'], null, true);
+    const inner    = new NameScope(func, ['c'], 'e');
+    const names    = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const allIn    = (/** @type {NameScope} */ scope) =>
+      names.map((name) => scope.bindingOf(name));
+
+    expect(allIn(block)).toStrictEqual(
+      ['declaration', 'breaker', 'breaker', null, null, null]);
+    expect(allIn(func)).toStrictEqual([
+      'declaration', 'outerBreaker', 'outerBreaker', 'declaration', null, null
+    ]);
+    expect(allIn(inner)).toStrictEqual([
+      'declaration', 'outerBreaker', 'declaration', 'declaration', 'breaker',
+      null
+    ]);
+  });
+
+  test('has a declaration in place of the breaker which it hides', () => {
+    const scope = new NameScope(null, [], 'a');
+
+    expect(scope.bindingOf('a')).toBe('breaker');
+    scope.add('a');
+    expect(scope.bindingOf('a')).toBe('declaration');
   });
 });

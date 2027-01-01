@@ -324,6 +324,85 @@ describe('VatMaker', () => {
     expect(again.cause?.stackVat).toBe(first.iotaFactory);
   });
 
+  test('makes an `Error` again with any number of errors inside it', () => {
+    const from  = VatSides.of(new IotaFactory());
+    const to    = VatSides.of(new IotaFactory());
+    const tag   = new FabricSymbol('my.Oops@1');
+    const depth = 100_000;
+
+    const errorAround = (/** @type {*} */ payload, /** @type {*} */ cause) =>
+      new FabricError(from.iotaFactory.makeIota(),
+        new FabricPickle(tag, payload), cause, []);
+
+    for (const nextOf of [
+      (/** @type {*} */ e) => errorAround(new FabricInt(1n), e),
+      (/** @type {*} */ e) => errorAround(new FabricArray([e]), null),
+      (/** @type {*} */ e) => errorAround(new FabricArray([e]), e)
+    ]) {
+      const innermost = errorAround(new FabricInt(0n), null);
+      let   error     = innermost;
+
+      for (let i = 0; i < depth; i++) {
+        error = nextOf(error);
+      }
+
+      let again = VatSides.remade(error, from, to);
+      let count = 0;
+
+      expect(VatSides.remade(error, from, to)).toBe(again);
+
+      while (again.problem.payload instanceof FabricArray
+          || (again.cause !== null)) {
+        const payload = /** @type {*} */ (again.problem.payload);
+        const held    = (payload instanceof FabricArray)
+          ? /** @type {FabricError} */ (payload.getElseNull(0))
+          : null;
+
+        if ((held !== null) && (again.cause !== null)
+            && (held !== again.cause)) {
+          break;
+        }
+
+        again = /** @type {FabricError} */ (again.cause ?? held);
+        count++;
+      }
+
+      expect(count).toBe(depth);
+      expect(VatSides.remade(innermost, from, to)).toBe(again);
+    }
+  });
+
+  test('numbers an `Error` before what its problem holds, then its cause, and then its stack', () => {
+    const from   = VatSides.of(new IotaFactory());
+    const to     = VatSides.of(new IotaFactory());
+    const iotaOf = () => from.iotaFactory.makeIota();
+    const tag    = new FabricSymbol('my.Oops@1');
+
+    /** @type {(payload: *, cause: *, stack: Array<*>) => FabricError} */
+    const errorAround = (payload, cause, stack) =>
+      new FabricError(iotaOf(), new FabricPickle(tag, payload), cause,
+        new FabricArray(stack));
+
+    const [inProblem, inCause, inStack] = [iotaOf(), iotaOf(), iotaOf()];
+
+    const shared = errorAround(new FabricInt(1n), null, []);
+    const cause  = errorAround(new FabricArray([inCause, shared]), null, []);
+    const error  = errorAround(
+      new FabricArray([inProblem, shared]), cause, [inStack]);
+
+    VatSides.cross(error, from, to);
+
+    const sequences = [error, inProblem, shared, cause, inCause, inStack]
+      .map((v) => {
+        const crossed = /** @type {*} */ (VatSides.cross(v, from, to));
+
+        return Number((crossed.iota ?? crossed).sequence);
+      });
+
+    expect(sequences.map((n) => n - sequences[0]))
+      .toStrictEqual([0, 1, 2, 3, 4, 5]);
+  });
+
   test('closes a stream made again with its original, either way', () => {
     const from    = VatSides.of(new IotaFactory());
     const to      = VatSides.of(new IotaFactory());
@@ -1265,6 +1344,99 @@ describe('ending a vat', () => {
     made._model_end();
     expect(handles.map((h) => h.ended)).toStrictEqual([true, true, true]);
     expect(handles[2].endReasonElseNull().tag.string)
+      .toBe('core.problem.EndedByController@1');
+  });
+
+  test('ending a vat closes its files and ends its children in order, each child entirely before the next', () => {
+    /** @type {Array<string>} */
+    const events = [];
+    const opener = {
+      openSource:   () => { throw new Error('unused'); },
+      openOutput:   (/** @type {string} */ path) => ({
+        write: () => null,
+        close: () => { events.push(`close ${path}`); }
+      }),
+      kindOf:       () => null,
+      subDirectory: () => { throw new Error('unused'); }
+    };
+    const maker  = {
+      make: (program, iotas, forHost, grant) => {
+        const handle = VatMaker.STANDARD.make(program, iotas, forHost, grant);
+        const name   = grant.getElseNull('name').value;
+
+        handle.whenEnded(() => events.push(`end ${name}`));
+        return handle;
+      }
+    };
+    const host   = new Vat(StandardImports.of({
+      fileSystem: opener, vats: maker
+    }));
+    const vats   = /** @type {FabricVats} */ (host.capabilityElseNull('vats'));
+
+    // Each vat opens a file by its own `fileSystem`. It has one child which its
+    // own `vats` makes for each level beneath it, and then another which it
+    // makes with the `vats` which its caller passes it.
+    const code = FlanParser.parseProgram(
+      `unused const out = fileSystem.openWrite(name)
+      fn child(maker, which, depth) {
+        const made = maker.make(code,
+          grant: { :code, :fileSystem, name: \`\${name}\${which}\`, :vats })
+        made.init()(vats, depth)
+      }
+      => fn (given, depth) {
+        let i = 0
+        while (i < depth) {
+          child(vats, i, i)
+          i += 1
+        }
+        if (depth > 0) { child(given, "x", 0) }
+      }`);
+    const made = vats._model_make(code, granting([
+      ['code', code],
+      ['fileSystem', host.capabilityElseNull('fileSystem')],
+      ['name', new FabricString('t')],
+      ['vats', vats]
+    ]));
+
+    /** @type {*} */ (made._model_init([]))
+      .forward('op ()', [vats, new FabricInt(2n)], new Map());
+    expect(events).toStrictEqual([]);
+    made._model_end();
+    expect(events).toStrictEqual([
+      'close t',
+      'close t0', 'end t0',
+      'close t1', 'close t10', 'end t10', 'close t1x', 'end t1x', 'end t1',
+      'close tx', 'end tx',
+      'end t'
+    ]);
+  });
+
+  test('ending a vat ends a chain of vats beneath it of any length', () => {
+    const vat   = new Vat(StandardImports.of({ vats: VatMaker.STANDARD }));
+    const vats  = /** @type {FabricVats} */ (vat.capabilityElseNull('vats'));
+    const code  = FlanParser.parseProgram(
+      '=> fn () => vats.make(code, grant: { :code, :vats }).init()');
+    const made  = vats._model_make(
+      code, granting([['code', code], ['vats', vats]]));
+    const depth = 5000;
+    let   next  = made._model_init([]);
+
+    for (let i = 0; i < depth; i++) {
+      next = call(next);
+    }
+
+    made._model_end();
+
+    let handle = vats.madeHandles[0];
+    let count  = 0;
+
+    while (handle.children().length === 1) {
+      handle = handle.children()[0];
+      count += handle.ended ? 1 : 0;
+    }
+
+    expect(count).toBe(depth);
+    expect(handle.endReasonElseNull()?.tag.string)
       .toBe('core.problem.EndedByController@1');
   });
 

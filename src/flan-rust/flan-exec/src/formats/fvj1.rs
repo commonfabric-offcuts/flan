@@ -215,12 +215,12 @@ fn a_class(class_name: &str) -> String {
     format!("{article} `{}`", content_of(class_name))
 }
 
-fn val_class_name(val: ValRef<'_>) -> String {
+fn val_class_name(val: ValRef<'_>) -> FlanStringAtom {
     match val {
-        ValRef::Data(v) => v.class_name().to_string(),
-        ValRef::DataArray(_) => "Array".to_string(),
-        ValRef::DataRecord(_) => "Record".to_string(),
-        ValRef::Runtime(rv) => rv.class_name().into_owned(),
+        ValRef::Data(v) => FlanStringAtom::from(v.class_name()),
+        ValRef::DataArray(_) => FlanStringAtom::from("Array"),
+        ValRef::DataRecord(_) => FlanStringAtom::from("Record"),
+        ValRef::Runtime(rv) => rv.class_name(),
     }
 }
 
@@ -257,7 +257,7 @@ fn check_standard_pickle_payload(
                 detail: format!(
                     "expected {}; got a value of class `{}`.",
                     a_class("Record"),
-                    content_of(&actual)
+                    content_of_string(&actual)
                 ),
                 wrong_field_type: None,
                 not_record: true,
@@ -287,7 +287,7 @@ fn check_standard_pickle_payload(
                     "`{}` must be {}; got a value of class `{}`.",
                     content_of_string(key),
                     a_class(field.ty.class_name()),
-                    content_of(&actual)
+                    content_of_string(&actual)
                 ),
                 wrong_field_type: Some(field.ty),
                 not_record: false,
@@ -421,7 +421,11 @@ fn decode_twos_complement(bytes: &[u8]) -> Result<BigInt, &'static str> {
     Ok(BigInt::from_signed_bytes_be(bytes))
 }
 
-fn is_fvj1_literal(val: ValRef<'_>, max_levels: usize) -> Result<bool, RuntimeError> {
+/// Returns whether a value is plain JSON, with nothing which needs a tagged form, so that
+/// it can be written under `/quote` (`Fvj1Writer.#isLiteral`). This looks no deeper than
+/// the levels which may open. If there are more, writing the value is an error, by then or
+/// before.
+fn is_fvj1_literal(val: ValRef<'_>, max_levels: usize) -> bool {
     let mut stack: Vec<(ValRef<'_>, usize)> = vec![(val, max_levels)];
     while let Some((cur, levels)) = stack.pop() {
         let norm = match cur {
@@ -432,17 +436,15 @@ fn is_fvj1_literal(val: ValRef<'_>, max_levels: usize) -> Result<bool, RuntimeEr
             ValRef::Data(Value::Null | Value::Boolean(_) | Value::String(_)) => {}
             ValRef::Data(Value::Float(f)) => {
                 if !f.is_finite() || (*f == 0.0 && f.is_sign_negative()) {
-                    return Ok(false);
+                    return false;
                 }
             }
             ValRef::Data(Value::Array(arr)) | ValRef::DataArray(arr) => {
                 if arr.size() != arr.len() {
-                    return Ok(false);
+                    return false;
                 }
                 if levels == 0 {
-                    return Err(problem_err(Problem::WrittenTooDeep {
-                        max: BigInt::from(MAX_DEPTH),
-                    }));
+                    continue;
                 }
                 for item in arr.items() {
                     if let ArrayItem::Value { value, .. } = item {
@@ -452,18 +454,16 @@ fn is_fvj1_literal(val: ValRef<'_>, max_levels: usize) -> Result<bool, RuntimeEr
             }
             ValRef::Data(Value::Record(rec)) | ValRef::DataRecord(rec) => {
                 if levels == 0 {
-                    return Err(problem_err(Problem::WrittenTooDeep {
-                        max: BigInt::from(MAX_DEPTH),
-                    }));
+                    continue;
                 }
                 for v in rec.values() {
                     stack.push((ValRef::Data(v), levels - 1));
                 }
             }
-            _ => return Ok(false),
+            _ => return false,
         }
     }
-    Ok(true)
+    true
 }
 
 enum Fvj1WriteTask<'a> {
@@ -675,7 +675,7 @@ pub(super) fn write_fvj1_value(
                         sink.emit(SpanKind::Delimiter, "}");
                     }
                     ValRef::Data(Value::Array(arr)) | ValRef::DataArray(arr) => {
-                        if !literal && levels == 0 {
+                        if levels == 0 {
                             return Err(problem_err(Problem::WrittenTooDeep {
                                 max: BigInt::from(MAX_DEPTH),
                             }));
@@ -714,7 +714,7 @@ pub(super) fn write_fvj1_value(
                         }
                     }
                     ValRef::Data(Value::Record(rec)) | ValRef::DataRecord(rec) => {
-                        if !literal && levels == 0 {
+                        if levels == 0 {
                             return Err(problem_err(Problem::WrittenTooDeep {
                                 max: BigInt::from(MAX_DEPTH),
                             }));
@@ -723,7 +723,7 @@ pub(super) fn write_fvj1_value(
                         if !literal {
                             let has_reserved = rec.keys().any(|k| k.starts_with("/"));
                             if has_reserved {
-                                if is_fvj1_literal(ValRef::DataRecord(rec), levels)? {
+                                if is_fvj1_literal(ValRef::DataRecord(rec), levels) {
                                     emit_open_tagged(sink, "/quote");
                                     child_literal = true;
                                 } else {
@@ -792,12 +792,12 @@ pub(super) fn write_fvj1_value(
                         );
                     }
                     ValRef::Data(Value::Pickle(p)) => {
-                        let tag_s = check_fvj1_pickle_writable(p.tag(), ValRef::Data(p.payload()))?;
                         if levels == 0 {
                             return Err(problem_err(Problem::WrittenTooDeep {
                                 max: BigInt::from(MAX_DEPTH),
                             }));
                         }
+                        let tag_s = check_fvj1_pickle_writable(p.tag(), ValRef::Data(p.payload()))?;
                         emit_open_tagged(sink, tag_s);
                         stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         stack.push(Fvj1WriteTask::Encode {
@@ -889,13 +889,13 @@ pub(super) fn write_fvj1_value(
                         }
                     }
                     ValRef::Runtime(RuntimeValue::RuntimePickle(p)) => {
-                        let tag_s =
-                            check_fvj1_pickle_writable(&p.tag, ValRef::Runtime(&p.payload))?;
                         if levels == 0 {
                             return Err(problem_err(Problem::WrittenTooDeep {
                                 max: BigInt::from(MAX_DEPTH),
                             }));
                         }
+                        let tag_s =
+                            check_fvj1_pickle_writable(&p.tag, ValRef::Runtime(&p.payload))?;
                         emit_open_tagged(sink, tag_s);
                         stack.push(Fvj1WriteTask::Emit(SpanKind::Delimiter, Cow::Borrowed("}")));
                         stack.push(Fvj1WriteTask::Encode {
@@ -907,7 +907,7 @@ pub(super) fn write_fvj1_value(
                     ValRef::Runtime(other) => {
                         return Err(problem_err(Problem::ClassNotWritable {
                             format_name: FlanStringAtom::from("fvj1"),
-                            class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                            class_name: other.class_name(),
                         }));
                     }
                 }

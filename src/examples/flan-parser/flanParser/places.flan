@@ -111,10 +111,3 @@ export const IN_RECORD = IN_HOLE
 Where the key of a bracket form stands, or the start or end of a slice.
 ---
 export const IN_BRACKETS = placeOf(closer: "]")
-
----
-Where a class's superclass stands: that of one which a line break ends, and that
-of one in a delimiter.
----
-export const IN_SUPERCLASS = { ...IN_BLOCK, ends: "`{`", stops: { "{": true } }
-export const IN_ENCLOSED_SUPERCLASS = { ...IN_SUPERCLASS, isLine: false }

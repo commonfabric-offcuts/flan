@@ -2756,8 +2756,7 @@ export class LanguageParser extends LanguageValueParser {
         // `parseExpression()` reads.
         return { node, bare, operator: null, start, end };
       } else if (this.#bareForms.has(node) && (next.kind !== 'malformed')) {
-        throw FlanSyntaxError.formNotOperand(
-          this.#bareWordOf(node), next.location);
+        throw this.#errorAfterBareForm(node, next);
       } else if (LanguageParser.#isBinaryOperator(next)) {
         return { node, bare, operator: next.text, start, end };
       }
@@ -3525,6 +3524,37 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.formNotOperand(
         this.#bareWordOf(node), keyword.location);
     }
+  }
+
+  /**
+   * Makes the error for a form which stands bare (see {@link #bareForms}), not
+   * in parentheses, with a token after it which does not end the expression.
+   * After an `if`, a `while`, or a `try`, a word which goes on with an `if` or
+   * a `try` is meant to do so, where this one can't be gone on with. Anything
+   * else would make the form an operand.
+   *
+   * @param {FlanExpression} node The form's node.
+   * @param {Token} next The token after it.
+   * @returns {FlanSyntaxError} The error.
+   */
+  #errorAfterBareForm(node, next) {
+    const word = this.#bareWordOf(node);
+
+    if ((next.kind === 'word')
+        && LanguageParser.#CONTINUABLE_WORDS.has(word)) {
+      switch (next.text) {
+        case If.ELSE_KEYWORD: {
+          return FlanSyntaxError.elseWithoutIf(next.location);
+        }
+
+        case Try.CATCH_KEYWORD:
+        case Try.FINALLY_KEYWORD: {
+          return FlanSyntaxError.catchWithoutTry(next.text, next.location);
+        }
+      }
+    }
+
+    return FlanSyntaxError.formNotOperand(word, next.location);
   }
 
   /**
@@ -4487,8 +4517,7 @@ export class LanguageParser extends LanguageValueParser {
             addStaticMemberClass(this.#parseMemberClassRest(next, memberDoc),
               token.position);
           } else if (nextWord === Class.FINAL_KEYWORD) {
-            unmarked();
-            this.#parseFinalMemberRest(next, docToken, staticMeth,
+            this.#parseFinalMemberRest(next, docToken, unmarked, staticMeth,
               (cls) => addStaticMemberClass(cls, token.position), staticFin);
           } else {
             throw this._prot_mismatch(next,
@@ -4513,8 +4542,7 @@ export class LanguageParser extends LanguageValueParser {
           addMemberClass(this.#parseMemberClassRest(token, memberDoc),
             token.position);
         } else if (word === Class.FINAL_KEYWORD) {
-          unmarked();
-          this.#parseFinalMemberRest(token, docToken, methods,
+          this.#parseFinalMemberRest(token, docToken, unmarked, methods,
             (cls) => addMemberClass(cls, token.position), finals);
         } else {
           throw this._prot_mismatch(token,
@@ -4744,10 +4772,39 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses a class statement's superclass, if it has one: `extends` and an
-   * operand (a name, a getter or method call, a call, or an expression in
-   * parentheses, as a binary operator's operand is), which the class's
-   * `{` follows. Evaluating it is part of evaluating the class statement.
+   * Parses the class which a `new` or an `extends` is of: a name (a variable's,
+   * or a namespace's binding, `ns.name`) or an expression in parentheses.
+   * Anything else, such as a member chain, is written in parentheses.
+   *
+   * @returns {?FlanExpression} The expression whose value is the class, or
+   *   `null` if what is next, which has then been read, begins neither.
+   */
+  #parseClassOperandElseNull() {
+    const token = this._prot_next();
+
+    if (((token.kind === 'word') && LanguageParser.#isIdentifier(token)
+          && !LanguageParser.#isReservedWord(token.text)
+          && (this._prot_consumeFormatPrefix(token) === null))
+        || (token.isPunctuation('#')
+          && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
+      return this.#referenceOf(
+        this.#nameFrom(token, false), token.position, token);
+    } else if (token.isPunctuation('(')) {
+      const result = this._impl_parseExpression();
+
+      this._prot_expectPunctuation(')');
+      this._prot_resumeAtLineBreaks(token.position);
+
+      return result;
+    }
+
+    return null;
+  }
+
+  /**
+   * Parses a class statement's superclass, if it has one: `extends` and a class
+   * (see {@link #parseClassOperandElseNull}), which the class's `{` follows.
+   * Evaluating it is part of evaluating the class statement.
    *
    * @param {boolean} inList Whether the class is in a list, where a line break
    *   ends it before its `{`.
@@ -4763,13 +4820,25 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_next();
 
-    const operand = this.#parseOperand(inList, '{', false);
+    const superclass = this.#parseClassOperandElseNull();
 
-    if (operand.operator !== null) {
-      throw this._prot_mismatch(this._prot_next(), '`{`');
+    if (superclass === null) {
+      throw FlanSyntaxError.extendsNoClass(next.location);
     }
 
-    return this.expressionOf(operand);
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const after = this._prot_peek();
+
+    if (after.isPunctuation('.') || after.isPunctuation('[')
+        || after.isPunctuation('(') || after.isPunctuation('?')
+        || LanguageParser.#isBinaryOperator(after)) {
+      throw FlanSyntaxError.extendsClassForm(next.location);
+    }
+
+    return superclass;
   }
 
   /**
@@ -5254,13 +5323,16 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Token} keyword The word `final`, just read.
    * @param {?Token} docToken The doc comment before the member, or `null`
    *   for none.
+   * @param {() => void} checkUnmarked What checks that the member is not marked
+   *   `unused`, as a method may not be.
    * @param {Array<FlanFunction>} methods The side's methods, to add to.
    * @param {(cls: Class) => void} addClass What adds a member class to the
    *   side's members.
    * @param {Array<string>} finals The names of the side's `final` methods,
    *   to add to.
    */
-  #parseFinalMemberRest(keyword, docToken, methods, addClass, finals) {
+  #parseFinalMemberRest(keyword, docToken, checkUnmarked, methods, addClass,
+      finals) {
     this._prot_endAtLineBreaks();
 
     const next     = this._prot_peek();
@@ -5272,6 +5344,8 @@ export class LanguageParser extends LanguageValueParser {
       addClass(this.#parseMemberClassRest(keyword,
         this.#docTextOf(docToken)));
     } else if (nextWord === Class.PUBLIC_KEYWORD) {
+      checkUnmarked();
+
       const method =
         this.#parseMemberRest(this._prot_next(), docToken, false);
 
@@ -5880,21 +5954,9 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {Call} The call of `op new`.
    */
   #parseNewRest(keyword) {
-    const token = this._prot_next();
-    let   target;
+    const target = this.#parseClassOperandElseNull();
 
-    if (((token.kind === 'word') && LanguageParser.#isIdentifier(token)
-          && !LanguageParser.#isReservedWord(token.text)
-          && (this._prot_consumeFormatPrefix(token) === null))
-        || (token.isPunctuation('#')
-          && this._prot_wordFormAhead(VarRef.FORM_WORD))) {
-      target = this.#referenceOf(
-        this.#nameFrom(token, false), token.position, token);
-    } else if (token.isPunctuation('(')) {
-      target = this._impl_parseExpression();
-      this._prot_expectPunctuation(')');
-      this._prot_resumeAtLineBreaks(token.position);
-    } else {
+    if (target === null) {
       throw FlanSyntaxError.newNoClass(keyword.location);
     }
 
@@ -7491,6 +7553,14 @@ export class LanguageParser extends LanguageValueParser {
   ]));
 
   /**
+   * @type {Set<string>} The first words of the forms which an `else`, a
+   * `catch`, or a `finally` directly after is taken as meant to go on with.
+   */
+  static #CONTINUABLE_WORDS = Object.freeze(new Set([
+    If.KEYWORD, Loop.WHILE_KEYWORD, Try.KEYWORD
+  ]));
+
+  /**
    * @type {ReadonlyMap<string, string>} The prefix operators: for each, the
    * name of the method it calls on its operand, which is `op ` and then the
    * operator (see {@link #parsePrefixRest}).
@@ -8070,10 +8140,6 @@ export class LanguageParser extends LanguageValueParser {
       return statementTop
         ? FlanSyntaxError.assignmentToExpression(location)
         : FlanSyntaxError.assignmentInExpression(text, location);
-    } else if (closer === '{') {
-      // A class's superclass, which a line break ends, but no `;` does.
-      return FlanSyntaxError.unexpectedToken(
-        text, LanguageParser.#expressionEnds(closer, commaEnds), location);
     } else if (token.isPunctuation(':') && (closer === ']') && commaEnds) {
       // An array literal's element followed by a `:`: an indexed entry whose
       // index is neither an `int` literal nor in parentheses.

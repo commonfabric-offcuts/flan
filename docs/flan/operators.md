@@ -834,9 +834,12 @@ parentheses. Within a cluster, from the tightest-binding:
 | `void` wrangler | `??` | a chain of any length |
 
 A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is not in any
-cluster: it binds tighter than every binary operator, and stands beside any of
-them but `??` (see [prefix operators](#prefix-operators) and [the `?`
-operator](#the--operator)).
+cluster: it binds tighter than every binary operator, and may be an operand of
+any of them, with these exceptions, which need parentheses. A prefix operator's
+form can't be the left operand of a comparison, `instanceof` among them, or of
+`as`, `**`, or `??` (see [prefix operators](#prefix-operators) and [arithmetic
+operators](#arithmetic-operators)). A presence test can't be the left operand of
+`??` (see [the `?` operator](#the--operator)).
 
 ### Guard checks and operators
 

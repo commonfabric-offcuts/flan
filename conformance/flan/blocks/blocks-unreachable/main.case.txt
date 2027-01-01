@@ -137,6 +137,20 @@ stoppedBreak.flan:12:3: Unreachable statement: the statement before it cannot co
 --
 exit 1
 
+$ flan stoppedInExtends.flan
+--
+stderr:
+stoppedInExtends.flan:15:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
+$ flan stoppedInStatic.flan
+--
+stderr:
+stoppedInStatic.flan:19:3: Unreachable statement: the statement before it cannot complete normally.
+--
+exit 1
+
 $ flan inClass.flan
 --
 stderr:
@@ -186,8 +200,8 @@ $ flan forms.flan
 #
 
 $ flan reachable.flan
-[true,true,1,6,7,9,[10],14,15]
-[false,false,3,5,7,9,11,13,16]
+[true,true,1,6,7,9,[10],14,15,19]
+[false,false,3,5,7,9,11,13,16,18]
 --
 
 #

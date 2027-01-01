@@ -15,8 +15,8 @@ use flan_data_model::{
     Problem, QuantNumber, RuntimeError, Value, format_float, render_problem_message,
 };
 use flan_util::{
-    FlanString, FlanStringAtom, encode_base64url, encode_hex, is_identifier, is_tag, is_type_tag,
-    is_unquoted_key, is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
+    FlanString, FlanStringAtom, LineLocator, encode_base64url, encode_hex, is_identifier, is_tag,
+    is_type_tag, is_unquoted_key, is_unquoted_pickle_tag, is_unquoted_tag, visible_of,
 };
 use num_bigint::BigInt;
 
@@ -249,18 +249,18 @@ pub fn message_of(problem: &FabricPickle) -> FlanStringAtom {
     FlanStringAtom::from(visible_of(&text))
 }
 
-/// Formats a [`RuntimeError`] with its span resolved against `text`, that of the
-/// source whose path is `source_path` (or `<path>@<start>+<length>` when `text` is
+/// Formats a [`RuntimeError`] with its span resolved by `locator`, that of the
+/// source whose path is `source_path` (or `<path>@<start>+<length>` when `locator` is
 /// `None` or the span isn't in it), using [`message_of`] so
 /// arbitrary problem pickles render in compact `debug` form and leaving out
 /// the outer span for self-located problems.
 pub fn format_runtime_error(
     err: &RuntimeError,
-    text: Option<&str>,
+    locator: Option<&LineLocator<'_>>,
     source_path: Option<&FlanStringAtom>,
 ) -> String {
     let msg = message_of(err.problem()).to_string_lossy().into_owned();
-    match err.format_location(text, source_path) {
+    match err.format_location(locator, source_path) {
         Some(loc) => format!("{loc}: {msg}"),
         None => msg,
     }
@@ -870,19 +870,14 @@ pub fn format_name(name: &FlanStringAtom, spaced: bool) -> String {
     format_quoted_string(name, spaced)
 }
 
-/// Formats a pickle or hash/quant tag in `debug` form (`DebugStringifier.#tagText`).
-pub fn format_debug_tag(tag: &FlanStringAtom, is_pickle: bool, spaced: bool) -> String {
-    if let Some(utf8) = tag.as_ascii() {
-        let unquoted = if is_pickle {
-            is_unquoted_pickle_tag(utf8)
-        } else {
-            is_unquoted_tag(utf8)
-        };
-        if unquoted {
-            return utf8.to_string();
-        }
-    }
-    format_quoted_string(tag, spaced)
+/// Formats the tag of a pickle, which is an error for one that FVAL1 cannot write
+/// (`Fval1Writer.#pickleTagText`).
+pub fn format_pickle_tag(
+    tag: &FlanStringAtom,
+    spaced: bool,
+    mode: FormatMode,
+) -> Result<String, RuntimeError> {
+    format_tag(tag, TagKind::Pickle, spaced, mode)
 }
 
 fn format_tag(

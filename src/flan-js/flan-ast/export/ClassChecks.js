@@ -93,10 +93,12 @@ import { VarRef } from '#x/VarRef';
  *   assignment which is a statement of its body, of a
  *   block there, or of a block of an `if` there (nowhere else: not in a
  *   loop, a `try`, or a function inside it). An instance variable is not
- *   read before it is assigned. The constructor (and so the initializers,
- *   and the functions inside it) uses no `this`, helper function, or
- *   `super.<name>`: no code reaches the object until `new` gives it, so no
- *   method of it runs before its construction is done.
+ *   read before it is assigned, and a helper function or a member class,
+ *   whose code may read any of them, is not used before every one is. The
+ *   constructor (and so the initializers, and the functions inside it) may use
+ *   `this` and `super.<name>` anywhere: a use of the object before it is ready
+ *   is an error at run time (see the manual's page on initialization,
+ *   "Readiness").
  * * The constructor, and likewise the static block, gives no value: it has no
  *   `=>`, and a `return` in it has nothing after it.
  * * Nothing outside the constructor assigns a `const` instance variable, the
@@ -126,8 +128,7 @@ import { VarRef } from '#x/VarRef';
  *   once on every path, as a statement where it may assign an instance
  *   variable (the parser writes it in where the text does not); or
  *   `super.<name>`, a call of the superclass's method, which uses the object
- *   (or, in static code, the class) as `this` does, and so is not in the
- *   constructor.
+ *   (or, in static code, the class) as `this` does.
  * * A reference of the class's code to the class itself (see `ClassRefs`),
  *   a getter or method call on `class` or on the class's name where that
  *   refers to the class, reaches a method of the class object, a static

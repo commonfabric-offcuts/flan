@@ -521,7 +521,7 @@ export module <i>name</i>
   loader](./vats.md#adding-code-to-a-running-vat) can also be [given as
   public](../../src/flan-system/skeletons/core/base/Loader.flan#public-modules), as
   if there were such a line for it.
-* A program other than a project file can't have one, just as it can't have the
+* A program which isn't a project's can't have one, just as it can't have the
   [declaration of a project](#declaring-a-project). Its text can be parsed
   anywhere, in the same way.
 
@@ -555,7 +555,11 @@ project { suffixes: <i>record</i> }
   from stdin; an entry of an [interactive
   session](../tools/flan.md#interactive-session); a [top-level
   program](./programs.md#top-level-programs), as `fvi` runs one, even from a
-  file; and one which a [vat](./vats.md) is made of.
+  file; and one which is given as an AST to
+  [`vats.make()`](../../src/flan-system/skeletons/core/base/Vats.flan#make). A
+  program which is given to a vat by [its
+  loader](../../src/flan-system/skeletons/core/base/Loader.flan#addprogram) is a
+  project's.
 * The text of a program with a declaration can be parsed anywhere, to its AST,
   as long as it is not run: by [`flanCode`'s
   `parse()`](../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan),

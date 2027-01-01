@@ -4,9 +4,3 @@
 # and fails on any other difference. An entry is for what neither is wrong
 # about, or for what is known and to be fixed, and states which. One which
 # explains nothing any more is reported as unused, and is then removed.
-
-# What the Rust does not support yet, which `conformance-xfail.txt` lists for the
-# conformance suite. As the Rust comes to support more, this explains less.
-expect not-supported-yet
-  status: any
-  tree stderr: / (is|are) not supported yet\b/

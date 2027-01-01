@@ -190,6 +190,7 @@ impl BuiltInFrame {
                 BuiltInName::Given(name) => name.clone(),
             }),
             built_in: true,
+            source: None,
         }
     }
 }
@@ -342,7 +343,7 @@ impl CoercionTarget {
 
     fn target_name(&self) -> FlanStringAtom {
         match self {
-            Self::Class(c) => c.name_atom(),
+            Self::Class(c) => c.name(),
             Self::Forwarder(f) => f
                 .iota_name()
                 .cloned()
@@ -478,8 +479,7 @@ impl RecordChainAcc {
                 for (idx, arg) in args.iter().enumerate() {
                     if !is_record(arg) {
                         let name = FlanStringAtom::from("overlay");
-                        let err =
-                            arg_wrong_class(&name, idx + 1, &["Record"], arg.class_name().as_ref());
+                        let err = arg_wrong_class(&name, idx + 1, &["Record"], arg.class_name());
                         return Err((err, "overlay"));
                     }
                     if record_len(arg) != 0 {
@@ -1094,6 +1094,7 @@ impl<'a> Vm<'a> {
                     span,
                     name: None,
                     built_in: false,
+                    source: None,
                 });
             }
             return frames;
@@ -1108,6 +1109,7 @@ impl<'a> Vm<'a> {
                     .and_then(|fid| self.heap.func(fid).name.clone())
                     .or_else(|| frame.method_name.clone()),
                 built_in: frame.code.is_internal,
+                source: Some(Arc::clone(&frame.code.source)),
             }
         };
         let mut frames: Vec<RawStackFrame> = built_ins.to_raw().collect();
@@ -1822,7 +1824,7 @@ impl<'a> Vm<'a> {
             return Ok(());
         }
         let err = problem_err(Problem::ThrowWrongValue {
-            class_name: FlanStringAtom::from(problem.class_name().as_ref()),
+            class_name: problem.class_name(),
             braced,
         });
         Err(EvalError::Runtime(err.with_span(self.stamp(span))).into())
@@ -1877,7 +1879,7 @@ impl<'a> Vm<'a> {
                     let RuntimeValue::Error(e) = kw_val else {
                         return Err(Stop::from(EvalError::Runtime(
                             problem_err(Problem::ThrowCauseNotError {
-                                class_name: FlanStringAtom::from(kw_val.class_name().as_ref()),
+                                class_name: kw_val.class_name(),
                             })
                             .with_span(self.stamp(span)),
                         )));
@@ -1891,7 +1893,7 @@ impl<'a> Vm<'a> {
                     ) {
                         return Err(Stop::from(EvalError::Runtime(
                             problem_err(Problem::ThrowStackNotArray {
-                                class_name: FlanStringAtom::from(kw_val.class_name().as_ref()),
+                                class_name: kw_val.class_name(),
                             })
                             .with_span(self.stamp(span)),
                         )));
@@ -2246,7 +2248,7 @@ impl<'a> Vm<'a> {
                 problem_err(Problem::PartWrongClass {
                     part: FlanStringAtom::from("a test"),
                     expected: vec![FlanStringAtom::from("Boolean")],
-                    class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                    class_name: other.class_name(),
                 })
                 .with_span(self.stamp(span)),
             )),
@@ -2292,7 +2294,7 @@ impl<'a> Vm<'a> {
         &self,
         slot: &Option<CaptureSlot>,
         g: &CompiledGuardRef,
-        src: &Rc<SourceEntry>,
+        src: &Arc<SourceEntry>,
     ) -> Result<RuntimeValue, EvalError> {
         let val = match slot {
             Some(CaptureSlot::Value(v)) => v.clone(),
@@ -2899,8 +2901,8 @@ impl<'a> Vm<'a> {
                     return Ok(());
                 }
                 let err = problem_err(Problem::NotAccepted {
-                    guard_name: Some(cls.name_atom()),
-                    class_name: val.class_name_atom(),
+                    guard_name: Some(cls.name()),
+                    class_name: val.class_name(),
                     span: None,
                 });
                 Err(Stop::raised(
@@ -2952,7 +2954,7 @@ impl<'a> Vm<'a> {
         if accepts {
             return Ok(());
         }
-        let class_name = item.class_name_atom();
+        let class_name = item.class_name();
         let err = problem_err(match &gh.span {
             Some(span) => Problem::NotAccepted {
                 guard_name: None,
@@ -3548,7 +3550,7 @@ impl<'a> Vm<'a> {
                     name: name.clone(),
                     index: BigInt::from(1),
                     expected: vec![FlanStringAtom::from("Int")],
-                    class_name: FlanStringAtom::from(other.class_name().as_ref()),
+                    class_name: other.class_name(),
                 });
             }
         };
@@ -3778,7 +3780,7 @@ impl<'a> Vm<'a> {
         let err = problem_err(Problem::PartWrongClass {
             part: FlanStringAtom::from(part),
             expected: vec![FlanStringAtom::from(expected)],
-            class_name: FlanStringAtom::from(val.class_name().as_ref()),
+            class_name: val.class_name(),
         });
         Err(EvalError::Runtime(err.with_span(self.stamp(span))).into())
     }
@@ -4750,12 +4752,12 @@ impl<'a> Vm<'a> {
             let err = problem_err(Problem::AsWrongResult {
                 method_name: FlanStringAtom::from(method),
                 to_class_name: target.target_name(),
-                class_name: result.class_name_atom(),
+                class_name: result.class_name(),
             });
             return Err(self.error_of_as(err, site));
         }
         let err = problem_err(Problem::NotConvertible {
-            class_name: val.class_name_atom(),
+            class_name: val.class_name(),
             to_class_name: target.target_name(),
         });
         Err(self.error_of_as(err, site))
@@ -5171,7 +5173,7 @@ impl<'a> Vm<'a> {
                 name: method,
                 index: BigInt::from(1),
                 expected: vec![FlanStringAtom::from("Pickle")],
-                class_name: FlanStringAtom::from(problem.class_name().as_ref()),
+                class_name: problem.class_name(),
             })));
         }
 
@@ -5190,9 +5192,7 @@ impl<'a> Vm<'a> {
                     other => {
                         let actual = format!(
                             "a value of class `{}`",
-                            flan_util::content_of_string(&FlanStringAtom::from(
-                                other.class_name().as_ref()
-                            ))
+                            flan_util::content_of_string(&other.class_name())
                         );
                         return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                             subject: FlanStringAtom::from("keyword"),
@@ -5211,7 +5211,7 @@ impl<'a> Vm<'a> {
                             subject: FlanStringAtom::from("keyword"),
                             key: key.clone(),
                             expected: vec![FlanStringAtom::from("Array")],
-                            class_name: FlanStringAtom::from(value.class_name().as_ref()),
+                            class_name: value.class_name(),
                         })));
                     }
                     match validate_stack_array(value) {
@@ -5293,7 +5293,7 @@ impl<'a> Vm<'a> {
                 &FlanStringAtom::from("reap"),
                 1,
                 &["Vat"],
-                child_arg.class_name().as_ref(),
+                child_arg.class_name(),
             )));
         };
         let parent_vat = parent_vh.target_vat();
@@ -5329,7 +5329,7 @@ impl<'a> Vm<'a> {
         let RuntimeValue::Class(ref super_cls) = sv else {
             return Err(EvalError::Runtime(
                 problem_err(Problem::NotAClass {
-                    class_name: sv.class_name_atom(),
+                    class_name: sv.class_name(),
                     operator: FlanStringAtom::from("extends"),
                 })
                 .with_span(self.stamp(super_span)),
@@ -5415,7 +5415,7 @@ impl<'a> Vm<'a> {
                 );
                 return Err(EvalError::Runtime(
                     problem_err(Problem::NotExtendable {
-                        class_name: super_cls.name_atom(),
+                        class_name: super_cls.name(),
                         sealed: is_sealed.then_some(true),
                     })
                     .with_span(self.stamp(super_span)),
@@ -5424,7 +5424,7 @@ impl<'a> Vm<'a> {
             ClassObject::Metaclass(_) | ClassObject::UserMetaclass(_) => {
                 return Err(EvalError::Runtime(
                     problem_err(Problem::NotExtendable {
-                        class_name: super_cls.name_atom(),
+                        class_name: super_cls.name(),
                         sealed: None,
                     })
                     .with_span(self.stamp(super_span)),
@@ -6191,7 +6191,7 @@ impl<'a> Vm<'a> {
             );
         }
         let err = problem_err(Problem::SuperLacksMethod {
-            class_name: definer_cls.superclass.name_atom(),
+            class_name: definer_cls.superclass.name(),
             name: method_name,
         });
         Err(self.error_at(err, call_site).into())
@@ -6317,7 +6317,7 @@ fn boolean_of(val: Option<RuntimeValue>) -> Result<bool, FlanStringAtom> {
         None => Err(FlanStringAtom::from("`void`")),
         Some(other) => Err(FlanStringAtom::from(format!(
             "a value of class `{}`",
-            flan_util::content_of_string(&other.class_name_atom())
+            flan_util::content_of_string(&other.class_name())
         ))),
     }
 }

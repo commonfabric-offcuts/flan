@@ -99,6 +99,45 @@ stderr:
 --
 
 #
+# Writing out held `stdout` fails before the message of the program's own error:
+# the failure is reported after that, with no location.
+#
+$ flan --eval 'stdout.printStr("a"); [1][@x]' 1< /dev/null
+--
+stderr:
+(program):1:23-29: Index must be an `Int`; got a value of class `Symbol`.
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("a"); throw #my.Oops@1 {}' 1< /dev/null
+--
+stderr:
+(program):1:23-41: #my.Oops@1{}
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+$ flan --eval 'stdout.printStr("a"); 2 ** 600000' 1< /dev/null
+--
+stderr:
+(program):1:23-33: `int` too large: more than 524288 bits.
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
+# Writing out held `stdout` fails at the end, when the program has exited with a
+# status of its own: that of the failure is the run's.
+#
+$ flan --eval 'stdout.printStr("a"); intrinsics.exit.break(3)' 1< /dev/null
+--
+stderr:
+Cannot write to `stdout`: EBADF.
+--
+exit 1
+
+#
 # Stderr opened only to read, after a print to stdout, which stays written;
 # the message of the failure cannot be written.
 #

@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use flan_data_model::Value;
 use flan_fval1::Layout;
 use flan_parse::ParseMode;
+use flan_util::LineLocator;
 
 use crate::runtime_value::stringify_runtime_debug;
 use crate::stack::{on_evaluator_stack, spawn_evaluator};
@@ -3505,6 +3506,18 @@ fn json_write_checks_array_elements_and_holes_in_index_order() {
         "[1.5,"
     );
 
+    // Indented, the break and the indentation before the hole are written too, whether the
+    // array is data or not.
+    for array in ["[1.5, hole]", "[1.5, hole, Int]"] {
+        out.0.lock().unwrap().clear();
+        let src = format!("dataFormats.json.write(stdout, {array}, incrementalWrites: true)");
+        s.eval(&src, Some("program"), ParseMode::Eval).unwrap_err();
+        assert_eq!(
+            String::from_utf8(out.0.lock().unwrap().clone()).unwrap(),
+            "[\n  1.5,\n  "
+        );
+    }
+
     // Runtime array `[Int, hole]` also checks index 0 before the hole.
     let src3 = "dataFormats.json.write(stdout, [Int, hole])";
     let err3 = s.eval(src3, Some("program"), ParseMode::Eval).unwrap_err();
@@ -4756,6 +4769,35 @@ fn spread_holes_message_identity_and_source_pruning() {
             s.source_map_len(),
             0,
             "source map must drop dead weak entries once error pin is cleared"
+        );
+
+        // An `Error` keeps the text of the entry which made it, which is dropped with the
+        // `Error`, though no garbage is collected.
+        s.eval(
+            "let e = new Error(#a@1 [0])",
+            Some("made0"),
+            ParseMode::Repl,
+        )
+        .unwrap();
+        for i in 1..=500 {
+            s.eval("1", Some(&format!("other{i}")), ParseMode::Repl)
+                .unwrap();
+        }
+        let err = s
+            .eval("throw e", Some("thrower"), ParseMode::Repl)
+            .unwrap_err();
+        assert_eq!(
+            s.format_error(&err, Some("throw e"), Some("thrower")),
+            "made0:1:9-27: #a@1[0]"
+        );
+        for i in 1..=500 {
+            let (path, text) = (format!("made{i}"), format!("e = new Error(#a@1 [{i}])"));
+            s.eval(&text, Some(&path), ParseMode::Repl).unwrap();
+        }
+        assert!(
+            s.source_map_len() <= 64,
+            "expected bounded source_map_len after 500 errors, got {}",
+            s.source_map_len()
         );
 
         // Reassigning/replacing functions across thousands of REPL entries keeps live heap counts
@@ -6259,7 +6301,7 @@ fn file_system_open_read_write_and_repl_ends_run_rollback() {
 }
 
 #[test]
-fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
+fn file_system_fails_for_a_path_no_file_can_have_without_asking_opener() {
     struct PanickingOpener;
 
     impl crate::FileOpener for PanickingOpener {
@@ -6332,6 +6374,31 @@ fn file_system_refuses_unpaired_surrogate_paths_without_asking_opener() {
         err.to_string(),
         format!("test@0+{}: Cannot get file status: EILSEQ.", prog.len())
     );
+
+    for (prog, message) in [
+        (r#"openRead("a\u{0}b")"#, "Cannot open file: EINVAL."),
+        (r#"openWrite("\u{0}")"#, "Cannot open file: EINVAL."),
+        (
+            r#"openWrite("x/\u{0}", append: true)"#,
+            "Cannot open file: EINVAL.",
+        ),
+        (r#"openWrite("\u{0}\u{d83d}")"#, "Cannot open file: EILSEQ."),
+        (r#"stat("a\u{0}b")"#, "Cannot get file status: EINVAL."),
+        (
+            r#"subDirectory("a\u{0}b")"#,
+            "Cannot get file status: EINVAL.",
+        ),
+    ] {
+        for files in ["fileSystem", "fileSystem.readOnly()"] {
+            let prog = format!("{files}.{prog}");
+            let err = sess.eval(&prog, Some("test"), ParseMode::Eval).unwrap_err();
+            assert_eq!(
+                err.to_string(),
+                format!("test@0+{}: {message}", prog.len()),
+                "program: {prog}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -6350,10 +6417,10 @@ fn deeply_nested_static_classes_fail_orderly_with_stack_overflow() {
         .eval(&src, Some("deep.flan"), ParseMode::Program)
         .expect_err("600 nested static classes overflow call stack cleanly");
     assert!(
-        err.format_with_source(Some(&src), Some(&"deep.flan".into()))
+        err.format_with_source(Some(&LineLocator::new(&src)), Some(&"deep.flan".into()))
             .contains("The engine failed: the stack overflowed."),
         "expected stack overflow failure, got: {}",
-        err.format_with_source(Some(&src), Some(&"deep.flan".into()))
+        err.format_with_source(Some(&LineLocator::new(&src)), Some(&"deep.flan".into()))
     );
 }
 
@@ -6515,14 +6582,20 @@ fn interrupted_stream_read_aborts_rewindable_and_reader_while_keeping_plain_stdi
         .eval("rIn.read()", Some("entry3"), ParseMode::Repl)
         .expect_err("aborted reader must fail");
     assert_eq!(
-        r_err.format_with_source(Some("rIn.read()"), Some(&"entry3".into())),
+        r_err.format_with_source(
+            Some(&LineLocator::new("rIn.read()")),
+            Some(&"entry3".into())
+        ),
         "entry3:1:1-10: Cannot read from this reader of `stdin`: a read of it was stopped. Make a new one."
     );
     let s_err = sess
         .eval("sIn.readByte()", Some("entry4"), ParseMode::Repl)
         .expect_err("aborted rewindable stream must fail");
     assert_eq!(
-        s_err.format_with_source(Some("sIn.readByte()"), Some(&"entry4".into())),
+        s_err.format_with_source(
+            Some(&LineLocator::new("sIn.readByte()")),
+            Some(&"entry4".into())
+        ),
         "entry4:1:1-14: Cannot read from this rewindable stream of `stdin`: a read of it was stopped. Make a new one."
     );
 
@@ -7633,9 +7706,11 @@ fn debug_labels_and_cuts_cover_cycles_dags_options_and_styling() {
             .eval(src, Some("bad.flan"), ParseMode::Program)
             .unwrap_err();
         let msg = match err {
-            EvalError::Runtime(r) => {
-                flan_fval1::format_runtime_error(&r, Some(src), Some(&"bad.flan".into()))
-            }
+            EvalError::Runtime(r) => flan_fval1::format_runtime_error(
+                &r,
+                Some(&LineLocator::new(src)),
+                Some(&"bad.flan".into()),
+            ),
             other => panic!("expected runtime error for {src}, got {other:?}"),
         };
         assert!(msg.contains(expected_sub), "{src}: got `{msg}`");

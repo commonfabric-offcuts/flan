@@ -187,6 +187,23 @@ describe('If', () => {
     });
 
     test.each`
+      text                                 | word
+      ${'if (a) {} else {} else {}'}       | ${'else'}
+      ${'(if (a) {} else {} else {})'}     | ${'else'}
+      ${'if (a) {} catch {}'}              | ${'catch'}
+      ${'while (a) {} else {}'}            | ${'else'}
+      ${'while (a) {} finally {}'}         | ${'finally'}
+      ${'try {} catch {} catch {}'}        | ${'catch'}
+      ${'try {} finally {} catch {}'}      | ${'catch'}
+      ${'try {} finally {} finally {}'}    | ${'finally'}
+      ${'try {} catch {} else {}'}         | ${'else'}
+    `('throws for a word which cannot go on with: $text', ({ text, word }) => {
+      expect(messageOf(() => FlanParser.parseExpression(text),
+        FlanSyntaxError))
+        .toContain(`Cannot use \`${word}\` except after the \`}\` of `);
+    });
+
+    test.each`
       text
       ${'if (a) {}.x'}
       ${'if (a) {} == 1'}

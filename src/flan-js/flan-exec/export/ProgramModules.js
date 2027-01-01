@@ -1,6 +1,6 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  FlanArgError, FlanAstError, FlanError, FlanSyntaxError
+  FlanArgError, FlanAstError, FlanError, FlanSyntaxError, LineLocator
 } from '@this/error';
 import { FlanAst, Program } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
@@ -80,11 +80,11 @@ export class ProgramModules {
   #paths = new Map();
 
   /**
-   * @type {Map<string, string>} The texts of the modules, by the path which
-   * their spans have: that of the file of each as they are loaded, and then the
-   * whole name.
+   * @type {Map<string, LineLocator>} The locators of the texts of the modules,
+   * by the path which their spans have: that of the file of each as they are
+   * loaded, and then the whole name.
    */
-  #texts;
+  #locators;
 
   /**
    * @type {?((problem: FlanError) => void)} Function which is called with each
@@ -107,9 +107,10 @@ export class ProgramModules {
    *   the vat's grant has.
    * @param {boolean} isProject Whether the program is a project file. If not,
    *   an import from a module is an error, and nothing is ever needed.
-   * @param {Map<string, string>} [texts] Where to put the text of each module,
-   *   for the host to locate an error in. For an error of the loading, that is
-   *   by the path of the module's file. Once all is loaded, it is by the whole
+   * @param {Map<string, LineLocator>} [locators] Where to put a locator of the
+   *   text of each module, for the host to locate errors with (see
+   *   `SpanText.locationOf()`). For an error of the loading, that is by the
+   *   path of the module's file. Once all is loaded, it is by the whole
    *   name of each module which is to run, with its scheme, and by no other
    *   path.
    * @param {?((problem: FlanError) => void)} [onProblem] Function to call with
@@ -121,7 +122,8 @@ export class ProgramModules {
    * @throws {import('@this/error').FlanSyntaxError} Thrown if the text of a
    *   module is not well-formed.
    */
-  constructor(vat, program, isProject, texts = new Map(), onProblem = null) {
+  constructor(
+      vat, program, isProject, locators = new Map(), onProblem = null) {
     if (!(vat instanceof Vat)) {
       throw FlanArgError.mustBe('vat', 'Vat');
     } else if (!(program instanceof Program)) {
@@ -132,7 +134,7 @@ export class ProgramModules {
 
     this.#vat       = vat;
     this.#program   = program;
-    this.#texts     = texts;
+    this.#locators  = locators;
     this.#onProblem = onProblem;
     this.#loader    = new ModuleLoader(vat, vat.grant,
       (onProblem === null) ? null : (problem) => this.#noteProblem(problem));
@@ -173,7 +175,7 @@ export class ProgramModules {
         // Its locations are by position, as there is no text for them.
         program = ProgramModules.#moduleOfAst(text, path);
       } else {
-        this.#texts.set(path, text);
+        this.#locators.set(path, new LineLocator(text));
         program = FlanParser.parseModule(text, path,
           { onProblem: this.#onProblem ?? ((e) => { throw e; }) });
       }
@@ -321,9 +323,9 @@ export class ProgramModules {
 
   /**
    * Once all is loaded, lets go of what only the loading needs. That puts the
-   * text of each module which is to run under its whole name, and leaves none
-   * under the path of a file. What runs may have a text of its own whose path
-   * is the same as that, and which is not to be taken for the file.
+   * locator of each module which is to run under its whole name, and leaves
+   * none under the path of a file. What runs may have a text of its own whose
+   * path is the same as that, and which is not to be taken for the file.
    */
   #finishIfDone() {
     if (!this.#loader.hasProgram) {
@@ -333,14 +335,14 @@ export class ProgramModules {
     this.#loader.finish();
 
     for (const [name, path] of this.#paths) {
-      const text = this.#texts.get(path);
+      const locator = this.#locators.get(path);
 
-      if (text !== undefined) {
-        this.#texts.delete(path);
+      if (locator !== undefined) {
+        this.#locators.delete(path);
 
         // One which was only on the way to another does not run.
         if (this.#loader.hasModule(name)) {
-          this.#texts.set(ProgramModules.pathOf(name), text);
+          this.#locators.set(ProgramModules.pathOf(name), locator);
         }
       }
     }

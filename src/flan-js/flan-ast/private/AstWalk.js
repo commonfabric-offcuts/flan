@@ -91,8 +91,9 @@ export class AstWalk {
       case 'block': {
         // A variable is in scope only after its own declaration, so what is in
         // one before it may refer to a binding outside of the same name.
-        const inner = plus(() =>
-          (node.breakerName === null) ? [] : [node.breakerName]);
+        const inner = (shadow === null)
+          ? null
+          : new NameScope(shadow, [], node.breakerName);
 
         for (let i = 0; i < node.vars.length; i++) {
           const v   = node.vars[i];
@@ -231,7 +232,9 @@ export class AstWalk {
         // and the function's own name (`(anonymous)` for an anonymous one),
         // are declared in its expression; a class's member, and a top-level
         // program's function, declare no name of their own there.
-        const inner = plus(() => {
+        let inner = null;
+
+        if (shadow !== null) {
           const names = node.args.flatMap((/** @type {*} */ a) =>
             (a.name === null) ? [] : [a.name]);
 
@@ -239,8 +242,8 @@ export class AstWalk {
             names.push(node.ownName);
           }
 
-          return names;
-        });
+          inner = new NameScope(shadow, names, null, true);
+        }
 
         return walk(node.expr, inner, 'expr');
       }

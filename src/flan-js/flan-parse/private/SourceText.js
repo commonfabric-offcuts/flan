@@ -82,15 +82,24 @@ export class SourceText {
   positionOf(index) {
     this.#scanTo(this.#text.length);
 
-    // Each extra unit before the position is one beyond the count.
+    // Each extra unit before the position is one beyond the count. By binary
+    // search, we find the first which is not before it: the first with an index
+    // greater than the code point's by more than the number of those before it.
     const ends = this.#extraUnits;
-    let   k    = 0;
+    let   lo   = 0;
+    let   hi   = ends.length;
 
-    while ((k < ends.length) && (ends[k] <= index + k)) {
-      k++;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+
+      if (ends[mid] <= (index + mid)) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
     }
 
-    return index + k;
+    return index + lo;
   }
 
   /**

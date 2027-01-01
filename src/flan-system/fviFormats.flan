@@ -145,6 +145,7 @@ each of them, and that no variant is empty or repeated.
 fn partsOf(text :: String, spec :: Record) :: Record {
   const parts    = splitValue(text, spec)
   const option   = `$`--${spec[@kind]}-format$``
+  const isList   = text.locate(#char(":"))? || text.locate(#char(","))?
   const ?written = parts[@variants]
   let   variants = {}
 
@@ -163,9 +164,10 @@ fn partsOf(text :: String, spec :: Record) :: Record {
         if (!hasValue) {
           bad(`${option} variant $`${name}$` takes a value: write $`${name}=<value>$`.`)
         }
-      } else if (text.locate(#char(":"))?) {
+      } else if (isList) {
         bad(`Unknown ${spec[@kind]}-format variant: ${code(name)}.`)
       } else {
+        // A word by itself, which could have been meant as either.
         bad(`Unknown ${spec[@kind]} format: ${code(variant)}.`)
       }
 
@@ -259,7 +261,8 @@ export fn readFormatOf(text :: String) :: Record {
 }
 
 ---
-Reads the number which the variant `indent` gives: one to three decimal digits.
+Reads the number which the variant `indent` gives: one to three decimal digits,
+with no leading zero.
 
 * args:
   * text: Its value, as written.
@@ -269,6 +272,10 @@ fn indentOf(text :: String) :: Int {
   const digits = (text as Array).map(fn (-, char) => (
     "0123456789".locate(char) ?? -1))
   let   number = ((digits.length == 0) || (digits.length > 3)) ? -1 : 0
+
+  if ((digits.length > 1) && (digits[0] == 0) && !digits.locate(-1)?) {
+    bad(`$`--write-format$` variant $`indent$` must not have a leading zero; got ${code(text)}.`)
+  }
 
   digits.forEach(fn (-, digit) {
     number = (((number < 0) || (digit < 0)) ? -1 : ((number * 10) + digit))

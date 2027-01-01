@@ -165,6 +165,14 @@ Try `fvi --help`.
 --
 exit 2
 
+$ fvi --write-format=compact,bogus < value.fval
+--
+stderr:
+fvi: Unknown write-format variant: `bogus`.
+Try `fvi --help`.
+--
+exit 2
+
 $ fvi --write-format=fval1: < value.fval
 --
 stderr:
@@ -359,6 +367,14 @@ $ fvi --write-format=fval1:indent=+4 < value.fval
 --
 stderr:
 fvi: `--write-format` variant `indent` must be an integer from 1 through 16; got `+4`.
+Try `fvi --help`.
+--
+exit 2
+
+$ fvi --write-format=fval1:indent=02 < value.fval
+--
+stderr:
+fvi: `--write-format` variant `indent` must not have a leading zero; got `02`.
 Try `fvi --help`.
 --
 exit 2

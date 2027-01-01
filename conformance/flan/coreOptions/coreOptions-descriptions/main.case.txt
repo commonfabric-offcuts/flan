@@ -75,6 +75,14 @@ $ flan check.flan '{ options: { a: { long: "a=b" } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `long` is not a name."
 --
 
+$ flan longNames.flan
+[
+  "Argument 1 of `parse()` must be an options description: Option `a`'s `long` is too long: more than 1024 characters.",
+  "ok",
+  "ok"
+]
+--
+
 $ flan check.flan '{ options: { a: { short: "ab" } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `short` is not one character."
 --
@@ -85,6 +93,10 @@ $ flan check.flan '{ options: { a: { short: "-" } } }'
 
 $ flan check.flan '{ options: { a: { long: "a", takes: 1 } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `takes` must be a `String`."
+--
+
+$ flan check.flan '{ options: { a: { long: "a", takes: "" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `takes` is empty."
 --
 
 $ flan check.flan '{ options: { a: { long: "a", optional: true } } }'
@@ -108,6 +120,14 @@ $ flan check.flan '{ options: { a: { choices: [], long: "a", takes: "x" } } }'
 --
 
 $ flan check.flan '{ options: { a: { choices: [@x], long: "a", takes: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `choices` are not all strings."
+--
+
+$ flan check.flan '{ options: { a: { choices: [hole], long: "a", takes: "x" } } }'
+"Argument 1 of `parse()` must be an options description: Option `a`'s `choices` are not all strings."
+--
+
+$ flan check.flan '{ options: { a: { choices: ["x", hole], long: "a", takes: "x" } } }'
 "Argument 1 of `parse()` must be an options description: Option `a`'s `choices` are not all strings."
 --
 
@@ -139,6 +159,14 @@ $ flan check.flan '{ conflicts: @a, options: {} }'
 "Argument 1 of `parse()` must be an options description: The description's `conflicts` must be an `Array`."
 --
 
+$ flan check.flan '{ conflicts: [hole], options: {} }'
+"Argument 1 of `parse()` must be an options description: The description's `conflicts` has a hole."
+--
+
+$ flan check.flan '{ conflicts: [[@a, hole]], options: { a: { long: "a" } } }'
+"Argument 1 of `parse()` must be an options description: Not a pair of option keys: [@a,hole]."
+--
+
 #
 # The arguments, located at the call when uncaught.
 #
@@ -147,6 +175,13 @@ $ flan --eval 'import { parse } from core:options; parse({ options: {} }, ["a", 
 --
 stderr:
 (program):1:37-68: Argument 2 of `parse()` must be an array of strings: Not every element is a `string`.
+--
+exit 1
+
+$ flan --eval 'import { parse } from core:options; parse({ options: {} }, [hole, "--a"])'
+--
+stderr:
+(program):1:37-73: Argument 2 of `parse()` must be an array of strings: Not every element is a `string`.
 --
 exit 1
 

@@ -89,9 +89,9 @@ compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
 functionStmt   ::= "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
 result         ::= expression | "?" operand
-classStmt      ::= "final"? "class" name ("extends" postfixed)?
+classStmt      ::= "final"? "class" name ("extends" classOperand)?
                    "{" (member (";" member)* ";"?)? "}"
-classExpr      ::= "final"? "class" name? ("extends" postfixed)?
+classExpr      ::= "final"? "class" name? ("extends" classOperand)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= "const" boundName ("=" expression)?
                  | "let" boundName ("=" expression)?
@@ -99,7 +99,7 @@ member         ::= "const" boundName ("=" expression)?
                  | "final"? "public" memberName "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
-                 | "final"? "class" name ("extends" postfixed)?
+                 | "final"? "class" name ("extends" classOperand)?
                    "{" (member (";" member)* ";"?)? "}"
                  | "static" "const" boundName ("=" expression)?
                  | "static" "let" boundName ("=" expression)?
@@ -108,7 +108,7 @@ member         ::= "const" boundName ("=" expression)?
                  | "static" "fn" name "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "static" "final"? "class" name
-                   ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
+                   ("extends" classOperand)? "{" (member (";" member)* ";"?)? "}"
                  | "static" block
                  | "unused" member
 expression     ::= operatorExpr | operatorExpr "?" expression ":" expression
@@ -171,8 +171,8 @@ postfixed      ::= primary
                  | postfixed "[" key? (".." | "..!") key "]"
                  | postfixed "[" key (".." | "..!") "]"
                  | postfixed "(" args? ")"
-newExpr        ::= "new" (name | namespaceRef | "(" expression ")")
-                   "(" args? ")"
+newExpr        ::= "new" classOperand "(" args? ")"
+classOperand   ::= name | namespaceRef | "(" expression ")"
 primary        ::= name | namespaceRef | literal | template
                  | "(" expression ")" | block
                  | "breaker" name | "this" | sideRef | superRef
@@ -232,11 +232,16 @@ wrangler](./operators.md#the-void-wrangler), which is core syntax and has no
 other form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of `postfixed "?"`;
 `??` is one token, so a test of a test is written with a space or parentheses
-(`a? ?`, `(a?)?`). In each `"?" operand` (a `result`, an `assignment`'s value,
-an `arg`, a `keywordArg`'s value, an `element`, an `indexed` entry's value, a
-`property`'s value, or a `templateHole`'s), the `operand` stands alone, so that
-a binary operator or a conditional there needs parentheses; it is in a position
-which [accepts `void`](./evaluation.md#producing-void). In a slice form, each
+(`a? ?`, `(a?)?`). An `operand` which begins with a `prefixOp` can't be the one
+before a `comparisonOp`, an `as`, or a `??` without parentheses, and nor can a
+presence test before a `??` (see [prefix
+operators](./operators.md#prefix-operators) and [the `?`
+operator](./operators.md#the--operator)). In each `"?" operand` (a `result`, an
+`assignment`'s value, an `arg`, a `keywordArg`'s value, an `element`, an
+`indexed` entry's value, a `property`'s value, or a `templateHole`'s), the
+`operand` stands alone, so that a binary operator or a conditional there needs
+parentheses; it is in a position which [accepts
+`void`](./evaluation.md#producing-void). In a slice form, each
 `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are each one
 token, and a number takes a `.` only where a digit directly follows it (see [the
 slice
@@ -399,9 +404,8 @@ A `primary` which is `this` is in a `classStmt`'s
 `constructor`, `public`, or `fn` member, or in any `static` member (a
 `functionExpr` in between included), and nowhere else; so is a `superRef`,
 whose `classStmt` has an `extends` (which of its code may make which
-`superRef` is among the rules checked of the parsed `classStmt`). A
-`classStmt`'s `extends` is followed by a `postfixed`, which its `{` ends.
-The `block` of a `constructor` or of a `static block` member ends with no `=>`.
+`superRef` is among the rules checked of the parsed `classStmt`). The `block`
+of a `constructor` or of a `static block` member ends with no `=>`.
 A `sideRef` is in a `classStmt`'s body, and a statement which begins with one is
 an expression statement, not a `classStmt`; it is the getter call or, with arguments,
 the method call that `postfixed "." memberName` (`"(" args? ")"`)

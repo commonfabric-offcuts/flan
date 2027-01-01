@@ -12,6 +12,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::{CoreBlock, CoreCall, CoreExpr, CoreMessage, CoreProgram};
 use flan_data_model::{FabricRecord, FabricSymbol, Problem, Value};
@@ -19,7 +20,7 @@ use flan_parse::{
     BindingInfo, BindingKind, CoreCheckOptions, ParseMode, ScopeBindings, check_core_program,
     lower_repl_program, parse_program,
 };
-use flan_util::{FlanStringAtom, content_of_string, name_text_of_atom};
+use flan_util::{FlanStringAtom, LineLocator, content_of_string, name_text_of_atom};
 
 use crate::builtins::{builtin_core_record, lookup_source_binding};
 use crate::compile::{CodeUnit, CompileEnv, TopLevelEntry, compile_core_program};
@@ -57,7 +58,7 @@ struct ParsedSystemModule {
     program: CoreProgram,
     top_block_depth: usize,
     exports_set: HashSet<FlanStringAtom>,
-    source_entry: Rc<SourceEntry>,
+    source_entry: Arc<SourceEntry>,
 }
 
 /// Module text library (embedded system Flan modules plus optional test
@@ -156,7 +157,10 @@ impl ModuleLibrary {
             &empty_scope,
         )
         .map_err(|e| {
-            system_flan_error(source_path, e.format_with_source(Some(&text), Some(&path)))
+            system_flan_error(
+                source_path,
+                e.format_with_source(Some(&LineLocator::new(&text)), Some(&path)),
+            )
         })?;
 
         let mut lowered = lower_repl_program(&surface, &[]);
@@ -171,7 +175,10 @@ impl ModuleLibrary {
             &empty_scope,
         )
         .map_err(|e| {
-            system_flan_error(source_path, e.format_with_source(Some(&text), Some(&path)))
+            system_flan_error(
+                source_path,
+                e.format_with_source(Some(&LineLocator::new(&text)), Some(&path)),
+            )
         })?;
 
         // Synthesize the module's exports record once as its block result.
@@ -179,9 +186,9 @@ impl ModuleLibrary {
 
         let exports_set: HashSet<FlanStringAtom> =
             lowered.program.exports.iter().cloned().collect();
-        let source_entry = Rc::new(SourceEntry {
+        let source_entry = Arc::new(SourceEntry {
             path: Some(path),
-            text: Some(text.clone()),
+            text: Some(LineLocator::of_owned(text.clone())),
         });
         let parsed = Rc::new(ParsedSystemModule {
             text,
@@ -313,7 +320,7 @@ pub(crate) fn format_module_eval_error(pending: &PendingModuleEval, err: EvalErr
     system_flan_error(
         &pending.source_path,
         err.format_with_source(
-            Some(&pending.text),
+            Some(&LineLocator::new(&pending.text)),
             Some(&pending.source_path.as_str().into()),
         ),
     )
@@ -534,7 +541,7 @@ fn prepare_module_step(
     };
     let code = compile_core_program(
         &parsed.program,
-        Rc::clone(&parsed.source_entry),
+        Arc::clone(&parsed.source_entry),
         &compile_env,
     );
 

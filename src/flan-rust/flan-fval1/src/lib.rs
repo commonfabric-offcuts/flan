@@ -38,7 +38,7 @@ pub mod internal {
         value_from_number_token, word_form_ahead,
     };
     pub use crate::writer::{
-        format_debug_tag, format_key, format_name, with_debug_limit_sink, write_cut,
+        format_key, format_name, format_pickle_tag, with_debug_limit_sink, write_cut,
         write_cut_container, write_value_at_indent, write_value_at_indent_step,
         write_value_at_indent_step_and_depth, write_value_at_indent_step_and_depth_with_limits,
     };

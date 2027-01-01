@@ -4,6 +4,13 @@
  */
 
 /**
+ * @typedef {'declaration'|'breaker'|'outerBreaker'} NameBinding
+ * What binds a name which is in scope: a declaration, of whatever kind; the
+ * breaker of a block in the innermost function around; or that of a block
+ * outside of that function.
+ */
+
+/**
  * The names declared by one construct of a tree of AST nodes, and by what is
  * around it. It refers to the names around it, and does not copy them, so that
  * a scope in one with very many names costs no more than one in any other.
@@ -15,8 +22,11 @@ export class NameScope {
   /** @type {Set<string>} The names declared here. */
   #names;
 
-  /** @type {?ReadonlySet<string>} The names around it which it hides. */
-  #hidden;
+  /** @type {?string} The name of the block's breaker, if it is one with one. */
+  #breakerName;
+
+  /** @type {boolean} Whether it is the scope of a function's expression. */
+  #isOfFunction;
 
   /**
    * Constructs an instance.
@@ -24,14 +34,17 @@ export class NameScope {
    * @param {?NamesInScope} around The names declared around it, or `null` for
    *   none.
    * @param {Iterable<string>} [names] The names declared here; none by default.
-   * @param {?ReadonlySet<string>} [hidden] The names which are not in scope
-   *   here even if they are declared around it, or `null` (the default) for
-   *   none.
+   * @param {?string} [breakerName] The name of the breaker of the block which
+   *   this is the scope of, or `null` (the default) for none. A declaration of
+   *   the name here hides the breaker.
+   * @param {boolean} [isOfFunction] Whether this is the scope of a function's
+   *   expression. It is not by default.
    */
-  constructor(around, names = [], hidden = null) {
-    this.#around = around;
-    this.#names  = new Set(names);
-    this.#hidden = hidden;
+  constructor(around, names = [], breakerName = null, isOfFunction = false) {
+    this.#around       = around;
+    this.#names        = new Set(names);
+    this.#breakerName  = breakerName;
+    this.#isOfFunction = isOfFunction;
   }
 
   /**
@@ -44,26 +57,38 @@ export class NameScope {
   }
 
   /**
+   * Finds what binds a name here: that is, its nearest binding.
+   *
+   * @param {string} name The name.
+   * @returns {?NameBinding} What does, or `null` if it is not in scope.
+   */
+  bindingOf(name) {
+    let isOutside = false;
+    /** @type {?NamesInScope} */
+    let at        = this;
+
+    while (at instanceof NameScope) {
+      if (at.#names.has(name)) {
+        return 'declaration';
+      } else if (at.#breakerName === name) {
+        return isOutside ? 'outerBreaker' : 'breaker';
+      }
+
+      isOutside ||= at.#isOfFunction;
+      at          = at.#around;
+    }
+
+    return at?.has(name) ? 'declaration' : null;
+  }
+
+  /**
    * Indicates whether a name is in scope here.
    *
    * @param {string} name The name.
    * @returns {boolean} `true` if so.
    */
   has(name) {
-    /** @type {NamesInScope} */
-    let at = this;
-
-    while (at instanceof NameScope) {
-      if (at.#names.has(name)) {
-        return true;
-      } else if ((at.#around === null) || at.#hidden?.has(name)) {
-        return false;
-      }
-
-      at = at.#around;
-    }
-
-    return at.has(name);
+    return this.bindingOf(name) !== null;
   }
 
   static {

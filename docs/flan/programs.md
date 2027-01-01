@@ -31,13 +31,10 @@ A `topLevelProgram` is **statements**, each ended by a line break or by a
 `;`; it is what a context that runs a program against values (such as
 `fvi`'s command line) accepts, and its statements are evaluated in order.
 A statement is an expression, a [`const`
-declaration](./declarations.md#const-declarations),
-a [`let` declaration or an
-assignment](./declarations.md#let-declarations-and-assignments),
-or a [function statement](./functions.md#function-statements). An expression
-statement
-may be marked with a `?` before it, as <code>?<i>operand</i></code>, which puts
-the expression in a position that [accepts
+declaration](./declarations.md#const-declarations), a [`let` declaration or an
+assignment](./declarations.md#let-declarations-and-assignments), a [function
+statement](./functions.md#function-statements), or a [class
+statement](./classes.md). An expression statement is in a position that [accepts
 `void`](./evaluation.md#producing-void).
 
 Each expression statement's value is **emitted**, as the program's result for

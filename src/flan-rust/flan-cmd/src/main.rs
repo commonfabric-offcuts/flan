@@ -33,7 +33,9 @@ use flan::parse::{
     prelude_scope_bindings, program_from_value,
 };
 use flan::tty::{AnsiRenderer, Palette, RenderWidth, StreamFacts, TtyOptions};
-use flan::util::{FlanStringAtom, SOURCE_PROGRAM, SOURCE_STDIN, source_entry, visible_of};
+use flan::util::{
+    FlanStringAtom, LineLocator, SOURCE_PROGRAM, SOURCE_STDIN, source_entry, visible_of,
+};
 use flan::{
     EvalError, Layout, ParseMode, RuntimeError, RuntimeValue, Session, SyntaxLocation, parse_value,
 };
@@ -52,6 +54,9 @@ use crate::editor::{
 };
 use crate::project_files::{ProjectFiles, program_path_of};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
+
+/// The options which take no value.
+const FLAGS: [&str; 4] = ["--check", "--eval", "--help", "--version"];
 
 enum CliAction {
     Help,
@@ -143,19 +148,15 @@ fn parse_cli(raw_args: &[String], stdin_is_tty: bool) -> CliAction {
             None => (arg.as_str(), None),
         };
 
+        if value.is_some() && FLAGS.contains(&name) {
+            return CliAction::UsageError(format!("`{name}` takes no value."));
+        }
+
         match name {
             "--help" => return CliAction::Help,
             "--version" => return CliAction::Version,
-            "--check" | "--eval" => {
-                if value.is_some() {
-                    return CliAction::UsageError(format!("`{name}` takes no value."));
-                }
-                if name == "--check" {
-                    check = true;
-                } else {
-                    evaluate = true;
-                }
-            }
+            "--check" => check = true,
+            "--eval" => evaluate = true,
             "--debug-ast" => {
                 if let Some(v) = value
                     && v != "docs"
@@ -507,7 +508,8 @@ fn run_debug_ast(
         ) {
             Ok(p) => p,
             Err(e) => {
-                let msg = e.format_with_source(Some(&text), Some(&source_name));
+                let locator = LineLocator::new(&text);
+                let msg = e.format_with_source(Some(&locator), Some(&source_name));
                 return match streams.write_stderr_line(&msg) {
                     Ok(()) => 1,
                     Err(code) => code,
@@ -523,7 +525,8 @@ fn run_debug_ast(
             CoreCheckOptions::default(),
             &[],
         ) {
-            let msg = e.format_with_source(Some(&text), Some(&source_name));
+            let locator = LineLocator::new(&text);
+            let msg = e.format_with_source(Some(&locator), Some(&source_name));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -531,11 +534,11 @@ fn run_debug_ast(
         }
         core_prog
     };
-    let err_source_text = (!is_ast).then_some(text.as_str());
+    let err_locator = (!is_ast).then(|| LineLocator::new(&text));
     let ast_value = match core_program_to_value(&core_prog) {
         Ok(v) => v,
         Err(e) => {
-            let msg = format_runtime_error(&e, err_source_text, Some(&source_name));
+            let msg = format_runtime_error(&e, err_locator.as_ref(), Some(&source_name));
             return match streams.write_stderr_line(&msg) {
                 Ok(()) => 1,
                 Err(code) => code,
@@ -576,7 +579,7 @@ fn run_debug_ast(
             }
         }
         Err(e) => {
-            let msg = format_runtime_error(&e, err_source_text, Some(&source_name));
+            let msg = format_runtime_error(&e, err_locator.as_ref(), Some(&source_name));
             match streams.write_stderr_line(&msg) {
                 Ok(()) => RunStatus::Exit(1),
                 Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
@@ -635,7 +638,8 @@ fn run_batch(
         Err(EvalError::ReaderGone) => RunStatus::ReaderGone,
         Err(EvalError::Exit(code)) => RunStatus::Exit(code),
         Err(e) => {
-            let msg = message_of(session.texts(), &e, err_source, source_path);
+            let locator = err_source.map(LineLocator::new);
+            let msg = message_of(session.texts(), &e, locator.as_ref(), source_path);
             write_batch_error(streams, &msg)
         }
     };
@@ -653,14 +657,14 @@ fn error_source_of(text: &str, mode: ParseMode) -> Option<&str> {
     (!is_ast).then_some(text)
 }
 
-/// Gets the message line for an error of a program, whose text is `source`.
+/// Gets the message line for an error of a program, whose text `locator` is of.
 fn message_of(
     texts: &SourceTexts,
     error: &EvalError,
-    source: Option<&str>,
+    locator: Option<&LineLocator<'_>>,
     source_path: &str,
 ) -> String {
-    let formatted = texts.format_error(error, source, Some(source_path));
+    let formatted = texts.format_error(error, locator, Some(source_path));
     if matches!(
         error,
         EvalError::Parse(ParseError::Runtime(re))
@@ -684,7 +688,8 @@ fn run_check(
     // The same message twice is of the same thing.
     let reports: Rc<RefCell<Vec<String>>> = Rc::default();
     let noted = Rc::clone(&reports);
-    let source = error_source_of(text, mode).map(str::to_string);
+    // One locator is for every problem in the text.
+    let locator = error_source_of(text, mode).map(|text| LineLocator::of_owned(text.to_string()));
     let path = source_path.to_string();
     let mut seen = HashSet::new();
     let count = session.check(
@@ -692,7 +697,7 @@ fn run_check(
         Some(source_path),
         mode,
         Box::new(move |texts, error| {
-            let message = message_of(texts, error, source.as_deref(), &path);
+            let message = message_of(texts, error, locator.as_ref(), &path);
             if seen.insert(message.clone()) {
                 noted.borrow_mut().push(message);
             }
@@ -710,14 +715,7 @@ fn run_check(
 }
 
 fn write_batch_error(streams: &StandardStreams, msg: &str) -> RunStatus {
-    if let Err(code) = streams.end_partial_line() {
-        return if code == READER_GONE_STATUS {
-            RunStatus::ReaderGone
-        } else {
-            RunStatus::Exit(code)
-        };
-    }
-    match streams.write_stderr_line(msg) {
+    match streams.write_stderr_line_of_its_own(msg) {
         Ok(()) => RunStatus::Exit(1),
         Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
         Err(code) => RunStatus::Exit(code),
@@ -1892,6 +1890,9 @@ mod tests {
         for (args, message) in [
             (vec!["--check"], "`--check` needs a program."),
             (vec!["--check=1", "p"], "`--check` takes no value."),
+            (vec!["--help=foo"], "`--help` takes no value."),
+            (vec!["--help="], "`--help` takes no value."),
+            (vec!["--version=foo"], "`--version` takes no value."),
             (
                 vec!["--check", "-"],
                 "Cannot read a program from stdin with `--check`.",

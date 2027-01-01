@@ -1,0 +1,24 @@
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { parse } from core:options
+
+// A name of 1024 characters, the most which a `long` may have.
+let longest = "x"
+
+while (longest.length < 1024) {
+  longest = `${longest}${longest}`
+}
+
+fn resultFor(long) => try {
+  parse({ options: { a: { :long } } }, [`--${long}`])
+  => "ok"
+} catch (e) {
+  => messageOf(e)
+}
+
+fval1.write(stdout, [
+  resultFor(`${longest}x`),
+  resultFor(longest),
+  // The count is of characters, whatever their size.
+  resultFor(longest.map(fn (-, -) => #char("\u{1f600}")))
+])

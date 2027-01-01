@@ -1693,10 +1693,9 @@ export class AstReader {
       }
     }
 
-    const inner = new Set([
-      ...body.vars.map((v) => v.name),
-      ...body.funcs.map((f) => /** @type {string} */ (f.name))
-    ]);
+    // What the block declares so far. Each variable is in scope only after its
+    // own declaration.
+    const inner = new Set();
 
     /**
      * Checks one subtree inside the `break return` block for any unshadowed
@@ -1743,6 +1742,12 @@ export class AstReader {
           AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
             'expr'));
       }
+
+      inner.add(body.vars[i].name);
+    }
+
+    for (const f of body.funcs) {
+      inner.add(/** @type {string} */ (f.name));
     }
 
     for (let i = 0; (i < body.funcs.length) && (bad === null); i++) {

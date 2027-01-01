@@ -1,0 +1,18 @@
+// The `finally` stops a `break` in a class's superclass expression, which runs
+// only as the class is made.
+
+fn f(x) {
+  block k {
+    try {
+      class A extends (x ?? (break k)) {}
+
+      A.class
+    } finally {
+      return 1
+    }
+  }
+
+  return 3
+}
+
+=> f(Object)

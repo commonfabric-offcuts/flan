@@ -8,7 +8,7 @@ class One {
   public n() :: Int => 1
 }
 
-class Picked extends pick(1) {}
+class Picked extends (pick(1)) {}
 class Paren extends (true ? Zero : One) {}
 class Top extends Object {
   constructor() {

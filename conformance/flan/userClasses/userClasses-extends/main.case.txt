@@ -101,10 +101,10 @@ true
 # The superclass: a class, not `final`, of a class statement or `Object`.
 #
 
-$ flan --eval 'unused class B extends 5 {}'
+$ flan --eval 'unused class B extends (5) {}'
 --
 stderr:
-(program):1:24: Cannot use `extends` with a value of class `Int`: it is not a class.
+(program):1:25: Cannot use `extends` with a value of class `Int`: it is not a class.
 --
 exit 1
 
@@ -122,10 +122,10 @@ stderr:
 --
 exit 1
 
-$ flan --eval 'class A {}; unused class B extends A.class {}'
+$ flan --eval 'class A {}; unused class B extends (A.class) {}'
 --
 stderr:
-(program):1:36-42: Cannot extend class `metaclass A`: it is final.
+(program):1:37-43: Cannot extend class `metaclass A`: it is final.
 --
 exit 1
 
@@ -173,10 +173,10 @@ $ flan --eval 'class A { const x; constructor(x) { super() }; public m() => [sup
 ]
 --
 
-$ flan --eval 'fn f() => ?void; unused class B extends f() {}'
+$ flan --eval 'fn f() => ?void; unused class B extends (f()) {}'
 --
 stderr:
-(program):1:41-43: Cannot use an expression which produces `void` as a class's superclass.
+(program):1:42-44: Cannot use an expression which produces `void` as a class's superclass.
 --
 exit 1
 
@@ -438,6 +438,91 @@ $ flan --eval 'extends'
 --
 stderr:
 (program):1:1: Cannot use `extends` except after `class` or a class's name.
+--
+exit 1
+
+#
+# Syntax: the superclass is a name, a namespace's binding, or in parentheses.
+#
+
+$ flan --eval 'import b from core:base; class A extends b.Object {}; class B extends #ident("A") {}; => [A.superclass.name, B.superclass.name]'
+[
+  @Object,
+  @A
+]
+--
+
+$ flan --eval 'class Pick { public "op -"() => Object }; const p = new Pick(); class A extends (-p) {}; => A.superclass.name'
+@Object
+--
+
+$ flan --eval 'class A extends -Object {}'
+--
+stderr:
+(program):1:9: An `extends` must be followed by a class, as a name or in parentheses: `extends <class>`.
+--
+exit 1
+
+$ flan --eval 'class A extends 5 {}'
+--
+stderr:
+(program):1:9: An `extends` must be followed by a class, as a name or in parentheses: `extends <class>`.
+--
+exit 1
+
+$ flan --eval 'class A { class B extends this.m() {}; public m() => Object }'
+--
+stderr:
+(program):1:19: An `extends` must be followed by a class, as a name or in parentheses: `extends <class>`.
+--
+exit 1
+
+$ flan --eval 'class A extends {}'
+--
+stderr:
+(program):1:9: An `extends` must be followed by a class, as a name or in parentheses: `extends <class>`.
+--
+exit 1
+
+$ flan --eval 'fn f() => Object; class A extends f() {}'
+--
+stderr:
+(program):1:27: An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.
+--
+exit 1
+
+$ flan --eval 'class A {}; class B extends A.class {}'
+--
+stderr:
+(program):1:21: An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.
+--
+exit 1
+
+$ flan --eval 'import b from core:base; class A extends b.Object.class {}'
+--
+stderr:
+(program):1:34: An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.
+--
+exit 1
+
+$ flan --eval 'class A extends (Object)[1] {}'
+--
+stderr:
+(program):1:9: An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.
+--
+exit 1
+
+$ flan --eval 'class A extends Object + 1 {}'
+--
+stderr:
+(program):1:9: An `extends`'s class must be a name or be in parentheses: write `extends (<class>)`.
+--
+exit 1
+
+$ flan --eval 'class A extends Object Int {}'
+--
+stderr:
+(program):1:24: Unexpected token `Int`; expected `{`.
 --
 exit 1
 

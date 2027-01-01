@@ -5,7 +5,9 @@ that.
 
 import { isLiteral, madeName } from module:nodes
 import { stop } from module:problems
-import { partsOf, startOf, walk } from module:scopes
+import {
+  CHECK_ORDER, membersOf, partsOf, startOf, walk
+} from module:scopes
 import { EMIT_NAME, LOOP_CONTINUE } from module:specialNames
 import { Steps } from module:steps
 
@@ -221,8 +223,9 @@ export class Completion {
     } else if ((tag == @core.flan.ast.VarRef@1) && isBreaker(node)) {
       escapes = { ...escapes, (payload[@name]): true }
       held    = { ...held, (payload[@name]): true }
-    } else if ((tag == @core.flan.ast.Class@1)
-        || (tag == @core.flan.ast.Function@1)) {
+    } else if (tag == @core.flan.ast.Class@1) {
+      visitClass(payload)
+    } else if (tag == @core.flan.ast.Function@1) {
       // Its code runs later, if it does.
       visitApart(fn () { visitParts(true) }, fn () { held = escapes })
     } else {
@@ -313,6 +316,34 @@ export class Completion {
       escapes   = escapes.without(name)
       held      = held.without(name)
     })
+  }
+
+  ---
+  Begins the visit of a class. Its superclass expression runs only as the class
+  is made, and so does the static constructor of a `final` class. That of any
+  other runs again as each class under it is made. The rest runs later, if it
+  does.
+
+  * args:
+    * payload: Its node's payload.
+  ---
+  fn visitClass(payload :: Record) :: void {
+    const isFinal = payload[@final] ?? false
+    const atOnce  = [
+      payload[@superclass],
+      ?(isFinal ? payload[@staticConstructor].payload[@expr] : void)
+    ]
+    const fields  = CHECK_ORDER.filter(
+      fn (-, field) => !isFinal || (field != @staticConstructor))
+    const members = membersOf(payload, fields, {}, {})
+    const later   = members.map(fn (-, item) => item[@node])
+
+    steps.doNext([
+      fn () { visitAll(atOnce, true) },
+      fn () {
+        visitApart(fn () { visitAll(later, true) }, fn () { held = escapes })
+      }
+    ])
   }
 
   ---

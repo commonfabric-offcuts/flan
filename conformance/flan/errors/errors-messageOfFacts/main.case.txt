@@ -31,6 +31,16 @@ $ fvi --no-read --write-format=compact --load-from=kinds.flan
 "Cannot write a `quant` with the unit `x` as FVJ1: FVJ1 has a form only for `a` and `b`."
 --
 
+$ fvi --no-read --write-format=compact --load-from=empty.flan
+"#core.problem.ArgWrongValue@1{actual:\"x\",callee:@method,expected:\"\",index:1,name:@f}"
+"#core.problem.ArgWrongValue@1{actual:\"\",callee:@method,expected:\"x\",index:1,name:@f}"
+"#core.problem.MethodResult@1{actual:\"x\",expected:\"\",methodName:@f}"
+"#core.problem.MethodResult@1{actual:\"\",expected:\"x\",methodName:@f}"
+"#core.problem.NotConvertibleExactly@1{className:@A,toClassName:@B,why:\"\"}"
+"#core.problem.VatNotMade@1{path:\"p\",why:\"\"}"
+"Cannot make a vat of ``: x"
+--
+
 $ fvi --no-read --write-format=compact --load-from=spans.flan
 "The value must be accepted by the guard made at `p@3`; got a value of class `Int`."
 "The value must be accepted by the guard made at `p`; got a value of class `Int`."

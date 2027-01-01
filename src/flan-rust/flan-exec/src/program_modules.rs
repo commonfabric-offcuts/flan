@@ -19,6 +19,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use flan_ast::core_ast::{CoreImport, CoreProgram, is_import_source, is_module_scheme};
 use flan_ast::{ModuleForm, PROJECT_FILE_MODULE_NAME, Project, WHICH_PROGRAMS, reference_text_of};
@@ -189,7 +190,7 @@ pub(crate) struct LoadedModule {
     /// The module's program, with the record of its exports as its result.
     pub(crate) program: CoreProgram,
     pub(crate) top_block_depth: usize,
-    pub(crate) source_entry: Rc<SourceEntry>,
+    pub(crate) source_entry: Arc<SourceEntry>,
     pub(crate) imports: ModuleImports,
 }
 
@@ -250,6 +251,12 @@ pub(crate) struct ProgramModules {
     under_way: Vec<Loading>,
     /// Where each module is in `under_way`, by whole name.
     places: HashMap<String, usize>,
+    /// The searches for modules in the step under way. The step begins again each time that
+    /// it's given something which it needs, and each search then goes on from where it was.
+    searches: Vec<Search>,
+    /// How many of the modules which a module exports are checked, in the step under way,
+    /// with the whole name of that module (empty for the program).
+    checked_exports: Option<(String, usize)>,
     /// The names which each module read so far exports, by its whole name.
     exports: HashMap<String, HashSet<FlanStringAtom>>,
     /// What each name asked for so far is, if it can be used.
@@ -473,9 +480,16 @@ impl ProgramModules {
         self.fresh_read.clear();
         self.under_way.clear();
         self.places.clear();
+        self.end_step();
         self.unusable_names.clear();
         self.parsed.clear();
         self.unavailable.clear();
+    }
+
+    /// Ends the step under way, which is finished, so that the next begins from its start.
+    fn end_step(&mut self) {
+        self.searches.clear();
+        self.checked_exports = None;
     }
 
     /// Gets the path which the program's own spans have as it runs, if that
@@ -486,30 +500,25 @@ impl ProgramModules {
     }
 
     /// Gets the whole name of the module which a source names, imported by what is
-    /// in the directory of the given name (empty for the project's own). It is
-    /// `None` for a source which is not a module's.
-    pub(crate) fn module_of(&self, source: &str, directory: &str) -> Option<String> {
+    /// in the given directory. It is `None` for a source which is not a module's.
+    pub(crate) fn module_of(&self, source: &str, directory: &Directory) -> Option<String> {
         if !self.is_active {
             return None;
         }
         let (scheme, path) = module_source(source)?;
-        Some(joined(self.base_of(scheme, directory).unwrap_or(""), path))
+        Some(joined(directory.base_of(scheme).unwrap_or(""), path))
     }
 
-    /// Gets the directory which the name in an import of a scheme begins from, for
-    /// what is in the directory of the given name. It is `None` for a public name.
-    fn base_of<'a>(&self, scheme: &str, directory: &'a str) -> Option<&'a str> {
-        match scheme {
-            "project" => None,
-            MODULE_SCHEME => {
-                // The innermost directory which is a module, or else the project.
-                let mut directory = directory;
-                while !directory.is_empty() && !self.is_module(directory) {
-                    directory = outer_of(directory);
-                }
-                Some(directory)
-            }
-            _ => Some(directory),
+    /// Gets a directory by its whole name, which was looked up, or is empty for the
+    /// project's own.
+    fn directory_of(&self, name: &str) -> Directory {
+        let mut module = name;
+        while !module.is_empty() && !self.is_module(module) {
+            module = outer_of(module);
+        }
+        Directory {
+            name: name.to_string(),
+            module_length: module.len(),
         }
     }
 
@@ -657,8 +666,7 @@ pub(crate) fn path_of(name: &str) -> String {
 struct Loading {
     /// A module's name, or `None` for the program.
     name: Option<String>,
-    /// The name of the directory which it is in, empty for the project's own.
-    directory: String,
+    directory: Directory,
     /// The imports from modules.
     imports: Vec<ModuleImport>,
     /// How many of those have been taken so far.
@@ -673,7 +681,7 @@ struct ParsedModule {
     path: Option<FlanStringAtom>,
     program: CoreProgram,
     top_block_depth: usize,
-    source_entry: Rc<SourceEntry>,
+    source_entry: Arc<SourceEntry>,
     pending_guards: Vec<ParseError>,
 }
 
@@ -685,6 +693,42 @@ struct ModuleImport {
     span: Option<Span>,
     /// The import, to tell it from the others of what has it.
     node: *const CoreImport,
+}
+
+/// A directory which a program or a module is in.
+#[derive(Clone, Default)]
+pub(crate) struct Directory {
+    /// Its whole name, empty for the project's own.
+    name: String,
+    /// The length of the whole name of the innermost directory which is a module, out of
+    /// this one and those which it's in, or `0` for the project.
+    module_length: usize,
+}
+
+impl Directory {
+    /// Gets the whole name of the directory which the name in an import of a scheme begins
+    /// from, for what is in this one. It is `None` for a public name.
+    fn base_of(&self, scheme: &str) -> Option<&str> {
+        match scheme {
+            "project" => None,
+            MODULE_SCHEME => Some(&self.name[..self.module_length]),
+            _ => Some(&self.name),
+        }
+    }
+}
+
+/// A search for the module of a name, by way of each part of it before the last.
+struct Search {
+    /// The module's whole name.
+    name: String,
+    /// The whole name of the directory which it begins from, or `None` for a public name.
+    base: Option<String>,
+    find_for: FindFor,
+    /// The length of the part of `name` which is found so far, and can be gone through: the
+    /// whole name of a directory, or `0` for the project's own.
+    found_length: usize,
+    /// Whether everything in that directory can be named.
+    can_see_all: bool,
 }
 
 /// Gets the imports of a program or module which are from modules.
@@ -884,7 +928,7 @@ impl ModuleLoader<'_> {
         loaded.is_adding_program = true;
         loaded.under_way.push(Loading {
             name: None,
-            directory: String::new(),
+            directory: Directory::default(),
             imports: module_imports(program.program, program.path),
             at: 0,
             module: None,
@@ -989,6 +1033,7 @@ impl ModuleLoader<'_> {
         } else {
             self.find_module(name, None, FindFor::Look, loaded)
         };
+        loaded.searches.clear();
         match found {
             Ok(()) if loaded.has_module(name) => Ok(None),
             Ok(()) => Ok(Some(ModuleNeed {
@@ -1016,7 +1061,7 @@ impl ModuleLoader<'_> {
                     loaded.end_loading();
                     return Ok(());
                 }
-                Ok(false) => {}
+                Ok(false) => loaded.end_step(),
                 Err(Stop::Needed(need)) => {
                     loaded.need = Some(need);
                     return Ok(());
@@ -1070,7 +1115,8 @@ impl ModuleLoader<'_> {
                 guards: Some(guards),
             }) = program
             {
-                let imports = self.check_imports(program, *path, "", loaded, |_, _, _| false)?;
+                let imports =
+                    self.check_imports(program, *path, &done.directory, loaded, |_, _, _| false)?;
                 for error in *guards {
                     self.note(error.clone().into())?;
                 }
@@ -1140,13 +1186,14 @@ impl ModuleLoader<'_> {
         loaded
             .places
             .insert(name.to_string(), loaded.under_way.len());
+        // The file of a directory module is in the directory.
+        let directory = if loaded.found[name].is_directory {
+            loaded.directory_of(name)
+        } else {
+            loaded.directory_of(outer_of(name))
+        };
         loaded.under_way.push(Loading {
-            // The file of a directory module is in the directory.
-            directory: if loaded.found[name].is_directory {
-                name.to_string()
-            } else {
-                outer_of(name).to_string()
-            },
+            directory,
             imports: module_imports(&module.program, module.path.as_ref()),
             name: Some(name.to_string()),
             at: 0,
@@ -1155,14 +1202,14 @@ impl ModuleLoader<'_> {
         Ok(true)
     }
 
-    /// Takes an import from a module, by what is in the directory of the given name:
-    /// checks it, and begins the loading of the module, if that hasn't begun.
-    /// Returns whether what the module exports is known. If not, why is noted.
+    /// Takes an import from a module, by what is in the given directory: checks it, and
+    /// begins the loading of the module, if that hasn't begun. Returns whether what the
+    /// module exports is known. If not, why is noted.
     fn take_import(
         &mut self,
         source: &str,
         span: Option<&Span>,
-        directory: &str,
+        directory: &Directory,
         loaded: &mut ProgramModules,
     ) -> Result<bool, Stop> {
         if !loaded.is_project {
@@ -1240,23 +1287,23 @@ impl ModuleLoader<'_> {
     }
 
     /// Checks that an import leads to a module, by a name which its importer, in the
-    /// directory of the given name, may use. Returns whether it does. If not, that is
-    /// noted, by this or before.
+    /// given directory, may use. Returns whether it does. If not, that is noted, by this
+    /// or before.
     fn check_import(
         &mut self,
         source: &str,
         name: &str,
-        directory: &str,
+        directory: &Directory,
         span: Option<&Span>,
         loaded: &mut ProgramModules,
     ) -> Result<bool, Stop> {
         let (scheme, _) = module_source(source).expect("the source is a module's");
         if loaded.is_bad_export(name)
-            || (scheme == MODULE_SCHEME && loaded.is_in_fileless(directory))
+            || (scheme == MODULE_SCHEME && loaded.is_in_fileless(&directory.name))
         {
             return Ok(false);
         }
-        let base = loaded.base_of(scheme, directory);
+        let base = directory.base_of(scheme);
         let problem = match self.find_module(name, base, FindFor::Import, loaded) {
             Ok(()) => return Ok(true),
             // One which is being loaded could only make a cycle.
@@ -1275,17 +1322,17 @@ impl ModuleLoader<'_> {
         Ok(false)
     }
 
-    /// Says how a module which is private can be imported from what is in the
-    /// directory of the given name, as the end of a sentence without its period, or
-    /// gives nothing if it can't be. If that depends on what a module exports which
-    /// hasn't been read, this gives nothing.
+    /// Says how a module which is private can be imported from what is in the given
+    /// directory, as the end of a sentence without its period, or gives nothing if it
+    /// can't be. If that depends on what a module exports which hasn't been read, this
+    /// gives nothing.
     fn private_hint(
         &mut self,
         name: &str,
-        directory: &str,
+        directory: &Directory,
         loaded: &mut ProgramModules,
     ) -> Result<String, Stop> {
-        let base = loaded.base_of(MODULE_SCHEME, directory).unwrap_or("");
+        let base = directory.base_of(MODULE_SCHEME).unwrap_or("");
         let rest = if base.is_empty() {
             Some(name)
         } else {
@@ -1311,7 +1358,14 @@ impl ModuleLoader<'_> {
         loaded: &mut ProgramModules,
     ) -> Result<(), Stop> {
         let is_file = !name.is_empty() && !loaded.found[name].is_directory;
-        for export in &program.module_exports {
+        let checked = loaded.checked_exports.take();
+        let checked_count = checked.filter(|(of, _)| of == name).map_or(0, |(_, i)| i);
+        for (i, export) in program
+            .module_exports
+            .iter()
+            .enumerate()
+            .skip(checked_count)
+        {
             let last = export.name.as_ascii().expect("an identifier");
             let whole = joined(name, last);
             if loaded.bad_exports.contains(&whole) {
@@ -1327,6 +1381,9 @@ impl ModuleLoader<'_> {
                     Err(problem) => problem,
                 }
             };
+            if matches!(problem, NameProblem::Stopped(_)) {
+                loaded.checked_exports = Some((name.to_string(), i));
+            }
             let span = attach_path(export.span.as_ref(), path)
                 .or_else(|| attach_path(program.span.as_ref(), path));
             self.note_name_problem(&whole, problem, loaded, |why| {
@@ -1360,6 +1417,16 @@ impl ModuleLoader<'_> {
         find_for: FindFor,
         loaded: &mut ProgramModules,
     ) -> Result<(), NameProblem> {
+        let index = loaded.searches.iter().position(|search| {
+            search.name == name && search.base.as_deref() == base && search.find_for == find_for
+        });
+        if let Some(index) = index {
+            // It was stopped, or what came after it was.
+            let mut search = loaded.searches.swap_remove(index);
+            let result = self.go_on_finding(&mut search, loaded);
+            loaded.searches.push(search);
+            return result;
+        }
         let first = name.split_once('.').map_or(name, |(first, _)| first);
         if base.is_none()
             && !loaded.module_exports.contains_key("")
@@ -1368,9 +1435,39 @@ impl ModuleLoader<'_> {
             let why = "there is no program yet, to export it.".to_string();
             return Err(NameProblem::Unusable(why.into()));
         }
-        let mut outer = base.unwrap_or("");
-        let mut can_see_all = base.is_some();
+        let base_length = base.map_or(0, str::len);
+        let mut search = Search {
+            name: name.to_string(),
+            base: base.map(str::to_string),
+            find_for,
+            found_length: base_length,
+            can_see_all: base.is_some(),
+        };
+        let result = self.go_on_finding(&mut search, loaded);
+        // One which found nothing to go through has nothing worth keeping.
+        if search.found_length != base_length {
+            loaded.searches.push(search);
+        }
+        result
+    }
+
+    /// Goes on with a search, from where it is, to its end or up to the first thing which
+    /// it needs.
+    fn go_on_finding(
+        &mut self,
+        search: &mut Search,
+        loaded: &mut ProgramModules,
+    ) -> Result<(), NameProblem> {
+        let Search {
+            name,
+            find_for,
+            found_length,
+            can_see_all,
+            ..
+        } = search;
+        let (name, find_for) = (name.as_str(), *find_for);
         loop {
+            let outer = &name[..*found_length];
             let start = if outer.is_empty() { 0 } else { outer.len() + 1 };
             let end = name[start..].find('.').map_or(name.len(), |i| start + i);
             let (at, part) = (&name[..end], &name[start..end]);
@@ -1408,7 +1505,7 @@ impl ModuleLoader<'_> {
                     FlanStringAtom::from("that is a directory, and not a module.")
                 })));
             }
-            if !(can_see_all || loaded.public_names.contains(at)) {
+            if !(*can_see_all || loaded.public_names.contains(at)) {
                 let owner = (!outer.is_empty()).then(|| format!("`{}`", path_of(outer)));
                 if !is_module {
                     return Err(NameProblem::Private(format!(
@@ -1440,8 +1537,8 @@ impl ModuleLoader<'_> {
             if !found.is_directory {
                 return unusable(&loaded.is_file(at));
             }
-            can_see_all = can_see_all && (!is_module || find_for == FindFor::Add);
-            outer = at;
+            *can_see_all = *can_see_all && (!is_module || find_for == FindFor::Add);
+            *found_length = at.len();
         }
     }
 
@@ -1560,7 +1657,7 @@ impl ModuleLoader<'_> {
         let path = program.span.as_ref().and_then(|span| span.path.clone());
         self.note_unbound(check.unbound, path.as_ref())?;
         Ok(ParsedModule {
-            source_entry: Rc::new(SourceEntry {
+            source_entry: Arc::new(SourceEntry {
                 path: path.clone(),
                 text: None,
             }),
@@ -1588,7 +1685,7 @@ impl ModuleLoader<'_> {
         let source_entry = self.texts.entries.record(Some(&path), text_here, true);
         self.texts
             .modules
-            .insert(path.clone(), Rc::clone(&source_entry));
+            .insert(path.clone(), Arc::clone(&source_entry));
 
         let empty = HashMap::new();
         let (program, top_block_depth, check) = match form {
@@ -1628,7 +1725,7 @@ impl ModuleLoader<'_> {
     fn finish_module(
         &mut self,
         name: String,
-        directory: &str,
+        directory: &Directory,
         module: ParsedModule,
         loaded: &mut ProgramModules,
     ) -> Result<(), EvalError> {
@@ -1667,14 +1764,13 @@ impl ModuleLoader<'_> {
     }
 
     /// Checks that there is each thing which a program imports, in order, or a module;
-    /// it is in the directory of its project whose name is `directory`. Those for which
-    /// `is_hidden` returns `true`, by the import's index, are passed over. Gives what
-    /// it imports from modules.
+    /// it is in the given directory of its project. Those for which `is_hidden` returns
+    /// `true`, by the import's index, are passed over. Gives what it imports from modules.
     pub(crate) fn check_imports(
         &mut self,
         program: &CoreProgram,
         path: Option<&FlanStringAtom>,
-        directory: &str,
+        directory: &Directory,
         modules: &ProgramModules,
         is_hidden: impl Fn(usize, &CoreImport, &FlanStringAtom) -> bool,
     ) -> Result<ModuleImports, EvalError> {
@@ -1787,7 +1883,7 @@ mod tests {
 
     use flan_ast::{ModuleForm, Project};
     use flan_parse::{lower_repl_program, parse_program, prelude_scope_bindings};
-    use flan_util::FlanStringAtom;
+    use flan_util::{FlanStringAtom, LineLocator};
 
     use super::{
         FindError, ModuleFound, ModuleLoader, ModuleText, ModuleTextError, ModuleTexts, ProjectHost,
@@ -2117,7 +2213,7 @@ mod tests {
         session.set_project_host(Rc::new(texts));
         let reports: Rc<RefCell<Vec<String>>> = Rc::default();
         let noted = Rc::clone(&reports);
-        let source = program.to_string();
+        let source = LineLocator::of_owned(program.to_string());
         let count = session.check(
             program,
             Some("p"),

@@ -1145,8 +1145,9 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An `else` which does not follow the `}` of an `if`'s block on the same
-   * line: one which begins a statement (after a line break, which ends the
-   * `if`), or which stands anywhere else an `if` has not just ended.
+   * line, and so stands where an operand could (as after a line break, which
+   * ends the `if`), or after an `if`, a `while`, or a `try` which it cannot go
+   * on with.
    *
    * @param {object} location Where the `else` is.
    * @returns {FlanSyntaxError} The error.
@@ -1173,7 +1174,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A `catch` or a `finally` with no `try` before it.
+   * A `catch` or a `finally` with no `try` before it, or after an `if`, a
+   * `while`, or a `try` which it cannot go on with.
    *
    * @param {string} word The word, `catch` or `finally`.
    * @param {object} location Where the word is.
@@ -1225,6 +1227,35 @@ export class FlanSyntaxError extends FlanError {
   static throwOneProblem(location) {
     return new FlanSyntaxError(
       'A braced `throw` holds one problem, then any keyword arguments.',
+      location);
+  }
+
+  /**
+   * An `extends` with no class after it: neither a name (perhaps a namespace's,
+   * `ns.name`) nor a parenthesized expression.
+   *
+   * @param {object} location Where the `extends` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static extendsNoClass(location) {
+    return new FlanSyntaxError(
+      'An `extends` must be followed by a class, as a name or in '
+      + 'parentheses: `extends <class>`.',
+      location);
+  }
+
+  /**
+   * An `extends` whose class goes on past a name or a closing parenthesis (with
+   * a getter call, a call, the bracket form, or an operator) before the `{`:
+   * such a class is written in parentheses.
+   *
+   * @param {object} location Where the `extends` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static extendsClassForm(location) {
+    return new FlanSyntaxError(
+      'An `extends`\'s class must be a name or be in parentheses: write '
+      + '`extends (<class>)`.',
       location);
   }
 

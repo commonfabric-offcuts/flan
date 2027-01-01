@@ -2,6 +2,7 @@ import {
   BaseFabricValue, FabricClass, FabricObject, FabricRecord, FabricString
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { MessageText } from '@this/text-syntax';
 
 import { FabricFileSystem } from '#x/FabricFileSystem';
 import { FabricVat } from '#x/FabricVat';
@@ -154,7 +155,7 @@ export class FabricVats extends FabricObject {
     const fileSystem = FabricVats.#fileSystemFor(program, keywords);
     const handle     = (fileSystem === null)
       ? this.#maker.make(program, iotas, false, grant)
-      : this.#maker.makeOfPath(/** @type {FabricString} */ (program).value,
+      : this.#maker.makeOfPath(/** @type {FabricString} */ (program).text,
         fileSystem, iotas, grant);
 
     this.#made.push(handle);
@@ -211,7 +212,7 @@ export class FabricVats extends FabricObject {
         `a path, a \`String\`, with \`${key}\``,
         (program === null)
           ? 'none'
-          : `a value of class \`${program.className}\``);
+          : `a value of class \`${MessageText.contentOf(program.className)}\``);
     }
 
     return value;

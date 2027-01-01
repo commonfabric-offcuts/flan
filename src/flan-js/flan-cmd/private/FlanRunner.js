@@ -6,7 +6,8 @@ import {
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricString } from '@this/data-model';
 import {
-  FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError, SourceName
+  FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError, LineLocator,
+  SourceName
 } from '@this/error';
 import { FlanAst, Project } from '@this/flan-ast';
 import {
@@ -47,6 +48,9 @@ export class FlanRunner {
    * one before the prefix is read as Flan, which rejects the prefix.
    */
   static #AST_REGEX = /^[ \t\n\r]*fval1:/;
+
+  /** @type {ReadonlyArray<string>} The options which take no value. */
+  static #FLAGS = Object.freeze(['--check', '--eval', '--help', '--version']);
 
   /**
    * @type {PrintFormat} The format `--eval` prints the program's value in:
@@ -212,10 +216,12 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
    * @param {object} io The I/O environment.
    * @param {string} message The message line.
    * @returns {never} Never returns.
-   * @throws {Exit} Always, with status 1.
+   * @throws {Exit} Thrown, with status 1, once the message is written.
+   * @throws {FlanRuntimeError} Thrown if a write fails: see
+   *   `StandardStreams#writeMessage()`.
    */
   static #fail(io, message) {
-    io.write(2, `${message}\n`);
+    io.writeMessage(`${message}\n`);
     throw new Exit(1);
   }
 
@@ -230,16 +236,19 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
    *
    * @param {object} io The I/O environment.
    * @param {*} error What was thrown.
-   * @param {?string} sourceText The program's text, or `null` if this run does
-   *   not have it, or if the error is of another vat's code.
+   * @param {?LineLocator} locator The locator of places in the program's text,
+   *   or `null` if this run does not have the text, or if the error is of
+   *   another vat's code.
    * @param {?string} sourcePath The program's path, as its spans name it, or
-   *   `null` if `sourceText` is.
-   * @param {ReadonlyMap<string, string>} [moduleTexts] The texts of the
-   *   program's modules, by the path which their spans have; none by default.
+   *   `null` if `locator` is.
+   * @param {ReadonlyMap<string, LineLocator>} [moduleLocators] The locators of
+   *   the texts of the program's modules, by the path which their spans have;
+   *   none by default.
    * @returns {never} Never returns.
    * @throws {Exit} Always.
    */
-  static #failWith(io, error, sourceText, sourcePath, moduleTexts = new Map()) {
+  static #failWith(io, error, locator, sourcePath,
+      moduleLocators = new Map()) {
     if (error instanceof Exit) {
       throw error;
     }
@@ -247,26 +256,27 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
     FlanRunner.#fail(io, FlanRunner.#messageOf((error instanceof FlanError)
       ? error
       : FlanRuntimeError.engineFailure(error),
-    sourceText, sourcePath, moduleTexts));
+    locator, sourcePath, moduleLocators));
   }
 
   /**
    * Gets the message line for an error of the program's, or of a module's.
    *
    * @param {FlanError} error The error.
-   * @param {?string} sourceText As in {@link #failWith}.
+   * @param {?LineLocator} locator As in {@link #failWith}.
    * @param {?string} sourcePath As in {@link #failWith}.
-   * @param {ReadonlyMap<string, string>} moduleTexts As in {@link #failWith}.
+   * @param {ReadonlyMap<string, LineLocator>} moduleLocators As in
+   *   {@link #failWith}.
    * @returns {string} The message line.
    */
-  static #messageOf(error, sourceText, sourcePath, moduleTexts) {
+  static #messageOf(error, locator, sourcePath, moduleLocators) {
     // An error in a module is located in the module's text.
-    const path       = /** @type {*} */ (error).span?.path ?? null;
-    const moduleText = moduleTexts.get(path) ?? null;
+    const path          = /** @type {*} */ (error).span?.path ?? null;
+    const moduleLocator = moduleLocators.get(path) ?? null;
 
-    return (moduleText === null)
-      ? SpanLocations.messageOf(error, sourceText, sourcePath)
-      : SpanLocations.messageOf(error, moduleText, path);
+    return (moduleLocator === null)
+      ? SpanLocations.messageOf(error, locator, sourcePath)
+      : SpanLocations.messageOf(error, moduleLocator, path);
   }
 
   /**
@@ -321,6 +331,10 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       const name  = (eq === -1) ? arg : arg.slice(0, eq);
       const value = (eq === -1) ? null : arg.slice(eq + 1);
 
+      if ((value !== null) && FlanRunner.#FLAGS.includes(name)) {
+        tool.usageError(io, `\`${name}\` takes no value.`);
+      }
+
       switch (name) {
         case '--help': {
           io.write(1, `${FlanRunner.#USAGE}\n`);
@@ -343,17 +357,13 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
           break;
         }
 
-        case '--check':
-        case '--eval': {
-          if (value !== null) {
-            tool.usageError(io, `\`${MessageText.contentOf(name)}\` takes no value.`);
-          }
+        case '--check': {
+          check = true;
+          break;
+        }
 
-          if (name === '--check') {
-            check = true;
-          } else {
-            evaluate = true;
-          }
+        case '--eval': {
+          evaluate = true;
           break;
         }
 
@@ -499,10 +509,10 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
     // Where the program's spans point: into the text, or, for an AST, into
     // the source it was parsed from, which this run does not have. Its
     // locations are then the spans' own (`<path>@<start>+<length>`).
-    const sourceText = isAst ? null : text;
+    const locator    = isAst ? null : new LineLocator(text);
     let   sourcePath = name;
-    /** @type {Map<string, string>} */
-    const moduleTexts = new Map();
+    /** @type {Map<string, LineLocator>} */
+    const moduleLocators = new Map();
 
     // With `--check`, each problem is reported as it is found, and the check
     // goes on. The same message twice is of the same thing.
@@ -518,7 +528,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
     };
     const onProblem = check
       ? (/** @type {FlanError} */ problem) => report(
-        FlanRunner.#messageOf(problem, sourceText, sourcePath, moduleTexts))
+        FlanRunner.#messageOf(problem, locator, sourcePath, moduleLocators))
       : null;
 
     // The run's one vat is made from this import resolution. Its streams
@@ -586,7 +596,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
 
       return (e instanceof FlanAstError)
         ? FlanRunner.#fail(io, `${MessageText.visibleOf(name)}: ${e.message}`)
-        : FlanRunner.#failWith(io, e, isAst ? null : text, name);
+        : FlanRunner.#failWith(io, e, locator, name);
     }
 
     if (debugAst) {
@@ -595,7 +605,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       try {
         printer.print(program, (t) => io.write(1, t));
       } catch (e) {
-        return FlanRunner.#failWith(io, e, sourceText, sourcePath);
+        return FlanRunner.#failWith(io, e, locator, sourcePath);
       }
 
       return 0;
@@ -625,7 +635,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
         of ProgramChecks.allUnboundOf(program, vat.grant.keys())) {
         const location = (span === null)
           ? null
-          : SpanLocations.locationOf(sourceText, sourcePath, span);
+          : SpanLocations.locationOf(locator, sourcePath, span);
 
         report((location === null)
           ? `flan: ${message}`
@@ -640,7 +650,7 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
       const loaded = (evaluate || isStdin)
         ? null
         : new ProgramModules(
-          vat, program, isProject, moduleTexts, onProblem);
+          vat, program, isProject, moduleLocators, onProblem);
 
       if (isProject) {
         loaded?.loadFrom(new ProjectFiles(io, name, program.project));
@@ -683,12 +693,14 @@ failed as it ran, or if \`--check\` found anything wrong; 2 for a usage error;
 
       // The message, if there is a stderr for it, starts on a line of its own,
       // whatever the program left on the terminal.
-      if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
-        partialLine.end();
-      }
+      streams.endLineBy(() => {
+        if (!streams.isStderrClosed && tty.isTerminal({ isTTY: true })) {
+          partialLine.end();
+        }
+      });
 
       return vat.hasStackOf(e)
-        ? FlanRunner.#failWith(io, e, sourceText, sourcePath, moduleTexts)
+        ? FlanRunner.#failWith(io, e, locator, sourcePath, moduleLocators)
         : FlanRunner.#failWith(io, e, null, null);
     } finally {
       vat.finish();

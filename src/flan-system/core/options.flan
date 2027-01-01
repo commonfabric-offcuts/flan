@@ -123,9 +123,9 @@ An option's description is a record:
 
 | Key | What it is |
 |:----|:----|
-| `long` | Its long name, a `string`: a name for <code>--<i>name</i></code>, neither empty, nor beginning with `-`, nor holding `=`. |
+| `long` | Its long name, a `string`: a name for <code>--<i>name</i></code>, neither empty, nor beginning with `-`, nor holding `=`. It has at most 1024 characters, as [any symbol](../skeletons/core/base/Symbol.flan#overview-and-semantics) does. |
 | `short` | Its short name, a one-character `string` for <code>-<i>x</i></code>, neither `-` nor `=`. |
-| `takes` | What it takes, if it takes a value: a `string` naming the value as a message reads it (`"a path"`, in ``` `--out` needs a path.```). An option with no `takes` is a **flag**, which takes none. |
+| `takes` | What it takes, if it takes a value: a non-empty `string` naming the value as a message reads it (`"a path"`, in ``` `--out` needs a path.```). An option with no `takes` is a **flag**, which takes none. |
 | `optional` | `true` if its value may be left off, the option then given with no value. Only with `takes`; `false` by default. |
 | `empty` | `true` if an empty value (`--name=`) is a value: otherwise, it is as if there were none. Only with `takes`; `false` by default. |
 | `choices` | The values it takes, a non-empty array of `string`s: any other is an error. Only with `takes`; any value by default. |
@@ -134,10 +134,11 @@ An option's description is a record:
 
 It has a `long`, a `short`, or both, and [no other
 keys](../../../docs/flan/functions.md#unknown-keywords-and-keys), and no two
-options have the same `long` or the same `short`. A description which is not as described
-here, or arguments which are not an array of strings, are a [wrong
-argument](../../../docs/flan/errors.md#argnotwellformed) to `parse()`, an error
-of the program rather than of its user:
+options have the same `long` or the same `short`. Neither an array in a
+description nor the array of arguments may have a hole. A description which is
+not as described here, or arguments which are not an array of strings, are a
+[wrong argument](../../../docs/flan/errors.md#argnotwellformed) to `parse()`, an
+error of the program rather than of its user:
 
 ```console
 $ flan
@@ -264,6 +265,12 @@ The keys a description may have.
 const DESCRIPTION_KEYS = [@conflicts, @options]
 
 ---
+The most characters an option's `long` may have: as many as a symbol, since the
+options are looked up by it, as a record's key.
+---
+const MAX_LONG_LENGTH = 1024
+
+---
 The values an option's `repeat` may have.
 ---
 const REPEAT_MODES = [@all, @error, @last]
@@ -282,6 +289,19 @@ A string in backticks, as a message quotes a name.
 * returns: The text: its content, as a message quotes it, in backticks.
 ---
 fn code(text :: String) :: String => `$`${contentOf(text)}$``
+
+---
+Tells whether every element of an array is a string. A hole is not.
+
+* args:
+  * array: The array.
+* returns: Whether every element is a string.
+---
+fn areAllStrings(array :: Array) :: Boolean {
+  const strings = array.filter(fn (-, item) => (item instanceof String))
+
+  return strings.length == array.length
+}
 
 ---
 Throws the problem of a description which is not as it must be.
@@ -378,6 +398,8 @@ fn checkOption(key :: Symbol, option) :: void {
     if ((long == "") || long.startsWith(#char("-"))
         || long.locate(#char("="))?) {
       badDescription(`${what}'s $`long$` is not a name.`)
+    } else if (long.length > MAX_LONG_LENGTH) {
+      badDescription(`${what}'s $`long$` is too long: more than ${MAX_LONG_LENGTH} characters.`)
     }
   }
 
@@ -391,6 +413,10 @@ fn checkOption(key :: Symbol, option) :: void {
 
   if (takes?) {
     checkClass(takes, String, `${what}'s $`takes$``)
+
+    if (takes == "") {
+      badDescription(`${what}'s $`takes$` is empty.`)
+    }
   }
 
   if (stops?) {
@@ -419,11 +445,9 @@ fn checkOption(key :: Symbol, option) :: void {
       badDescription(`${what}'s $`choices$` is empty.`)
     }
 
-    choices.forEach(fn (-, choice) {
-      if (!(choice instanceof String)) {
-        badDescription(`${what}'s $`choices$` are not all strings.`)
-      }
-    })
+    if (!areAllStrings(choices)) {
+      badDescription(`${what}'s $`choices$` are not all strings.`)
+    }
   }
 
   if (repeat?
@@ -480,6 +504,11 @@ fn indexOf(description) :: Record {
   const conflicts = description[@conflicts] ?? []
 
   checkClass(conflicts, Array, `${what}'s $`conflicts$``)
+
+  if (conflicts.size != conflicts.length) {
+    badDescription(`${what}'s $`conflicts$` has a hole.`)
+  }
+
   conflicts.forEach(fn (-, pair) {
     const isPair = ((pair instanceof Array)
       && (pair.length == 2)
@@ -558,9 +587,7 @@ export fn parse(description, args) :: Record {
       index:     2,
       className: args.class.name
     }
-  } else if (
-    args.filter(fn (-, arg) => !(arg instanceof String)).length != 0
-  ) {
+  } else if (!areAllStrings(args)) {
     throw #core.problem.ArgNotWellFormed@1 {
       ...PARSE_FACTS,
       expected: "an array of strings",

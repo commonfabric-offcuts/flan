@@ -503,19 +503,12 @@ fn report_host_error(
         let guard = context.lock().expect("fvi context mutex not poisoned");
         (guard.subject.clone(), guard.status)
     };
-    if let Err(code) = streams.end_partial_line() {
-        return if code == READER_GONE_STATUS {
-            RunStatus::ReaderGone
-        } else {
-            RunStatus::Exit(code)
-        };
-    }
     let line = if subject.is_empty() || is_located {
         message.to_string()
     } else {
         format!("{subject}: {message}")
     };
-    match streams.write_stderr_line(&line) {
+    match streams.write_stderr_line_of_its_own(&line) {
         Ok(()) => RunStatus::Exit(status),
         Err(READER_GONE_STATUS) => RunStatus::ReaderGone,
         Err(_) => RunStatus::Exit(WRITE_FAILED_STATUS),

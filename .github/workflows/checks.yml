@@ -19,13 +19,13 @@
 # * `test` (everyday, main, full): `scripts/dev-test --node --browser`, after
 #   the JS build.
 # * `rust` (everyday, main, full): `scripts/dev-lint --rust`,
-#   `scripts/dev-test --rust`, and `scripts/dev-conformance --rust
-#   --flan-only`, which fails if what the Rust `flan` fails on is not exactly
-#   what `src/flan-rust/conformance-xfail.txt` lists, and then the same with
-#   the `flan` which collects garbage at every chance; after `scripts/dev-build
-#   --js --rust-gc-stress` with `--rust-native` in the everyday set, and
-#   otherwise with `--rust`, which builds for WASM too. They are together so
-#   that they share one Cargo build.
+#   `scripts/dev-test --rust`, the whole conformance suite by the Rust `fvi` and
+#   `flan` (`scripts/dev-conformance --rust`), its `flan` commands by the `flan`
+#   which collects garbage at every chance (`--flan-only --gc-stress` too), and
+#   the manual's examples by the Rust `fvi` and `flan` (`scripts/dev-lint
+#   --rust-examples`); after `scripts/dev-build --js --rust-gc-stress` with
+#   `--rust-native` in the everyday set, and otherwise with `--rust`, which
+#   builds for WASM too. They are together so that they share one Cargo build.
 # * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
 #   tooling's grammars checked against the repository, so that a change to
 #   the syntax which leaves them behind fails.
@@ -52,11 +52,10 @@
 # * `conformance-update` (js, full): the whole suite against the JS build as
 #   an update, `scripts/dev-conformance --update --js`, which must change no
 #   file.
-# * `rust-against-js` (full): `scripts/dev-check-rust --diff --mixed --sessions`,
+# * `rust-against-js` (full): `scripts/dev-check-rust --diff --sessions`,
 #   which runs the conformance suite's programs, and generated ones, through the
 #   Rust `flan` and the JS `flan`, and fails on a difference which
-#   `src/flan-rust/diff-expect.txt` does not allow; runs the suite's `flan`
-#   commands with the Rust `flan` and the JS `fvi`; and compares the interactive
+#   `src/flan-rust/diff-expect.txt` does not allow; and compares the interactive
 #   sessions of the two over generated keys; after `scripts/dev-build --js
 #   --rust-native`. The seed of what it generates is the number of the workflow's
 #   run, so each day tries other programs and keys, and running a failed job
@@ -207,10 +206,12 @@ jobs:
         run: scripts/dev-lint --rust
       - name: Test
         run: scripts/dev-test --rust
-      - name: Conformance (the Rust `flan`)
-        run: scripts/dev-conformance --rust --flan-only
+      - name: Conformance (the Rust `fvi` and `flan`)
+        run: scripts/dev-conformance --rust
       - name: Conformance (the Rust `flan`, collecting garbage at every chance)
         run: scripts/dev-conformance --rust --flan-only --gc-stress
+      - name: Examples (the Rust `fvi` and `flan`)
+        run: scripts/dev-lint --rust-examples
 
   editors:
     name: Editor grammars
@@ -321,7 +322,8 @@ jobs:
       - name: Check that the update changed nothing
         if: inputs.set != 'everyday'
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
+          changes="$(git status --porcelain)"
+          if [[ -n ${changes} ]]; then
             git status --short
             git diff
             echo '::error::The conformance update (--update --sea) changed files.'
@@ -352,7 +354,8 @@ jobs:
         run: scripts/dev-conformance --update --js
       - name: Check that the update changed nothing
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
+          changes="$(git status --porcelain)"
+          if [[ -n ${changes} ]]; then
             git status --short
             git diff
             echo '::error::The conformance update (--update --js) changed files.'
@@ -400,7 +403,8 @@ jobs:
         run: scripts/dev-sync-labs-fixtures "--labs=${LABS_DIR}" --recorded
       - name: Check that the sync changed nothing
         run: |
-          if [[ -n "$(git status --porcelain)" ]]; then
+          changes="$(git status --porcelain)"
+          if [[ -n ${changes} ]]; then
             git status --short
             git diff
             echo '::error::The labs fixture sync changed files.'
@@ -429,7 +433,7 @@ jobs:
         env:
           SEED: ${{ github.run_id }}
         run: >-
-          scripts/dev-check-rust --diff --mixed --sessions
+          scripts/dev-check-rust --diff --sessions
           "--seed=${SEED}" "--jobs=$(nproc)"
 
   rust-long-runs:

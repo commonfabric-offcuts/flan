@@ -1,0 +1,34 @@
+import { fval1 } from core:dataFormats
+import { parse } from core:options
+
+const description = {
+  options: {
+    out:   { long: "out", short: "o", takes: "a path" },
+    quiet: { long: "quiet", short: "q" }
+  }
+}
+
+// A text longer than any name of an option.
+let text = "x"
+
+while (text.length <= 1024) {
+  text = `${text}${text}`
+}
+
+// The name of the problem for an argument, and whether the problem has the whole
+// of the argument.
+fn resultFor(arg) => try {
+  parse(description, [arg])
+  => "ok"
+} catch (e) {
+  => [e.problem.tag, e.problem.payload[@arg] == arg]
+}
+
+fval1.write(stdout, [
+  resultFor(`--${text}`),
+  resultFor(`--${text}=1`),
+  resultFor(`-${text}`),
+  resultFor(`--out=${text}`),
+  resultFor(`-o${text}`),
+  resultFor(text)
+], layout: @compact)

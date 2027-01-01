@@ -289,11 +289,14 @@ The syntax errors of `try` and `throw`, each with where it is located. See
 [syntax errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
 * ``Cannot use `<word>` except after the `}` of a `try`'s block, on the
-  same line.`` -- The word `catch` or `finally` (_word_) anywhere but
-  after a [`try`](#errors-as-values-try-and-throw)'s block
-  (and,
-  for `finally`, its `catch`'s block, if any), on the same line as its `}`.
-  Located at the word.
+  same line.`` -- The word `catch` or `finally` (_word_) where an expression
+  should begin: in particular, one which begins a line after the `}` of a
+  [`try`](#errors-as-values-try-and-throw)'s block, since the line break ended
+  the `try` there. Or one directly after the `}` of a `try`, an
+  [`if`](./blocks.md#if), or a [`while`](./blocks.md#while) which it cannot go
+  on with, such as a second `catch`, or a `catch` after the `finally`. Located at
+  the word. Anywhere else in an expression, as in `1 catch { 2 }`, the word is an
+  unexpected token.
 * ``A `try` must be followed by a `catch`, a `finally`, or both.`` -- A
   `try` whose block has neither after it. Located at the `try`.
 * ``Cannot use a `try` as an operand without parentheses.``; ``Cannot use a

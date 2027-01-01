@@ -826,6 +826,11 @@ $ flan --eval 'it'
 (program):1:1-2: Unbound variable: `it`.
 ```
 
+An error which ends the program is reported even if output which the program
+wrote before it can't be written. The failure of that
+[write](../../src/flan-system/skeletons/core/base/OutputStream.flan#writes-which-fail)
+is then reported on a line of its own, after the error.
+
 A failure of the engine in parsing the program, in running it, or in writing its
 value (with `--eval`) or its AST (with `--debug-ast`), such as running out of
 stack, has no location, and is reported as its message alone, as `fvi` reports

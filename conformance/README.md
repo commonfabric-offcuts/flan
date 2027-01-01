@@ -44,9 +44,8 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), every value's class and the
   class tree (`flan/classes/`), how `as` and `instanceof` are combined with each
-  other and with other operators (`flan/coercion/coercion-cluster/`), the
-  streams and their
-  printing (`flan/streams/`), terminal palettes, `core.tty`
+  other and with other operators (`flan/coercion/coercion-cluster`), the
+  streams and their printing (`flan/streams/`), terminal palettes, `core:tty`
   (`flan/coreTty/`), the system Flan modules' functions
   (`flan/systemFlan/`), `core:options`' parsing of a command's arguments
   (`flan/coreOptions/`), expressions which produce `void`
@@ -564,8 +563,8 @@ suite.
 
 ## Running
 
-`scripts/dev-conformance` runs every case here against the built `fvi`
-implementations (see `docs/development/building.md`), through the runner above;
+`scripts/dev-conformance` runs every case here against the built implementations
+(see `docs/development/building.md`), through the runner above;
 <code>--only=<i>text</i></code> restricts it to the cases whose case file's path
 contains the text (so <code>/<i>area</i>-<i>what</i>.</code> selects one case
 which is a single file, and <code>/<i>area</i>-<i>what</i>/</code> one which is
@@ -575,10 +574,10 @@ single commands listed one per line in _path_ (an exact case file path or
 `$` line, ignoring `#` comments and blank lines),
 <code>--xfail-file=<i>path</i></code> marks the commands listed in _path_ as
 expected failures, in the form of `src/flan-rust/conformance-xfail.txt` (see
-"The Rust `flan`" in `docs/development/building.md`), which `--xfail-update`
-writes (an expected failure counts as `expected-fail` only when the command
-exits normally with an unsupported-feature diagnostic — `not supported yet` or
-`not yet implemented` on stderr, or on stdout when the command has `2>&1`, or a
+"The list of expected failures" in `docs/development/building.md`), which
+`--xfail-update` writes (an expected failure counts as `expected-fail` only when
+the command exits normally with an unsupported-feature diagnostic — `not
+supported yet` on stderr, or on stdout when the command has `2>&1`, or a
 non-zero exit with empty stderr when the command has `2>/dev/null`; abnormal
 failures such as timeouts, signal kills, or panics, wrong answers or other
 non-unsupported failures, and listed commands that pass all fail the run),
@@ -659,11 +658,11 @@ converter writes:
     expecting `"Record"` and `.size` expecting `n`; these are written
     compact.
   * `{"holes": k}` at index `i` becomes
-    <code>value<i>array</i>&#91;i&#93; ?? @hole</code> and
-    <code>value<i>array</i>&#91;i + k - 1&#93; ?? @hole</code>, each
-    expecting `@hole` (a bracket form gives `void` for a hole), written
-    compact, and the array gets `.size` expecting its length minus its
-    holes.
+    <code><i>array</i>&#91;<i>i</i>&#93; ?? @hole</code> and
+    <code><i>array</i>&#91;<i>i + k - 1</i>&#93; ?? @hole</code>, where
+    _array_ is the expression for the array, such as `it[2]`, each expecting
+    `@hole` (a bracket form gives `void` for a hole), written compact, and the
+    array gets `.size` expecting its length minus its holes.
   * `{"pickle": "T"}` and `{"unknown": "T"}` both become
     `.class.name.string` expecting `"Pickle"` and `.tag.string` expecting
     `"T"`, since a pickle of a `labs` type and an unknown tag are the same
