@@ -14,8 +14,9 @@
  *   `src/flan-rust/flan-tty/src/palette.rs`.
  * * Flan's reserved words: the words in the table of the "Reserved words"
  *   section of `docs/flan/grammar.md` must be exactly those of `WORDS` in
- *   `src/flan-js/flan-ast/export/ReservedWords.js`, and of `RESERVED_WORDS` in
- *   `src/flan-rust/flan-ast/src/lib.rs`, in the same order.
+ *   `src/flan-js/text-syntax/export/ReservedWords.js`, and of
+ *   `RESERVED_WORDS` in `src/flan-rust/flan-util/src/identifier.rs`, in the
+ *   same order.
  * * The version of Unicode: the one which the `README.md` of the directory of
  *   Unicode's data files states must be the one in "This release provides
  *   Unicode <version>" in `src/flan-system/skeletons/core/implementation.flan`,
@@ -183,8 +184,8 @@ function main() {
   const wordsInDocs = reservedWordsInDocs(readFileSync(
     `${projectDir}/docs/flan/grammar.md`, 'utf-8'));
   const wordPaths = [
-    'src/flan-js/flan-ast/export/ReservedWords.js',
-    'src/flan-rust/flan-ast/src/lib.rs'
+    'src/flan-js/text-syntax/export/ReservedWords.js',
+    'src/flan-rust/flan-util/src/identifier.rs'
   ];
 
   for (const path of wordPaths) {

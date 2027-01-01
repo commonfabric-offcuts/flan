@@ -141,7 +141,7 @@ exit 1
 $ flan --eval 'class A { public class() => 1 }'
 --
 stderr:
-(program):1:11: Cannot define method `class`: every object has a method of that name.
+(program):1:11: Cannot define method `"class"`: every object has a method of that name.
 --
 exit 1
 
@@ -583,14 +583,14 @@ exit 1
 $ flan --eval 'class A { const #ident("a b") = 1; fn h() { #ident("a b") = 1 } }'
 --
 stderr:
-(program):1:45: Cannot assign to instance variable `#ident("a b")` outside the constructor.
+(program):1:45: Cannot assign to instance variable `"a b"` outside the constructor.
 --
 exit 1
 
 $ flan --eval 'class A { const #ident("$&") = 1; static { #ident("$&") = 1 } }'
 --
 stderr:
-(program):1:44: Cannot use instance variable `#ident("$&")` in the class's static code.
+(program):1:44: Cannot use instance variable `"$&"` in the class's static code.
 --
 exit 1
 

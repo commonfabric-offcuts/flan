@@ -128,6 +128,48 @@ export class Utf8 {
   }
 
   /**
+   * Finds how much of text, from its start, fits in a number of bytes as UTF-8,
+   * without splitting a surrogate pair.
+   *
+   * @param {string} text The text, which is to have no unpaired surrogate,
+   *   except that it may end with the first half of a pair, if what comes
+   *   before that does not fit.
+   * @param {number} maxBytes How many bytes there is room for.
+   * @returns {number} How many code units fit.
+   */
+  static prefixLengthOf(text, maxBytes) {
+    if (Utf8.lengthOf(text) <= maxBytes) {
+      return text.length;
+    }
+
+    let result = 0;
+    let room   = maxBytes;
+
+    // No code unit takes more than three bytes, so a third as many of them as
+    // there are bytes left always fit. We take those, count what they really
+    // took, and go on with what that leaves, until it is only a few.
+    while (room >= 12) {
+      const end  = result + Math.floor(room / 3);
+      const next = Utf8.#isPairAt(text, end - 1) ? (end - 1) : end;
+
+      room   -= Utf8.lengthOf(text.slice(result, next));
+      result  = next;
+    }
+
+    for (;;) {
+      const next = result + (Utf8.#isPairAt(text, result) ? 2 : 1);
+
+      room -= Utf8.lengthOf(text.slice(result, next));
+
+      if (room < 0) {
+        return result;
+      }
+
+      result = next;
+    }
+  }
+
+  /**
    * Finds the first invalid UTF-8 sequence in bytes, if any.
    *
    * @param {Uint8Array} bytes The bytes.
@@ -136,6 +178,17 @@ export class Utf8 {
    */
   static problemOf(bytes) {
     return Utf8Decoder.problemOf(bytes);
+  }
+
+  /**
+   * Indicates whether there is a surrogate pair at an index of text.
+   *
+   * @param {string} text The text.
+   * @param {number} at The index, of one of its code units.
+   * @returns {boolean} `true` if that one and the next are a pair.
+   */
+  static #isPairAt(text, at) {
+    return /** @type {number} */ (text.codePointAt(at)) > 0xffff;
   }
 
   static {

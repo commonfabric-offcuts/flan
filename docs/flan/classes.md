@@ -915,7 +915,7 @@ subclass in the text. A name of the run whose statement is not
 yet evaluated, the class's own included, is an error to use, ``Cannot use
 `<reference>` before its definition is
 evaluated.``, whose problem is `core.problem.DefinitionNotEvaluated@1 {
-reference }`, _reference_ being the name as a reference to it is written.
+reference }`, _reference_ being the name as the message shows it.
 
 The value of the _superclass_ must be `Object`, or a class which a program
 defines and which is not `final`. Other values are errors:

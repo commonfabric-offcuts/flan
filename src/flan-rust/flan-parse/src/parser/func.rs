@@ -12,7 +12,7 @@ use crate::lexer::{DocCommentData, FlanToken, FlanTokenKind};
 
 use super::{
     BinderKind, DeclKind, FnBodyState, KeywordParamDecl, ParseError, ParseFrame, Parser,
-    PrimaryResult, ResultKind, Ret, ReturnContext, Step, Task, reference_text_of,
+    PrimaryResult, ResultKind, Ret, ReturnContext, Step, Task, variable_text_of,
 };
 
 impl<'a> Parser<'a> {
@@ -205,7 +205,7 @@ impl<'a> Parser<'a> {
                 BinderKind::Argument
             };
             let arg_shown = match &arg_name {
-                Some(n) => reference_text_of(n),
+                Some(n) => variable_text_of(n),
                 None => "-".to_string(),
             };
             if !keys.is_empty() {
@@ -667,7 +667,7 @@ impl<'a> Parser<'a> {
         if self.decl_scopes.contains_in_current(name) {
             return Err(self.syn_msg(
                 if is_member { first_pos } else { name_pos },
-                format!("Cannot declare `{}` twice.", reference_text_of(name)),
+                format!("Cannot declare `{}` twice.", variable_text_of(name)),
             ));
         }
         let start = if is_member {
@@ -693,7 +693,7 @@ impl<'a> Parser<'a> {
         if !names.insert(name.clone()) {
             return Err(self.syn_msg(
                 pos,
-                format!("Cannot declare `{}` twice.", reference_text_of(name)),
+                format!("Cannot declare `{}` twice.", variable_text_of(name)),
             ));
         }
         Ok(())

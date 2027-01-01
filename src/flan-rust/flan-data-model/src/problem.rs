@@ -19,7 +19,7 @@ use std::fmt;
 
 use flan_util::{
     FlanString, FlanStringAtom, FlanStringAtomBuf, LineLocator, Span, content_of_string,
-    format_span_location, name_text_of_atom, visible_of_string,
+    format_span_location, lone_name_text_of_atom, name_text_of_atom, visible_of_string,
 };
 use num_bigint::BigInt;
 
@@ -240,6 +240,10 @@ fn push_format_name(out: &mut FlanStringAtomBuf, s: &FlanStringAtom) {
 
 fn push_member_name(out: &mut FlanStringAtomBuf, name: &FlanStringAtom) {
     out.push_str(&name_text_of_atom(name));
+}
+
+fn push_lone_name(out: &mut FlanStringAtomBuf, name: &FlanStringAtom) {
+    out.push_str(&lone_name_text_of_atom(name));
 }
 
 fn push_classes(out: &mut FlanStringAtomBuf, names: &[&FlanStringAtom]) {
@@ -964,7 +968,7 @@ define_problems! {
         },
         render: |f, out| {
             out.push_str("The method `");
-            push_member_name(out, f.method_name);
+            push_lone_name(out, f.method_name);
             out.push_str("` converting to class `");
             out.push_str(&content_of_string(f.to_class_name));
             out.push_str("` produced a value of class `");
@@ -1133,7 +1137,7 @@ define_problems! {
     /// Reference to a top-level definition before it is evaluated.
     DefinitionNotEvaluated {
         fields: {
-            /// The reference, as a program writes it.
+            /// The variable's name, as the message shows it.
             reference: String = "reference",
         },
         render: |f, out| {
@@ -1330,11 +1334,11 @@ define_problems! {
         render: |f, out| {
             let _ = &f.span;
             out.push_str("Cannot import `");
-            push_member_name(out, f.name);
+            push_lone_name(out, f.name);
             out.push_str("` from `");
             out.push_str(&content_of_string(f.source));
             out.push_str("`: it has no `");
-            push_member_name(out, f.name);
+            push_lone_name(out, f.name);
             out.push_str("`.");
         },
     },
@@ -1358,7 +1362,7 @@ define_problems! {
             out.push_str("`: `");
             out.push_str(&content_of_string(f.source));
             out.push_str("` has no `");
-            push_member_name(out, f.name);
+            push_lone_name(out, f.name);
             out.push_str("`.");
         },
     },
@@ -2287,7 +2291,7 @@ define_problems! {
     VariableNotAssigned {
         ends_run: true,
         fields: {
-            /// The reference, as a program writes it.
+            /// The variable's name, as the message shows it.
             reference: String = "reference",
             /// Whether it is an assignment, and not a read.
             is_assignment: Opt(Boolean) = "assignment",
@@ -2741,7 +2745,7 @@ define_problems! {
                 out.push_str("static ");
             }
             out.push_str("method `");
-            push_member_name(out, f.name);
+            push_lone_name(out, f.name);
             out.push_str("` of class `");
             out.push_str(&content_of_string(f.superclass_name));
             out.push_str("` in class `");

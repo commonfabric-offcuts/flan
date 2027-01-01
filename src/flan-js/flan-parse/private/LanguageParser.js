@@ -7,10 +7,10 @@ import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, GuardCheck, If, Import, Intrinsics,
   IsVoid, Literal, Loop, Message, ModuleExport, OptionalGuard, Program, Project,
-  ReservedWords, StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
+  StaticRef, Super, SuperConstruct, Throw, Try, UniversalPrelude,
   UnusedBindings, VarDef, VarRef, VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
-import { IdentifierUtil } from '@this/text-syntax';
+import { IdentifierUtil, ReservedWords } from '@this/text-syntax';
 
 import { ArgRules } from '#p/ArgRules';
 import { DocSection } from '#p/DocSection';
@@ -93,15 +93,14 @@ import { ThrowArgRules } from '#p/ThrowArgRules';
 
 /**
  * @typedef {{ start: number, depth: number, assignments: Array<{
- * name: string, text: string, kind: ?string, depth: number, first: Token,
+ * name: string, kind: ?string, depth: number, first: Token,
  * mark: ?Token }> }} ClassScope
  * The scope of a class's members, as its body is parsed: where the body
  * starts; how many scopes are around it; and the assignments in it which wait
  * for its end (see {@link LanguageParser#settleAssignments}), each with the
- * name it assigns, the name as a program writes a reference to it, what
- * declares it where it is written (as {@link LanguageParser#declared} notes
- * it) and the depth of the scope which does, and its first token and the `?`
- * after its `=`, if it has one.
+ * name it assigns, what declares it where it is written (as {@link
+ * LanguageParser#declared} notes it) and the depth of the scope which does, and
+ * its first token and the `?` after its `=`, if it has one.
  */
 
 /**
@@ -1805,7 +1804,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if ((start !== null) && (use !== undefined) && (use >= start)) {
       throw FlanSyntaxError.declaredNamespace(
-        VarRef.referenceTextOf(name), nameToken.location);
+        VarRef.variableTextOf(name), nameToken.location);
     }
   }
 
@@ -1826,7 +1825,7 @@ export class LanguageParser extends LanguageValueParser {
     if (!(isMember || (first.position === this.#statementStart))) {
       return;
     } else if (this.#declared.has(name)) {
-      throw FlanSyntaxError.redeclaration(VarRef.referenceTextOf(name),
+      throw FlanSyntaxError.redeclaration(VarRef.variableTextOf(name),
         (isMember ? first : nameToken).location);
     }
 
@@ -1905,7 +1904,7 @@ export class LanguageParser extends LanguageValueParser {
           || this.#boundInside.includes(name)
           || declared.some(([n]) => n === name)) {
         throw FlanSyntaxError.redeclaration(
-          VarRef.referenceTextOf(name), nameToken.location);
+          VarRef.variableTextOf(name), nameToken.location);
       }
 
       bindings.push({ key, name });
@@ -1990,7 +1989,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this.#declared.has(name) || this.#boundInside.includes(name)) {
       throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), nameToken.location);
+        VarRef.variableTextOf(name), nameToken.location);
     }
 
     const from = this._prot_next();
@@ -2458,7 +2457,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this.#declared.has(name)) {
       throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), nameToken.location);
+        VarRef.variableTextOf(name), nameToken.location);
     }
 
     this.#checkNotBlockName(name, nameToken.location);
@@ -2476,6 +2475,7 @@ export class LanguageParser extends LanguageValueParser {
     if (mutable && !this._prot_peek().isPunctuation('=')) {
       if (!opt) {
         throw FlanSyntaxError.letWithoutValue(
+          VarRef.variableTextOf(name),
           VarRef.referenceTextOf(name),
           (guard === null) ? null : VarRef.referenceTextOf(guard.name),
           nameToken.location);
@@ -2601,9 +2601,10 @@ export class LanguageParser extends LanguageValueParser {
       // A namespace's binding, which is an import's, and may not be assigned.
       const { namespace, key } = lastRef;
 
-      LanguageParser.#checkAssignable(
-        `${VarRef.namespaceTextOf(namespace)}.${IdentifierUtil.nameTextOf(key)}`,
-        LanguageParser.#IMPORT_DECLARATION, first, null);
+      const shown =
+        `${VarRef.variableTextOf(namespace)}.${IdentifierUtil.nameTextOf(key)}`;
+
+      throw FlanSyntaxError.notAssignable(shown, 'import', first.location);
     }
 
     const name    = target.name;
@@ -2620,10 +2621,8 @@ export class LanguageParser extends LanguageValueParser {
       return this.#parseImplicitLetRest(name, first, closer);
     }
 
-    const text = VarRef.referenceTextOf(name);
-
     if (!waits) {
-      LanguageParser.#checkAssignable(text, kind, first, null);
+      LanguageParser.#checkAssignable(name, kind, first, null);
     }
 
     const operator = this._prot_next().text;
@@ -2638,9 +2637,9 @@ export class LanguageParser extends LanguageValueParser {
       : null;
 
     if (waits) {
-      inClass.assignments.push({ name, text, kind, depth, first, mark });
+      inClass.assignments.push({ name, kind, depth, first, mark });
     } else {
-      LanguageParser.#checkAssignable(text, kind, first, mark);
+      LanguageParser.#checkAssignable(name, kind, first, mark);
     }
 
     if (operator !== '=') {
@@ -2675,15 +2674,15 @@ export class LanguageParser extends LanguageValueParser {
     const around = this.#classScopes.at(-2);
 
     for (const assignment of scope.assignments) {
-      const { name, text, kind, depth, first, mark } = assignment;
+      const { name, kind, depth, first, mark } = assignment;
       const member = this.#declared.get(name);
 
       if (member !== undefined) {
-        LanguageParser.#checkAssignable(text, member, first, mark);
+        LanguageParser.#checkAssignable(name, member, first, mark);
       } else if ((around !== undefined) && (depth < around.depth)) {
         around.assignments.push(assignment);
       } else {
-        LanguageParser.#checkAssignable(text, kind, first, mark);
+        LanguageParser.#checkAssignable(name, kind, first, mark);
       }
     }
   }
@@ -3657,7 +3656,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this.#isVariableInScope(plainName)) {
       throw FlanSyntaxError.blockNameClash(
-        VarRef.referenceTextOf(plainName), nameToken.location);
+        VarRef.variableTextOf(plainName), nameToken.location);
     }
 
     if (inList) {
@@ -3766,7 +3765,7 @@ export class LanguageParser extends LanguageValueParser {
   #checkNotBlockName(name, location) {
     if (this.#blockNames.includes(name)) {
       throw FlanSyntaxError.blockNameClash(
-        VarRef.referenceTextOf(name), location);
+        VarRef.variableTextOf(name), location);
     }
   }
 
@@ -4785,13 +4784,13 @@ export class LanguageParser extends LanguageValueParser {
 
       if (opt && !v.opt) {
         const kw      = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
-        const shown   = VarRef.referenceTextOf(a.name);
+        const ref     = VarRef.referenceTextOf(a.name);
         const optForm = (v.guard === undefined)
-          ? `?${shown}`
-          : `${shown} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
+          ? `?${ref}`
+          : `${ref} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
 
         this.#noteClassProblem(`Cannot bind instance variable `
-          + `\`${shown}\` to an optional argument: declare it `
+          + `\`${VarRef.variableTextOf(a.name)}\` to an optional argument: declare it `
           + `\`${kw} ${optForm}\`.`, a.span ?? construct.span);
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
@@ -4805,7 +4804,7 @@ export class LanguageParser extends LanguageValueParser {
         const init = /** @type {VarSet} */ (initByName.get(a.name));
 
         this.#noteClassProblem(
-          `Cannot assign instance variable \`${VarRef.referenceTextOf(a.name)}\` twice.`,
+          `Cannot assign instance variable \`${VarRef.variableTextOf(a.name)}\` twice.`,
           init.span ?? construct.span);
       }
 
@@ -5116,7 +5115,7 @@ export class LanguageParser extends LanguageValueParser {
     for (const v of vars) {
       if ((v.guard !== undefined) && argDecls.has(v.guard.name)) {
         const name  = v.guard.name;
-        const shown = VarRef.referenceTextOf(name);
+        const shown = VarRef.variableTextOf(name);
 
         this.#noteClassProblem(
           ivarNames.has(name)
@@ -5142,13 +5141,13 @@ export class LanguageParser extends LanguageValueParser {
         if (!argDecls.has(name)) {
           continue;
         } else if (!ivarNames.has(name)) {
-          fail(ref, `Cannot use \`${VarRef.referenceTextOf(name)}\` in `
+          fail(ref, `Cannot use \`${VarRef.variableTextOf(name)}\` in `
             + (isMember
-              ? `member class \`${VarRef.referenceTextOf(init.name)}\``
+              ? `member class \`${VarRef.variableTextOf(init.name)}\``
               : 'an instance variable\'s initializer')
             + ': the constructor declares an argument of that name.');
         } else if (!isMember) {
-          fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(name)}\` in an `
+          fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(name)}\` in an `
             + 'initializer: only the constructor assigns it.');
         }
       }
@@ -5171,8 +5170,8 @@ export class LanguageParser extends LanguageValueParser {
           ...expr.instanceMethods, ...expr.instanceFuncs])) {
           if (argDecls.has(ref.name) && ivarNames.has(ref.name)
               && (ref.name !== expr.name)) {
-            fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(ref.name)}\` as `
-              + `member class \`${VarRef.referenceTextOf(init.name)}\` is made: only the `
+            fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.name)}\` as `
+              + `member class \`${VarRef.variableTextOf(init.name)}\` is made: only the `
               + 'constructor assigns it.');
           }
         }
@@ -5188,8 +5187,8 @@ export class LanguageParser extends LanguageValueParser {
           for (const ref of FreeVariables.occurrencesOf(part)) {
             if (argDecls.has(ref.name) && ivarNames.has(ref.name)
                 && !own.has(ref.name) && (ref.name !== expr.name)) {
-              fail(ref, `Cannot use instance variable \`${VarRef.referenceTextOf(ref.name)}\``
-                + ` as member class \`${VarRef.referenceTextOf(init.name)}\` is made: only the `
+              fail(ref, `Cannot use instance variable \`${VarRef.variableTextOf(ref.name)}\``
+                + ` as member class \`${VarRef.variableTextOf(init.name)}\` is made: only the `
                 + 'constructor assigns it.');
             }
           }
@@ -5226,7 +5225,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (this.#declared.has(name)) {
       throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), nameToken.location);
+        VarRef.variableTextOf(name), nameToken.location);
     }
 
     this.#checkNotNamespace(name, nameToken,
@@ -7818,7 +7817,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Checks an assignment, given what declares the name it assigns.
    *
-   * @param {string} text The name, as a program writes a reference to it.
+   * @param {string} name The name.
    * @param {?string} kind What declares it, as {@link #declared} notes it, or
    *   `null` for nothing.
    * @param {Token} first The assignment's first token.
@@ -7826,16 +7825,22 @@ export class LanguageParser extends LanguageValueParser {
    * @throws {FlanSyntaxError} Thrown if the name is not a variable's, or if the
    *   assignment is of what may be `void` and the variable may not hold it.
    */
-  static #checkAssignable(text, kind, first, mark) {
+  static #checkAssignable(name, kind, first, mark) {
     const notAssignable = LanguageParser.#NOT_ASSIGNABLE.get(kind);
 
     if (notAssignable !== undefined) {
-      throw FlanSyntaxError.notAssignable(text, notAssignable, first.location);
+      // A `const` is shown as the text which declares it begins.
+      const shown = (kind === VarDef.KEYWORD)
+        ? VarRef.referenceTextOf(name)
+        : VarRef.variableTextOf(name);
+
+      throw FlanSyntaxError.notAssignable(shown, notAssignable, first.location);
     } else if ((mark !== null)
         && (kind !== LanguageParser.#LET_OPT_DECLARATION)
         && (kind !== LanguageParser.#INSTANCE_OPT_DECLARATION)
         && (kind !== LanguageParser.#STATIC_OPT_DECLARATION)) {
-      throw FlanSyntaxError.notOptVariable(text, mark.location);
+      throw FlanSyntaxError.notOptVariable(VarRef.variableTextOf(name),
+        mark.location);
     }
   }
 
@@ -8282,22 +8287,21 @@ export class LanguageParser extends LanguageValueParser {
       return;
     } else if (names.has(name)) {
       throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), token.location);
+        VarRef.variableTextOf(name), token.location);
     }
 
     names.add(name);
   }
 
   /**
-   * Gets a declared argument as its errors write it: a reference to the name
-   * it binds, as it is written, or `-` for a placeholder. Called only when
-   * such an error is being made.
+   * Gets a declared argument as its errors show it: the name it binds, or `-`
+   * for a placeholder. Called only when such an error is being made.
    *
    * @param {?string} name The name, or `null` for a placeholder.
    * @returns {string} The text.
    */
   static #argTextOf(name) {
-    return (name === null) ? Arg.PLACEHOLDER : VarRef.referenceTextOf(name);
+    return (name === null) ? Arg.PLACEHOLDER : VarRef.variableTextOf(name);
   }
 
   /**
@@ -8308,7 +8312,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {FlanSyntaxError} The error.
    */
   static #namespaceAsValue(name, token) {
-    return FlanSyntaxError.namespaceAsValue(VarRef.namespaceTextOf(name),
+    return FlanSyntaxError.namespaceAsValue(VarRef.variableTextOf(name),
       VarRef.referenceTextOf(name), token.location);
   }
 

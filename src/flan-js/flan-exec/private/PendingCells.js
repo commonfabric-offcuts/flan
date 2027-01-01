@@ -70,7 +70,7 @@ export class PendingCells {
 
     return (name === undefined)
       ? null
-      : FlanRuntimeError.definitionNotEvaluated(VarRef.referenceTextOf(name));
+      : FlanRuntimeError.definitionNotEvaluated(VarRef.variableTextOf(name));
   }
 
   /**

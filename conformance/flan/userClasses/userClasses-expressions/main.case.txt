@@ -59,7 +59,7 @@ $ flan --eval 'const O = (class C { static public inner() => (class C { static p
 $ flan --eval 'const C = class { static public me() => #ident("(anonymous)") }; => C.me()'
 --
 stderr:
-(program):1:41-61: Unbound variable: `#ident("(anonymous)")`.
+(program):1:41-61: Unbound variable: `"(anonymous)"`.
 --
 exit 1
 
@@ -73,7 +73,7 @@ $ flan --eval 'const #ident("(anonymous)") = 5; const C = class { static public 
 $ flan --eval 'const C = class { static const K = 3; static public k() => K; public m() => #ident("(anonymous)").K }; => [C.k(), new C().m()]'
 --
 stderr:
-(program):1:77-97: Unbound variable: `#ident("(anonymous)")`.
+(program):1:77-97: Unbound variable: `"(anonymous)"`.
 --
 exit 1
 

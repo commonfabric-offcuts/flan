@@ -13,14 +13,14 @@
 $ flan --eval 'class A { public m() => #ident("super") }; => new A().m()'
 --
 stderr:
-(program):1:25-39: Unbound variable: `#ident("super")`.
+(program):1:25-39: Unbound variable: `"super"`.
 --
 exit 1
 
 $ flan --eval 'class A { static public m() => #ident("super") }; => A.m()'
 --
 stderr:
-(program):1:32-46: Unbound variable: `#ident("super")`.
+(program):1:32-46: Unbound variable: `"super"`.
 --
 exit 1
 
@@ -49,42 +49,42 @@ $ flan --eval 'let #ident("super") = 1; class A { public m() { #ident("super") =
 $ flan --eval 'class A { public m() => #ident("this") }; => new A().m()'
 --
 stderr:
-(program):1:25-38: Unbound variable: `#ident("this")`.
+(program):1:25-38: Unbound variable: `"this"`.
 --
 exit 1
 
 $ flan --eval 'class A { static public m() => #ident("this") }; => A.m()'
 --
 stderr:
-(program):1:32-45: Unbound variable: `#ident("this")`.
+(program):1:32-45: Unbound variable: `"this"`.
 --
 exit 1
 
 $ flan --eval 'class A { public m() => #ident("class") }; => new A().m()'
 --
 stderr:
-(program):1:25-39: Unbound variable: `#ident("class")`.
+(program):1:25-39: Unbound variable: `"class"`.
 --
 exit 1
 
 $ flan --eval 'class A { static public m() => #ident("class").name }; => A.m()'
 --
 stderr:
-(program):1:32-46: Unbound variable: `#ident("class")`.
+(program):1:32-46: Unbound variable: `"class"`.
 --
 exit 1
 
 $ flan --eval 'class A { public m(x :: #ident("this")) => x }; => new A().m(1)'
 --
 stderr:
-(program):1:25-38: Unbound variable: `#ident("this")`.
+(program):1:25-38: Unbound variable: `"this"`.
 --
 exit 1
 
 $ flan --eval 'class A { constructor() { super(); #ident("this") = 1 } }; => new A()'
 --
 stderr:
-(program):1:36: Cannot assign to undeclared variable `#ident("this")`.
+(program):1:36: Cannot assign to undeclared variable `"this"`.
 --
 exit 1
 
@@ -133,28 +133,28 @@ exit 1
 $ flan --eval 'class A { class D { public m() => #ident("super") }; constructor(#ident("super")) {} }; => A'
 --
 stderr:
-(program):1:35: Cannot use `#ident("super")` in member class `D`: the constructor declares an argument of that name.
+(program):1:35: Cannot use `"super"` in member class `D`: the constructor declares an argument of that name.
 --
 exit 1
 
 $ flan --eval 'class A { public m(#ident("this")) => this }; => new A().m(1)'
 --
 stderr:
-(program):1:20: Unused argument `#ident("this")`: use it, or mark it `unused`.
+(program):1:20: Unused argument `"this"`: use it, or mark it `unused`.
 --
 exit 1
 
 $ flan --eval 'class A { static const x = 1; public m(#ident("class")) => class.x }; => new A().m(1)'
 --
 stderr:
-(program):1:40: Unused argument `#ident("class")`: use it, or mark it `unused`.
+(program):1:40: Unused argument `"class"`: use it, or mark it `unused`.
 --
 exit 1
 
 $ flan --eval 'const #ident("this") = 1; class A { public m() => this }; => new A().m()'
 --
 stderr:
-(program):1:1: Unused variable `#ident("this")`: use it, or mark it `unused`.
+(program):1:1: Unused variable `"this"`: use it, or mark it `unused`.
 --
 exit 1
 
@@ -450,7 +450,7 @@ $ flan --eval 'fn f(class: #ident("class"), this: #ident("this")) => [#ident("cl
 $ flan unbound.fval1
 --
 stderr:
-flan: Unbound variable: `#ident("this")`.
+flan: Unbound variable: `"this"`.
 --
 exit 1
 

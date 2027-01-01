@@ -2,7 +2,7 @@ import { DebugStringifier } from '@this/codec-debug';
 import { CutLimits } from '@this/codec-fval1';
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { MessageText } from '@this/text-syntax';
+import { IdentifierUtil } from '@this/text-syntax';
 
 import { PrintStyle } from '#x/PrintStyle';
 
@@ -795,7 +795,7 @@ export class PrintFormat {
         }
 
         throw PrintFormat.#wrongLimit(
-          key, `\`@${MessageText.contentOf(value.string)}\``, subject);
+          key, `\`@${IdentifierUtil.nameTextOf(value.string)}\``, subject);
       }
 
       default: {

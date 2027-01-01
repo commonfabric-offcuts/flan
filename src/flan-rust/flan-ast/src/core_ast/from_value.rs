@@ -24,7 +24,7 @@ use crate::core_ast::{
 };
 use crate::stand_ins::class_text_of;
 use crate::{
-    CLASS_NAME, NotInProject, Project, StandIns, THIS_NAME, namespace_text_of, reference_text_of,
+    CLASS_NAME, NotInProject, Project, StandIns, THIS_NAME, reference_text_of, variable_text_of,
 };
 
 /// Maximum span `start` or `length` value (`Number.MAX_SAFE_INTEGER` = 2^53 - 1).
@@ -276,7 +276,7 @@ fn err_payload_form(
 fn err_declared_twice(path: Option<&[PathStep]>, name: &FlanStringAtom) -> AstError {
     AstError::at_path(
         path,
-        format!("Cannot declare `{}` twice.", reference_text_of(name)),
+        format!("Cannot declare `{}` twice.", variable_text_of(name)),
     )
 }
 
@@ -1245,10 +1245,7 @@ impl<'s> Reader<'s> {
             self.push_index(idx);
             let err = AstError::at_path(
                 self.cur_path(),
-                format!(
-                    "Cannot export `{}`: it {problem}.",
-                    reference_text_of(&name)
-                ),
+                format!("Cannot export `{}`: it {problem}.", variable_text_of(&name)),
             );
             self.pop_steps(2);
             return Err(err);
@@ -4649,7 +4646,7 @@ impl<'s> Reader<'s> {
             && let Some(used) = free.iter().find(|n| namespaces.contains(n))
         {
             self.push_static("body");
-            let shown = namespace_text_of(used);
+            let shown = variable_text_of(used);
             let reference = reference_text_of(used);
             let err = AstError::at_path(
                 self.cur_path(),

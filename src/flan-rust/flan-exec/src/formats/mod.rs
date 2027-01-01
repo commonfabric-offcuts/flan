@@ -29,8 +29,8 @@ use flan_tty::{
     AnsiRenderer, Color, MAX_WIDTH, MIN_WIDTH, Palette, PaletteKey, RESET, RenderWidth, Style,
 };
 use flan_util::{
-    FlanString, FlanStringAtom, FlanStringAtomBuf, LineTally, SOURCE_PRELUDE, SOURCE_TEXT,
-    content_of_string, exceeds_utf16_len, list_of, wtf8_utf16_len,
+    FlanString, FlanStringAtom, LineTally, SOURCE_PRELUDE, SOURCE_TEXT, content_of_string,
+    exceeds_utf16_len, list_of, name_text_of_atom, wtf8_utf16_len,
 };
 use num_bigint::BigInt;
 
@@ -520,15 +520,13 @@ fn eval_flan_code_parse(
             Some("expression") => FlanCodeForm::Expression,
             Some("module") => FlanCodeForm::Module,
             _ => {
-                let mut actual = FlanStringAtomBuf::from("`@");
-                actual.push_string(sym.as_atom());
-                actual.push_str("`");
+                let actual = format!("`@{}`", name_text_of_atom(sym.as_atom()));
                 return Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                     key: FlanStringAtom::from("form"),
                     expected: FlanStringAtom::from(
                         "`@program`, `@topLevel`, `@expression`, or `@module`",
                     ),
-                    actual: actual.into_atom(),
+                    actual: FlanStringAtom::from(actual),
                     subject: FlanStringAtom::from("keyword"),
                 })));
             }
@@ -726,7 +724,7 @@ fn parse_limit_option(
             Err(EvalError::Runtime(problem_err(Problem::OptionWrongValue {
                 key: key.clone(),
                 expected: FlanStringAtom::from("a positive integer or `@none`"),
-                actual: FlanStringAtom::from(format!("`@{}`", content_of_string(sym.as_atom()))),
+                actual: FlanStringAtom::from(format!("`@{}`", name_text_of_atom(sym.as_atom()))),
                 subject: subject.clone(),
             })))
         }
@@ -1433,11 +1431,18 @@ fn render_formatted_string(
     Ok(bounded.text)
 }
 
-/// Batching threshold for incremental text writes (matching `TextPassSink`).
-const INCREMENTAL_BATCH_BYTES: usize = 8192;
+/// The size of a batch of text which is written as it is made. It is the same in the
+/// JS (`TextBatcher`).
+const INCREMENTAL_BATCH_BYTES: usize = 65_536;
 
+/// Text which is written as it is made, in batches. A batch is as many characters as fit
+/// in [`INCREMENTAL_BATCH_BYTES`], and only the last may have fewer. So where one ends
+/// depends only on the whole text, and not on the pieces it came in, which are an
+/// implementation's own. That matters since a program can find out which of its writes
+/// failed, which should be the same in every implementation.
 struct IncrementalTextSink<'a> {
     stream: &'a OutputStreamHandle,
+    /// The text which is not yet written, less than a batch of it between calls.
     buf: String,
     write_err: Option<EvalError>,
     stopped: Rc<Cell<bool>>,
@@ -1478,7 +1483,32 @@ impl<'a> IncrementalTextSink<'a> {
         }
         self.buf.push_str(text);
         if self.buf.len() >= INCREMENTAL_BATCH_BYTES {
-            self.flush();
+            self.write_full_batches();
+        }
+    }
+
+    /// Writes every whole batch there is in the text which is held.
+    fn write_full_batches(&mut self) {
+        let mut written = 0;
+        while self.buf.len() - written >= INCREMENTAL_BATCH_BYTES {
+            let end = self
+                .buf
+                .floor_char_boundary(written + INCREMENTAL_BATCH_BYTES);
+            self.print(written..end);
+            if self.write_err.is_some() {
+                return;
+            }
+            written = end;
+        }
+        self.buf.drain(..written);
+    }
+
+    /// Writes a part of the text which is held. If that fails, all of it is dropped.
+    fn print(&mut self, part: std::ops::Range<usize>) {
+        if let Err(e) = self.stream.print_str(&self.buf.as_bytes()[part]) {
+            self.write_err = Some(e);
+            self.stopped.set(true);
+            self.buf.clear();
         }
     }
 
@@ -1486,10 +1516,7 @@ impl<'a> IncrementalTextSink<'a> {
         if self.write_err.is_some() || self.check_interrupt() || self.buf.is_empty() {
             return;
         }
-        if let Err(e) = self.stream.print_str(self.buf.as_bytes()) {
-            self.write_err = Some(e);
-            self.stopped.set(true);
-        }
+        self.print(0..self.buf.len());
         self.buf.clear();
     }
 }

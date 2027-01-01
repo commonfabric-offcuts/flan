@@ -292,7 +292,7 @@ describe('a top-level program', () => {
       .toStrictEqual([7n, 9n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('const #ident("a b") = 1; #ident("a b"); c'))).toStrictEqual(['c']);
     expect(() => run('const #ident("a b") = 1; const #ident("a b") = 2'))
-      .toThrow('Cannot declare `#ident("a b")` twice.');
+      .toThrow('Cannot declare `"a b"` twice.');
     expect(() => run('const x = 1; const #ident("x") = 2'))
       .toThrow('Cannot declare `x` twice.');
     expect(() => run('const #ident(x) = 2'))

@@ -364,7 +364,7 @@ export class ClassChecks {
 
     for (const [i, m] of node.instanceMethods.entries()) {
       const name     = /** @type {string} */ (m.name);
-      const nameText = () => IdentifierUtil.nameTextOf(name);
+      const nameText = () => IdentifierUtil.loneNameTextOf(name);
       let   message;
 
       if (methodNames.has(name)) {
@@ -399,7 +399,7 @@ export class ClassChecks {
         const what  = ClassChecks.#varWordOf(
           /** @type {ClassVar} */ (ivars.get(name)), true);
         const found = problem(`Cannot name ${ClassChecks.#memberWordOf(f)} `
-          + `\`${VarRef.referenceTextOf(name)}\` like ${what}.`, f.span,
+          + `\`${VarRef.variableTextOf(name)}\` like ${what}.`, f.span,
         AstWalk.step(path, 'instanceFuncs', i));
 
         if (found !== null) {
@@ -511,7 +511,7 @@ export class ClassChecks {
 
     for (const [i, m] of node.staticMethods.entries()) {
       const name     = /** @type {string} */ (m.name);
-      const nameText = () => IdentifierUtil.nameTextOf(name);
+      const nameText = () => IdentifierUtil.loneNameTextOf(name);
       let   message;
 
       if (methodNames.has(name)) {
@@ -598,7 +598,7 @@ export class ClassChecks {
     const ofClass   = new Map();
     const crossUse  = (/** @type {Map<string, string>} */ names,
         /** @type {string} */ name) =>
-      `Cannot use ${names.get(name)} \`${VarRef.referenceTextOf(name)}\` `
+      `Cannot use ${names.get(name)} \`${VarRef.variableTextOf(name)}\` `
         + ((names === ofObjects)
           ? 'in the class\'s static code.'
           : 'outside the class\'s static code.');
@@ -641,7 +641,7 @@ export class ClassChecks {
           message = crossUse(others, guardName);
         } else if (guardName === v.name) {
           message = `Cannot use ${side} variable `
-            + `\`${VarRef.referenceTextOf(v.name)}\` before it is assigned.`;
+            + `\`${VarRef.variableTextOf(v.name)}\` before it is assigned.`;
         } else if (targetOf(v.guard, new Set())?.viaKeyword) {
           message = 'Cannot use `class` except to begin a class or '
             + '`class.<name>`.';
@@ -713,7 +713,7 @@ export class ClassChecks {
                 + ` \`${MessageText.contentOf(
                   node.name ?? FabricObject.ANONYMOUS_NAME)}\` has no`
                 + ' static variable, static member class, or static helper'
-                + ` function \`${VarRef.referenceTextOf(n.name)}\`.`,
+                + ` function \`${VarRef.variableTextOf(n.name)}\`.`,
               n.span ?? where, nAt);
             } else if (getters.has(`${ClassChecks.#GETTER_PREFIX}${n.name}`)) {
               // As text, it would be the call of that getter.
@@ -761,7 +761,7 @@ export class ClassChecks {
               && (!assigns || ofMembers.has(n))) {
             if (!letCvars.has(n.name)) {
               return problem('Cannot assign to static variable'
-                + ` \`${VarRef.referenceTextOf(n.name)}\` outside a static block.`,
+                + ` \`${VarRef.variableTextOf(n.name)}\` outside a static block.`,
               n.span ?? where, nAt);
             } else if (!isStatic) {
               // A `static let` is assigned by the class's static code only.
@@ -812,8 +812,8 @@ export class ClassChecks {
       .map((v) => v.name));
     const neverAssigned = (/** @type {string} */ name) => ({
       message: members.has(name)
-        ? `Member class \`${VarRef.referenceTextOf(name)}\` is not made by the constructor.`
-        : `Instance variable \`${VarRef.referenceTextOf(name)}\` has no initializer, and no `
+        ? `Member class \`${VarRef.variableTextOf(name)}\` is not made by the constructor.`
+        : `Instance variable \`${VarRef.variableTextOf(name)}\` has no initializer, and no `
           + 'constructor assigns it.',
       ...ClassChecks.#varPlaceOf(node, path, 'instanceVars', name)
     });
@@ -855,7 +855,7 @@ export class ClassChecks {
         // variable, and assigns the variable from it (see the manual's
         // desugaring).
         return {
-          message: `Cannot declare \`${VarRef.referenceTextOf(name)}\` in the constructor: it is `
+          message: `Cannot declare \`${VarRef.variableTextOf(name)}\` in the constructor: it is `
             + `${ClassChecks.#varWordOf(
               /** @type {ClassVar} */ (ivars.get(name)), true)}'s name.`,
           span: a.span ?? ctor.span ?? node.span,
@@ -886,9 +886,9 @@ export class ClassChecks {
       } else if (!state.assigned.has(name)) {
         return {
           message: members.has(name)
-            ? `Member class \`${VarRef.referenceTextOf(name)}\` is not made on every path through `
+            ? `Member class \`${VarRef.variableTextOf(name)}\` is not made on every path through `
               + 'the constructor.'
-            : `Instance variable \`${VarRef.referenceTextOf(name)}\` is not assigned on every `
+            : `Instance variable \`${VarRef.variableTextOf(name)}\` is not assigned on every `
               + 'path through the constructor.',
           span: ctor.span ?? node.span,
           path: ctorPath
@@ -928,9 +928,9 @@ export class ClassChecks {
       .map((v) => v.name));
     const neverAssigned = (/** @type {string} */ name) => ({
       message: members.has(name)
-        ? `Static member class \`${VarRef.referenceTextOf(name)}\` is not made by the static `
+        ? `Static member class \`${VarRef.variableTextOf(name)}\` is not made by the static `
           + 'constructor.'
-        : `Static variable \`${VarRef.referenceTextOf(name)}\` has no initializer, and no static `
+        : `Static variable \`${VarRef.variableTextOf(name)}\` has no initializer, and no static `
           + 'block assigns it.',
       ...ClassChecks.#varPlaceOf(node, path, 'staticVars', name)
     });
@@ -973,9 +973,9 @@ export class ClassChecks {
       } else if (!state.assigned.has(name)) {
         return {
           message: members.has(name)
-            ? `Static member class \`${VarRef.referenceTextOf(name)}\` is not made on every path `
+            ? `Static member class \`${VarRef.variableTextOf(name)}\` is not made on every path `
               + 'through the static constructor.'
-            : `Static variable \`${VarRef.referenceTextOf(name)}\` is not assigned on every path `
+            : `Static variable \`${VarRef.variableTextOf(name)}\` is not assigned on every path `
               + 'through the static block.',
           span: ctor.span ?? node.span,
           path: ctorPath
@@ -1193,13 +1193,13 @@ export class ClassChecks {
                 : 'instance variable';
 
               return note({
-                message: `Cannot use ${what} \`${VarRef.referenceTextOf(name)}\` in ${owner} guard.`,
+                message: `Cannot use ${what} \`${VarRef.variableTextOf(name)}\` in ${owner} guard.`,
                 span:    ref.span ?? fallbackSpan,
                 path:    refPath
               });
             } else if (helpers.has(name)) {
               return note({
-                message: `Cannot use helper function \`${VarRef.referenceTextOf(name)}\` in `
+                message: `Cannot use helper function \`${VarRef.variableTextOf(name)}\` in `
                   + `${owner} guard.`,
                 span: ref.span ?? fallbackSpan,
                 path: refPath
@@ -1248,7 +1248,7 @@ export class ClassChecks {
         const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => (staticFuncs.has(ref.name)
             ? note({
-              message: `Cannot use static helper function \`${VarRef.referenceTextOf(ref.name)}\` in `
+              message: `Cannot use static helper function \`${VarRef.variableTextOf(ref.name)}\` in `
                 + `${owner} guard.`,
               span: ref.span ?? fallbackSpan,
               path: refPath
@@ -1324,9 +1324,9 @@ export class ClassChecks {
 
               return {
                 message: isMember
-                  ? `Cannot use static member class \`${VarRef.referenceTextOf(name)}\` before it `
+                  ? `Cannot use static member class \`${VarRef.variableTextOf(name)}\` before it `
                     + 'is made.'
-                  : `Cannot use static variable \`${VarRef.referenceTextOf(name)}\` before it is `
+                  : `Cannot use static variable \`${VarRef.variableTextOf(name)}\` before it is `
                     + 'assigned.',
                 span: ref.span ?? fallbackSpan,
                 path: refPath
@@ -1387,9 +1387,9 @@ export class ClassChecks {
           if (context.ivars.has(name)) {
             return {
               message: context.isStatic
-                ? `Cannot declare \`${VarRef.referenceTextOf(name)}\` in a static block: it is a `
+                ? `Cannot declare \`${VarRef.variableTextOf(name)}\` in a static block: it is a `
                   + 'static variable\'s name.'
-                : `Cannot declare \`${VarRef.referenceTextOf(name)}\` in the constructor: it is `
+                : `Cannot declare \`${VarRef.variableTextOf(name)}\` in the constructor: it is `
                   + `${ClassChecks.#varWordOf(context.ivars.get(name), true)}'s `
                   + 'name.',
               span: decls[i].span ?? here,
@@ -1502,7 +1502,7 @@ export class ClassChecks {
           return found;
         } else if (node.opt && !(context.ivars.get(name).opt ?? false)) {
           return {
-            message: `Cannot assign with \`?\` to \`${VarRef.referenceTextOf(name)}\`: it is declared `
+            message: `Cannot assign with \`?\` to \`${VarRef.variableTextOf(name)}\`: it is declared `
               + 'without `?`, so it may not hold `void`.',
             span: here,
             path
@@ -1510,7 +1510,7 @@ export class ClassChecks {
         } else if (state.maybe.has(name) && !context.ivars.get(name).mutable) {
           return {
             message: `Cannot assign ${context.isStatic ? 'static' : 'instance'} `
-              + `variable \`${VarRef.referenceTextOf(name)}\` twice.`,
+              + `variable \`${VarRef.variableTextOf(name)}\` twice.`,
             span: here,
             path
           };
@@ -1733,13 +1733,13 @@ export class ClassChecks {
 
     if ((cls.kind !== 'class') || node.opt) {
       return {
-        message: `Cannot assign ${word} \`${VarRef.referenceTextOf(name)}\` anything but a class.`,
+        message: `Cannot assign ${word} \`${VarRef.variableTextOf(name)}\` anything but a class.`,
         span: here,
         path
       };
     } else if (state.maybe.has(name)) {
       return {
-        message: `Cannot make ${word} \`${VarRef.referenceTextOf(name)}\` twice.`,
+        message: `Cannot make ${word} \`${VarRef.variableTextOf(name)}\` twice.`,
         span: here,
         path
       };
@@ -1757,7 +1757,7 @@ export class ClassChecks {
       // made already, none of whose code runs as this one is made.
       if (!state.assigned.has(sup.name)) {
         return {
-          message: `Cannot use ${word} \`${VarRef.referenceTextOf(sup.name)}\` before it is made.`,
+          message: `Cannot use ${word} \`${VarRef.variableTextOf(sup.name)}\` before it is made.`,
           span: sup.span ?? here,
           path: supAt
         };
@@ -1942,7 +1942,7 @@ export class ClassChecks {
     const unassigned  = (/** @type {string} */ name, /** @type {*} */ n,
         /** @type {?FlanSpan} */ where,
         /** @type {?ReadonlyArray<string|number>} */ at) => ({
-      message: `Cannot use ${side} variable \`${VarRef.referenceTextOf(name)}\` before it is `
+      message: `Cannot use ${side} variable \`${VarRef.variableTextOf(name)}\` before it is `
         + 'assigned.',
       span: n.span ?? where,
       path: at
@@ -1979,7 +1979,7 @@ export class ClassChecks {
           // A `let` once assigned (on every path so far) may be assigned
           // again anywhere; any first assignment is a statement's.
           return {
-            message: `Cannot assign ${side} variable \`${VarRef.referenceTextOf(n.name)}\` here: `
+            message: `Cannot assign ${side} variable \`${VarRef.variableTextOf(n.name)}\` here: `
               + (isStatic
                 ? 'a static block assigns one only in a statement of its '
                   + 'body, or of a block of an `if` there.'
@@ -2019,7 +2019,7 @@ export class ClassChecks {
             : {
               message: `Cannot use ${helpers.get(name)
                 ?? (isStatic ? 'static member class' : 'member class')} `
-                + `\`${VarRef.referenceTextOf(name)}\` before every ${side} variable is assigned.`,
+                + `\`${VarRef.variableTextOf(name)}\` before every ${side} variable is assigned.`,
               span: n.span ?? where,
               path: at
             };
@@ -2078,7 +2078,7 @@ export class ClassChecks {
             message: (ivars.get(n.name).memberClass
               ? template.replace('instance variable', 'member class')
               : template)
-              .replace('%', () => VarRef.referenceTextOf(n.name)),
+              .replace('%', () => VarRef.variableTextOf(n.name)),
             span:    n.span ?? where,
             path:    at
           })
@@ -2233,19 +2233,19 @@ export class ClassChecks {
     if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
       return (argDecls.length === 0)
         ? null
-        : `Cannot define getter \`${IdentifierUtil.nameTextOf(name)}\` with arguments: a`
+        : `Cannot define getter \`${IdentifierUtil.loneNameTextOf(name)}\` with arguments: a`
           + ' getter call passes none.';
     } else if (!name.startsWith(ClassChecks.#OPERATOR_PREFIX)) {
       return null;
     } else if (!isStatic && ClassChecks.#CLASS_SIDE_OPERATORS.has(name)) {
-      return `Cannot define method \`${IdentifierUtil.nameTextOf(name)}\`: it is a class's own`
+      return `Cannot define method \`${IdentifierUtil.loneNameTextOf(name)}\`: it is a class's own`
         + ' method, not an object\'s.';
     } else if (!ClassChecks.#OBJECT_OPERATORS.has(name)
         && !(isStatic && ClassChecks.#CLASS_OPERATORS.has(name))) {
       return isStatic
-        ? `Cannot define static method \`${IdentifierUtil.nameTextOf(name)}\`: no operator a`
+        ? `Cannot define static method \`${IdentifierUtil.loneNameTextOf(name)}\`: no operator a`
           + ' class may define for itself calls it.'
-        : `Cannot define method \`${IdentifierUtil.nameTextOf(name)}\`: no operator a class`
+        : `Cannot define method \`${IdentifierUtil.loneNameTextOf(name)}\`: no operator a class`
           + ' may define for its objects calls it.';
     }
 
@@ -2273,7 +2273,7 @@ export class ClassChecks {
       : `${count(min)} or ${count(max)}`;
     const how    = (max === 0) ? '' : ', positionally';
 
-    return `Cannot define ${what} \`${IdentifierUtil.nameTextOf(name)}\` with these arguments:`
+    return `Cannot define ${what} \`${IdentifierUtil.loneNameTextOf(name)}\` with these arguments:`
       + ` its operator passes ${passes}${how}.`;
   }
 

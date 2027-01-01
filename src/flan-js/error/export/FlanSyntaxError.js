@@ -23,7 +23,7 @@ import { FlanError } from '#x/FlanError';
  * ("Quoting in messages"), by `MessageText`: a key, a keyword, or a tag it
  * takes as itself, by `contentOf()`; and a token, a character, or a run of
  * the text, which it takes as written, by `visibleOf()`. A name it takes as
- * a program writes it (a variable's, by `VarRef.referenceTextOf()`, and a
+ * a program writes it (a variable's, by `VarRef.variableTextOf()`, and a
  * method's, by `IdentifierUtil.nameTextOf()`) is made so by its caller.
  *
  * A located error carries the 1-based line and column at which the problem
@@ -1733,14 +1733,15 @@ export class FlanSyntaxError extends FlanError {
    * place, but not as `* <name>: `: with a space or tab before the name, or
    * none or one between the name and its `:`.
    *
-   * @param {string} name The argument's name, as a reference to it is
+   * @param {string} name The argument's name, as a message shows it.
+   * @param {string} reference The argument's name, as a reference to it is
    *   written.
    * @param {object} location Where (the entry's `*`).
    * @returns {FlanSyntaxError} The error.
    */
-  static docSectionEntryForm(name, location) {
+  static docSectionEntryForm(name, reference, location) {
     return new FlanSyntaxError(
-      `The entry of \`${name}\` in \`* args:\` must be written \`* ${name}: <text>\`, with the name right after the \`* \` and the \`:\` right after the name.`,
+      `The entry of \`${name}\` in \`* args:\` must be written \`* ${reference}: <text>\`, with the name right after the \`* \` and the \`:\` right after the name.`,
       location);
   }
 
@@ -2180,16 +2181,17 @@ export class FlanSyntaxError extends FlanError {
    * variable which may hold `void` (`let ?<name>`, or with a guard,
    * `let <name> :: ?<guard>`) may start out without a value.
    *
-   * @param {string} name The name, as a program writes a reference to it.
-   * @param {?string} guardName The name of its guard, written the same way, or
-   *   `null` if it has none.
+   * @param {string} name The name, as a message shows it.
+   * @param {string} reference The name, as a program writes a reference to it.
+   * @param {?string} guardName The name of its guard, as a program writes a
+   *   reference to it, or `null` if it has none.
    * @param {object} location Where the name is.
    * @returns {FlanSyntaxError} The error.
    */
-  static letWithoutValue(name, guardName, location) {
+  static letWithoutValue(name, reference, guardName, location) {
     const optForm = (guardName === null)
-      ? `let ?${name}`
-      : `let ${name} :: ?${guardName}`;
+      ? `let ?${reference}`
+      : `let ${reference} :: ?${guardName}`;
 
     return new FlanSyntaxError(
       `Cannot declare \`${name}\` without a value: only \`${optForm}\` `
@@ -2204,7 +2206,8 @@ export class FlanSyntaxError extends FlanError {
    * never declared, one a later `let` declares, and one the environment
    * binds, such as `stdout`).
    *
-   * @param {string} name The name, as a program writes a reference to it.
+   * @param {string} name The name, as a message shows it, or for a `const`,
+   *   as a program writes a reference to it.
    * @param {string} kind What the name is: `const`, `argument`, `catch name`,
    *   `function`, `class`, `import`, or `undeclared`.
    * @param {object} location Where the name is.
@@ -2495,7 +2498,7 @@ export class FlanSyntaxError extends FlanError {
    * optional (`let <name>` rather than `let ?<name>`, or the same with a
    * guard), which may not hold `void`.
    *
-   * @param {string} name The name, as a program writes a reference to it.
+   * @param {string} name The name, as a message shows it.
    * @param {object} location Where the `?` is.
    * @returns {FlanSyntaxError} The error.
    */

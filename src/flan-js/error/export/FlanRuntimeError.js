@@ -247,7 +247,7 @@ export class FlanRuntimeError extends FlanError {
    * of something which the program is granted. Found as {@link #importNoModule}
    * is.
    *
-   * @param {string} reference The reference, as a program writes it.
+   * @param {string} reference The variable's name, as a message shows it.
    * @returns {FlanRuntimeError} The error.
    */
   static notGrantedToModule(reference) {
@@ -1182,7 +1182,7 @@ export class FlanRuntimeError extends FlanError {
    * program never makes one (the parser rejects such an assignment); an AST
    * built by other means may.
    *
-   * @param {string} name The name, as a program writes a reference to it.
+   * @param {string} name The name, as a message shows it.
    * @returns {FlanRuntimeError} The error.
    */
   static notAVariable(name) {
@@ -1851,8 +1851,7 @@ export class FlanRuntimeError extends FlanError {
    * evaluated: the run's definitions are evaluated in order, and a class's
    * superclass expression as its class is.
    *
-   * @param {string} reference The reference to the name, as a program writes
-   *   it.
+   * @param {string} reference The name, as a message shows it.
    * @returns {FlanRuntimeError} The error.
    */
   static definitionNotEvaluated(reference) {
@@ -2006,8 +2005,7 @@ export class FlanRuntimeError extends FlanError {
    * of it by other code before then. It ends the run (see
    * `ProblemCatalog.endsRun()`).
    *
-   * @param {string} reference The reference to the variable, as a program
-   *   writes it.
+   * @param {string} reference The variable's name, as a message shows it.
    * @param {boolean} isStatic Whether it is a static variable.
    * @param {boolean} isMemberClass Whether it is a member class's name, which
    *   is assigned as the member class is made.
@@ -2027,9 +2025,7 @@ export class FlanRuntimeError extends FlanError {
    * A variable reference whose name is not bound in the environment the
    * expression is evaluated in.
    *
-   * @param {string} reference The reference, as a program writes it: the
-   *   name, or the `#ident("<name>")` form for a name which is not written
-   *   as a variable by itself.
+   * @param {string} reference The variable's name, as a message shows it.
    * @param {?ErrorSpan} [span] The span of the reference, as a fact of the
    *   problem, for a reference in a program other than the one the error is
    *   located in (one a vat is made of); `null` (the default) for none.

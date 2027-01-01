@@ -153,7 +153,7 @@ exit 1
 $ flan --eval '#ident("a.b") = 1'
 --
 stderr:
-(program):1:1: Cannot assign to undeclared variable `#ident("a.b")`.
+(program):1:1: Cannot assign to undeclared variable `"a.b"`.
 --
 exit 1
 
@@ -195,7 +195,7 @@ exit 1
 $ flan --eval 'import #ident("import") from core:base; #ident("import").import'
 --
 stderr:
-(program):1:41-63: Cannot import `"import".import`: `core:base` has no `import`.
+(program):1:41-63: Cannot import `"import".import`: `core:base` has no `"import"`.
 --
 exit 1
 
@@ -233,7 +233,7 @@ exit 1
 $ flan --eval '#ident("break a b") = 1'
 --
 stderr:
-(program):1:1: Cannot assign to undeclared variable `#ident("break a b")`.
+(program):1:1: Cannot assign to undeclared variable `breaker #ident("a b")`.
 --
 exit 1
 

@@ -3,6 +3,7 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { IdentifierUtil } from '@this/text-syntax';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
@@ -266,7 +267,7 @@ export class FabricLoader extends FabricObject {
         key, ['Symbol'], value.className, 'keyword');
     } else if (!FabricLoader.#SCOPES.includes(value.string)) {
       throw FlanRuntimeError.optionWrongValue(key, '`@public` or `@module`',
-        `\`@${value.string}\``, 'keyword');
+        `\`@${IdentifierUtil.nameTextOf(value.string)}\``, 'keyword');
     }
 
     return value.string === 'public';
@@ -288,7 +289,7 @@ export class FabricLoader extends FabricObject {
     } else if (!FabricLoader.#KINDS.includes(value.string)) {
       throw FlanRuntimeError.methodArgValue(method, index,
         '`@file`, `@directory`, or `@plainDirectory`',
-        `\`@${value.string}\``);
+        `\`@${IdentifierUtil.nameTextOf(value.string)}\``);
     }
 
     return /** @type {NameKind} */ (value.string);

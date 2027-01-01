@@ -27,8 +27,8 @@ import { SpanText } from '#x/SpanText';
  *   identifier (`."get length"`), and any other name or word as a message
  *   shows a string (`MessageText.contentOf()`).
  * * `string`: a `string`; as a fact, its text. Words, a phrase which a
- *   message reads as is (what an argument must be, say), or a reference as
- *   a program writes it, each of which a template shows as it is but for
+ *   message reads as is (what an argument must be, say), or a variable's
+ *   name as a message shows it, each of which a template shows as it is but for
  *   the characters which are not graphic (`MessageText.visibleOf()`); or
  *   a text quoted as itself (a source, a command-line option), which it
  *   shows as a symbol's.
@@ -355,9 +355,10 @@ export class ProblemCatalog {
   static #makeTemplates() {
     const call    = (f) => ProblemCatalog.#callOf(f);
     const method  = (n) => IdentifierUtil.nameTextOf(n);
+    const lone    = (n) => IdentifierUtil.loneNameTextOf(n);
 
     // A name, a key, or a word, shown as a message shows a string (`text`);
-    // and a phrase, or a reference as a program writes it, shown as it is
+    // and a phrase, or a variable's name already so shown, shown as it is
     // but for the characters which are not graphic (`shown`).
     const text    = (s) => MessageText.contentOf(s);
     const shown   = (s) => MessageText.visibleOf(s);
@@ -474,7 +475,7 @@ export class ProblemCatalog {
 
       ['AsWrongResult',
         'methodName:symbol toClassName:symbol className:symbol',
-        (f) => `The method \`${method(f.methodName)}\` converting to class`
+        (f) => `The method \`${lone(f.methodName)}\` converting to class`
           + ` \`${text(f.toClassName)}\` produced ${value(f)}.`],
 
       ['BlobTooLong', 'max:int',
@@ -670,8 +671,8 @@ export class ProblemCatalog {
       // which has it is not the one the error is reported in: that of a vat
       // being made.
       ['ImportNoName', 'name:symbol source:string span?:span',
-        (f) => `Cannot import \`${method(f.name)}\` from \`${text(f.source)}\`:`
-          + ` it has no \`${method(f.name)}\`.`],
+        (f) => `Cannot import \`${lone(f.name)}\` from \`${text(f.source)}\`:`
+          + ` it has no \`${lone(f.name)}\`.`],
 
       // The module which the import is from can't be loaded. `module` is its
       // whole name, if that is settled.
@@ -688,7 +689,7 @@ export class ProblemCatalog {
       ['ImportNoNamespaceName',
         'reference:string name:symbol source:string span?:span',
         (f) => `Cannot import \`${shown(f.reference)}\`:`
-          + ` \`${text(f.source)}\` has no \`${method(f.name)}\`.`],
+          + ` \`${text(f.source)}\` has no \`${lone(f.name)}\`.`],
 
       ['ImportNoSource', 'source:string span?:span',
         (f) => `Cannot import from \`${text(f.source)}\`: no such source.`],
@@ -787,7 +788,7 @@ export class ProblemCatalog {
       ['MethodNotOverridable',
         'className:symbol name:symbol superclassName:symbol static?:boolean',
         (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
-          + `method \`${method(f.name)}\` of class`
+          + `method \`${lone(f.name)}\` of class`
           + ` \`${text(f.superclassName)}\` in class \`${text(f.className)}\`.`],
 
       ['MethodResult', 'methodName:symbol expected:string+ actual:string+',

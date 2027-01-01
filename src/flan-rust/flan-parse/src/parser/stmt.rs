@@ -15,7 +15,7 @@ use super::expr::{is_assignment_operator, is_binary_operator, is_signed_start};
 use super::{
     BinderKind, BlockPending, DeclKind, DeferredAssignment, ParseError, ParseFrame, ParseMode,
     ParsedBody, Parser, PrimaryResult, ResultKind, Ret, Step, Task, ValueItem, is_reserved_word,
-    namespace_text_of, reference_text_of,
+    reference_text_of, variable_text_of,
 };
 
 impl<'a> Parser<'a> {
@@ -662,7 +662,7 @@ impl<'a> Parser<'a> {
                 if self.decl_scopes.contains_in_current(&name) {
                     return Err(self.syn_msg(
                         name_tok.pos,
-                        format!("Cannot declare `{}` twice.", reference_text_of(&name)),
+                        format!("Cannot declare `{}` twice.", variable_text_of(&name)),
                     ));
                 }
 
@@ -673,11 +673,12 @@ impl<'a> Parser<'a> {
 
                 if is_let && !self.lexer.peek_token().is_punct("=") {
                     if !optional {
-                        let shown = reference_text_of(&name);
+                        let shown = variable_text_of(&name);
+                        let reference = reference_text_of(&name);
                         let opt_form = match &guard {
-                            None => format!("let ?{shown}"),
+                            None => format!("let ?{reference}"),
                             Some(g) => {
-                                format!("let {shown} :: ?{}", reference_text_of(&g.name))
+                                format!("let {reference} :: ?{}", reference_text_of(&g.name))
                             }
                         };
                         return Err(self.syn_msg(
@@ -819,7 +820,7 @@ impl<'a> Parser<'a> {
 
     pub(super) fn check_assignable(
         &self,
-        shown: &str,
+        name: &FlanStringAtom,
         kind: Option<DeclKind>,
         first_pos: usize,
         mark_pos: Option<usize>,
@@ -830,9 +831,13 @@ impl<'a> Parser<'a> {
                 DeclKind::Let | DeclKind::LetOpt | DeclKind::InstanceVar | DeclKind::InstanceVarOpt
             )
         ) {
+            let shown = variable_text_of(name);
             let msg = match kind {
                 None => format!("Cannot assign to undeclared variable `{shown}`."),
-                Some(DeclKind::Const) => format!("Cannot assign to `const {shown}`."),
+                // A `const` is shown as the text which declares it begins.
+                Some(DeclKind::Const) => {
+                    format!("Cannot assign to `const {}`.", reference_text_of(name))
+                }
                 Some(DeclKind::Function) => format!("Cannot assign to function `{shown}`."),
                 Some(DeclKind::Class) => format!("Cannot assign to class `{shown}`."),
                 Some(DeclKind::Argument) => format!("Cannot assign to argument `{shown}`."),
@@ -855,7 +860,8 @@ impl<'a> Parser<'a> {
             return Err(self.syn_msg(
                 q_pos,
                 format!(
-                    "Cannot assign with `?` to `{shown}`: it is declared without `?`, so it may not hold `void`."
+                    "Cannot assign with `?` to `{}`: it is declared without `?`, so it may not hold `void`.",
+                    variable_text_of(name)
                 ),
             ));
         }
@@ -883,12 +889,14 @@ impl<'a> Parser<'a> {
             && target.start == first_pos
         {
             // A namespace's binding, which is an import's, and may not be assigned.
-            let shown = format!(
-                "{}.{}",
-                namespace_text_of(&target.namespace),
-                name_text_of_atom(&target.key)
-            );
-            self.check_assignable(&shown, Some(DeclKind::Import), first_pos, None)?;
+            return Err(self.syn_msg(
+                first_pos,
+                format!(
+                    "Cannot assign to import `{}.{}`.",
+                    variable_text_of(&target.namespace),
+                    name_text_of_atom(&target.key)
+                ),
+            ));
         }
         let kind = self.declaration_of(&name);
         let depth = self.decl_scopes.depth_of(&name);
@@ -929,9 +937,8 @@ impl<'a> Parser<'a> {
             }));
         }
 
-        let shown = reference_text_of(&name);
         if !waits {
-            self.check_assignable(&shown, kind, first_pos, None)?;
+            self.check_assignable(&name, kind, first_pos, None)?;
         }
 
         let op_tok = self.lexer.next_token()?;
@@ -956,14 +963,13 @@ impl<'a> Parser<'a> {
                 .assignments
                 .push(DeferredAssignment {
                     name: name.clone(),
-                    text: shown,
                     kind,
                     depth,
                     first_pos,
                     mark_pos: mark.as_ref().map(|t| t.pos),
                 });
         } else if let Some(ref q_tok) = mark {
-            self.check_assignable(&shown, kind, first_pos, Some(q_tok.pos))?;
+            self.check_assignable(&name, kind, first_pos, Some(q_tok.pos))?;
         }
 
         if op_str != "=" {
@@ -1161,7 +1167,7 @@ impl<'a> Parser<'a> {
             {
                 return Err(self.syn_msg(
                     name_tok.pos,
-                    format!("Cannot declare `{}` twice.", reference_text_of(&name)),
+                    format!("Cannot declare `{}` twice.", variable_text_of(&name)),
                 ));
             }
 
@@ -1221,7 +1227,7 @@ impl<'a> Parser<'a> {
         {
             return Err(self.syn_msg(
                 name_tok.pos,
-                format!("Cannot declare `{}` twice.", reference_text_of(&name)),
+                format!("Cannot declare `{}` twice.", variable_text_of(&name)),
             ));
         }
 

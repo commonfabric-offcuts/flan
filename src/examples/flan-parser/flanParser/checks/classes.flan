@@ -4,7 +4,7 @@ constructors' arguments.
 ---
 
 import { guardsOf, madeName } from module:nodes
-import { shownMember, shownName, stop } from module:problems
+import { shownLone, shownMember, shownVariable, stop } from module:problems
 import {
   CHECK_ORDER, itemsOf, membersOf, partsOf, scopeOfClass, sharedOf, startOf,
   walk
@@ -206,7 +206,7 @@ class ClassChecker {
     nodesAt(isStatic ? @staticMethods : @instanceMethods).forEach(
       fn (-, method) {
         const name  = method.payload[@name]
-        const shown = shownMember(name.string)
+        const shown = shownLone(name.string)
         const ?word = words[name]
 
         fn fail(problem :: String) :: void {
@@ -252,7 +252,7 @@ class ClassChecker {
     isStatic :: Boolean
   ) :: ?String {
     const args  = method.payload[@args]
-    const shown = shownMember(name)
+    const shown = shownLone(name)
     const what  = isStatic ? "static method" : "method"
     const key   = name as Symbol
 
@@ -317,7 +317,7 @@ class ClassChecker {
       ? "in the class's static code"
       : "outside the class's static code")
 
-    stop(`Cannot use ${word} $`${shownName(name.string)}$` ${side}.`, at)
+    stop(`Cannot use ${word} $`${shownVariable(name.string)}$` ${side}.`, at)
   }
 
   ---
@@ -344,7 +344,7 @@ class ClassChecker {
         stop(
           ```
             Cannot use ${isStatic ? "static" : "instance"} variable \
-            `${shownName(name.string)}` before it is assigned.
+            `${shownVariable(name.string)}` before it is assigned.
             -```,
           at)
       } else if (isClassWord(name)) {
@@ -411,7 +411,7 @@ class ClassChecker {
         if (!isMutable(name)) {
           stop(
             ```
-              Cannot assign to static variable `${shownName(name.string)}` \
+              Cannot assign to static variable `${shownVariable(name.string)}` \
               outside a static block.
               -```,
             at)
@@ -537,8 +537,8 @@ class ClassChecker {
               && !(mayMake && code[@isMaker]? && !item[@state]?)) {
             stop(
               ```
-                Cannot ${before} ${words[name]} `${shownName(name.string)}` \
-                ${after}.
+                Cannot ${before} ${words[name]} \
+                `${shownVariable(name.string)}` ${after}.
                 -```,
               startOf(node))
           }
@@ -574,7 +574,7 @@ class ClassChecker {
 
           if (word?) {
             stop(
-              `Cannot use ${word} $`${shownName(name.string)}$` in ${
+              `Cannot use ${word} $`${shownVariable(name.string)}$` in ${
                 whose} guard.`,
               startOf(guard))
           }

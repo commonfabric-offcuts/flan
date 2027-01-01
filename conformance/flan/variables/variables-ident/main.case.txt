@@ -113,126 +113,126 @@ exit 2
 $ fvi --no-read 'stdout.printStr("not printed"); #ident("two words")(1, 2)'
 --
 stderr:
-(program):1:33-51: Unbound variable: `#ident("two words")`.
+(program):1:33-51: Unbound variable: `"two words"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("const")'
 --
 stderr:
-(program):1:1-15: Unbound variable: `#ident("const")`.
+(program):1:1-15: Unbound variable: `"const"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("void").class.name'
 --
 stderr:
-(program):1:1-14: Unbound variable: `#ident("void")`.
+(program):1:1-14: Unbound variable: `"void"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("import")'
 --
 stderr:
-(program):1:1-16: Unbound variable: `#ident("import")`.
+(program):1:1-16: Unbound variable: `"import"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("export")'
 --
 stderr:
-(program):1:1-16: Unbound variable: `#ident("export")`.
+(program):1:1-16: Unbound variable: `"export"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("unused")'
 --
 stderr:
-(program):1:1-16: Unbound variable: `#ident("unused")`.
+(program):1:1-16: Unbound variable: `"unused"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("try")'
 --
 stderr:
-(program):1:1-13: Unbound variable: `#ident("try")`.
+(program):1:1-13: Unbound variable: `"try"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("catch")'
 --
 stderr:
-(program):1:1-15: Unbound variable: `#ident("catch")`.
+(program):1:1-15: Unbound variable: `"catch"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("finally")'
 --
 stderr:
-(program):1:1-17: Unbound variable: `#ident("finally")`.
+(program):1:1-17: Unbound variable: `"finally"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("throw")'
 --
 stderr:
-(program):1:1-15: Unbound variable: `#ident("throw")`.
+(program):1:1-15: Unbound variable: `"throw"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("new")'
 --
 stderr:
-(program):1:1-13: Unbound variable: `#ident("new")`.
+(program):1:1-13: Unbound variable: `"new"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("final")'
 --
 stderr:
-(program):1:1-15: Unbound variable: `#ident("final")`.
+(program):1:1-15: Unbound variable: `"final"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("public")'
 --
 stderr:
-(program):1:1-16: Unbound variable: `#ident("public")`.
+(program):1:1-16: Unbound variable: `"public"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("static")'
 --
 stderr:
-(program):1:1-16: Unbound variable: `#ident("static")`.
+(program):1:1-16: Unbound variable: `"static"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("extends")'
 --
 stderr:
-(program):1:1-17: Unbound variable: `#ident("extends")`.
+(program):1:1-17: Unbound variable: `"extends"`.
 --
 exit 2
 
 $ fvi --no-read '#ident("this")'
 --
 stderr:
-(program):1:1-14: Unbound variable: `#ident("this")`.
+(program):1:1-14: Unbound variable: `"this"`.
 --
 exit 2
 
 $ fvi --no-read '[#ident("")]'
 --
 stderr:
-(program):1:2-11: Unbound variable: `#ident("")`.
+(program):1:2-11: Unbound variable: `""`.
 --
 exit 2
 
 $ fvi --no-read '#ident("a\"b\n")'
 --
 stderr:
-(program):1:1-16: Unbound variable: `#ident("a\"b\n")`.
+(program):1:1-16: Unbound variable: `"a\"b\n"`.
 --
 exit 2
 

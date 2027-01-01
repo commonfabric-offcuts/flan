@@ -133,16 +133,11 @@ prints come to less than that, and no read or write to `stderr` follows them,
 the program catches nothing: the failure is found as the run ends, and reported
 with no location, with status 1.
 
-The two still differ in a value which is written as it is made (with
-`incrementalWrites: true`, or as `fvi` writes one with
-`--incremental-writes=on`). Its text comes in pieces, which are put together
-into batches of their own before they are held with the rest. The JS ends such a
-batch (`TextBatcher`, in `@this/output`) before the piece which would make it
-longer than 65,536 UTF-16 code units, and the Rust (`IncrementalTextSink`, in
-`flan-exec`) after the piece which brings it to 8,192 bytes of UTF-8. So what is
-held may reach its size at different points in the value, and then what is left
-of the value to hold is different too, and so is the print at which a later
-write fails.
+A value which is written as it is made (with `incrementalWrites: true`, or as
+`fvi` writes one with `--incremental-writes=on`) is printed as more than one
+text, and so the same goes for where one ends and the next begins. In both, each
+but the last is as many characters as fit in 65,536 bytes of UTF-8
+(`TextBatcher`, in `@this/output`, and `IncrementalTextSink`, in `flan-exec`).
 
 A write which finds the reader gone (the host's `EPIPE`) is not a shortfall: it
 ends the run at once, quietly, with status 141, so no code sees which call

@@ -11,7 +11,7 @@ import { VarRef } from '#x/VarRef';
  * `At the root: `). They live here, beside the code which finds the problems,
  * rather than on the error class. Each shows what its message quotes as the
  * manual's errors page states ("Quoting in messages"): a variable's name as a
- * reference to it is written (`VarRef.referenceTextOf()`), and a key, a
+ * reference to it is written (`VarRef.variableTextOf()`), and a key, a
  * keyword, a tag, or a class's name as a message shows a string
  * (`MessageText.contentOf()`).
  */
@@ -32,7 +32,7 @@ export class FlanAstErrors {
    */
   static declaredTwice(path, name) {
     return FlanAstErrors.#error(path,
-      `Cannot declare \`${VarRef.referenceTextOf(name)}\` twice.`);
+      `Cannot declare \`${VarRef.variableTextOf(name)}\` twice.`);
   }
 
   /**
@@ -47,7 +47,7 @@ export class FlanAstErrors {
    */
   static exportNotDefined(path, name, problem) {
     return FlanAstErrors.#error(path,
-      `Cannot export \`${VarRef.referenceTextOf(name)}\`: it ${problem}.`);
+      `Cannot export \`${VarRef.variableTextOf(name)}\`: it ${problem}.`);
   }
 
   /**
@@ -197,7 +197,7 @@ export class FlanAstErrors {
    */
   static namespaceAsValue(path, name) {
     return FlanAstErrors.#error(path,
-      `Cannot use namespace \`${VarRef.namespaceTextOf(name)}\` as a value; `
+      `Cannot use namespace \`${VarRef.variableTextOf(name)}\` as a value; `
         + `name one of its bindings, \`${VarRef.referenceTextOf(name)}.<name>\`.`);
   }
 

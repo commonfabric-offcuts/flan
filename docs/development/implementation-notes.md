@@ -2032,9 +2032,11 @@ its kind to an `IntfOutputSink`. The entry points differ only in the sink:
   a renderer wrap and border lines without parsing text.
 
 * `TextPassSink` and `AnsiPassSink`, the incremental paths, which `write()`
-  is given, pass the text on to a function as it is made, in batches of
-  about 64 Ki code units, rather than collect it: `TextPassSink` as plain
-  text, laid out as `TextSink` lays it out, and `AnsiPassSink` rendered.
+  is given, pass the text on to a function as it is made, in batches of 65,536
+  bytes of UTF-8, rather than collect it: `TextPassSink` as plain text, laid out
+  as `TextSink` lays it out, and `AnsiPassSink` rendered. `TextBatcher` cuts the
+  batches by their size alone, and not where a piece ends, so that they are the
+  same as the Rust's, whose writers cut the text into other pieces.
 
 So the choice of styling is made once, at the start of an operation, and the
 paths cannot disagree about layout. `fvi` makes the same choice once per

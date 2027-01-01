@@ -30,6 +30,54 @@ pub const MAX_TAG_COMPONENTS: usize = 10;
 /// The most digits a tag version may have.
 pub const MAX_VERSION_DIGITS: usize = 10;
 
+/// Reserved words (`ReservedWords.WORDS`).
+pub const RESERVED_WORDS: &[&str] = &[
+    "true",
+    "false",
+    "null",
+    "undefined",
+    "infinity",
+    "nan",
+    "void",
+    "hole",
+    "delete",
+    "project",
+    "import",
+    "export",
+    "module",
+    "unused",
+    "const",
+    "let",
+    "if",
+    "else",
+    "block",
+    "breaker",
+    "while",
+    "break",
+    "continue",
+    "fn",
+    "return",
+    "try",
+    "catch",
+    "finally",
+    "throw",
+    "new",
+    "class",
+    "final",
+    "public",
+    "static",
+    "this",
+    "extends",
+    "super",
+    "as",
+    "instanceof",
+];
+
+/// Returns `true` if `word` is a reserved word (`ReservedWords.has`).
+pub fn is_reserved_word(word: &str) -> bool {
+    RESERVED_WORDS.contains(&word)
+}
+
 /// Indicates whether the given string is an identifier.
 pub fn is_identifier(s: &str) -> bool {
     is_identifier_bytes(s.as_bytes())

@@ -5,7 +5,7 @@ is parsed.
 
 import { initsOf } from module:classes
 import { guardsOf, varRefNode } from module:nodes
-import { shownName } from module:problems
+import { shownName, shownVariable } from module:problems
 import {
   ownNameOf, partsOf, startOf, USE_ORDER, walk, withNames
 } from module:scopes
@@ -71,7 +71,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
     }
 
     const name  = guard.payload[@name]
-    const shown = shownName(name.string)
+    const shown = shownVariable(name.string)
 
     note(
       (varsByName[name]?
@@ -105,7 +105,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
         } else if (part.tag == @core.flan.ast.VarRef@1) {
           const name     = payload[@name]
           const ?message = ((argNames[name]? && !item[@scope][name]?)
-            ? messageOf(name, shownName(name.string))
+            ? messageOf(name, shownVariable(name.string))
             : void)
 
           if (message?) {
@@ -121,7 +121,7 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
   inits.forEach(fn (-, init) {
     const expr     = init.payload[@expr]
     const isMember = expr.tag == @core.flan.ast.Class@1
-    const shownOwn = shownName(init.payload[@name].string)
+    const shownOwn = shownVariable(init.payload[@name].string)
     const where    = (isMember
       ? `member class $`${shownOwn}$``
       : "an instance variable's initializer")
@@ -179,15 +179,16 @@ export fn argumentProblemOf(side :: Record) :: ?Record {
     const kind  = arg.payload[@kind]
     const start = startOf(arg)
     const ?var  = varsByName[name]
-    const shown = shownName(name.string)
+    const shown = shownVariable(name.string)
 
     if (!var?) {
       return
     } else if (((kind == @opt) || (kind == @optKeyword)) && !var[@opt]?) {
       const word = var[@mutable]? ? "let" : "const"
+      const ref  = shownName(name.string)
       const form = (var[@guard]?
-        ? `${shown} :: ?${shownName(var[@guard].payload[@name].string)}`
-        : `?${shown}`)
+        ? `${ref} :: ?${shownName(var[@guard].payload[@name].string)}`
+        : `?${ref}`)
 
       note(
         ```

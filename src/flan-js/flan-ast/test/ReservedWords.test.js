@@ -1,4 +1,5 @@
 import { BaseValueParser } from '@this/fval-syntax';
+import { ReservedWords } from '@this/text-syntax';
 
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
@@ -11,7 +12,6 @@ import { Loop } from '#x/Loop';
 import { ModuleExport } from '#x/ModuleExport';
 import { Program } from '#x/Program';
 import { Project } from '#x/Project';
-import { ReservedWords } from '#x/ReservedWords';
 import { Throw } from '#x/Throw';
 import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
@@ -57,7 +57,7 @@ describe('ReservedWords', () => {
   });
 
   test('has as its reference words those of the names a class\'s code binds', () => {
-    expect([...ReservedWords.REFERENCE_WORDS]).toStrictEqual([
+    expect([...VarRef.REFERENCE_WORDS]).toStrictEqual([
       [Class.THIS_NAME, Class.THIS_KEYWORD], [Class.CLASS_NAME, Class.KEYWORD]
     ]);
   });
@@ -70,8 +70,14 @@ describe('ReservedWords', () => {
         .toBe(`#ident("break ${word}")`);
     });
 
-  test.each([...ReservedWords.REFERENCE_WORDS])(
+  test.each(ReservedWords.WORDS)(
+    'a message shows the variable `%s` as a string literal', (word) => {
+      expect(VarRef.variableTextOf(word)).toBe(`"${word}"`);
+    });
+
+  test.each([...VarRef.REFERENCE_WORDS])(
     'a reference to `%s` is written `%s`', (name, word) => {
       expect(VarRef.referenceTextOf(name)).toBe(word);
+      expect(VarRef.variableTextOf(name)).toBe(word);
     });
 });

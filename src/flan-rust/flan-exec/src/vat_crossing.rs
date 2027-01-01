@@ -10,11 +10,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use flan_ast::core_ast::AstError;
-use flan_ast::{NotInProject, namespace_text_of};
+use flan_ast::{NotInProject, variable_text_of};
 use flan_data_model::{Problem, RuntimeError, Value};
 use flan_parse::{
     BindingError, BindingInfo, BindingKind, ScopeBindings, check_core_bindings, check_no_project,
-    first_use_spans, locating_span, program_from_value, reference_text_of, vat_program_of,
+    first_use_spans, locating_span, program_from_value, vat_program_of,
 };
 use flan_util::{FlanString, FlanStringAtom, Span, name_text_of_atom};
 use num_bigint::BigInt;
@@ -908,7 +908,7 @@ impl GivenProgram {
             Ok(()) => None,
             Err(BindingError::UnboundVariable { name, span }) => {
                 return Err(EvalError::Runtime(problem_err(Problem::UnboundVariable {
-                    reference: FlanStringAtom::from(reference_text_of(&name)),
+                    reference: FlanStringAtom::from(variable_text_of(&name)),
                     span,
                 })));
             }
@@ -1141,7 +1141,7 @@ pub(crate) fn advance_vat_make(
                                 .remove(&b.name)
                                 .or(imp_span);
                             let reference =
-                                format!("{}.{}", namespace_text_of(ns), name_text_of_atom(&b.key));
+                                format!("{}.{}", variable_text_of(ns), name_text_of_atom(&b.key));
                             let mut re = problem_err(Problem::ImportNoNamespaceName {
                                 reference: FlanStringAtom::from(reference),
                                 name: b.key.clone(),
@@ -1174,7 +1174,7 @@ pub(crate) fn advance_vat_make(
         }
         if let Some((ref_name, span)) = given.mutable_guard.take() {
             let mut re = problem_err(Problem::MutableGuard {
-                reference: FlanStringAtom::from(reference_text_of(&ref_name)),
+                reference: FlanStringAtom::from(variable_text_of(&ref_name)),
                 span: span.clone(),
             });
             if state.for_host

@@ -35,7 +35,7 @@ import {
 } from this:places
 import {
   contentOf, listOf, LONG_SYMBOL, RESULT_REFUSALS, RETURN_REFUSALS, shownMember,
-  shownName, shownNamespace, stop, tagProblem, visible
+  shownName, shownVariable, stop, tagProblem, visible
 } from this:problems
 import {
   projectKeyProblemOf, projectProblemOf, topLevelNode, UNIVERSAL_PRELUDE,
@@ -1002,7 +1002,7 @@ export class Parser {
   fn failNameClash(name :: String, start :: Int) :: void {
     stop(
       ```
-        Cannot use `${shownName(name)}` as both a block's name and a \
+        Cannot use `${shownVariable(name)}` as both a block's name and a \
         variable's name where both are in scope.
         -```,
       start)
@@ -1032,8 +1032,8 @@ export class Parser {
     if (use? && (use >= found[@since])) {
       stop(
         ```
-          Cannot declare `${shownName(name.string)}`: it is used above as a \
-          namespace.
+          Cannot declare `${shownVariable(name.string)}`: it is used above as \
+          a namespace.
           -```,
         nameStart)
     }
@@ -1047,7 +1047,7 @@ export class Parser {
     * start: Where it is.
   ---
   fn failTwice(name :: Symbol, start :: Int) :: void {
-    stop(`Cannot declare $`${shownName(name.string)}$` twice.`, start)
+    stop(`Cannot declare $`${shownVariable(name.string)}$` twice.`, start)
   }
 
   ---
@@ -1131,7 +1131,7 @@ export class Parser {
     if (isNamespace(name)) {
       stop(
         ```
-          Cannot use namespace `${shownNamespace(name)}` as a value; name one \
+          Cannot use namespace `${shownVariable(name)}` as a value; name one \
           of its bindings, `${shownName(name)}.<name>`.
           -```,
         start)
@@ -2255,8 +2255,10 @@ export class Parser {
           : `?${name}`)
 
         stop(
-          `Cannot declare $`${name}$` without a value: only $`let ${
-            form}$` may omit it.`,
+          ```
+            Cannot declare `${shownVariable(fields[@name].string)}` without a \
+            value: only `let ${form}` may omit it.
+            -```,
           var[@nameStart])
       }
 
@@ -2337,7 +2339,7 @@ export class Parser {
     if (tokens[at][@text] == "breaker") {
       at += 1
 
-      const shown = shownName(`break ${readName(line, true)}`)
+      const shown = shownVariable(`break ${readName(line, true)}`)
 
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     }
@@ -2348,9 +2350,9 @@ export class Parser {
     const isWhole  = lastNamespaced? && (lastNamespaced[@start] == start)
     const kind     = isWhole ? @import : found? ? found[@kind] : @unbound
     const shown    = (isWhole
-      ? `${shownNamespace(lastNamespaced[@namespace])}.${
+      ? `${shownVariable(lastNamespaced[@namespace])}.${
         shownMember(lastNamespaced[@name])}`
-      : shownName(name.string))
+      : shownVariable(name.string))
     const depth    = found? ? found[@depth] : -1
     const operator = tokens[at][@text]
     const assigned = { :depth, :kind, :name, :shown, :start }
@@ -2406,8 +2408,9 @@ export class Parser {
 
   * args:
     * assigned: A record of the `kind` of thing which the assignment's name is
-      bound by, or `@unbound`; how the name is `shown`; where the assignment is,
-      its `start`; and the token of the `mark` after its `=`, if it has one.
+      bound by, or `@unbound`; its `name`, and how that is `shown`; where the
+      assignment is, its `start`; and the token of the `mark` after its `=`, if
+      it has one.
   ---
   fn checkAssigned(assigned :: Record) :: void {
     const kind  = assigned[@kind]
@@ -2418,7 +2421,10 @@ export class Parser {
     if (kind == @unbound) {
       stop(`Cannot assign to undeclared variable $`${shown}$`.`, start)
     } else if (kind == @const) {
-      stop(`Cannot assign to $`const ${shown}$`.`, start)
+      // It is shown as the text which declares it begins.
+      const text = shownName(assigned[@name].string)
+
+      stop(`Cannot assign to $`const ${text}$`.`, start)
     } else if (BOUND_KINDS[kind]?) {
       stop(`Cannot assign to ${BOUND_KINDS[kind]} $`${shown}$`.`, start)
     } else if (mark? && (kind != @optLet)) {
@@ -3283,7 +3289,7 @@ export class Parser {
     const nameStart = tokens[at][@start]
     const ?name     = readArgName(
       isColon && !isRest, ?(isUnused ? first[@start] : void))
-    const shown     = name? ? shownName(name.string) : "-"
+    const shown     = name? ? shownVariable(name.string) : "-"
 
     if (isColon && !isRest && before[@keys][name]?) {
       failKeywordTwice(name, start)

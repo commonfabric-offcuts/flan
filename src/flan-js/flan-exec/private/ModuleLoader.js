@@ -1646,7 +1646,7 @@ export class ModuleLoader {
     const spanOf = FlanAst.nearestSpanGetterOf(program);
 
     for (const unbound of UnboundNames.allOf(program, () => false)) {
-      const reference = VarRef.referenceTextOf(unbound.name);
+      const reference = VarRef.variableTextOf(unbound.name);
 
       this.#note(FlanRuntimeError.withSpan(
         (this.#grant.getElseNull(unbound.name) === null)

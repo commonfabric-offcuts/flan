@@ -100,7 +100,7 @@ describe('OwnDeclarationUses.firstOf()', () => {
     expect(OwnDeclarationUses.messageOf({ name: 'x', ...at }))
       .toBe('Cannot use `x` in its own declaration.');
     expect(OwnDeclarationUses.messageOf({ name: 'a b', ...at }))
-      .toBe('Cannot use `#ident("a b")` in its own declaration.');
+      .toBe('Cannot use `"a b"` in its own declaration.');
   });
 
   test('throws for a non-node', () => {

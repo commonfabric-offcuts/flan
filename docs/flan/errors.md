@@ -55,29 +55,26 @@ The two forms:
     character: `<char>`.`` and ``Invalid escape: `\<char>`.``. So a string
     after the value, with a tab in it, is ``Unexpected token `"a\u{9}b"` after
     the value.``
-  * A name which the message shows as Flan source. An identifier is shown as it
-    is. Any other name has one of two forms, by what it could be taken for:
-    * As a string literal, where only a name can be meant. That is so of a
-      method's or a getter's name (`` `."get length"()` ``); of a name which is
-      imported from a source (``it has no `"x y"`.``); and of a namespace's, by
-      itself (``Cannot use namespace `"a b"` as a value``) or with the name of one
-      of its bindings, each part so (``Cannot assign to import
-      `"a b"."x y"`.``, ``Cannot import `"a b"."x y"`: ...``). A namespace's name
-      is also shown so where it is a [reserved
-      word](./grammar.md#reserved-words).
-    * In the `#ident(...)` form, where it is a variable in the text of a program,
-      and a string literal could be taken for a string there. It is shown as a
-      reference to the variable is written (`` `#ident("a b")` ``). That is so of
-      any variable: an argument, a class's member, an import by itself, or a
-      named block; of a name which is declared, whatever it is the name of
-      (``Cannot declare `#ident("a b")` twice.``); and of what a message says to
-      write in a program (``name one of its bindings,
-      `#ident("a b").<name>`.``). A reserved word has this form too (as
-      `` `#ident("import")` ``), and what `this` or `class` refers to is shown as
-      the word.
+  * A name of a variable of any kind, or of a method or a getter. An identifier
+    is shown as it is. Any other name has one of two forms:
+    * A string literal, where the name is alone between the backticks. So it is
+      where the message says what kind of thing it names (``Unused function
+      `"a b"`: ...``), or where only a name can be meant (``Cannot declare
+      `"a b"` twice.``). So too is each name of a dotted one (``Cannot assign to
+      import `"a b"."x y"`.``), and the name in a call
+      (`` `."get length"()` ``). A name which is a [reserved
+      word](./grammar.md#reserved-words) is also shown so, but for one after a
+      `.`, where a program may write the word as it is: ``Unbound variable:
+      `"import"`.``, `` `.import()` ``.
+    * The `#ident(...)` form, for a variable in the text of a program: what is
+      between the backticks is more of the program than the name (`` `block
+      #ident("a b")` ``), or is what is to be written in one. So a message can
+      have both forms: ``Cannot declare `"a b"` without a value: only `let
+      ?#ident("a b")` may omit it.``
 
-    The content of the string literal, in either, is as the next form shows a
-    string.
+    What `this` or `class` refers to is shown as the word, and what the breaker
+    of a named block is bound by, as `breaker` and the block's name. The content
+    of the string literal, in either form, is as the next form shows a string.
   * A value whose class may vary, in its rendering in Flan's own syntax, so a
     string shows with its double quotes, as in `` `"x"` ``, and an `int` as
     `` `5` ``.
@@ -1119,9 +1116,9 @@ unbound variable:
   prelude](./imports.md#the-command-line-prelude)'s included, if
   the program has it). (`fvi` finds this before evaluating anything and reports
   it as a usage error instead, located where the variable first appears.)
-  _reference_ is the variable as a program writes it: the name, or
-  <code>#ident("<i>name</i>")</code> for a name which is not an identifier or
-  which is a reserved word. For a few names, the message adds, before its
+  _reference_ is the variable's name, as a string literal if it is not an
+  identifier or is a reserved word (see [quoting in
+  messages](#quoting-in-messages)). For a few names, the message adds, before its
   period, what to do instead: for `core`, ``; import what is used from a
   `core:` source, such as `import { json } from core:dataFormats` ``;
   for `globals`, ``; use `args`, `argv`, or `env`, as the vat grants them
@@ -1372,7 +1369,7 @@ from, each a Flan value by what it is: a name (of a type, a class, a method, a
 function, a key, an object, or a breaker), or a word from a small fixed set,
 is a `symbol`; a count, an index, a position, or a bound is an `int`; words or
 a phrase the message reads as is (what an argument must be, say), and a
-reference as a program writes it, are a `string`; a list of names is an
+variable's name as the message shows it, are a `string`; a list of names is an
 `array` of `symbol`s; a yes or no is a `boolean`; and where in a program's
 text something is, a span, is a [`Span`](./ast/spans.md), the record an
 AST node's span is, `{ path?, start?, length? }`, as a stack frame's `span`
@@ -1459,7 +1456,10 @@ streams and files, and of reading share some fields. The field `subject` states
 which kind of options they are, as the message words it: `@print`
 (`Print option`), `@keyword` (`Keyword argument`), or another name (`@tty`,
 `The tty option`). The field `why` holds what a host said went wrong, its error
-code alone (`EIO`, `ENOENT`): its wording is the host's, not the catalog's.
+code alone (`EIO`, `ENOENT`): its wording is the host's, not the catalog's. In
+`flan` and `fvi`, that is the error's usual Unix name, which is the same one on
+every system. An error which they have no name for is
+<code>ERRNO&#95;<i>n</i></code>, with the system's own number for it.
 
 Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
