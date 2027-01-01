@@ -49,9 +49,9 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
   with; `ProgramModules`, which runs a program with modules of its own; and the
   AST, `FlanAst` and the node classes (`Program`, `Arg`, `Block`, `Call`,
   `Class`, `ClassVar`, `Function`, `GuardCheck`, `If`, `Import`, `Intrinsics`,
-  `IsVoid`, `Literal`, `Loop`, `Message`, `StaticRef`, `Super`,
-  `SuperConstruct`, `Throw`, `Try`, `VarDef`, `VarRef`, `VarSet`, and
-  `VoidWrangler`).
+  `IsVoid`, `Literal`, `Loop`, `Message`, `ModuleExport`, `OptionalGuard`,
+  `StaticRef`, `Super`, `SuperConstruct`, `Throw`, `Try`, `VarDef`, `VarRef`,
+  `VarSet`, `VoidGuard`, and `VoidWrangler`).
 * Printing, by the rules of the manual's `docs/formats/styled-output.md`:
   `PrintFormat`, `PrintStyle`, and `PrintTextStyle`, how a value or text is
   printed; `ValueFormatter` and `ValuePrinter`, which print values; and
