@@ -172,9 +172,9 @@ order, each depending only on those before it:
   statements; whose statements are expressions and assignments, each a `VarSet`;
   and which may have a breaker), `VarRef`, `Literal`, `Call`, `Message`,
   `VoidWrangler`, `If`, `Loop`, `Function`, `Arg`, `IsVoid`, `GuardCheck`,
-  `Intrinsics`, `Try`, `Throw`, `Class`, `ClassVar`, `StaticRef`, `Super`,
-  `SuperConstruct`, `Import`, `ModuleExport`, and `Program`, each with a `kind` and a
-  static factory; the checks of a parsed tree (`ClassChecks`,
+  `OptionalGuard`, `VoidGuard`, `Intrinsics`, `Try`, `Throw`, `Class`,
+  `ClassVar`, `StaticRef`, `Super`, `SuperConstruct`, `Import`, `ModuleExport`,
+  and `Program`, each with a `kind` and a static factory; the checks of a parsed tree (`ClassChecks`,
   `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `PlainVoids`,
   `UnusedBindings`, and
   the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
