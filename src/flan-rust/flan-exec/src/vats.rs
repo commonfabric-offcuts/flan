@@ -16,11 +16,12 @@ use flan_util::FlanStringAtom;
 
 use crate::heap::{BreakerId, FuncId, GuardId, UserClassId, UserObjectId};
 use crate::runtime_value::{ClassObject, IotaObject, RawStackFrame, RuntimeValue};
+use crate::session::EvalError;
 use crate::streams::FileSystemHandle;
 use crate::system_iotas;
 use crate::system_modules::ModuleLibrary;
 use crate::vat_code::VatCode;
-use crate::vat_messages::{Supervision, VatMessage, VatMessages};
+use crate::vat_messages::{Supervision, VatMessages};
 
 /// Strictly monotonic identifier of a vat within one host run.
 ///
@@ -1043,8 +1044,8 @@ pub(crate) struct VatTable {
     ended_vat_count: usize,
     /// What the system has to tell supervisors, if there is anything.
     pub(crate) messages: Option<Box<VatMessages>>,
-    /// Failures to close files which no call raised, in order, for the host to take.
-    close_failures: Vec<RuntimeError>,
+    /// Errors which no call raised and no supervisor handled, in order, for the host to take.
+    pub(crate) unhandled_errors: Vec<EvalError>,
 }
 
 impl VatTable {
@@ -1091,7 +1092,7 @@ impl VatTable {
             remade_origin: HashMap::new(),
             ended_vat_count: 0,
             messages: None,
-            close_failures: Vec::new(),
+            unhandled_errors: Vec::new(),
         }
     }
 
@@ -1277,17 +1278,9 @@ impl VatTable {
             .flat_map(|code| code.values())
     }
 
-    /// Iterates over what is held for the sake of supervisors, for GC root marking: each
-    /// supervisor of a vat which hasn't ended, and what there is to tell.
-    pub(crate) fn iter_supervision_roots(&self) -> impl Iterator<Item = &RuntimeValue> {
-        let supervisions = self
-            .vats
-            .values()
-            .filter_map(|vat| vat.supervision.as_ref());
-        let messages = self.messages.iter();
-        supervisions
-            .flat_map(|supervision| [&supervision.supervisor, &supervision.vat])
-            .chain(messages.flat_map(|messages| messages.values()))
+    /// Iterates over the state of each vat.
+    pub(crate) fn iter_vats(&self) -> impl Iterator<Item = &VatState> {
+        self.vats.values()
     }
 
     /// Ends `id` (if present and not already ended) and releases its resources
@@ -1308,27 +1301,14 @@ impl VatTable {
             self.ended_vat_count += 1;
         }
         let children = vat.release_on_end(failures);
-        let news = vat.supervision.take().and_then(|supervision| {
-            let ending = vat.ending.as_ref().filter(|e| !e.is_by_controller())?;
-            let reason =
-                RuntimeValue::Data(flan_data_model::Value::Pickle(ending.end_reason().clone()));
-            Some(VatMessage::of_ending(*supervision, vat.maker?, reason))
-        });
-        if let Some(messages) = &mut self.messages {
-            messages.drop_for(id);
+        // Nothing more is told of a vat which its controller ended, but for the failures which
+        // `pass_on()` may be given.
+        let ending = vat.ending.as_ref().filter(|e| !e.is_by_controller());
+        let reason = ending.map(|e| flan_data_model::Value::Pickle(e.end_reason().clone()));
+        if let Some(reason) = reason {
+            self.send_ending(id, RuntimeValue::Data(reason));
         }
-        if let Some(message) = news
-            && !self.is_ended(message.to)
-        {
-            self.messages.get_or_insert_default().send(message);
-        }
-        self.drop_messages_if_done();
         children
-    }
-
-    /// Lets go of `messages` if there is nothing more to do with it.
-    pub(crate) fn drop_messages_if_done(&mut self) {
-        self.messages.take_if(|messages| messages.is_done());
     }
 
     /// Gets the vat, or the host, which made a vat.
@@ -1517,18 +1497,6 @@ impl VatTable {
             .values()
             .filter(|v| !v.is_ended())
             .flat_map(|v| v.module_records.values())
-    }
-
-    /// Passes on failures to close files which no call raises, as where a vat which another
-    /// made ended by itself, for the host to take and report
-    /// ([`Self::take_close_failures`]).
-    pub(crate) fn pass_on(&mut self, mut failures: Vec<RuntimeError>) {
-        self.close_failures.append(&mut failures);
-    }
-
-    /// Takes the failures which were passed on, in the order the files were closed.
-    pub(crate) fn take_close_failures(&mut self) -> Vec<RuntimeError> {
-        std::mem::take(&mut self.close_failures)
     }
 
     /// Iterates all live vats' exit breaker IDs for GC root marking.

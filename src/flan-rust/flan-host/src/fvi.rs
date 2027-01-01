@@ -472,7 +472,9 @@ fn run_system_fvi_inner(io: FviHostIo, override_program: Option<(&str, &str)>) -
         }
     };
 
-    streams.note_close_failures(&session.finish());
+    let unhandled = session.finish();
+    let messages = unhandled.iter().map(|err| err.format_with_source(None, None));
+    streams.note_unhandled(messages.collect());
     streams.finish_run(run_status)
 }
 

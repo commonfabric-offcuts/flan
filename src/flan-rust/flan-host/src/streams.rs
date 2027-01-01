@@ -370,7 +370,7 @@ struct StreamsInner {
     reader_gone: bool,
     /// The messages of the failures to close files which are to be reported at the end, in
     /// order.
-    close_failures: Vec<String>,
+    unhandled: Vec<String>,
     /// Whether [`StandardStreams::end`] has been called.
     is_ended: bool,
 }
@@ -518,7 +518,7 @@ impl StreamsInner {
             && let Err(error) = file.close()
         {
             let target = IoTarget::File(path.as_str().into());
-            self.close_failures
+            self.unhandled
                 .push(io_failure_message("close", error.code, Some(target)));
         }
     }
@@ -699,7 +699,7 @@ impl StandardStreams {
                 stderr_closed: false,
                 written: [false; 2],
                 reader_gone: false,
-                close_failures: Vec::new(),
+                unhandled: Vec::new(),
                 is_ended: false,
             })),
         }
@@ -954,14 +954,13 @@ impl StandardStreams {
         self.end(out_status)
     }
 
-    /// Notes failures to close files which no call of the program's raised, for
-    /// [`Self::end`] to report.
-    pub fn note_close_failures(&self, failures: &[RuntimeError]) {
-        let messages = failures.iter().map(message_of_failure);
+    /// Notes the messages of errors which no call of the program's raised, such as failures to
+    /// close files, for [`Self::end`] to report.
+    pub fn note_unhandled(&self, messages: Vec<String>) {
         self.inner
             .lock()
             .expect("streams mutex not poisoned")
-            .close_failures
+            .unhandled
             .extend(messages);
     }
 
@@ -974,7 +973,7 @@ impl StandardStreams {
     }
 
     /// Ends the process's output, once all else is done: reports the failures to close files
-    /// ([`Self::note_close_failures`]), each on a line of its own on `stderr`, and then
+    /// ([`Self::note_unhandled`]), each on a line of its own on `stderr`, and then
     /// closes `stdout` and `stderr`, since a host may tell of a failed write only then. What
     /// can't be written of that is left unwritten. Nothing is to be written after this.
     ///
@@ -987,7 +986,7 @@ impl StandardStreams {
             if std::mem::replace(&mut guard.is_ended, true) {
                 return status;
             }
-            std::mem::take(&mut guard.close_failures)
+            std::mem::take(&mut guard.unhandled)
         };
         // These come first, since `stdout` may have a line to end before them.
         for failure in &failures {
@@ -1836,7 +1835,7 @@ mod tests {
         });
         let (streams, state) = streams_closing(&[]);
         streams.write_stdout_text(b"a\n").unwrap();
-        streams.note_close_failures(&failures);
+        streams.note_unhandled(failures.iter().map(message_of_failure).collect());
         assert_eq!(streams.finish_run(RunStatus::Exit(3)), CLOSE_FAILED_STATUS);
         assert_eq!(streams.end(3), 3, "another call does nothing");
         let state = state.lock().unwrap();
@@ -1871,7 +1870,7 @@ mod tests {
         state.lock().unwrap().stdout_err = Some(StreamWriteError::ReaderGone);
         streams.write_stdout_text(b"x").unwrap();
         let failure = io_failed("close", None, Some(IoTarget::File("x".into())));
-        streams.note_close_failures(&[failure]);
+        streams.note_unhandled(vec![message_of_failure(&failure)]);
         assert_eq!(streams.finish_run(RunStatus::Exit(0)), READER_GONE_STATUS);
         let state = state.lock().unwrap();
         assert!(state.stderr.is_empty() && state.closes.is_empty());

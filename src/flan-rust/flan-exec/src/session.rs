@@ -560,20 +560,20 @@ impl Session {
     }
 
     /// Ends the session, or the run: closes the files which its program left open, and ends the
-    /// vats which it made. Gives each failure to close a file which no call raised, as
-    /// [`Self::take_close_failures`] does.
-    pub fn finish(&mut self) -> Vec<RuntimeError> {
+    /// vats which it made. Gives each error which no call raised, as
+    /// [`Self::take_unhandled_errors`] does.
+    pub fn finish(&mut self) -> Vec<EvalError> {
         release_root(&mut self.vats, &mut self.heap);
-        self.take_close_failures()
+        self.take_unhandled_errors()
     }
 
-    /// Takes the failures to close files which no call raised, for the host to report: those
-    /// of a vat which ended by itself, those after the first which a call of `.end()` found,
-    /// those of what an entry opened, where the entry was undone, and those of what was still
-    /// open at the end of a run. They're in the order the files were closed, and aren't given
-    /// again.
-    pub fn take_close_failures(&mut self) -> Vec<RuntimeError> {
-        self.vats.take_close_failures()
+    /// Takes the errors which no call raised and no supervisor handled, for the host to report, in
+    /// order. They are failures to close files (those of a vat which ended by itself, those after
+    /// the first which a call of `.end()` found, those of what an entry opened, where the entry was
+    /// undone, and those of what was still open at the end of a run), and errors which a method of a
+    /// supervisor threw. They aren't given again.
+    pub fn take_unhandled_errors(&mut self) -> Vec<EvalError> {
+        self.vats.take_unhandled_errors()
     }
 
     /// Returns this session's granted `stdin` stream handle, if present.
@@ -961,7 +961,7 @@ impl Session {
             sys_vat_id,
             VatEnding::new(Problem::EndedByController {}, Vec::new()),
         );
-        self.vats.pass_on(failures);
+        self.vats.report(failures);
 
         if let Some(ending) = sys_ending {
             let pickle = ending.end_reason();
@@ -1615,7 +1615,7 @@ impl Session {
                         && let Some(ref fs) = self.vats.root().file_system
                     {
                         let failures = fs.close_since(wm);
-                        self.vats.pass_on(failures);
+                        self.vats.report(failures);
                     }
                     if let Some(cp) = checkpoint.take() {
                         self.heap.rollback(cp);
