@@ -66,8 +66,9 @@ import { Message } from '#x/Message';
  * As a value, it is the pickle `core.flan.ast.Call@1 { target, message }`
  * (see the manual's page on Flan AST types). The getters {@link #name},
  * {@link #args}, {@link #keywords}, and {@link #argsAreLiterals} give the
- * parts of its message where the message is a {@link Message} node (and the
- * name also where it is the call of `message` with a literal name).
+ * parts of its message where the message is known before the program runs (see
+ * {@link #staticMessage}), and the name also where it is the call of `message`
+ * with a literal name.
  */
 export class Call extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -80,8 +81,8 @@ export class Call extends FabricPickle {
   #message;
 
   /**
-   * @type {?Message} The message, if it is a {@link Message} node, or
-   * `null` if it is any other expression.
+   * @type {?Message} The message, if it is known before the program runs, or
+   * `null` if not (see the getter).
    */
   #staticMessage;
 
@@ -107,8 +108,7 @@ export class Call extends FabricPickle {
 
     this.#target        = target;
     this.#message       = message;
-    this.#staticMessage =
-      (message instanceof Message) ? message : null;
+    this.#staticMessage = Call.#staticMessageOf(message);
     this.#span          = theSpan;
   }
 
@@ -118,17 +118,16 @@ export class Call extends FabricPickle {
 
   /**
    * @returns {?ReadonlyArray<FlanExpression>} The arguments, in order,
-   * frozen, if the message is a {@link Message} node; or `null` if it is any
-   * other expression.
+   * frozen, if there is a {@link #staticMessage}; or `null` if not.
    */
   get args() {
     return this.#staticMessage?.args ?? null;
   }
 
   /**
-   * @returns {boolean} Whether the message is a {@link Message} node whose
-   * every argument is a literal, and none anything which needs evaluating
-   * (`true` if there are none).
+   * @returns {boolean} Whether there is a {@link #staticMessage} whose every
+   * argument is a literal, and none anything which needs evaluating (`true` if
+   * there are none).
    */
   get argsAreLiterals() {
     return this.#staticMessage?.argsAreLiterals ?? false;
@@ -136,9 +135,8 @@ export class Call extends FabricPickle {
 
   /**
    * @returns {?ReadonlyArray<string|FlanExpression>} The keyword arguments,
-   * as pairs of a keyword and its expression, in the order written, if the
-   * message is a {@link Message} node which has any; or `null` otherwise.
-   * Frozen.
+   * as pairs of a keyword and its expression, in the order written, if there
+   * is a {@link #staticMessage} which has any; or `null` otherwise. Frozen.
    */
   get keywords() {
     return this.#staticMessage?.keywords ?? null;
@@ -155,8 +153,8 @@ export class Call extends FabricPickle {
   }
 
   /**
-   * @returns {?string} The name of the method, if the text fixes it: the
-   * name of a {@link Message} node, or the literal name of a call of the
+   * @returns {?string} The name of the method, if the program fixes it: the
+   * name of the {@link #staticMessage}, or the literal name of a call of the
    * intrinsics object's method `message` (as {@link Call.applyOf} makes);
    * or `null` if the name is decided only at run time.
    */
@@ -185,8 +183,13 @@ export class Call extends FabricPickle {
   }
 
   /**
-   * @returns {?Message} The message, if it is a {@link Message} node, or
-   * `null` if it is any other expression.
+   * @returns {?Message} The message, if it is known before the program runs,
+   * or `null` if not: the {@link Message} node which {@link #message} is, or
+   * for a {@link Literal} whose value is a `message` (as an AST given as data
+   * may have), the node which says the same, with a literal for each argument
+   * and keyword argument. Whatever checks a program goes by this, and by the
+   * getters which follow from it ({@link #args}, {@link #name}, and so on), so
+   * that it takes the two alike. {@link #message} tells them apart.
    */
   get staticMessage() {
     return this.#staticMessage;
@@ -300,6 +303,37 @@ export class Call extends FabricPickle {
    */
   static ofMessage(target, message, span = null) {
     return new Call(target, message, span);
+  }
+
+  /**
+   * Gets the message of a call, if its expression fixes it (see {@link
+   * #staticMessage}).
+   *
+   * @param {FlanExpression} message The expression.
+   * @returns {?Message} The message, or `null` if it is not fixed.
+   */
+  static #staticMessageOf(message) {
+    if (message instanceof Message) {
+      return message;
+    } else if (!(message instanceof Literal)
+        || (message.value.typeName !== 'message')) {
+      return null;
+    }
+
+    const { args, keywords, name } = /** @type {*} */ (message.value);
+    const argNodes                 = [];
+    const keywordNodes             = [];
+    const items                    = args.items();
+
+    while (items.next()) {
+      argNodes.push(Literal.of(items.element, message.span));
+    }
+
+    for (const [key, value] of keywords.entries()) {
+      keywordNodes.push(key, Literal.of(value, message.span));
+    }
+
+    return Message.of(name.string, argNodes, message.span, keywordNodes);
   }
 
   static {

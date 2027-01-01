@@ -7,7 +7,7 @@ pub mod to_value;
 
 use std::mem;
 
-use flan_data_model::Value;
+use flan_data_model::{FabricMessage, Value};
 use flan_util::{FlanStringAtom, Span};
 
 use crate::Project;
@@ -273,6 +273,119 @@ pub struct CoreCall {
     pub message: Box<CoreExpr>,
     /// Optional span.
     pub span: Option<Span>,
+}
+
+/// The message of a call, where it's known before the program runs (`Call.staticMessage`).
+///
+/// An AST given as data may have it as a `Message` node, or as a `Literal` whose value is a
+/// `message`. Whatever checks a program asks [`CoreCall::static_message`] for it, so that it takes
+/// the two alike.
+#[derive(Clone, Copy, Debug)]
+pub enum StaticMessage<'a> {
+    /// A `Message` node.
+    Node(&'a CoreMessage),
+    /// The `message` which a `Literal` holds.
+    Literal(&'a FabricMessage),
+}
+
+impl<'a> StaticMessage<'a> {
+    /// The name of the method.
+    pub fn name(self) -> &'a FlanStringAtom {
+        match self {
+            Self::Node(node) => &node.name,
+            Self::Literal(message) => message.name(),
+        }
+    }
+
+    /// How many positional arguments there are.
+    pub fn arg_count(self) -> usize {
+        match self {
+            Self::Node(node) => node.args.len(),
+            Self::Literal(message) => message.args().len(),
+        }
+    }
+
+    /// Whether there is any keyword argument.
+    pub fn has_keywords(self) -> bool {
+        match self {
+            Self::Node(node) => !node.keywords.is_empty(),
+            Self::Literal(message) => !message.keywords().is_empty(),
+        }
+    }
+
+    /// The expressions of the positional arguments, but none for a literal message: each of those
+    /// is a value, in which there is nothing for a check to find.
+    pub fn arg_exprs(self) -> &'a [CoreExpr] {
+        match self {
+            Self::Node(node) => &node.args,
+            Self::Literal(_) => &[],
+        }
+    }
+
+    /// The same for the keyword arguments, each with its key.
+    pub fn keyword_exprs(self) -> &'a [(FlanStringAtom, CoreExpr)] {
+        match self {
+            Self::Node(node) => &node.keywords,
+            Self::Literal(_) => &[],
+        }
+    }
+
+    /// The value of the positional argument at `index`, if it's a literal one.
+    pub fn arg_value(self, index: usize) -> Option<&'a Value> {
+        match self {
+            Self::Node(node) => match node.args.get(index)? {
+                CoreExpr::Literal(literal) => Some(&literal.value),
+                _ => None,
+            },
+            Self::Literal(message) => message.args().get(index),
+        }
+    }
+
+    /// Whether this is `break()`, with no arguments: what a `return` with no value gives the breaker
+    /// which it calls.
+    pub fn is_bare_break(self) -> bool {
+        self.name().as_ascii() == Some("break") && self.arg_count() == 0 && !self.has_keywords()
+    }
+}
+
+impl CoreCall {
+    /// The message, if it's known before the program runs.
+    pub fn static_message(&self) -> Option<StaticMessage<'_>> {
+        match self.message.as_ref() {
+            CoreExpr::Message(node) => Some(StaticMessage::Node(node)),
+            CoreExpr::Literal(literal) => match &literal.value {
+                Value::Message(message) => Some(StaticMessage::Literal(message)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The name of the method which this calls, if the program fixes it (`Call.name`): that of the
+    /// [`static_message`](Self::static_message), or the literal one from which a message is made as
+    /// the program runs.
+    pub fn method_name(&self) -> Option<&FlanStringAtom> {
+        if let Some(message) = self.static_message() {
+            return Some(message.name());
+        }
+        let CoreExpr::Call(making) = self.message.as_ref() else {
+            return None;
+        };
+        if !matches!(making.target.as_ref(), CoreExpr::Intrinsics) {
+            return None;
+        }
+        let message = making.static_message()?;
+        if message.name().as_ascii() != Some("message")
+            || message.has_keywords()
+            || !(2..=3).contains(&message.arg_count())
+        {
+            return None;
+        }
+        match message.arg_value(0)? {
+            Value::Symbol(name) => Some(name.as_atom()),
+            _ => None,
+        }
+    }
 }
 
 /// `core.flan.ast.Message@1`.
@@ -1137,15 +1250,56 @@ impl Drop for CoreExpr {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
+    use std::collections::{BTreeMap, HashSet};
 
-    use flan_data_model::Value;
-    use flan_util::Span;
+    use flan_data_model::{FabricArray, FabricMessage, FabricRecord, Value};
+    use flan_util::{FlanStringAtom, Span};
 
     use super::{
         AST_SCHEMA, CoreBlock, CoreCall, CoreCheckGuard, CoreExpr, CoreGuardCheck, CoreLiteral,
         CoreMessage, CoreProgram, CoreVarRef, NodeKind, core_program_to_value,
     };
+
+    #[test]
+    fn a_literal_message_is_as_the_node_which_says_the_same() {
+        let literal = |value: Value| CoreExpr::Literal(Box::new(CoreLiteral { value, span: None }));
+        let call = |message: CoreExpr| CoreCall {
+            target: Box::new(CoreExpr::Intrinsics),
+            message: Box::new(message),
+            span: None,
+        };
+        let name = FlanStringAtom::from("break");
+        for (args, is_bare) in [(vec![], true), (vec![Value::Boolean(true)], false)] {
+            let held = FabricMessage::new(
+                name.clone(),
+                FabricArray::from_values(args.clone()).expect("an array"),
+                FabricRecord::from_map(BTreeMap::new()).expect("a record"),
+            )
+            .expect("a message");
+            let node = CoreMessage {
+                name: name.clone(),
+                args: args.iter().cloned().map(literal).collect(),
+                keywords: vec![],
+                span: None,
+            };
+            for written in [
+                literal(Value::Message(held)),
+                CoreExpr::Message(Box::new(node)),
+            ] {
+                let call = call(written);
+                let message = call.static_message().expect("a known message");
+                assert_eq!(call.method_name(), Some(&name));
+                assert_eq!(message.arg_count(), args.len());
+                assert_eq!(message.arg_value(0).is_some(), !is_bare);
+                assert!(!message.has_keywords());
+                assert_eq!(message.is_bare_break(), is_bare);
+            }
+        }
+
+        let other = call(literal(Value::Boolean(true)));
+        assert!(other.static_message().is_none());
+        assert_eq!(other.method_name(), None);
+    }
 
     #[test]
     fn schema_covers_all_26_nodes_uniquely_and_accurately() {

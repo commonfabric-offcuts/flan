@@ -1,0 +1,78 @@
+#
+# A `Call` whose `message` is a `Literal` with a `message` for its value, in an
+# AST given as data. The text of a program makes none. The checks made before the
+# program runs take it as the `Message` node which says the same (see "ASTs from
+# data" in the manual), so each of these is as it would be with that.
+#
+
+#
+# A `break` with a value, out of a block and out of a `while` whose values are not
+# used.
+#
+
+$ flan unusedValue.fval1
+--
+stderr:
+unusedValue.fval1: At `body.statements[0].statements[0]`: Cannot `break k` with a value out of `block k`, whose value is not used.
+--
+exit 1
+
+$ flan unusedInWhile.fval1
+--
+stderr:
+unusedInWhile.fval1: At `body.statements[0].statements[0].expr.statements[0].then.statements[0]`: Cannot `break` with a value out of a `while` whose value is not used.
+--
+exit 1
+
+#
+# The value of such a `break`, where it is used.
+#
+
+$ flan usedValue.fval1
+1
+--
+
+#
+# In a constructor, a `break` out of a block around the class. An assignment after
+# an `if` which ends so is not a second one, and the branch which it ends need not
+# assign the variable.
+#
+
+$ flan assignedAfterBreak.fval1
+2
+--
+
+$ flan unassignedAfterBreak.fval1
+2
+--
+
+#
+# A call of a method of `class` in static code, which the message names.
+#
+
+$ flan classInStatic.fval1
+--
+stderr:
+classInStatic.fval1: At `body.funcs[0].staticConstructor.expr.statements[0].expr`: Cannot use `class.mm` in the class's static code.
+--
+exit 1
+
+#
+# A `return`, in a function whose result guard is `void` and in a constructor: with
+# no value, and with one.
+#
+
+$ flan bareReturn.fval1
+on
+--
+
+$ flan constructorReturn.fval1
+on
+--
+
+$ flan voidReturn.fval1
+--
+stderr:
+voidReturn.fval1: At `body.funcs[0].expr.result.statements[0]`: Cannot return a value from this function.
+--
+exit 1

@@ -1,0 +1,147 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [
+            #core.flan.ast.Arg@1 {
+              kind: @required,
+              name: @c
+            }
+          ],
+          expr: #core.flan.ast.Block@1 {
+            result: #core.flan.ast.Block@1 {
+              breakerName: @"break return",
+              result: #core.flan.ast.Block@1 {
+                statements: [
+                  #core.flan.ast.If@1 {
+                    test: #core.flan.ast.VarRef@1 {
+                      name: @c
+                    },
+                    then: #core.flan.ast.Block@1 {
+                      statements: [
+                        #core.flan.ast.Call@1 {
+                          message: #core.flan.ast.Literal@1 {
+                            value: #.break()
+                          },
+                          target: #core.flan.ast.VarRef@1 {
+                            name: @"break return"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  #core.flan.ast.Call@1 {
+                    message: #core.flan.ast.Message@1 {
+                      args: [
+                        #core.flan.ast.Literal@1 {
+                          value: """
+                            on
+                            """
+                        }
+                      ],
+                      name: @printStr
+                    },
+                    target: #core.flan.ast.VarRef@1 {
+                      name: @stdout
+                    }
+                  }
+                ]
+              },
+              resultOpt: true,
+              statements: []
+            },
+            resultOpt: true,
+            statements: [
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.Literal@1 {
+                  value: []
+                }
+              }
+            ]
+          },
+          resultOpt: true
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 {
+            args: [],
+            expr: #core.flan.ast.Literal@1 {
+              value: 1
+            },
+            name: @m
+          }
+        ],
+        name: @A,
+        staticConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: []
+          },
+          resultOpt: true
+        },
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @Object
+        }
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [],
+                name: @m
+              },
+              target: #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [
+                    #core.flan.ast.Literal@1 {
+                      value: true
+                    }
+                  ],
+                  name: @"op new"
+                },
+                target: #core.flan.ast.VarRef@1 {
+                  name: @A
+                }
+              }
+            },
+            #core.flan.ast.Call@1 {
+              message: #core.flan.ast.Message@1 {
+                args: [],
+                name: @m
+              },
+              target: #core.flan.ast.Call@1 {
+                message: #core.flan.ast.Message@1 {
+                  args: [
+                    #core.flan.ast.Literal@1 {
+                      value: false
+                    }
+                  ],
+                  name: @"op new"
+                },
+                target: #core.flan.ast.VarRef@1 {
+                  name: @A
+                }
+              }
+            }
+          ],
+          name: @array
+        },
+        target: #core.flan.ast.Intrinsics@1(null)
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    }
+  ]
+}

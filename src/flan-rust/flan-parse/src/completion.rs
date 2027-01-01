@@ -12,7 +12,6 @@ use flan_data_model::Value;
 use flan_util::{FlanStringAtom, Span};
 
 use crate::check::{UndoScopeMap, push_core_expr_children};
-use crate::class_checks::call_method_name_of;
 use crate::vat_mains::EMIT_NAME;
 
 /// What the name of each breaker begins with.
@@ -196,7 +195,8 @@ impl<'a> Completion<'a> {
         match call.target.as_ref() {
             CoreExpr::VarRef(v)
                 if self.is_breaker(v)
-                    && call_method_name_of(&call.message)
+                    && call
+                        .method_name()
                         .is_some_and(|n| n.as_ascii() == Some("break")) =>
             {
                 Some(&v.name)
@@ -535,8 +535,7 @@ fn emitted_of(call: &CoreCall) -> Option<&CoreExpr> {
     let CoreExpr::VarRef(target) = call.target.as_ref() else {
         return None;
     };
-    if target.name.as_ascii() != Some(EMIT_NAME)
-        || call_method_name_of(&call.message)?.as_ascii() != Some("op ()")
+    if target.name.as_ascii() != Some(EMIT_NAME) || call.method_name()?.as_ascii() != Some("op ()")
     {
         return None;
     }

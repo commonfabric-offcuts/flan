@@ -101,6 +101,13 @@ other means. Before it is evaluated, the value is checked against the
   last, after the rules of
   classes.
 
+Where one of these rules depends on the message of a `Call` (on whether it is a
+`break` with an argument, say), a `message` which is a `Literal` whose value is a
+`message` is taken as the [`Message`](./MessageAst.md) node which says the same,
+with a `Literal` for each of its arguments. So a `Call` on the breaker of `block
+k` whose `message` is `Literal { value: #.break(1) }` breaks the same rules, and
+keeps the same ones, as `break k 1` does. No text is parsed to such a `Call`.
+
 The nodes are checked depth first, each node's fields in the order its type's
 page lists them, and the first problem is a
 [Flan AST error](../errors.md#flan-ast-errors), whose message says where in

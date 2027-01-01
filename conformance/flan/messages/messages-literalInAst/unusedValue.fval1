@@ -1,0 +1,34 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: [
+      #core.flan.ast.Block@1 {
+        breakerName: @"break k",
+        statements: [
+          #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Literal@1 {
+              value: #.break(1)
+            },
+            target: #core.flan.ast.VarRef@1 {
+              name: @"break k"
+            }
+          }
+        ]
+      },
+      #core.flan.ast.Call@1 {
+        message: #core.flan.ast.Message@1 {
+          args: [
+            #core.flan.ast.Literal@1 {
+              value: """
+                done
+                """
+            }
+          ],
+          name: @printStr
+        },
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout
+        }
+      }
+    ]
+  }
+}
